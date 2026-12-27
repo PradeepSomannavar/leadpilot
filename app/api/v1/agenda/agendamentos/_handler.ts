@@ -152,7 +152,7 @@ export interface CancelAppointmentInput {
 
 /** A COLLEAGUE'S CALENDAR IS ONLY THE COLLEAGUE'S WHEN THE ORGANIZATION TURNS THE OPTION OFF. */
 async function colleaguesCanChangeCalendar(supabase: SB, ctx: HandlerCtx): Promise<boolean> {
-  const { data, error } = await supabase.rpc("fn_colegas_podem_mexer_na_agenda", {
+  const { data, error } = await supabase.rpc("fn_teammates_can_edit_calendar", {
     p_org: ctx.organization_id,
   });
   if (error) throw new ApiError(500, "internal_error", undefined, ctx.requestId, error.message);

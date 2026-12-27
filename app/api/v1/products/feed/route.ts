@@ -64,7 +64,18 @@ const bodySchema = z
   );
 
 /** Existing products in the organization, in the format used by the plan comparison. */
-const COMPARISON_COLUMNS = "id,id_externo,nome,descricao,preco_cents,fotos,quantidade,ativo";
+const COMPARISON_COLUMNS = "id,external_id,name,description,price_cents,photos,quantity,is_active";
+
+interface RawCatalogProductRow {
+  id: string;
+  external_id: string | null;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  photos: string[] | null;
+  quantity: number;
+  is_active: boolean;
+}
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -122,11 +133,20 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Error reading the catalog."), 500, { requestId });
   }
 
-  // A null `id_externo` means the product did not come from a feed (manual or
+  // A null `external_id` means the product did not come from a feed (manual or
   // spreadsheet). Exclude it so the sync does not deactivate products it does not own.
-  const existingProducts = ((readRows ?? []) as unknown as CatalogProduct[]).filter(
-    (product) => product.id_externo !== null,
-  );
+  const existingProducts: CatalogProduct[] = ((readRows ?? []) as unknown as RawCatalogProductRow[])
+    .filter((product) => product.external_id !== null)
+    .map((product) => ({
+      id: product.id,
+      id_externo: product.external_id!,
+      nome: product.name,
+      descricao: product.description,
+      preco_cents: product.price_cents,
+      fotos: product.photos ?? [],
+      quantidade: product.quantity,
+      ativo: product.is_active,
+    }));
 
   const plano: RoundPlan = planRound(records, {
     existentes: existingProducts,
@@ -164,13 +184,33 @@ export async function POST(req: NextRequest): Promise<Response> {
   /** The database adapter for applying changes. Each method returns `null` on success: */
   const dbAdapter: FeedDatabase = {
     criar: async (row: ProductRow) => {
-      const { error } = await supabase.from("catalog_products").insert(row);
+      const { error } = await supabase.from("catalog_products").insert({
+        id: row.id,
+        organization_id: row.organization_id,
+        code: row.codigo,
+        name: row.nome,
+        description: row.descricao,
+        price_cents: row.preco_cents,
+        currency: row.moeda,
+        source: row.origem,
+        external_id: row.id_externo,
+        is_active: row.ativo,
+        ...(row.fotos !== undefined ? { photos: row.fotos } : {}),
+        ...(row.quantidade !== undefined ? { quantity: row.quantidade } : {}),
+      });
       return error ? error.message : null;
     },
     atualizar: async (id: string, fields: UpdateFields) => {
+      const dbFields: Record<string, unknown> = {};
+      if (fields.nome !== undefined) dbFields.name = fields.nome;
+      if (fields.descricao !== undefined) dbFields.description = fields.descricao;
+      if (fields.preco_cents !== undefined) dbFields.price_cents = fields.preco_cents;
+      if (fields.fotos !== undefined) dbFields.photos = fields.fotos;
+      if (fields.quantidade !== undefined) dbFields.quantity = fields.quantidade;
+      if (fields.ativo !== undefined) dbFields.is_active = fields.ativo;
       const { error } = await supabase
         .from("catalog_products")
-        .update(fields)
+        .update(dbFields)
         .eq("id", id)
         .eq("organization_id", orgId);
       return error ? error.message : null;
@@ -179,7 +219,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       // UPDATE, never DELETE: keep the row for history and proposals.
       const { error } = await supabase
         .from("catalog_products")
-        .update({ ativo: false })
+        .update({ is_active: false })
         .in("id", [...ids])
         .eq("organization_id", orgId);
       return error ? error.message : null;
@@ -209,14 +249,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       {
         organization_id: orgId,
         url: body.url,
-        formato,
-        mapeamento: body.mapeamento ?? {},
-        ativo: true,
-        ultima_leitura_em: new Date().toISOString(),
-        ultimo_resumo: applySummary,
+        format: formato,
+        field_mapping: body.mapeamento ?? {},
+        is_active: true,
+        last_read_at: new Date().toISOString(),
+        last_summary: applySummary,
         // The user just saw the sync succeed in the UI, so reset the failure count.
-        falhas_seguidas: 0,
-        ultimo_erro: null,
+        consecutive_failures: 0,
+        last_error: null,
       },
       { onConflict: "organization_id" },
     );

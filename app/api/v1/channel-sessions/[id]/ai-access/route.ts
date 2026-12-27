@@ -41,7 +41,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   if (!parsed.success) return fail("validation_failed", "Use phone numbers with the country code, e.g. +14155550100.", 422, { requestId });
   const { mode, test_phone_numbers } = parsed.data;
   // Atomic RPC: does not overwrite the other metadata settings.
-  const { data, error } = await createAdminClient().rpc("fn_configurar_pre_go_live_canal", {
+  const { data, error } = await createAdminClient().rpc("fn_configure_channel_pre_go_live", {
     p_org: auth.org.orgId, p_canal: id, p_modo: mode, p_numeros: test_phone_numbers,
   });
   if (error) return fail("internal_error", "Couldn't save the AI's access. Check that the database is up to date.", 500, { requestId });

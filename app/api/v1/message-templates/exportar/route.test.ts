@@ -84,7 +84,7 @@ describe("GET /message-templates/exportar", () => {
     expect(h.from).toHaveBeenCalledWith("message_templates");
     expect(c.filtros).toEqual({ organization_id: ORG, owner_user_id: null });
     expect(c.colunas()).toContain("title");
-    expect(c.colunas()).toContain("midias");
+    expect(c.colunas()).toContain("media");
   });
 
   it("builds the versioned envelope in the screen's order", async () => {
@@ -93,15 +93,15 @@ describe("GET /message-templates/exportar", () => {
         title: "Boas-vindas",
         body: "Olá! Como podemos ajudar?",
         shortcut: "bv",
-        mostrar_na_barra: true,
-        midias: [],
+        show_in_toolbar: true,
+        media: [],
       },
       {
         title: "Price",
         body: "Nosso valor é...",
         shortcut: null,
-        mostrar_na_barra: false,
-        midias: [],
+        show_in_toolbar: false,
+        media: [],
       },
     ];
     const c = queryBuilder({ data: rows, error: null });
@@ -121,7 +121,7 @@ describe("GET /message-templates/exportar", () => {
       ["atalho", "corpo", "mostrar_na_barra", "titulo"].sort(),
     );
     // The list order is the array's; no `ordem` number from the source leaks.
-    expect(c.ordens[0]).toBe("ordem");
+    expect(c.ordens[0]).toBe("sort_order");
   });
 
   it("media doesn't travel, and how much was left out goes in the header and the audit", async () => {
@@ -130,8 +130,8 @@ describe("GET /message-templates/exportar", () => {
         title: "Com foto",
         body: "segue",
         shortcut: "ft",
-        mostrar_na_barra: true,
-        midias: [
+        show_in_toolbar: true,
+        media: [
           {
             storage_path: `${ORG}/templates/t1/a.jpg`,
             media_mime: "image/jpeg",
@@ -172,8 +172,8 @@ describe("GET /message-templates/exportar", () => {
         title: "Script confidencial",
         body: "texto interno",
         shortcut: null,
-        mostrar_na_barra: true,
-        midias: [],
+        show_in_toolbar: true,
+        media: [],
       },
     ];
     const c = queryBuilder({ data: rows, error: null });
@@ -196,7 +196,8 @@ describe("GET /message-templates/exportar", () => {
       title: `R${i}`,
       body: "x",
       shortcut: null,
-      midias: [],
+      show_in_toolbar: true,
+      media: [],
     }));
     const c = queryBuilder({ data: rows, error: null });
     h.from.mockReturnValue(c.q);
@@ -218,7 +219,8 @@ describe("GET /message-templates/exportar", () => {
       title: `R${i}`,
       body: "x",
       shortcut: null,
-      midias: [],
+      show_in_toolbar: true,
+      media: [],
     }));
     h.from.mockReturnValue(queryBuilder({ data: rows, error: null }).q);
 
@@ -230,7 +232,7 @@ describe("GET /message-templates/exportar", () => {
 
   it("leaves as a download with the resource name and no cache", async () => {
     const c = queryBuilder({
-      data: [{ title: "a", body: "b", shortcut: null, midias: [] }],
+      data: [{ title: "a", body: "b", shortcut: null, show_in_toolbar: true, media: [] }],
       error: null,
     });
     h.from.mockReturnValue(c.q);

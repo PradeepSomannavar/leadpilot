@@ -480,7 +480,7 @@ export async function POST(req: NextRequest) {
             [org, body.id, config.channel_session_id],
           );
         } catch (error) {
-          // 23505 = `prospecting_one_running_canal`: someone claimed the number
+          // 23505 = `prospecting_one_running_channel`: someone claimed the number
           // between the check and the UPDATE.
           if ((error as { code?: string }).code === "23505")
             await assertChannelAvailable(db, org, body.id, config.channel_session_id);

@@ -32,6 +32,19 @@ import { POST } from "./route";
 
 const BODY = { nome: "Básico", preco_cents: 4990, intervalo: "mes", trial_dias: 14, max_assentos: 3, max_canais: 1, padrao_no_cadastro: true };
 const PLANO = { id: "cccccccc-0000-4000-8000-000000000001", ...BODY, moeda: "BRL", teto_ia_usd_cents: null, arquivado_em: null };
+const PLANO_DB = {
+  id: "cccccccc-0000-4000-8000-000000000001",
+  name: "Básico",
+  price_cents: 4990,
+  currency: "BRL",
+  billing_interval: "month",
+  trial_days: 14,
+  max_seats: 3,
+  max_channels: 1,
+  ai_cap_usd_cents: null,
+  default_at_signup: true,
+  archived_at: null,
+};
 const request = (body: unknown) =>
   new NextRequest("http://localhost/api/v1/admin/cobranca/planos", {
     method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" },
@@ -43,7 +56,7 @@ beforeEach(() => {
   h.ligada = true;
   h.provedor = "stripe";
   h.escrita.mockResolvedValue({ user: { id: h.ator }, platformAdmin: { user_id: h.ator, scope: "full", mfa_required: false } });
-  response = { data: PLANO };
+  response = { data: PLANO_DB };
   h.banco = fakeDb(() => response);
 });
 
@@ -51,7 +64,10 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
   it("⭐ USD plan with Stripe (migration 9332): saves the requested currency", async () => {
     const res = await POST(request({ ...BODY, moeda: "USD" }));
     expect(res.status).toBe(201);
-    expect(args(h.banco.cadeias[0]!, "insert")?.[0]).toEqual({ ...BODY, moeda: "USD", updated_by: h.ator });
+    expect(args(h.banco.cadeias[0]!, "insert")?.[0]).toEqual({
+      name: "Básico", price_cents: 4990, currency: "USD", billing_interval: "month",
+      trial_days: 14, max_seats: 3, max_channels: 1, default_at_signup: true, updated_by: h.ator,
+    });
   });
 
   it("⭐ EUR plan with Asaas: 422 with a message, nothing saved — Asaas would charge the amount as BRL", async () => {
@@ -73,8 +89,11 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     expect((await res.json()).data).toEqual(PLANO);
     expect(h.banco.cadeias).toHaveLength(1);
     const [insercao] = h.banco.cadeias;
-    expect(insercao!.tabela).toBe("cobranca_planos");
-    expect(args(insercao!, "insert")?.[0]).toEqual({ ...BODY, updated_by: h.ator });
+    expect(insercao!.tabela).toBe("billing_plans");
+    expect(args(insercao!, "insert")?.[0]).toEqual({
+      name: "Básico", price_cents: 4990, billing_interval: "month",
+      trial_days: 14, max_seats: 3, max_channels: 1, default_at_signup: true, updated_by: h.ator,
+    });
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "cobranca.plano_salvo", actorUserId: h.ator, resourceId: PLANO.id }),
     );
@@ -107,7 +126,7 @@ describe("POST /api/v1/admin/cobranca/planos", () => {
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("second sign-up plan (cobranca_planos_um_padrao index) → 409 state_conflict", async () => {
+  it("second sign-up plan (billing_plans_one_default index) → 409 state_conflict", async () => {
     response = { error: { code: "23505", message: "duplicate key" } };
     const res = await POST(request(BODY));
     expect(res.status).toBe(409);

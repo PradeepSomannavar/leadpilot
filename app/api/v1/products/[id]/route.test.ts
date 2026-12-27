@@ -57,7 +57,7 @@ describe("PATCH /api/v1/products/:id — changes only the supplied fields", () =
   it("changing only the price neither resets stock nor reactivates the product", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseWith(false) as never);
     expect((await patch({ preco_cents: 100 })).status).toBe(200);
-    expect(written).toEqual({ preco_cents: 100 });
+    expect(written).toEqual({ price_cents: 100 });
   });
 });
 
@@ -76,6 +76,6 @@ describe("PATCH /api/v1/products/:id — the capability follows the organization
   it("when enabled, writes the changes", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseWith(true) as never);
     expect((await patch({ capacidade: "256GB" })).status).toBe(200);
-    expect(written).toEqual({ capacidade: "256GB" });
+    expect(written).toEqual({ capacity: "256GB" });
   });
 });

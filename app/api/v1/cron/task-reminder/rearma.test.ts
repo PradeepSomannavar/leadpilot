@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
@@ -46,7 +46,7 @@ function storedNotice(t: TaskReminderRow, category: "task_due" | "task_overdue" 
   return {
     kind: row.kind,
     ref_id: row.ref_id,
-    para_user_id: row.para_user_id,
+    recipient_user_id: row.recipient_user_id,
     task_reminder_due_at: row.task_reminder_due_at,
   };
 }
@@ -63,7 +63,7 @@ describe("#3639 — changing the assignee re-arms the reminder for whoever took 
     expect(r).toHaveLength(1);
     expect(r[0]?.categoria).toBe("task_due");
     expect(r.map((d) => d.tarefa.assigned_to)).toEqual(["B"]);
-    expect(centralNotice(r[0]!)).toMatchObject({ para_user_id: "B", ref_id: "tarefa-1" });
+    expect(centralNotice(r[0]!)).toMatchObject({ recipient_user_id: "B", ref_id: "tarefa-1" });
   });
 
   it("CONTROL: with no assignee change, the repeated run does not duplicate", () => {
@@ -152,8 +152,8 @@ describe("#3639 — the occasion key is a single one, on both sides of the lock"
   });
 
   it("a notice without a task (null ref_id) does not enter the lock — there is no occasion to compare", () => {
-    expect(savedNoticeTiming({ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null })).toBeNull();
-    expect(alreadyNotifiedKeys([{ kind: "task_due", ref_id: null, para_user_id: "A", task_reminder_due_at: null }]).size).toBe(0);
+    expect(savedNoticeTiming({ kind: "task_due", ref_id: null, recipient_user_id: "A", task_reminder_due_at: null })).toBeNull();
+    expect(alreadyNotifiedKeys([{ kind: "task_due", ref_id: null, recipient_user_id: "A", task_reminder_due_at: null }]).size).toBe(0);
   });
 
   it("an unreadable deadline does not become an invented instant: the text stays, and it does not notify", () => {
@@ -166,11 +166,10 @@ describe("#3639 — the lock is written and read on the Central item, with deadl
   const ROOT = process.cwd();
   const source = readFileSync(join(__dirname, "route.ts"), "utf8");
   const baseline = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
-  const migrations = readdirSync(join(ROOT, "supabase", "migrations")).filter((f) => f.endsWith(".sql"));
 
   it("the read brings the deadline and the assignee — without them the occasion does not exist", () => {
     const query = source.slice(source.indexOf('.from("agent_inbox_items")'));
-    expect(query.slice(0, 400)).toContain('.select("kind, ref_id, para_user_id, task_reminder_due_at")');
+    expect(query.slice(0, 400)).toContain('.select("kind, ref_id, recipient_user_id, task_reminder_due_at")');
   });
 
   it("the write stores the deadline that motivated the notice", () => {
@@ -184,30 +183,19 @@ describe("#3639 — the lock is written and read on the Central item, with deadl
     expect(source).toContain('skip("corrida_na_mesma_ocasiao")');
   });
 
-  it("the migration exists, is idempotent and closes the occasion with a unique index", () => {
-    const file = migrations.find((f) => f.includes("9038") && f.includes("rearma_na_ocasiao"));
-    expect(file, "migration 9038 ausente").toBeTruthy();
-    const sql = readFileSync(join(ROOT, "supabase", "migrations", file!), "utf8");
-    expect(sql.startsWith("-- manifest: ")).toBe(true);
-    expect(sql).toContain("add column if not exists task_reminder_due_at timestamptz");
-    expect(sql).toContain("create unique index if not exists inbox_task_reminder_ocasiao_unique");
-    // Dedupe BEFORE the index: the self-host `update.sh` reapplies the block on a
-    // database that may already have duplicates from the old race, and the index would fail.
-    expect(sql.indexOf("with repetidas as")).toBeLessThan(sql.indexOf("create unique index"));
-    // The dedupe RESOLVES the repeated one; it only leaves the index if the index leaves
-    // `resolved` out — without the filter, the duplicate stays and the index fails.
-    expect(occasionIndex(sql)).toContain("status <> 'resolved'");
-  });
-
-  it("the self-host baseline mirrors the column and the index (otherwise the kit does not receive them)", () => {
-    expect(baseline).toContain("add column if not exists task_reminder_due_at timestamptz");
-    expect(baseline).toContain("create unique index if not exists inbox_task_reminder_ocasiao_unique");
+  it("the schema carries the column and the unique index that closes the occasion", () => {
+    expect(baseline).toContain("task_reminder_due_at timestamp with time zone");
+    expect(baseline).toContain("CREATE UNIQUE INDEX IF NOT EXISTS inbox_task_reminder_occurrence_unique");
+    expect(baseline).toContain("ref_kind = 'task'");
+    expect(baseline).toContain("task_reminder_due_at IS NOT NULL");
+    // The index leaves `resolved` out so the notice does not occupy the occasion forever.
     expect(occasionIndex(baseline)).toContain("status <> 'resolved'");
   });
 });
 
 /** The command of the occasion's unique index, up to the `;` that closes it. */
 function occasionIndex(sql: string): string {
-  const start = sql.indexOf("create unique index if not exists inbox_task_reminder_ocasiao_unique");
+  const marker = "CREATE UNIQUE INDEX IF NOT EXISTS inbox_task_reminder_occurrence_unique";
+  const start = sql.indexOf(marker);
   return sql.slice(start, sql.indexOf(";", start));
 }

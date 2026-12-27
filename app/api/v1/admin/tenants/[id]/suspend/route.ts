@@ -60,7 +60,7 @@ export async function POST(
     return fail("not_found", "Tenant not found", 404, { requestId });
   }
 
-  const { data, error } = await admin.rpc("fn_suspender_organizacao", {
+  const { data, error } = await admin.rpc("fn_suspend_organization", {
     p_org: tenantId,
     p_kind: KIND,
     p_motivo: body.reason,

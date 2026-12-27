@@ -62,7 +62,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
    * propagates it without saving a receipt, and a retry with the same key runs again …
    */
   async function payInstallment(): Promise<PaidInstallment> {
-    const { data, error } = await supabase.rpc("fn_honorarios_parcela_pagar", {
+    const { data, error } = await supabase.rpc("fn_pay_fee_installment", {
       p_org: orgId,
       p_parcela: installmentId,
       p_account_id: requestBody.account_id,

@@ -39,15 +39,16 @@ export async function POST() {
     return fail("provedor_indisponivel", "We can't reach the payment provider right now. Try again in a few minutes.", 503, { requestId });
   }
   const [subscriptionRow, org] = await Promise.all([
-    admin.from("cobranca_assinaturas").select("estado, assinaturas_vivas").eq("organization_id", orgId).maybeSingle(),
+    admin.from("billing_subscriptions").select("status, live_subscription_count").eq("organization_id", orgId).maybeSingle(),
     admin.from("organizations").select("status").eq("id", orgId).maybeSingle(),
   ]);
   if (subscriptionRow.error || org.error) return fail("internal_error", "Couldn't read the status.", 500, { requestId });
-  const subscription = subscriptionRow.data as { estado: string; assinaturas_vivas: number } | null;
+  const subscription = subscriptionRow.data as { status: string; live_subscription_count: number } | null;
+  const estadoMap: Record<string, string> = { active: "ativa", cancelled: "cancelada", past_due: "em_atraso" };
   return ok(
     {
-      estado: subscription?.estado ?? null,
-      assinaturas_vivas: subscription?.assinaturas_vivas ?? 0,
+      estado: subscription ? (estadoMap[subscription.status] ?? subscription.status) : null,
+      assinaturas_vivas: subscription?.live_subscription_count ?? 0,
       org_operante: isOperating((org.data as { status?: string } | null)?.status),
     },
     { requestId },

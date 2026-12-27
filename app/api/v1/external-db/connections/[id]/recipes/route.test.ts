@@ -8,7 +8,6 @@ const deps = vi.hoisted(() => ({
   admin: vi.fn(),
   modulo: vi.fn(),
   rate: vi.fn(),
-  receitas: vi.fn(),
   receitaDe: vi.fn(),
   validarFixos: vi.fn(),
   moduloDesligado: vi.fn(),
@@ -29,10 +28,8 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
 vi.mock("@/lib/external-db/recipes/instances", async (importOriginal) => {
   const actual = await importOriginal() as typeof import("@/lib/external-db/recipes/instances");
   return {
-    readRecipesFromDatabase: deps.receitas,
+    ...actual,
     validateRecipeFixedParams: deps.validarFixos,
-    updateRecipesSchema: actual.updateRecipesSchema,
-    InvalidFixedParamsError: actual.InvalidFixedParamsError,
   };
 });
 vi.mock("@/lib/external-db/recipes/record", async (importOriginal) => {
@@ -60,6 +57,14 @@ const INSTANCIA = {
   descricao: "Produtos publicados do WooCommerce",
   fixos: { prefixo: "wp_" },
   ativa: true,
+};
+const STORED_INSTANCE = {
+  id: INSTANCIA.id,
+  recipe: "woocommerce_products",
+  label: INSTANCIA.rotulo,
+  description: INSTANCIA.descricao,
+  fixed_parameters: { prefix: "wp_" },
+  active: true,
 };
 
 function database(response: { data: unknown; error?: unknown }) {
@@ -94,7 +99,6 @@ beforeEach(() => {
     user: { id: "u-1", idioma: "pt-BR" },
     org: { orgId: ORG, role: "admin" },
   });
-  deps.receitas.mockReturnValue({ ok: true, instancias: [INSTANCIA] });
   deps.receitaDe.mockReturnValue({
     id: "woocommerce-produtos",
     motores: ["mysql"],
@@ -104,7 +108,7 @@ beforeEach(() => {
 
 describe("GET /connections/:id/recipes", () => {
   it("reads with the session's organization_id and returns the recipes", async () => {
-    const { visto: seen, client } = database({ data: { receitas: [INSTANCIA] } });
+    const { visto: seen, client } = database({ data: { recipes: [STORED_INSTANCE] } });
     deps.admin.mockReturnValue(client);
     deps.role.mockResolvedValue({
       ok: true,
@@ -150,9 +154,8 @@ describe("GET /connections/:id/recipes", () => {
   });
 
   it("invalid recipes in the database: receitas [] (fail closed)", async () => {
-    const { client } = database({ data: { receitas: "lixo" } });
+    const { client } = database({ data: { recipes: "lixo" } });
     deps.admin.mockReturnValue(client);
-    deps.receitas.mockReturnValue({ ok: false });
 
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
 
@@ -165,7 +168,7 @@ describe("GET /connections/:id/recipes", () => {
 describe("PUT /connections/:id/recipes", () => {
   it("read-only support session: refuses BEFORE any read", async () => {
     deps.support.mockResolvedValue(new Response(null, { status: 403 }));
-    const { visto: seen, client } = database({ data: { receitas: [] } });
+    const { visto: seen, client } = database({ data: { recipes: [] } });
     deps.admin.mockReturnValue(client);
 
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
@@ -242,7 +245,7 @@ describe("PUT /connections/:id/recipes", () => {
 
   it("the organization comes from the session (organization_id in the body is ignored)", async () => {
     const { visto: seen, client } = database({
-      data: { receitas: [INSTANCIA], db_type: "mysql" },
+      data: { recipes: [STORED_INSTANCE], db_type: "mysql" },
     });
     deps.admin.mockReturnValue(client);
 
@@ -254,7 +257,7 @@ describe("PUT /connections/:id/recipes", () => {
   });
 
   it("Postgres connection with a MySQL-only recipe: 422 incompatible_recipe_engine", async () => {
-    const { visto: seen, client } = database({ data: { receitas: [], db_type: "postgres" } });
+    const { visto: seen, client } = database({ data: { recipes: [], db_type: "postgres" } });
     deps.admin.mockReturnValue(client);
     deps.role.mockResolvedValue({
       ok: true,
@@ -277,14 +280,15 @@ describe("PUT /connections/:id/recipes", () => {
 
   it("success: saves recipes and audits only COUNTS (never the fixed parameters)", async () => {
     const { visto: seen, client } = database({
-      data: { receitas: [INSTANCIA], db_type: "mysql" },
+      data: { recipes: [STORED_INSTANCE], db_type: "mysql" },
     });
     deps.admin.mockReturnValue(client);
 
     const res = await PUT(put({ receitas: [INSTANCIA] }), ctx);
 
     expect(res.status).toBe(200);
-    expect(seen.payload).toEqual({ receitas: [INSTANCIA] });
+    expect(seen.payload).toEqual({ recipes: [STORED_INSTANCE] });
+    expect((await res.json()).data).toEqual({ receitas: [INSTANCIA] });
     expect(deps.audit).toHaveBeenCalledOnce();
     const event = deps.audit.mock.calls[0]![0] as {
       action: string;

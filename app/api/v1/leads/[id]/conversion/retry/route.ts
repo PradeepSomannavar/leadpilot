@@ -24,7 +24,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const authz = await requireRole("admin", { requestId, resource: "ad_conversion_dispatches" });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("fn_solicitar_reenvio_conversao", {
+  const { data, error } = await admin.rpc("fn_request_conversion_retry", {
     p_org: authz.org.orgId,
     p_lead: parsed.data.id,
     ...(event.data !== "Purchase" ? { p_event: event.data } : {}),

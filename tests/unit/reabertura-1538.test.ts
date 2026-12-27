@@ -143,12 +143,12 @@ describe("clone (P-01): closed, only enters a new_business funnel", () => {
 
 describe("the triple of migration 0425 — column, FK and record", () => {
   const root = process.cwd();
-  const files = readdirSync(join(root, "supabase", "migrations"));
+  const files = readdirSync(join(root, "supabase", "legacy-migrations"));
   const name = files.find((a) => a.includes("_0425_"));
 
   it("exists, and the migration creates the column with FK and index", () => {
     expect(name).toBeTruthy();
-    const sql = readFileSync(join(root, "supabase", "migrations", name ?? ""), "utf8");
+    const sql = readFileSync(join(root, "supabase", "legacy-migrations", name ?? ""), "utf8");
     expect(sql).toContain("retomado_de_lead_id uuid");
     expect(sql).toContain("fk_crm_leads_retomado_de_lead");
     expect(sql).toContain("on delete set null");
@@ -157,23 +157,23 @@ describe("the triple of migration 0425 — column, FK and record", () => {
 
   it("the baseline appendix mirrors the migration (fresh installation receives the column)", () => {
     const baseline = readFileSync(join(root, "supabase", "baseline.sql"), "utf8");
-    expect(baseline).toContain("retomado_de_lead_id uuid");
-    expect(baseline).toContain("fk_crm_leads_retomado_de_lead");
-    expect(baseline).toContain("on delete set null");
+    expect(baseline).toContain("resumed_from_lead_id uuid");
+    expect(baseline).toContain("fk_crm_leads_retomado_de_lead FOREIGN KEY (resumed_from_lead_id)");
+    expect(baseline).toContain("REFERENCES public.crm_leads(id) ON DELETE SET NULL");
     expect(baseline).toContain("idx_crm_leads_retomado_de_lead");
   });
 
   it("the MANIFEST registers, and the generated types have the column in the THREE blocks", () => {
-    const manifest = readFileSync(join(root, "supabase", "migrations", "MANIFEST.md"), "utf8");
+    const manifest = readFileSync(join(root, "supabase", "legacy-migrations", "MANIFEST.md"), "utf8");
     expect(manifest).toContain("0425_retomada_como_novo_negocio");
 
 
 
     type Leads = Database["public"]["Tables"]["crm_leads"];
-    expectTypeOf<Leads["Row"]["retomado_de_lead_id"]>().toEqualTypeOf<string | null>();
-    expectTypeOf<Leads["Insert"]["retomado_de_lead_id"]>()
+    expectTypeOf<Leads["Row"]["resumed_from_lead_id"]>().toEqualTypeOf<string | null>();
+    expectTypeOf<Leads["Insert"]["resumed_from_lead_id"]>()
       .toEqualTypeOf<string | null | undefined>();
-    expectTypeOf<Leads["Update"]["retomado_de_lead_id"]>()
+    expectTypeOf<Leads["Update"]["resumed_from_lead_id"]>()
       .toEqualTypeOf<string | null | undefined>();
   });
 });

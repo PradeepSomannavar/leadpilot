@@ -7,7 +7,7 @@ const h = vi.hoisted(() => ({
   ligada: true,
   permitido: true,
   sincronizar: vi.fn(),
-  linha: { estado: "ativa", assinaturas_vivas: 1 } as Record<string, unknown> | null,
+  linha: { status: "active", live_subscription_count: 1 } as Record<string, unknown> | null,
   status: "active",
   banco: undefined as unknown as FakeDb,
 }));
@@ -27,7 +27,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   h.ligada = true;
   h.permitido = true;
-  h.linha = { estado: "ativa", assinaturas_vivas: 1 };
+  h.linha = { status: "active", live_subscription_count: 1 };
   h.status = "active";
   h.banco = fakeDb(responder);
   h.papel.mockResolvedValue({ ok: true, user: { id: "admin-1" }, org: { orgId: ORG } });
@@ -42,7 +42,7 @@ describe("sincronizar pela tela", () => {
   });
 
   it("ainda devendo e suspensa: a tela recebe os dois fatos", async () => {
-    h.linha = { estado: "em_atraso", assinaturas_vivas: 1 };
+    h.linha = { status: "past_due", live_subscription_count: 1 };
     h.status = "suspended";
     h.sincronizar.mockResolvedValue({ tipo: "aplicada", estado: "em_atraso", mudou: false, acao: "nada" });
     expect((await (await POST()).json()).data).toEqual({ estado: "em_atraso", assinaturas_vivas: 1, org_operante: false });

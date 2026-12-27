@@ -49,7 +49,7 @@ function supabaseWith(
 ) {
   const write = (rows: Array<Record<string, unknown>>) =>
     Promise.resolve({
-      error: rows.some((row) => rejectedCodes.includes(String(row.codigo)))
+      error: rows.some((row) => rejectedCodes.includes(String(row.code)))
         ? { code: "23514", message: "gravação recusada pelo banco" }
         : null,
     });
@@ -76,8 +76,8 @@ function supabaseWith(
                   : {
                       data: existingCodes.slice(de, to + 1).map((codigo) => ({
                         id: idDe(codigo),
-                        codigo,
-                        fotos: photosByCode[codigo] ?? null,
+                        code: codigo,
+                        photos: photosByCode[codigo] ?? null,
                       })),
                       error: null,
                     },
@@ -147,7 +147,7 @@ describe("POST /api/v1/products/import — reimporting does not overwrite curren
     await POST(await request(csv("IP15,iPhone 15,5499,00")));
 
     expect(upserts).toHaveLength(1);
-    expect(upserts[0]![0]).toMatchObject({ codigo: "IP15", moeda: "MXN" });
+    expect(upserts[0]![0]).toMatchObject({ code: "IP15", currency: "MXN" });
   });
 
   it("an EXISTING product's currency is untouched even if the organization changed currency", async () => {
@@ -156,9 +156,9 @@ describe("POST /api/v1/products/import — reimporting does not overwrite curren
 
     await POST(await request(csv("AND-01,Galaxy S24,3999,00")));
 
-    const existingRow = upserts.flat().find((l) => l.codigo === "AND-01");
+    const existingRow = upserts.flat().find((l) => l.code === "AND-01");
     expect(existingRow).toBeDefined();
-    expect(existingRow).not.toHaveProperty("moeda");
+    expect(existingRow).not.toHaveProperty("currency");
   });
 
   it("a spreadsheet with both cases writes each group in the correct shape", async () => {
@@ -170,10 +170,10 @@ describe("POST /api/v1/products/import — reimporting does not overwrite curren
     );
 
     const all = upserts.flat();
-    const newProduct = all.find((l) => l.codigo === "IP15");
-    const existing = all.find((l) => l.codigo === "AND-01");
-    expect(newProduct).toMatchObject({ moeda: "USD" });
-    expect(existing).not.toHaveProperty("moeda");
+    const newProduct = all.find((l) => l.code === "IP15");
+    const existing = all.find((l) => l.code === "AND-01");
+    expect(newProduct).toMatchObject({ currency: "USD" });
+    expect(existing).not.toHaveProperty("currency");
   });
 });
 
@@ -263,14 +263,14 @@ describe("POST /api/v1/products/import — product codes are case-insensitive", 
   it("a code with the EXACT same casing as the catalog still updates", async () => {
     const { corpo: body } = await importProducts(["IP15"], "IP15,iPhone 15,4999");
 
-    expect(upserts.flat().map((l) => l.codigo)).toEqual(["IP15"]);
+    expect(upserts.flat().map((l) => l.code)).toEqual(["IP15"]);
     expect(body.data).toMatchObject({ criados: 0, atualizados: 1, erros: [] });
   });
 
   it("only the differently cased row is rejected; the rest of the spreadsheet is imported", async () => {
     const { corpo: body } = await importProducts(["IP15"], "IP16,iPhone 16,6499\nip15,iPhone 15,4999");
 
-    expect(upserts.flat().map((l) => l.codigo)).toEqual(["IP16"]);
+    expect(upserts.flat().map((l) => l.code)).toEqual(["IP16"]);
     expect(body.data).toMatchObject({ criados: 1, atualizados: 0 });
     expect(body.data.erros).toHaveLength(1);
   });
@@ -309,7 +309,7 @@ describe("POST /api/v1/products/import — invalid stock never reaches the datab
 
     expect(res.status).toBe(200);
     expect(upserts.flat()).toEqual([
-      expect.objectContaining({ codigo: "P2", quantidade: 3, organization_id: ORG_ID }),
+      expect.objectContaining({ code: "P2", quantity: 3, organization_id: ORG_ID }),
     ]);
     expect(body.data).toMatchObject({ total_linhas: 2, criados: 1, atualizados: 0 });
     expect(body.data.erros).toEqual([{
@@ -390,12 +390,12 @@ describe("POST /api/v1/products/import — photo by URL", () => {
     expect(res.status).toBe(200);
     expect(body.data).toMatchObject({ criados: 1, atualizados: 0, erros: [] });
 
-    const row = upserts.flat().find((l) => l.codigo === "IP15")!;
-    expect(row.fotos).toHaveLength(1);
+    const row = upserts.flat().find((l) => l.code === "IP15")!;
+    expect(row.photos).toHaveLength(1);
 
     // This is the UI path accepted by agent reads (`fotoPertenceAoProduto`),
     // using the same bucket upload rather than a second one.
-    const path = (row.fotos as string[])[0]!;
+    const path = (row.photos as string[])[0]!;
     expect(photoBelongsToProduct(path, ORG_ID, row.id as string)).toBe(true);
 
     expect(sonda.uploads).toHaveLength(1);
@@ -405,7 +405,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
 
     // Use `insert`, not upsert: a photo-folder `id` must not be overwritten by
     // `DO UPDATE` if a product with this code appears in a concurrent request.
-    expect(insercoes.flat().map((l) => l.codigo)).toEqual(["IP15"]);
+    expect(insercoes.flat().map((l) => l.code)).toEqual(["IP15"]);
   });
 
   it("the URL is checked by the egress guard BEFORE downloading", async () => {
@@ -426,8 +426,8 @@ describe("POST /api/v1/products/import — photo by URL", () => {
 
     await POST(await request(csv("IP15,iPhone 15,5499,00")));
 
-    const row = upserts.flat().find((l) => l.codigo === "IP15")!;
-    expect(row).not.toHaveProperty("fotos");
+    const row = upserts.flat().find((l) => l.code === "IP15")!;
+    expect(row).not.toHaveProperty("photos");
     expect(row).not.toHaveProperty("id");
     expect(sonda.uploads).toEqual([]);
   });
@@ -456,7 +456,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
       { linha: 2, motivo: `I couldn't download the photo (HTTP 404): ${PHOTO_URL}` },
     ]);
     // The rejected row never reaches the database, and nothing remains in the bucket.
-    expect(upserts.flat().map((l) => l.codigo)).toEqual(["PERF"]);
+    expect(upserts.flat().map((l) => l.code)).toEqual(["PERF"]);
     expect(sonda.uploads).toEqual([]);
   });
 
@@ -496,7 +496,7 @@ describe("POST /api/v1/products/import — photo by URL", () => {
         linha: 2,
         motivo: expect.stringContaining(secondPhoto),
       }]);
-      expect(upserts.flat().map((row) => row.codigo)).toEqual(["BOA"]);
+      expect(upserts.flat().map((row) => row.code)).toEqual(["BOA"]);
       expect(sonda.guardadas).toEqual([PHOTO_URL, secondPhoto]);
       expect(chunks).toBe(failure === "redirecionamento" ? 0 : 2);
       // The first photo for the rejected row was already uploaded; remove the entire partial set.
@@ -570,10 +570,10 @@ describe("POST /api/v1/products/import — photo by URL", () => {
 
     await POST(await request(spreadsheetWithPhoto(`AND-01,Galaxy S24,3999,${PHOTO_URL}`)));
 
-    const row = upserts.flat().find((l) => l.codigo === "AND-01")!;
+    const row = upserts.flat().find((l) => l.code === "AND-01")!;
     // An existing product does NOT get an `id` in its row shape (do not overwrite its key).
     expect(row).not.toHaveProperty("id");
-    const path = (row.fotos as string[])[0]!;
+    const path = (row.photos as string[])[0]!;
     expect(photoBelongsToProduct(path, ORG_ID, oldId)).toBe(true);
     expect(insercoes).toEqual([]);
     // The photo replaced by the spreadsheet is not left orphaned in the bucket.
@@ -634,13 +634,13 @@ describe("POST /api/v1/products/import — spreadsheet descriptions", () => {
     );
     const body = (await res.json()) as { data: { descricoes: number } };
 
-    expect(upserts.flat().every((l) => !("descricao" in l))).toBe(true);
+    expect(upserts.flat().every((l) => !("description" in l))).toBe(true);
     expect(atualizacoes).toEqual([
       {
-        valores: { descricao: "Tela de 6 polegadas" },
+        valores: { description: "Tela de 6 polegadas" },
         filtros: [
           ["organization_id", ORG_ID],
-          ["codigo", "IP15"],
+          ["code", "IP15"],
         ],
       },
     ]);

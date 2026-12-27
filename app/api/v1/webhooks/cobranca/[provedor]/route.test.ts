@@ -47,7 +47,7 @@ function responder(c: Chain): Answer {
     if (op === "select") return { data: { id: "linha-1", status: m.statusExistente } };
     return { data: null };
   }
-  if (c.tabela === "cobranca_assinaturas") {
+  if (c.tabela === "billing_subscriptions") {
     if (m.lancaDona) throw new TypeError("fetch failed");
     return m.erroDona ? { error: { code: "08000", message: "sem banco" } } : { data: m.dona };
   }

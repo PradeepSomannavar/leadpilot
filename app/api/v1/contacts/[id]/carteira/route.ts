@@ -115,14 +115,14 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   // Previous value for audit and change detection: read using the session and org.
   const { data: contact, error: readError } = await supabase
     .from("contacts")
-    .select("id, carteira_user_id")
+    .select("id, portfolio_user_id")
     .eq("id", contactId)
     .eq("organization_id", orgId)
     .maybeSingle();
   if (readError) {
     return fail("contact_not_found", t("Contact not found in this company."), 404, { requestId });
   }
-  const previousOwner = (contact as { carteira_user_id?: string | null } | null)?.carteira_user_id ?? null;
+  const previousOwner = (contact as { portfolio_user_id?: string | null } | null)?.portfolio_user_id ?? null;
 
   // #3746 — Check OWNERSHIP here, not in the UI. An `agent` can change a customer
   // in their own portfolio, or an UNOWNED customer whose conversation is with …
@@ -140,12 +140,16 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   // #3732: the number each conversation for this contact used BEFORE the change.
   const previousNumbers = await contactConversations(admin, orgId, contactId);
 
-  const { error } = await admin.rpc("fn_definir_carteira_do_cliente", {
+  const SOURCE_TO_DB: Record<string, string> = {
+    importacao: "import",
+    atribuicao_automatica: "automatic_assignment",
+  };
+  const { error } = await admin.rpc("fn_set_customer_portfolio", {
     p_org: orgId,
     p_actor: authz.user.id,
     p_contact: contactId,
     p_dono: owner,
-    p_origem: source,
+    p_origem: SOURCE_TO_DB[source] ?? source,
   });
   if (error) {
     const rejection = mapRpcRejection(error);

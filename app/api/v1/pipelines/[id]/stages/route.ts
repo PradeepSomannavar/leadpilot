@@ -44,7 +44,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // opens a notice in Central. Without these fields, the pipeline settings
     // screen shows empty values immediately after saving (issue #2999).
     .select(
-      "id, name, position, is_won, is_lost, expected_duration_hours, win_probability, avisar_na_central",
+      "id, name, position, is_won, is_lost, expected_duration_hours, win_probability, notify_in_inbox",
     )
     .eq("organization_id", authz.org.orgId)
     .eq("pipeline_id", id)
@@ -60,7 +60,14 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     flows = null;
   }
 
-  return ok(anexaFluxos((data ?? []) as Array<{ id: string }>, flows), { requestId });
+  // W3-04: DB stores the field as `notify_in_inbox`; the API contract keeps
+  // the Portuguese key (`avisar_na_central`) that clients already consume.
+  const stages = (data ?? []).map(({ notify_in_inbox, ...stage }) => ({
+    ...stage,
+    avisar_na_central: notify_in_inbox === true,
+  }));
+
+  return ok(anexaFluxos(stages, flows), { requestId });
 }
 
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {

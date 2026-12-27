@@ -30,6 +30,19 @@ const CATEGORIES = [
   "outro",
 ] as const;
 
+const CATEGORY_TO_DB: Record<(typeof CATEGORIES)[number], string> = {
+  consulta: "consultation",
+  procedimento: "procedure",
+  retorno: "return_visit",
+  visita: "visit",
+  vistoria: "inspection",
+  reuniao: "meeting",
+  call: "call",
+  orcamento: "quote",
+  demonstracao: "demonstration",
+  outro: "other",
+};
+
 const LOCAIS = ["in_person", "phone", "whatsapp", "video_link", "google_meet"] as const;
 
 /** These limits MATCH the database CHECK by design. */
@@ -288,10 +301,17 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const templateRejection = await reminderTemplateRejection(admin, authz.organizationId, readResult.data, t, requestId);
   if (templateRejection) return templateRejection;
-  const { service_draft, ...fields } = readResult.data;
+  const { service_draft, levar_dados_do_negocio, category, ...fields } = readResult.data;
   const { data, error } = await admin
     .from("calendar_event_types")
-    .insert({ ...fields, ...(service_draft ? { service_enabled: true, is_active: false, default_owner_user_id: null } : {}), organization_id: authz.organizationId, slug: slugDe(readResult.data.name) })
+    .insert({
+      ...fields,
+      category: CATEGORY_TO_DB[category],
+      ...(levar_dados_do_negocio !== undefined ? { include_deal_data: levar_dados_do_negocio } : {}),
+      ...(service_draft ? { service_enabled: true, is_active: false, default_owner_user_id: null } : {}),
+      organization_id: authz.organizationId,
+      slug: slugDe(readResult.data.name),
+    })
     .select("id, slug")
     .single();
 
@@ -347,7 +367,13 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     });
   }
   const { id, ...bruto } = readResult.data;
-  const fieldShape = Object.fromEntries(Object.entries(bruto).filter(([, v]) => v !== undefined));
+  const fieldShape: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(bruto)) {
+    if (v === undefined) continue;
+    if (k === "levar_dados_do_negocio") fieldShape.include_deal_data = v;
+    else if (k === "category") fieldShape.category = CATEGORY_TO_DB[v as (typeof CATEGORIES)[number]] ?? v;
+    else fieldShape[k] = v;
+  }
   if (Object.keys(fieldShape).length === 0) {
     // Reject instead of issuing an empty UPDATE: claiming "updated" when
     // nothing changed is the same kind of lie as "Marked ✓" without a database row.

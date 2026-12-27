@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { InvalidFixedParamsError, validateRecipeFixedParams } from "./instances";
+import { InvalidFixedParamsError, readRecipesFromDatabase, recipesToDatabase, validateRecipeFixedParams } from "./instances";
 
 
 const FIXED_OK = {
@@ -11,6 +11,32 @@ const FIXED_OK = {
   ],
   categorias: [],
 };
+
+it("round-trips stored English schema keys and enums without translating external data", () => {
+  const instance = {
+    id: "33333333-3333-4333-8333-333333333333",
+    receita: "wordpress-conteudo",
+    rotulo: "preco",
+    descricao: "",
+    fixos: FIXED_OK,
+    ativa: true,
+  };
+  const stored = [{
+    id: instance.id,
+    recipe: "wordpress_content",
+    label: "preco",
+    description: "",
+    fixed_parameters: {
+      prefix: "wp_",
+      post_type: "imovel",
+      fields: [{ key: "preco", label: "Selling price", meta_key: "preco", type: "price", filter: "maximum" }],
+      categories: [],
+    },
+    active: true,
+  }];
+  expect(recipesToDatabase([instance])).toEqual(stored);
+  expect(readRecipesFromDatabase(stored)).toEqual({ ok: true, instancias: [instance] });
+});
 
 
 function reasonsOf(fixed: unknown): Record<string, string[]> {

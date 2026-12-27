@@ -55,7 +55,7 @@ function makeAdminStub(nuvemshop: { status: string; expires_at: string | null } 
       throw new Error(`unexpected table ${table}`);
     },
     rpc: async (fn: string) => {
-      if (fn !== "fn_gasto_de_ia_do_mes") throw new Error(`unexpected rpc ${fn}`);
+      if (fn !== "fn_monthly_ai_spend") throw new Error(`unexpected rpc ${fn}`);
       return { data: 0, error: null };
     },
   };

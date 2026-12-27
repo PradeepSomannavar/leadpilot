@@ -20,7 +20,7 @@ export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
 
 /** Importing the number's history (#999), from the Connections screen. */
-const TABLE = "importacoes_de_historico";
+const TABLE = "history_imports";
 const ARCHIVE_DISABLED = "Turn on 'Keep history' and connect the number again";
 
 /** The organization's session, or an error response (404 if no session, 500 if the database failed). */
@@ -68,13 +68,13 @@ const bodySchema = z.discriminatedUnion("acao", [
  * States where a history import is still "in progress" for the number. Recovery imports start as
  * `aguardando` and the cron advances them to `rodando`:
  */
-const IN_PROGRESS = ["aguardando", "rodando"] as const;
+const IN_PROGRESS = ["waiting", "running"] as const;
 
 /** Where each action can start, where it goes, and what it audits. */
 const TRANSITIONS = {
-  importar: { de: ["previa"], para: "rodando", acao: "channel.historico_import_started" },
-  cancelar: { de: ["previa", "rodando", "erro", "aguardando"], para: "cancelada", acao: "channel.historico_import_cancelled" },
-  retomar: { de: ["erro"], para: "rodando", acao: "channel.historico_import_resumed" },
+  importar: { de: ["preview"], para: "running", acao: "channel.historico_import_started" },
+  cancelar: { de: ["preview", "running", "error", "waiting"], para: "cancelled", acao: "channel.historico_import_cancelled" },
+  retomar: { de: ["error"], para: "running", acao: "channel.historico_import_resumed" },
 } as const satisfies Record<string, { de: readonly string[]; para: string; acao: AuditAction }>;
 
 /**
@@ -98,13 +98,13 @@ async function hasImportInProgress(
   return { ocupado: data !== null };
 }
 
-/** Analysis-round preview (`fn_previa_historico_analise`, migration 9350): */
+/** Analysis-round preview (`fn_history_analysis_preview`, migration 9350): */
 async function readAnalysisPreview(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
   importId: string,
 ): Promise<{ previa: HistoryAnalysisPreview } | { erro: true }> {
-  const { data, error } = await admin.rpc("fn_previa_historico_analise", {
+  const { data, error } = await admin.rpc("fn_history_analysis_preview", {
     p_org: orgId,
     p_importacao: importId,
     p_limite: MAX_CUSTOMERS_PER_ROUND,
@@ -131,7 +131,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .select("*")
     .eq("organization_id", auth.org.orgId)
     .eq("channel_session_id", id)
-    .eq("origem", "manual")
+    .eq("origin", "manual")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -141,7 +141,7 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
     .select("*")
     .eq("organization_id", auth.org.orgId)
     .eq("channel_session_id", id)
-    .eq("origem", "queda")
+    .eq("origin", "outage")
     .in("status", [...IN_PROGRESS])
     .order("created_at", { ascending: false })
     .limit(1)
@@ -149,9 +149,9 @@ export async function GET(_req: NextRequest, { params }: Context): Promise<Respo
   if (recoveryError) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
   let analysis: Record<string, number> | null = null;
   let analysisPreview: HistoryAnalysisPreview | null = null;
-  if (data && (data as { status?: string }).status === "concluida") {
+  if (data && (data as { status?: string }).status === "completed") {
     const importId = (data as { id: string }).id;
-    const { data: summary, error: summaryError } = await admin.rpc("fn_resumo_historico_analise", {
+    const { data: summary, error: summaryError } = await admin.rpc("fn_history_analysis_summary", {
       p_org: auth.org.orgId,
       p_importacao: importId,
     });
@@ -224,11 +224,11 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
       .insert({
         organization_id: orgId,
         channel_session_id: id,
-        status: "previa",
-        dias: request.dias,
-        escopo: request.escopo,
-        previa,
-        criada_por: auth.user.id,
+        status: "preview",
+        days: request.dias,
+        scope: request.escopo === "so_crm" ? "crm_only" : "all",
+        preview: previa,
+        created_by: auth.user.id,
       } as never)
       .select("*")
       .single();
@@ -241,14 +241,14 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
   if (request.acao === "analisar") {
     const { data: importRecord, error: importError } = await admin
       .from(TABLE)
-      .select("id, status, origem")
+      .select("id, status, origin")
       .eq("id", request.importacaoId)
       .eq("organization_id", orgId)
       .eq("channel_session_id", id)
       .maybeSingle();
     if (importError) return fail("internal_error", "Couldn't read the import.", 500, { requestId });
     if (!importRecord) return fail("not_found", "Import not found.", 404, { requestId });
-    if (importRecord.status !== "concluida" || importRecord.origem !== "manual") {
+    if (importRecord.status !== "completed" || importRecord.origin !== "manual") {
       return fail("invalid_state_transition", "Only a completed manual import can be analyzed.", 409, { requestId });
     }
     const parsed = await readAnalysisPreview(admin, orgId, request.importacaoId);
@@ -262,14 +262,14 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
     if (previa.nesta_rodada === 0) {
       return fail("state_conflict", "There are no customers to analyze in this import.", 409, { requestId });
     }
-    const { data: summary, error: summaryError } = await admin.rpc("fn_resumo_historico_analise", {
+    const { data: summary, error: summaryError } = await admin.rpc("fn_history_analysis_summary", {
       p_org: orgId,
       p_importacao: request.importacaoId,
     });
     if (summaryError) return fail("internal_error", "Couldn't read the analysis.", 500, { requestId });
     // The limit is what the administrator confirmed. If the count has grown since the
     // screen, the excess waits for the next round; if it has shrunk, process what remains.
-    const { data: enfileiradas, error } = await admin.rpc("fn_enqueue_historico_analise", {
+    const { data: enfileiradas, error } = await admin.rpc("fn_enqueue_history_analysis", {
       p_org: orgId,
       p_importacao: request.importacaoId,
       p_limite: request.clientesConfirmados,
@@ -312,7 +312,7 @@ export async function POST(req: NextRequest, { params }: Context): Promise<Respo
   if (!current) return fail("not_found", "Import not found.", 404, { requestId });
 
   const patch: Record<string, unknown> = { status: t.para, updated_at: new Date().toISOString() };
-  if (request.acao === "retomar") patch.erro = null;
+  if (request.acao === "retomar") patch.error = null;
   const { data: updated, error } = await admin
     .from(TABLE)
     .update(patch as never)

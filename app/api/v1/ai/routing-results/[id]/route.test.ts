@@ -28,7 +28,7 @@ beforeEach(() => {
       update: (v: Record<string,unknown>) => { wrote = v; return chain; },
       eq: (c: string, v: unknown) => { filters.push([name,c,v]); return chain; },
       maybeSingle: async () => ({ data: found ? name === 'jev_router_decisions'
-        ? { id: ID, router_id: ROUTER, revisao: null, agent_id_esperado: null }
+        ? { id: ID, router_id: ROUTER, review: null, expected_agent_id: null }
         : { agent_id: AGENT } : null, error: null }),
       then: (resolve: (v: unknown) => unknown) => resolve({ error: null }),
     };
@@ -48,7 +48,7 @@ describe('human review of the decision', () => {
   it('saves the review with an agent from the same router, plus audit', async () => {
     const out = await request({ revisao: 'incorreto', agent_id_esperado: AGENT });
     expect(out.status).toBe(200);
-    expect(wrote).toMatchObject({ revisao: 'incorreto', agent_id_esperado: AGENT });
+    expect(wrote).toMatchObject({ review: 'incorrect', expected_agent_id: AGENT });
     expect(filters).toContainEqual(['jev_router_decisions','organization_id',ORG]);
     expect(filters).toContainEqual(['ai_router_members','router_id',ROUTER]);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'ai.router_decision_reviewed', organizationId: ORG }));

@@ -49,12 +49,12 @@ export async function GET(): Promise<Response> {
     supabase
       .from("calendar_waitlist")
       .select(
-        "id, contact_id, event_type_id, owner_user_id, status, urgencia, janelas, valido_ate, oferta_expira_em, consentimento_em, consentimento_origem, observacoes, created_at",
+        "id, contact_id, event_type_id, owner_user_id, status, urgency, windows, valid_until, offer_expires_at, consented_at, consent_source, notes, created_at",
       )
       .eq("organization_id", org)
       .in("status", ["waiting", "offered"])
-      .is("fora_da_fila_em", null)
-      .order("urgencia", { ascending: false })
+      .is("removed_from_waitlist_at", null)
+      .order("urgency", { ascending: false })
       .order("created_at", { ascending: true })
       .limit(200),
   ]);

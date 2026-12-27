@@ -109,7 +109,7 @@ export interface RetentionResult {
   candidatos_do_golden_tem_resto: boolean;
   /**
    * Expired message MEDIA queued for removal (migration 0557,
-   * issue #1534) — `expired + orphaned` from `fn_enfileirar_midia_vencida`, the same …
+   * issue #1534) — `expired + orphaned` from `fn_enqueue_expired_media`, the same …
    */
   midia_enfileirada: number;
   /** The `deleted` row from the MEDIA QUEUE purged this run (0435/#1765). */
@@ -168,22 +168,22 @@ export interface RetentionResult {
 export interface PruneDb {
   rpc(
     name:
-      | "fn_podar_fila_de_jobs"
-      | "fn_expurgar_auditoria_vencida"
-      | "fn_expurgar_espelho_da_agenda"
-      | "fn_expurgar_nonces_de_oauth"
-      | "fn_expurgar_conversa_do_caso_vencida"
-      | "fn_expurgar_passagens_vencidas"
-      | "fn_expurgar_avisos_de_caso_vencidos"
-      | "fn_expurgar_avisos_de_agendamento_vencidos"
-      | "fn_expurgar_prospeccao_vencida"
-      | "fn_expurgar_observacoes_do_jev"
-      | "fn_expurgar_candidatos_do_golden"
-      | "fn_expurgar_telemetria_de_ia_vencida"
-      | "fn_expurgar_ritmo_de_envio_vencido"
-      | "fn_expurgar_copias_enviadas_vencidas"
-      | "fn_expurgar_checkpoints_superados"
-      | "fn_expurgar_traco_do_turno_vencido",
+      | "fn_prune_job_queue"
+      | "fn_purge_expired_audit"
+      | "fn_purge_calendar_mirror"
+      | "fn_purge_oauth_nonces"
+      | "fn_purge_expired_case_conversation"
+      | "fn_purge_expired_handoffs"
+      | "fn_purge_expired_case_notices"
+      | "fn_purge_expired_appointment_notices"
+      | "fn_purge_expired_prospecting"
+      | "fn_purge_jev_observations"
+      | "fn_purge_golden_candidates"
+      | "fn_purge_expired_ai_telemetry"
+      | "fn_purge_expired_pacing_ledger"
+      | "fn_purge_expired_outbound_copies"
+      | "fn_purge_superseded_checkpoints"
+      | "fn_purge_expired_turn_traces",
     args: { p_retencao_dias: number; p_limite: number },
   ): Promise<{ data: number | null; error: { message: string } | null }>;
   /** The TWELFTH purge (migration 0557, issue #1534): media retention. */
@@ -214,22 +214,22 @@ class DrainInterrupted<T> extends Error {
 async function drenar(
   db: PruneDb,
   nome:
-    | "fn_podar_fila_de_jobs"
-    | "fn_expurgar_auditoria_vencida"
-    | "fn_expurgar_espelho_da_agenda"
-    | "fn_expurgar_nonces_de_oauth"
-    | "fn_expurgar_conversa_do_caso_vencida"
-    | "fn_expurgar_passagens_vencidas"
-    | "fn_expurgar_avisos_de_caso_vencidos"
-    | "fn_expurgar_avisos_de_agendamento_vencidos"
-    | "fn_expurgar_prospeccao_vencida"
-    | "fn_expurgar_observacoes_do_jev"
-    | "fn_expurgar_candidatos_do_golden"
-    | "fn_expurgar_telemetria_de_ia_vencida"
-    | "fn_expurgar_ritmo_de_envio_vencido"
-    | "fn_expurgar_copias_enviadas_vencidas"
-    | "fn_expurgar_checkpoints_superados"
-    | "fn_expurgar_traco_do_turno_vencido",
+    | "fn_prune_job_queue"
+    | "fn_purge_expired_audit"
+    | "fn_purge_calendar_mirror"
+    | "fn_purge_oauth_nonces"
+    | "fn_purge_expired_case_conversation"
+    | "fn_purge_expired_handoffs"
+    | "fn_purge_expired_case_notices"
+    | "fn_purge_expired_appointment_notices"
+    | "fn_purge_expired_prospecting"
+    | "fn_purge_jev_observations"
+    | "fn_purge_golden_candidates"
+    | "fn_purge_expired_ai_telemetry"
+    | "fn_purge_expired_pacing_ledger"
+    | "fn_purge_expired_outbound_copies"
+    | "fn_purge_superseded_checkpoints"
+    | "fn_purge_expired_turn_traces",
   dias: number,
 ): Promise<{ apagadas: number; lotes: number; temResto: boolean }> {
   let deleted = 0;
@@ -277,7 +277,7 @@ async function drainDrafts(
   return { apagadas: deleted, lotes: batches, temResto: true };
 }
 
-/** The JSONB return value of `fn_enfileirar_midia_vencida` (0432/0557). */
+/** The JSONB return value of `fn_enqueue_expired_media` (0432/0557). */
 export interface MediaQueueResult {
   vencidas?: number;
   orfas?: number;
@@ -294,7 +294,7 @@ async function drainMedia(
   for (let i = 0; i < MAX_BATCHES; i += 1) {
     const { data, error } = await db.enfileirarMidia(BATCH_SIZE);
     if (error) {
-      throw new DrainInterrupted(`fn_enfileirar_midia_vencida: ${error.message}`, {
+      throw new DrainInterrupted(`fn_enqueue_expired_media: ${error.message}`, {
         enfileirada: queued,
         expurgada: purged,
         lotes: batches,
@@ -451,45 +451,45 @@ export async function pruneHistory(
   const falhas: string[] = [];
   const zeroed = { apagadas: 0, lotes: 0, temResto: false };
 
-  const jobs = await executarDreno(falhas, "fn_podar_fila_de_jobs", () => drenar(db, "fn_podar_fila_de_jobs", queue.dias), zeroed);
-  const rows = await executarDreno(falhas, "fn_expurgar_auditoria_vencida", () => drenar(db, "fn_expurgar_auditoria_vencida", auditRetention.dias), zeroed);
-  const events = await executarDreno(falhas, "fn_expurgar_espelho_da_agenda", () => drenar(db, "fn_expurgar_espelho_da_agenda", mirrorRetention.dias), zeroed);
+  const jobs = await executarDreno(falhas, "fn_prune_job_queue", () => drenar(db, "fn_prune_job_queue", queue.dias), zeroed);
+  const rows = await executarDreno(falhas, "fn_purge_expired_audit", () => drenar(db, "fn_purge_expired_audit", auditRetention.dias), zeroed);
+  const events = await executarDreno(falhas, "fn_purge_calendar_mirror", () => drenar(db, "fn_purge_calendar_mirror", mirrorRetention.dias), zeroed);
   // Fourth purge: already-consumed OAuth nonces. `state` lasts ten minutes,
   // so one day is a generous margin — without this line, the table …
-  const nonces = await executarDreno(falhas, "fn_expurgar_nonces_de_oauth", () => drenar(db, "fn_expurgar_nonces_de_oauth", 1), zeroed);
+  const nonces = await executarDreno(falhas, "fn_purge_oauth_nonces", () => drenar(db, "fn_purge_oauth_nonces", 1), zeroed);
   // Fifth purge: the team's AI conversation about a case (migration 0281).
   // The 90-day floor lives in the function BODY;
-  const conversations = await executarDreno(falhas, "fn_expurgar_conversa_do_caso_vencida", () => drenar(db, "fn_expurgar_conversa_do_caso_vencida", caseConversation.dias), zeroed);
+  const conversations = await executarDreno(falhas, "fn_purge_expired_case_conversation", () => drenar(db, "fn_purge_expired_case_conversation", caseConversation.dias), zeroed);
   // Sixth purge: the record of handing customer service to a person (0291).
-  const handoffs = await executarDreno(falhas, "fn_expurgar_passagens_vencidas", () => drenar(db, "fn_expurgar_passagens_vencidas", handoff.dias), zeroed);
+  const handoffs = await executarDreno(falhas, "fn_purge_expired_handoffs", () => drenar(db, "fn_purge_expired_handoffs", handoff.dias), zeroed);
   // Seventh purge: the delivery record for a case alert in the team's WhatsApp
   // (0292). The 30-day floor lives in the function BODY, as above.
-  const caseAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_caso_vencidos", () => drenar(db, "fn_expurgar_avisos_de_caso_vencidos", caseAlert.dias), zeroed);
+  const caseAlerts = await executarDreno(falhas, "fn_purge_expired_case_notices", () => drenar(db, "fn_purge_expired_case_notices", caseAlert.dias), zeroed);
   // The appointment alert (0753) raises the same weeks-long question about the
   // same channel, so it uses the SAME knob and floor as the case alert …
-  const appointmentAlerts = await executarDreno(falhas, "fn_expurgar_avisos_de_agendamento_vencidos", () => drenar(db, "fn_expurgar_avisos_de_agendamento_vencidos", caseAlert.dias), zeroed);
+  const appointmentAlerts = await executarDreno(falhas, "fn_purge_expired_appointment_notices", () => drenar(db, "fn_purge_expired_appointment_notices", caseAlert.dias), zeroed);
   // Eighth purge: the expired native prospecting candidate (migration 0408,
   // issue #1313).
-  const prospectingDrained = await executarDreno(falhas, "fn_expurgar_prospeccao_vencida", () => drenar(db, "fn_expurgar_prospeccao_vencida", prospecting.dias), zeroed);
+  const prospectingDrained = await executarDreno(falhas, "fn_purge_expired_prospecting", () => drenar(db, "fn_purge_expired_prospecting", prospecting.dias), zeroed);
   // Ninth purge: Jev observations (0421). Default 90 / floor 30, the agreement window
   // shown on the card — the floor lives in the function BODY.
-  const observationsDrained = await executarDreno(falhas, "fn_expurgar_observacoes_do_jev", () => drenar(db, "fn_expurgar_observacoes_do_jev", jevObservations.dias), zeroed);
+  const observationsDrained = await executarDreno(falhas, "fn_purge_jev_observations", () => drenar(db, "fn_purge_jev_observations", jevObservations.dias), zeroed);
   // Tenth purge: the integration-suggested draft that has EXPIRED (migration 0419,
   // issue #1686).
   const draftsDrained = await executarDreno(falhas, "conversation_drafts", () => drainDrafts(db, draft.dias), zeroed);
   // Eleventh purge: the golden-set candidate (0428, issue #1695).
-  const candidatesDrained = await executarDreno(falhas, "fn_expurgar_candidatos_do_golden", () => drenar(db, "fn_expurgar_candidatos_do_golden", goldenCandidates.dias), zeroed);
+  const candidatesDrained = await executarDreno(falhas, "fn_purge_golden_candidates", () => drenar(db, "fn_purge_golden_candidates", goldenCandidates.dias), zeroed);
   // Twelfth purge (migration 0557, issue #1534): MEDIA retention, which the
   // UI promised but nothing actually enforced.
-  const mediaDrained = await executarDreno(falhas, "fn_enfileirar_midia_vencida", () => drainMedia(db), { enfileirada: 0, expurgada: 0, lotes: 0, temResto: false });
+  const mediaDrained = await executarDreno(falhas, "fn_enqueue_expired_media", () => drainMedia(db), { enfileirada: 0, expurgada: 0, lotes: 0, temResto: false });
   // Thirteenth through sixteenth purges: the append-only AI tables (0587).
-  const telemetryDrained = await executarDreno(falhas, "fn_expurgar_telemetria_de_ia_vencida", () => drenar(db, "fn_expurgar_telemetria_de_ia_vencida", telemetriaDeIa.dias), zeroed);
+  const telemetryDrained = await executarDreno(falhas, "fn_purge_expired_ai_telemetry", () => drenar(db, "fn_purge_expired_ai_telemetry", telemetriaDeIa.dias), zeroed);
   // Turn trace (migration 9021, issue #3201): the table migration 0721 began
   // populating once per agent execution, but no purge handled it. …
-  const tracesDrained = await executarDreno(falhas, "fn_expurgar_traco_do_turno_vencido", () => drenar(db, "fn_expurgar_traco_do_turno_vencido", telemetriaDeIa.dias), zeroed);
-  const pacingDrained = await executarDreno(falhas, "fn_expurgar_ritmo_de_envio_vencido", () => drenar(db, "fn_expurgar_ritmo_de_envio_vencido", sendPacing.dias), zeroed);
-  const copiesDrained = await executarDreno(falhas, "fn_expurgar_copias_enviadas_vencidas", () => drenar(db, "fn_expurgar_copias_enviadas_vencidas", sentCopies.dias), zeroed);
-  const checkpointsDrained = await executarDreno(falhas, "fn_expurgar_checkpoints_superados", () => drenar(db, "fn_expurgar_checkpoints_superados", checkpoints.dias), zeroed);
+  const tracesDrained = await executarDreno(falhas, "fn_purge_expired_turn_traces", () => drenar(db, "fn_purge_expired_turn_traces", telemetriaDeIa.dias), zeroed);
+  const pacingDrained = await executarDreno(falhas, "fn_purge_expired_pacing_ledger", () => drenar(db, "fn_purge_expired_pacing_ledger", sendPacing.dias), zeroed);
+  const copiesDrained = await executarDreno(falhas, "fn_purge_expired_outbound_copies", () => drenar(db, "fn_purge_expired_outbound_copies", sentCopies.dias), zeroed);
+  const checkpointsDrained = await executarDreno(falhas, "fn_purge_superseded_checkpoints", () => drenar(db, "fn_purge_superseded_checkpoints", checkpoints.dias), zeroed);
 
   return {
     jobs_apagados: jobs.apagadas,
@@ -663,7 +663,7 @@ async function handle(req: NextRequest): Promise<Response> {
       },
       // Twelfth purge (migration 0557, #1534): media retention.
       async enfileirarMidia(batch) {
-        const { data, error } = await admin.rpc("fn_enfileirar_midia_vencida" as never, {
+        const { data, error } = await admin.rpc("fn_enqueue_expired_media" as never, {
           p_limite: batch,
         } as never);
         return { data: (data ?? null) as MediaQueueResult | null, error };

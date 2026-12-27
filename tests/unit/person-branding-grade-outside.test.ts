@@ -89,7 +89,7 @@ function databaseInMemory(tables: Record<string, Row[]>, look: Look = "tudo"): D
       if (fn === "fn_google_coverage") return { data: false, error: null };
 
 
-      if (fn === "fn_agenda_ocupacao_google_do_dono") {
+      if (fn === "fn_calendar_owner_google_busy_time") {
         const occupy = (tables.calendar_selected_external_events ?? []).filter((l) => {
           const connection = l.calendar_connections as Row;
           return (
@@ -110,7 +110,7 @@ function databaseInMemory(tables: Record<string, Row[]>, look: Look = "tudo"): D
           error: null,
         };
       }
-      if (fn === "fn_agenda_conexoes_google_do_dono") {
+      if (fn === "fn_calendar_owner_google_connections") {
         const doOwner = (tables.calendar_connections ?? []).filter(
           (l) => l.organization_id === args.p_org && l.user_id === args.p_owner,
         );
@@ -122,7 +122,7 @@ function databaseInMemory(tables: Record<string, Row[]>, look: Look = "tudo"): D
         Object.assign(row, args.p_patch as Row, { revision: Number(row.revision) + 1 });
         return { data: { ...row }, error: null };
       }
-      if (fn === "fn_colegas_podem_mexer_na_agenda") return { data: true, error: null };
+      if (fn === "fn_teammates_can_edit_calendar") return { data: true, error: null };
 
 
       if (fn === "emit_event") return { data: null, error: null };
@@ -566,7 +566,7 @@ describe("taken during diary consultation", () => {
       vi.spyOn(database.client, "rpc").mockImplementation(((name: string, args?: Record<string, unknown>) => {
         const answer = rpc(name, args);
         return answer.then((result) => {
-          if (name === "fn_agenda_ocupacao_google_do_dono") current = false;
+          if (name === "fn_calendar_owner_google_busy_time") current = false;
           return result;
         });
       }) as typeof database.client.rpc);

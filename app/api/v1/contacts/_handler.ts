@@ -50,6 +50,8 @@ import {
 } from "@/lib/leads/field-padrao";
 import { testWithTimeout } from "@/lib/leads/padrao-of-field-in-server";
 
+import { dbPhoneType, dbPhoneWhatsapp } from "./[id]/phones/_handler";
+
 type SB = SupabaseClient;
 
 const SELECT_COLS =
@@ -196,7 +198,7 @@ export async function listContactsHandler(
 
     // The NAME column depends on `onlyContact`: `busca_sem_acento` also includes
     // the phone's address book name (#2439), which is TEAM-ONLY.
-    const nameColumn = onlyContact ? "busca_sem_acento_sem_agenda" : "busca_sem_acento";
+    const nameColumn = onlyContact ? "accent_insensitive_search_without_address_book" : "accent_insensitive_search";
 
     const digits = q.search.replace(/\D/g, "");
     const orParts = [
@@ -782,8 +784,8 @@ export async function patchContactHandler(
   }
   // Primary phone type and WhatsApp (Spec 31, B2). Omit absent fields from the patch;
   // the trigger recalculates only values the user didn't set (see migration 9043).
-  if (input.phone_type !== undefined) patch.phone_type = input.phone_type;
-  if (input.phone_whatsapp !== undefined) patch.phone_whatsapp = input.phone_whatsapp;
+  if (input.phone_type !== undefined) patch.phone_type = dbPhoneType(input.phone_type);
+  if (input.phone_whatsapp !== undefined) patch.phone_whatsapp = dbPhoneWhatsapp(input.phone_whatsapp);
   if (input.birthdate !== undefined) patch.birthdate = input.birthdate;
   // CONTACT TYPE (issue 3005): PATCH switches between customer and supplier.
   if (input.contact_type !== undefined) patch.contact_type = input.contact_type;
@@ -1113,7 +1115,7 @@ export async function deleteContactHandler(
   );
   let deleted = false;
   try {
-    const { data, error: rpcErr } = await supabase.rpc("fn_apagar_contato_com_historico", {
+    const { data, error: rpcErr } = await supabase.rpc("fn_delete_contact_with_history", {
       p_contact_id: contactId,
       p_organization_id: ctx.organization_id,
     });

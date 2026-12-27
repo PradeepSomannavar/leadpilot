@@ -226,7 +226,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     nonce: state.nonce,
     organization_id: organizationId,
     user_id: userId,
-    expira_em: new Date(state.expiraEmMs).toISOString(),
+    expires_at: new Date(state.expiraEmMs).toISOString(),
   });
   if (nonceError) {
     // `23505` is uniqueness: the nonce has already been used. Any other error also

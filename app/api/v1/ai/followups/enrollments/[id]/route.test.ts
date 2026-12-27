@@ -89,7 +89,7 @@ function installAdmin() {
   return {
     from: () => links,
     rpc: async (fn: string, args: { p_org: string; p_ids: string[] }) => {
-      if (fn !== "fn_nomes_dos_membros") return { data: null, error: { message: "rpc inesperado" } };
+      if (fn !== "fn_member_names") return { data: null, error: { message: "rpc inesperado" } };
       const daOrg = args.p_org === ORG ? [MEMBER, MEMBER_WITHOUT_NAME] : [];
       return {
         data: args.p_ids

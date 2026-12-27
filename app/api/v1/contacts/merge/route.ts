@@ -75,7 +75,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("fn_mesclar_contatos", {
+  const { data, error } = await supabase.rpc("fn_merge_contacts", {
     p_organization_id: org.orgId,
     p_contato_principal: input.primary_contact_id,
     p_contatos_secundarios: input.secondary_contact_ids,

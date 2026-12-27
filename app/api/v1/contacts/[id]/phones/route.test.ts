@@ -97,10 +97,10 @@ const CONTACT_WITHOUT_PRIMARY = { id: CONTACT, phone_number: null };
 const CREATED_EXTRA = {
   id: EXTRA,
   phone_number: "+5511988887777",
-  tipo: "celular",
-  whatsapp: "sim",
-  rotulo: "Trabalho",
-  origem: "manual",
+  type: "mobile",
+  whatsapp: "yes",
+  label: "Trabalho",
+  source: "manual",
   created_at: "2026-10-29T10:00:00.000Z",
 };
 
@@ -200,7 +200,7 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
     const update = calls.find((c) => c.tabela === "contacts" && c.op === "update");
     expect(update?.valores).toMatchObject({
       phone_number: "+5511999998888",
-      phone_type: "celular",
+      phone_type: "mobile",
     });
     expect(calls.some((c) => c.tabela === "contact_phones" && c.op === "insert")).toBe(false);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
@@ -252,10 +252,10 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
       organization_id: ORG,
       contact_id: CONTACT,
       phone_number: "+5511988887777",
-      origem: "manual",
-      tipo: "celular",
-      whatsapp: "sim",
-      rotulo: "Trabalho",
+      source: "manual",
+      type: "mobile",
+      whatsapp: "yes",
+      label: "Trabalho",
     });
     expect(body.data).toEqual({
       id: EXTRA,

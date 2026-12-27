@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { readSourcesFromDatabase } from "@/lib/external-db/sources";
+import { readSourcesFromDatabase, sourcesToDatabase } from "@/lib/external-db/sources";
 import { updateSourcesSchema } from "@/lib/external-db/schemas";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
@@ -89,7 +89,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { data: updated, error } = await createAdminClient()
     .from("external_db_connections")
-    .update({ source_mode, sources })
+    .update({ source_mode, sources: sourcesToDatabase(sources) })
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .select("source_mode, sources")

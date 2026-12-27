@@ -60,7 +60,7 @@ function postReq(body: unknown, idempotencyKey?: string): NextRequest {
 
 const IDEMPOTENCY_KEY = "88888888-8888-4888-8888-888888888888";
 
-/** Now there is a single entry point: `.rpc("fn_honorarios_parcela_pagar", ...)`. */
+/** Now there is a single entry point: `.rpc("fn_pay_fee_installment", ...)`. */
 function fakeSupabase(result: { data?: unknown; error?: { message?: string; code?: string } | null }) {
   const rpc = vi.fn(() => Promise.resolve({ data: result.data ?? null, error: result.error ?? null }));
   return { rpc };
@@ -91,7 +91,7 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body.data).toMatchObject({ status: "pago", financial_entry_id: "fe-1" });
-    expect(supabase.rpc).toHaveBeenCalledWith("fn_honorarios_parcela_pagar", {
+    expect(supabase.rpc).toHaveBeenCalledWith("fn_pay_fee_installment", {
       p_org: ORG_ID,
       p_parcela: INSTALLMENT_ID,
       p_account_id: ACCOUNT_ID,

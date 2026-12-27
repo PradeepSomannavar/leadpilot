@@ -13,11 +13,11 @@ const MSG = '55555555-5555-4555-8555-555555555555';
 
 function makeCase(extra: Record<string, unknown> = {}) {
   return { id: '66666666-6666-4666-8666-666666666666', router_id: '77777777-7777-4777-8777-777777777777',
-    conversation_id: null, message_id: MSG, job_id: JOB, modo: 'jev_sob_demanda', context_message_count: 8,
-    origem: 'jev', motivo_reserva: null, intent_jev: 'vendas', intent_tradicional: null, intent_final: 'vendas',
-    agent_id_final: null, confianca_final: .9, modelo_jev: 'jev-1', custo_jev_cents: .01,
-    custo_tradicional_cents: 0, custo_incompleto: false, tempo_total_ms: 120,
-    revisao: null, agent_id_esperado: null, revisado_em: null, created_at: new Date().toISOString(), ...extra };
+    conversation_id: null, message_id: MSG, job_id: JOB, mode: 'jev_on_demand', context_message_count: 8,
+    origin: 'jev', fallback_reason: null, jev_intent: 'vendas', traditional_intent: null, final_intent: 'vendas',
+    final_agent_id: null, final_confidence: .9, jev_model: 'jev-1', jev_cost_cents: .01,
+    traditional_cost_cents: 0, incomplete_cost: false, total_time_ms: 120,
+    review: null, expected_agent_id: null, reviewed_at: null, created_at: new Date().toISOString(), ...extra };
 }
 
 let rows: ReturnType<typeof makeCase>[];
@@ -35,7 +35,7 @@ beforeEach(() => {
         eq: (c: string, v: unknown) => { filters.push([name,c,v]); return chain; },
         gte: (c: string, v: unknown) => { filters.push([name,c,v]); return chain; },
         in: (c: string, v: unknown) => { filters.push([name,c,v]); return chain; },
-        then: (resolve: (v: unknown) => unknown) => resolve({ data: name === 'jev_router_decisions' ? rows : name === 'jev_observacoes' ? observations : name === 'llm_calls' ? calls : [], error: null }),
+        then: (resolve: (v: unknown) => unknown) => resolve({ data: name === 'jev_router_decisions' ? rows : name === 'jev_observations' ? observations : name === 'llm_calls' ? calls : [], error: null }),
       };
       return chain;
     },
@@ -60,22 +60,22 @@ describe('routing results', () => {
   });
 
   it('the comparison uses only real pairs of destination and intent', async () => {
-    rows = [makeCase({ modo: 'jev_comparacao', origem: 'jev', intent_tradicional: 'vendas', custo_tradicional_cents: .2 })];
-    observations = [{ message_id: MSG, rotulo_jev: 'agente-1', rotulo_atual: 'agente-1',
-      intencao_jev: 'vendas', intencao_atual: 'vendas', concordou: true, modelo: 'jev-1' }];
+    rows = [makeCase({ mode: 'jev_comparison', origin: 'jev', traditional_intent: 'vendas', traditional_cost_cents: .2 })];
+    observations = [{ message_id: MSG, jev_label: 'agente-1', current_label: 'agente-1',
+      jev_intent: 'vendas', current_intent: 'vendas', agreed: true, model: 'jev-1' }];
     calls = [{ job_id: JOB, provider: 'typesafe', cost_cents: .01, model: 'jev-1' },
       { job_id: JOB, provider: 'anthropic', cost_cents: .2, model: 'haiku' }];
     const { body } = await request('?modo=jev_comparacao&contexto=8');
     expect(body.data.resumo).toMatchObject({ comparacoes_destino: 1, concordancias_destino: 1,
       comparacoes_intencao: 1, concordancias_intencao: 1 });
     expect(body.data.resumo.custo_total_cents).toBeCloseTo(.21);
-    expect(filters).toContainEqual(['jev_router_decisions','modo','jev_comparacao']);
+    expect(filters).toContainEqual(['jev_router_decisions','mode','jev_comparison']);
     expect(filters).toContainEqual(['jev_router_decisions','context_message_count',8]);
   });
 
   it('a missing price in the real call is not masked by the cost recorded earlier', async () => {
-    rows = [makeCase({ modo: 'tradicional_comparacao', origem: 'tradicional', custo_jev_cents: .01,
-      custo_tradicional_cents: .2 })];
+    rows = [makeCase({ mode: 'traditional_comparison', origin: 'traditional', jev_cost_cents: .01,
+      traditional_cost_cents: .2 })];
     calls = [{ job_id: JOB, provider: 'typesafe', cost_cents: null, model: 'jev-1' },
       { job_id: JOB, provider: 'anthropic', cost_cents: .2, model: 'haiku' }];
     const { body } = await request();

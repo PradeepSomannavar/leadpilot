@@ -110,7 +110,7 @@ async function pauseSchedule(
         // Only channels that are ACTIVE: one already paused (manually or by another window)
         // doesn't change ownership — that's why the schedule doesn't take over a manual pause …
     if (!channelEligibleForPause(channel.metadata)) continue;
-    const { data, error } = await db.rpc("fn_definir_pausa_de_canal", {
+    const { data, error } = await db.rpc("fn_set_channel_pause", {
       p_org: schedule.organization_id,
       p_canal: channel.id,
       p_desativado: true,
@@ -180,7 +180,7 @@ async function resumeSchedule(
         // Another open window covers the channel: it stays paused and ownership passes to
         // that window — its end is what resumes it. Same write, only the schedule source changes.
     const heir = windowInheritingPause(schedule, channel.id, live, now);
-    const { data, error } = await db.rpc("fn_definir_pausa_de_canal", {
+    const { data, error } = await db.rpc("fn_set_channel_pause", {
       p_org: schedule.organization_id,
       p_canal: channel.id,
       p_desativado: heir !== undefined,

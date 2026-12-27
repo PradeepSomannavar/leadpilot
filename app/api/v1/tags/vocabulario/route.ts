@@ -30,7 +30,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
     if (!parsed.success) return fail("validation_failed", "Check the search and the page.", 422, { requestId });
     const db = await createClient();
-    const { data, error } = await db.rpc("fn_vocabulario_de_tags_pagina", {
+    const { data, error } = await db.rpc("fn_tag_vocabulary_page", {
       p_org: auth.org.orgId, p_busca: parsed.data.busca,
       p_offset: (parsed.data.page - 1) * 100, p_limit: 100,
     });
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const db = await createClient();
   // SESSION client: the function is `security invoker`, so RLS and the session's
   // `p_org` scope the organization — asking for another tenant's does not …
-  const { data, error } = await db.rpc("fn_vocabulario_de_tags", {
+  const { data, error } = await db.rpc("fn_tag_vocabulary", {
     p_org: auth.org.orgId,
   });
   if (error) return fail("internal_error", "Couldn't load the tags.", 500, { requestId });
@@ -83,7 +83,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // #2855 — with pagination, the merge destination is typed rather than picked
   // from a list. The function rejects only an empty destination:
   if (tagAction === "juntar" && destination) {
-    const { data: matches, error: fetchingError } = await db.rpc("fn_vocabulario_de_tags_pagina", {
+    const { data: matches, error: fetchingError } = await db.rpc("fn_tag_vocabulary_page", {
       p_org: auth.org.orgId,
       p_busca: destination.trim(),
       p_offset: 0,
@@ -99,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // One call. Renaming the tag and replacing its name in the `add_tag` and
   // `remove_tag` rules happen in the SAME transaction, preventing the state the issue …
-  const { data, error } = await db.rpc("fn_vocabulario_de_tags_operar", {
+  const { data, error } = await db.rpc("fn_tag_vocabulary_apply_operation", {
     p_org: auth.org.orgId,
     p_acao: tagAction,
     p_tag: tag,

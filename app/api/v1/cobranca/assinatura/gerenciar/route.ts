@@ -26,19 +26,19 @@ export async function POST() {
   if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
   const { data, error } = await admin
-    .from("cobranca_assinaturas")
-    .select("provedor, provedor_cliente_id")
+    .from("billing_subscriptions")
+    .select("provider, provider_customer_id")
     .eq("organization_id", authz.org.orgId)
     .maybeSingle();
   if (error) return fail("internal_error", "We couldn't read the subscription.", 500, { requestId });
-  const row = data as { provedor: BillingProvider | null; provedor_cliente_id: string | null } | null;
+  const row = data as { provider: BillingProvider | null; provider_customer_id: string | null } | null;
   const withoutPortal = () => fail("sem_portal", "Your company doesn't have a subscription with the payment provider yet.", 409, { requestId });
-  if (!row?.provedor || !row.provedor_cliente_id) return withoutPortal();
+  if (!row?.provider || !row.provider_customer_id) return withoutPortal();
   if (!(await providerLimitPerOrg(authz.org.orgId))) {
     return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });
   }
   try {
-    const url = await adapter(row.provedor).urlDeGerenciar({ clienteRef: row.provedor_cliente_id, urlDeVolta: companyDashboardUrl() });
+    const url = await adapter(row.provider).urlDeGerenciar({ clienteRef: row.provider_customer_id, urlDeVolta: companyDashboardUrl() });
     return url ? ok({ url }, { requestId }) : withoutPortal();
   } catch (e) {
     const r = providerRejection(e);

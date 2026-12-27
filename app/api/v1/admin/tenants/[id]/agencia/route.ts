@@ -41,8 +41,18 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     return fail("internal_error", "Couldn't look up the organization.", 500, { requestId });
   if (!org) return fail("not_found", "Organization not found.", 404, { requestId });
   const { error } = await db
-    .from("agencia_configuracoes")
-    .upsert({ organization_id: org.id, ...input.data }, { onConflict: "organization_id" });
+    .from("agency_settings")
+    .upsert(
+      {
+        organization_id: org.id,
+        enabled: input.data.habilitada,
+        client_limit: input.data.limite_clientes,
+        ...(input.data.clientes_inclusos !== undefined
+          ? { clients_included: input.data.clientes_inclusos }
+          : {}),
+      },
+      { onConflict: "organization_id" },
+    );
   if (error)
     return fail(
       "conflict",

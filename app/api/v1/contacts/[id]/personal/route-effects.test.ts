@@ -135,7 +135,7 @@ beforeEach(() => {
     rpc: async (functionName: string, args: Record<string, unknown>) => {
       rpcCalls.push({ funcao: functionName, args });
       if (functionName === "fn_conversation_assign") return { data: [{ id: args["p_conversation_id"] }], error: null };
-      if (functionName === "fn_contato_pessoal_remove_trechos_do_rag") return { data: removedRagChunks, error: null };
+      if (functionName === "fn_personal_contact_removes_rag_chunks") return { data: removedRagChunks, error: null };
       return { data: { id: args["p_conversation"] }, error: null };
     },
   } as unknown as ReturnType<typeof createAdminClient>);
@@ -255,7 +255,7 @@ describe("marking personal: closes conversations and unassigns the agent", () =>
     expect(rpcCalls.map((c) => c.funcao)).toEqual([
       "fn_conversation_assign",
       "fn_service_status",
-      "fn_contato_pessoal_remove_trechos_do_rag",
+      "fn_personal_contact_removes_rag_chunks",
     ]);
     expect(rpcCalls[0]!.args).toMatchObject({
       p_conversation_id: "c1",
@@ -275,7 +275,7 @@ describe("marking personal: closes conversations and unassigns the agent", () =>
       { id: "c2", organization_id: ORG, contact_id: CONTACT, status: "closed", assigned_to_user_id: null } as Row,
     ];
     await POST(req(), context());
-    expect(rpcCalls.filter((c) => c.funcao !== "fn_contato_pessoal_remove_trechos_do_rag")).toHaveLength(0);
+    expect(rpcCalls.filter((c) => c.funcao !== "fn_personal_contact_removes_rag_chunks")).toHaveLength(0);
     expect(auditActions()).not.toContain("conversation.closed");
   });
 });
@@ -305,7 +305,7 @@ describe("marking personal: removes previously ingested RAG chunks (#2394)", () 
     removedRagChunks = 3;
     const response = await POST(req(), context());
     expect(response.status).toBe(200);
-    const call = rpcCalls.find((c) => c.funcao === "fn_contato_pessoal_remove_trechos_do_rag");
+    const call = rpcCalls.find((c) => c.funcao === "fn_personal_contact_removes_rag_chunks");
     expect(call?.args).toEqual({ p_org: ORG, p_contact: CONTACT });
     const body = (await response.json()) as {
       data: { effects: { trechos_de_rag_removidos: number } };

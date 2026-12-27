@@ -127,7 +127,7 @@ function databaseThatReturns(sequences: {
       if (sequences.falhaDepoisDe?.nome === name && number > sequences.falhaDepoisDe.lotes) {
         return { data: null, error: { message: `timeout ao drenar ${name}` } };
       }
-      const bucket = name === "fn_podar_fila_de_jobs" ? remaining.fila : remaining.auditoria;
+      const bucket = name === "fn_prune_job_queue" ? remaining.fila : remaining.auditoria;
       return { data: bucket.shift() ?? 0, error: null };
     },
     async apagarRascunhos(cut) {
@@ -210,7 +210,7 @@ describe("pruneHistoric — the batch loop", () => {
     expect(r.lotes_fila).toBe(2);
     expect(r.fila_tem_resto).toBe(false);
     expect(r.lotes_auditoria).toBe(1);
-    expect(calls.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(2);
+    expect(calls.filter((c) => c.nome === "fn_prune_job_queue")).toHaveLength(2);
   });
 
   it("respects the ceiling by invocation and DECLARES that there is work left", async () => {
@@ -221,7 +221,7 @@ describe("pruneHistoric — the batch loop", () => {
       auditoria: [0],
     });
     const r = await pruneHistory(db, {});
-    expect(calls.filter((c) => c.nome === "fn_podar_fila_de_jobs")).toHaveLength(MAX_BATCHES);
+    expect(calls.filter((c) => c.nome === "fn_prune_job_queue")).toHaveLength(MAX_BATCHES);
     expect(r.jobs_apagados).toBe(MAX_BATCHES * BATCH_SIZE);
     expect(r.fila_tem_resto).toBe(true);
   });
@@ -230,12 +230,12 @@ describe("pruneHistoric — the batch loop", () => {
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await pruneHistory(db, {});
     expect(calls[0]).toEqual({
-      nome: "fn_podar_fila_de_jobs",
+      nome: "fn_prune_job_queue",
       dias: DEFAULT_QUEUE_RETENTION_DAYS,
       limite: BATCH_SIZE,
     });
     expect(calls[1]).toEqual({
-      nome: "fn_expurgar_auditoria_vencida",
+      nome: "fn_purge_expired_audit",
       dias: DEFAULT_AUDIT_RETENTION_DAYS,
       limite: BATCH_SIZE,
     });
@@ -261,7 +261,7 @@ describe("pruneHistoric — the batch loop", () => {
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await pruneHistory(db, { PROSPECCAO_RETENTION_DAYS: "5" });
 
-    const ofProspecting = calls.find((c) => c.nome === "fn_expurgar_prospeccao_vencida");
+    const ofProspecting = calls.find((c) => c.nome === "fn_purge_expired_prospecting");
     expect(ofProspecting?.dias).toBe(MIN_PROSPECTING_RETENTION_DAYS);
     expect(r.retencao_prospeccao_dias).toBe(MIN_PROSPECTING_RETENTION_DAYS);
     expect(r.avisos).toHaveLength(1);
@@ -271,13 +271,13 @@ describe("pruneHistoric — the batch loop", () => {
   it("drains Jev's observations with default 90 and raises the knob from 7 to floor 30 (0421)", async () => {
     const withoutKnob = databaseThatReturns({ fila: [0], auditoria: [0] });
     await pruneHistory(withoutKnob.db, {});
-    expect(withoutKnob.chamadas.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
+    expect(withoutKnob.chamadas.find((c) => c.nome === "fn_purge_jev_observations")?.dias).toBe(
       DEFAULT_JEV_OBSERVATION_RETENTION_DAYS,
     );
 
     const { db, chamadas: calls } = databaseThatReturns({ fila: [0], auditoria: [0] });
     const r = await pruneHistory(db, { JEV_OBSERVACOES_RETENTION_DAYS: "7" });
-    expect(calls.find((c) => c.nome === "fn_expurgar_observacoes_do_jev")?.dias).toBe(
+    expect(calls.find((c) => c.nome === "fn_purge_jev_observations")?.dias).toBe(
       MIN_JEV_OBSERVATION_RETENTION_DAYS,
     );
     expect(r.retencao_observacoes_do_jev_dias).toBe(MIN_JEV_OBSERVATION_RETENTION_DAYS);
@@ -288,15 +288,15 @@ describe("pruneHistoric — the batch loop", () => {
     const { db, chamadas: calls } = databaseThatReturns({
       fila: [5],
       auditoria: [0],
-      erroEm: ["fn_expurgar_auditoria_vencida"],
+      erroEm: ["fn_purge_expired_audit"],
     });
     const r = await pruneHistory(db, {});
 
     expect(r.jobs_apagados, "a poda que rodou ANTES da falha perdeu a contagem").toBe(5);
     expect(r.auditoria_apagada).toBe(0);
-    expect(r.falhas).toEqual([expect.stringContaining("fn_expurgar_auditoria_vencida")]);
+    expect(r.falhas).toEqual([expect.stringContaining("fn_purge_expired_audit")]);
 
-    expect(calls.some((c) => c.nome === "fn_expurgar_espelho_da_agenda")).toBe(true);
+    expect(calls.some((c) => c.nome === "fn_purge_calendar_mirror")).toBe(true);
   });
 
   it("error in ALL drains: rpc + media + drafts are named, without launching", async () => {
@@ -317,7 +317,7 @@ describe("pruneHistoric — the batch loop", () => {
 
     expect(r.falhas).toHaveLength(18);
     expect(r.falhas.some((f) => f.includes("conversation_drafts"))).toBe(true);
-    expect(r.falhas.some((f) => f.includes("fn_enfileirar_midia_vencida"))).toBe(true);
+    expect(r.falhas.some((f) => f.includes("fn_enqueue_expired_media"))).toBe(true);
     expect(r.jobs_apagados).toBe(0);
   });
 
@@ -325,7 +325,7 @@ describe("pruneHistoric — the batch loop", () => {
     const { db } = databaseThatReturns({
       fila: [3],
       auditoria: [BATCH_SIZE, BATCH_SIZE, BATCH_SIZE],
-      falhaDepoisDe: { nome: "fn_expurgar_auditoria_vencida", lotes: 2 },
+      falhaDepoisDe: { nome: "fn_purge_expired_audit", lotes: 2 },
     });
     const r = await pruneHistory(db, {});
 
@@ -333,7 +333,7 @@ describe("pruneHistoric — the batch loop", () => {
       BATCH_SIZE * 2,
     );
     expect(r.lotes_auditoria).toBe(2);
-    expect(r.falhas).toEqual([expect.stringContaining("fn_expurgar_auditoria_vencida")]);
+    expect(r.falhas).toEqual([expect.stringContaining("fn_purge_expired_audit")]);
 
     expect(r.jobs_apagados).toBe(3);
     expect(r.lotes_checkpoints).toBe(1);
@@ -343,13 +343,13 @@ describe("pruneHistoric — the batch loop", () => {
     const { db } = databaseThatReturns({
       fila: [0],
       auditoria: [0],
-      erroEm: ["fn_expurgar_auditoria_vencida"],
+      erroEm: ["fn_purge_expired_audit"],
     });
     const r = await pruneHistory(db, {});
 
-    const row = r.falhas.find((f) => f.includes("fn_expurgar_auditoria_vencida"))!;
-    expect(row.startsWith("fn_expurgar_auditoria_vencida: ")).toBe(true);
-    expect(row.match(/fn_expurgar_auditoria_vencida/g), "o nome saiu duplicado").toHaveLength(1);
+    const row = r.falhas.find((f) => f.includes("fn_purge_expired_audit"))!;
+    expect(row.startsWith("fn_purge_expired_audit: ")).toBe(true);
+    expect(row.match(/fn_purge_expired_audit/g), "o nome saiu duplicado").toHaveLength(1);
   });
 
   it("long error message is cut off at 300, like the old way (#2645)", async () => {
@@ -468,7 +468,7 @@ describe("the tenth pruning — the suggested draft expired (issue #1686)", () =
     };
     const r = await pruneHistory(db, {});
 
-    expect(r.falhas).toEqual([expect.stringContaining("fn_enfileirar_midia_vencida")]);
+    expect(r.falhas).toEqual([expect.stringContaining("fn_enqueue_expired_media")]);
     expect(r.midia_enfileirada).toBe(0);
     expect(r.lotes_checkpoints).toBe(1);
   });
@@ -615,14 +615,20 @@ describe("there wasEffect — both directions", () => {
 });
 
 describe("TypeScript floors and SQL floors are the same numbers", () => {
+  function definition(sql: string, name: string): string {
+    const start = sql.lastIndexOf(`CREATE OR REPLACE FUNCTION public.${name}(`);
+    expect(start, `${name} is missing from the baseline`).toBeGreaterThanOrEqual(0);
+    return sql.slice(start, sql.indexOf("$$;", start));
+  }
+
   it("the four policy values appear literally in baseline.sql", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const block = sql.slice(sql.indexOf("-- ---- poda da fila e expurgo do audit (migration 0167)"));
-    expect(block.length).toBeGreaterThan(500);
-    expect(block).toContain(`greatest(coalesce(p_retencao_dias, ${DEFAULT_QUEUE_RETENTION_DAYS}), ${MIN_QUEUE_RETENTION_DAYS})`);
-    expect(block).toContain(
+    expect(definition(sql, "fn_prune_job_queue")).toContain(
+      `greatest(coalesce(p_retencao_dias, ${DEFAULT_QUEUE_RETENTION_DAYS}), ${MIN_QUEUE_RETENTION_DAYS})`,
+    );
+    expect(definition(sql, "fn_purge_expired_audit")).toContain(
       `greatest(coalesce(p_retencao_dias, ${DEFAULT_AUDIT_RETENTION_DAYS}), ${MIN_AUDIT_RETENTION_DAYS})`,
     );
   });
@@ -631,9 +637,7 @@ describe("TypeScript floors and SQL floors are the same numbers", () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const block = sql.slice(sql.indexOf("-- ---- o espelho do Google é cache com prazo: função (migration 0187)"));
-    expect(block.length).toBeGreaterThan(500);
-    expect(block).toContain(
+    expect(definition(sql, "fn_purge_calendar_mirror")).toContain(
       `greatest(coalesce(p_retencao_dias, ${DEFAULT_CALENDAR_MIRROR_RETENTION_DAYS}), ${MIN_CALENDAR_MIRROR_RETENTION_DAYS})`,
     );
   });
@@ -642,11 +646,7 @@ describe("TypeScript floors and SQL floors are the same numbers", () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
     const sql = readFileSync(join(__dirname, "..", "..", "supabase", "baseline.sql"), "utf8");
-    const block = sql.slice(
-      sql.indexOf("-- ---- os candidatos ao golden set viram linha de rótulo (migration 0428) ----"),
-    );
-    expect(block.length).toBeGreaterThan(500);
-    expect(block).toContain(
+    expect(definition(sql, "fn_purge_golden_candidates")).toContain(
       `greatest(coalesce(p_retencao_dias, ${DEFAULT_GOLDEN_CANDIDATE_RETENTION_DAYS}), ${MIN_GOLDEN_CANDIDATE_RETENTION_DAYS})`,
     );
   });

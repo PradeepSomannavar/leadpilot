@@ -66,7 +66,7 @@ beforeEach(() => {
 describe("GET /api/v1/honorarios/contratos", () => {
   it("authenticated viewer → 200 with the list", async () => {
     authorizeAs("viewer");
-    const { client } = fakeSupabase({ data: [{ id: "c1", modelo: "fixo" }], error: null });
+    const { client } = fakeSupabase({ data: [{ id: "c1", fee_model: "fixed" }], error: null });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
     const { GET } = await import("./route");
@@ -74,7 +74,7 @@ describe("GET /api/v1/honorarios/contratos", () => {
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.data).toEqual([{ id: "c1", modelo: "fixo" }]);
+    expect(body.data).toEqual([{ id: "c1", fee_model: "fixed" }]);
   });
 
   it("insufficient role → forwards the 403 from requireRole", async () => {
@@ -111,7 +111,7 @@ describe("POST /api/v1/honorarios/contratos", () => {
   it("lets a manager create a fixed-fee agreement", async () => {
     authorizeAs("manager");
     const { client } = fakeSupabase({
-      data: { id: "c1", modelo: "fixo", valor_fixo_cents: 500000 },
+      data: { id: "c1", fee_model: "fixed", fixed_amount_cents: 500000 },
       error: null,
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
@@ -156,6 +156,6 @@ describe("POST /api/v1/honorarios/contratos", () => {
 
     expect(res.status).toBe(422);
     expect(filters).toContainEqual({ coluna: "organization_id", valor: ORG_ID });
-    expect(from).not.toHaveBeenCalledWith("honorarios_contratos");
+    expect(from).not.toHaveBeenCalledWith("fee_contracts");
   });
 });

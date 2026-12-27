@@ -118,10 +118,10 @@ function meta(id: string, parcial: Record<string, unknown>): Row {
   return {
     id,
     organization_id: ORG_ID,
-    indicador: "vendas_ganhas",
-    periodo: PERIOD,
+    metric: "won_sales",
+    period: PERIOD,
     pipeline_id: null,
-    alvo: 10,
+    target: 10,
     ...parcial,
   };
 }
@@ -145,7 +145,7 @@ function lead(id: string, parcial: Record<string, unknown>): Row {
 
 function setembro(): Record<string, Row[]> {
   return {
-    crm_metas: [meta("m1", { alvo: 10 })],
+    crm_goals: [meta("m1", { target: 10 })],
     crm_leads: [
       lead("g1", {}),
       lead("g2", { closed_at: "2026-09-20T12:00:00.000Z" }),
@@ -154,7 +154,7 @@ function setembro(): Record<string, Row[]> {
       lead("p1", { status: "lost" }),
       lead("o1", { status: "open", closed_at: null }),
       // The neighbor: the SAME goal, in the other organization. It can't show up.
-      meta("m2", { organization_id: NEIGHBOR_ORG, alvo: 999 }),
+      meta("m2", { organization_id: NEIGHBOR_ORG, target: 999 }),
       lead("v1", { organization_id: NEIGHBOR_ORG }),
     ],
     crm_pipelines: [{ id: "f1", name: "Comercial", organization_id: ORG_ID }],
@@ -252,7 +252,7 @@ describe("GET /api/v1/metrics/metas", () => {
   it("goal reached: the percentage goes past 100 and what's left zeroes out (never negative)", async () => {
     allowed();
     const dataset = setembro();
-    dataset.crm_metas = [meta("m1", { alvo: 2 })];
+    dataset.crm_goals = [meta("m1", { target: 2 })];
     const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
@@ -268,7 +268,7 @@ describe("GET /api/v1/metrics/metas", () => {
   it("without a goal: responds empty EXPLAINING, and no number becomes NaN", async () => {
     allowed();
     const dataset = setembro();
-    dataset.crm_metas = [];
+    dataset.crm_goals = [];
     const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
@@ -286,9 +286,9 @@ describe("GET /api/v1/metrics/metas", () => {
   it("a goal from another indicator/period isn't read as if it were this month's", async () => {
     allowed();
     const dataset = setembro();
-    dataset.crm_metas = [
-      meta("m1", { periodo: "2026-08-01" }),
-      meta("m2", { indicador: "valor_vendido" }),
+    dataset.crm_goals = [
+      meta("m1", { period: "2026-08-01" }),
+      meta("m2", { metric: "valor_vendido" }),
     ];
     const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
@@ -300,7 +300,7 @@ describe("GET /api/v1/metrics/metas", () => {
 
   it("a failing read on the goals table returns 500, not a silent zero", async () => {
     allowed();
-    const { client } = fakeSupabase(setembro(), "crm_metas");
+    const { client } = fakeSupabase(setembro(), "crm_goals");
     vi.mocked(createClient).mockResolvedValue(client as never);
 
     const { GET } = await import("./route");
@@ -429,7 +429,7 @@ describe("GET /api/v1/metrics/metas", () => {
   it("without a registered goal the parts keep coming out: 'no target' isn't 'no value'", async () => {
     allowed();
     const dataset = setembro();
-    dataset.crm_metas = [];
+    dataset.crm_goals = [];
     dataset.crm_leads = [
       lead("g1", { value_cents: 300_000, recurring_value_cents: 50_000, recurring_period: "monthly" }),
     ];

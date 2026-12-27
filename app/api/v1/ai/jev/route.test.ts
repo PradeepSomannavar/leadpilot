@@ -91,7 +91,7 @@ function fakeClient(kind: Query["cliente"]) {
             ? fakeState.credenciais
             : table === "llm_calls"
               ? fakeState.llmCalls
-              : table === "jev_observacoes"
+              : table === "jev_observations"
                 ? fakeState.observacoes.filter(
                     (l) =>
                       c.nao.every(([col, v]) => l[col] !== v) &&
@@ -151,7 +151,7 @@ function fakeClient(kind: Query["cliente"]) {
         // `count`, with no rows; without `head`, the rows and the count.
         then: (ok: (r: unknown) => unknown, rowError?: (e: unknown) => unknown) =>
           Promise.resolve(
-            table === "jev_observacoes"
+            table === "jev_observations"
               ? { data: c.head ? null : tableRows(), count: tableRows().length, error: null }
               : { data: tableRows(), error: null },
           ).then(ok, rowError),
@@ -180,7 +180,7 @@ function call(over: Row = {}): Row {
     purpose: "sentiment_classify",
     provider: "typesafe",
     status: "ok",
-    origem_da_escolha: "jev",
+    selection_origin: "jev",
     error_code: null,
     cost_cents: 0.00042,
     latency_ms: 300,
@@ -339,10 +339,10 @@ describe("GET /api/v1/ai/jev", () => {
       call({ cost_cents: 0.00084, latency_ms: 500 }),
       // version without a price in the table: out of the sum, never an invented zero
       call({ cost_cents: null, latency_ms: 400 }),
-      call({ provider: "anthropic", origem_da_escolha: "reserva_do_jev", cost_cents: 3 }),
-      call({ provider: "anthropic", origem_da_escolha: "reserva_do_jev", status: "erro" }),
+      call({ provider: "anthropic", selection_origin: "jev_fallback", cost_cents: 3 }),
+      call({ provider: "anthropic", selection_origin: "jev_fallback", status: "error" }),
       call({
-        status: "erro",
+        status: "error",
         error_code: "jev_credencial_invalida",
         cost_cents: 0,
         latency_ms: 90,
@@ -351,7 +351,7 @@ describe("GET /api/v1/ai/jev", () => {
       // OLDEST and last in the list: the double doesn't sort, so the last
       // failure has to come out by date, not by position.
       call({
-        status: "erro",
+        status: "error",
         error_code: "jev_sem_credito",
         cost_cents: 0,
         latency_ms: 80,
@@ -377,13 +377,13 @@ describe("GET /api/v1/ai/jev", () => {
     fakeState.llmCalls = [
       call({
         purpose: "intent_router",
-        status: "erro",
+        status: "error",
         error_code: "jev_provedor_indisponivel",
-        origem_da_escolha: "reserva_do_jev",
+        selection_origin: "jev_fallback",
         cost_cents: 0,
       }),
       // Control: the failure while observing (the AI decided anyway) isn't coverage.
-      call({ purpose: "intent_router", status: "erro", error_code: "jev_credencial_invalida", origem_da_escolha: "jev_observacao" }),
+      call({ purpose: "intent_router", status: "error", error_code: "jev_credencial_invalida", selection_origin: "jev_observation" }),
     ];
     const { corpo: body } = await readRoute();
     expect(body.data.numeros.reservas).toBe(1);
@@ -392,13 +392,13 @@ describe("GET /api/v1/ai/jev", () => {
 
   it("coverage without network counts as a backup, and doesn't hide the failure that opened the breaker", async () => {
     const noNetwork = (error_code: string, created_at: string) =>
-      call({ purpose: "intent_router", status: "erro", error_code, origem_da_escolha: "reserva_do_jev", cost_cents: 0, latency_ms: null, created_at });
+      call({ purpose: "intent_router", status: "error", error_code, selection_origin: "jev_fallback", cost_cents: 0, latency_ms: null, created_at });
     fakeState.llmCalls = [
       call({
         purpose: "intent_router",
-        status: "erro",
+        status: "error",
         error_code: "jev_limite_de_taxa",
-        origem_da_escolha: "reserva_do_jev",
+        selection_origin: "jev_fallback",
         cost_cents: 0,
         created_at: "2026-09-22T13:00:00.000Z",
       }),
@@ -451,7 +451,7 @@ describe("GET /api/v1/ai/jev", () => {
   it("a failure Jev already overcame (measured after it) doesn't show as the last failure", async () => {
     fakeState.llmCalls = [
       call({ created_at: "2026-09-22T12:00:00.000Z" }),
-      call({ status: "erro", error_code: "jev_limite_de_taxa", created_at: "2026-09-22T11:00:00.000Z" }),
+      call({ status: "error", error_code: "jev_limite_de_taxa", created_at: "2026-09-22T11:00:00.000Z" }),
     ];
     const { corpo: body } = await readRoute();
     expect(body.data.numeros.decisoes).toBe(1);
@@ -462,7 +462,7 @@ describe("GET /api/v1/ai/jev", () => {
     fakeState.llmCalls = [
       call({
         purpose: "jailbreak_detect",
-        status: "erro",
+        status: "error",
         error_code: "jev_contrato_invalido",
         created_at: "2026-09-22T11:00:00.000Z",
       }),
@@ -769,12 +769,12 @@ describe("Jev per task in the route", () => {
   });
 
   it("GET: manipulation agreement comes from jev_observacoes, with no pair out of the count", async () => {
-    const obs = (concordou: boolean | null, organization_id = ORG, labels: Row = {}): Row => ({
+    const obs = (agreed: boolean | null, organization_id = ORG, labels: Row = {}): Row => ({
       organization_id,
-      tarefa: "manipulacao",
-      concordou,
-      rotulo_jev: "none",
-      rotulo_atual: concordou === null ? null : "none",
+      task: "manipulation",
+      agreed,
+      jev_label: "none",
+      current_label: agreed === null ? null : "none",
       ...labels,
     });
     fakeState.settings = { jev: { ligado: true, aceite: OLD_CONSENT } };
@@ -782,9 +782,9 @@ describe("Jev per task in the route", () => {
       obs(true),
       obs(true),
       // Only Jev raised the strong one: that's what deciding changes in manipulation.
-      obs(false, ORG, { rotulo_jev: "high", rotulo_atual: "low" }),
+      obs(false, ORG, { jev_label: "high", current_label: "low" }),
       // No pair: counts for nothing.
-      obs(null, ORG, { rotulo_jev: "high" }),
+      obs(null, ORG, { jev_label: "high" }),
       obs(true, OTHER_ORG),
     ];
 
@@ -797,7 +797,7 @@ describe("Jev per task in the route", () => {
     // The mood one is still the one from the scores, also in `numeros` (the wave-1 shape).
     const mood = d.por_tarefa.find((t: { id: string }) => t.id === "clima");
     expect(mood.observacao).toEqual(d.numeros.observacao);
-    const jevReads = fakeState.consultas.filter((c) => c.tabela === "jev_observacoes");
+    const jevReads = fakeState.consultas.filter((c) => c.tabela === "jev_observations");
     expect(jevReads.every((c) => c.cliente === "sessao" && c.eq.some(([col, v]) => col === "organization_id" && v === ORG))).toBe(true);
     expect(jevReads.every((c) => c.gte.some(([col]) => col === "created_at"))).toBe(true);
   });
@@ -951,11 +951,11 @@ describe("Jev per task in the route", () => {
   it("GET: follow-up agreement comes from jev_observacoes, without the strong alert count", async () => {
     fakeState.settings = { jev: { ligado: true, aceite: OLD_CONSENT } };
     fakeState.observacoes = [
-      { organization_id: ORG, tarefa: "followup", concordou: true, rotulo_jev: "quer", rotulo_atual: "quer" },
-      { organization_id: ORG, tarefa: "followup", concordou: false, rotulo_jev: "quer", rotulo_atual: "não quer" },
+      { organization_id: ORG, task: "followup", agreed: true, jev_label: "quer", current_label: "quer" },
+      { organization_id: ORG, task: "followup", agreed: false, jev_label: "quer", current_label: "não quer" },
       // No pair (the usual AI didn't classify): out of the count.
-      { organization_id: ORG, tarefa: "followup", concordou: null, rotulo_jev: "quer", rotulo_atual: null },
-      { organization_id: OTHER_ORG, tarefa: "followup", concordou: true, rotulo_jev: "quer", rotulo_atual: "quer" },
+      { organization_id: ORG, task: "followup", agreed: null, jev_label: "quer", current_label: null },
+      { organization_id: OTHER_ORG, task: "followup", agreed: true, jev_label: "quer", current_label: "quer" },
     ];
     const followup = (await readRoute()).corpo.data.por_tarefa.find((t: { id: string }) => t.id === "followup");
     expect(followup.observacao).toEqual({ dias: 30, comparadas: 2, concordaram: 1 });
@@ -965,27 +965,27 @@ describe("Jev per task in the route", () => {
   it("GET: in cascading tasks, the noticed requests and their conversations — never an agreement", async () => {
     const obs = (task: string, jevLabel: string, conversation: string, organization_id = ORG): Row => ({
       organization_id,
-      tarefa: task,
-      rotulo_jev: jevLabel,
-      rotulo_atual: "nao",
-      concordou: jevLabel === "nao",
+      task,
+      jev_label: jevLabel,
+      current_label: "nao",
+      agreed: jevLabel === "nao",
       conversation_id: conversation,
       created_at: "2026-09-25T12:00:00.000Z",
     });
     fakeState.settings = { jev: { ligado: true, aceite: OLD_CONSENT } };
     fakeState.observacoes = [
       // The most recent first, as the database's `order` returns.
-      obs("humano", "sim", "c-1"),
-      obs("humano", "sim", "c-1"),
-      obs("humano", "sim", "c-2"),
-      obs("humano", "sim", "c-3"),
-      obs("humano", "sim", "c-4"),
-      obs("humano", "sim", "c-5"),
-      obs("humano", "sim", "c-6"),
+      obs("human", "sim", "c-1"),
+      obs("human", "sim", "c-1"),
+      obs("human", "sim", "c-2"),
+      obs("human", "sim", "c-3"),
+      obs("human", "sim", "c-4"),
+      obs("human", "sim", "c-5"),
+      obs("human", "sim", "c-6"),
       // Below the cut: not a noticed request.
-      obs("humano", "nao", "c-7"),
+      obs("human", "nao", "c-7"),
       obs("opt_out", "sim", "c-8"),
-      obs("humano", "sim", "c-9", OTHER_ORG),
+      obs("human", "sim", "c-9", OTHER_ORG),
     ];
 
     const d = (await readRoute()).corpo.data;
@@ -1004,14 +1004,14 @@ describe("Jev per task in the route", () => {
     expect(optOut.percebidos).toMatchObject({ mensagens: 1, conversas: [{ href: "/app/inbox/c-8" }] });
     // The other tasks have no noticed requests.
     expect(d.por_tarefa.find((t: { id: string }) => t.id === "manipulacao").percebidos).toBeNull();
-    const noticedReads = fakeState.consultas.filter((c) => c.tabela === "jev_observacoes" && !c.head);
+    const noticedReads = fakeState.consultas.filter((c) => c.tabela === "jev_observations" && !c.head);
     expect(noticedReads.length, "a leitura dos pedidos percebidos (controle positivo)").toBe(3);
     expect(
       noticedReads.every(
         (c) =>
           c.cliente === "sessao" &&
           c.eq.some(([col, v]) => col === "organization_id" && v === ORG) &&
-          c.eq.some(([col, v]) => col === "rotulo_jev" && v === "sim") &&
+          c.eq.some(([col, v]) => col === "jev_label" && v === "sim") &&
           c.gte.some(([col]) => col === "created_at"),
       ),
     ).toBe(true);
@@ -1054,7 +1054,7 @@ describe("Jev per task in the route", () => {
 
   it("GET: the requests call's failure shows with its name, not raw", async () => {
     fakeState.settings = { jev: { ligado: true, aceite: OLD_CONSENT } };
-    fakeState.llmCalls = [call({ purpose: "jev_pedidos", status: "erro", error_code: "jev_sem_credito" })];
+    fakeState.llmCalls = [call({ purpose: "jev_pedidos", status: "error", error_code: "jev_sem_credito" })];
     expect((await readRoute()).corpo.data.ultima_falha).toMatchObject({
       motivo: "jev_sem_credito",
       tarefa: "Detect client requests",

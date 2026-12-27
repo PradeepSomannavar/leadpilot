@@ -66,10 +66,10 @@ const CONTACT_RECORD = { id: CONTACT, phone_number: "+5511999998888" };
 const DATABASE_EXTRA = {
   id: EXTRA,
   phone_number: "+5511988887777",
-  tipo: "celular",
-  whatsapp: "sim",
-  rotulo: "Trabalho",
-  origem: "manual",
+  type: "mobile",
+  whatsapp: "yes",
+  label: "Trabalho",
+  source: "manual",
   created_at: "2026-10-29T10:00:00.000Z",
 };
 
@@ -124,7 +124,7 @@ describe("PATCH /api/v1/contacts/[id]/phones/[phoneId]", () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
         "contacts.select": { data: CONTACT_RECORD },
-        "contact_phones.update": { data: { ...DATABASE_EXTRA, tipo: "fixo" }, error: null },
+        "contact_phones.update": { data: { ...DATABASE_EXTRA, type: "landline" }, error: null },
       }) as never,
     );
     const { PATCH } = await import("./route");
@@ -136,7 +136,7 @@ describe("PATCH /api/v1/contacts/[id]/phones/[phoneId]", () => {
     expect(body.data.type).toBe("fixo");
     expect(JSON.stringify(body)).not.toContain("wa_lid");
     const update = calls.find((c) => c.tabela === "contact_phones" && c.op === "update");
-    expect(update?.valores).toMatchObject({ tipo: "fixo", rotulo: null });
+    expect(update?.valores).toMatchObject({ type: "landline", label: null });
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.extra_phone_updated" }),
     );

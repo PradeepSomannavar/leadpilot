@@ -43,9 +43,9 @@ let analysisPreview = { ...ANALYSIS_PREVIEW };
 let analysisSummary = { ...ANALYSIS_SUMMARY };
 const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => ({
   data:
-    name === "fn_resumo_historico_analise"
+    name === "fn_history_analysis_summary"
       ? analysisSummary
-      : name === "fn_previa_historico_analise"
+      : name === "fn_history_analysis_preview"
         ? analysisPreview
         : Math.min(Number(args.p_limite), analysisPreview.nesta_rodada),
   error: null,
@@ -57,16 +57,16 @@ function query(op: "select" | "insert" | "update", payload?: Row) {
   const run = async (single: boolean) => {
     const target = tableRows.filter((l) => filters.every((f) => f(l)));
     if (op === "insert") {
-      const newRow = { id: `00000000-0000-4000-8000-00000000000${++seq}`, created_at: `2026-10-20T00:00:0${seq}Z`, cursor: {}, erro: null, ...payload };
+      const newRow = { id: `00000000-0000-4000-8000-00000000000${++seq}`, created_at: `2026-10-20T00:00:0${seq}Z`, cursor: {}, error: null, ...payload };
       tableRows.push(newRow);
       writes.push({ op, payload: payload!, filtros: observed });
       return { data: single ? newRow : [newRow], error: null };
     }
     if (op === "update") {
       writes.push({ op, payload: payload!, filtros: observed });
-      if (payload!.status === "rodando") {
+      if (payload!.status === "running") {
         const sessionId = target[0]?.channel_session_id;
-        if (tableRows.some((l) => l.status === "rodando" && l.channel_session_id === sessionId && !target.includes(l))) {
+        if (tableRows.some((l) => l.status === "running" && l.channel_session_id === sessionId && !target.includes(l))) {
           return { data: null, error: { code: "23505", message: "duplicate key value violates unique constraint" } };
         }
       }
@@ -95,7 +95,7 @@ const req = (body: unknown = {}, method = "POST") =>
 const asAdmin = (orgId = org, role = "admin") =>
   vi.mocked(requireRole).mockResolvedValue({ ok: true, user: { id: "u1" }, org: { orgId, role } } as Awaited<ReturnType<typeof requireRole>>);
 const row = (extra: Row = {}): Row => {
-  const l = { id: `00000000-0000-4000-8000-0000000000a${tableRows.length}`, organization_id: org, channel_session_id: channel, status: "previa", dias: 90, origem: "manual", escopo: "so_crm", previa: previaOk, cursor: {}, erro: null, created_at: `2026-10-19T00:00:0${tableRows.length}Z`, ...extra };
+  const l = { id: `00000000-0000-4000-8000-0000000000a${tableRows.length}`, organization_id: org, channel_session_id: channel, status: "preview", days: 90, origin: "manual", scope: "crm_only", preview: previaOk, cursor: {}, error: null, created_at: `2026-10-19T00:00:0${tableRows.length}Z`, ...extra };
   tableRows.push(l);
   return l;
 };
@@ -118,7 +118,7 @@ beforeEach(() => {
   vi.mocked(createAdminClient).mockReturnValue({
     rpc,
     from: (t: string) => {
-      if (t !== "importacoes_de_historico") throw new Error(`tabela inesperada: ${t}`);
+      if (t !== "history_imports") throw new Error(`tabela inesperada: ${t}`);
       return { select: () => query("select"), insert: (p: Row) => query("insert", p), update: (p: Row) => query("update", p) };
     },
   } as unknown as ReturnType<typeof createAdminClient>);
@@ -126,7 +126,7 @@ beforeEach(() => {
 
 describe("history import routes (#999)", () => {
   it("a new preview while an import is running for the same number returns 409 without counting or writing", async () => {
-    row({ status: "rodando" });
+    row({ status: "running" });
     const r = await POST(req({ acao: "previa", dias: 90 }), context());
     expect(r.status).toBe(409);
     expect((await r.json()).error.code).toBe("state_conflict");
@@ -136,7 +136,7 @@ describe("history import routes (#999)", () => {
   });
 
   it("an import running for ANOTHER number does not block the preview", async () => {
-    row({ status: "rodando", channel_session_id: "44444444-4444-4444-8444-444444444444" });
+    row({ status: "running", channel_session_id: "44444444-4444-4444-8444-444444444444" });
     expect((await POST(req({ acao: "previa", dias: 90 }), context())).status).toBe(200);
   });
 
@@ -145,7 +145,7 @@ describe("history import routes (#999)", () => {
       expect((await POST(req({ acao: "previa", dias: days }), context())).status).toBe(200);
       expect(vi.mocked(calculatePreview)).toHaveBeenLastCalledWith(expect.anything(), org, "so_crm", "sessao-1", days);
     }
-    const inseridas = writes.filter((e) => e.op === "insert").map((e) => (e.payload as { dias?: number }).dias);
+    const inseridas = writes.filter((e) => e.op === "insert").map((e) => (e.payload as { days?: number }).days);
     expect(inseridas).toContain(180);
   });
 
@@ -222,8 +222,8 @@ describe("history import routes (#999)", () => {
     expect(r.status).toBe(200);
     expect(calculatePreview).toHaveBeenCalledWith(expect.anything(), org, "so_crm", "sessao-1", 90);
     expect(tableRows).toHaveLength(1);
-    expect(tableRows[0]).toMatchObject({ organization_id: org, channel_session_id: channel, status: "previa", dias: 90, escopo: "so_crm", previa: previaOk, criada_por: "u1" });
-    expect((await r.json()).data.importacao).toMatchObject({ status: "previa", previa: previaOk });
+    expect(tableRows[0]).toMatchObject({ organization_id: org, channel_session_id: channel, status: "preview", days: 90, scope: "crm_only", preview: previaOk, created_by: "u1" });
+    expect((await r.json()).data.importacao).toMatchObject({ status: "preview", preview: previaOk });
     expect(actions()).toEqual(["channel.historico_previa"]);
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ organizationId: org, resourceType: "channel_session", resourceId: channel }));
   });
@@ -239,8 +239,8 @@ describe("history import routes (#999)", () => {
     const l = row();
     const r = await POST(req({ acao: "importar", importacaoId: l.id }), context());
     expect(r.status).toBe(200);
-    expect(l.status).toBe("rodando");
-    expect(writes.at(-1)!.filtros).toMatchObject({ id: l.id, organization_id: org, channel_session_id: channel, status: ["previa"] });
+    expect(l.status).toBe("running");
+    expect(writes.at(-1)!.filtros).toMatchObject({ id: l.id, organization_id: org, channel_session_id: channel, status: ["preview"] });
     expect(actions()).toEqual(["channel.historico_import_started"]);
   });
 
@@ -250,7 +250,7 @@ describe("history import routes (#999)", () => {
     expect((await POST(req({ acao: "importar", importacaoId: a.id }), context())).status).toBe(200);
     const r = await POST(req({ acao: "importar", importacaoId: b.id }), context());
     expect(r.status).toBe(409);
-    expect(b.status).toBe("previa");
+    expect(b.status).toBe("preview");
     // The same import cannot be imported again either: it is no longer in preview.
     expect((await POST(req({ acao: "importar", importacaoId: a.id }), context())).status).toBe(409);
     expect(actions()).toEqual(["channel.historico_import_started"]);
@@ -259,38 +259,38 @@ describe("history import routes (#999)", () => {
   it("an import for another number in the same organization returns 404", async () => {
     const l = row({ channel_session_id: "44444444-4444-4444-8444-444444444444" });
     expect((await POST(req({ acao: "importar", importacaoId: l.id }), context())).status).toBe(404);
-    expect(l.status).toBe("previa");
+    expect(l.status).toBe("preview");
   });
 
   it("cancellation applies to preview, running, and error states, but not completed", async () => {
-    for (const status of ["previa", "rodando", "erro"]) {
+    for (const status of ["preview", "running", "error"]) {
       tableRows = [];
       const l = row({ status });
       expect((await POST(req({ acao: "cancelar", importacaoId: l.id }), context())).status).toBe(200);
-      expect(l.status).toBe("cancelada");
+      expect(l.status).toBe("cancelled");
     }
     tableRows = [];
-    const completed = row({ status: "concluida" });
+    const completed = row({ status: "completed" });
     expect((await POST(req({ acao: "cancelar", importacaoId: completed.id }), context())).status).toBe(409);
-    expect(completed.status).toBe("concluida");
+    expect(completed.status).toBe("completed");
     expect(actions()).toEqual(["channel.historico_import_cancelled", "channel.historico_import_cancelled", "channel.historico_import_cancelled"]);
   });
 
   it("resuming changes 'erro' to 'rodando' and clears the error; other states return 409", async () => {
-    const l = row({ status: "erro", erro: "canal_chats_500" });
+    const l = row({ status: "error", error: "canal_chats_500" });
     expect((await POST(req({ acao: "retomar", importacaoId: l.id }), context())).status).toBe(200);
-    expect(l).toMatchObject({ status: "rodando", erro: null });
+    expect(l).toMatchObject({ status: "running", error: null });
     expect((await POST(req({ acao: "retomar", importacaoId: l.id }), context())).status).toBe(409);
     expect(actions()).toEqual(["channel.historico_import_resumed"]);
   });
 
   it("GET returns the number's latest import and history setting", async () => {
-    row({ status: "concluida" });
-    const latest = row({ status: "rodando" });
+    row({ status: "completed" });
+    const latest = row({ status: "running" });
     const r = await GET(req({}, "GET"), context());
     expect(r.status).toBe(200);
     const { data } = await r.json();
-    expect(data).toMatchObject({ guardar_historico: true, importacao: { id: latest.id, status: "rodando" } });
+    expect(data).toMatchObject({ guardar_historico: true, importacao: { id: latest.id, status: "running" } });
     expect(requireRole).toHaveBeenCalledWith("admin", expect.objectContaining({ allowPlatformAdmin: "leitura" }));
   });
 
@@ -298,45 +298,45 @@ describe("history import routes (#999)", () => {
     expect((await POST(req({ acao: "previa", dias: 30 }), context())).status).toBe(200);
     expect((await POST(req({ acao: "previa", dias: 30, escopo: "todos" }), context())).status).toBe(200);
     expect((await POST(req({ acao: "previa", dias: 30, escopo: "algum" }), context())).status).toBe(422);
-    const scopes = writes.filter((e) => e.op === "insert").map((e) => (e.payload as { escopo?: string }).escopo);
-    expect(scopes).toEqual(["so_crm", "todos"]);
+    const scopes = writes.filter((e) => e.op === "insert").map((e) => (e.payload as { scope?: string }).scope);
+    expect(scopes).toEqual(["crm_only", "all"]);
     expect(vi.mocked(calculatePreview).mock.calls.map((c) => c[2] as string)).toEqual(["so_crm", "todos"]);
   });
 
   it("Spec 32: while recovery is pending, manual preview and import return 409 without touching the database", async () => {
-    row({ origem: "queda", status: "aguardando", dias: null, escopo: "so_crm", channel_session_id: channel });
-    const previa = row({ status: "previa" });
+    row({ origin: "outage", status: "waiting", days: null, scope: "crm_only", channel_session_id: channel });
+    const previa = row({ status: "preview" });
     const r = await POST(req({ acao: "previa", dias: 90 }), context());
     expect(r.status).toBe(409);
     expect(calculatePreview).not.toHaveBeenCalled();
     const imp = await POST(req({ acao: "importar", importacaoId: previa.id }), context());
     expect(imp.status).toBe(409);
-    expect(previa.status).toBe("previa");
+    expect(previa.status).toBe("preview");
     expect(actions()).toEqual([]);
   });
 
   it("Spec 32: cancellation accepts 'aguardando' (recovery)", async () => {
-    const l = row({ origem: "queda", status: "aguardando", dias: null });
+    const l = row({ origin: "outage", status: "waiting", days: null });
     expect((await POST(req({ acao: "cancelar", importacaoId: l.id }), context())).status).toBe(200);
-    expect(l.status).toBe("cancelada");
+    expect(l.status).toBe("cancelled");
     expect(actions()).toEqual(["channel.historico_import_cancelled"]);
   });
 
   it("Spec 32: GET returns the latest manual import and, separately, the open recovery import", async () => {
-    const manual = row({ status: "concluida" });
-    const recovery = row({ origem: "queda", status: "rodando", dias: null, escopo: "so_crm" });
+    const manual = row({ status: "completed" });
+    const recovery = row({ origin: "outage", status: "running", days: null, scope: "crm_only" });
     const r = await GET(req({}, "GET"), context());
     const { data } = await r.json();
-    expect(data.importacao).toMatchObject({ id: manual.id, origem: "manual" });
-    expect(data.recuperacao_da_queda).toMatchObject({ id: recovery.id, origem: "queda", status: "rodando" });
+    expect(data.importacao).toMatchObject({ id: manual.id, origin: "manual" });
+    expect(data.recuperacao_da_queda).toMatchObject({ id: recovery.id, origin: "outage", status: "running" });
     expect(data.analise).toMatchObject({ total: 0, done: 0 });
   });
 
   it("analysis starts only for a completed manual import belonging to the organization", async () => {
-    const completed = row({ status: "concluida", origem: "manual" });
+    const completed = row({ status: "completed", origin: "manual" });
     const r = await POST(req({ acao: "analisar", importacaoId: completed.id, clientesConfirmados: 50 }), context());
     expect(r.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("fn_enqueue_historico_analise", {
+    expect(rpc).toHaveBeenCalledWith("fn_enqueue_history_analysis", {
       p_org: org,
       p_importacao: completed.id,
       p_limite: 50,
@@ -346,19 +346,19 @@ describe("history import routes (#999)", () => {
 
   it("analysis rejects previews, errors, and recovery imports", async () => {
     for (const extra of [
-      { status: "previa", origem: "manual" },
-      { status: "erro", origem: "manual" },
-      { status: "concluida", origem: "queda" },
+      { status: "preview", origin: "manual" },
+      { status: "error", origin: "manual" },
+      { status: "completed", origin: "outage" },
     ]) {
       const imp = row(extra);
       const r = await POST(req({ acao: "analisar", importacaoId: imp.id, clientesConfirmados: 10 }), context());
       expect(r.status).toBe(409);
     }
-    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_historico_analise", expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_history_analysis", expect.anything());
   });
 
   it("analysis for another organization returns 404 without preview or enqueueing", async () => {
-    const alheia = row({ status: "concluida", organization_id: otherOrg });
+    const alheia = row({ status: "completed", organization_id: otherOrg });
     const r = await POST(req({ acao: "analisar", importacaoId: alheia.id, clientesConfirmados: 10 }), context());
     expect(r.status).toBe(404);
     expect(rpc).not.toHaveBeenCalled();
@@ -368,9 +368,9 @@ describe("history import routes (#999)", () => {
 
 describe("history analysis: the three guards from decision 315", () => {
   it("guard 1: GET provides the round count and estimate BEFORE any analysis", async () => {
-    row({ status: "concluida" });
+    row({ status: "completed" });
     const { data } = await (await GET(req({}, "GET"), context())).json();
-    expect(rpc).toHaveBeenCalledWith("fn_previa_historico_analise", expect.objectContaining({ p_org: org, p_limite: 50 }));
+    expect(rpc).toHaveBeenCalledWith("fn_history_analysis_preview", expect.objectContaining({ p_org: org, p_limite: 50 }));
     expect(data.previa_analise).toMatchObject({
       nesta_rodada: 50,
       restantes: 70,
@@ -378,11 +378,11 @@ describe("history analysis: the three guards from decision 315", () => {
       gasto_do_mes_cents: 900,
       teto_mensal_cents: 5000,
     });
-    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_historico_analise", expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_history_analysis", expect.anything());
   });
 
   it("guard 1: without a confirmed count, nothing is enqueued or audited", async () => {
-    const completed = row({ status: "concluida" });
+    const completed = row({ status: "completed" });
     const r = await POST(req({ acao: "analisar", importacaoId: completed.id }), context());
     expect(r.status).toBe(422);
     expect(rpc).not.toHaveBeenCalled();
@@ -390,48 +390,48 @@ describe("history analysis: the three guards from decision 315", () => {
   });
 
   it("guard 2: confirmation above the round cap is rejected", async () => {
-    const completed = row({ status: "concluida" });
+    const completed = row({ status: "completed" });
     const r = await POST(req({ acao: "analisar", importacaoId: completed.id, clientesConfirmados: 51 }), context());
     expect(r.status).toBe(422);
-    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_historico_analise", expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_history_analysis", expect.anything());
   });
 
   it("guard 2: enqueues at most the confirmed count and leaves the rest for the next round", async () => {
-    const completed = row({ status: "concluida" });
+    const completed = row({ status: "completed" });
     const r = await POST(req({ acao: "analisar", importacaoId: completed.id, clientesConfirmados: 30 }), context());
     expect(r.status).toBe(200);
     expect((await r.json()).data.clientes_na_rodada).toBe(30);
-    expect(rpc).toHaveBeenCalledWith("fn_enqueue_historico_analise", expect.objectContaining({ p_limite: 30 }));
+    expect(rpc).toHaveBeenCalledWith("fn_enqueue_history_analysis", expect.objectContaining({ p_limite: 30 }));
     const meta = vi.mocked(audit).mock.calls[0]![0].metadata;
     expect(meta).toMatchObject({ clientes_confirmados: 30, clientes_na_rodada: 30, clientes_para_a_proxima_rodada: 90 });
   });
 
   it("guard 2: only one round runs at a time; a new one is rejected while analysis is in progress", async () => {
-    const completed = row({ status: "concluida" });
+    const completed = row({ status: "completed" });
     analysisPreview = { ...ANALYSIS_PREVIEW, em_andamento: 4 };
     const r = await POST(req({ acao: "analisar", importacaoId: completed.id, clientesConfirmados: 50 }), context());
     expect(r.status).toBe(409);
-    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_historico_analise", expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_history_analysis", expect.anything());
   });
 
   it("with no eligible contacts (all declined AI or have newer state), returns 409 without enqueueing", async () => {
-    const completed = row({ status: "concluida" });
+    const completed = row({ status: "completed" });
     analysisPreview = { ...ANALYSIS_PREVIEW, nesta_rodada: 0, restantes: 0, pulados_recusa: 7 };
     const r = await POST(req({ acao: "analisar", importacaoId: completed.id, clientesConfirmados: 5 }), context());
     expect(r.status).toBe(409);
-    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_historico_analise", expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith("fn_enqueue_history_analysis", expect.anything());
   });
 
   it("GET does not recalculate the preview during a round (the screen offers no new round)", async () => {
-    row({ status: "concluida" });
+    row({ status: "completed" });
     analysisSummary = { ...ANALYSIS_SUMMARY, total: 10, pending: 4, running: 1, done: 5 };
     const { data } = await (await GET(req({}, "GET"), context())).json();
     expect(data.previa_analise).toBeNull();
-    expect(rpc).not.toHaveBeenCalledWith("fn_previa_historico_analise", expect.anything());
+    expect(rpc).not.toHaveBeenCalledWith("fn_history_analysis_preview", expect.anything());
   });
 
   it("audits who started analysis, how many contacts, the estimate, and actual spend from earlier rounds", async () => {
-    const completed = row({ status: "concluida" });
+    const completed = row({ status: "completed" });
     analysisSummary = { ...ANALYSIS_SUMMARY, total: 50, done: 50, gasto_cents: 42.25 };
     await POST(req({ acao: "analisar", importacaoId: completed.id, clientesConfirmados: 50 }), context());
     const call = vi.mocked(audit).mock.calls[0]![0];

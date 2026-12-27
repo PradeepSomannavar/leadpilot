@@ -34,7 +34,7 @@ function withoutComments(source: string): string {
 
 const RELATIONS_MIRROR = /\.from\("calendar_(?:selected_)?external_events"\)([\s\S]*?);/g;
 
-const CALL_OF_FUNCTION_OWNER = /\.rpc\(\s*"fn_agenda_ocupacao_google_do_dono"/;
+const CALL_OF_FUNCTION_OWNER = /\.rpc\(\s*"fn_calendar_owner_google_busy_time"/;
 
 const FIELDS_OF_CONTENT_DO_EVENT = /\b(?:title|summary|description|location)\b/g;
 
@@ -70,7 +70,7 @@ describe("Google occupation does not bring the event name to the screen", () => 
 
     expect(
       CALL_OF_FUNCTION_OWNER.test(source),
-      `nenhuma chamada a \`fn_agenda_ocupacao_google_do_dono\` em ${owner} — ou a ocupação ` +
+      `nenhuma chamada a \`fn_calendar_owner_google_busy_time\` em ${owner} — ou a ocupação ` +
         `deixou de ser buscada, ou ela mudou de endereço de novo e este gate ficou cego.`,
     ).toBe(true);
   });
@@ -88,7 +88,7 @@ describe("Google occupation does not bring the event name to the screen", () => 
       `${owner} passou a nomear um campo de CONTEÚDO do evento externo. A agenda conectada é ` +
         "PESSOAL de quem atende e a tela da Agenda é multi-tenant, vista por gestor: 'consulta " +
         "médica', 'terapia', 'entrevista' apareceriam para o chefe. A função " +
-        "`fn_agenda_ocupacao_google_do_dono` devolve ocupação (início, fim, transparência, " +
+        "`fn_calendar_owner_google_busy_time` devolve ocupação (início, fim, transparência, " +
         "situação) de propósito — nem `id`, nem título. Se a decisão mudou, ela é POR " +
         "ORGANIZAÇÃO e com aviso de quem vê, e este teste muda junto, para a decisão ser " +
         "tomada por gente.",
@@ -124,7 +124,7 @@ describe("Google occupation does not bring the event name to the screen", () => 
 
   it("function return does not offer `title` — the bank contract stuck in type", () => {
     type ReturnOfFunction =
-      Database["public"]["Functions"]["fn_agenda_ocupacao_google_do_dono"]["Returns"][number];
+      Database["public"]["Functions"]["fn_calendar_owner_google_busy_time"]["Returns"][number];
 
     expectTypeOf<ReturnOfFunction>().not.toHaveProperty("title");
 

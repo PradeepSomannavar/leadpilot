@@ -18,7 +18,37 @@ import { renumberingOrder, positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
 const COLS =
-  "id, organization_id, owner_user_id, title, body, shortcut, midias, created_by_user_id, created_at, updated_at, ordem";
+  "id, organization_id, owner_user_id, title, body, shortcut, media, created_by_user_id, created_at, updated_at, sort_order";
+
+interface TemplateDbRow {
+  id: string;
+  organization_id: string;
+  owner_user_id: string | null;
+  title: string;
+  body: string;
+  shortcut: string | null;
+  media: unknown;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+  sort_order: number;
+}
+
+function mapTemplateRow(row: TemplateDbRow) {
+  return {
+    id: row.id,
+    organization_id: row.organization_id,
+    owner_user_id: row.owner_user_id,
+    title: row.title,
+    body: row.body,
+    shortcut: row.shortcut,
+    midias: row.media,
+    created_by_user_id: row.created_by_user_id,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    ordem: row.sort_order,
+  };
+}
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -27,7 +57,7 @@ interface RouteParams {
 /** A row of the list, the minimum the position math and the RLS rule need. */
 interface Row {
   id: string;
-  ordem: number;
+  sort_order: number;
   owner_user_id: string | null;
 }
 
@@ -55,9 +85,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   // The VISIBLE list of the active organization, in the order the screen shows it:
   const { data: list, error: listError } = await supabase
     .from("message_templates")
-    .select("id, ordem, owner_user_id")
+    .select("id, sort_order, owner_user_id")
     .eq("organization_id", org.orgId)
-    .order("ordem", { ascending: true })
+    .order("sort_order", { ascending: true })
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true });
   if (listError) {
@@ -87,12 +117,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   let index: number;
   if (neighborId === null) {
     previous = null;
-    next = withoutTarget[0]?.ordem ?? null;
+    next = withoutTarget[0]?.sort_order ?? null;
     index = 0;
   } else {
     const i = withoutTarget.findIndex((row) => row.id === neighborId);
-    previous = withoutTarget[i]!.ordem;
-    next = withoutTarget[i + 1]?.ordem ?? null;
+    previous = withoutTarget[i]!.sort_order;
+    next = withoutTarget[i + 1]?.sort_order ?? null;
     index = i + 1;
   }
 
@@ -106,7 +136,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     const { data, error } = await supabase
       .from("message_templates")
       // No `updated_at`: reordering isn't editing (see the header).
-      .update({ ordem: newPosition })
+      .update({ sort_order: newPosition })
       .eq("id", id)
       .eq("organization_id", org.orgId)
       .select("id")
@@ -148,7 +178,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   for (let i = 0; i < ids.length; i++) {
     const { data, error } = await supabase
       .from("message_templates")
-      .update({ ordem: renumberingOrder(i) })
+      .update({ sort_order: renumberingOrder(i) })
       .eq("id", ids[i]!)
       .eq("organization_id", org.orgId)
       .select("id")
@@ -193,6 +223,6 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
     if (error || !data) {
       return fail("not_found", t("Template not found."), 404, { requestId });
     }
-    return ok(data, { requestId });
+    return ok(mapTemplateRow(data as unknown as TemplateDbRow), { requestId });
   }
 }

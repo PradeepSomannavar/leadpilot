@@ -31,13 +31,12 @@ async function handle(row: EventRow): Promise<HandlerResult> {
   // ⚠️ Organização junto do id: o client é service-role e ignora RLS.
   const { data: stage, error } = await admin
     .from("crm_stages")
-    .select("name, avisar_na_central")
+    .select("name, notify_in_inbox")
     .eq("id", stageId)
     .eq("organization_id", row.organization_id)
     .maybeSingle();
   if (error) return failed(`reading the stage failed: ${error.message}`);
-  const read = stage as { name: string; avisar_na_central: boolean | null } | null;
-  if (!read?.avisar_na_central) return result("skipped", "etapa_sem_aviso");
+  if (!stage?.notify_in_inbox) return result("skipped", "etapa_sem_aviso");
 
   const { data: org } = await admin
     .from("organizations")
@@ -45,7 +44,7 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     .eq("id", row.organization_id)
     .maybeSingle();
   const language = normalizeLanguage((org as { locale?: string | null } | null)?.locale);
-  const title = stageNoticeTitle(read.name, language);
+  const title = stageNoticeTitle(stage.name, language);
 
 
 

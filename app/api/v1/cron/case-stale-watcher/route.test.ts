@@ -33,7 +33,7 @@ function admin(cases: Array<Record<string, unknown>>, alreadyHasNotice: boolean,
           },
         };
       }
-      if (table === "passagens_de_atendimento") {
+      if (table === "customer_service_handoffs") {
         const c: Record<string, unknown> = {
           select: () => c,
           is: () => c,
@@ -76,7 +76,7 @@ function admin(cases: Array<Record<string, unknown>>, alreadyHasNotice: boolean,
 
 const emptyCapture = (): Capturado => ({ rpc: [], avisos: [], updates: [] });
 
-/** A row the way `fn_casos_parados_para_lembrar` returns it. */
+/** A row the way `fn_stalled_cases_due_for_reminder` returns it. */
 const staleCase = (over: Record<string, unknown> = {}) => ({
   id: "c1",
   organization_id: ORG,
@@ -126,7 +126,7 @@ describe("case-stale-watcher", () => {
 
     // The count crosses the case with the organization's cadence; a filter built
     // here doesn't reach it, and a `limit` without it would hide the overdue ones.
-    expect(cap.rpc).toEqual([{ nome: "fn_casos_parados_para_lembrar", args: { p_limite: 200 } }]);
+    expect(cap.rpc).toEqual([{ nome: "fn_stalled_cases_due_for_reminder", args: { p_limite: 200 } }]);
   });
 
   it("does not open a second notice while the first is open", async () => {
@@ -161,7 +161,7 @@ describe("case-stale-watcher", () => {
 
     expect(body.data).toMatchObject({ avisados: 1 });
     expect(cap.updates).toHaveLength(1);
-    expect(cap.updates[0]).toEqual({ followup_attempts: 4, cobrancas_na_espera: 1 });
+    expect(cap.updates[0]).toEqual({ followup_attempts: 4, reminders_while_waiting: 1 });
     // Touching `status` would fire the wait trigger and reset the clock.
     expect(Object.keys(cap.updates[0]!)).not.toContain("updated_at");
     expect(Object.keys(cap.updates[0]!)).not.toContain("status");
@@ -181,7 +181,7 @@ describe("case-stale-watcher", () => {
     await POST(req());
 
     expect(String(cap.avisos[0]!.body)).toContain("This is the last automatic warning about it.");
-    expect(cap.updates[0]).toEqual({ followup_attempts: 3, cobrancas_na_espera: 3 });
+    expect(cap.updates[0]).toEqual({ followup_attempts: 3, reminders_while_waiting: 3 });
   });
 
   it("the last one is the ORGANIZATION's ceiling, not the fixed three", async () => {

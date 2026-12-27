@@ -22,6 +22,7 @@ import { GET, PUT } from "./route";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const ID = "22222222-2222-4222-8222-222222222222";
 const SOURCE = { schema: "public", tabela: "clientes", colunas: ["id", "nome"], descricao: "Quem compra" };
+const STORED_SOURCE = { schema: "public", table: "clientes", columns: ["id", "nome"], description: "Quem compra" };
 
 function database(response: { data: unknown; error?: unknown }) {
   const seen: { payload?: Record<string, unknown>; select?: string; eq: Array<[string, unknown]> } = { eq: [] };
@@ -56,13 +57,13 @@ beforeEach(() => {
 
 describe("PUT /connections/:id/sources", () => {
   it("saves mode and list together, filtering by the CONTEXT's organization, and audits counts only", async () => {
-    const { visto: seen, client } = database({ data: { source_mode: "list", sources: [SOURCE] } });
+    const { visto: seen, client } = database({ data: { source_mode: "list", sources: [STORED_SOURCE] } });
     deps.admin.mockReturnValue(client);
 
     const res = await PUT(put({ source_mode: "list", sources: [SOURCE] }), ctx);
 
     expect(res.status).toBe(200);
-    expect(seen.payload).toEqual({ source_mode: "list", sources: [SOURCE] });
+    expect(seen.payload).toEqual({ source_mode: "list", sources: [STORED_SOURCE] });
     expect(seen.eq).toEqual([
       ["organization_id", ORG],
       ["id", ID],
@@ -154,7 +155,7 @@ describe("PUT /connections/:id/sources", () => {
 
 describe("GET /connections/:id/sources", () => {
   it("returns the mode and list of the context's organization", async () => {
-    const { visto: seen, client } = database({ data: { source_mode: "list", sources: [SOURCE] } });
+    const { visto: seen, client } = database({ data: { source_mode: "list", sources: [STORED_SOURCE] } });
     deps.admin.mockReturnValue(client);
     const res = await GET(new NextRequest("http://localhost/x"), ctx);
     expect(res.status).toBe(200);

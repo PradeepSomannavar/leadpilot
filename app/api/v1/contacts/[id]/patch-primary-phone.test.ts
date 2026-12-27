@@ -111,6 +111,6 @@ describe("contact PATCH — primary phone", () => {
       phone_whatsapp: "nao",
     } as never);
 
-    expect(writes[0]).toMatchObject({ phone_type: "fixo", phone_whatsapp: "nao" });
+    expect(writes[0]).toMatchObject({ phone_type: "landline", phone_whatsapp: "no" });
   });
 });

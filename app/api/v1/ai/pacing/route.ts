@@ -24,9 +24,47 @@ import {
 export const dynamic = "force-dynamic";
 
 const KNOB_COLUMNS =
-  // Both windows go into the SELECT: without `resposta_*` here, the Anti-ban
+  // Both windows go into the SELECT: without `reply_*` here, the Anti-ban
   // sheet would show 7h-22h as if it were the reply window — and it's the SEND one.
-  "throttle_ms, jitter_max_ms, window_start_hour, window_end_hour, resposta_start_hour, resposta_end_hour, allow_sunday, prospeccao_dias, timezone, warmup_daily_caps, number_activated_at, atraso_notar_ms, ms_por_caractere, atraso_minimo_ms, atraso_maximo_ms";
+  "throttle_ms, jitter_max_ms, window_start_hour, window_end_hour, reply_start_hour, reply_end_hour, allow_sunday, prospecting_days, timezone, warmup_daily_caps, number_activated_at, notice_delay_ms, ms_per_character, min_delay_ms, max_delay_ms";
+
+function dbRowToKnobsRow(row: Record<string, unknown> | null): ChannelKnobsRow | null {
+  if (!row) return null;
+  return {
+    throttle_ms: (row.throttle_ms as number | null) ?? null,
+    jitter_max_ms: (row.jitter_max_ms as number | null) ?? null,
+    window_start_hour: (row.window_start_hour as number | null) ?? null,
+    window_end_hour: (row.window_end_hour as number | null) ?? null,
+    resposta_start_hour: (row.reply_start_hour as number | null) ?? null,
+    resposta_end_hour: (row.reply_end_hour as number | null) ?? null,
+    atraso_notar_ms: (row.notice_delay_ms as number | null) ?? null,
+    ms_por_caractere: (row.ms_per_character as number | null) ?? null,
+    atraso_minimo_ms: (row.min_delay_ms as number | null) ?? null,
+    atraso_maximo_ms: (row.max_delay_ms as number | null) ?? null,
+    allow_sunday: (row.allow_sunday as boolean | null) ?? null,
+    prospeccao_dias: (row.prospecting_days as number[] | null) ?? null,
+    timezone: (row.timezone as string | null) ?? null,
+    warmup_daily_caps: (row.warmup_daily_caps as number[] | null) ?? null,
+    number_activated_at: (row.number_activated_at as string | null) ?? null,
+  };
+}
+
+function knobFieldsToDb(fields: Record<string, unknown>): Record<string, unknown> {
+  const map: Record<string, string> = {
+    resposta_start_hour: "reply_start_hour",
+    resposta_end_hour: "reply_end_hour",
+    prospeccao_dias: "prospecting_days",
+    atraso_notar_ms: "notice_delay_ms",
+    ms_por_caractere: "ms_per_character",
+    atraso_minimo_ms: "min_delay_ms",
+    atraso_maximo_ms: "max_delay_ms",
+  };
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(fields)) {
+    if (v !== undefined) out[map[k] ?? k] = v;
+  }
+  return out;
+}
 
 /**
  * `organizations.timezone`, for the screen to show the timezone in which the engine evaluates the
@@ -70,7 +108,10 @@ export async function GET(): Promise<Response> {
   }
 
   const byuSession = new Map<string, ChannelKnobsRow>(
-    (knobs ?? []).map((k) => [k.channel_session_id as string, k as unknown as ChannelKnobsRow]),
+    (knobs ?? []).map((k) => [
+      k.channel_session_id as string,
+      dbRowToKnobsRow(k as unknown as Record<string, unknown>)!,
+    ]),
   );
   const items = (sessions ?? []).map((s) => ({
     channel_session: s,
@@ -147,7 +188,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .eq("channel_session_id", channel_session_id)
     .maybeSingle();
   const merged: ChannelKnobsRow = {
-    ...((currentRow as unknown as ChannelKnobsRow) ?? {
+    ...(dbRowToKnobsRow(currentRow as unknown as Record<string, unknown> | null) ?? {
       throttle_ms: null,
       jitter_max_ms: null,
       window_start_hour: null,
@@ -199,7 +240,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       {
         organization_id: org.orgId,
         channel_session_id,
-        ...knobFields,
+        ...knobFieldsToDb(knobFields),
       },
       { onConflict: "organization_id,channel_session_id" },
     );

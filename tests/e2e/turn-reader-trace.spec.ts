@@ -105,12 +105,12 @@ test("Partial API: manager only reads your tenant, viewer is refused and the rec
           error_message: `${personal} ${secret}`,
           provider: "anthropic",
           model: "claude-sonnet-4-6",
-          ferramentas: [
+          tools: [
             {
-              nome: "crm_get_contact",
-              estado: "falhou",
-              erro: `${personal} ${secret}`,
-              duracao_ms: 12,
+              name: "crm_get_contact",
+              status: "failed",
+              error: `${personal} ${secret}`,
+              duration_ms: 12,
               arguments: { body: personal },
             },
           ],

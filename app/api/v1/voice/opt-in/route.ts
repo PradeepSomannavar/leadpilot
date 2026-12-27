@@ -142,12 +142,12 @@ export async function PUT(req: NextRequest): Promise<Response> {
         enabled: body.enabled,
         // Turning it off does not erase whoever accepted: the trace that someone authorized
         // it one day is what answers "who it was" after a block.
-        ...(body.enabled ? { risco_aceito_em: nowIso, risco_aceito_por: user.id } : {}),
+        ...(body.enabled ? { risk_accepted_at: nowIso, risk_accepted_by: user.id } : {}),
         updated_at: nowIso,
       },
       { onConflict: "organization_id" },
     )
-    .select("enabled, risco_aceito_em")
+    .select("enabled, risk_accepted_at")
     .maybeSingle();
 
   if (error) return fail("save_failed", error.message, 500, { requestId });

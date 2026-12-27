@@ -78,7 +78,7 @@ export interface NoticeTiming {
 export interface SavedNotice {
   kind: string;
   ref_id: string | null;
-  para_user_id: string | null;
+  recipient_user_id: string | null;
   task_reminder_due_at: string | null;
 }
 
@@ -107,7 +107,7 @@ export function savedNoticeTiming(notice: SavedNotice): NoticeTiming | null {
   return {
     categoria: notice.kind as TaskNoticeType,
     tarefaId: notice.ref_id,
-    responsavel: notice.para_user_id,
+    responsavel: notice.recipient_user_id,
     prazo: occasionDeadline(notice.task_reminder_due_at),
   };
 }
@@ -164,7 +164,7 @@ export function roundReminders(
 export function centralNotice({ tarefa: task, categoria: category }: SelectedReminder) {
   return {
     organization_id: task.organization_id,
-    para_user_id: task.assigned_to,
+    recipient_user_id: task.assigned_to,
     kind: category,
     severity: "warn",
     title: taskNoticeText(category, task).corpo,
@@ -246,7 +246,7 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
     // The slice is the OCCASION (#3639), not the `kind + ref_id` pair:
   const { data: notices, error: noticesError } = await admin
     .from("agent_inbox_items")
-    .select("kind, ref_id, para_user_id, task_reminder_due_at")
+    .select("kind, ref_id, recipient_user_id, task_reminder_due_at")
     .in("ref_id", rows.map((t) => t.id))
     .in("kind", [...TASK_NOTICE_TYPES]);
   if (noticesError) throw new Error(`query_avisos_failed: ${noticesError.message}`);

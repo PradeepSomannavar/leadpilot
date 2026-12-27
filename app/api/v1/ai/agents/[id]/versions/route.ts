@@ -18,7 +18,14 @@ import { translate } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
 
 const VERSION_COLUMNS =
-  "id, organization_id, agent_id, version_number, system_prompt, provider, model, credential_id, tool_ids, trigger_config, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, handoff_legal_enabled, proposal_ai_draft_enabled, cases_enabled, split_messages, split_max_chars, followup, voz_enabled, voz_quando, operator_enabled, operator_model, operator_tool_ids, status, published_at, superseded_at, created_at, created_by,pipeline_ids,knowledge_source_ids,skill_names,image_vision_enabled,provisioning_origin,inbound_debounce_ms,reply_min_interval_ms";
+  "id, organization_id, agent_id, version_number, system_prompt, provider, model, credential_id, tool_ids, trigger_config, channel_session_id, max_steps, token_budget, cost_budget_cents, history_message_window, history_token_window, handoff_keywords, handoff_tool_enabled, handoff_legal_enabled, proposal_ai_draft_enabled, cases_enabled, split_messages, split_max_chars, followup, voice_enabled, voice_reply_mode, operator_enabled, operator_model, operator_tool_ids, status, published_at, superseded_at, created_at, created_by,pipeline_ids,knowledge_source_ids,skill_names,image_vision_enabled,provisioning_origin,inbound_debounce_ms,reply_min_interval_ms";
+
+const VOICE_REPLY_MODE_TO_DB: Record<string, string> = {
+  espelhar: "mirror",
+  nunca: "never",
+  quando_pede: "on_request",
+  sempre: "always",
+};
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -175,8 +182,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         inbound_debounce_ms: v.inbound_debounce_ms,
         reply_min_interval_ms: v.reply_min_interval_ms,
         followup: v.followup,
-        voz_enabled: v.voz_enabled,
-        voz_quando: v.voz_quando,
+        voice_enabled: v.voz_enabled,
+        voice_reply_mode: VOICE_REPLY_MODE_TO_DB[v.voz_quando] ?? v.voz_quando,
         // Same silent discard as the agent-creation route: the body accepts it,
         // but the INSERT used to ignore it.
         operator_enabled: v.operator_enabled,

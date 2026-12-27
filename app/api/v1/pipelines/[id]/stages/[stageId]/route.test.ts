@@ -238,7 +238,7 @@ describe("PATCH /api/v1/pipelines/[id]/stages/[stageId]", () => {
     expect(res.status).toBe(200);
     expect(db.escritas.map((e) => [e.filtros.find(([c]) => c === "id")?.[1], e.patch])).toEqual([
       // The assistant step follows the flag: otherwise the CHECK
-      // `crm_stages_hint_coerente_com_won_lost` fails with 23514.
+      // `crm_stages_hint_consistent_with_won_lost` fails with 23514.
       ["e3", withAttribution({ is_won: false, agent_stage_hint: null })],
       ["e2", withAttribution({ is_won: true, agent_stage_hint: "won" })],
     ]);
@@ -629,8 +629,8 @@ describe("save → reload the stage (#2999)", () => {
     authOk();
     // DEFAULT stage state: no calibration and notifications disabled, as set
     // by the migration — an actual `null`, not a missing column.
-    makeDb({
-      stages: pipeline().map((e) => ({ ...e, win_probability: null, avisar_na_central: false })),
+    const db = makeDb({
+      stages: pipeline().map((e) => ({ ...e, win_probability: null, notify_in_inbox: false })),
     });
     const { GET } = await import("../route");
     const { PATCH } = await import("./route");
@@ -651,6 +651,9 @@ describe("save → reload the stage (#2999)", () => {
     expect(res.status).toBe(200);
 
     // The PATCH body already includes the full stage with both fields.
+    expect(db.escritas[0]?.patch).toEqual(
+      withAttribution({ win_probability: 25, notify_in_inbox: true }),
+    );
     const patchBody = (await res.json()) as {
       data: { etapas: Array<{ id: string; win_probability: number | null; avisar_na_central: boolean }> };
     };

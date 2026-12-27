@@ -45,7 +45,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  const { data: balance, error: balanceError } = await supabase.rpc("fn_saldo_de_fidelidade", {
+  const { data: balance, error: balanceError } = await supabase.rpc("fn_loyalty_balance", {
     p_org: authz.org.orgId,
     p_contact: contactId,
   });

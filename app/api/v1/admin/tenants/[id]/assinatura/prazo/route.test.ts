@@ -72,7 +72,7 @@ describe("POST /admin/tenants/[id]/assinatura/prazo — extend the deadline (D-6
   it("billing suspension: reactivates immediately through the function", async () => {
     m.org = { id: TENANT, status: "suspended", suspended_kind: "cobranca" };
     expect((await (await POST(makeRequest({ ate: daysFromNow(10) }), ctx())).json()).data.reativada).toBe(true);
-    expect(h.banco.rpcs).toEqual([{ nome: "fn_reativar_organizacao", args: { p_org: TENANT, p_kind_exigido: "cobranca", p_ator: h.ator } }]);
+    expect(h.banco.rpcs).toEqual([{ nome: "fn_reactivate_organization", args: { p_org: TENANT, p_kind_exigido: "cobranca", p_ator: h.ator } }]);
   });
 
   it("administrative suspension: saves the deadline without lifting the suspension", async () => {

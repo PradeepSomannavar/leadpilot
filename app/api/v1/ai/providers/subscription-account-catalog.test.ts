@@ -38,7 +38,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       if (table === "platform_config") {
         return chain(table, [{ key: "MODULE_CODEX_LOGIN", value: "enabled" }], null);
       }
-      if (table === "modulos_instalados") return chain(table, [], null);
+      if (table === "installed_modules" || table === "modulos_instalados") return chain(table, [], null);
       // The subscription credential (the `models_available` mirror is rewritten into it).
       if (table === "ai_provider_credentials") return chain(table, [], null);
       return chain(table, [], { settings: {} });

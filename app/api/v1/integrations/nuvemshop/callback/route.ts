@@ -58,7 +58,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         nonce: state.nonce,
         organization_id: state.orgId,
         user_id: state.userId,
-        expira_em: new Date(state.expMs).toISOString(),
+        expires_at: new Date(state.expMs).toISOString(),
       })
     : { error: { code: "sem_pessoa" } };
   if (nonceError) {

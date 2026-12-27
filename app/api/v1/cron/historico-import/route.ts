@@ -109,9 +109,9 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const prazo = Date.now() + CALL_DEADLINE_MS;
   const { data, error } = await admin
-    .from("importacoes_de_historico")
+    .from("history_imports")
     .select("id, organization_id, channel_session_id, cursor, updated_at, organizations:organization_id!inner(status)")
-    .eq("status", "rodando")
+    .eq("status", "running")
     .eq("organizations.status", OPERATING_STATUS)
     .order("updated_at", { ascending: true })
     .limit(BATCH);
@@ -135,14 +135,14 @@ async function handle(req: NextRequest): Promise<Response> {
     }
     const lockedAt = new Date();
     const { data: locked, error: lockError } = await admin
-      .from("importacoes_de_historico")
+      .from("history_imports")
       .update({
         cursor: { ...(l.cursor ?? {}), trava_ate: new Date(lockedAt.getTime() + LOCK_MS).toISOString() },
         updated_at: lockedAt.toISOString(),
       } as never)
       .eq("id", l.id)
       .eq("organization_id", l.organization_id)
-      .eq("status", "rodando")
+      .eq("status", "running")
       .eq("updated_at", l.updated_at)
       .select("id");
     if (lockError || (locked ?? []).length === 0) {

@@ -108,7 +108,7 @@ describe("bulk pause/resume action", () => {
     expect(filters).toMatchObject({ organization_id: org, id: [A, B, C] });
     expect(rpc).toHaveBeenCalledTimes(3);
     for (const channel of [A, B, C]) {
-      expect(rpc).toHaveBeenCalledWith("fn_definir_canal_desativado", {
+      expect(rpc).toHaveBeenCalledWith("fn_set_channel_disabled", {
         p_org: org,
         p_canal: channel,
         p_desativado: true,
@@ -152,7 +152,7 @@ describe("bulk pause/resume action", () => {
       falharam: [],
     });
     expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith("fn_definir_canal_desativado", {
+    expect(rpc).toHaveBeenCalledWith("fn_set_channel_disabled", {
       p_org: org,
       p_canal: A,
       p_desativado: true,
@@ -203,7 +203,7 @@ describe("bulk pause/resume action", () => {
     const response = await PATCH(req({ disabled: false, ids: [A, B] }));
     expect(response.status).toBe(200);
     expect((await response.json()).data).toMatchObject({ disabled: false, alterados: 2, falharam: [] });
-    expect(rpc).toHaveBeenCalledWith("fn_definir_canal_desativado", {
+    expect(rpc).toHaveBeenCalledWith("fn_set_channel_disabled", {
       p_org: org,
       p_canal: A,
       p_desativado: false,

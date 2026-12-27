@@ -37,8 +37,8 @@ function fakeDb() {
         order: () => readQuery,
         limit: () => readQuery,
         maybeSingle: async () => {
-          const [first] = [...templatesTable].sort((a, b) => Number(a.ordem) - Number(b.ordem));
-          return { data: first ? { ordem: first.ordem } : null, error: null };
+          const [first] = [...templatesTable].sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
+          return { data: first ? { sort_order: first.sort_order } : null, error: null };
         },
       };
       return {
@@ -179,7 +179,7 @@ describe("POST /api/v1/message-templates — idempotency", () => {
     const response = await POST(request({ title: "Áudio preço", body: "" }));
 
     expect(response.status).toBe(201);
-    expect(fake.templates[0]).toMatchObject({ title: "Áudio preço", body: "", midias: [] });
+    expect(fake.templates[0]).toMatchObject({ title: "Áudio preço", body: "", media: [] });
     expect(fake.templates[0]).not.toHaveProperty("media_path");
     expect(fake.templates[0]).not.toHaveProperty("tipo");
   });
@@ -194,7 +194,7 @@ describe("POST /api/v1/message-templates — idempotency", () => {
     );
 
     expect(response.status).toBe(201);
-    expect(fake.templates[0]).toMatchObject({ midias: [] });
+    expect(fake.templates[0]).toMatchObject({ media: [] });
     expect(fake.templates[0]).not.toHaveProperty("media_path");
   });
 });

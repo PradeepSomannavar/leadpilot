@@ -193,7 +193,7 @@ export async function organizationAvailableSlots(
   }
   const { ocupados: busy, fontesDefasadas: staleSources } = occupancy;
 
-  const { data: rawConnections } = await supabase.rpc("fn_agenda_conexoes_google_do_dono", {
+  const { data: rawConnections } = await supabase.rpc("fn_calendar_owner_google_connections", {
     p_org: organizationId,
     p_owner: ownerId,
   });
@@ -279,7 +279,7 @@ export async function collectBusyTimes(
 
   const [{ data: calendarRaw, error: appointmentError }, { data: rawExternal, error: externalError }] = await Promise.all([
     appointments,
-    supabase.rpc("fn_agenda_ocupacao_google_do_dono", {
+    supabase.rpc("fn_calendar_owner_google_busy_time", {
       p_org: organizationId,
       p_owner: params.donoId,
       p_de: params.de.toISOString(),

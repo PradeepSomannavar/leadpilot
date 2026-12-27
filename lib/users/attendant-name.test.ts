@@ -112,7 +112,7 @@ describe("Attendant names — only organization members gain names", () => {
 
     expect(m.getUserById).not.toHaveBeenCalled();
     expect(m.chamadasRpc).toEqual([
-    { funcao: "fn_nomes_dos_membros", org: ORG, ids: ["u-ana", "u-bia", "u-caio"] },
+    { funcao: "fn_member_names", org: ORG, ids: ["u-ana", "u-bia", "u-caio"] },
     ]);
     expect(m.consultas).toEqual([]);
   });
@@ -131,7 +131,7 @@ describe("Attendant names — only organization members gain names", () => {
   it("Repeated IDs do not duplicate rows or calls", async () => {
     const namesLocal2 = await agentNames(ORG, ["u-ana", "u-ana", null, "u-caio", undefined]);
     expect(namesLocal2.size).toBe(2);
-    expect(m.chamadasRpc).toEqual([{ funcao: "fn_nomes_dos_membros", org: ORG, ids: ["u-ana", "u-caio"] }]);
+    expect(m.chamadasRpc).toEqual([{ funcao: "fn_member_names", org: ORG, ids: ["u-ana", "u-caio"] }]);
     expect(m.getUserById).not.toHaveBeenCalled();
   });
 

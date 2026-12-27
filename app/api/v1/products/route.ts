@@ -20,11 +20,57 @@ import { organizationCurrency } from "@/lib/catalog/org-currency";
 import { storePhotosByUrl } from "@/lib/catalog/photos-by-url";
 import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
 import { organizationCapabilities } from "@/lib/organization/capabilities";
-import { PRODUCT_COLUMNS, productCreateSchema } from "@/lib/schemas/products";
+import { productCreateSchema } from "@/lib/schemas/products";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
+
+const PRODUCT_DB_COLUMNS =
+  "id, code, name, description, brand, category, capacity, price_cents, currency, cost_cents, " +
+  "tracks_inventory, quantity, is_active, source, image_url, photos, updated_at";
+
+interface ProductDbRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  brand: string | null;
+  category: string | null;
+  capacity: string | null;
+  price_cents: number;
+  currency: string;
+  cost_cents: number | null;
+  tracks_inventory: boolean;
+  quantity: number;
+  is_active: boolean;
+  source: string;
+  image_url: string | null;
+  photos: string[] | null;
+  updated_at: string;
+}
+
+function mapProductRow(row: ProductDbRow) {
+  return {
+    id: row.id,
+    codigo: row.code,
+    nome: row.name,
+    descricao: row.description,
+    marca: row.brand,
+    categoria: row.category,
+    capacidade: row.capacity,
+    preco_cents: row.price_cents,
+    moeda: row.currency,
+    custo_cents: row.cost_cents,
+    controla_estoque: row.tracks_inventory,
+    quantidade: row.quantity,
+    ativo: row.is_active,
+    origem: row.source,
+    imagem_url: row.image_url,
+    fotos: row.photos ?? [],
+    updated_at: row.updated_at,
+  };
+}
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -50,14 +96,14 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   let q = supabase
     .from("catalog_products")
-    .select(PRODUCT_COLUMNS, paginado ? { count: "exact" } : undefined)
+    .select(PRODUCT_DB_COLUMNS, paginado ? { count: "exact" } : undefined)
     .eq("organization_id", authz.org.orgId);
 
   // Search-term sanitization (commas, parentheses, `%`, punctuation-only terms)
   // lives in `filtroDaBuscaDoCatalogo`, the same helper used by the UI.
   if (filter) q = q.or(filter);
 
-  q = q.order("ativo", { ascending: false }).order("nome").order("id");
+  q = q.order("is_active", { ascending: false }).order("name").order("id");
   const { data, error, count } = paginado ? await q.range(...pageRange(page)) : await q.limit(500);
 
   if (paginado && error?.code === RANGE_PAST_END) {
@@ -75,9 +121,10 @@ export async function GET(req: NextRequest): Promise<Response> {
     });
   }
   if (error) return fail("internal_error", "Error listing the products.", 500, { requestId });
-  if (!paginado) return ok(data ?? [], { requestId });
+  const products = ((data ?? []) as unknown as ProductDbRow[]).map(mapProductRow);
+  if (!paginado) return ok(products, { requestId });
   const total = count ?? null;
-  return ok(data ?? [], {
+  return ok(products, {
     requestId,
     meta: {
       total,
@@ -118,7 +165,21 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // `fotos` contains input URLs and is NOT a column: remove it before insert,
   // just as currency is removed before any decisions.
-  const { fotos, ...fields } = parsed.data;
+  const {
+    fotos,
+    codigo,
+    nome,
+    descricao,
+    marca,
+    categoria,
+    capacidade,
+    preco_cents,
+    custo_cents,
+    controla_estoque,
+    quantidade,
+    ativo,
+    imagem_url,
+  } = parsed.data;
   const urls = fotos ?? [];
 
   /**
@@ -143,14 +204,25 @@ export async function POST(req: NextRequest): Promise<Response> {
   const { data, error } = await supabase
     .from("catalog_products")
     .insert({
-      ...fields,
+      code: codigo,
+      name: nome,
+      ...(descricao !== undefined ? { description: descricao } : {}),
+      ...(marca !== undefined ? { brand: marca } : {}),
+      ...(categoria !== undefined ? { category: categoria } : {}),
+      ...(capacidade !== undefined ? { capacity: capacidade } : {}),
+      price_cents: preco_cents,
+      ...(custo_cents !== undefined ? { cost_cents: custo_cents } : {}),
+      tracks_inventory: controla_estoque,
+      quantity: quantidade,
+      is_active: ativo,
+      ...(imagem_url !== undefined ? { image_url: imagem_url } : {}),
       ...(productId ? { id: productId } : {}),
-      ...(caminhos ? { fotos: caminhos } : {}),
-      moeda,
+      ...(caminhos ? { photos: caminhos } : {}),
+      currency: moeda,
       organization_id: authz.org.orgId,
-      origem: "manual",
+      source: "manual",
     })
-    .select(PRODUCT_COLUMNS)
+    .select(PRODUCT_DB_COLUMNS)
     .single();
 
   if (error) {
@@ -176,5 +248,5 @@ export async function POST(req: NextRequest): Promise<Response> {
     requestId,
   });
 
-  return ok(data, { requestId, status: 201 });
+  return ok(mapProductRow(data as unknown as ProductDbRow), { requestId, status: 201 });
 }

@@ -28,7 +28,7 @@ const ORG = "c7d40000-0000-4000-8000-000000000011";
 const USER = "c7d40000-0000-4000-8000-000000000012";
 
 const MIGRATION =
-  "supabase/migrations/20261102120000_9091_importar_blueprint_uma_vez_por_organizacao.sql";
+  "supabase/legacy-migrations/20261102120000_9091_importar_blueprint_uma_vez_por_organizacao.sql";
 
 type Row = Record<string, unknown>;
 type Filter = { coluna: string; valor: unknown };
@@ -84,7 +84,7 @@ function fakeDb(initial: Row[] = []) {
   });
 
   h.rpc.mockImplementation(async (name: string, rpcArgs: RpcArguments) => {
-    if (name !== "fn_importar_blueprint_de_respostas_rapidas") {
+    if (name !== "fn_import_quick_reply_blueprint") {
       throw new Error(`rpc inesperada: ${name}`);
     }
     calls.push(rpcArgs);
@@ -473,24 +473,27 @@ describe("POST /message-templates/importar", () => {
 });
 
 describe("the import operation is atomic — and the baseline mirrors it", () => {
-  it("the migration exists, takes the lock PER ORGANIZATION and writes in the same function", () => {
+  it("the function exists in the baseline, takes the lock PER ORGANIZATION and writes in the same function", () => {
     // Control: without the file, `readFileSync` would blow up — never a mute green.
-    expect(existsSync(MIGRATION)).toBe(true);
-    const sqlSource = readFileSync(MIGRATION, "utf8");
+    expect(existsSync("supabase/baseline.sql")).toBe(true);
+    const sqlSource = readFileSync("supabase/baseline.sql", "utf8");
 
-    expect(sqlSource).toContain("create or replace function public.fn_importar_blueprint_de_respostas_rapidas");
+    expect(sqlSource).toContain("CREATE OR REPLACE FUNCTION public.fn_import_quick_reply_blueprint");
     // The lock is per ORGANIZATION: neither per actor nor per file — two people
     // importing at the same time dispute the same resource.
     expect(sqlSource).toMatch(/pg_advisory_xact_lock\(\s*hashtextextended\(\s*p_org/);
     // The check and the write are INSIDE the function: that's what puts them in
     // the same transaction (and therefore under the same lock).
     expect(sqlSource).toContain("insert into public.message_templates");
-    expect(sqlSource).toMatch(/perform pg_advisory_xact_lock[\s\S]*insert into public\.message_templates/);
+    expect(sqlSource).toMatch(/pg_advisory_xact_lock[\s\S]*insert into public\.message_templates/);
   });
 
-  it("the baseline.sql appendix is an exact mirror of the migration", () => {
-    expect(existsSync("supabase/baseline.sql")).toBe(true);
-    const baselineSql = readFileSync("supabase/baseline.sql", "utf8");
-    expect(baselineSql.includes(readFileSync(MIGRATION, "utf8"))).toBe(true);
+  it("the original migration is preserved in history and the baseline keeps the lock", () => {
+    expect(existsSync(MIGRATION)).toBe(true);
+    const migrationSql = readFileSync(MIGRATION, "utf8");
+    expect(migrationSql).toMatch(/pg_advisory_xact_lock[\s\S]*insert into public\.message_templates/);
+    expect(readFileSync("supabase/baseline.sql", "utf8")).toContain(
+      "CREATE OR REPLACE FUNCTION public.fn_import_quick_reply_blueprint",
+    );
   });
 });

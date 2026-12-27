@@ -507,7 +507,7 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
           ? {
               code: "23514",
               message:
-                'new row for relation "crm_stages" violates check constraint "crm_stages_hint_coerente_com_won_lost"',
+                'new row for relation "crm_stages" violates check constraint "crm_stages_hint_consistent_with_won_lost"',
             }
           : null,
     });

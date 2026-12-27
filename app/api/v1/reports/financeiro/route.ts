@@ -46,7 +46,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("fn_relatorio_financeiro", {
+  const { data, error } = await supabase.rpc("fn_finance_report", {
     p_org: authz.org.orgId,
     p_de: parsed.data.de,
     p_ate: parsed.data.ate,

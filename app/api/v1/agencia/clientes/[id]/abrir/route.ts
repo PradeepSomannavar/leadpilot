@@ -21,7 +21,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (denied) return denied;
   const auth = await requireAgency(requestId);
   if (!auth.ok) return auth.response;
-  const { data, error } = await auth.db.rpc("fn_agencia_abrir_cliente", {
+  const { data, error } = await auth.db.rpc("fn_agency_open_client", {
     p_agencia: auth.org.orgId,
     p_cliente: clientId,
   });

@@ -24,15 +24,15 @@ export async function GET(req: NextRequest) {
   // RLS and an explicit predicate: never return other agencies' links.
   const [memberships, configuration] = await Promise.all([
     auth.db
-      .from("agencia_clientes")
+      .from("agency_clients")
       .select("organization_id, created_at", { count: "exact" })
-      .eq("agencia_id", auth.org.orgId)
+      .eq("agency_id", auth.org.orgId)
       .order("created_at", { ascending: false })
       .order("organization_id")
       .range(started, started + 29),
     auth.db
-      .from("agencia_configuracoes")
-      .select("limite_clientes")
+      .from("agency_settings")
+      .select("client_limit")
       .eq("organization_id", auth.org.orgId)
       .single(),
   ]);
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
     {
       clientes: ids.map((id) => byId.get(id)).filter(Boolean),
       utilizadas: memberships.count ?? 0,
-      limite_clientes: configuration.data.limite_clientes,
+      limite_clientes: configuration.data.client_limit,
       pagina: input.data.pagina,
       tem_mais: (memberships.count ?? 0) > started + 30,
     },
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   const auth = await requireAgency(requestId);
   if (!auth.ok) return auth.response;
-  const { data, error } = await auth.db.rpc("fn_agencia_criar_cliente", {
+  const { data, error } = await auth.db.rpc("fn_agency_create_client", {
     p_agencia: auth.org.orgId,
     p_chave: key.data,
     p_nome: input.data.display_name,

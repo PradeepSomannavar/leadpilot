@@ -122,7 +122,7 @@ async function runItemAction(
     }
     case "carteira":
       // The only entry point for `contacts.carteira_user_id`: it revalidates the
-      // actor, and `fn_definir_carteira_do_cliente` validates the owner AFTERWARD — writing the …
+      // actor, and `fn_set_customer_portfolio` validates the owner AFTERWARD — writing the …
       return setPortfolio(
         itemRequest(id, "PATCH", "/carteira", {
           dono_user_id: input.dono_user_id,

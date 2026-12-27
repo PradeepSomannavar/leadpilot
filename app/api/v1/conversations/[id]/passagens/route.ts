@@ -19,7 +19,7 @@ const HANDOFF_LIMIT = 20;
 
 /** The columns read by the UI. A single literal — supabase-js infers the row type from the string's TYPE. */
 const COLUMNS =
-  "id, origem, motivo_codigo, title, body, notes, content, tentativas, cliente_avisado, aviso_motivo_codigo, caso_id, criado_em, reconhecido_em, reconhecido_por";
+  "id, origin, reason_code, title, body, notes, content, attempts, customer_notified, notice_reason_code, case_id, created_at, acknowledged_at, acknowledged_by";
 
 interface RouteParameters {
   params: Promise<{ id: string }>;
@@ -46,11 +46,11 @@ export async function GET(_req: NextRequest, { params }: RouteParameters): Promi
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data, error } = await supabase
-    .from("passagens_de_atendimento")
+    .from("customer_service_handoffs")
     .select(COLUMNS)
     .eq("conversation_id", id)
     .eq("organization_id", org.orgId)
-    .order("criado_em", { ascending: true })
+    .order("created_at", { ascending: true })
     .limit(HANDOFF_LIMIT);
 
   if (error) {
@@ -66,12 +66,12 @@ export async function GET(_req: NextRequest, { params }: RouteParameters): Promi
   }
 
   const rows = data ?? [];
-  const names = await agentNames(org.orgId, rows.map((row) => row.reconhecido_por));
+  const names = await agentNames(org.orgId, rows.map((row) => row.acknowledged_by));
 
   return ok(
-    // `reconhecido_por` remains in the row even without a name: the ID is the
+    // `acknowledged_by` remains in the row even without a name: the ID is the
     // SOURCE OF TRUTH; the name is a courtesy.
-    rows.map((row) => ({ ...row, reconhecido_por_nome: names.get(row.reconhecido_por ?? "") ?? null })),
+    rows.map((row) => ({ ...row, reconhecido_por_nome: names.get(row.acknowledged_by ?? "") ?? null })),
     { requestId },
   );
 }

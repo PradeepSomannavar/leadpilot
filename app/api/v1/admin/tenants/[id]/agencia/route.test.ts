@@ -107,7 +107,9 @@ describe("platform-only agency configuration", () => {
   });
   it("writes to the target in the path and audits the actual actor", async () => {
     expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(200);
-    expect(h.updates).toEqual([{ organization_id: TENANT, ...REGISTRATION }]);
+    expect(h.updates).toEqual([
+      { organization_id: TENANT, enabled: REGISTRATION.habilitada, client_limit: REGISTRATION.limite_clientes },
+    ]);
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         actorUserId: h.ator,

@@ -42,7 +42,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/contacts/[id]/phones/[phoneId]/primary", () => {
-  it("calls fn_tornar_telefone_principal with organization, record, and extra, and audits the change", async () => {
+  it("calls fn_make_phone_primary with organization, record, and extra, and audits the change", async () => {
     const { cliente: client, chamadas: calls } = fakeSupabase({ error: null });
     vi.mocked(createClient).mockResolvedValue(client as never);
     const { POST } = await import("./route");
@@ -52,7 +52,7 @@ describe("POST /api/v1/contacts/[id]/phones/[phoneId]/primary", () => {
     expect(response.status).toBe(200);
     expect(calls).toEqual([
       {
-        nome: "fn_tornar_telefone_principal",
+        nome: "fn_make_phone_primary",
         args: { p_org: ORG, p_contato: CONTACT, p_extra: EXTRA },
       },
     ]);

@@ -51,7 +51,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const supabase = await createClient();
   const { data: row, error: readError } = await supabase
     .from("message_templates")
-    .select("owner_user_id, midias")
+    .select("owner_user_id, media")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
@@ -63,9 +63,9 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   }
   if (!row) return fail("not_found", t("Template not found."), 404, { requestId });
 
-  const { owner_user_id: owner, midias: storedMedia } = row as {
+  const { owner_user_id: owner, media: storedMedia } = row as {
     owner_user_id: string | null;
-    midias: TemplateMedia[] | null;
+    media: TemplateMedia[] | null;
   };
   // The current schema requires a non-null array. Data outside that contract can't
   // become an empty list and authorize an upload over another version.
@@ -169,15 +169,15 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const { data: saved, error: writeError, count } = await Promise.resolve(supabase
     .from("message_templates")
     .update({
-      midias: previous ? currentMedia.map((m, i) => i === index ? newMedia : m) : [...currentMedia, newMedia],
+      media: previous ? currentMedia.map((m, i) => i === index ? newMedia : m) : [...currentMedia, newMedia],
       updated_at: new Date().toISOString(),
     }, { count: "exact" })
     .eq("id", id)
     .eq("organization_id", org.orgId)
     // Explicit JSON.stringify: the SDK doesn't serialize objects in the eq operator.
     // JSONB equality also protects legacy clients during this write.
-    .eq("midias", JSON.stringify(currentMedia))
-    .select("midias")
+    .eq("media", JSON.stringify(currentMedia))
+    .select("media")
     .maybeSingle()).catch(() => ({ data: null, error: { message: "write_failed" }, count: null }));
   if (writeError || (!saved && count !== 0)) {
     // A transport error or missing confirmation does NOT prove rollback. The UPDATE
@@ -201,8 +201,8 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     resourceType: "message_template",
     resourceId: id,
     requestId,
-    metadata: { total: ((saved as { midias: TemplateMedia[] }).midias ?? []).length, substituida: !!previous },
+    metadata: { total: ((saved as { media: TemplateMedia[] }).media ?? []).length, substituida: !!previous },
   });
 
-  return ok({ midias: (saved as { midias: TemplateMedia[] }).midias ?? [] }, { requestId });
+  return ok({ midias: (saved as { media: TemplateMedia[] }).media ?? [] }, { requestId });
 }

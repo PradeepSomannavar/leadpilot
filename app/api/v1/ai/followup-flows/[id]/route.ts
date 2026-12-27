@@ -142,7 +142,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
     // The database refuses clock triggers in a service script (0394,
-    // `followup_flow_pointers_roteiro_so_manual`): it starts in the conversation.
+    // `followup_flow_pointers_script_manual_only`): it starts in the conversation.
     if (updErr?.code === "23514") {
       return fail(
         "validation_failed",

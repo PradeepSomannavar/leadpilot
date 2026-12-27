@@ -226,7 +226,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (sourceError || !ks) {
-    // `ai_knowledge_sources_nome_unico_por_org`: two active materials can't
+    // `ai_knowledge_sources_unique_name_per_org`: two active materials can't
     // share a name — it's how the person tells them apart on the screen and in the …
     if (sourceError?.code === "23505") {
       return fail(

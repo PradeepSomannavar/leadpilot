@@ -134,7 +134,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // `security invoker` + `p_org` from the SESSION: a caller passing another
   // organization's UUID gets zero rows from the database, independent of route behavior.
   const { data: inUse, error: dimensionError } = await supabase.rpc(
-    "fn_tags_de_conversa_em_uso",
+    "fn_conversation_tags_in_use",
     { p_org: activeOrg.orgId },
   );
   if (dimensionError) return fail("internal_error", dimensionError.message, 500, { requestId });

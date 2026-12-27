@@ -20,9 +20,43 @@ import { positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
 const COLS =
-  "id, organization_id, owner_user_id, title, body, shortcut, midias, mostrar_na_barra, grupo_id, created_by_user_id, created_at, updated_at, ordem";
+  "id, organization_id, owner_user_id, title, body, shortcut, media, show_in_toolbar, group_id, created_by_user_id, created_at, updated_at, sort_order";
 /** Endpoint tag in the idempotency receipt. Changing route changes the receipt. */
 const ENDPOINT = "/api/v1/message-templates";
+
+interface TemplateDbRow {
+  id: string;
+  organization_id: string;
+  owner_user_id: string | null;
+  title: string;
+  body: string;
+  shortcut: string | null;
+  media: unknown;
+  show_in_toolbar: boolean;
+  group_id: string | null;
+  created_by_user_id: string | null;
+  created_at: string;
+  updated_at: string;
+  sort_order: number;
+}
+
+function mapTemplateRow(row: TemplateDbRow) {
+  return {
+    id: row.id,
+    organization_id: row.organization_id,
+    owner_user_id: row.owner_user_id,
+    title: row.title,
+    body: row.body,
+    shortcut: row.shortcut,
+    midias: row.media,
+    mostrar_na_barra: row.show_in_toolbar,
+    grupo_id: row.group_id,
+    created_by_user_id: row.created_by_user_id,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    ordem: row.sort_order,
+  };
+}
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -36,11 +70,11 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .from("message_templates")
     .select(COLS)
     .eq("organization_id", org.orgId)
-    .order("ordem", { ascending: true })
+    .order("sort_order", { ascending: true })
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true });
   if (error) return fail("internal_error", "Error listing templates.", 500, { requestId });
-  return ok(data ?? [], { requestId });
+  return ok(((data ?? []) as unknown as TemplateDbRow[]).map(mapTemplateRow), { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -105,13 +139,13 @@ export async function POST(req: NextRequest): Promise<Response> {
     // visible list.
     const { data: first, error: firstError } = await supabase
       .from("message_templates")
-      .select("ordem")
+      .select("sort_order")
       .eq("organization_id", org.orgId)
-      .order("ordem", { ascending: true })
+      .order("sort_order", { ascending: true })
       .limit(1)
       .maybeSingle();
     if (firstError) throw new Error("Error creating template.");
-    const lowest = (first as { ordem: number } | null)?.ordem ?? null;
+    const lowest = (first as { sort_order: number } | null)?.sort_order ?? null;
     // `posicaoEntre(null, x)` is never `null`: only a tie between TWO neighbors is.
     const position = positionBetween(null, lowest)!;
 
@@ -125,14 +159,14 @@ export async function POST(req: NextRequest): Promise<Response> {
         shortcut: shortcut ?? null,
         // The group (#3245): absent on the screen = `null` = flat list, which is the
         // state of every reply before 0808.
-        grupo_id: groupId ?? null,
+        group_id: groupId ?? null,
         // "Show in the Inbox bar" (#3282): only goes when the screen chose it.
-        ...(showInBar === undefined ? {} : { mostrar_na_barra: showInBar }),
-        // `midias` is born empty: the new media (the #2526 image or the
+        ...(showInBar === undefined ? {} : { show_in_toolbar: showInBar }),
+        // `media` is born empty: the new media (the #2526 image or the
         // resource's audio, #2833) is written by the upload route, which generates the path …
-        midias: [],
+        media: [],
         created_by_user_id: user.id,
-        ordem: position,
+        sort_order: position,
       })
       .select(COLS)
       .single();
@@ -147,7 +181,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       requestId,
       metadata: { shared, title },
     });
-    return data;
+    return mapTemplateRow(data as unknown as TemplateDbRow);
   }
 
   // Without the key, the path is the usual one: a key only exists when the

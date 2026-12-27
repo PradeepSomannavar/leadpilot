@@ -232,12 +232,12 @@ export async function GET(_req: NextRequest) {
   // `NEW.cost_cents` WITHOUT CHECKING THE DATE and never resets (the only
   // recomputation is the 0140 appendix, run only by `install.sh`/`update.sh`).
   // In practice this is CUMULATIVE spend since installation. Whether AI stops
-  // is decided by `fn_gasto_de_ia_do_mes`, the sole measure used by the gate,
+  // is decided by `fn_monthly_ai_spend`, the sole measure used by the gate,
   // the customer card, and the tenant health dashboard
   // (`app/api/v1/admin/tenants/[id]/health/route.ts`). A tenant can verify this
   // by seeing 240% HERE and 30% on its health screen; the number here is wrong.
   //
-  // Why not use that measure: `fn_gasto_de_ia_do_mes(uuid)` takes one org per
+  // Why not use that measure: `fn_monthly_ai_spend(uuid)` takes one org per
   // call — N round trips in a route that already makes eight queries. The cheap
   // alternative (an inline `group by organization_id` on `llm_calls`) would be a
   // SECOND MEASURE, exactly what `tests/unit/budget-one-gasto-dunning-schedule.test.ts`
@@ -284,7 +284,7 @@ export async function GET(_req: NextRequest) {
           ? `AI budget ${Math.round(row.pct * 100)}% of the cap (accumulated spend) — this tenant chose to stop the AI at the limit`
           : `AI budget ${Math.round(row.pct * 100)}% of the cap (accumulated spend)`,
       // Link to TENANT health, not `/admin/usage`: it is the only admin screen
-      // that reads the actual measure (`fn_gasto_de_ia_do_mes`). Users following
+      // that reads the actual measure (`fn_monthly_ai_spend`). Users following
       // this alert reach the number that governs enforcement, not another cumulative total.
       link: `/admin/tenants/${row.organization_id}/health`,
       // State DERIVED on demand, like the overflow alert below: its creation

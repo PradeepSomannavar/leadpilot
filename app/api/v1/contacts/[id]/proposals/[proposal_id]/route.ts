@@ -26,9 +26,9 @@ const Body = z.object({
 
 interface DecidedProposal {
   id: string;
-  campo: string;
-  valor_proposto: string;
-  valor_anterior: string | null;
+  field: string;
+  proposed_value: string;
+  previous_value: string | null;
 }
 
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -60,13 +60,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       status: decision === "accept" ? "accepted" : "dismissed",
       decided_at: new Date().toISOString(),
       decided_by_user_id: userId,
-      motivo_recusa: decision === "dismiss" ? (motivo ?? null) : null,
+      rejection_reason: decision === "dismiss" ? (motivo ?? null) : null,
     })
     .eq("id", proposal_id)
     .eq("contact_id", contactId)
     .eq("organization_id", orgId)
     .eq("status", "pending")
-    .select("id, campo, valor_proposto, valor_anterior")
+    .select("id, field, proposed_value, previous_value")
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
@@ -105,14 +105,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       requestId,
       metadata: {
         proposal_id: proposal.id,
-        campo: proposal.campo,
+        campo: proposal.field,
         // The rejected value is included in the audit so the AI's error pattern can be
         // understood later — and it was already in the database anyway …
-        valor_recusado: proposal.valor_proposto,
+        valor_recusado: proposal.proposed_value,
         motivo: motivo ?? null,
       },
     });
-    return ok({ decision: "dismissed", campo: proposal.campo }, { requestId });
+    return ok({ decision: "dismissed", campo: proposal.field }, { requestId });
   }
 
   // ---- accept: now it writes, through the path that already enforces the rules ----
@@ -122,7 +122,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       { organization_id: orgId, actor: { type: "user", id: userId }, requestId },
       contactId,
       {
-        [proposal.campo]: proposal.valor_proposto,
+        [proposal.field]: proposal.proposed_value,
         // The LEGAL BASIS, recorded in the same operation (spec 17 §4b).
         consent: {
           transactional: {
@@ -151,14 +151,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     requestId,
     metadata: {
       proposal_id: proposal.id,
-      campo: proposal.campo,
-      // The pair required by L-06 comes from the PROPOSAL: `valor_anterior` was
+      campo: proposal.field,
+      // The pair required by L-06 comes from the PROPOSAL: `previous_value` was
       // captured when it was created, so it exists even if the field has …
-      old_value: proposal.valor_anterior,
-      new_value: proposal.valor_proposto,
+      old_value: proposal.previous_value,
+      new_value: proposal.proposed_value,
       legal_basis: "L-05 transactional (data provided by the data subject in a conversation they started)",
     },
   });
 
-  return ok({ decision: "accepted", campo: proposal.campo }, { requestId });
+  return ok({ decision: "accepted", campo: proposal.field }, { requestId });
 }

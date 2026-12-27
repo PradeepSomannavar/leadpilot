@@ -33,11 +33,11 @@ async function readProduct(
   const supabase = await createClient();
   const { data } = await supabase
     .from("catalog_products")
-    .select("id, fotos")
+    .select("id, photos")
     .eq("organization_id", organizationId)
     .eq("id", productId)
     .maybeSingle();
-  return data ? { id: data.id, fotos: data.fotos ?? [] } : null;
+  return data ? { id: data.id, fotos: data.photos ?? [] } : null;
 }
 
 async function readPresentation(

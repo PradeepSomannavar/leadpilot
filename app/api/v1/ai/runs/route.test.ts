@@ -30,7 +30,7 @@ function rowOf(over: Record<string, unknown>) {
     error_code: null,
     error_message: null,
     http_status: null,
-    origem_da_escolha: null,
+    selection_origin: null,
     input_tokens: 10,
     output_tokens: 2,
     cost_cents: 0.01,
@@ -90,7 +90,7 @@ describe("GET /api/v1/ai/runs", () => {
     // The card counts "Times your usual AI covered for Jev" and its link
     // comes here: filtering only by provider hid exactly those rows.
     await request("?provider=typesafe");
-    expect(filters).toContainEqual(["or", "provider.eq.typesafe,origem_da_escolha.eq.reserva_do_jev"]);
+    expect(filters).toContainEqual(["or", "provider.eq.typesafe,selection_origin.eq.jev_fallback"]);
     expect(filters).toContainEqual(["organization_id", ORG]);
   });
 
@@ -101,7 +101,7 @@ describe("GET /api/v1/ai/runs", () => {
 
   it("the provider arrives with a human name; unknown ones come out as they are", async () => {
     rows = [
-      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
+      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", selection_origin: "jev" }),
       rowOf({ provider: "anthropic" }),
       rowOf({ provider: "fornecedor-que-saiu" }),
     ];
@@ -115,13 +115,13 @@ describe("GET /api/v1/ai/runs", () => {
 
   it("the business's field check (#2234) arrives with a human name and its reason, on success and on failure", async () => {
     rows = [
-      rowOf({ purpose: FIELD_CHECK.purpose, provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
+      rowOf({ purpose: FIELD_CHECK.purpose, provider: "typesafe", model: "typesafe/jev-1.13.0", selection_origin: "jev" }),
       rowOf({
         purpose: FIELD_CHECK.purpose,
         provider: "typesafe",
-        status: "erro",
+        status: "error",
         error_code: "jev_sem_credito",
-        origem_da_escolha: "jev_observacao",
+        selection_origin: "jev_observation",
       }),
     ];
     const { corpo: body } = await request();
@@ -136,13 +136,13 @@ describe("GET /api/v1/ai/runs", () => {
 
   it("the backup that covered Jev carries no consequence; a failure with no backup does", async () => {
     rows = [
-      rowOf({ origem_da_escolha: "reserva_do_jev" }),
+      rowOf({ selection_origin: "jev_fallback" }),
       rowOf({
         provider: "typesafe",
         model: "typesafe/jev-1.13.0",
-        status: "erro",
+        status: "error",
         error_code: "jev_credencial_invalida",
-        origem_da_escolha: "jev",
+        selection_origin: "jev",
       }),
     ];
     const { corpo: body } = await request();
@@ -159,9 +159,9 @@ describe("GET /api/v1/ai/runs", () => {
 
   it("Jev's row states the fact: it decided, only observed, or it was a test", async () => {
     rows = [
-      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev" }),
-      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" }),
-      rowOf({ purpose: "intent_router", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_teste" }),
+      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", selection_origin: "jev" }),
+      rowOf({ provider: "typesafe", model: "typesafe/jev-1.13.0", selection_origin: "jev_observation" }),
+      rowOf({ purpose: "intent_router", provider: "typesafe", model: "typesafe/jev-1.13.0", selection_origin: "jev_test" }),
     ];
     const { corpo: body } = await request("?provider=typesafe");
     expect(body.data.execucoes.map((e: { porQueEsteModelo: string }) => e.porQueEsteModelo)).toEqual([
@@ -178,9 +178,9 @@ describe("GET /api/v1/ai/runs", () => {
         purpose: "intent_router",
         provider: "typesafe",
         model: "typesafe/jev-1.13.0",
-        status: "erro",
+        status: "error",
         error_code: "jev_provedor_indisponivel",
-        origem_da_escolha: "reserva_do_jev",
+        selection_origin: "jev_fallback",
         input_tokens: 0,
         output_tokens: 0,
         cost_cents: 0,
@@ -202,9 +202,9 @@ describe("GET /api/v1/ai/runs", () => {
           purpose: "intent_router",
           provider: "typesafe",
           model: "typesafe/jev-1.13.0",
-          status: "erro",
+          status: "error",
           error_code: code,
-          origem_da_escolha: "reserva_do_jev",
+          selection_origin: "jev_fallback",
           input_tokens: 0,
           output_tokens: 0,
           cost_cents: 0,
@@ -226,10 +226,10 @@ describe("GET /api/v1/ai/runs", () => {
         purpose: "jailbreak_detect",
         provider: "typesafe",
         model: "typesafe/jev-1.13.0",
-        status: "erro",
+        status: "error",
         error_code: "jev_credencial_invalida",
         http_status: 401,
-        origem_da_escolha: "jev_observacao",
+        selection_origin: "jev_observation",
         input_tokens: 0,
         output_tokens: 0,
         cost_cents: 0,
@@ -246,10 +246,10 @@ describe("GET /api/v1/ai/runs", () => {
   });
 
   it("Jev's row in the follow-up reply gives the point's name, that it only observed, and its failure doesn't block the follow-up", async () => {
-    const followupRow = { purpose: "followup_classify", provider: "typesafe", model: "typesafe/jev-1.13.0", origem_da_escolha: "jev_observacao" };
+    const followupRow = { purpose: "followup_classify", provider: "typesafe", model: "typesafe/jev-1.13.0", selection_origin: "jev_observation" };
     rows = [
       rowOf(followupRow),
-      rowOf({ ...followupRow, status: "erro", error_code: "jev_sem_credito", http_status: 402, input_tokens: 0, output_tokens: 0, cost_cents: 0 }),
+      rowOf({ ...followupRow, status: "error", error_code: "jev_sem_credito", http_status: 402, input_tokens: 0, output_tokens: 0, cost_cents: 0 }),
     ];
     const { corpo: body } = await request();
     const [measured, failure] = body.data.execucoes;
@@ -264,7 +264,7 @@ describe("GET /api/v1/ai/runs", () => {
   });
 
   it("observation with the usual AI down: its failure claims no consequence that didn't happen", async () => {
-    rows = [rowOf({ status: "erro", error_code: "provedor_indisponivel", origem_da_escolha: "jev_cobriu" })];
+    rows = [rowOf({ status: "error", error_code: "provedor_indisponivel", selection_origin: "jev_covered" })];
     const { corpo: body } = await request();
     const [aiRow] = body.data.execucoes;
     expect(aiRow.consequencia).toBeNull();

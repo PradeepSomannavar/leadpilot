@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 
 /** The only indicator in this slice: number of won sales. */
 const SLICE_INDICATOR = "vendas_ganhas";
+const DB_SLICE_METRIC = "won_sales";
 
 const querySchema = z.object({
   from: z.string().datetime({ offset: true }).optional(),
@@ -25,10 +26,10 @@ const querySchema = z.object({
 
 interface MetaCrua {
   id: string;
-  periodo: string;
-  indicador: string;
+  period: string;
+  metric: string;
   pipeline_id: string | null;
-  alvo: number | string;
+  target: number | string;
 }
 
 interface RawRow {
@@ -86,13 +87,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   // The MONTH's goals (the window's) in the active organization. `pipeline_id is null` is
   // the company goal and comes first;
   const { data: rawGoals, error: goalsError } = await supabase
-    .from("crm_metas")
-    .select("id, periodo, indicador, pipeline_id, alvo")
+    .from("crm_goals")
+    .select("id, period, metric, pipeline_id, target")
     .eq("organization_id", orgId)
-    .eq("periodo", period)
-    .eq("indicador", SLICE_INDICATOR);
+    .eq("period", period)
+    .eq("metric", DB_SLICE_METRIC);
   if (goalsError) {
-    return fail("internal_error", `crm_metas: ${goalsError.message}`, 500, { requestId });
+    return fail("internal_error", `crm_goals: ${goalsError.message}`, 500, { requestId });
   }
   const goals = (rawGoals ?? []) as MetaCrua[];
 
@@ -109,12 +110,12 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const output: Array<Record<string, unknown>> = [];
   for (const goal of goals) {
-    const target = Number(goal.alvo);
-    // A row impossible per the schema (`crm_metas_alvo_positivo`, `alvo > 0`):
+    const target = Number(goal.target);
+    // A row impossible per the schema (`crm_goals_positive_target`, `target > 0`):
     if (!Number.isInteger(target) || target <= 0) {
       return fail(
         "internal_error",
-        `crm_metas: invalid target (${String(goal.alvo)}) in goal ${goal.id}`,
+        `crm_goals: invalid target (${String(goal.target)}) in goal ${goal.id}`,
         500,
         { requestId },
       );

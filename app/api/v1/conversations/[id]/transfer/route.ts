@@ -208,7 +208,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
   // #4312: the OPEN deal preview — whether it follows the transfer and, if it
   // does not, who keeps it.
   const { data: dealPreview, error: dealError } = await supabase.rpc(
-    "fn_previa_do_negocio_na_transferencia",
+    "fn_preview_deal_on_transfer",
     {
       p_organization_id: orgId,
       p_conversation_id: id,
@@ -227,7 +227,7 @@ export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response
       : null;
 
   const admin = createAdminClient();
-  const { data: numberId, error: numberError } = await admin.rpc("fn_numero_da_transferencia", {
+  const { data: numberId, error: numberError } = await admin.rpc("fn_transfer_number", {
     p_organization_id: orgId,
     p_conversation_id: id,
     p_to_user_id: parsed.data.to_user_id,

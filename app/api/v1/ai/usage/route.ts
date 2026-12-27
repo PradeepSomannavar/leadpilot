@@ -73,9 +73,9 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // The sum is done IN THE DATABASE (`fn_uso_de_ia`, migration 0586). This route used to fetch
+  // The sum is done IN THE DATABASE (`fn_ai_usage`, migration 0586). This route used to fetch
   // the `llm_calls` rows and add them up here — and PostgREST delivers at most …
-  const { data, error } = await supabase.rpc("fn_uso_de_ia", {
+  const { data, error } = await supabase.rpc("fn_ai_usage", {
     p_org: activeOrg.orgId,
     p_desde: fromIso,
     p_ate: toIso,

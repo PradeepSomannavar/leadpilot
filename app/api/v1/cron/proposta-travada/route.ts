@@ -36,7 +36,7 @@ export async function recoverStuckProposals(
   const { data, error } = await admin
     .from("crm_proposals")
     .select("id, organization_id, message_id")
-    .eq("status", "enviando")
+    .eq("status", "sending")
     .lt("updated_at", cutoff)
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`query_failed: ${error.message}`);
@@ -67,11 +67,11 @@ export async function recoverStuckProposals(
     const { data: updated, error: updateError } = await admin
       .from("crm_proposals")
       .update({
-        status: "rascunho",
-        ultima_falha_envio: `Sending not confirmed within ${STUCK_AFTER_MS / 60000} min — returned to draft by proposta-travada.`,
+        status: "draft",
+        last_send_failure: `Sending not confirmed within ${STUCK_AFTER_MS / 60000} min — returned to draft by proposta-travada.`,
       })
       .in("id", orgProposals.map((p) => p.id))
-      .eq("status", "enviando")
+      .eq("status", "sending")
       .select("id");
 
     if (updateError) {
@@ -85,7 +85,7 @@ export async function recoverStuckProposals(
 
     const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
       organization_id: orgId,
-      kind: "proposta_travada",
+      kind: "proposal_send_stuck",
       severity: "critical",
       title: n === 1 ? "A proposal didn't confirm it was sent" : `${n} proposals didn't confirm they were sent`,
       body:

@@ -22,20 +22,20 @@ function database(initial: Record<string, string[]>, failureOfReading = false) {
         events.push(args);
         return { data: null, error: null };
       }
-      if (name !== "fn_lead_adicionar_etiquetas" && name !== "fn_contato_adicionar_etiquetas") {
+      if (name !== "fn_lead_add_tags" && name !== "fn_contact_add_tags") {
         throw new Error(`banco de mentira: rpc desconhecida ${name}`);
       }
       joins.push({ rpc: name, args });
       if (failureOfReading) return { data: null, error: { message: "indisponível" } };
 
-      const id = String(name === "fn_lead_adicionar_etiquetas" ? args.p_lead : args.p_contato);
+      const id = String(name === "fn_lead_add_tags" ? args.p_lead : args.p_contato);
       const requested = ((args.p_etiquetas as string[] | undefined) ?? []).map(String);
 
       if (!(id in rows)) return { data: null, error: null };
 
       const before = rows[id]!;
       const added = requested.filter((t) => !before.includes(t));
-      const table = name === "fn_lead_adicionar_etiquetas" ? "crm_leads" : "contacts";
+      const table = name === "fn_lead_add_tags" ? "crm_leads" : "contacts";
       if (added.length) {
         rows[id] = [...before, ...added];
         writes.push({ tabela: table, tags: rows[id]! });
@@ -90,7 +90,7 @@ describe("add_tag merges stored tags", () => {
     );
 
     expect(joins).toHaveLength(1);
-    expect(joins[0]!.rpc).toBe("fn_lead_adicionar_etiquetas");
+    expect(joins[0]!.rpc).toBe("fn_lead_add_tags");
     expect(joins[0]!.args).toMatchObject({
       p_org: "org-1",
       p_lead: "lead-1",
@@ -127,7 +127,7 @@ describe("add_tag merges stored tags", () => {
       tags: ["origem-web"],
     });
 
-    expect(joins[0]!.rpc).toBe("fn_contato_adicionar_etiquetas");
+    expect(joins[0]!.rpc).toBe("fn_contact_add_tags");
     expect(rows["contato-1"]).toEqual(["cliente", "origem-web"]);
   });
   it("unavailable reads do not allow writing the old snapshot", async () => {
@@ -157,8 +157,8 @@ describe("add_tag adds Google Ads tags through the same native write", () => {
   };
 
   it.each([
-    ["card", "fn_lead_adicionar_etiquetas", "lead-1", "lead.tag_added"],
-    ["contato", "fn_contato_adicionar_etiquetas", "c-1", "contact.tag_added"],
+    ["card", "fn_lead_add_tags", "lead-1", "lead.tag_added"],
+    ["contato", "fn_contact_add_tags", "c-1", "contact.tag_added"],
   ])("destination %s preserves organization, literals, idempotency and loop-prevention event", async (destination, rpc, id, event) => {
     const { admin, linhas: rows, juncoes: joins, eventos: events } = database({ "lead-1": ["anterior"], "c-1": ["anterior"] });
     const contextLocal = ctx(admin, { lead: { id: "lead-1", contact_id: "c-1", ...origin } }, "r-google");

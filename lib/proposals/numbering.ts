@@ -11,7 +11,7 @@ export async function allocateNumber(
   const timezone = await organizationTimeZone(admin, input.orgId);
   const year = yearInTimeZone(now, timezone);
 
-  const { data: number, error: numberErr } = await admin.rpc("fn_proposta_aloca_numero", {
+  const { data: number, error: numberErr } = await admin.rpc("fn_proposal_allocate_number", {
     p_org: input.orgId,
     p_ano: year,
   });
@@ -19,13 +19,13 @@ export async function allocateNumber(
 
   const { data, error } = await admin
     .from("crm_proposals")
-    .update({ numero: number, ano: year })
+    .update({ number, year })
     .eq("id", input.propostaId)
     .eq("organization_id", input.orgId)
-    .is("numero", null)
-    .select("id, numero, ano")
+    .is("number", null)
+    .select("id, number, year")
     .single();
   if (error) throw error;
 
-  return { numero: data.numero as number, ano: data.ano as number };
+  return { numero: data.number as number, ano: data.year as number };
 }

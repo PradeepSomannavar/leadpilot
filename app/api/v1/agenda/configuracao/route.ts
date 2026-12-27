@@ -34,7 +34,7 @@ export async function PATCH(req: Request) {
     });
   const { data, error } = await (
     await createClient()
-  ).rpc("fn_agenda_settings", { p_org: auth.org.orgId, p_config: parsed.data });
+  ).rpc("fn_calendar_settings", { p_org: auth.org.orgId, p_config: parsed.data });
   if (error)
     return fail(
       error.code === "42501" ? "forbidden" : "internal_error",

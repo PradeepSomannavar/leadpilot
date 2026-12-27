@@ -23,10 +23,10 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string;
   const visible = target ? await visibleDeal(authz.org.orgId, target.lead_id) : false;
   if (visible === "erro") return fail("internal_error", "We couldn't remove the enrollment.", 500, { requestId });
   if (!visible) return fail("not_found", "Active enrollment not found.", 404, { requestId });
-  const { data, error } = await admin.from("email_cadence_enrollments").update({ status: "parada", motivo_parada: "manual", rastreio_consentido: false, processando_ate: null, processamento_id: null, parada_em: new Date().toISOString() }).eq("organization_id", authz.org.orgId).eq("cadence_id", id).eq("id", enrollmentId).eq("status", "ativa").select("id, lead_id").maybeSingle();
+  const { data, error } = await admin.from("email_cadence_enrollments").update({ status: "stopped", stop_reason: "manual", tracking_consented: false, processing_until: null, processing_id: null, stopped_at: new Date().toISOString() }).eq("organization_id", authz.org.orgId).eq("cadence_id", id).eq("id", enrollmentId).eq("status", "active").select("id, lead_id").maybeSingle();
   if (error) return fail("internal_error", "We couldn't remove the enrollment.", 500, { requestId });
   if (!data) return fail("not_found", "Active enrollment not found.", 404, { requestId });
-  await admin.from("email_cadence_events").insert({ organization_id: authz.org.orgId, cadence_id: id, enrollment_id: data.id, lead_id: data.lead_id, tipo: "parada", ator_user_id: authz.user.id });
+  await admin.from("email_cadence_events").insert({ organization_id: authz.org.orgId, cadence_id: id, enrollment_id: data.id, lead_id: data.lead_id, event_type: "stopped", actor_user_id: authz.user.id });
   void audit({ action: "cadencia.lead_retirado", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "email_cadence_enrollment", resourceId: data.id, requestId });
   return ok({ id: data.id, status: "parada" }, { requestId });
 }

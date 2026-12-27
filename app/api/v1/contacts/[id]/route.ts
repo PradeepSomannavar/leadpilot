@@ -16,6 +16,8 @@ import { contactPatchSchemaForCountry, validateRequest } from "@/lib/schemas";
 import { organizationProfile } from "@/lib/legal/country-profile";
 import { createClient } from "@/lib/supabase/server";
 
+import { apiPhoneSource, apiPhoneType, apiPhoneWhatsapp } from "./phones/_handler";
+
 import { deleteContactHandler, getContactHandler, patchContactHandler } from "../_handler";
 
 export const dynamic = "force-dynamic";
@@ -51,24 +53,28 @@ async function contactPhones(
     .maybeSingle();
   const { data: extras, error: extraPhonesError } = await supabase
     .from("contact_phones")
-    .select("id, phone_number, tipo, whatsapp, rotulo, origem, created_at")
+    .select("id, phone_number, type, whatsapp, label, source, created_at")
     .eq("organization_id", organizationId)
     .eq("contact_id", contactId)
     .order("created_at", { ascending: true });
   const queryError = primaryError ?? extraPhonesError;
   if (queryError) throw new ApiError(500, "internal_error", undefined, requestId, queryError.message);
   return {
-    phone_type: primaryPhone?.phone_type ?? null,
-    phone_whatsapp: primaryPhone?.phone_whatsapp ?? null,
+    phone_type: primaryPhone?.phone_type
+      ? apiPhoneType(primaryPhone.phone_type)
+      : null,
+    phone_whatsapp: primaryPhone?.phone_whatsapp
+      ? apiPhoneWhatsapp(primaryPhone.phone_whatsapp)
+      : null,
     phone_label: primaryPhone?.phone_label ?? null,
     additional_phones: (extras ?? []).map((e) => ({
       // The ID is used by the edit, remove, and make-primary routes.
       id: e.id,
       phone_number: e.phone_number,
-      type: e.tipo,
-      whatsapp: e.whatsapp,
-      label: e.rotulo,
-      origin: e.origem,
+      type: apiPhoneType(e.type),
+      whatsapp: apiPhoneWhatsapp(e.whatsapp),
+      label: e.label,
+      origin: apiPhoneSource(e.source),
       created_at: e.created_at,
     })),
   };

@@ -290,7 +290,7 @@ describe("reactivate-bot — read failure and concurrency", () => {
     });
     expect(state.escritasDeComando).toEqual([]);
     expect(state.rpcs.map((r) => r.nome)).not.toContain("emit_event");
-    expect(state.rpcs.map((r) => r.nome)).not.toContain("fn_passagem_devolvida");
+    expect(state.rpcs.map((r) => r.nome)).not.toContain("fn_handoff_returned");
     expect(audit).not.toHaveBeenCalled();
   }
 

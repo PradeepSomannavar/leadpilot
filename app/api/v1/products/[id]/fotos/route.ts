@@ -34,18 +34,18 @@ async function readCurrentPhotos(orgId: string, id: string): Promise<string[] | 
   const supabase = await createClient();
   const { data } = await supabase
     .from("catalog_products")
-    .select("fotos")
+    .select("photos")
     .eq("organization_id", orgId)
     .eq("id", id)
     .maybeSingle();
-  return data ? ((data as { fotos: string[] | null }).fotos ?? []) : null;
+  return data ? ((data as { photos: string[] | null }).photos ?? []) : null;
 }
 
 async function savePhotos(orgId: string, id: string, photos: string[]): Promise<boolean> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("catalog_products")
-    .update({ fotos: photos })
+    .update({ photos })
     .eq("organization_id", orgId)
     .eq("id", id)
     .select("id")

@@ -352,7 +352,7 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
 
   const { data: removedChunks, error: chunkError } = await admin.rpc(
-    "fn_contato_pessoal_remove_trechos_do_rag",
+    "fn_personal_contact_removes_rag_chunks",
     { p_org: orgId, p_contact: id },
   );
   if (chunkError) {

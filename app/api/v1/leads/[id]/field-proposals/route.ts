@@ -79,7 +79,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { data: rows, error } = await supabase
     .from("lead_field_proposals")
     .select(
-      "id, campo, valor_proposto, valor_anterior, trecho, attachment_id, proposed_at, expires_at, " +
+      "id, field, proposed_value, previous_value, excerpt, attachment_id, proposed_at, expires_at, " +
         "crm_lead_attachments(id, file_name)",
     )
     .eq("organization_id", orgId)
@@ -101,25 +101,25 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const proposals: DealFieldProposal[] = (rows ?? []).map((l) => {
     const row = l as unknown as {
       id: string;
-      campo: string;
-      valor_proposto: unknown;
-      trecho: string | null;
+      field: string;
+      proposed_value: unknown;
+      excerpt: string | null;
       attachment_id: string | null;
       proposed_at: string;
       expires_at: string;
       crm_lead_attachments: { id: string; file_name: string } | null;
     };
-    const def = byKey.get(row.campo);
+    const def = byKey.get(row.field);
     const attachment = row.crm_lead_attachments;
     return {
       id: row.id,
-      campo: row.campo,
-      rotulo: def?.label ?? row.campo,
+      campo: row.field,
+      rotulo: def?.label ?? row.field,
       tipo: def?.type,
       ...(def?.options ? { opcoes: def.options } : {}),
-      valor_atual: stored[row.campo] ?? null,
-      valor_proposto: row.valor_proposto,
-      trecho: row.trecho,
+      valor_atual: stored[row.field] ?? null,
+      valor_proposto: row.proposed_value,
+      trecho: row.excerpt,
       documento: attachment
         ? {
             id: attachment.id,

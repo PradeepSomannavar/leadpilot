@@ -57,7 +57,7 @@ const bodySchema = z.object({
 type StageWithAuthor = MappingStage & {
   /** Close probability calibrated by the manager, 0–100; `null` = not calibrated. */
   win_probability?: number | null;
-  avisar_na_central?: boolean | null;
+  notify_in_inbox?: boolean | null;
   /**
    * Stage "cooling" window, in hours (`crm_stages.expected_duration_hours`).
    * `null` = the stage has no configuration and the radar uses the 24 h/72 h default.
@@ -87,7 +87,7 @@ async function readPipeline(
     // query just for it would add a round trip per render on a configuration
     // screen — and another way for the list and author information to diverge.
     .select(
-      "id, name, is_won, is_lost, win_probability, agent_stage_hint, avisar_na_central, expected_duration_hours, last_change_actor_kind, last_change_at",
+      "id, name, is_won, is_lost, win_probability, agent_stage_hint, notify_in_inbox, expected_duration_hours, last_change_actor_kind, last_change_at",
     )
     .eq("organization_id", orgId)
     .eq("pipeline_id", pipelineId)
@@ -125,7 +125,7 @@ function body(stages: StageWithAuthor[], flows: FlowsByStage | null) {
       // #2999: the select included the column since bec1ab38c, but the response body
       // dropped it — the stages UI reads it HERE and showed an empty probability after reload.
       win_probability: e.win_probability ?? null,
-      avisar_na_central: e.avisar_na_central === true,
+      avisar_na_central: e.notify_in_inbox === true,
       // The cooling window is returned in the SAME read: the stages UI edits it,
       // and without it here the field would always start empty — an edit …
       expected_duration_hours: e.expected_duration_hours ?? null,

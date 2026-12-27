@@ -20,7 +20,13 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, name, status, configuracao, passos, versao, created_at, updated_at, created_by, updated_by";
+  "id, name, status, configuration, steps, version, created_at, updated_at, created_by, updated_by";
+
+const STATUS_TO_DB: Record<string, "draft" | "active" | "paused"> = {
+  rascunho: "draft",
+  ativa: "active",
+  pausada: "paused",
+};
 
 async function loadCadence(supabase: ReturnType<typeof createAdminClient>, orgId: string, id: string) {
   const { data } = await supabase
@@ -29,7 +35,7 @@ async function loadCadence(supabase: ReturnType<typeof createAdminClient>, orgId
     .eq("organization_id", orgId)
     .eq("id", id)
     .maybeSingle();
-  return data as { id: string; status: "rascunho" | "ativa" | "pausada"; versao: number; passos: Step[]; configuracao: Cadence["configuracao"] } | null;
+  return data as { id: string; status: "draft" | "active" | "paused"; version: number; steps: Step[]; configuration: Cadence["configuracao"] } | null;
 }
 
 export async function GET(
@@ -82,12 +88,12 @@ export async function PATCH(
     if (!parsed.success) {
       return fail("validation_failed", t("Invalid data."), 422, { requestId, details: parsed.error.flatten() });
     }
-    const nextStatus = parsed.data.status;
+    const nextStatus = STATUS_TO_DB[parsed.data.status] ?? parsed.data.status;
 
     const validTransitions: Record<string, string[]> = {
-      rascunho: ["ativa"],
-      ativa: ["pausada"],
-      pausada: ["ativa", "rascunho"],
+      draft: ["active"],
+      active: ["paused"],
+      paused: ["active", "draft"],
     };
     if (!validTransitions[current.status]?.includes(nextStatus)) {
       return fail(
@@ -100,12 +106,12 @@ export async function PATCH(
       );
     }
 
-    if (nextStatus === "ativa") {
-      const steps = current.passos;
+    if (nextStatus === "active") {
+      const steps = current.steps;
       if (steps.length === 0) {
         return fail("cadencia_sem_passos", t("The sequence needs at least one email."), 422, { requestId });
       }
-      const issues = activationIssues({ passos: steps, configuracao: current.configuracao }, t);
+      const issues = activationIssues({ passos: steps, configuracao: current.configuration }, t);
       if (issues.length > 0) return fail("validation_failed", issues[0]!, 422, { requestId });
       if (validateSteps(steps).size > 0) {
         return fail("cadencia_sem_passos", t("Some steps have problems — they are marked in red."), 422, {
@@ -116,10 +122,10 @@ export async function PATCH(
 
     const { data, error } = await supabase
       .from("email_cadences")
-      .update({ status: nextStatus, updated_by: user.id, versao: current.versao + 1, updated_at: new Date().toISOString() })
+      .update({ status: nextStatus, updated_by: user.id, version: current.version + 1, updated_at: new Date().toISOString() })
       .eq("organization_id", org.orgId)
       .eq("id", id)
-      .eq("status", current.status).eq("versao", current.versao)
+      .eq("status", current.status).eq("version", current.version)
       .select(COLUMNS)
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
@@ -127,9 +133,9 @@ export async function PATCH(
       return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
     }
 
-    if (nextStatus === "ativa" || nextStatus === "pausada") {
+    if (nextStatus === "active" || nextStatus === "paused") {
       void audit({
-        action: nextStatus === "ativa" ? "cadencia.activated" : "cadencia.paused",
+        action: nextStatus === "active" ? "cadencia.activated" : "cadencia.paused",
         actorUserId: user.id,
         organizationId: org.orgId,
         resourceType: "email_cadence",
@@ -142,7 +148,7 @@ export async function PATCH(
   }
 
   // ═══ Content editing (name/configuration/steps) ═══
-  if (current.status === "ativa") {
+  if (current.status === "active") {
     return fail(
       "cadencia_nao_editavel",
       t("The sequence is live. To edit the steps or settings, pause it first."),
@@ -160,14 +166,14 @@ export async function PATCH(
   }
   const input = parsed.data;
 
-  const changes: Record<string, unknown> = { updated_by: user.id, versao: current.versao + 1, updated_at: new Date().toISOString() };
+  const changes: Record<string, unknown> = { updated_by: user.id, version: current.version + 1, updated_at: new Date().toISOString() };
   if (input.name !== undefined) changes.name = input.name;
-  if (input.configuracao !== undefined) changes.configuracao = input.configuracao;
+  if (input.configuracao !== undefined) changes.configuration = input.configuracao;
   if (input.passos !== undefined) {
-    const { data: activeEnrollments, error: enrollmentsError } = await supabase.from("email_cadence_enrollments").select("id").eq("organization_id", org.orgId).eq("cadence_id", id).eq("status", "ativa").limit(1);
+    const { data: activeEnrollments, error: enrollmentsError } = await supabase.from("email_cadence_enrollments").select("id").eq("organization_id", org.orgId).eq("cadence_id", id).eq("status", "active").limit(1);
     if (enrollmentsError) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
     if (activeEnrollments?.length) return fail("cadencia_nao_editavel", t("Finish or remove the active enrollments before changing the steps."), 409, { requestId });
-    changes.passos = input.passos;
+    changes.steps = input.passos;
     // Every edit already increments the revision; writing compares against the original read.
   }
 
@@ -175,7 +181,7 @@ export async function PATCH(
     .from("email_cadences")
     .update(changes)
     .eq("organization_id", org.orgId)
-    .eq("id", id).eq("status", current.status).eq("versao", current.versao)
+    .eq("id", id).eq("status", current.status).eq("version", current.version)
     .select(COLUMNS)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
@@ -204,7 +210,7 @@ export async function DELETE(
   const supabase = createAdminClient();
   const current = await loadCadence(supabase, org.orgId, id);
   if (!current) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
-  if (current.status === "ativa") {
+  if (current.status === "active") {
     return fail("cadencia_nao_editavel", t("The cadence is live. Pause it before deleting."), 409, { requestId });
   }
 
@@ -217,7 +223,7 @@ export async function DELETE(
     .from("email_cadences")
     .delete()
     .eq("organization_id", org.orgId)
-    .eq("id", id).eq("status", current.status).eq("versao", current.versao).select("id").maybeSingle();
+    .eq("id", id).eq("status", current.status).eq("version", current.version).select("id").maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
   if (!deletedCadence) return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
 

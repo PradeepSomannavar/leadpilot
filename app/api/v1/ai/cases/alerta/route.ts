@@ -213,7 +213,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   }
 
   const { data, error } = await db.rpc(
-    "fn_definir_aviso_de_caso" as never,
+    "fn_set_case_notice" as never,
     {
       p_org: authz.org.orgId,
       p_channel: payloadData.channel_session_id,
@@ -313,10 +313,10 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
   // and the audit trail would lose the masked number — which is what …
   const admin = createAdminClient();
   const { data, error } = await admin
-    .from("config_aviso_de_caso" as never)
+    .from("case_notice_settings")
     .delete()
-    .eq("organization_id" as never, authz.org.orgId)
-    .select("telefone_destino, ligado, resposta_whatsapp_habilitada");
+    .eq("organization_id", authz.org.orgId)
+    .select("destination_phone, enabled, whatsapp_reply_enabled");
 
   if (error) {
     return fail("internal_error", t("We couldn't remove the recipient."), 500, {
@@ -327,9 +327,9 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
   const removed =
     (
       (data ?? []) as Array<{
-        telefone_destino?: string | null;
-        ligado?: boolean | null;
-        resposta_whatsapp_habilitada?: boolean | null;
+        destination_phone?: string | null;
+        enabled?: boolean | null;
+        whatsapp_reply_enabled?: boolean | null;
       }>
     )[0] ?? null;
 
@@ -349,11 +349,11 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
       metadata: {
         // Masked for the SAME reason as PUT: `api_audit_log` is append-only and the
         // LGPD cascade does not reach it.
-        destino_mascarado: mask(removed.telefone_destino ?? ""),
+        destino_mascarado: mask(removed.destination_phone ?? ""),
         // The pause decision AS IT WAS, and nothing more: this handler does not
-        // write `ligado` anywhere, so this field records …
-        antes_ligado: Boolean(removed.ligado),
-        resposta_whatsapp_habilitada: Boolean(removed.resposta_whatsapp_habilitada),
+        // write `enabled` anywhere, so this field records …
+        antes_ligado: Boolean(removed.enabled),
+        resposta_whatsapp_habilitada: Boolean(removed.whatsapp_reply_enabled),
       },
     });
   }

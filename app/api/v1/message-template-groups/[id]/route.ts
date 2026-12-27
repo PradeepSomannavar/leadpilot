@@ -14,7 +14,27 @@ import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
-const COLS = "id, organization_id, name, ordem, created_at, updated_at";
+const COLS = "id, organization_id, name, sort_order, created_at, updated_at";
+
+interface GroupDbRow {
+  id: string;
+  organization_id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapGroupRow(row: GroupDbRow) {
+  return {
+    id: row.id,
+    organization_id: row.organization_id,
+    name: row.name,
+    ordem: row.sort_order,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -64,7 +84,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams): Promise<
     requestId,
     metadata: { name: parsed.data.name },
   });
-  return ok(data, { requestId });
+  return ok(mapGroupRow(data as unknown as GroupDbRow), { requestId });
 }
 
 export async function DELETE(_req: NextRequest, { params }: RouteParams): Promise<Response> {

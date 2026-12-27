@@ -16,7 +16,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   const authz = await requireRole("admin", { requestId, resource: "meta_ctwa_click_dispatches" });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  const { data, error } = await admin.rpc("fn_solicitar_reenvio_meta_ctwa_click", {
+  const { data, error } = await admin.rpc("fn_request_meta_ctwa_click_retry", {
     p_org: authz.org.orgId,
     p_click: parsed.data.id,
   });

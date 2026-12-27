@@ -25,9 +25,9 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
   const { data, error } = await admin
-    .from("config_aviso_de_agendamento")
+    .from("appointment_notice_settings")
     .select("organization_id")
-    .eq("ligado", true)
+    .eq("enabled", true)
     .limit(MAX_ORGANIZATIONS);
   if (error) {
     logger.error("[agenda-resumo-do-dia] configurações não lidas", { error: error.message, requestId });

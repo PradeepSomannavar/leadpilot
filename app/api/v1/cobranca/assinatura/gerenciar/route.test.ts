@@ -22,7 +22,7 @@ import { POST } from "./route";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  h.linha = { provedor: "stripe", provedor_cliente_id: "cus_1" };
+  h.linha = { provider: "stripe", provider_customer_id: "cus_1" };
   h.taxaOk = true;
   h.banco = fakeDb(() => ({ data: h.linha }));
   h.papel.mockResolvedValue({ ok: true, user: { id: "admin-1" }, org: { orgId: "15151515-0000-4000-8000-000000000001" } });
@@ -36,9 +36,9 @@ describe("gerenciar o pagamento", () => {
   });
 
   it("sem assinatura no provedor, ou provedor sem portal: 409 sem_portal", async () => {
-    h.linha = { provedor: null, provedor_cliente_id: null };
+    h.linha = { provider: null, provider_customer_id: null };
     expect((await (await POST()).json()).error.code).toBe("sem_portal");
-    h.linha = { provedor: "stripe", provedor_cliente_id: "cus_1" };
+    h.linha = { provider: "stripe", provider_customer_id: "cus_1" };
     h.gerenciar.mockResolvedValue(null);
     expect((await (await POST()).json()).error.code).toBe("sem_portal");
   });

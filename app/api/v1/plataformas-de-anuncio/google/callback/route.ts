@@ -86,7 +86,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     nonce: currentState.nonce,
     organization_id: currentState.organizationId,
     user_id: currentState.userId,
-    expira_em: new Date(currentState.expiraEmMs).toISOString(),
+    expires_at: new Date(currentState.expiraEmMs).toISOString(),
   });
   if (nonceError) return goBack(base, { erro: "estado_invalido" }, req);
 

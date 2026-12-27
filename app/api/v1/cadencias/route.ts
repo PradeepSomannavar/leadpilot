@@ -21,7 +21,13 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const LIST_COLUMNS =
-  "id, name, status, configuracao, versao, created_at, updated_at, created_by, updated_by";
+  "id, name, status, configuration, version, created_at, updated_at, created_by, updated_by";
+
+const STATUS_TO_DB: Record<string, string> = {
+  rascunho: "draft",
+  ativa: "active",
+  pausada: "paused",
+};
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -46,7 +52,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .order("id", { ascending: false })
     .limit(q.limit + 1);
 
-  if (q.status) query = query.eq("status", q.status);
+  if (q.status) query = query.eq("status", STATUS_TO_DB[q.status] ?? q.status);
   if (q.cursor) {
     const c = readPage(q.cursor);
     if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
@@ -95,9 +101,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     .insert({
       organization_id: org.orgId,
       name: input.name,
-      status: "rascunho",
-      configuracao: { ...defaultConfig(), tagDoSegmento: input.tagDoSegmento ?? "" },
-      passos: [],
+      status: "draft",
+      configuration: { ...defaultConfig(), tagDoSegmento: input.tagDoSegmento ?? "" },
+      steps: [],
       created_by: user.id,
       updated_by: user.id,
     })

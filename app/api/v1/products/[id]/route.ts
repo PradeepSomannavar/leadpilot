@@ -13,11 +13,57 @@ import { removeCatalogPresentationAudio } from "@/lib/catalog/presentation-in-bu
 import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
 import { storePhotosByUrl } from "@/lib/catalog/photos-by-url";
 import { organizationCapabilities } from "@/lib/organization/capabilities";
-import { PRODUCT_COLUMNS, productPatchSchema } from "@/lib/schemas/products";
+import { productPatchSchema } from "@/lib/schemas/products";
 import { createClient } from "@/lib/supabase/server";
 import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
+
+const PRODUCT_DB_COLUMNS =
+  "id, code, name, description, brand, category, capacity, price_cents, currency, cost_cents, " +
+  "tracks_inventory, quantity, is_active, source, image_url, photos, updated_at";
+
+interface ProductDbRow {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  brand: string | null;
+  category: string | null;
+  capacity: string | null;
+  price_cents: number;
+  currency: string;
+  cost_cents: number | null;
+  tracks_inventory: boolean;
+  quantity: number;
+  is_active: boolean;
+  source: string;
+  image_url: string | null;
+  photos: string[] | null;
+  updated_at: string;
+}
+
+function mapProductRow(row: ProductDbRow) {
+  return {
+    id: row.id,
+    codigo: row.code,
+    nome: row.name,
+    descricao: row.description,
+    marca: row.brand,
+    categoria: row.category,
+    capacidade: row.capacity,
+    preco_cents: row.price_cents,
+    moeda: row.currency,
+    custo_cents: row.cost_cents,
+    controla_estoque: row.tracks_inventory,
+    quantidade: row.quantity,
+    ativo: row.is_active,
+    origem: row.source,
+    imagem_url: row.image_url,
+    fotos: row.photos ?? [],
+    updated_at: row.updated_at,
+  };
+}
 
 export async function PATCH(
   req: NextRequest,
@@ -64,13 +110,13 @@ export async function PATCH(
   if (fotos !== undefined) {
     const { data: currentProduct, error: readError } = await supabase
       .from("catalog_products")
-      .select("id, fotos")
+      .select("id, photos")
       .eq("organization_id", authz.org.orgId)
       .eq("id", id)
       .maybeSingle();
     if (readError) return fail("internal_error", "Error saving the product.", 500, { requestId });
     if (!currentProduct) return fail("not_found", t("Product not found."), 404, { requestId });
-    previousPhotos = ((currentProduct as { fotos: string[] | null }).fotos ?? []).slice();
+    previousPhotos = ((currentProduct as { photos: string[] | null }).photos ?? []).slice();
 
     const storedPhotos = await storePhotosByUrl({ orgId: authz.org.orgId, produtoId: id, urls: fotos, t });
     if (!storedPhotos.ok) {
@@ -82,12 +128,27 @@ export async function PATCH(
     caminhos = storedPhotos.caminhos;
   }
 
+  const dbPatch: Record<string, unknown> = {};
+  if (fields.codigo !== undefined) dbPatch.code = fields.codigo;
+  if (fields.nome !== undefined) dbPatch.name = fields.nome;
+  if (fields.descricao !== undefined) dbPatch.description = fields.descricao;
+  if (fields.marca !== undefined) dbPatch.brand = fields.marca;
+  if (fields.categoria !== undefined) dbPatch.category = fields.categoria;
+  if (fields.capacidade !== undefined) dbPatch.capacity = fields.capacidade;
+  if (fields.preco_cents !== undefined) dbPatch.price_cents = fields.preco_cents;
+  if (fields.custo_cents !== undefined) dbPatch.cost_cents = fields.custo_cents;
+  if (fields.controla_estoque !== undefined) dbPatch.tracks_inventory = fields.controla_estoque;
+  if (fields.quantidade !== undefined) dbPatch.quantity = fields.quantidade;
+  if (fields.ativo !== undefined) dbPatch.is_active = fields.ativo;
+  if (fields.imagem_url !== undefined) dbPatch.image_url = fields.imagem_url;
+  if (caminhos) dbPatch.photos = caminhos;
+
   const { data, error } = await supabase
     .from("catalog_products")
-    .update({ ...fields, ...(caminhos ? { fotos: caminhos } : {}) })
+    .update(dbPatch)
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
-    .select(PRODUCT_COLUMNS)
+    .select(PRODUCT_DB_COLUMNS)
     .maybeSingle();
 
   if (error) {
@@ -121,7 +182,7 @@ export async function PATCH(
     requestId,
   });
 
-  return ok(data, { requestId });
+  return ok(mapProductRow(data as unknown as ProductDbRow), { requestId });
 }
 
 export async function DELETE(
@@ -151,13 +212,13 @@ export async function DELETE(
     .delete()
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
-    .select("id, fotos")
+    .select("id, photos")
     .maybeSingle();
 
   if (error) return fail("internal_error", "Error removing the product.", 500, { requestId });
   if (!data) return fail("not_found", t("Product not found."), 404, { requestId });
   // Delete the photos too: this row was their only reference.
-  await deleteFromBucket(authz.org.orgId, id, (data as { fotos: string[] | null }).fotos ?? [], requestId);
+  await deleteFromBucket(authz.org.orgId, id, (data as { photos: string[] | null }).photos ?? [], requestId);
   await removeCatalogPresentationAudio(
     authz.org.orgId,
     id,

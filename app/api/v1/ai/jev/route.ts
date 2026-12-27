@@ -142,12 +142,22 @@ interface WeekRow {
   purpose: string;
   provider: string;
   status: string;
-  origem_da_escolha: string | null;
+  selection_origin: string | null;
   error_code: string | null;
   cost_cents: number | null;
   latency_ms: number | null;
   created_at: string;
 }
+
+const JEV_TASK_TO_DB: Record<string, string> = {
+  afirmacao_de_fato: "factual_claim",
+  campo_do_negocio: "deal_field",
+  clima: "mood",
+  humano: "human",
+  manipulacao: "manipulation",
+  roteador: "router",
+  sinal_de_urgencia: "urgency_signal",
+};
 
 /** Jev rows (its own and those of the backup that covered it), in creation order. */
 function weekNumbers(rows: readonly WeekRow[]) {
@@ -176,7 +186,7 @@ function weekNumbers(rows: readonly WeekRow[]) {
   // The coverage where nothing left for the network (no key, breaker open) isn't
   // a new failure: it would take the place of the one that opened the breaker, which says what to do.
   const failure = doJev
-    .filter((l) => l.status === "erro" && notOvercome(l) && !NETWORK_UNAVAILABLE_CODES.has(l.error_code ?? ""))
+    .filter((l) => l.status === "error" && notOvercome(l) && !NETWORK_UNAVAILABLE_CODES.has(l.error_code ?? ""))
     .reduce<WeekRow | null>(newest, null);
   return {
     numeros: {
@@ -191,7 +201,7 @@ function weekNumbers(rows: readonly WeekRow[]) {
       // Only the one that MEASURED: the backup that also failed assumed nothing. In
       // mood, the row is the usual AI's (`ok`);
       reservas: rows.filter(
-        (l) => l.origem_da_escolha === "reserva_do_jev" && (l.status === "ok" || l.provider === JEV_PROVIDER),
+        (l) => l.selection_origin === "jev_fallback" && (l.status === "ok" || l.provider === JEV_PROVIDER),
       ).length,
     },
     // The task, and not just the reason: with three tasks and one breaker per task,
@@ -287,10 +297,10 @@ export async function GET(): Promise<Response> {
     for (let page = 0; page < MAX_PAGES; page++) {
       const { data, error } = await db
         .from("llm_calls")
-        .select("purpose, provider, status, origem_da_escolha, error_code, cost_cents, latency_ms, created_at")
+        .select("purpose, provider, status, selection_origin, error_code, cost_cents, latency_ms, created_at")
         .eq("organization_id", org.orgId)
         .gte("created_at", since)
-        .or(`provider.eq.${JEV_PROVIDER},origem_da_escolha.eq.reserva_do_jev`)
+        .or(`provider.eq.${JEV_PROVIDER},selection_origin.eq.jev_fallback`)
         // ASCENDING on purpose: with position-based pagination, the row that comes in
         // during the read falls at the end, and no earlier page shifts.
         .order("created_at", { ascending: true })
@@ -310,10 +320,10 @@ export async function GET(): Promise<Response> {
     const since = daysAgo(AGREEMENT_WINDOW_DAYS);
     const countRows = (task: string) =>
       db
-        .from("jev_observacoes")
+        .from("jev_observations")
         .select("id", { count: "exact", head: true })
         .eq("organization_id", org.orgId)
-        .eq("tarefa", task)
+        .eq("task", JEV_TASK_TO_DB[task] ?? task)
         .gte("created_at", since);
     const perTask: Record<string, Agreement> = {};
     // The cascading ones have no agreement: by construction, today's rule said
@@ -321,10 +331,10 @@ export async function GET(): Promise<Response> {
     for (const t of JEV_TASKS.filter((x) => x.id !== MOOD_TASK.id && x.familia !== "cascata")) {
       const isManipulation = t.id === MANIPULATION_TASK.id;
       const [comparadas, agreed, soDoJev] = await Promise.all([
-        countRows(t.id).not("concordou", "is", null),
-        countRows(t.id).eq("concordou", true),
-        // `neq` also leaves out the "no pair" (`rotulo_atual` null).
-        isManipulation ? countRows(t.id).eq("rotulo_jev", "high").neq("rotulo_atual", "high") : null,
+        countRows(t.id).not("agreed", "is", null),
+        countRows(t.id).eq("agreed", true),
+        // `neq` also leaves out the "no pair" (`current_label` null).
+        isManipulation ? countRows(t.id).eq("jev_label", "high").neq("current_label", "high") : null,
       ]);
       const error = comparadas.error?.message ?? agreed.error?.message ?? soDoJev?.error?.message;
       if (error) return { porTarefa: perTask, erro: error };
@@ -346,11 +356,11 @@ export async function GET(): Promise<Response> {
     const since = daysAgo(AGREEMENT_WINDOW_DAYS);
     const doJev = (task: string) =>
       db
-        .from("jev_observacoes")
+        .from("jev_observations")
         .select("conversation_id, created_at", { count: "exact" })
         .eq("organization_id", org.orgId)
-        .eq("tarefa", task)
-        .eq("rotulo_jev", "sim")
+        .eq("task", JEV_TASK_TO_DB[task] ?? task)
+        .eq("jev_label", "sim")
         .gte("created_at", since)
         .order("created_at", { ascending: false })
         .limit(50);

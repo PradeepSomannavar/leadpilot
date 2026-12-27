@@ -141,7 +141,7 @@ describe("POST /api/v1/marca/logo — organization scope never touches platform_
     ).not.toContain("platform_branding");
     // POSITIVE control: the write used the correct path — otherwise, "did not call
     // platform_branding" would be indistinguishable from "did not write anything".
-    expect(spy.rpcChamadas.map((r) => r.nome)).toContain("fn_definir_logo_por_tema_da_organizacao");
+    expect(spy.rpcChamadas.map((r) => r.nome)).toContain("fn_set_organization_logo_by_theme");
   });
   it("a support_readonly platform admin who is an org viewer cannot change the organization's logo", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue({

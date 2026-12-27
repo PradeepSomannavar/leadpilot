@@ -43,8 +43,8 @@ const connectSchema = z.object({
 
 interface RecordedOutcome {
   meta_webhook_override_uri: string | null;
-  meta_webhook_override_erro: string | null;
-  meta_webhook_override_em: string | null;
+  meta_webhook_override_error: string | null;
+  meta_webhook_override_at: string | null;
 }
 
 /** This session's webhook registration outcome, read in a SEPARATE query. */
@@ -145,10 +145,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     webhookRegistro: data
       ? {
           registrado:
-            Boolean(outcome?.meta_webhook_override_uri) && !outcome?.meta_webhook_override_erro,
+            Boolean(outcome?.meta_webhook_override_uri) && !outcome?.meta_webhook_override_error,
           url: outcome?.meta_webhook_override_uri ?? null,
-          erro: outcome?.meta_webhook_override_erro ?? null,
-          em: outcome?.meta_webhook_override_em ?? null,
+          erro: outcome?.meta_webhook_override_error ?? null,
+          em: outcome?.meta_webhook_override_at ?? null,
         }
       : null,
   });

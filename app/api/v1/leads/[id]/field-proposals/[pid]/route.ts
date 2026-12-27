@@ -98,8 +98,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   interface ReadProposal {
     id: string;
     lead_id: string;
-    campo: string;
-    valor_proposto: unknown;
+    field: string;
+    proposed_value: unknown;
     status: string;
     expires_at: string | null;
     attachment_id: string | null;
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const { data: proposal, error: readError } = await supabase
     .from("lead_field_proposals")
-    .select("id, lead_id, campo, valor_proposto, status, expires_at, attachment_id")
+    .select("id, lead_id, field, proposed_value, status, expires_at, attachment_id")
     .eq("id", pid)
     .eq("lead_id", leadId)
     .eq("organization_id", orgId)
@@ -137,7 +137,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       resourceType: "crm_lead",
       resourceId: leadId,
       requestId,
-      metadata: { proposal_id: p.id, campo: p.campo, motivo: "prazo", origem: "documento" },
+      metadata: { proposal_id: p.id, campo: p.field, motivo: "prazo", origem: "documento" },
     });
     return fail("proposal_expired", t("This suggestion expired due to its deadline."), 409, { requestId });
   }
@@ -161,7 +161,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
         status: "dismissed",
         decided_at: new Date().toISOString(),
         decided_by_user_id: userId,
-        motivo_recusa: motivo ?? null,
+        rejection_reason: motivo ?? null,
       })
       .eq("id", p.id)
       .eq("status", "pending")
@@ -182,13 +182,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       // measured in #3415:
       metadata: {
         proposal_id: p.id,
-        campo: p.campo,
+        campo: p.field,
         origem: "documento",
         attachment_id: p.attachment_id,
         tem_motivo: Boolean(motivo && motivo.trim() !== ""),
       },
     });
-    return ok({ decision: "dismissed", campo: p.campo }, { requestId });
+    return ok({ decision: "dismissed", campo: p.field }, { requestId });
   }
 
   // BEFORE deciding the proposal: the value must fit today's pipeline.
@@ -210,7 +210,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     ),
     "negocio",
   );
-  const def = defs.find((d) => d.key === p.campo);
+  const def = defs.find((d) => d.key === p.field);
   if (!def) {
     // The pipeline CHANGED after the proposal: the field left the card (or became a
     // contact field).
@@ -222,7 +222,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     );
   }
 
-  const checked = confirmedValue(def, p.valor_proposto, correction);
+  const checked = confirmedValue(def, p.proposed_value, correction);
   if (!checked.ok) {
     const refusals: RecusaDePadrao[] = [checked.recusa];
     const codigo =
@@ -278,7 +278,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       supabase,
       { organization_id: orgId, actor: { type: "user", id: userId }, requestId, idioma: guard.user.idioma },
       leadId,
-      { custom_fields: { [p.campo]: checked.valor } },
+      { custom_fields: { [p.field]: checked.valor } },
     );
   } catch (err) {
     await supabase
@@ -303,12 +303,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     // #3415.
     metadata: {
       proposal_id: p.id,
-      campo: p.campo,
+      campo: p.field,
       origem: "documento",
       attachment_id: p.attachment_id,
       corrigido_pela_pessoa: correction !== undefined,
     },
   });
 
-  return ok({ decision: "accepted", campo: p.campo, valor: checked.valor }, { requestId });
+  return ok({ decision: "accepted", campo: p.field, valor: checked.valor }, { requestId });
 }

@@ -54,13 +54,33 @@ interface ExecutionRow {
   error_code: string | null;
   error_message: string | null;
   http_status: number | null;
-  origem_da_escolha: string | null;
+  selection_origin: string | null;
   input_tokens: number;
   output_tokens: number;
   cost_cents: number | null;
   latency_ms: number | null;
   created_at: string;
 }
+
+const SELECTION_ORIGIN_TO_LEGACY: Record<string, string> = {
+  published_agent: "agente_publicado",
+  economy_model_covered_by_fallback: "economico_coberto_pela_reserva",
+  provider_economy_model: "economico_do_provedor",
+  selected_elevenlabs: "elevenlabs_escolhido",
+  product_fixed: "fixo_do_produto",
+  inherited_from_caller: "herdado_de_quem_chamou",
+  jev_covered: "jev_cobriu",
+  jev_observation: "jev_observacao",
+  jev_test: "jev_teste",
+  organization_default: "padrao_da_organizacao",
+  openai_compatible_default: "padrao_openai_compativel",
+  openrouter_default: "padrao_openrouter",
+  format_fallback: "reserva_de_formato",
+  jev_fallback: "reserva_do_jev",
+  model_fallback: "reserva_do_modelo",
+  installation_service: "servico_da_instalacao",
+  environment_variable: "variavel_de_ambiente",
+};
 
 const queryFilters = z.object({
   purpose: z.string().min(1).max(64).optional(),
@@ -89,18 +109,18 @@ export async function GET(req: NextRequest): Promise<Response> {
   let q = db
     .from("llm_calls")
     .select(
-      "id, purpose, provider, model, status, error_code, error_message, http_status, origem_da_escolha, input_tokens, output_tokens, cost_cents, latency_ms, created_at",
+      "id, purpose, provider, model, status, error_code, error_message, http_status, selection_origin, input_tokens, output_tokens, cost_cents, latency_ms, created_at",
     )
     .eq("organization_id", org.orgId)
     .order("created_at", { ascending: false })
     .limit(limitCount);
 
   if (purpose) q = q.eq("purpose", purpose);
-  if (status) q = q.eq("status", status);
+  if (status) q = q.eq("status", status === "erro" ? "error" : status);
   // "Only Jev" includes the rows of the backup that covered it: they're what the card
   // counts in "Times your usual AI covered for Jev", and the card's link brings …
   if (provider === JEV_PROVIDER) {
-    q = q.or(`provider.eq.${JEV_PROVIDER},origem_da_escolha.eq.reserva_do_jev`);
+    q = q.or(`provider.eq.${JEV_PROVIDER},selection_origin.eq.jev_fallback`);
   } else if (provider) {
     q = q.eq("provider", provider);
   }
@@ -112,6 +132,13 @@ export async function GET(req: NextRequest): Promise<Response> {
     const point = POINT_BY_ID.get(l.purpose);
     // Jev's calls without a point (the requests, the field check) have their own reason.
     const callWithoutPoint = [CUSTOMER_REQUESTS, FIELD_CHECK].find((c) => c.purpose === l.purpose);
+    const isErr = l.status === "error";
+    const origin = l.selection_origin;
+    const explanation = origin
+      ? (SOURCE_EXPLANATION[origin as ChoiceSource] ??
+        SOURCE_EXPLANATION[SELECTION_ORIGIN_TO_LEGACY[origin] as ChoiceSource] ??
+        null)
+      : null;
     return {
       ...l,
       // The point's human name. Without it the screen would show `flywheel_judge`, and
@@ -122,36 +149,34 @@ export async function GET(req: NextRequest): Promise<Response> {
       // The consequence of that point failing, which is what links a log row
       // to something the person has already seen happen in their business.
       consequencia:
-        l.status === "erro" &&
-        l.origem_da_escolha !== "jev_cobriu" &&
-        l.origem_da_escolha !== "jev_observacao" &&
-        l.origem_da_escolha !== "reserva_do_jev" &&
-        l.origem_da_escolha !== "economico_coberto_pela_reserva"
+        isErr &&
+        origin !== "jev_covered" &&
+        origin !== "jev_observation" &&
+        origin !== "jev_fallback" &&
+        origin !== "economy_model_covered_by_fallback"
           ? (point?.sintomaDeFalha ?? null)
           : null,
-      oQueFazer: l.status === "erro" ? (WHAT_TO_DO[l.error_code ?? ""] ?? null) : null,
+      oQueFazer: isErr ? (WHAT_TO_DO[l.error_code ?? ""] ?? null) : null,
       // On Jev's failure rows, the origin's sentence ("Jev decided.", "Jev
       // observed…") would be false — it didn't answer.
       porQueEsteModelo:
         callWithoutPoint !== undefined
-          ? l.status === "erro"
+          ? isErr
             ? callWithoutPoint.porQueNaFalha
             : callWithoutPoint.porQue
-          : l.status === "erro" && l.origem_da_escolha === "jev"
+          : isErr && origin === "jev"
           ? JEV_FAILED_WITHOUT_FALLBACK
-          : l.status === "erro" && l.origem_da_escolha === "jev_observacao"
+          : isErr && origin === "jev_observation"
             ? JEV_FAILED_IN_PARALLEL
-            : l.status === "erro" && l.origem_da_escolha === "reserva_do_jev"
+            : isErr && origin === "jev_fallback"
               ? JEV_FAILED_AI_TOOK_OVER
-            : l.origem_da_escolha
-              ? (SOURCE_EXPLANATION[l.origem_da_escolha as ChoiceSource] ?? null)
-              : null,
+            : explanation,
     };
   });
 
   // The summary exists so the screen opens answering "is everything fine?" before
   // forcing you to read a hundred rows.
-  const errors = executions.filter((e) => e.status === "erro");
+  const errors = executions.filter((e) => e.status === "error");
   const byCode = new Map<string, number>();
   for (const e of errors) byCode.set(e.error_code ?? "?", (byCode.get(e.error_code ?? "?") ?? 0) + 1);
 

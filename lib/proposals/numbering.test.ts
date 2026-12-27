@@ -9,7 +9,7 @@ function world(opts: { numero?: number; rpcError?: { message: string } | null; u
   const single = vi.fn(async () =>
     opts.updateError
       ? { data: null, error: opts.updateError }
-      : { data: { id: "prop-1", numero: opts.numero ?? 7, ano: new Date().getFullYear() }, error: null },
+      : { data: { id: "prop-1", number: opts.numero ?? 7, year: new Date().getFullYear() }, error: null },
   );
   const admin = {
     rpc,
@@ -60,6 +60,6 @@ describe("alocarNumero", () => {
     const { admin, rpc } = world({ fuso: "America/Sao_Paulo" });
     const now = new Date("2026-01-01T01:30:00Z");
     await allocateNumber(admin, { orgId: "org-1", propostaId: "prop-1", agora: now });
-    expect(rpc).toHaveBeenCalledWith("fn_proposta_aloca_numero", expect.objectContaining({ p_ano: 2025 }));
+    expect(rpc).toHaveBeenCalledWith("fn_proposal_allocate_number", expect.objectContaining({ p_ano: 2025 }));
   });
 });

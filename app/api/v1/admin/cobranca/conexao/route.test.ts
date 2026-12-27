@@ -67,16 +67,16 @@ const ASAAS_KEY = "$" + ["aact", "hmlg", "000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZ
 const TOKEN_ASAAS = ["token", "do", "aviso", "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6"].join("_");
 const URL_ASAAS = "https://crm.example.com/api/v1/webhooks/cobranca/asaas";
 interface TestWorld {
-  comProvedor: Array<{ provedor: string; modo: string; provedor_cliente_id?: string }>;
-  deTeste: Array<{ organization_id: string; plano_id: string }>;
+  comProvedor: Array<{ provider: string; mode: string; provider_customer_id?: string }>;
+  deTeste: Array<{ organization_id: string; plan_id: string }>;
 }
 let m: TestWorld;
 
 function responder(c: Chain): Answer {
-  if (c.tabela === "cobranca_planos") return { data: [{ id: "plano-a", trial_dias: 14 }] };
+  if (c.tabela === "billing_plans") return { data: [{ id: "plano-a", trial_days: 14 }] };
   const op = operation(c);
   if (op === "update") return { data: { organization_id: filterValue(c, "eq", "organization_id") } };
-  if (filterValue(c, "eq", "modo") === "teste") return { data: m.deTeste };
+  if (filterValue(c, "eq", "mode") === "test") return { data: m.deTeste };
   return { data: m.comProvedor };
 }
 
@@ -138,7 +138,7 @@ describe("billing connection", () => {
   it("⭐ production key from ANOTHER account with paying companies: 409, nothing saved, webhooks untouched, attempt audited", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
     h.ad.clienteExiste.mockResolvedValue(false);
-    m.comProvedor = [{ provedor: "stripe", modo: "producao", provedor_cliente_id: "cus_da_conta_atual" }];
+    m.comProvedor = [{ provider: "stripe", mode: "production", provider_customer_id: "cus_da_conta_atual" }];
     const res = await connect();
     expect(res.status).toBe(409);
     expect(await providerError(res)).toMatchObject({ code: "chave_de_outra_conta", details: { assinaturas: 1 } });
@@ -152,7 +152,7 @@ describe("billing connection", () => {
 
   it("the same account (key rotation with paying companies) succeeds", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
-    m.comProvedor = [{ provedor: "stripe", modo: "producao", provedor_cliente_id: "cus_da_conta_atual" }];
+    m.comProvedor = [{ provider: "stripe", mode: "production", provider_customer_id: "cus_da_conta_atual" }];
     expect((await connect()).status).toBe(200);
     expect(h.gravar).toHaveBeenCalledTimes(3);
   });
@@ -193,8 +193,8 @@ describe("billing connection", () => {
 
   it("⭐ publish fails after writes: 500, but the key change was audited and owners notified", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
-    m.comProvedor = [{ provedor: "stripe", modo: "teste" }];
-    m.deTeste = [{ organization_id: "org-1", plano_id: "plano-a" }];
+    m.comProvedor = [{ provider: "stripe", mode: "test" }];
+    m.deTeste = [{ organization_id: "org-1", plan_id: "plano-a" }];
     h.regua.mockRejectedValue(new Error("regua caiu"));
     const res = await connect({ provedor: "stripe", chave: KEY, confirmar_publicacao: true });
     expect(res.status).toBe(500);
@@ -224,7 +224,7 @@ describe("billing connection", () => {
 
   it("⭐ switching providers with production subscriptions: 409, nothing saved or tested", async () => {
     h.provedorAtual = "asaas";
-    m.comProvedor = [{ provedor: "asaas", modo: "producao" }];
+    m.comProvedor = [{ provider: "asaas", mode: "production" }];
     const res = await connect();
     expect(res.status).toBe(409);
     expect((await providerError(res)).code).toBe("provedor_com_assinaturas");
@@ -233,7 +233,7 @@ describe("billing connection", () => {
   });
 
   it("⭐ test key instead of production with paying companies: 409 and webhook untouched", async () => {
-    m.comProvedor = [{ provedor: "stripe", modo: "producao" }];
+    m.comProvedor = [{ provider: "stripe", mode: "production" }];
     const res = await connect();
     expect((await providerError(res)).code).toBe("provedor_com_assinaturas");
     expect(h.ad.prepararWebhook).not.toHaveBeenCalled();
@@ -242,7 +242,7 @@ describe("billing connection", () => {
 
   it("publishing without confirmation: 409 with the count returning to the free trial, nothing changes", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
-    m.comProvedor = [{ provedor: "stripe", modo: "teste" }, { provedor: "stripe", modo: "teste" }];
+    m.comProvedor = [{ provider: "stripe", mode: "test" }, { provider: "stripe", mode: "test" }];
     const res = await connect();
     expect(await providerError(res)).toMatchObject({ code: "publicacao_requer_confirmacao", details: { assinaturas_de_teste: 2 } });
     expect(h.ad.prepararWebhook).not.toHaveBeenCalled();
@@ -250,12 +250,12 @@ describe("billing connection", () => {
 
   it("confirmed publish: test subscribers return to the free trial with the plan's remaining days (D-7)", async () => {
     h.ad.testarChave.mockResolvedValue({ ok: true, modo: "producao" });
-    m.comProvedor = [{ provedor: "stripe", modo: "teste" }, { provedor: "stripe", modo: "teste" }];
-    m.deTeste = [{ organization_id: "org-1", plano_id: "plano-a" }, { organization_id: "org-2", plano_id: "plano-a" }];
+    m.comProvedor = [{ provider: "stripe", mode: "test" }, { provider: "stripe", mode: "test" }];
+    m.deTeste = [{ organization_id: "org-1", plan_id: "plano-a" }, { organization_id: "org-2", plan_id: "plano-a" }];
     const res = await connect({ provedor: "stripe", chave: KEY, confirmar_publicacao: true });
     expect((await res.json()).data).toMatchObject({ modo: "producao", publicadas: 2 });
-    const zeradas = h.banco.cadeias.filter((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
-    expect(args(zeradas[0]!, "update")?.[0]).toMatchObject({ estado: "trial", provedor: null, modo: null, provedor_cliente_id: null, ultimo_aviso: null });
+    const zeradas = h.banco.cadeias.filter((c) => c.tabela === "billing_subscriptions" && operation(c) === "update");
+    expect(args(zeradas[0]!, "update")?.[0]).toMatchObject({ status: "trial", provider: null, mode: null, provider_customer_id: null, last_notice: null });
     expect(h.regua.mock.calls.map((c) => c[1])).toEqual(["org-1", "org-2"]);
     expect(h.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "cobranca.modo_publicado", metadata: { provedor: "stripe", convertidas: 2 } }));
   });

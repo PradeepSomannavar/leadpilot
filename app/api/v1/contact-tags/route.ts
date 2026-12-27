@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (_req.nextUrl.searchParams.has("busca")) {
     const query = tagsPageQuerySchema.safeParse({ busca: _req.nextUrl.searchParams.get("busca") });
     if (!query.success) return fail("validation_failed", "Check the search and the page.", 422, { requestId });
-    const { data: result, error: readError } = await supabase.rpc("fn_vocabulario_de_tags_pagina", {
+    const { data: result, error: readError } = await supabase.rpc("fn_tag_vocabulary_page", {
       p_org: authz.org.orgId, p_busca: query.data.busca, p_offset: 0, p_limit: 200,
     });
     const parsed = tagsPageResultSchema.safeParse(result);

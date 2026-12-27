@@ -84,10 +84,10 @@ export async function POST(req: NextRequest, { params }: Route) {
   if (signal.clienteRef) {
     try {
       const leitura = await admin
-        .from("cobranca_assinaturas")
+        .from("billing_subscriptions")
         .select("organization_id")
-        .eq("provedor", provider)
-        .eq("provedor_cliente_id", signal.clienteRef)
+        .eq("provider", provider)
+        .eq("provider_customer_id", signal.clienteRef)
         .maybeSingle();
       owner = leitura.data as { organization_id: string } | null;
       ownerError = leitura.error;

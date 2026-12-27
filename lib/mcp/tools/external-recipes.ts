@@ -90,7 +90,7 @@ export const crmQueryRevenue: McpToolDefinition<typeof queryRecipeShape> = {
     const admin = ctx.supabase;
     const { data: connections, error } = await admin
       .from("external_db_connections")
-      .select("id, db_type, receitas, max_rows")
+      .select("id, db_type, recipes, max_rows")
       .eq("organization_id", ctx.organizationId)
       .eq("enabled", true)
       .eq("id", resolved.connectionId)
@@ -103,7 +103,7 @@ export const crmQueryRevenue: McpToolDefinition<typeof queryRecipeShape> = {
       return { erro: "nao_encontrada", mensagem: "that connection doesn't exist in this company." };
     }
 
-    const read = readRecipesFromDatabase(connections.receitas);
+    const read = readRecipesFromDatabase(connections.recipes);
     if (!read.ok) {
       return { erro: "falha_na_leitura", mensagem: "the connection's recipes are corrupted." };
     }

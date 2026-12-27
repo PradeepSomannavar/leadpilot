@@ -36,7 +36,7 @@ const MAX_LIMIT = 500;
 
 /** The columns the UI reads. Explicit so `select *` does not leak a new column. */
 const COLUMNS =
-  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, demanda_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
+  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, request_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
 
 /**
  * With the pipeline filter `lead` becomes an INNER JOIN: PostgREST only filters by a column of an
@@ -127,7 +127,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (filters.priority) query = query.eq("priority", filters.priority);
   if (filters.lead_id) query = query.eq("lead_id", filters.lead_id);
   if (filters.contact_id) query = query.eq("contact_id", filters.contact_id);
-  if (filters.demanda_id) query = query.eq("demanda_id", filters.demanda_id);
+  if (filters.demanda_id) query = query.eq("request_id", filters.demanda_id);
   if (filters.due_from) query = query.gte("due_date", filters.due_from);
   if (filters.due_to) query = query.lte("due_date", filters.due_to);
   if (filters.aberto === "true") query = query.in("status", [...OPEN_TASK_STATUSES]);
@@ -246,10 +246,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
   }
 
+  const { demanda_id, ...taskFields } = parsed.data;
   const { data, error } = await supabase
     .from("crm_tasks")
     .insert({
-      ...parsed.data,
+      ...taskFields,
+      ...(demanda_id !== undefined ? { request_id: demanda_id } : {}),
       due_date: dueDate,
       recurrence,
       organization_id: authz.org.orgId,

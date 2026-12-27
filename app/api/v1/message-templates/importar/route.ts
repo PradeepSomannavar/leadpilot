@@ -112,7 +112,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Check and write in a single call (migration 9091): the function locks by
   // organization and only writes if it's still empty — two simultaneous POSTs don't …
   const { data, error: applyError } = await supabase.rpc(
-    "fn_importar_blueprint_de_respostas_rapidas",
+    "fn_import_quick_reply_blueprint",
     {
       p_org: authz.org.orgId,
       // The order is the array position (see `lib/templates/blueprint.ts`): the

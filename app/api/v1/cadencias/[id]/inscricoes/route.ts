@@ -40,8 +40,8 @@ export async function GET(
   let query = supabase
     .from("email_cadence_enrollments")
     .select(
-      "id, lead_id, contact_id, status, motivo_parada, origem, passo_atual_id, proximo_em, " +
-        "emails_enviados, aberturas, concluida_em, parada_em, created_at, rastreio_consentido, ultimo_erro, crm_leads(title)",
+      "id, lead_id, contact_id, status, stop_reason, origin, current_step_id, next_run_at, " +
+        "emails_sent, opens, completed_at, stopped_at, created_at, tracking_consented, last_error, crm_leads(title)",
     )
     .eq("organization_id", authz.org.orgId)
     .eq("cadence_id", id)
@@ -86,7 +86,7 @@ export async function POST(
   if (!visible) return fail("not_found", t("Deal not found."), 404, { requestId });
 
   const supabase = createAdminClient();
-  const { data, error } = await supabase.rpc("fn_cadencia_inscrever", {
+  const { data, error } = await supabase.rpc("fn_cadence_enroll", {
     p_organization_id: org.orgId, p_cadence_id: cadenceId, p_lead_id: leadId,
     p_actor: user.id, p_rastreio_consentido: trackingConsent,
   });

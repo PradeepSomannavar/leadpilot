@@ -60,12 +60,12 @@ function readCounterMetric(dado: unknown, reason: string | null): unknown {
     return {
       turnos: null,
       opt_outs: null,
-      fonte: "fn_atrito_metrics",
-      nota: "Counter-metric not measured: fn_atrito_metrics didn't return the 'cliente' block in this window.",
+      fonte: "fn_friction_metrics",
+      nota: "Counter-metric not measured: fn_friction_metrics didn't return the 'cliente' block in this window.",
     };
   }
   if (reason) {
-    return { turnos: null, opt_outs: null, fonte: "fn_atrito_metrics", nota: reason };
+    return { turnos: null, opt_outs: null, fonte: "fn_friction_metrics", nota: reason };
   }
   return {
     turnos: {
@@ -78,7 +78,7 @@ function readCounterMetric(dado: unknown, reason: string | null): unknown {
       denominador: "contacts blocked in the window",
     },
     fonte:
-      "fn_atrito_metrics (same window; the /api/v1/metrics/atrito route measures the rest of the index)",
+      "fn_friction_metrics (same window; the /api/v1/metrics/atrito route measures the rest of the index)",
     nota: "Doctrine §3.3: the conversion rate is published together with the cost of pushing it — turns until the outcome and opt-outs.",
   };
 }
@@ -174,7 +174,7 @@ export async function GET(req: NextRequest): Promise<Response> {
       .select("id, name, pipeline_id, position")
       .eq("organization_id", orgId),
     supabase.from("crm_pipelines").select("id, name, position").eq("organization_id", orgId),
-    supabase.rpc("fn_atrito_metrics", { p_org: orgId, p_from: fromIso, p_to: until }),
+    supabase.rpc("fn_friction_metrics", { p_org: orgId, p_from: fromIso, p_to: until }),
   ]);
 
   for (const [name, error] of [

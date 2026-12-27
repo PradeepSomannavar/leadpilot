@@ -91,8 +91,8 @@ function row(over: Record<string, unknown> = {}, instancia: Record<string, unkno
     source_mode: "all",
     sources: [],
     updated_at: "2026-10-21T00:00:00Z",
-    receitas: [
-      { id: INSTANCIA, receita: "woocommerce-produtos", rotulo: "Products", descricao: "", fixos: { prefixo: "wp_" }, ativa: true, ...instancia },
+    recipes: [
+      { id: INSTANCIA, recipe: "woocommerce_products", label: "Products", description: "", fixed_parameters: { prefix: "wp_" }, active: true, ...instancia },
     ],
     ...over,
   };
@@ -164,7 +164,7 @@ describe("POST recipes/preview — state checked before the source database", ()
 
   it("`list` scope without the recipe's tables: 422 fonte_nao_liberada, doesn't run", async () => {
     m.admin.mockReturnValue(
-      database([row({ source_mode: "list", sources: [{ schema: "loja", tabela: "wp_users", colunas: null, descricao: "" }] })]),
+      database([row({ source_mode: "list", sources: [{ schema: "loja", table: "wp_users", columns: null, description: "" }] })]),
     );
     const res = await previa();
     expect(res.status).toBe(422);
@@ -191,7 +191,7 @@ describe("POST recipes/preview — state checked before the source database", ()
   });
 
   it("INACTIVE instance: the preview runs (by design — the admin tests before activating; the screen offers the button)", async () => {
-    m.admin.mockReturnValue(database([row({}, { ativa: false })]));
+    m.admin.mockReturnValue(database([row({}, { active: false })]));
     const res = await previa();
     expect(res.status).toBe(200);
     expect(m.executar).toHaveBeenCalledTimes(1);

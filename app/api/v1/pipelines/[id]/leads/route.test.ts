@@ -291,7 +291,7 @@ const ROOT = process.cwd();
 
 /** The text of the migration that creates the index, found by index NAME. */
 function indexMigration(): { arquivo: string; sql: string } {
-  const dir = join(ROOT, "supabase", "migrations");
+  const dir = join(ROOT, "supabase", "legacy-migrations");
   const files = readdirSync(dir).filter((f) => f.endsWith(".sql"));
   const filesWithIndex = files.filter((f) =>
     readFileSync(join(dir, f), "utf8").includes("idx_crm_leads_org_pipeline_position_id"),
@@ -326,12 +326,13 @@ describe("the pagination index (migration and baseline appendix)", () => {
     const { sql } = indexMigration();
     const baseline = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 
-    // The entire migration block must be in the baseline: `create index`
-    // and the accompanying `comment on index`.
+    // The fresh baseline is dumped by pg_dump, which uppercases SQL keywords.
+    // Compare without case while requiring the same index definitions.
+    const baselineLower = baseline.toLowerCase();
     for (const line of sql
       .split("\n")
       .filter((l) => /^(create index|comment on index)/i.test(l))) {
-      expect(baseline, `o baseline não tem: ${line}`).toContain(line);
+      expect(baselineLower, `o baseline não tem: ${line}`).toContain(line.toLowerCase());
     }
     expect(baseline).toMatch(/create index if not exists idx_crm_leads_org_pipeline_position_id/i);
   });

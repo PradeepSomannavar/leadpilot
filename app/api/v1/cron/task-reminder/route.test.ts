@@ -194,7 +194,7 @@ describe("the route writes into the TASK'S ORGANIZATION, and with the pair the l
   it("the lock reads the SAME occasion the write stores (category + task + assignee + deadline)", () => {
     expect(source).toContain("noticeKey(");
     expect(source.match(/noticeKey\(/g)?.length ?? 0).toBeGreaterThanOrEqual(2);
-    expect(source).toContain("para_user_id, task_reminder_due_at");
+    expect(source).toContain("recipient_user_id, task_reminder_due_at");
     expect(source).toContain("task_reminder_due_at: occasionDeadline(task.due_date)");
   });
 
@@ -302,7 +302,7 @@ describe("the sweep that feeds the ruler", () => {
 describe("avisoDaCentral — the deadline notice belongs to the ASSIGNEE (doc 162, migration 0689)", () => {
   it("carries the assignee in para_user_id: the colleague does not see it, and their Mark all does not clear it", () => {
     const row = centralNotice({ tarefa: task({ assigned_to: "pessoa-7" }), categoria: "task_due" });
-    expect(row.para_user_id).toBe("pessoa-7");
+    expect(row.recipient_user_id).toBe("pessoa-7");
     expect(row.organization_id).toBe("org-1");
     expect(row).toMatchObject({ kind: "task_due", ref_kind: "task", ref_id: "t1" });
   });

@@ -54,7 +54,7 @@ function customerFalse(tables: Record<string, Row[]>, veConnection: boolean): Su
   }
 
   async function rpc(fn: string, args: { p_org: string; p_owner: string; p_de: string; p_ate: string }) {
-    if (fn === "fn_agenda_ocupacao_google_do_dono") {
+    if (fn === "fn_calendar_owner_google_busy_time") {
       const occupy = (tables.calendar_selected_external_events ?? []).filter(
         (l) =>
           l.organization_id === args.p_org &&
@@ -73,7 +73,7 @@ function customerFalse(tables: Record<string, Row[]>, veConnection: boolean): Su
         error: null,
       };
     }
-    if (fn === "fn_agenda_conexoes_google_do_dono") {
+    if (fn === "fn_calendar_owner_google_connections") {
       const ofOwner = (tables.calendar_connections ?? []).filter(
         (l) => l.organization_id === args.p_org && l.user_id === args.p_owner,
       );

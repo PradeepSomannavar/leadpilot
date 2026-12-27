@@ -17,7 +17,9 @@ import { listVisibleScheduledMessages, queryPage, hasMorePages } from "@/lib/sch
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, conversation_id, title, body, scheduled_at, status, se_desconectado, motivo, created_at, mensagem:messages(status)";
+  "id, conversation_id, title, body, scheduled_at, status, when_disconnected, reason, created_at, mensagem:messages(status)";
+
+const WHEN_DISCONNECTED_TO_DB = { esperar: "wait", cancelar: "cancel" } as const;
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -52,7 +54,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("validation_failed", "invalid conversation_id.", 422, { requestId });
   }
   const { data, error } = await sessionClient
-    .from("mensagens_agendadas")
+    .from("scheduled_messages")
     .select(COLUMNS)
     .eq("organization_id", auth.org.orgId)
     .eq("conversation_id", conversationId)
@@ -97,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const { data: created, error } = await createAdminClient()
-    .from("mensagens_agendadas")
+    .from("scheduled_messages")
     .insert({
       organization_id: orgId,
       conversation_id: conversation.id,
@@ -106,7 +108,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       title: v.title ?? null,
       body: v.body,
       scheduled_at: v.scheduled_at,
-      se_desconectado: v.se_desconectado,
+      when_disconnected: WHEN_DISCONNECTED_TO_DB[v.se_desconectado],
       created_by_user_id: auth.user.id,
     })
     .select("id, scheduled_at, status")

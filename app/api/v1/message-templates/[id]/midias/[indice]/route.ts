@@ -39,7 +39,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const supabase = await createClient();
   const { data: row, error: readError } = await supabase
     .from("message_templates")
-    .select("midias")
+    .select("media")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
@@ -48,7 +48,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   }
   if (!row) return fail("not_found", t("Image not found."), 404, { requestId });
 
-  const mediaList = ((row as { midias: TemplateMedia[] | null }).midias ?? []) as TemplateMedia[];
+  const mediaList = ((row as { media: TemplateMedia[] | null }).media ?? []) as TemplateMedia[];
   const media = mediaList[position] as TemplateMedia | undefined;
   if (!media || !doesMediaBelongToTemplate(media.storage_path, org.orgId, id)) {
     return fail("not_found", t("Image not found."), 404, { requestId });

@@ -41,10 +41,10 @@ export async function GET(
   try {
     if (!(await cadencesOn(admin, payload.organization_id))) return pixelResponse();
     const { data: enrollment, error: readError } = await admin.from("email_cadence_enrollments")
-      .select("id, rastreio_consentido").eq("id", payload.enrollment_id)
+      .select("id, tracking_consented").eq("id", payload.enrollment_id)
       .eq("organization_id", payload.organization_id).maybeSingle();
-    if (readError || enrollment?.rastreio_consentido !== true) return pixelResponse();
-    const { error: rpcError } = await admin.rpc("fn_cadencia_registrar_abertura", {
+    if (readError || enrollment?.tracking_consented !== true) return pixelResponse();
+    const { error: rpcError } = await admin.rpc("fn_cadence_record_open", {
       p_enrollment_id: payload.enrollment_id,
       p_organization_id: payload.organization_id,
       p_passo_id: payload.passo_id,

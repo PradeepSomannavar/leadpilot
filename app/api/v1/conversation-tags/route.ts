@@ -15,7 +15,7 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 // How many conversations are read to SORT by usage (#3180). The tag list itself
-// has no cap here — `fn_tags_de_conversa_em_uso` returns it, with a cap …
+// has no cap here — `fn_conversation_tags_in_use` returns it, with a cap …
 const CONVERSATIONS_TO_READ = 1000;
 
 export async function GET(_req: NextRequest): Promise<Response> {
@@ -28,7 +28,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   if (_req.nextUrl.searchParams.has("busca")) {
     const query = tagsPageQuerySchema.safeParse({ busca: _req.nextUrl.searchParams.get("busca") });
     if (!query.success) return fail("validation_failed", "Check the search and the page.", 422, { requestId });
-    const { data: result, error: readError } = await supabase.rpc("fn_vocabulario_de_tags_pagina", {
+    const { data: result, error: readError } = await supabase.rpc("fn_tag_vocabulary_page", {
       p_org: activeOrg.orgId, p_busca: query.data.busca, p_offset: 0, p_limit: 200,
     });
     const parsed = tagsPageResultSchema.safeParse(result);
@@ -52,7 +52,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   // Only the canonical vocabulary is curated by hand. Measured on a real
   // installation:
   const { data: inUse, error: usageError } = await supabase.rpc(
-    "fn_tags_de_conversa_em_uso",
+    "fn_conversation_tags_in_use",
     { p_org: activeOrg.orgId },
   );
   // Propagate the failure. Swallowing it would pass off the curated vocabulary

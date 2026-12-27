@@ -96,7 +96,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   // The BY-TERM read (#484, path 2): "crm_search_products failed 12×" does not
   // say WHICH term was not found.
   const { data: rowsByTerm, error: termError } = await admin.rpc(
-    "fn_agent_tool_usage_por_termo",
+    "fn_agent_tool_usage_by_term",
     {
       p_organization_id: activeOrg.orgId,
       p_agent_id: id,

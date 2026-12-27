@@ -175,7 +175,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       invited_at: new Date().toISOString(),
       accepted_at: new Date().toISOString(),
       // The first sign-in marker. Only service role writes this column.
-      senha_provisoria: true,
+      temporary_password: true,
     })
     .select("id")
     .single();

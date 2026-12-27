@@ -25,6 +25,15 @@ const closeSchema = z.object({
 });
 const patchSchema = z.union([closeSchema, stepSchema]);
 
+const OUTCOME_TO_DB: Record<string, string> = {
+  resolvida: "resolved",
+  convertida: "converted",
+  nao_procede: "not_substantiated",
+  encerrada_pelo_cliente: "closed_by_customer",
+  perdida: "lost",
+  expirada_sem_resposta: "expired_without_reply",
+};
+
 export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
@@ -59,9 +68,9 @@ export async function PATCH(
   const admin = createAdminClient();
 
   if ("action" in parsed.data) {
-    const { data, error } = await admin.rpc("fn_demanda_encerrar", {
+    const { data, error } = await admin.rpc("fn_request_close", {
       p_org: activeOrg.orgId, p_demanda: id, p_expected: parsed.data.expected_revision,
-      p_desfecho: parsed.data.desfecho, p_actor: user.id,
+      p_desfecho: OUTCOME_TO_DB[parsed.data.desfecho] ?? parsed.data.desfecho, p_actor: user.id,
     });
     // PT409: stale revision (migration 0654). 40001: database predates 0654.
     const conflict = error?.code === "PT409" || error?.code === "40001";
@@ -76,16 +85,16 @@ export async function PATCH(
   // Service role bypasses RLS: `organization_id` comes from the authenticated
   // CONTEXT, never the body, and explicitly filters the update.
   const { data, error } = await admin
-    .from("demandas")
+    .from("requests")
     .update({
-      proximo_passo: parsed.data.proximo_passo,
-      proximo_passo_em: parsed.data.proximo_passo_em ?? null,
+      next_step: parsed.data.proximo_passo,
+      next_step_at: parsed.data.proximo_passo_em ?? null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId)
-    .is("fechada_em", null)
-    .select("id, proximo_passo, proximo_passo_em")
+    .is("closed_at", null)
+    .select("id, next_step, next_step_at")
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });

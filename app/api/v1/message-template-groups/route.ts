@@ -15,7 +15,27 @@ import { translate } from "@/lib/i18n/dicionario";
 import { positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
-const COLS = "id, organization_id, name, ordem, created_at, updated_at";
+const COLS = "id, organization_id, name, sort_order, created_at, updated_at";
+
+interface GroupDbRow {
+  id: string;
+  organization_id: string;
+  name: string;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+function mapGroupRow(row: GroupDbRow) {
+  return {
+    id: row.id,
+    organization_id: row.organization_id,
+    name: row.name,
+    ordem: row.sort_order,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -30,11 +50,11 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .from("message_template_groups")
     .select(COLS)
     .eq("organization_id", org.orgId)
-    .order("ordem", { ascending: true })
+    .order("sort_order", { ascending: true })
     .order("name", { ascending: true })
     .order("id", { ascending: true });
   if (error) return fail("internal_error", "Error listing the groups.", 500, { requestId });
-  return ok(data ?? [], { requestId });
+  return ok(((data ?? []) as unknown as GroupDbRow[]).map(mapGroupRow), { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -60,18 +80,18 @@ export async function POST(req: NextRequest): Promise<Response> {
   // the list is empty, and `posicaoEntre(null, null)` returns the first step.
   const { data: lastGroup, error: lastGroupError } = await supabase
     .from("message_template_groups")
-    .select("ordem")
+    .select("sort_order")
     .eq("organization_id", org.orgId)
-    .order("ordem", { ascending: false })
+    .order("sort_order", { ascending: false })
     .limit(1)
     .maybeSingle();
   if (lastGroupError) return fail("internal_error", "Error creating the group.", 500, { requestId });
-  const highestPosition = (lastGroup as { ordem: number } | null)?.ordem ?? null;
+  const highestPosition = (lastGroup as { sort_order: number } | null)?.sort_order ?? null;
   const position = positionBetween(highestPosition, null);
 
   const { data, error } = await supabase
     .from("message_template_groups")
-    .insert({ organization_id: org.orgId, name: parsed.data.name, ordem: position })
+    .insert({ organization_id: org.orgId, name: parsed.data.name, sort_order: position })
     .select(COLS)
     .single();
   if (error || !data) {
@@ -92,5 +112,5 @@ export async function POST(req: NextRequest): Promise<Response> {
     requestId,
     metadata: { name: parsed.data.name },
   });
-  return ok(data, { requestId, status: 201 });
+  return ok(mapGroupRow(data as unknown as GroupDbRow), { requestId, status: 201 });
 }

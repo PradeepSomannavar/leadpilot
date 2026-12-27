@@ -837,7 +837,7 @@ export async function createLeadHandler(
       external_id: input.external_id ?? null,
       webhook_source_id: input.webhook_source_id ?? null,
       custom_fields: input.custom_fields ?? {},
-      retomado_de_lead_id: input.retomado_de_lead_id ?? null,
+      resumed_from_lead_id: input.retomado_de_lead_id ?? null,
       status: "open",
       position_in_stage: nextPosition,
       created_by_user_id: ctx.actor.type === "user" ? ctx.actor.id : null,
@@ -1103,7 +1103,7 @@ export async function updateLeadHandler(
   // PostgREST can't express `custom_fields = custom_fields || $1` — it can only
   // send a ready-made value, which is exactly the value calculated from the stale
   // read. So the merge moved to where the row lock exists: migration
-  // 0502 (`fn_lead_anotar_campos`), called RIGHT AFTER the `update` below.
+  // 0502 (`fn_lead_record_fields`), called RIGHT AFTER the `update` below.
   //
   // ⚠️ WHY AFTER, NOT BEFORE: the `update` proves the lead exists and
   // belongs to this organization (the 404). Annotating first would write a field on a
@@ -1153,7 +1153,7 @@ export async function updateLeadHandler(
   // is the `p_org` argument.
   if (input.custom_fields !== undefined) {
     const { data: mesclados, error: annotateError } = await createAdminClient().rpc(
-      "fn_lead_anotar_campos",
+      "fn_lead_record_fields",
       { p_org: ctx.organization_id, p_lead: leadId, p_campos: input.custom_fields },
     );
     if (annotateError) {
@@ -1167,7 +1167,7 @@ export async function updateLeadHandler(
     // ── MILEAGE-BASED SERVICE REVIEW (#4376) ───────────────────────────────
     //
     // The mileage received on the card (UI, API, MCP, inbound webhook) becomes the
-    // EXPECTED DATE of the next service review, stored by the same `fn_lead_anotar_campos`
+    // EXPECTED DATE of the next service review, stored by the same `fn_lead_record_fields`
     // — and the `lead.date_field_due` trigger (#989) rearms automatically because its
     // firing key includes the date value (#1540).
     //
@@ -1203,7 +1203,7 @@ export async function updateLeadHandler(
               return (data as { timezone?: string | null } | null)?.timezone ?? null;
             },
             gravarCampos: async (fields) => {
-              const { data, error } = await createAdminClient().rpc("fn_lead_anotar_campos", {
+              const { data, error } = await createAdminClient().rpc("fn_lead_record_fields", {
                 p_org: ctx.organization_id,
                 p_lead: leadId,
                 p_campos: fields,
@@ -2001,7 +2001,7 @@ export async function resumeLeadHandler(
     .from("crm_leads")
     .select("*")
     .eq("organization_id", ctx.organization_id)
-    .eq("retomado_de_lead_id", origemTipada.id)
+    .eq("resumed_from_lead_id", origemTipada.id)
     .eq("status", "open")
     .limit(1)
     .maybeSingle();

@@ -66,7 +66,7 @@ describe("usable-for-rag: unchecking removes the already-learned excerpts", () =
     const response = await sendToggle(false);
     expect(response.status).toBe(200);
     expect(rpcCalls).toEqual([
-      { funcao: "fn_conversa_remove_trechos_do_rag", args: { p_org: ORG, p_conversation: CONVERSATION } },
+      { funcao: "fn_conversation_removes_rag_chunks", args: { p_org: ORG, p_conversation: CONVERSATION } },
     ]);
     const body = (await response.json()) as { data: { trechos_removidos?: number } };
     expect(body.data.trechos_removidos).toBe(3);

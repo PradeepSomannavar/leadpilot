@@ -231,7 +231,7 @@ describe("DELETE — make exempt (PR 2: without lerSituacao)", () => {
   it("billing-suspended: reactivates through the function with kind 'cobranca'", async () => {
     m.org = { id: TENANT, status: "suspended", suspended_kind: "cobranca" };
     expect((await (await DELETE(requestBody("DELETE"), ctx())).json()).data).toEqual({ changed: true, reativada: true });
-    expect(h.banco.rpcs).toEqual([{ nome: "fn_reativar_organizacao", args: { p_org: TENANT, p_kind_exigido: "cobranca", p_ator: h.ator } }]);
+    expect(h.banco.rpcs).toEqual([{ nome: "fn_reactivate_organization", args: { p_org: TENANT, p_kind_exigido: "cobranca", p_ator: h.ator } }]);
   });
   it("administratively suspended: makes exempt but keeps the suspension", async () => {
     m.org = { id: TENANT, status: "suspended", suspended_kind: "administrativa" };

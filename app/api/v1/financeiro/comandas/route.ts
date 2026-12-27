@@ -99,7 +99,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (existing) return ok({ ...existing, ja_existia: true }, { requestId });
   }
 
-  const { data: nextNumber, error: numberError } = await supabase.rpc("fn_proximo_numero_de_comanda", {
+  const { data: nextNumber, error: numberError } = await supabase.rpc("fn_next_tab_number", {
     p_org: org,
   });
   if (numberError) return fail("internal_error", numberError.message, 500, { requestId });

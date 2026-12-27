@@ -274,7 +274,7 @@ describe("POST /api/v1/team/users — create without an invite (#3876)", () => {
       role: "manager",
       interface_settings: { preset: "simplified" },
       invited_by: ADMIN_ID,
-      senha_provisoria: true,
+      temporary_password: true,
     });
     // `accepted_at` filled in: the person is already a member — the invite acceptance is
     // what marks that on the other path, and here there is no invite.

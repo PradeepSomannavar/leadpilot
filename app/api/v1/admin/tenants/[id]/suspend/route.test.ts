@@ -80,7 +80,7 @@ describe("POST /admin/tenants/[id]/suspend", () => {
     const res = await POST(makeRequest({ reason: MOTIVO, tipo: "cobranca" }), ctx);
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ changed: true });
-    expect(h.rpc).toHaveBeenCalledWith("fn_suspender_organizacao", {
+    expect(h.rpc).toHaveBeenCalledWith("fn_suspend_organization", {
       p_org: TENANT, p_kind: "administrativa", p_motivo: MOTIVO, p_ator: h.ator,
     });
     expect(h.escritasDiretas).toEqual([]);

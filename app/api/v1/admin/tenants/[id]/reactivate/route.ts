@@ -70,7 +70,7 @@ export async function POST(
     );
   }
 
-  const { data, error } = await admin.rpc("fn_reativar_organizacao", {
+  const { data, error } = await admin.rpc("fn_reactivate_organization", {
     p_org: tenantId,
     p_kind_exigido: REQUIRED_KIND,
     p_ator: adminCtx.user.id,

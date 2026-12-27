@@ -20,7 +20,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (!parsed.success) return fail("validation_failed", "Invalid data.", 422, { requestId });
   const admin = createAdminClient();
   if (!(await isModuleEnabled(admin, "cadencias"))) return fail("not_found", "Module unavailable.", 404, { requestId });
-  const { data, error } = await admin.rpc("fn_cadencias_configurar", { p_organization_id: authz.org.orgId, p_enabled: parsed.data.enabled });
+  const { data, error } = await admin.rpc("fn_cadences_configure", { p_organization_id: authz.org.orgId, p_enabled: parsed.data.enabled });
   if (error || data !== true) return fail("internal_error", "We couldn't save the settings.", 500, { requestId });
   void audit({ action: "cadencia.settings_updated", actorUserId: authz.user.id, organizationId: authz.org.orgId, resourceType: "organization", resourceId: authz.org.orgId, requestId, metadata: { enabled: parsed.data.enabled } });
   return ok(parsed.data, { requestId });

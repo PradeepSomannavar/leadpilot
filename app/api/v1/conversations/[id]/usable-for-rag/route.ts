@@ -93,7 +93,7 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   let removedCount: number | undefined;
   if (!input.enabled) {
     const { data: removed, error: chunksError } = await createAdminClient().rpc(
-      "fn_conversa_remove_trechos_do_rag",
+      "fn_conversation_removes_rag_chunks",
       { p_org: activeOrg.orgId, p_conversation: id },
     );
     if (chunksError) {

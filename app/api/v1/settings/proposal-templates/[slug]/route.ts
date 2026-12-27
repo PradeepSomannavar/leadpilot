@@ -28,8 +28,8 @@ const patchSchema = z.object({
 interface TemplateRow {
   id: string;
   slug: string;
-  nome: string | null;
-  descricao: string | null;
+  name: string | null;
+  description: string | null;
   version: number;
   sections: Array<{ id: string; title: string; body: string; required: boolean; conditional: boolean }>;
   section_order: string[];
@@ -38,7 +38,7 @@ interface TemplateRow {
 async function activeCopy(admin: ReturnType<typeof createAdminClient>, orgId: string, slug: string) {
   const { data } = await admin
     .from("proposal_templates")
-    .select("id, slug, nome, descricao, version, sections, section_order")
+    .select("id, slug, name, description, version, sections, section_order")
     .eq("organization_id", orgId)
     .eq("slug", slug)
     .eq("is_active", true)
@@ -61,8 +61,8 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     return ok(
       {
         slug,
-        nome: copy.nome ?? TEMPLATE_LABEL[slug] ?? slug,
-        descricao: copy.descricao,
+        nome: copy.name ?? TEMPLATE_LABEL[slug] ?? slug,
+        descricao: copy.description,
         origem: Object.hasOwn(BASE_TEMPLATES, slug) ? "personalizado" : "empresa",
         version: copy.version,
         sections: copy.sections,
@@ -111,8 +111,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { error } = await admin
     .from("proposal_templates")
     .update({
-      nome: parsed.data.nome.trim(),
-      descricao: parsed.data.descricao,
+      name: parsed.data.nome.trim(),
+      description: parsed.data.descricao,
       sections: sectionsToSave(parsed.data.sections),
       section_order: parsed.data.section_order,
       version,

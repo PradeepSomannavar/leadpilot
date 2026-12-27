@@ -23,11 +23,13 @@ function notSending(): string {
   return `claimed_until.is.null,claimed_until.lt.${new Date().toISOString()}`;
 }
 
+const WHEN_DISCONNECTED_TO_DB = { esperar: "wait", cancelar: "cancel" } as const;
+
 /** Does the scheduled message exist, belong to this organization, and have a conversation visible to the session? */
 async function visibleToSession(id: string, orgId: string): Promise<boolean | "erro"> {
   const sessionClient = await createClient();
   const { data, error } = await sessionClient
-    .from("mensagens_agendadas")
+    .from("scheduled_messages")
     .select("id")
     .eq("id", id)
     .eq("organization_id", orgId)
@@ -63,17 +65,17 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   if (!visible) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   const { data, error } = await createAdminClient()
-    .from("mensagens_agendadas")
+    .from("scheduled_messages")
     .update({
       title: v.title ?? null,
       body: v.body,
       scheduled_at: v.scheduled_at,
-      se_desconectado: v.se_desconectado,
+      when_disconnected: WHEN_DISCONNECTED_TO_DB[v.se_desconectado],
       updated_at: new Date().toISOString(),
     })
     .eq("id", id)
     .eq("organization_id", orgId)
-    .eq("status", "agendada")
+    .eq("status", "scheduled")
     .or(notSending())
     .select("id, scheduled_at, status")
     .maybeSingle();
@@ -107,11 +109,11 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
   if (!visible) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   const { data, error } = await createAdminClient()
-    .from("mensagens_agendadas")
-    .update({ status: "cancelada", motivo: "cancelada_pelo_atendente", updated_at: new Date().toISOString() })
+    .from("scheduled_messages")
+    .update({ status: "cancelled", reason: "cancelled_by_agent", updated_at: new Date().toISOString() })
     .eq("id", id)
     .eq("organization_id", orgId)
-    .eq("status", "agendada")
+    .eq("status", "scheduled")
     .or(notSending())
     .select("id");
   if (error) return fail("internal_error", "I couldn't cancel the schedule.", 500, { requestId });

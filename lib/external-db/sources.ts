@@ -60,11 +60,24 @@ export const sourcesSchema = z
   // este teto no Zod, um corpo válido por aqui estourava lá e o PUT devolvia
   // 500 em vez de 422. A medida é a do jsonb (`tamanhoComoJsonb`), não a do
   // `JSON.stringify` — ver o teste "mede como o jsonb" ao lado.
-  .refine((sourcesLocal) => jsonbSize(sourcesLocal) <= MAX_SOURCE_BYTES, {
+  .refine((sourcesLocal) => jsonbSize(sourcesToDatabase(sourcesLocal)) <= MAX_SOURCE_BYTES, {
     message: "the source list is over 256 KiB; enable fewer tables or fewer columns",
   });
 
 export type Source = z.infer<typeof sourceSchema>;
+
+const databaseSourceSchema = z.strictObject({
+  schema: sourceSchema.shape.schema,
+  table: sourceSchema.shape.tabela,
+  columns: sourceSchema.shape.colunas,
+  description: sourceSchema.shape.descricao,
+});
+
+export function sourcesToDatabase(sources: readonly Source[]) {
+  return sources.map(({ schema, tabela, colunas, descricao }) => ({
+    schema, table: tabela, columns: colunas, description: descricao,
+  }));
+}
 
 export interface SourceRule {
   modo: SourceMode;
@@ -73,7 +86,13 @@ export interface SourceRule {
 
 
 export function readSourcesFromDatabase(raw: unknown): { ok: true; fontes: Source[] } | { ok: false } {
-  const read = sourcesSchema.safeParse(raw);
+  const stored = z.array(databaseSourceSchema).max(MAX_SOURCES).safeParse(raw);
+  const sources = stored.success
+    ? stored.data.map(({ schema, table, columns, description }) => ({
+        schema, tabela: table, colunas: columns, descricao: description,
+      }))
+    : raw;
+  const read = sourcesSchema.safeParse(sources);
   return read.success ? { ok: true, fontes: read.data } : { ok: false };
 }
 

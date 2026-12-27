@@ -63,7 +63,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  const { data, error } = await supabase.rpc("fn_finalizar_comanda", {
+  const { data, error } = await supabase.rpc("fn_finalize_tab", {
     p_org: authz.org.orgId,
     p_sale: id,
     p_payment_method: parsed.data.payment_method_id,

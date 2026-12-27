@@ -25,7 +25,7 @@ import { ProviderError } from "@/lib/billing/providers/contract";
 import { POST } from "./route";
 
 const ORG = "14141414-0000-4000-8000-000000000001";
-const PAID = { provedor: "stripe", provedor_assinatura_id: "sub_1", proximo_vencimento: "2026-11-01T00:00:00.000Z", cancela_no_fim: false };
+const PAID = { provider: "stripe", provider_subscription_id: "sub_1", next_due_at: "2026-11-01T00:00:00.000Z", cancel_at_period_end: false };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -46,13 +46,13 @@ describe("canceling the subscription", () => {
   });
 
   it("already canceling: 200 without calling the provider again", async () => {
-    h.linha = { ...PAID, cancela_no_fim: true };
+    h.linha = { ...PAID, cancel_at_period_end: true };
     expect((await (await POST()).json()).data).toEqual({ changed: false, acesso_ate: "2026-11-01T00:00:00.000Z" });
     expect(h.cancelar).not.toHaveBeenCalled();
   });
 
   it("no paid subscription (free trial only): 409", async () => {
-    h.linha = { provedor: null, provedor_assinatura_id: null, proximo_vencimento: null, cancela_no_fim: false };
+    h.linha = { provider: null, provider_subscription_id: null, next_due_at: null, cancel_at_period_end: false };
     expect((await POST()).status).toBe(409);
   });
 
@@ -78,7 +78,7 @@ describe("canceling the subscription", () => {
   it("⭐ the route writes cancela_no_fim=true without depending on the re-read (which can fail)", async () => {
     h.sincronizar.mockResolvedValue({ tipo: "falhou", erro: "provedor_fora", transitorio: true });
     await POST();
-    const write = h.banco.cadeias.find((c) => c.tabela === "cobranca_assinaturas" && operation(c) === "update");
-    expect(args(write!, "update")?.[0]).toMatchObject({ cancela_no_fim: true });
+    const write = h.banco.cadeias.find((c) => c.tabela === "billing_subscriptions" && operation(c) === "update");
+    expect(args(write!, "update")?.[0]).toMatchObject({ cancel_at_period_end: true });
   });
 });

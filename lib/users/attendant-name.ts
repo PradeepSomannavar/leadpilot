@@ -36,7 +36,7 @@ export async function agentNamesWith(
   const names = new Map<string, string | null>(uniqueItemsLocal.map((id) => [id, null]));
 
   try {
-    const { data, error } = await admin.rpc("fn_nomes_dos_membros", {
+    const { data, error } = await admin.rpc("fn_member_names", {
       p_org: orgId,
       p_ids: uniqueItemsLocal,
     });

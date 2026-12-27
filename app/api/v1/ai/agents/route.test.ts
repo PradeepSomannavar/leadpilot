@@ -209,10 +209,10 @@ describe("the index premise", () => {
     const baseline = readFileSync(join(process.cwd(), "supabase/baseline.sql"), "utf8");
     const line = baseline
       .split("\n")
-      .find((l) => l.includes('ADD CONSTRAINT "ai_agents_name_unique"'));
+      .find((l) => l.includes("ADD CONSTRAINT ai_agents_name_unique"));
     expect(line, "o índice mudou de nome ou sumiu do baseline").toBeDefined();
     expect(line!.replace(/\s+/g, " ")).toContain(
-      'UNIQUE ("organization_id", "name")',
+      "UNIQUE (organization_id, name)",
     );
   });
 });

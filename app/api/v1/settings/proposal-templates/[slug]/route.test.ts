@@ -73,8 +73,8 @@ const requestBody = (res: Response) => res.json() as Promise<{ data?: Record<str
 const COPY = {
   id: "copia-1",
   slug: "ecommerce",
-  nome: "E-commerce nosso",
-  descricao: null,
+  name: "E-commerce nosso",
+  description: null,
   version: 1,
   sections: [{ id: "summary", title: "Summary", body: "Texto.", required: true, conditional: false }],
   section_order: ["summary"],
@@ -123,7 +123,7 @@ describe("PATCH /api/v1/settings/proposal-templates/[slug]", () => {
     const testWorld = setUpTestWorld({ copiaAtiva: COPY, maiorVersao: 4 });
     const res = await PATCH(validPatch() as never, ctx("ecommerce"));
     expect(res.status).toBe(200);
-    expect(testWorld.atualizado()).toMatchObject({ version: 5, nome: "E-commerce nosso" });
+    expect(testWorld.atualizado()).toMatchObject({ version: 5, name: "E-commerce nosso" });
   });
 
   it("an unclosed {{ → 422 and no update", async () => {

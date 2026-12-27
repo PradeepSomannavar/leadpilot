@@ -64,7 +64,7 @@ describe("AI access configuration", () => {
   it("normalizes the list, ignores the body organization, and audits without phone numbers", async () => {
     const response = await PATCH(req({ mode: "pre_go_live", test_phone_numbers: ["+55 (11) 99999-8888", phone], organization_id: channel }), context());
     expect(response.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("fn_configurar_pre_go_live_canal", { p_org: org, p_canal: channel, p_modo: "pre_go_live", p_numeros: [phone] });
+    expect(rpc).toHaveBeenCalledWith("fn_configure_channel_pre_go_live", { p_org: org, p_canal: channel, p_modo: "pre_go_live", p_numeros: [phone] });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.ai_access_updated", metadata: { mode: "pre_go_live", test_phone_numbers_count: 1 } }));
     expect(JSON.stringify(vi.mocked(audit).mock.calls)).not.toContain(phone);
   });

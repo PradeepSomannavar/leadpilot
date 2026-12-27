@@ -14,7 +14,6 @@ import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
 import { translate } from "@/lib/i18n/dicionario";
 import { CSV_MAX_BYTES, CSV_MAX_DATA_ROWS, decodeCsv } from "@/lib/contacts/csv";
 import { organizationCapabilities } from "@/lib/organization/capabilities";
-import { PRODUCT_COLUMNS } from "@/lib/schemas/products";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -133,15 +132,15 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   // Product codes already registered in the organization serve two purposes.
   /** Stored fields: `id` and `fotos` in addition to the code. */
-  const knownProducts: Array<{ id: string; codigo: string; fotos: string[] | null }> = [];
+  const knownProducts: Array<{ id: string; code: string; photos: string[] | null }> = [];
   // Advance by rows RETURNED, not requested, and stop on an empty page so
   // installations with `max_rows` below the page size still read the whole catalog.
   for (;;) {
     const { data, error } = await supabase
       .from("catalog_products")
-      .select("id, codigo, fotos")
+      .select("id, code, photos")
       .eq("organization_id", orgId)
-      .order("codigo")
+      .order("code")
       .range(knownProducts.length, knownProducts.length + PAGE_SIZE - 1);
     // Without the current catalog, we cannot identify duplicates. Continuing
     // would create the very duplicate this check is meant to prevent.
@@ -154,12 +153,12 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
     if (!data || data.length === 0) break;
-    knownProducts.push(...(data as Array<{ id: string; codigo: string; fotos: string[] | null }>));
+    knownProducts.push(...(data as Array<{ id: string; code: string; photos: string[] | null }>));
   }
-  const registeredProducts = knownProducts.map((r) => r.codigo);
+  const registeredProducts = knownProducts.map((r) => r.code);
   const previousProducts = new Set(registeredProducts);
-  const idByCode = new Map(knownProducts.map((r) => [r.codigo, r.id]));
-  const photosByCode = new Map(knownProducts.map((r) => [r.codigo, r.fotos ?? []]));
+  const idByCode = new Map(knownProducts.map((r) => [r.code, r.id]));
+  const photosByCode = new Map(knownProducts.map((r) => [r.code, r.photos ?? []]));
   const byKey = new Map<string, string[]>();
   for (const codigo of registeredProducts) {
     const key = codeKey(codigo);
@@ -192,16 +191,16 @@ export async function POST(req: NextRequest): Promise<Response> {
   const base = (p: (typeof parsed.produtos)[number]) => ({
     linha: p.linha,
     organization_id: orgId,
-    codigo: p.codigo,
-    nome: p.nome,
-    preco_cents: p.preco_cents,
-    custo_cents: p.custo_cents,
-    marca: p.marca ?? null,
-    categoria: p.categoria ?? null,
-    ...(p.capacidade !== undefined ? { capacidade: p.capacidade } : {}),
-    controla_estoque: p.controla_estoque,
-    quantidade: p.quantidade,
-    origem: "planilha",
+    code: p.codigo,
+    name: p.nome,
+    price_cents: p.preco_cents,
+    cost_cents: p.custo_cents,
+    brand: p.marca ?? null,
+    category: p.categoria ?? null,
+    ...(p.capacidade !== undefined ? { capacity: p.capacidade } : {}),
+    tracks_inventory: p.controla_estoque,
+    quantity: p.quantidade,
+    source: "planilha",
   });
 
   /**
@@ -232,9 +231,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     const existing = previousProducts.has(p.codigo);
     return {
       ...base(p),
-      ...(existing ? {} : { moeda }),
+      ...(existing ? {} : { currency: moeda }),
       ...(p.id ? { id: p.id } : {}),
-      ...(p.fotos ? { fotos: p.fotos } : {}),
+      ...(p.fotos ? { photos: p.fotos } : {}),
     };
   });
 
@@ -245,8 +244,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   ): Promise<void> {
     const send = (rows: Array<Record<string, unknown>>) =>
       modo === "insert"
-        ? supabase.from("catalog_products").insert(rows)
-        : supabase.from("catalog_products").upsert(rows, { onConflict: "organization_id,codigo" });
+        ? supabase.from("catalog_products").insert(rows as never)
+        : supabase.from("catalog_products").upsert(rows as never, { onConflict: "organization_id,code" });
 
     for (let i = 0; i < items.length; i += BATCH_SIZE) {
       const batch = items.slice(i, i + BATCH_SIZE);
@@ -254,7 +253,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
       if (!error) {
         saved += batch.length;
-        for (const row of batch) savedByCode.add(row.codigo);
+        for (const row of batch) savedByCode.add(row.code);
         continue;
       }
 
@@ -263,11 +262,11 @@ export async function POST(req: NextRequest): Promise<Response> {
       for (const product of batch) {
         const { error: individual } = await send([withoutRowNumber(product)]);
         if (individual) {
-          errors.push({ linha: product.linha, motivo: `"${product.nome}": ${individual.message}` });
+          errors.push({ linha: product.linha, motivo: `"${product.name}": ${individual.message}` });
           continue;
         }
         saved += 1;
-        savedByCode.add(product.codigo);
+        savedByCode.add(product.code);
       }
     }
   }
@@ -278,7 +277,7 @@ export async function POST(req: NextRequest): Promise<Response> {
    */
   const groups = new Map<string, typeof rowsToWrite>();
   for (const row of rowsToWrite) {
-    const key = `${previousProducts.has(row.codigo) ? "existente" : "novo"}${"fotos" in row ? "+foto" : ""}`;
+    const key = `${previousProducts.has(row.code) ? "existente" : "novo"}${"photos" in row ? "+foto" : ""}`;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   for (const [key, rows] of groups) {
@@ -302,17 +301,17 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (!p.descricao || !savedByCode.has(p.codigo)) continue;
     const { error } = await supabase
       .from("catalog_products")
-      .update({ descricao: p.descricao })
+      .update({ description: p.descricao })
       .eq("organization_id", orgId)
-      .eq("codigo", p.codigo);
+      .eq("code", p.codigo);
     if (error) errors.push({ linha: p.linha, motivo: `"${p.nome}": ${error.message}` });
     else descriptions += 1;
   }
 
-  const existingCount = rowsToWrite.filter((p) => previousProducts.has(p.codigo));
+  const existingCount = rowsToWrite.filter((p) => previousProducts.has(p.code));
   // Rejected rows count neither as updates nor against newly created products.
   // The same set already governs descriptions and photo replacement.
-  const updatedCount = existingCount.filter((p) => savedByCode.has(p.codigo)).length;
+  const updatedCount = existingCount.filter((p) => savedByCode.has(p.code)).length;
   const createdCount = Math.max(0, saved - updatedCount);
 
   await audit({

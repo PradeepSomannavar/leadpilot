@@ -181,7 +181,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
     }
   }
   const { data, error } = await db.rpc(
-    "fn_definir_aviso_de_agendamento" as never,
+    "fn_set_appointment_notice" as never,
     {
       p_org: authz.org.orgId,
       p_usa_numero_do_aviso_de_caso: requestData.usa_numero_do_aviso_de_caso,
@@ -207,7 +207,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
   let previouslyReminded: boolean | null = null;
   if (requestData.lembrar_antes !== undefined) {
     const reminder = await db.rpc(
-      "fn_definir_lembrete_do_aviso_de_agendamento" as never,
+      "fn_set_appointment_notice_reminder" as never,
       { p_org: authz.org.orgId, p_lembrar: requestData.lembrar_antes } as never,
     );
     if (reminder.error) {

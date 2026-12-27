@@ -143,7 +143,7 @@ describe("POST /api/v1/settings/proposal-templates", () => {
     expect(testWorld.capturado()).toMatchObject({
       slug: "empresa_locacao_por_temporada",
       base_slug: null,
-      nome: "Locação por Temporada",
+      name: "Locação por Temporada",
     });
     expect((testWorld.capturado()?.sections as unknown[])).toHaveLength(1);
   });

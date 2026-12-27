@@ -26,25 +26,25 @@ const CONTACT = "44444444-4444-4444-8444-444444444444";
 const ADDITIONAL_PHONE_ROWS = [
   {
     phone_number: "+5511988887777",
-    tipo: "celular",
-    whatsapp: "sim",
-    rotulo: "Trabalho",
-    origem: "fusao",
+    type: "mobile",
+    whatsapp: "yes",
+    label: "Trabalho",
+    source: "merge",
     wa_lid: "999888777666",
     created_at: "2026-10-02T10:00:00.000Z",
   },
   {
     phone_number: "+551133334444",
-    tipo: "fixo",
-    whatsapp: "nao_sei",
-    rotulo: null,
-    origem: "manual",
+    type: "landline",
+    whatsapp: "unknown",
+    label: null,
+    source: "manual",
     wa_lid: "111222333444",
     created_at: "2026-10-01T10:00:00.000Z",
   },
 ];
 
-const PRIMARY_PHONE_ROW = { phone_type: "celular", phone_whatsapp: "sim", phone_label: "Casa" };
+const PRIMARY_PHONE_ROW = { phone_type: "mobile", phone_whatsapp: "yes", phone_label: "Casa" };
 
 /** Records each `eq` by table for the organization scope test. */
 function fakeSupabase(filters: Array<{ tabela: string; coluna: string; valor: unknown }>, extras: unknown[]) {

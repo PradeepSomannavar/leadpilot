@@ -22,7 +22,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   if (cursor && !afterCursor) return fail("invalid_cursor", "Invalid cursor.", 400, { requestId });
   const { id } = await ctx.params;
   const supabase = await createClient();
-  let query = supabase.from("email_cadence_events").select("id, enrollment_id, tipo, passo_id, created_at")
+  let query = supabase.from("email_cadence_events").select("id, enrollment_id, event_type, step_id, created_at")
     .eq("organization_id", authz.org.orgId).eq("cadence_id", id)
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
   if (enrollmentId) query = query.eq("enrollment_id", enrollmentId);

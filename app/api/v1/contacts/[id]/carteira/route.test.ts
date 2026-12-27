@@ -144,7 +144,7 @@ describe("#3026 — portfolio writes require agent+", () => {
     expect(response.status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
     expect(mocks.rpc).toHaveBeenCalledWith(
-      "fn_definir_carteira_do_cliente",
+      "fn_set_customer_portfolio",
       expect.objectContaining({ p_org: ORG, p_actor: OWNER, p_contact: CONTACT, p_dono: OWNER }),
     );
   });
@@ -226,7 +226,7 @@ describe("#3746 — portfolio for a customer the human agent already serves", ()
     expect(response.status).toBe(200);
     expect(mocks.rpc).toHaveBeenCalledTimes(1);
     expect(mocks.rpc).toHaveBeenCalledWith(
-      "fn_definir_carteira_do_cliente",
+      "fn_set_customer_portfolio",
       expect.objectContaining({ p_org: ORG, p_actor: AGENT, p_contact: CONTACT, p_dono: AGENT }),
     );
     expect(mocks.audit).toHaveBeenCalledTimes(1);

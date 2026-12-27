@@ -143,6 +143,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     return fail(speed.codigo, rejectionPhrase(speed, t), speed.status, { requestId });
   }
 
+  const speedToDb: Record<string, string> = {
+    rapida: "fast",
+    transmissao: "broadcast",
+  };
   const { data, error } = await supabase
     .from("campaigns")
     .insert({
@@ -153,15 +157,15 @@ export async function POST(req: NextRequest): Promise<Response> {
       // The SAME decision that validated becomes the row: subject, mode, and body come
       // together from here (`camposDeGravacao`), without the route rewriting the text.
       ...writeFields(conteudo, entrada.message_body),
-      base_legal: entrada.base_legal,
+      legal_basis: entrada.base_legal,
       lia_ref: entrada.lia_ref ?? null,
       audience_filter: entrada.audience_filter ?? EMPTY_FILTER,
-      intervalo_segundos: entrada.intervalo_segundos ?? null,
-      janela_inicio_hora: entrada.janela_inicio_hora ?? null,
-      janela_fim_hora: entrada.janela_fim_hora ?? null,
-      teto_diario: entrada.teto_diario ?? null,
-      teto_horario: entrada.teto_horario ?? null,
-      velocidade: speed.velocidade,
+      interval_seconds: entrada.intervalo_segundos ?? null,
+      window_start_hour: entrada.janela_inicio_hora ?? null,
+      window_end_hour: entrada.janela_fim_hora ?? null,
+      daily_cap: entrada.teto_diario ?? null,
+      hourly_cap: entrada.teto_horario ?? null,
+      speed: speedToDb[speed.velocidade] ?? speed.velocidade,
       split_messages: entrada.split_messages ?? false,
       pipeline_id: entrada.pipeline_id ?? null,
       stage_id: entrada.stage_id ?? null,

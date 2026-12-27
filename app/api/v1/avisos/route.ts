@@ -91,18 +91,18 @@ export async function POST(req: NextRequest) {
 
   const admin = createAdminClient();
   const { data: announcement, error } = await admin
-    .from("avisos")
+    .from("notices")
     .insert({
       organization_id: auth.org.orgId,
-      autor_id: auth.user.id,
-      titulo: title,
-      corpo: text,
+      author_id: auth.user.id,
+      title,
+      body: text,
       // Without a date, store this route's clock. Explicit `null` does NOT trigger the
       // column's `default now()` (which is `not null`):
-      publicar_em: publishAt ?? now.toISOString(),
-      expira_em: expiresAt,
+      publish_at: publishAt ?? now.toISOString(),
+      expires_at: expiresAt,
     })
-    .select("id, organization_id, autor_id, titulo, corpo, publicar_em, expira_em, created_at")
+    .select("id, organization_id, author_id, title, body, publish_at, expires_at, created_at")
     .single();
 
   if (error || !announcement) {
@@ -123,7 +123,7 @@ export async function POST(req: NextRequest) {
     requestId,
     bypassedRls: true,
     // Only the time window: announcement text is excluded from the append-only audit trail.
-    metadata: { publicar_em: announcement.publicar_em, expira_em: announcement.expira_em },
+    metadata: { publicar_em: announcement.publish_at, expira_em: announcement.expires_at },
   });
 
   const shouldPublish = start <= now && (!end || end > now);

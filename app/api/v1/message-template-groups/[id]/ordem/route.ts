@@ -16,7 +16,7 @@ import { logger } from "@/lib/logger";
 import { renumberingOrder, positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
-const COLS = "id, organization_id, name, ordem, created_at, updated_at";
+const COLS = "id, organization_id, name, sort_order, created_at, updated_at";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -24,7 +24,7 @@ interface RouteParams {
 
 interface GroupRow {
   id: string;
-  ordem: number;
+  sort_order: number;
 }
 
 export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Response> {
@@ -50,9 +50,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   const supabase = await createClient();
   const { data: list, error: listError } = await supabase
     .from("message_template_groups")
-    .select("id, ordem")
+    .select("id, sort_order")
     .eq("organization_id", org.orgId)
-    .order("ordem", { ascending: true })
+    .order("sort_order", { ascending: true })
     .order("name", { ascending: true })
     .order("id", { ascending: true });
   if (listError) {
@@ -82,12 +82,12 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   let index: number;
   if (afterGroupId === null) {
     previousPosition = null;
-    nextPosition = withoutTarget[0]?.ordem ?? null;
+    nextPosition = withoutTarget[0]?.sort_order ?? null;
     index = 0;
   } else {
     const i = withoutTarget.findIndex((row) => row.id === afterGroupId);
-    previousPosition = withoutTarget[i]!.ordem;
-    nextPosition = withoutTarget[i + 1]?.ordem ?? null;
+    previousPosition = withoutTarget[i]!.sort_order;
+    nextPosition = withoutTarget[i + 1]?.sort_order ?? null;
     index = i + 1;
   }
 
@@ -96,7 +96,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   if (newPosition !== null) {
     const { data, error } = await supabase
       .from("message_template_groups")
-      .update({ ordem: newPosition })
+      .update({ sort_order: newPosition })
       .eq("id", id)
       .eq("organization_id", org.orgId)
       .select(COLS)
@@ -118,7 +118,7 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
   for (let i = 0; i < ids.length; i++) {
     const { data, error } = await supabase
       .from("message_template_groups")
-      .update({ ordem: renumberingOrder(i) })
+      .update({ sort_order: renumberingOrder(i) })
       .eq("id", ids[i]!)
       .eq("organization_id", org.orgId)
       .select(COLS)
@@ -144,8 +144,9 @@ export async function PUT(req: NextRequest, { params }: RouteParams): Promise<Re
       resourceType: "message_template_group",
       resourceId: id,
       requestId,
-      metadata: { depois_de: afterGroupId, ordem: group.ordem, renumerada: renumbered },
+      metadata: { depois_de: afterGroupId, ordem: group.sort_order, renumerada: renumbered },
     });
-    return ok(group, { requestId });
+    const { sort_order, ...rest } = group;
+    return ok({ ...rest, ordem: sort_order }, { requestId });
   }
 }

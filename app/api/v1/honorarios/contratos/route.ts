@@ -35,6 +35,12 @@ const createSchema = z
     { message: "The chosen model requires the corresponding amount/percentage." },
   );
 
+const FEE_MODEL_TO_DB = {
+  fixo: "fixed",
+  exito: "success_fee",
+  misto: "mixed",
+} as const;
+
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "honorarios_contratos" });
@@ -45,9 +51,9 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
   let q = supabase
-    .from("honorarios_contratos")
+    .from("fee_contracts")
     .select(
-      "id, lead_id, modelo, valor_fixo_cents, percentual_exito, repasse_advogado_pct, created_at",
+      "id, lead_id, fee_model, fixed_amount_cents, success_fee_pct, lawyer_share_pct, created_at",
     )
     .order("created_at", { ascending: false })
     .limit(200);
@@ -97,16 +103,16 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const { data, error } = await supabase
-    .from("honorarios_contratos")
+    .from("fee_contracts")
     .insert({
       organization_id: authz.org.orgId,
       lead_id: parsedBody.data.lead_id ?? null,
-      modelo: parsedBody.data.modelo,
-      valor_fixo_cents: parsedBody.data.valor_fixo_cents ?? null,
-      percentual_exito: parsedBody.data.percentual_exito ?? null,
-      repasse_advogado_pct: parsedBody.data.repasse_advogado_pct ?? null,
+      fee_model: FEE_MODEL_TO_DB[parsedBody.data.modelo],
+      fixed_amount_cents: parsedBody.data.valor_fixo_cents ?? null,
+      success_fee_pct: parsedBody.data.percentual_exito ?? null,
+      lawyer_share_pct: parsedBody.data.repasse_advogado_pct ?? null,
     })
-    .select("id, lead_id, modelo, valor_fixo_cents, percentual_exito, repasse_advogado_pct")
+    .select("id, lead_id, fee_model, fixed_amount_cents, success_fee_pct, lawyer_share_pct")
     .single();
 
   if (error) {
@@ -126,7 +132,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "honorarios_contrato",
     resourceId: data.id,
     requestId,
-    metadata: { modelo: data.modelo, lead_id: data.lead_id },
+    metadata: { modelo: data.fee_model, lead_id: data.lead_id },
   });
 
   return ok(data, { requestId });

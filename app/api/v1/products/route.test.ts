@@ -80,7 +80,7 @@ describe("POST /api/v1/products — currency comes from the organization", () =>
     const response = await POST(request({ ...PRODUCT, moeda: "USD" }));
 
     expect(response.status).toBe(201);
-    expect(inserido).toMatchObject({ moeda: "BRL" });
+    expect(inserido).toMatchObject({ currency: "BRL" });
     expect(readOrganizationId).toBe(ORG_ID);
   });
 
@@ -91,7 +91,7 @@ describe("POST /api/v1/products — currency comes from the organization", () =>
     const response = await POST(request({ ...PRODUCT, moeda: "USD" }));
 
     expect(response.status).toBe(201);
-    expect(inserido).toMatchObject({ moeda: "MXN" });
+    expect(inserido).toMatchObject({ currency: "MXN" });
     expect(readOrganizationId).toBe(ORG_ID);
   });
 
@@ -102,7 +102,7 @@ describe("POST /api/v1/products — currency comes from the organization", () =>
     const response = await POST(request({ ...PRODUCT, moeda: "USD" }));
 
     expect(response.status).toBe(201);
-    expect(inserido).toMatchObject({ moeda: "BRL" });
+    expect(inserido).toMatchObject({ currency: "BRL" });
     expect(readOrganizationId).toBe(ORG_ID);
   });
 });
@@ -176,7 +176,7 @@ describe("POST /api/v1/products — the capability follows the organization sett
     const response = await POST(request({ ...PRODUCT, capacidade: "256GB" }));
 
     expect(response.status).toBe(201);
-    expect(inserido).toMatchObject({ capacidade: "256GB" });
+    expect(inserido).toMatchObject({ capacity: "256GB" });
   });
 });
 

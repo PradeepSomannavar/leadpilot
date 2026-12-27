@@ -4,8 +4,8 @@ import { NextRequest } from "next/server";
 import { requireRole } from "@/lib/auth/require-role";
 
 const database = vi.hoisted(() => ({
-  /** `ligado` / `desligado` / `erro` — the state of `platform_config` as seen by the admin. */
-  modulo: "desligado" as "ligado" | "desligado" | "erro",
+  /** `enabled` / `disabled` / `error` — the state of `platform_config` as seen by the admin. */
+  modulo: "disabled" as "enabled" | "disabled" | "error",
   credenciais: [] as Array<Record<string, unknown>>,
   gravacoes: [] as Array<{ tabela: string; payload: unknown }>,
 }));
@@ -36,10 +36,10 @@ vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
     from: (table: string) => {
       if (table === "platform_config") {
-        if (database.modulo === "erro") throw new Error("banco fora do ar");
+        if (database.modulo === "error") throw new Error("banco fora do ar");
         return chain(table, [{ key: "MODULE_CODEX_LOGIN", value: database.modulo }], null);
       }
-      if (table === "modulos_instalados") return chain(table, [], null);
+      if (table === "installed_modules") return chain(table, [], null);
       // `organizations` — the default's PATCH.
       return chain(table, [], { settings: {} });
     },
@@ -109,7 +109,7 @@ beforeEach(() => {
   } as unknown as Awaited<ReturnType<typeof requireRole>>);
 });
 
-describe.each(["desligado", "erro"] as const)("login_codex module %s", (state) => {
+describe.each(["disabled", "error"] as const)("login_codex module %s", (state) => {
   beforeEach(() => {
     database.modulo = state;
   });
@@ -141,7 +141,7 @@ describe.each(["desligado", "erro"] as const)("login_codex module %s", (state) =
 
 describe("login_codex module on — same as before", () => {
   beforeEach(() => {
-    database.modulo = "ligado";
+    database.modulo = "enabled";
   });
 
   it("GET offers the subscription and shows the login row", async () => {

@@ -186,10 +186,10 @@ describe("GET /api/v1/pipelines/[id]/stages", () => {
     authOk();
     const stages = pipeline().map((e) =>
       e.id === "e2"
-        ? { ...e, win_probability: 40, avisar_na_central: true }
+        ? { ...e, win_probability: 40, notify_in_inbox: true }
         : e.id === "e3"
-          ? { ...e, win_probability: 100, avisar_na_central: false }
-          : { ...e, win_probability: null, avisar_na_central: false },
+          ? { ...e, win_probability: 100, notify_in_inbox: false }
+          : { ...e, win_probability: null, notify_in_inbox: false },
     );
     makeDb({ stages });
     const { GET } = await import("./route");

@@ -49,14 +49,64 @@ export interface ExtraPhoneApi {
 interface PhoneRow {
   id: string;
   phone_number: string;
-  tipo: string;
+  type: string;
   whatsapp: string;
-  rotulo: string | null;
-  origem: string;
+  label: string | null;
+  source: string;
   created_at: string;
 }
 
-const ADDITIONAL_PHONE_COLUMNS = "id, phone_number, tipo, whatsapp, rotulo, origem, created_at";
+const ADDITIONAL_PHONE_COLUMNS = "id, phone_number, type, whatsapp, label, source, created_at";
+
+const PHONE_TYPE_TO_DB: Record<string, string> = {
+  celular: "mobile",
+  fixo: "landline",
+  outro: "other",
+};
+
+const PHONE_TYPE_TO_API: Record<string, string> = {
+  mobile: "celular",
+  landline: "fixo",
+  other: "outro",
+};
+
+const PHONE_WHATSAPP_TO_DB: Record<string, string> = {
+  sim: "yes",
+  nao: "no",
+  nao_sei: "unknown",
+};
+
+const PHONE_WHATSAPP_TO_API: Record<string, string> = {
+  yes: "sim",
+  no: "nao",
+  unknown: "nao_sei",
+};
+
+const PHONE_SOURCE_TO_API: Record<string, string> = {
+  merge: "fusao",
+  import: "importacao",
+  prospecting: "prospeccao",
+};
+
+export function dbPhoneType(value: string): string {
+  return PHONE_TYPE_TO_DB[value] ?? value;
+}
+
+export function dbPhoneWhatsapp(value: string): string {
+  return PHONE_WHATSAPP_TO_DB[value] ?? value;
+}
+
+export function apiPhoneType(value: string): string {
+  return PHONE_TYPE_TO_API[value] ?? value;
+}
+
+export function apiPhoneWhatsapp(value: string): string {
+  return PHONE_WHATSAPP_TO_API[value] ?? value;
+}
+
+export function apiPhoneSource(value: string): string {
+  return PHONE_SOURCE_TO_API[value] ?? value;
+}
 
 function language(ctx: PhoneCtx): Idioma {
   return ctx.idioma ?? "en";
@@ -66,10 +116,10 @@ function mapAdditionalPhone(row: PhoneRow): ExtraPhoneApi {
   return {
     id: row.id,
     phone_number: row.phone_number,
-    type: row.tipo,
-    whatsapp: row.whatsapp,
-    label: row.rotulo,
-    origin: row.origem,
+    type: apiPhoneType(row.type),
+    whatsapp: apiPhoneWhatsapp(row.whatsapp),
+    label: row.label,
+    origin: apiPhoneSource(row.source),
     created_at: row.created_at,
   };
 }
@@ -191,8 +241,8 @@ export async function addPhone(
       phone_number: phoneNumber,
       updated_at: new Date().toISOString(),
     };
-    if (input.type !== undefined) patch.phone_type = input.type;
-    if (input.whatsapp !== undefined) patch.phone_whatsapp = input.whatsapp;
+    if (input.type !== undefined) patch.phone_type = dbPhoneType(input.type);
+    if (input.whatsapp !== undefined) patch.phone_whatsapp = dbPhoneWhatsapp(input.whatsapp);
     // Keep the entered label: since 9354, the primary number stores a label
     // (`phone_label`), and a number added to an empty record becomes primary.
     if (input.label) patch.phone_label = input.label;
@@ -243,11 +293,11 @@ async function insertAdditionalPhone(
     organization_id: ctx.organizationId,
     contact_id: ctx.contactId,
     phone_number: phoneNumber,
-    origem: "manual",
+    source: "manual",
   };
-  if (input.type !== undefined) row.tipo = input.type;
-  if (input.whatsapp !== undefined) row.whatsapp = input.whatsapp;
-  if (input.label) row.rotulo = input.label;
+  if (input.type !== undefined) row.type = dbPhoneType(input.type);
+  if (input.whatsapp !== undefined) row.whatsapp = dbPhoneWhatsapp(input.whatsapp);
+  if (input.label) row.label = input.label;
 
   const { data, error } = await ctx.supabase
     .from("contact_phones")
@@ -276,9 +326,9 @@ export async function editExtraPhone(
 ): Promise<ExtraPhoneApi> {
   await loadActiveContact(ctx);
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
-  if (input.type !== undefined) patch.tipo = input.type;
-  if (input.whatsapp !== undefined) patch.whatsapp = input.whatsapp;
-  if (input.label !== undefined) patch.rotulo = input.label ? input.label : null;
+  if (input.type !== undefined) patch.type = dbPhoneType(input.type);
+  if (input.whatsapp !== undefined) patch.whatsapp = dbPhoneWhatsapp(input.whatsapp);
+  if (input.label !== undefined) patch.label = input.label ? input.label : null;
 
   const { data, error } = await ctx.supabase
     .from("contact_phones")
@@ -317,10 +367,10 @@ export async function removeExtraPhone(ctx: PhoneCtx, phoneId: string): Promise<
 
 /**
  * `POST /contacts/{id}/phones/{phoneId}/primary`: switch numbers in one operation
- * using `fn_tornar_telefone_principal` (migration 9048).
+ * using `fn_make_phone_primary` (migration 9048).
  */
 export async function makePhonePrimary(ctx: PhoneCtx, phoneId: string): Promise<void> {
-  const { error } = await ctx.supabase.rpc("fn_tornar_telefone_principal", {
+  const { error } = await ctx.supabase.rpc("fn_make_phone_primary", {
     p_org: ctx.organizationId,
     p_contato: ctx.contactId,
     p_extra: phoneId,

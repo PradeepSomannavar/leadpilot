@@ -1,5 +1,6 @@
 
 import { z } from "zod";
+import type { Json } from "@/lib/database.types";
 
 import { RECIPE_IDS, receitaDe } from "./record";
 import type { InstanciaDeReceita } from "./types";
@@ -53,9 +54,51 @@ export function validateRecipeFixedParams(recipeIdLocal: string, fixed: unknown)
 
 const instancesSchema = z.array(instanciaDeReceitaSchemaItem).max(MAX_INSTANCES);
 
+// W2-DB-02: only schema keys and enum values are translated. User content,
+// including external identifiers, field keys and comparison values, is opaque.
+const recipeKeys = new Map([
+  ["ativa", "active"], ["campos", "fields"], ["categorias", "categories"],
+  ["chave", "key"], ["coluna", "column"], ["coluna_id", "id_column"],
+  ["coluna_titulo", "title_column"], ["descricao", "description"], ["esconder", "hide"],
+  ["esconder_quando", "hide_when"], ["filtro", "filter"], ["fixos", "fixed_parameters"],
+  ["nivel", "level"], ["prefixo", "prefix"], ["receita", "recipe"], ["rotulo", "label"],
+  ["so_mostrar_quando", "show_only_when"], ["tabela", "table"], ["taxonomia", "taxonomy"],
+  ["tipo", "type"], ["valor", "value"], ["valores", "values"],
+]);
+const recipeValues = new Map([
+  ["contem", "contains"], ["filho", "child"], ["igual", "equals"],
+  ["maximo", "maximum"], ["minimo", "minimum"], ["nenhum", "none"],
+  ["numero", "number"], ["preco", "price"], ["qualquer", "any"], ["raiz", "root"],
+  ["tabela-direta", "direct_table"], ["texto", "text"],
+  ["woocommerce-produtos", "woocommerce_products"], ["wordpress-conteudo", "wordpress_content"],
+]);
+const internalKeys = new Map([...recipeKeys].map(([key, value]) => [value, key]));
+const internalValues = new Map([...recipeValues].map(([key, value]) => [value, key]));
+const enumFields = new Set(["receita", "tipo", "filtro", "nivel", "recipe", "type", "filter", "level"]);
+
+function translateRecipeJson(
+  json: Json,
+  keys: ReadonlyMap<string, string>,
+  values: ReadonlyMap<string, string>,
+): Json {
+  if (Array.isArray(json)) return json.map((item) => translateRecipeJson(item, keys, values));
+  if (json === null || typeof json !== "object") return json;
+  return Object.fromEntries(Object.entries(json).map(([key, value]) => [
+    keys.get(key) ?? key,
+    typeof value === "string" && enumFields.has(key)
+      ? values.get(value) ?? value
+      : value === undefined ? undefined : translateRecipeJson(value, keys, values),
+  ]));
+}
+
+export function recipesToDatabase(instances: InstanciaDeReceita[]): Json {
+  return translateRecipeJson(z.json().parse(instances), recipeKeys, recipeValues);
+}
 
 export function readRecipesFromDatabase(raw: unknown): { ok: true; instancias: InstanciaDeReceita[] } | { ok: false } {
-  const read = instancesSchema.safeParse(raw);
+  const json = z.json().safeParse(raw);
+  if (!json.success) return { ok: false };
+  const read = instancesSchema.safeParse(translateRecipeJson(json.data, internalKeys, internalValues));
   return read.success ? { ok: true, instancias: read.data } : { ok: false };
 }
 

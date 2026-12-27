@@ -19,8 +19,26 @@ import {
 
 export const dynamic = "force-dynamic";
 
-/** `midias` doesn't go into the file — it's here to COUNT what was left out. */
-const COLUMNS = "title, body, shortcut, mostrar_na_barra, midias";
+/** `media` doesn't go into the file — it's here to COUNT what was left out. */
+const COLUMNS = "title, body, shortcut, show_in_toolbar, media";
+
+interface ExportRowDb {
+  title: string;
+  body: string;
+  shortcut: string | null;
+  show_in_toolbar: boolean | null;
+  media: unknown;
+}
+
+function toExportableRow(row: ExportRowDb): ExportableRow {
+  return {
+    title: row.title,
+    body: row.body,
+    shortcut: row.shortcut,
+    mostrar_na_barra: row.show_in_toolbar,
+    midias: row.media,
+  };
+}
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -39,7 +57,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .eq("organization_id", authz.org.orgId)
     // Only the shared ones — see the header.
     .is("owner_user_id", null)
-    .order("ordem", { ascending: true })
+    .order("sort_order", { ascending: true })
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true })
     // One more than the ceiling: enough to know it overflowed, without reading the whole table.
@@ -49,7 +67,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail("internal_error", t("Error exporting quick replies."), 500, { requestId });
   }
 
-  const rows = (data ?? []) as unknown as ExportableRow[];
+  const rows = ((data ?? []) as unknown as ExportRowDb[]).map(toExportableRow);
   // An empty file isn't a blueprint: whoever imports it would have nothing to apply, and the
   // screen would show "imported zero" as if it had worked.
   if (rows.length === 0) {

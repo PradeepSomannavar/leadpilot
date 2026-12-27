@@ -46,13 +46,13 @@ function idsThatFitInUrl(ids: string[]): string[] {
 
 const SELECT_COLS = `
   id, organization_id, contact_id, channel_session_id, channel, status,
-  status_changed_at, service_revision, service_closed_at, service_started_at, current_demanda_id, assigned_to_user_id, assigned_to_user_name, assignee_kind, assigned_at, last_inbound_at, awaiting_since,
+  status_changed_at, service_revision, service_closed_at, service_started_at, current_request_id, assigned_to_user_id, assigned_to_user_name, assignee_kind, assigned_at, last_inbound_at, awaiting_since,
   last_outbound_at, last_message_at, last_message_preview,
   unread_count_for_assignee, is_group, group_chat_id, tags, metadata,
   snooze_until, sector_id, created_at, updated_at,
   bot_silenced_until, last_handoff_at, last_handoff_reason,
-  comando_da_conversa,
-  automatico_da_conversa,
+  conversation_control,
+  conversation_has_automatic_agent,
   usable_for_rag,
   contacts:contact_id (id, display_name, name, address_book_name, phone_number, is_anonymized, tags, is_blocked, is_personal, contact_type, avatar_storage_path, force_human),
   channel_sessions:channel_session_id (phone_number, display_name, provider, social_platform:metadata->>social_platform)
@@ -158,7 +158,7 @@ export async function listConversationsHandler(
   if (q.comando && q.comando.length > 0) {
     // The PRE-FILTER (#4325): when the requested command is a subset of
     // {aguardando, automatico}, the two conditions the function already requires …
-    query = withControlPrefilter(query.in("comando_da_conversa", q.comando), q.comando);
+    query = withControlPrefilter(query.in("conversation_control", q.comando), q.comando);
   }
   // After `status` on purpose: asking for a terminal status AND `exclude_finished`
   // is a contradiction, and the right answer to a contradiction is an empty list — not …
@@ -243,7 +243,7 @@ export async function listConversationsHandler(
     const contactFields = [
       // Here there used to be `display_name.ilike.*s*`, `name.ilike.*s*` and
       // `address_book_name.ilike.*s*`, and all three had the same
-      `busca_sem_acento.like.*${termWithoutAccents(term)}*`,
+      `accent_insensitive_search.like.*${termWithoutAccents(term)}*`,
       // The phone has ANOTHER path: digits have no accent, and the number is
       // compared by digits only (the `somenteDigitos` drops the rest).
       ...(looksLikePhone ? [`phone_number.ilike.*${digitsOnly}*`] : []),

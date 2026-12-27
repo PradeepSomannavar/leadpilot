@@ -64,7 +64,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  const { data, error } = await supabase.rpc("fn_estornar_comanda", {
+  const { data, error } = await supabase.rpc("fn_reverse_tab", {
     p_org: authz.org.orgId,
     p_sale: id,
     p_motivo: parsed.data.reason,

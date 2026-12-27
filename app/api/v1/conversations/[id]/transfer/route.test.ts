@@ -79,7 +79,7 @@ function fakeClient(state: State, label: "sessao" | "admin") {
     from: builder,
     rpc: async (name: string, params: Row) => {
       state.rpcs.push({ nome: name, params, cliente: label });
-      if (name === "fn_previa_do_negocio_na_transferencia") {
+      if (name === "fn_preview_deal_on_transfer") {
         return { data: state.previaNegocio ? [state.previaNegocio] : [], error: null };
       }
       if (name === "fn_conversation_assign") {
@@ -89,7 +89,7 @@ function fakeClient(state: State, label: "sessao" | "admin") {
         if (state.numeroNovo) conv.channel_session_id = state.numeroNovo;
         return { data: [conv], error: null };
       }
-      if (name === "fn_numero_da_transferencia") {
+      if (name === "fn_transfer_number") {
         return { data: state.numeroNovo, error: null };
       }
       return { data: null, error: null };
@@ -286,7 +286,7 @@ describe("#3642 (doc 237, 2-A) — the number in the transfer", () => {
       display_name: "Vendas B",
       phone_number: "+5511988887777",
     });
-    expect(state.rpcs.find((r) => r.nome === "fn_numero_da_transferencia")?.params).toEqual({
+    expect(state.rpcs.find((r) => r.nome === "fn_transfer_number")?.params).toEqual({
       p_organization_id: ORG_A,
       p_conversation_id: CONV_A,
       p_to_user_id: DESTINATION,
@@ -314,7 +314,7 @@ describe("#3642 (doc 237, 2-A) — the number in the transfer", () => {
     expect(body.data.negocio).toEqual({ leva: false, dono_user_id: DESTINATION });
     // Whoever asks decides the response with their permission (the card's owner
     // hands over what is theirs; a non-owner sees the notice): the query is from the SESSION, not admin.
-    const query = state.rpcs.find((r) => r.nome === "fn_previa_do_negocio_na_transferencia");
+    const query = state.rpcs.find((r) => r.nome === "fn_preview_deal_on_transfer");
     expect(query?.cliente).toBe("sessao");
     expect(query?.params).toEqual({
       p_organization_id: ORG_A,

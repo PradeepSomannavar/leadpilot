@@ -177,7 +177,7 @@ export async function GET(
 
     // The SINGLE spend measure (migration 0159) — the SAME one the gate
     // consults before rejecting a call.
-    admin.rpc("fn_gasto_de_ia_do_mes", { p_org: id }),
+    admin.rpc("fn_monthly_ai_spend", { p_org: id }),
 
     admin
       .from("api_audit_log")

@@ -16,7 +16,7 @@ export async function POST() {
     data: { user },
   } = await db.auth.getUser();
   if (!user) return fail("unauthenticated", "Sign in again.", 401, { requestId });
-  const { data, error } = await db.rpc("fn_agencia_encerrar_sessao");
+  const { data, error } = await db.rpc("fn_agency_end_session");
   if (error)
     return fail("upstream_unavailable", "Couldn't end access to the client.", 503, {
       requestId,

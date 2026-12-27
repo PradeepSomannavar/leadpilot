@@ -135,7 +135,7 @@ export async function POST(
     await assertWahaConnectionIdle(createAdminClient(), activeOrg.orgId, id);
     // A dead row with no number doesn't use a plan slot (0809); reviving it starts
     // using a slot again.
-    const slot = await createAdminClient().rpc("fn_vaga_ao_reviver_canal", { p_org: activeOrg.orgId, p_canal: id });
+    const slot = await createAdminClient().rpc("fn_check_capacity_on_channel_revival", { p_org: activeOrg.orgId, p_canal: id });
     if (slot.error) {
       const planLimit = translatePlanLimit(slot.error, authz.user.idioma);
       if (planLimit) return fail(planLimit.code, planLimit.message, 409, { requestId, details: planLimit.details });

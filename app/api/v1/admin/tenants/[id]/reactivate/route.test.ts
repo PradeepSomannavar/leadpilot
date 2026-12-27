@@ -90,7 +90,7 @@ describe("POST /admin/tenants/[id]/reactivate", () => {
   it("reactivates an administrative suspension through the function with the required kind and audits the reason", async () => {
     const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(200);
-    expect(h.rpc).toHaveBeenCalledWith("fn_reativar_organizacao", {
+    expect(h.rpc).toHaveBeenCalledWith("fn_reactivate_organization", {
       p_org: TENANT, p_kind_exigido: "administrativa", p_ator: h.ator,
     });
     expect(h.escritasDiretas).toEqual([]);

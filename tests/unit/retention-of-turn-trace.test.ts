@@ -27,11 +27,12 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-const FN = "fn_expurgar_traco_do_turno_vencido";
+const FN = "fn_purge_expired_turn_traces";
+const LEGACY_FN = "fn_expurgar_traco_do_turno_vencido";
 const ROOT = join(__dirname, "..", "..");
 const BASELINE = readFileSync(join(ROOT, "supabase", "baseline.sql"), "utf8");
 const MIGRATION = readFileSync(
-  join(ROOT, "supabase", "migrations", "20261027013000_9021_o_traco_do_turno_tem_prazo.sql"),
+  join(ROOT, "supabase", "legacy-migrations", "20261027013000_9021_o_traco_do_turno_tem_prazo.sql"),
   "utf8",
 );
 const CRON = readFileSync(join(ROOT, "app", "api", "v1", "cron", "data-retention", "route.ts"), "utf8");
@@ -76,7 +77,7 @@ describe("cron drains shift trace with AI telemetry deadline", () => {
     const r = await pruneHistory(db, { AI_TELEMETRY_RETENTION_DAYS: "500" });
 
     expect(ofPodaDoTraco(calls)[0]?.dias).toBe(500);
-    expect(calls.find((c) => c.nome === "fn_expurgar_telemetria_de_ia_vencida")?.dias).toBe(500);
+    expect(calls.find((c) => c.nome === "fn_purge_expired_ai_telemetry")?.dias).toBe(500);
     expect(r.retencao_traco_dias).toBe(500);
   });
 
@@ -109,7 +110,7 @@ describe("cron drains shift trace with AI telemetry deadline", () => {
     const r = await pruneHistory(db, {});
     expect(r.falhas).toEqual([expect.stringContaining(FN)]);
 
-    expect(calls.some((c) => c.nome === "fn_expurgar_telemetria_de_ia_vencida")).toBe(true);
+    expect(calls.some((c) => c.nome === "fn_purge_expired_ai_telemetry")).toBe(true);
   });
 });
 
@@ -128,26 +129,27 @@ describe("round that only erased trace still audit", () => {
 });
 
 describe("dash SQL: family form and same numbers as TypeScript", () => {
-  function body(source: string): string {
-    const i = source.lastIndexOf(`create or replace function public.${FN}(`);
-    expect(i, `INSTRUMENTO: ${FN} ausente`).toBeGreaterThan(-1);
-    return source.slice(i, source.indexOf("$$;", i));
+  function definition(source: string, name: string): string {
+    const start = source.toLowerCase().lastIndexOf(`create or replace function public.${name}(`);
+    expect(start, `INSTRUMENTO: ${name} ausente`).toBeGreaterThan(-1);
+    return source.slice(start, source.indexOf("$$;", start));
   }
 
   it("the baseline body is the SAME as migration 9021", () => {
 
 
-    expect(body(BASELINE)).toBe(body(MIGRATION));
+    expect(definition(BASELINE, FN).split("$$")[1]).toBe(definition(MIGRATION, LEGACY_FN).split("$$")[1]);
   });
 
   it("is set, without line selector, and the floor lives in the body", () => {
-    const c = body(BASELINE);
-    expect(c).toContain("security definer");
-    expect(c).toContain("set search_path = public, pg_temp");
+    const c = definition(BASELINE, FN);
+    expect(c).toMatch(/security definer/i);
+    expect(c).toMatch(/set search_path to 'public', 'pg_temp'/i);
 
     expect(c).toMatch(
       new RegExp(
-        `create or replace function public\\.${FN}\\(\\s*p_retencao_dias int default null,\\s*p_limite int default null\\s*\\)`,
+        `create or replace function public\\.${FN}\\(p_retencao_dias integer default null::integer, p_limite integer default null::integer\\)`,
+        "i",
       ),
     );
     expect(c).toContain(`greatest(coalesce(p_retencao_dias, ${DEFAULT_AI_TELEMETRY_RETENTION_DAYS}), ${MIN_AI_TELEMETRY_RETENTION_DAYS})`);
@@ -156,12 +158,15 @@ describe("dash SQL: family form and same numbers as TypeScript", () => {
   });
 
   it("revoked from both origins and granted only to the server, in BOTH artifacts", () => {
-    for (const source of [BASELINE, MIGRATION]) {
-      expect(source).toContain(
-        `revoke execute on function public.${FN}(int,int) from public, anon, authenticated;`,
-      );
-      expect(source).toContain(`grant  execute on function public.${FN}(int,int) to service_role;`);
-    }
+    const signature = `public.${FN}(p_retencao_dias integer, p_limite integer)`;
+    expect(BASELINE).toContain(`REVOKE ALL ON FUNCTION ${signature} FROM PUBLIC, anon, authenticated, service_role;`);
+    expect(BASELINE.match(new RegExp(`^GRANT .* ON FUNCTION public\\.${FN}\\(.*\\) TO .*;$`, "gm"))).toEqual([
+      `GRANT ALL ON FUNCTION ${signature} TO service_role;`,
+    ]);
+    expect(MIGRATION).toContain(
+      `revoke execute on function public.${LEGACY_FN}(int,int) from public, anon, authenticated;`,
+    );
+    expect(MIGRATION).toContain(`grant  execute on function public.${LEGACY_FN}(int,int) to service_role;`);
   });
 
   it("cron calls for the union of the loop and the name is in it", () => {

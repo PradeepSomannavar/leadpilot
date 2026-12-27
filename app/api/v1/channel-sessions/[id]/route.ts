@@ -243,7 +243,7 @@ export async function DELETE(
   const { data: session } = await supabase
     .from("channel_sessions")
     .select(
-      "id, provider, waha_session_name, display_name, phone_number, meta_phone_number_id, meta_token_encrypted, zernio_credencial_da_instalacao",
+      "id, provider, waha_session_name, display_name, phone_number, meta_phone_number_id, meta_token_encrypted, zernio_uses_installation_credential",
     )
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
@@ -337,7 +337,7 @@ export async function DELETE(
         organization_id: activeOrg.orgId,
         erro: err instanceof Error ? err.message : String(err),
       });
-      if (session.zernio_credencial_da_instalacao === true) {
+      if (session.zernio_uses_installation_credential === true) {
         return fail(
           "upstream_unavailable",
           t("The provider didn't confirm the number's removal. The connection stays here: try deleting again in a few minutes."),
@@ -407,7 +407,7 @@ export async function DELETE(
   // The installation-level connection row is only archived or deleted by the service
   // role (migration 9093 trigger):
   const writer =
-    session.zernio_credencial_da_instalacao === true || "meta_token_encrypted" in patch
+    session.zernio_uses_installation_credential === true || "meta_token_encrypted" in patch
       ? createAdminClient()
       : supabase;
   if (archive) {

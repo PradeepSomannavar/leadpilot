@@ -32,7 +32,7 @@ const ACTIVITY_COLS =
   "id, type, source_module, performed_at, payload, reason, actor_kind, performed_by_user_id";
 /** Step 4 of chapter 5 — the REQUEST reaches the human agent's workspace. */
 const REQUEST_COLS =
-  "id, revision, aberta_em, origem, estado, proximo_passo, proximo_passo_em, prazo_em";
+  "id, revision, opened_at, origin, status, next_step, next_step_at, due_at";
 
 export async function GET(
   _req: NextRequest,
@@ -156,14 +156,14 @@ export async function GET(
       .limit(12),
     // Only OPEN requests: closed requests are historical and already on the timeline.
     supabase
-      .from("demandas")
+      .from("requests")
       .select(REQUEST_COLS)
       .eq("contact_id", contactId).eq("organization_id", contactScope.organization_id)
-      .is("fechada_em", null)
-      .order("aberta_em", { ascending: true })
+      .is("closed_at", null)
+      .order("opened_at", { ascending: true })
       .limit(5),
     supabase.from("lead_notes").select("id, headline, body").eq("contact_id", contactId).eq("organization_id", contactScope.organization_id).order("created_at", { ascending: false }).limit(20),
-    supabase.from("demandas").select("id, desfecho, fechada_em").eq("contact_id", contactId).eq("organization_id", contactScope.organization_id).not("fechada_em", "is", null).order("fechada_em", { ascending: false }).limit(5),
+    supabase.from("requests").select("id, outcome, closed_at").eq("contact_id", contactId).eq("organization_id", contactScope.organization_id).not("closed_at", "is", null).order("closed_at", { ascending: false }).limit(5),
   ]);
 
   // PROPAGATE the failure. Swallowing it would return an empty list to the client

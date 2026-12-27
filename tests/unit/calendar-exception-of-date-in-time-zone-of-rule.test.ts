@@ -57,7 +57,7 @@ function customerFalse(tables: Record<string, Row[]>): SupabaseClient {
     from: (table: string) => ofTable(table),
     rpc: async (fn: string) => {
       if (fn === "fn_google_coverage") return { data: false, error: null };
-      if (fn === "fn_agenda_ocupacao_google_do_dono" || fn === "fn_agenda_conexoes_google_do_dono") {
+      if (fn === "fn_calendar_owner_google_busy_time" || fn === "fn_calendar_owner_google_connections") {
         return { data: [], error: null };
       }
       throw new Error(`[duble] rpc não prevista: ${fn}`);

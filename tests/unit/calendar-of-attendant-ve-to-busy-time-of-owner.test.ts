@@ -148,11 +148,11 @@ describe("readOcupacaoExterna — the owner's occupation reaches those who are n
 
     expect(falseValue.rpcs).toEqual([
       {
-        nome: "fn_agenda_ocupacao_google_do_dono",
+        nome: "fn_calendar_owner_google_busy_time",
         args: { p_org: ORG, p_owner: OWNER, p_de: CROP.de, p_ate: CROP.ate },
       },
       {
-        nome: "fn_agenda_ocupacao_google_do_dono",
+        nome: "fn_calendar_owner_google_busy_time",
         args: { p_org: ORG, p_owner: ATTENDANT, p_de: CROP.de, p_ate: CROP.ate },
       },
     ]);

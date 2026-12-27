@@ -311,7 +311,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
   const agora = new Date();
-  const { error: erroLimpeza } = await admin.rpc("fn_resolver_avisos_de_lembrete_expirados");
+  const { error: erroLimpeza } = await admin.rpc("fn_resolve_expired_reminder_notices");
   if (erroLimpeza)
     logger.error("[agenda-reminder] falha ao resolver avisos vencidos", {
       error: erroLimpeza.message,

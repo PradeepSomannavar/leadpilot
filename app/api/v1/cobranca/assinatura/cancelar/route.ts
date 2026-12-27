@@ -30,24 +30,24 @@ export async function POST() {
 
   const readRow = () =>
     admin
-      .from("cobranca_assinaturas")
-      .select("provedor, provedor_assinatura_id, proximo_vencimento, cancela_no_fim")
+      .from("billing_subscriptions")
+      .select("provider, provider_subscription_id, next_due_at, cancel_at_period_end")
       .eq("organization_id", orgId)
       .maybeSingle();
   const { data, error } = await readRow();
   if (error) return fail("internal_error", "We couldn't read the subscription.", 500, { requestId });
-  const row = data as { provedor: BillingProvider | null; provedor_assinatura_id: string | null; proximo_vencimento: string | null; cancela_no_fim: boolean } | null;
+  const row = data as { provider: BillingProvider | null; provider_subscription_id: string | null; next_due_at: string | null; cancel_at_period_end: boolean } | null;
   if (!row) return fail("not_found", "Your company has no billing plan.", 404, { requestId });
-  if (!row.provedor || !row.provedor_assinatura_id) {
+  if (!row.provider || !row.provider_subscription_id) {
     return fail("state_conflict", "There's no paid subscription to cancel.", 409, { requestId });
   }
-  if (row.cancela_no_fim) return ok({ changed: false, acesso_ate: row.proximo_vencimento }, { requestId });
+  if (row.cancel_at_period_end) return ok({ changed: false, acesso_ate: row.next_due_at }, { requestId });
   if (!(await providerLimitPerOrg(orgId))) {
     return fail("rate_limited", "Too many attempts in a row. Wait a minute and try again.", 429, { requestId, headers: { "Retry-After": "60" } });
   }
 
   try {
-    await adapter(row.provedor).cancelarNoFim(row.provedor_assinatura_id);
+    await adapter(row.provider).cancelarNoFim(row.provider_subscription_id);
   } catch (e) {
     const r = providerRejection(e);
     return fail(r.code, r.message, r.status, { requestId });
@@ -55,8 +55,8 @@ export async function POST() {
   // The provider has already canceled: the rest is ours. Write the flag directly (like the
   // `cancelar_no_provedor` branch of sincronizar) and audit WITH the actor before any re-read.
   const { error: markError } = await admin
-    .from("cobranca_assinaturas")
-    .update({ cancela_no_fim: true, updated_at: new Date().toISOString() })
+    .from("billing_subscriptions")
+    .update({ cancel_at_period_end: true, updated_at: new Date().toISOString() })
     .eq("organization_id", orgId);
   if (markError) logger.error("cobranca: cancelamento feito no provedor mas não gravado", { requestId, organizationId: orgId, codigo: markError.code ?? null });
   void audit({
@@ -73,6 +73,6 @@ export async function POST() {
     logger.error("cobranca: releitura depois de cancelar falhou", { requestId, organizationId: orgId, erro: e instanceof Error ? e.name : "desconhecido" }),
   );
   const after = await readRow();
-  const accessUntil = (after.data as { proximo_vencimento: string | null } | null)?.proximo_vencimento ?? row.proximo_vencimento;
+  const accessUntil = (after.data as { next_due_at: string | null } | null)?.next_due_at ?? row.next_due_at;
   return ok({ changed: true, acesso_ate: accessUntil }, { requestId });
 }

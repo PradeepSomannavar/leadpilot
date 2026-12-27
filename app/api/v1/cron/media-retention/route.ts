@@ -26,7 +26,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   // row older than 90 days), and it goes into the effect sum because …
   const totals = { vencidas: 0, orfas: 0, expurgadas: 0, tandas: 0 };
   for (let i = 0; i < MAX_TANDAS; i++) {
-    const { data, error } = await admin.rpc("fn_enfileirar_midia_vencida" as never, { p_limite: TANDA } as never);
+    const { data, error } = await admin.rpc("fn_enqueue_expired_media" as never, { p_limite: TANDA } as never);
     if (error) {
       logger.error("[media-retention] a função falhou", { request_id: requestId, error: error.message });
       void audit({

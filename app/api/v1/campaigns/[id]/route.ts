@@ -28,13 +28,18 @@ import { createClient } from "@/lib/supabase/server";
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, name, description, status, channel_session_id, message_body, base_legal, lia_ref, " +
+  "id, name, description, status, channel_session_id, message_body, legal_basis, lia_ref, " +
   "audience_filter, audience_version, content_version, snapshot_total, snapshot_eligible, " +
   "snapshot_excluded, scheduled_at, prepared_at, started_at, paused_at, completed_at, " +
-  "cancelled_at, failure_code, failure_detail, intervalo_segundos, janela_inicio_hora, janela_fim_hora, " +
-  "teto_diario, teto_horario, pipeline_id, stage_id, agent_id, created_at, created_by, " +
-  "message_mode, provider_template_name, provider_template_language, provider_template_variables, velocidade, " +
+  "cancelled_at, failure_code, failure_detail, interval_seconds, window_start_hour, window_end_hour, " +
+  "daily_cap, hourly_cap, pipeline_id, stage_id, agent_id, created_at, created_by, " +
+  "message_mode, provider_template_name, provider_template_language, provider_template_variables, speed, " +
   "provider_broadcast_id, split_messages";
+
+const SPEED_TO_DB: Record<string, string> = {
+  rapida: "fast",
+  transmissao: "broadcast",
+};
 
 export async function GET(
   _req: NextRequest,
@@ -142,11 +147,6 @@ export async function PATCH(
     "description",
     "message_body",
     "audience_filter",
-    "intervalo_segundos",
-    "janela_inicio_hora",
-    "janela_fim_hora",
-    "teto_diario",
-    "teto_horario",
     "split_messages",
     "channel_session_id",
     "pipeline_id",
@@ -155,7 +155,12 @@ export async function PATCH(
   ] as const) {
     if (entrada[field] !== undefined) change[field] = entrada[field];
   }
-  if (entrada.base_legal !== undefined) change.base_legal = entrada.base_legal;
+  if (entrada.intervalo_segundos !== undefined) change.interval_seconds = entrada.intervalo_segundos;
+  if (entrada.janela_inicio_hora !== undefined) change.window_start_hour = entrada.janela_inicio_hora;
+  if (entrada.janela_fim_hora !== undefined) change.window_end_hour = entrada.janela_fim_hora;
+  if (entrada.teto_diario !== undefined) change.daily_cap = entrada.teto_diario;
+  if (entrada.teto_horario !== undefined) change.hourly_cap = entrada.teto_horario;
+  if (entrada.base_legal !== undefined) change.legal_basis = entrada.base_legal;
   if (entrada.lia_ref !== undefined) change.lia_ref = entrada.lia_ref;
   // Changing the TEXT increments the content version: that is what the recipient carries,
   // and what tells us whether the prepared message is today's message.
@@ -260,7 +265,7 @@ export async function PATCH(
         { requestId },
       );
     }
-    change.velocidade = speed.velocidade;
+    change.speed = SPEED_TO_DB[speed.velocidade] ?? speed.velocidade;
   }
 
   // Compare-and-set pins the state that was CHECKED above — not the literal

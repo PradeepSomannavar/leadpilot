@@ -35,7 +35,7 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("contact_field_proposals")
-    .select("id, campo, valor_proposto, valor_anterior, trecho, conversation_id, expires_at, proposed_at")
+    .select("id, field, proposed_value, previous_value, excerpt, conversation_id, expires_at, proposed_at")
     .eq("organization_id", guard.org.orgId)
     .eq("contact_id", contactId)
     .eq("status", "pending")
@@ -43,5 +43,16 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  return ok({ items: (data ?? []) as LiveProposal[] }, { requestId });
+  const items: LiveProposal[] = (data ?? []).map((row) => ({
+    id: row.id,
+    campo: row.field,
+    valor_proposto: row.proposed_value,
+    valor_anterior: row.previous_value,
+    trecho: row.excerpt,
+    conversation_id: row.conversation_id,
+    expires_at: row.expires_at,
+    proposed_at: row.proposed_at,
+  }));
+
+  return ok({ items }, { requestId });
 }

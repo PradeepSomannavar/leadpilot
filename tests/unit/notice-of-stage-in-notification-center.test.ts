@@ -38,7 +38,7 @@ function fakeAdmin(t: {
           return {
             data:
               table === "crm_stages"
-                ? { name: "Pedido confirmado", avisar_na_central: t.avisar }
+                ? { name: "Pedido confirmado", notify_in_inbox: t.avisar }
                 : table === "organizations"
                   ? { locale: t.locale ?? "es" }
                   : null,
@@ -198,12 +198,12 @@ describe("the step key is written to and read by the step rule", () => {
       { pipelineId: PIPE, stageId: STAGE, pedido: { avisar_na_central: true } },
     );
     expect(updates).toHaveLength(1);
-    expect(updates[0]).toMatchObject({ avisar_na_central: true, last_change_actor_kind: "user" });
-    expect(Object.keys(updates[0]!).sort()).toEqual(["avisar_na_central", "last_change_actor_kind", "last_change_at"]);
+    expect(updates[0]).toMatchObject({ notify_in_inbox: true, last_change_actor_kind: "user" });
+    expect(Object.keys(updates[0]!).sort()).toEqual(["last_change_actor_kind", "last_change_at", "notify_in_inbox"]);
   });
 
   it("the step exits to the screen with the key; step before the column is turned off", () => {
-    expect(body([stage({ avisar_na_central: true }) as never]).etapas[0]!.avisar_na_central).toBe(true);
+    expect(body([stage({ notify_in_inbox: true }) as never]).etapas[0]!.avisar_na_central).toBe(true);
     expect(body([stage() as never]).etapas[0]!.avisar_na_central).toBe(false);
   });
 });

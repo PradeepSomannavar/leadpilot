@@ -42,7 +42,7 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
   const parsed = toggleSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail("validation_failed", "Set disabled to true or false.", 422, { requestId });
   // Atomic RPC: changes only the `disabled` key without overwriting the rest of the metadata.
-  const { data, error } = await createAdminClient().rpc("fn_definir_canal_desativado", {
+  const { data, error } = await createAdminClient().rpc("fn_set_channel_disabled", {
     p_org: auth.org.orgId, p_canal: id, p_desativado: parsed.data.disabled,
   });
   if (error) return fail("internal_error", "Couldn't save the channel's status. Check that the database is up to date.", 500, { requestId });

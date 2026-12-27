@@ -9,7 +9,7 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { updateRecipesSchema, InvalidFixedParamsError, validateRecipeFixedParams, readRecipesFromDatabase } from "@/lib/external-db/recipes/instances";
+import { updateRecipesSchema, InvalidFixedParamsError, validateRecipeFixedParams, readRecipesFromDatabase, recipesToDatabase } from "@/lib/external-db/recipes/instances";
 import { receitaDe } from "@/lib/external-db/recipes/record";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { translate } from "@/lib/i18n/dicionario";
@@ -33,7 +33,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { data, error } = await createAdminClient()
     .from("external_db_connections")
-    .select("receitas")
+    .select("recipes")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
@@ -42,7 +42,7 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
   // Invalid raw data → empty list: what the assistant sees is nothing, fail closed.
-  const loaded = readRecipesFromDatabase(data.receitas);
+  const loaded = readRecipesFromDatabase(data.recipes);
   return ok(
     { receitas: loaded.ok ? loaded.instancias : [] },
     { requestId },
@@ -121,7 +121,7 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   const admin = createAdminClient();
   const { data: connection, error: connectionError } = await admin
     .from("external_db_connections")
-    .select("db_type, receitas")
+    .select("db_type, recipes")
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
@@ -148,16 +148,16 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { data: updated, error } = await admin
     .from("external_db_connections")
-    .update({ receitas: recipes })
+    .update({ recipes: recipesToDatabase(recipes) })
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
-    .select("receitas")
+    .select("recipes")
     .maybeSingle();
 
   if (error) return fail("internal_error", "Error saving the recipes.", 500, { requestId });
   if (!updated) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  const loaded = readRecipesFromDatabase(updated.receitas);
+  const loaded = readRecipesFromDatabase(updated.recipes);
   const activeCount = loaded.ok ? loaded.instancias.filter((i) => i.ativa).length : 0;
 
   await audit({

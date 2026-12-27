@@ -7,7 +7,7 @@ import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
 type Destination = "card" | "contato";
 
 
-type JoinRpc = "fn_lead_adicionar_etiquetas" | "fn_contato_adicionar_etiquetas";
+type JoinRpc = "fn_lead_add_tags" | "fn_contact_add_tags";
 
 type Target = {
   table: "crm_leads" | "contacts";
@@ -50,7 +50,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       id: contactId,
       event: "contact.tag_added",
       kind: "contact",
-      rpc: "fn_contato_adicionar_etiquetas",
+      rpc: "fn_contact_add_tags",
     };
   } else if (lead) {
     target = {
@@ -58,7 +58,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       id: lead.id,
       event: "lead.tag_added",
       kind: "crm_lead",
-      rpc: "fn_lead_adicionar_etiquetas",
+      rpc: "fn_lead_add_tags",
       foto: lead,
     };
   } else if (contact) {
@@ -67,7 +67,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
       id: contact.id,
       event: "contact.tag_added",
       kind: "contact",
-      rpc: "fn_contato_adicionar_etiquetas",
+      rpc: "fn_contact_add_tags",
       foto: contact,
     };
   } else {

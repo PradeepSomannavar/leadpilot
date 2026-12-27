@@ -10,7 +10,7 @@
  *
  * ─── O recorte é INTERSEÇÃO de intervalos ───────────────────────────────────
  *
- * O motor de disponibilidade (`fn_agenda_ocupacao_google_do_dono`, migration
+ * O motor de disponibilidade (`fn_calendar_owner_google_busy_time`, migration
  * 0260) considera o compromisso ocupado quando `starts_at < fim AND ends_at >
  * inicio` — sobreposição real de intervalos. A tela comparava só o COMEÇO
  * (`starts_at >= inicio AND starts_at < fim`), então o compromisso que ATRAVESSA
@@ -48,7 +48,7 @@
  * `fn_role_at_least(organization_id, 'manager')` — então, para `viewer` e
  * `agent`, a conexão do colega fica escondida e a grade desenhava LIVRE todo
  * compromisso da dona. O motor de disponibilidade, não: ele pergunta a
- * `fn_agenda_ocupacao_google_do_dono` (migration 0260), que é `security definer`
+ * `fn_calendar_owner_google_busy_time` (migration 0260), que é `security definer`
  * e entrega a ocupação a todo membro da organização. Resultado: o Atendente via
  * a vaga aberta, tentava marcar, e a marcação recusava — a tela discordava do
  * motor, e a frase que ele lia ("fora dos horários que você publicou") dizia o
@@ -110,7 +110,7 @@ export async function readExternalBusyTimes(
 
   const reads = await Promise.all(
     owners.map(async (owner) => {
-      const { data, error } = await supabase.rpc("fn_agenda_ocupacao_google_do_dono", {
+      const { data, error } = await supabase.rpc("fn_calendar_owner_google_busy_time", {
         p_org: slice.organizationId,
         p_owner: owner,
         p_de: slice.de,

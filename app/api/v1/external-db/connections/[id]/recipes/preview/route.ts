@@ -73,7 +73,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const admin = createAdminClient();
   const { data: connection, error: connectionError } = await admin
     .from("external_db_connections")
-    .select("id, db_type, receitas, max_response_bytes, max_rows")
+    .select("id, db_type, recipes, max_response_bytes, max_rows")
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
@@ -81,8 +81,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (connectionError) return fail("internal_error", "Error reading the connection.", 500, { requestId });
   if (!connection) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  // The instance lives in the `receitas` column of the same row — organization already filtered.
-  const loaded = readRecipesFromDatabase(connection.receitas);
+  // The instance lives in the `recipes` column of the same row — organization already filtered.
+  const loaded = readRecipesFromDatabase(connection.recipes);
   if (!loaded.ok) return fail("internal_error", "The connection's recipes are corrupted.", 500, { requestId });
   const instancia = loaded.instancias.find((i) => i.id === instancia_id);
   if (!instancia) return fail("not_found", t("Recipe not found in this connection."), 404, { requestId });

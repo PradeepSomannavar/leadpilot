@@ -190,9 +190,10 @@ describe("byte cap mirrors database CHECK", () => {
     expect(sourcesSchema.safeParse(listLocal2).success).toBe(false);
   });
 
-  it("MAX_BYTES_DAS_FONTES matches migration 0618 CHECK", () => {
-    const sql = readFileSync("supabase/migrations/20261009071741_0618_banco_externo_fontes_liberadas.sql", "utf8");
-    const matched = /octet_length\(sources::text\)\s*<=\s*(\d+)/.exec(sql);
+  it("MAX_SOURCE_BYTES matches the active baseline CHECK", () => {
+    const sql = readFileSync("supabase/baseline.sql", "utf8");
+    const constraint = sql.split("\n").find((line) => line.includes("CONSTRAINT external_db_connections_sources_check CHECK"));
+    const matched = /octet_length\(\(sources\)::text\)\s*<=\s*(\d+)/i.exec(constraint ?? "");
     expect(matched?.[1]).toBe(String(MAX_SOURCE_BYTES));
   });
 });

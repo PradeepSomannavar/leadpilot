@@ -124,12 +124,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   const [queue, autoTab, mine, all, closed, archived] = await Promise.all([
     // THE QUEUE IS NO LONGER "no owner + waiting status".
     withControlPrefilter(
-      countExact().in("comando_da_conversa", queueCommands),
+      countExact().in("conversation_control", queueCommands),
       queueCommands,
     ),
     // The "Automatic" tab. It used to request `status='ai_handling'`, written by ONE
     // path only in production — which is why it stayed nearly empty.
-    withControlPrefilter(countExact().eq("comando_da_conversa", "automatico"), "automatico"),
+    withControlPrefilter(countExact().eq("conversation_control", "automatico"), "automatico"),
     // Mine IGNORES the assignee chosen by the manager: the tab list requests
     // `assigned_to=me`, which wins over the choice.
     (participatedIds.length > 0
@@ -161,7 +161,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const contagensPorFila = await Promise.all(
     queueIds.map(async (idDaFila) => {
       const r = await countExact([...semOFiltroDaTela, ["sector_id", idDaFila] as const]).in(
-        "comando_da_conversa",
+        "conversation_control",
         queueControls(automaticoDaOrg),
       );
       // ONE queue failing does not take the screen down: its count comes out zero,

@@ -101,7 +101,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
       alreadyInTarget.push(id);
       continue;
     }
-    const { data: changedCount, error: rpcError } = await admin.rpc("fn_definir_canal_desativado", {
+    const { data: changedCount, error: rpcError } = await admin.rpc("fn_set_channel_disabled", {
       p_org: auth.org.orgId,
       p_canal: id,
       p_desativado: disabled,

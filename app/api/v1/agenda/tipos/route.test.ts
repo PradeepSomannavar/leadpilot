@@ -465,23 +465,23 @@ describe("include deal details in Google — the type setting", () => {
 
   it("PATCH enables and disables it, and the value REACHES the row", async () => {
     authOk();
-    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG, levar_dados_do_negocio: false })];
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG, include_deal_data: false })];
     makeAdmin(typeRows);
     const { PATCH } = await import("./route");
     expect((await PATCH(req("PATCH", { id: ORG_TYPE, levar_dados_do_negocio: true }))).status).toBe(200);
-    expect(typeRows[0]?.levar_dados_do_negocio).toBe(true);
+    expect(typeRows[0]?.include_deal_data).toBe(true);
     expect((await PATCH(req("PATCH", { id: ORG_TYPE, levar_dados_do_negocio: false }))).status).toBe(200);
-    expect(typeRows[0]?.levar_dados_do_negocio).toBe(false);
+    expect(typeRows[0]?.include_deal_data).toBe(false);
   });
 
   it("rejects a non-boolean value without writing", async () => {
     authOk();
-    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG, levar_dados_do_negocio: false })];
+    const typeRows = [row({ id: ORG_TYPE, organization_id: ORG, include_deal_data: false })];
     const db = makeAdmin(typeRows);
     const { PATCH } = await import("./route");
     expect((await PATCH(req("PATCH", { id: ORG_TYPE, levar_dados_do_negocio: "sim" }))).status).toBe(422);
     expect(db.escritas).toHaveLength(0);
-    expect(typeRows[0]?.levar_dados_do_negocio).toBe(false);
+    expect(typeRows[0]?.include_deal_data).toBe(false);
   });
 });
 

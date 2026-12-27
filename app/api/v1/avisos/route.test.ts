@@ -32,11 +32,11 @@ function savedAnnouncement(extra: Record<string, unknown> = {}) {
   return {
     id: "aviso-1",
     organization_id: ORG,
-    autor_id: AUTHOR,
-    titulo: "Manutenção às 22h",
-    corpo: "O WhatsApp fica ~20 min fora.",
-    publicar_em: NOW.toISOString(),
-    expira_em: null,
+    author_id: AUTHOR,
+    title: "Manutenção às 22h",
+    body: "O WhatsApp fica ~20 min fora.",
+    publish_at: NOW.toISOString(),
+    expires_at: null,
     created_at: NOW.toISOString(),
     ...extra,
   };
@@ -45,7 +45,7 @@ function savedAnnouncement(extra: Record<string, unknown> = {}) {
 function databaseWithInsertedAnnouncement(saved: Record<string, unknown>) {
   const single = vi.fn(async () => ({ data: saved, error: null }));
   const select = vi.fn(() => ({ single }));
-  const insert = vi.fn((_row: { publicar_em: string | null }) => ({ select }));
+  const insert = vi.fn((_row: { publish_at: string | null }) => ({ select }));
   const from = vi.fn(() => ({ insert }));
   return { from, insert, select, single };
 }
@@ -88,7 +88,7 @@ describe("POST /api/v1/avisos", () => {
     expect(database.insert).toHaveBeenCalledWith(
       // Without a date, stores the route's clock — never `null`: the column is
       // `not null default now()`, and explicit `null` does not trigger the default (23502).
-      expect.objectContaining({ organization_id: ORG, autor_id: AUTHOR, publicar_em: NOW.toISOString() }),
+      expect.objectContaining({ organization_id: ORG, author_id: AUTHOR, publish_at: NOW.toISOString() }),
     );
     expect(sendOrgPush).toHaveBeenCalledTimes(1);
     expect(sendOrgPush).toHaveBeenCalledWith(
@@ -127,7 +127,7 @@ describe("POST /api/v1/avisos", () => {
   });
 
   it("absorbs a client clock that is a few seconds ahead and stores it as now", async () => {
-    const database = databaseWithInsertedAnnouncement(savedAnnouncement({ publicar_em: NOW.toISOString() }));
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement({ publish_at: NOW.toISOString() }));
     vi.mocked(createAdminClient).mockReturnValue(database as never);
 
     const clockAhead = new Date(NOW.getTime() + CLOCK_TOLERANCE_MS).toISOString();
@@ -135,7 +135,7 @@ describe("POST /api/v1/avisos", () => {
 
     expect(response.status).toBe(201);
     expect(database.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ publicar_em: NOW.toISOString() }),
+      expect.objectContaining({ publish_at: NOW.toISOString() }),
     );
     expect(sendOrgPush).toHaveBeenCalledTimes(1);
   });
@@ -148,7 +148,7 @@ describe("POST /api/v1/avisos", () => {
     const response = await POST(makeRequest({ ...VALID_BODY, publicar_em: past }));
 
     expect(response.status).toBe(201);
-    expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ publicar_em: past }));
+    expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ publish_at: past }));
     expect(sendOrgPush).toHaveBeenCalledTimes(1);
   });
 
@@ -180,8 +180,8 @@ describe("POST /api/v1/avisos", () => {
 
       expect(response.status).toBe(201);
       const inserted = database.insert.mock.calls[0]![0];
-      expect(inserted.publicar_em).not.toBeNull();
-      expect(new Date(inserted.publicar_em!) <= NOW).toBe(true);
+      expect(inserted.publish_at).not.toBeNull();
+      expect(new Date(inserted.publish_at!) <= NOW).toBe(true);
     }
   });
 
@@ -289,13 +289,13 @@ describe("POST /api/v1/avisos", () => {
 
   it("the push body is truncated while the stored announcement remains intact", async () => {
     const longBody = "c".repeat(2_000);
-    const database = databaseWithInsertedAnnouncement(savedAnnouncement({ corpo: longBody }));
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement({ body: longBody }));
     vi.mocked(createAdminClient).mockReturnValue(database as never);
 
     const response = await POST(makeRequest({ ...VALID_BODY, corpo: longBody }));
 
     expect(response.status).toBe(201);
-    expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ corpo: longBody }));
+    expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ body: longBody }));
     const pushPayload = vi.mocked(sendOrgPush).mock.calls[0]![1];
     expect(pushPayload.body.length).toBeLessThan(longBody.length);
     expect(pushPayload.body.endsWith("…")).toBe(true);

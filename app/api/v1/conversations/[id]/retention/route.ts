@@ -62,7 +62,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   const since = new Date(Date.now() - RETENTION_LOOKBACK_MS).toISOString();
   const { data: traces, error: traceError } = await supabase
     .from("before_send_traces")
-    .select("id, created_at, vetoed_gate, vetoed_code, tipo_envio")
+    .select("id, created_at, vetoed_gate, vetoed_code, send_type")
     .eq("organization_id", activeOrg.orgId)
     .eq("contact_id", conversation.contact_id)
     .not("vetoed_gate", "is", null)
@@ -79,7 +79,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
     supabase
       .from("channel_knobs")
       .select(
-        "window_start_hour, window_end_hour, resposta_start_hour, resposta_end_hour, allow_sunday, timezone",
+        "window_start_hour, window_end_hour, reply_start_hour, reply_end_hour, allow_sunday, timezone",
       )
       .eq("organization_id", activeOrg.orgId)
       .eq("channel_session_id", conversation.channel_session_id)
@@ -100,9 +100,9 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   // The SAME timezone the engine uses (`fusoDaJanela`): channel override →
   // organization timezone → default.
   const replyStartHour =
-    knobs?.resposta_start_hour ?? knobs?.window_start_hour ?? PACING_DEFAULTS.respostaStartHour;
+    knobs?.reply_start_hour ?? knobs?.window_start_hour ?? PACING_DEFAULTS.respostaStartHour;
   const replyEndHour =
-    knobs?.resposta_end_hour ?? knobs?.window_end_hour ?? PACING_DEFAULTS.respostaEndHour;
+    knobs?.reply_end_hour ?? knobs?.window_end_hour ?? PACING_DEFAULTS.respostaEndHour;
   const sendStartHour = knobs?.window_start_hour ?? PACING_DEFAULTS.windowStartHour;
   const sendEndHour = knobs?.window_end_hour ?? PACING_DEFAULTS.windowEndHour;
   const timezone = windowTimeZone(knobs?.timezone, (orgRow as { timezone?: string | null } | null)?.timezone);
@@ -121,8 +121,8 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   };
 
   /** Veto type — `null` in the database means a row predating 0535, which was a reply. */
-  const getTraceType = (trace: { tipo_envio?: string | null }): SendType =>
-    trace.tipo_envio === "disparo" ? "disparo" : "resposta";
+  const getTraceType = (trace: { send_type?: string | null }): SendType =>
+    trace.send_type === "dispatch" ? "disparo" : "resposta";
 
   // The alert reports the state NOW, not historical state:
   const now = new Date();

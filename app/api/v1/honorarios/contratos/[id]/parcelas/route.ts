@@ -36,10 +36,10 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const supabase = await createClient();
   const { data, error } = await supabase
-    .from("honorarios_parcelas")
-    .select("id, contrato_id, numero, vencimento, valor_cents, currency, financial_entry_id, status")
-    .eq("contrato_id", contractId)
-    .order("numero", { ascending: true });
+    .from("fee_installments")
+    .select("id, contract_id, number, due_date, amount_cents, currency, financial_entry_id, status")
+    .eq("contract_id", contractId)
+    .order("number", { ascending: true });
 
   if (error) {
     if (moduleNotInstalled(error)) {
@@ -74,16 +74,16 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const currency = await organizationCurrency(supabase, authz.org.orgId);
 
   const { data, error } = await supabase
-    .from("honorarios_parcelas")
+    .from("fee_installments")
     .insert({
       organization_id: authz.org.orgId,
-      contrato_id: contractId,
-      numero: parsedBody.data.numero,
-      vencimento: parsedBody.data.vencimento,
-      valor_cents: parsedBody.data.valor_cents,
+      contract_id: contractId,
+      number: parsedBody.data.numero,
+      due_date: parsedBody.data.vencimento,
+      amount_cents: parsedBody.data.valor_cents,
       currency: currency,
     })
-    .select("id, contrato_id, numero, vencimento, valor_cents, currency, status")
+    .select("id, contract_id, number, due_date, amount_cents, currency, status")
     .single();
 
   if (error) {
@@ -110,7 +110,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "honorarios_parcela",
     resourceId: data.id,
     requestId,
-    metadata: { contrato_id: contractId, numero: data.numero, valor_cents: data.valor_cents },
+    metadata: { contrato_id: contractId, numero: data.number, valor_cents: data.amount_cents },
   });
 
   return ok(data, { requestId });

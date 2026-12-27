@@ -72,18 +72,18 @@ function request(body: unknown): NextRequest {
 
 const existingProduct = {
   id: "p-existente",
-  id_externo: "SKU-1",
-  nome: "Fone Bluetooth",
-  descricao: null,
-  preco_cents: 100_000,
-  fotos: null,
-  quantidade: 0,
-  ativo: true,
+  external_id: "SKU-1",
+  name: "Fone Bluetooth",
+  description: null,
+  price_cents: 100_000,
+  photos: null,
+  quantity: 0,
+  is_active: true,
 };
 
 const ITEMS = [
   // existing product, new price
-  { id: "SKU-1", nome: "Fone Bluetooth", preco: "1.200,00" },
+  { id: "SKU-1", name: "Fone Bluetooth", preco: "1.200,00" },
   // new product
   { id: "SKU-2", nome: "Carregador turbo", preco: 89.9 },
 ];
@@ -92,8 +92,8 @@ const ITEMS = [
 const MISSING_PRODUCT = {
   ...existingProduct,
   id: "p-sumiu",
-  id_externo: "SKU-9",
-  nome: "Capa antiga",
+  external_id: "SKU-9",
+  name: "Capa antiga",
 };
 
 beforeEach(() => {
@@ -149,11 +149,11 @@ describe("POST /api/v1/products/feed — apply", () => {
 
     const inserts = state.escritas.filter((e) => e.tipo === "insert");
     expect(inserts).toHaveLength(1);
-    expect(inserts[0]!.valor).toMatchObject({ id_externo: "SKU-2", origem: "feed", organization_id: ORG_ID });
+    expect(inserts[0]!.valor).toMatchObject({ external_id: "SKU-2", source: "feed", organization_id: ORG_ID });
 
     // A product removed from the feed gets an UPDATE with `ativo = false`…
     const desativacao = state.escritas.find(
-      (e) => e.tipo === "update" && (e.valor as { ativo?: boolean }).ativo === false,
+      (e) => e.tipo === "update" && (e.valor as { is_active?: boolean }).is_active === false,
     );
     expect(desativacao).toBeDefined();
     // …and there is NO DELETE: keep the row for conversations and proposals
@@ -184,7 +184,7 @@ describe("POST /api/v1/products/feed — apply", () => {
     );
 
     const insert = state.escritas.find((e) => e.tipo === "insert");
-    const fotos = (insert?.valor as { fotos?: string[] }).fotos ?? [];
+    const fotos = (insert?.valor as { photos?: string[] }).photos ?? [];
     expect(fotos).toHaveLength(2);
     expect(fotos.every((path) => path.startsWith(`${ORG_ID}/`))).toBe(true);
     expect(fotos.some((path) => path.startsWith("http"))).toBe(false);
@@ -248,7 +248,7 @@ describe("POST /api/v1/products/feed — `catalogo_por_feed` module disabled (do
     await POST(request({ url: "https://revenda.example/feed.json", dry_run: false }));
 
     const upsert = state.escritas.find((e) => e.tipo === "upsert");
-    expect(upsert?.valor).toMatchObject({ falhas_seguidas: 0, ultimo_erro: null });
+    expect(upsert?.valor).toMatchObject({ consecutive_failures: 0, last_error: null });
     const resolvido = state.escritas.find((e) => e.tabela === "agent_inbox_items" && e.tipo === "update");
     expect(resolvido?.valor).toMatchObject({ status: "resolved" });
   });
@@ -256,7 +256,7 @@ describe("POST /api/v1/products/feed — `catalogo_por_feed` module disabled (do
 
 describe("POST /api/v1/products/feed — proportional limit", () => {
   const manyProducts = () =>
-    Array.from({ length: 12 }, (_, i) => ({ ...existingProduct, id: `p-${i}`, id_externo: `SKU-${i}`, nome: `Item ${i}` }));
+    Array.from({ length: 12 }, (_, i) => ({ ...existingProduct, id: `p-${i}`, external_id: `SKU-${i}`, name: `Item ${i}` }));
 
   it("dry_run returns the rejection for the UI to display", async () => {
     state.produtos = manyProducts();

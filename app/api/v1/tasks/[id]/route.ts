@@ -22,7 +22,7 @@ import { TASK_PRIORITIES, TASK_STATUSES, type Task } from "@/lib/tasks/types";
 export const dynamic = "force-dynamic";
 
 const COLUMNS =
-  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, demanda_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
+  "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, request_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
 
 const editSchema = z
   .object({
@@ -125,7 +125,11 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   }
 
   // ═══ THE SERIES: turning it off means saving `null` (#4595) ═══
-  const patch: Record<string, unknown> = { ...parsed.data };
+  const { demanda_id, ...restPatch } = parsed.data;
+  const patch: Record<string, unknown> = {
+    ...restPatch,
+    ...(demanda_id !== undefined ? { request_id: demanda_id } : {}),
+  };
   if (parsed.data.recurrence !== undefined) {
     if (parsed.data.recurrence === null) {
       patch.recurrence = null;

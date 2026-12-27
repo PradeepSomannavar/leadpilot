@@ -44,10 +44,21 @@ void PASSOS_DEPOIS_DO_PORTAO;
 interface FeedSource {
   id: string;
   organization_id: string;
-  falhas_seguidas: number;
+  consecutive_failures: number;
   url: string;
-  formato: FeedFormat;
-  mapeamento: Record<string, string>;
+  format: FeedFormat;
+  field_mapping: Record<string, string>;
+}
+
+interface RawCatalogProductRow {
+  id: string;
+  external_id: string | null;
+  name: string;
+  description: string | null;
+  price_cents: number;
+  photos: string[] | null;
+  quantity: number;
+  is_active: boolean;
 }
 
 export interface SourceResult {
@@ -72,8 +83,8 @@ export async function syncSources(
 
   const { data: sources, error } = await admin
     .from("catalog_feed_sources")
-    .select("id,organization_id,url,formato,mapeamento,falhas_seguidas")
-    .eq("ativo", true)
+    .select("id,organization_id,url,format,field_mapping,consecutive_failures")
+    .eq("is_active", true)
     .limit(MAXIMUM_SOURCES);
   if (error) throw new Error(`fonte_do_catalogo_leitura_falhou: ${error.message}`);
 
@@ -110,22 +121,31 @@ export async function syncSources(
       const remoto = await fetchFeedFromUrl(source.url);
       if (!remoto.ok) throw new Error(remoto.motivo);
 
-      const leitura = readFeed(remoto.texto, source.formato === "csv" ? "csv" : "json");
+      const leitura = readFeed(remoto.texto, source.format === "csv" ? "csv" : "json");
       if (!leitura.ok) throw new Error(leitura.motivo);
 
       const { data: existingRows, error: readError } = await admin
         .from("catalog_products")
-        .select("id,id_externo,nome,descricao,preco_cents,fotos,quantidade,ativo")
+        .select("id,external_id,name,description,price_cents,photos,quantity,is_active")
         .eq("organization_id", source.organization_id);
       if (readError) throw new Error(readError.message);
 
-      const existing = ((existingRows ?? []) as unknown as CatalogProduct[]).filter(
-        (product) => product.id_externo !== null,
-      );
+      const existing: CatalogProduct[] = ((existingRows ?? []) as unknown as RawCatalogProductRow[])
+        .filter((product) => product.external_id !== null)
+        .map((product) => ({
+          id: product.id,
+          id_externo: product.external_id!,
+          nome: product.name,
+          descricao: product.description,
+          preco_cents: product.price_cents,
+          fotos: product.photos ?? [],
+          quantidade: product.quantity,
+          ativo: product.is_active,
+        }));
 
       const plano = planRound(leitura.registros, {
         existentes: existing,
-        mapeamento: source.mapeamento ?? {},
+        mapeamento: source.field_mapping ?? {},
       });
       // The deactivation lock (a feed with no recognizable item, or more than half offline):
       // nothing is applied and the run is a FAILURE — it counts toward the notice.
@@ -139,13 +159,33 @@ export async function syncSources(
           // The tenant goes EXPLICITLY in the payload, resolved from the source (not from the plan):
           const { error: insertError } = await admin
             .from("catalog_products")
-            .insert({ ...row, organization_id: source.organization_id });
+            .insert({
+              id: row.id,
+              organization_id: source.organization_id,
+              code: row.codigo,
+              name: row.nome,
+              description: row.descricao,
+              price_cents: row.preco_cents,
+              currency: row.moeda,
+              source: row.origem,
+              external_id: row.id_externo,
+              is_active: row.ativo,
+              ...(row.fotos !== undefined ? { photos: row.fotos } : {}),
+              ...(row.quantidade !== undefined ? { quantity: row.quantidade } : {}),
+            });
           return insertError ? insertError.message : null;
         },
         atualizar: async (id: string, fields: UpdateFields) => {
+          const dbFields: Record<string, unknown> = {};
+          if (fields.nome !== undefined) dbFields.name = fields.nome;
+          if (fields.descricao !== undefined) dbFields.description = fields.descricao;
+          if (fields.preco_cents !== undefined) dbFields.price_cents = fields.preco_cents;
+          if (fields.fotos !== undefined) dbFields.photos = fields.fotos;
+          if (fields.quantidade !== undefined) dbFields.quantity = fields.quantidade;
+          if (fields.ativo !== undefined) dbFields.is_active = fields.ativo;
           const { error: updateError } = await admin
             .from("catalog_products")
-            .update(fields)
+            .update(dbFields)
             .eq("id", id)
             .eq("organization_id", source.organization_id);
           return updateError ? updateError.message : null;
@@ -153,7 +193,7 @@ export async function syncSources(
         desativar: async (ids: readonly string[]) => {
           const { error: deactivateError } = await admin
             .from("catalog_products")
-            .update({ ativo: false })
+            .update({ is_active: false })
             .in("id", [...ids])
             .eq("organization_id", source.organization_id);
           return deactivateError ? deactivateError.message : null;
@@ -178,9 +218,9 @@ export async function syncSources(
       // The summary is what the operator looks at when the catalog seems stuck.
       await admin
         .from("catalog_feed_sources")
-        .update({ ultima_leitura_em: new Date().toISOString(), ultimo_resumo: summary, falhas_seguidas: 0, ultimo_erro: null })
+        .update({ last_read_at: new Date().toISOString(), last_summary: summary, consecutive_failures: 0, last_error: null })
         .eq("organization_id", source.organization_id);
-      if ((source.falhas_seguidas ?? 0) >= FAILURE_LIMIT) await resolveAlert(admin, source);
+      if ((source.consecutive_failures ?? 0) >= FAILURE_LIMIT) await resolveAlert(admin, source);
       resultados.push(summary);
     } catch (caught) {
       // A faulty source doesn't undo the others: it records and moves on.
@@ -190,14 +230,14 @@ export async function syncSources(
         erro: detalhe.slice(0, 300),
       });
       const falhou = { ...summary, falhou: detalhe.slice(0, 300) };
-      const failures = (source.falhas_seguidas ?? 0) + 1;
+      const failures = (source.consecutive_failures ?? 0) + 1;
       const { error: trailError } = await admin
         .from("catalog_feed_sources")
         .update({
-          ultima_leitura_em: new Date().toISOString(),
-          ultimo_resumo: falhou,
-          falhas_seguidas: failures,
-          ultimo_erro: falhou.falhou,
+          last_read_at: new Date().toISOString(),
+          last_summary: falhou,
+          consecutive_failures: failures,
+          last_error: falhou.falhou,
         })
         .eq("organization_id", source.organization_id);
       if (trailError) {

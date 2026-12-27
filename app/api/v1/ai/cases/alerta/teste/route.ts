@@ -55,8 +55,8 @@ export async function POST(_req: NextRequest): Promise<Response> {
   // `admin`).
   const db = await createClient();
   const { data, error } = await db
-    .from("config_aviso_de_caso")
-    .select("channel_session_id, telefone_destino, resposta_whatsapp_habilitada, modelo_id")
+    .from("case_notice_settings")
+    .select("channel_session_id, destination_phone, whatsapp_reply_enabled, template_id")
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) {
@@ -66,9 +66,9 @@ export async function POST(_req: NextRequest): Promise<Response> {
   }
   const cfg = data as {
     channel_session_id: string | null;
-    telefone_destino: string;
-    resposta_whatsapp_habilitada: boolean | null;
-    modelo_id?: string | null;
+    destination_phone: string;
+    whatsapp_reply_enabled: boolean | null;
+    template_id?: string | null;
   } | null;
   if (!cfg?.channel_session_id) {
     return fail(
@@ -93,11 +93,11 @@ export async function POST(_req: NextRequest): Promise<Response> {
     {
       organizationId: orgId,
       channelSessionId: cfg.channel_session_id,
-      telefone: cfg.telefone_destino,
-      respostaWhatsappHabilitada: cfg.resposta_whatsapp_habilitada === true,
+      telefone: cfg.destination_phone,
+      respostaWhatsappHabilitada: cfg.whatsapp_reply_enabled === true,
       // The SAVED template (migration 9094): it is used for the real alert sent through
       // a template-only connection, and the test exercises that same path.
-      ...(cfg.modelo_id ? { modeloId: cfg.modelo_id } : {}),
+      ...(cfg.template_id ? { modeloId: cfg.template_id } : {}),
     },
   );
 
@@ -110,7 +110,7 @@ export async function POST(_req: NextRequest): Promise<Response> {
     resourceType: "config_aviso_de_caso",
     resourceId: orgId,
     metadata: {
-      destino_mascarado: mask(cfg.telefone_destino),
+      destino_mascarado: mask(cfg.destination_phone),
       canal: cfg.channel_session_id,
       enviado: result.enviado,
       ...(result.enviado ? {} : { motivo: result.codigo }),

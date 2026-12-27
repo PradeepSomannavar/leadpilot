@@ -12,7 +12,7 @@ import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** One row from `fn_casos_parados_para_lembrar` (migration 0766). */
+/** One row from `fn_stalled_cases_due_for_reminder` (migration 0766). */
 interface StaleCase {
   id: string;
   organization_id: string;
@@ -62,7 +62,7 @@ async function handle(req: NextRequest): Promise<Response> {
 
     // The overdue calculation combines the case with the organization's cadence, so it
     // lives in the database:
-  const { data, error } = await admin.rpc("fn_casos_parados_para_lembrar", {
+  const { data, error } = await admin.rpc("fn_stalled_cases_due_for_reminder", {
     p_limite: SCAN_LIMIT,
   });
 
@@ -124,7 +124,7 @@ async function handle(req: NextRequest): Promise<Response> {
         // wait, while `followup_attempts` remains the case's lifetime total, which …
     const { error: counterError } = await admin
       .from("agent_cases")
-      .update({ followup_attempts: staleCase.followup_attempts + 1, cobrancas_na_espera: attempt })
+      .update({ followup_attempts: staleCase.followup_attempts + 1, reminders_while_waiting: attempt })
       .eq("id", staleCase.id)
       .eq("organization_id", staleCase.organization_id)
       .eq("status", "awaiting_human");
@@ -205,12 +205,12 @@ async function chargeForgottenHandoffs(
   requestId: string,
 ): Promise<{ examinadas: number; cobradas: number }> {
   const { data, error } = await admin
-    .from("passagens_de_atendimento")
-    .select("id, organization_id, conversation_id, criado_em, cobrancas")
-    .is("reconhecido_em", null)
-    .lt("criado_em", cutoff)
-    .lt("cobrancas", MAXIMUM_CHARGES)
-    .order("criado_em", { ascending: true })
+    .from("customer_service_handoffs")
+    .select("id, organization_id, conversation_id, created_at, reminder_count")
+    .is("acknowledged_at", null)
+    .lt("created_at", cutoff)
+    .lt("reminder_count", MAXIMUM_CHARGES)
+    .order("created_at", { ascending: true })
     .limit(SCAN_LIMIT);
 
   if (error) {
@@ -229,8 +229,8 @@ async function chargeForgottenHandoffs(
   for (const p of handoffs) {
     const organizationId = p.organization_id as string;
     const conversationId = p.conversation_id as string;
-    const attempt = (p.cobrancas as number) + 1;
-    const hours = (now - Date.parse(p.criado_em as string)) / 3_600_000;
+    const attempt = (p.reminder_count as number) + 1;
+    const hours = (now - Date.parse(p.created_at as string)) / 3_600_000;
     const locale = await organizationLocale(admin, organizationId, locales);
     const t = (text: string) => translate(text, locale);
 
@@ -289,8 +289,8 @@ async function chargeForgottenHandoffs(
         // Increment the counter AFTER the alert: incrementing first would make a failed insert
         // consume one of the three attempts without alerting anyone.
     const { error: counterError } = await admin
-      .from("passagens_de_atendimento")
-      .update({ cobrancas: attempt })
+      .from("customer_service_handoffs")
+      .update({ reminder_count: attempt })
       .eq("id", p.id as string)
       .eq("organization_id", organizationId);
 

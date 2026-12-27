@@ -83,7 +83,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
     // 1. the tab. The unique index from 0243 guarantees one per appointment even with
     // two simultaneous batches; here the conflict becomes "already billed", not an error.
-    const { data: number } = await supabase.rpc("fn_proximo_numero_de_comanda", { p_org: org });
+    const { data: number } = await supabase.rpc("fn_next_tab_number", { p_org: org });
     const { data: tab, error: tabError } = await supabase
       .from("sales")
       .insert({
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     }
 
     // 3. the closing — the six things in one transaction, in the database.
-    const { error: finalError } = await supabase.rpc("fn_finalizar_comanda", {
+    const { error: finalError } = await supabase.rpc("fn_finalize_tab", {
       p_org: org,
       p_sale: tab.id,
       p_payment_method: parsed.data.payment_method_id,

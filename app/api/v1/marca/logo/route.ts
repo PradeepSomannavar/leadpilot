@@ -193,7 +193,7 @@ async function savePath(
     return null;
   }
 
-  const { data, error } = await admin.rpc("fn_definir_logo_por_tema_da_organizacao", {
+  const { data, error } = await admin.rpc("fn_set_organization_logo_by_theme", {
     p_tema: target.tema,
     p_org: ctx.orgId,
     p_actor: ctx.userId,

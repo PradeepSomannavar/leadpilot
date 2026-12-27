@@ -35,7 +35,7 @@ export const dynamic = "force-dynamic";
 
 const MAX_BULK = 50;
 
-/** One row returned by `fn_mover_leads_em_lote` (migration 0209). */
+/** One row returned by `fn_move_leads_in_batch` (migration 0209). */
 interface BulkMovedLead {
   lead_id: string;
   from_stage_id: string;
@@ -206,7 +206,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
 
       // Same rule as individual paths, here PER CARD: a card that fails is LISTED,
-      // never moved silently — and since `fn_mover_leads_em_lote` is …
+      // never moved silently — and since `fn_move_leads_in_batch` is …
       const leadIdsMissingFields: string[] = [];
       const missingByLead: Record<string, { chave: string; rotulo: string }[]> = {};
       for (const row of visible) {
@@ -245,7 +245,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
       // Migration 0209: the database positions cards. Writing one scalar
       // `position_in_stage` for N rows would give EVERY card …
-      const { data, error } = await supabase.rpc("fn_mover_leads_em_lote", {
+      const { data, error } = await supabase.rpc("fn_move_leads_in_batch", {
         p_organization_id: organizationId,
         p_lead_ids: visibleIds,
         p_stage_id: input.params.stage_id,

@@ -24,13 +24,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   if (!z.string().uuid().safeParse(id).success) return fail('invalid_request', 'Invalid ID.', 400, { requestId });
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return fail('invalid_body', 'Invalid review.', 422, { requestId, details: parsed.error.issues });
+  const REVIEW_TO_DB = { correto: 'correct', incorreto: 'incorrect' } as const;
+  const dbReview = parsed.data.revisao ? REVIEW_TO_DB[parsed.data.revisao] : null;
   const db = createAdminClient();
-  const table = db.from('jev_router_decisions' as 'jev_observacoes');
-  const { data: current, error } = await table.select('id,router_id,revisao,agent_id_esperado')
+  const table = db.from('jev_router_decisions');
+  const { data: current, error } = await table.select('id,router_id,review,expected_agent_id')
     .eq('organization_id', authz.org.orgId).eq('id', id).maybeSingle();
   if (error) return fail('query_failed', 'Couldn\'t load the decision.', 500, { requestId });
   if (!current) return fail('not_found', 'Decision not found.', 404, { requestId });
-  const before = current as unknown as { router_id: string; revisao: string | null; agent_id_esperado: string | null };
+  const before = current as unknown as { router_id: string; review: string | null; expected_agent_id: string | null };
   const expected = parsed.data.revisao === 'incorreto' ? parsed.data.agent_id_esperado ?? null : null;
   if (expected) {
     const member = await db.from('ai_router_members').select('agent_id')
@@ -38,13 +40,13 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     if (member.error) return fail('query_failed', 'Couldn\'t check the expected agent.', 500, { requestId });
     if (!member.data) return fail('invalid_body', 'Escolha um agente deste roteador.', 422, { requestId });
   }
-  if (before.revisao === parsed.data.revisao && before.agent_id_esperado === expected) {
+  if (before.review === dbReview && before.expected_agent_id === expected) {
     return ok({ alterado: false }, { requestId });
   }
-  const { error: updateError } = await db.from('jev_router_decisions' as 'jev_observacoes')
-    .update({ revisao: parsed.data.revisao, agent_id_esperado: expected,
-      revisado_por: parsed.data.revisao ? authz.user.id : null,
-      revisado_em: parsed.data.revisao ? new Date().toISOString() : null } as never)
+  const { error: updateError } = await db.from('jev_router_decisions')
+    .update({ review: dbReview, expected_agent_id: expected,
+      reviewed_by: dbReview ? authz.user.id : null,
+      reviewed_at: dbReview ? new Date().toISOString() : null })
     .eq('organization_id', authz.org.orgId).eq('id', id);
   if (updateError) return fail('save_failed', 'We couldn\'t save the review.', 500, { requestId });
   void audit({ action: 'ai.router_decision_reviewed', organizationId: authz.org.orgId,

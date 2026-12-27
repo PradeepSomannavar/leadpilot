@@ -26,7 +26,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 const bodySchema = z.strictObject({ plano_id: z.string().uuid() });
 const DAY_MS = 86_400_000;
 const CREATED_AT: SubscriptionState = "trial";
-const COLUMNS = "organization_id, plano_id, plano_agendado_id, estado, trial_ate, provedor, prazo_extra_ate";
+const COLUMNS = "organization_id, plan_id, scheduled_plan_id, status, trial_ends_at, provider, grace_until";
 
 type routeHandler = { params: Promise<{ id: string }> };
 type Open = { admin: SupabaseClient; ator: string; tenantId: string; requestId: string };
@@ -86,12 +86,12 @@ export async function POST(req: NextRequest, currentRouteHandler: routeHandler) 
   }
 
   const { data: row, error } = await admin
-    .from("cobranca_assinaturas")
+    .from("billing_subscriptions")
     .insert({
       organization_id: tenantId,
-      plano_id: plano.id,
-      estado: CREATED_AT,
-      trial_ate: new Date(Date.now() + plano.trial_dias * DAY_MS).toISOString(),
+      plan_id: plano.id,
+      status: CREATED_AT,
+      trial_ends_at: new Date(Date.now() + plano.trial_dias * DAY_MS).toISOString(),
     })
     .select(COLUMNS)
     .single();
@@ -101,7 +101,18 @@ export async function POST(req: NextRequest, currentRouteHandler: routeHandler) 
   if (error || !row) return fail("internal_error", "Couldn't assign the plan", 500, { requestId });
 
   auditar(a, "cobranca.plano_trocado", { de: null, para: plano.id, quando: "atribuido" });
-  return ok(row, { status: 201, requestId });
+  return ok(
+    {
+      organization_id: row.organization_id,
+      plano_id: row.plan_id,
+      plano_agendado_id: row.scheduled_plan_id,
+      estado: row.status,
+      trial_ate: row.trial_ends_at,
+      provedor: row.provider,
+      prazo_extra_ate: row.grace_until,
+    },
+    { status: 201, requestId },
+  );
 }
 
 export async function PATCH(req: NextRequest, currentRouteHandler: routeHandler) {
@@ -138,21 +149,21 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
   const { data: readResult, error: readError } = await admin
-    .from("cobranca_assinaturas")
-    .select("plano_id, provedor, provedor_cliente_id")
+    .from("billing_subscriptions")
+    .select("plan_id, provider, provider_customer_id")
     .eq("organization_id", tenantId)
     .maybeSingle();
   if (readError) return fail("internal_error", "Couldn't read the subscription", 500, { requestId });
-  const row = readResult as { plano_id: string; provedor: BillingProvider | null; provedor_cliente_id: string | null } | null;
+  const row = readResult as { plan_id: string; provider: BillingProvider | null; provider_customer_id: string | null } | null;
 
-  let deletedRow: { plano_id: string } | null = null;
+  let deletedRow: { plan_id: string } | null = null;
   if (row) {
     // Build the DELETE only after reading the provider, so a rejection leaves no pending request.
     let target: { provedor: BillingProvider; clienteId: string } | null = null; // null = row without a provider
-    if (row.provedor && row.provedor_cliente_id) {
+    if (row.provider && row.provider_customer_id) {
       let activeSubscriptions: number;
       try {
-        activeSubscriptions = (await adapter(row.provedor).lerSituacao({ clienteRef: row.provedor_cliente_id })).assinaturasVivas;
+        activeSubscriptions = (await adapter(row.provider).lerSituacao({ clienteRef: row.provider_customer_id })).assinaturasVivas;
       } catch (e) {
         logger.warn("cobranca.isencao_sem_leitura", { organization_id: tenantId, erro: e instanceof Error ? e.message : "desconhecido" });
         return fail(
@@ -170,17 +181,17 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
           { requestId },
         );
       }
-      target = { provedor: row.provedor, clienteId: row.provedor_cliente_id };
+      target = { provedor: row.provider, clienteId: row.provider_customer_id };
     }
-    const base = admin.from("cobranca_assinaturas").delete().eq("organization_id", tenantId);
-    const { data, error } = await (target ? base.eq("provedor", target.provedor).eq("provedor_cliente_id", target.clienteId) : base.is("provedor", null))
-      .select("plano_id")
+    const base = admin.from("billing_subscriptions").delete().eq("organization_id", tenantId);
+    const { data, error } = await (target ? base.eq("provider", target.provedor).eq("provider_customer_id", target.clienteId) : base.is("provider", null))
+      .select("plan_id")
       .maybeSingle();
     if (error) return fail("internal_error", "Couldn't make the company exempt", 500, { requestId });
     if (!data) {
       return fail("state_conflict", "The subscription changed while you were exempting it. Reload and try again.", 409, { requestId });
     }
-    deletedRow = data as { plano_id: string };
+    deletedRow = data as { plan_id: string };
   }
 
   // Run even when the row is missing: recover a company left billing-suspended
@@ -189,12 +200,12 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
   if (!reactivation) {
     // As in PR 2: the row is already deleted, so this successful mutation must
     // be audited here or the company's former plan is lost on retry.
-    if (deletedRow) auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow.plano_id, reativada: false });
+    if (deletedRow) auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow.plan_id, reativada: false });
     return fail("internal_error", "The company's reactivation failed. Try again.", 500, { requestId });
   }
   const changed = !!deletedRow || reactivation.reativada;
   if (changed) {
-    auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow?.plano_id ?? null, reativada: reactivation.reativada });
+    auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow?.plan_id ?? null, reativada: reactivation.reativada });
   }
   return ok({ changed, reativada: reactivation.reativada }, { requestId });
 }

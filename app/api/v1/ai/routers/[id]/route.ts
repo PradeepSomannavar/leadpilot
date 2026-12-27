@@ -20,7 +20,7 @@ type RouteCtx = { params: Promise<{ id: string }> };
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ROUTER_DETAIL_COLUMNS =
-  "id, name, channel_session_id, is_active, config, fallback_agent_id, passagem_ao_cliente";
+  "id, name, channel_session_id, is_active, config, fallback_agent_id, customer_handoff_message";
 const MEMBER_COLUMNS =
   "id, agent_id, intent_name, intent_description, examples, position, flow_pointer_id, pipeline_id, stage_id";
 
@@ -203,7 +203,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (patch.passagem_ao_cliente !== undefined) {
     // `""` and whitespace are OFF, not an empty message:
     const phrase = patch.passagem_ao_cliente?.trim() ?? "";
-    update.passagem_ao_cliente = phrase === "" ? null : phrase;
+    update.customer_handoff_message = phrase === "" ? null : phrase;
   }
   if (patch.config !== undefined) {
     const currentConfig = (existing.config ?? {}) as Record<string, unknown>;

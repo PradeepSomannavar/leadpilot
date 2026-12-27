@@ -114,7 +114,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .maybeSingle();
   const abandonmentHours = readAbandonmentHours(orgRow?.settings);
 
-  const { data, error } = await supabase.rpc("fn_atrito_metrics", {
+  const { data, error } = await supabase.rpc("fn_friction_metrics", {
     p_org: activeOrg.orgId,
     p_from: from.toISOString(),
     p_to: to.toISOString(),

@@ -305,16 +305,17 @@ async function countProviderSubscriptions(
   admin: SupabaseClient,
 ): Promise<{ contagem: Map<string, number>; umCliente: Map<string, string> } | "erro"> {
   const { data, error } = await admin
-    .from("cobranca_assinaturas")
-    .select("provedor, modo, provedor_cliente_id")
-    .not("provedor", "is", null);
+    .from("billing_subscriptions")
+    .select("provider, mode, provider_customer_id")
+    .not("provider", "is", null);
   if (error) return "erro";
   const count = new Map<string, number>();
   const sampleCustomer = new Map<string, string>();
-  for (const l of (data ?? []) as Array<{ provedor: string; modo: string | null; provedor_cliente_id: string | null }>) {
-    const k = `${l.provedor}:${l.modo}`;
+  for (const l of (data ?? []) as Array<{ provider: string; mode: string | null; provider_customer_id: string | null }>) {
+    const modePt = l.mode === "production" ? "producao" : l.mode === "test" ? "teste" : l.mode;
+    const k = `${l.provider}:${modePt}`;
     count.set(k, (count.get(k) ?? 0) + 1);
-    if (l.provedor_cliente_id && !sampleCustomer.has(k)) sampleCustomer.set(k, l.provedor_cliente_id);
+    if (l.provider_customer_id && !sampleCustomer.has(k)) sampleCustomer.set(k, l.provider_customer_id);
   }
   return { contagem: count, umCliente: sampleCustomer };
 }
@@ -325,34 +326,34 @@ async function countProviderSubscriptions(
  */
 async function publish(admin: SupabaseClient, provider: BillingProvider, completed: { convertidas: number }): Promise<void> {
   const { data, error } = await admin
-    .from("cobranca_assinaturas")
-    .select("organization_id, plano_id")
-    .eq("provedor", provider)
-    .eq("modo", "teste");
+    .from("billing_subscriptions")
+    .select("organization_id, plan_id")
+    .eq("provider", provider)
+    .eq("mode", "test");
   if (error) throw new Error(`unreadable test subscriptions (${error.code ?? "sem_codigo"})`);
-  const rows = (data ?? []) as Array<{ organization_id: string; plano_id: string }>;
+  const rows = (data ?? []) as Array<{ organization_id: string; plan_id: string }>;
   if (rows.length === 0) return;
   const { data: plans, error: plansError } = await admin
-    .from("cobranca_planos")
-    .select("id, trial_dias")
-    .in("id", [...new Set(rows.map((l) => l.plano_id))]);
+    .from("billing_plans")
+    .select("id, trial_days")
+    .in("id", [...new Set(rows.map((l) => l.plan_id))]);
   if (plansError) throw new Error(`unreadable plans (${plansError.code ?? "sem_codigo"})`);
-  const days = new Map(((plans ?? []) as Array<{ id: string; trial_dias: number }>).map((p) => [p.id, p.trial_dias]));
+  const days = new Map(((plans ?? []) as Array<{ id: string; trial_days: number }>).map((p) => [p.id, p.trial_days]));
   for (const l of rows) {
     const now = new Date();
     const { data: converted, error: conversionError } = await admin
-      .from("cobranca_assinaturas")
+      .from("billing_subscriptions")
       .update({
-        estado: "trial",
-        trial_ate: new Date(now.getTime() + (days.get(l.plano_id) ?? 0) * DAY_MS).toISOString(),
-        provedor: null, modo: null, provedor_cliente_id: null, provedor_assinatura_id: null,
-        checkout_url: null, checkout_expira_em: null, vencida_desde: null, proximo_vencimento: null,
-        ultimo_aviso: null, ultimo_aviso_em: null, link_de_pagamento: null, relida_em: null,
-        assinaturas_vivas: 0, cancela_no_fim: false, ultimo_erro: null, ultimo_erro_em: null,
+        status: "trial",
+        trial_ends_at: new Date(now.getTime() + (days.get(l.plan_id) ?? 0) * DAY_MS).toISOString(),
+        provider: null, mode: null, provider_customer_id: null, provider_subscription_id: null,
+        checkout_url: null, checkout_expires_at: null, past_due_since: null, next_due_at: null,
+        last_notice: null, last_notice_at: null, payment_link: null, last_provider_read_at: null,
+        live_subscription_count: 0, cancel_at_period_end: false, last_error: null, last_error_at: null,
         updated_at: now.toISOString(),
       })
       .eq("organization_id", l.organization_id)
-      .eq("modo", "teste")
+      .eq("mode", "test")
       .select("organization_id")
       .maybeSingle();
     if (conversionError) throw new Error(`conversion failed (${conversionError.code ?? "sem_codigo"})`);

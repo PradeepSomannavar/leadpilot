@@ -123,7 +123,7 @@ function fakeClient(state: State) {
         throw new Error("banco caiu no meio da escrita");
       }
       if (name === "emit_event") return { data: null, error: null };
-      if (name === "fn_definir_carteira_do_cliente") {
+      if (name === "fn_set_customer_portfolio") {
         // The real function revalidates the ACTOR and OWNER and rejects a contact
         // from another org. The fake only mirrors the latter, which is what the test measures.
         const target = state.contatos.find(
@@ -323,13 +323,13 @@ describe("POST /api/v1/contacts/bulk", () => {
       feito: false,
       codigo: "contact_not_found",
     });
-    // The portfolio uses the SOLE entry point (`fn_definir_carteira_do_cliente`)
+    // The portfolio uses the SOLE entry point (`fn_set_customer_portfolio`)
     // with the SESSION org; the batch route never writes it directly.
     expect(state.contatos.find((c) => c.id === CONTACT_A)?.carteira_user_id).toBe(OWNER);
     expect(state.contatos.find((c) => c.id === CONTACT_B)?.carteira_user_id).toBeNull();
     expect(state.rpcs).toContainEqual(
       expect.objectContaining({
-        nome: "fn_definir_carteira_do_cliente",
+        nome: "fn_set_customer_portfolio",
         params: expect.objectContaining({ p_org: ORG_A, p_contact: CONTACT_A, p_dono: OWNER }),
       }),
     );

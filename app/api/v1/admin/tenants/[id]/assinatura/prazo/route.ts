@@ -54,8 +54,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
 
   const { data: subscriptionRow, error } = await admin
-    .from("cobranca_assinaturas")
-    .update({ prazo_extra_ate: deadline.toISOString(), updated_at: new Date(nowMs).toISOString() })
+    .from("billing_subscriptions")
+    .update({ grace_until: deadline.toISOString(), updated_at: new Date(nowMs).toISOString() })
     .eq("organization_id", tenantId)
     .select("organization_id")
     .maybeSingle();

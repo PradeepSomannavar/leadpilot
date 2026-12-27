@@ -54,7 +54,7 @@ export async function POST(_req: NextRequest, ctx: { params: Promise<{ id: strin
       last_tested_at: now,
       last_test_ok: result.ok,
       last_test_error: result.ok ? null : result.erro,
-      last_test_aviso: result.ok ? (result.aviso ?? null) : null,
+      last_test_notice: result.ok ? (result.aviso ?? null) : null,
     })
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id);

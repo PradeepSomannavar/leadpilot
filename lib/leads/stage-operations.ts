@@ -32,7 +32,7 @@ export interface StageDeps {
 
 
 const COLUMNS =
-  "id, name, slug, description, position, is_won, is_lost, is_archived, win_probability, agent_stage_hint, avisar_na_central, expected_duration_hours, last_change_actor_kind, last_change_at";
+  "id, name, slug, description, position, is_won, is_lost, is_archived, win_probability, agent_stage_hint, notify_in_inbox, expected_duration_hours, last_change_actor_kind, last_change_at";
 
 
 export interface VisibleStage {
@@ -58,7 +58,7 @@ export interface VisibleStage {
 }
 
 type ReadStage = EditableStage & {
-  avisar_na_central?: boolean | null;
+  notify_in_inbox?: boolean | null;
   description?: string | null;
   agent_stage_hint?: string | null;
   last_change_actor_kind: string | null;
@@ -104,7 +104,7 @@ export function body(stages: ReadStage[]): { etapas: VisibleStage[] } {
         is_won: e.is_won,
         is_lost: e.is_lost,
         win_probability: e.win_probability ?? null,
-        avisar_na_central: e.avisar_na_central === true,
+        avisar_na_central: e.notify_in_inbox === true,
         expected_duration_hours: e.expected_duration_hours ?? null,
         description: e.description ?? null,
         agent_stage_hint: e.agent_stage_hint ?? null,
@@ -372,7 +372,8 @@ export async function updateStage(
 
 
 
-  const updates: MarkerUpdate[] = hasMarking ? markerUpdates(stages, stageId, request) : [];
+  const updates: (MarkerUpdate & { patch: typeof patchOfTarget })[] =
+    hasMarking ? markerUpdates(stages, stageId, request) : [];
   if (Object.keys(patchOfTarget).length > 0) {
     const i = updates.findIndex((u) => u.stageId === stageId);
     if (i >= 0) updates[i] = { stageId, patch: { ...updates[i]!.patch, ...patchOfTarget } };
@@ -383,9 +384,14 @@ export async function updateStage(
 
 
   for (const u of updates) {
+    const { avisar_na_central: notifyInInbox, ...patch } = u.patch;
     const { error } = await deps.supabase
       .from("crm_stages")
-      .update({ ...u.patch, ...authorship })
+      .update({
+        ...patch,
+        ...(notifyInInbox !== undefined ? { notify_in_inbox: notifyInInbox } : {}),
+        ...authorship,
+      })
       .eq("id", u.stageId)
       .eq("organization_id", deps.organizationId)
       .eq("pipeline_id", pipelineId);

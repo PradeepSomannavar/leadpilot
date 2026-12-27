@@ -7,7 +7,9 @@ export function baselineCheckValues(constraint: string): string[] {
 
   const definitions = sql
     .split("\n")
-    .filter((row) => row.includes(`CONSTRAINT "${constraint}" CHECK`));
+    .filter((row) =>
+      row.includes(`CONSTRAINT "${constraint}" CHECK`) || row.includes(`CONSTRAINT ${constraint} CHECK`),
+    );
 
   if (definitions.length !== 1) {
     throw new Error(
@@ -15,7 +17,7 @@ export function baselineCheckValues(constraint: string): string[] {
     );
   }
 
-  const values = [...definitions[0]!.matchAll(/'([A-Za-z_]+)'::"text"/g)].map(
+  const values = [...definitions[0]!.matchAll(/'([A-Za-z_]+)'::(?:"text"|text\b)/g)].map(
     (m) => m[1]!,
   );
 
