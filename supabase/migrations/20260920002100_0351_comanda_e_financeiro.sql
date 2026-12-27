@@ -262,7 +262,7 @@ create trigger trg_financial_entries_imutavel
 -- responderia a qualquer usuário logado qual é o número da próxima comanda de
 -- QUALQUER organização — que é exatamente o volume de vendas do vizinho, o
 -- vazamento que o comentário abaixo diz querer evitar. A varredura
--- `tests/invariants/definer-membership-varredura.test.ts` mede isso.
+-- `tests/invariants/definer-membership-sweep.test.ts` mede isso.
 create or replace function public.fn_proximo_numero_de_comanda(p_org uuid)
 returns bigint language sql stable set search_path = public as $$
   -- `coalesce(max)+1` sob o lock da transação de quem chama. Uma sequence do

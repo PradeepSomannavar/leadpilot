@@ -12,7 +12,7 @@
 -- exatamente onde o sistema vivo (invariante 4) exige que ele apareça.
 --
 -- Sem CHECK de shape: a validação real é o Zod `.strict()` de
--- lib/agent-engine/agent/declaracao.ts, e um CHECK de jsonb aqui só duplicaria a
+-- lib/agent-engine/agent/declaration.ts, e um CHECK de jsonb aqui só duplicaria a
 -- regra num lugar que não sabe ensiná-la de volta ao modelo.
 alter table lead_checkpoints
   add column if not exists declaracao jsonb;

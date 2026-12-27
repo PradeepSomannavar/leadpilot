@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { HealthCard } from "./HealthCard";
 import {
@@ -13,9 +13,7 @@ import type { TenantHealthResponse } from "@/app/api/v1/admin/tenants/[id]/healt
 import { useT } from "@/hooks/i18n/useT";
 import { formatCentsUSD } from "@/lib/money";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function formatDate(iso: string | null, idioma: string): string {
   if (!iso) return "—";
@@ -37,37 +35,31 @@ function formatLag(seconds: number | null): string {
 
 /** O teto vincula esta organização? É o que separa "100%" de "100% e parou". */
 const MODO_LABEL: Record<TenantHealthResponse["ai"]["enforcement_mode"], string> = {
-  off: "Não aplicado",
-  avisar: "Só avisa",
-  bloquear: "Para a IA no limite",
+  off: "Not applied",
+  avisar: "Only warns",
+  bloquear: "Stops the AI at the limit",
 };
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface HealthGridProps {
   health: TenantHealthResponse;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function HealthGrid({ health }: HealthGridProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const { waha, nuvemshop, ai, audit } = health;
 
-  // WAHA card
-  // Vocabulário real de channel_sessions.status: STARTING/SCAN_QR_CODE/WORKING/
-  // STOPPED/FAILED. "CONNECTED" nunca chegava aqui — o CHECK do schema o proíbe.
+  // WAHA card Vocabulário real de channel_sessions.status:
   const wahaConnected = waha.sessions.filter((s) => s.status === "WORKING").length;
   const wahaPrimary =
     waha.sessions.length === 0
-      ? t("Sem sessões")
+      ? t("No sessions")
       : `${wahaConnected}/${waha.sessions.length} ${
-          waha.sessions.length !== 1 ? t("conectadas") : t("conectada")
+          waha.sessions.length !== 1 ? t("connected") : t("connected")
         }`;
 
   const wahaDetails = waha.sessions.slice(0, 4).map((s) => ({
@@ -76,33 +68,33 @@ export function HealthGrid({ health }: HealthGridProps) {
   }));
 
   // Nuvemshop card
-  const nuPrimary = nuvemshop.connected ? t("Conectado") : t("Não conectado");
+  const nuPrimary = nuvemshop.connected ? t("Connected") : t("Not connected");
   const nuDetails = [
-    { label: t("Última sync"), value: formatDate(nuvemshop.last_synced_at, tagDoIdioma) },
+    { label: t("Last sync"), value: formatDate(nuvemshop.last_synced_at, tagDoIdioma) },
     ...(nuvemshop.days_until_expiry !== null
-      ? [{ label: t("Expira em"), value: `${nuvemshop.days_until_expiry}d` }]
+      ? [{ label: t("Expires in"), value: `${nuvemshop.days_until_expiry}d` }]
       : []),
     ...(nuvemshop.expires_at
-      ? [{ label: t("Token expira"), value: formatDate(nuvemshop.expires_at, tagDoIdioma) }]
+      ? [{ label: t("Token expires"), value: formatDate(nuvemshop.expires_at, tagDoIdioma) }]
       : []),
   ];
 
   // AI budget card
   const aiPrimary =
-    ai.percent_used !== null ? `${ai.percent_used}% ${t("usado")}` : t("Sem orçamento");
+    ai.percent_used !== null ? `${ai.percent_used}% ${t("used")}` : t("No budget");
   const aiDetails = [
-    { label: t("Consumido"), value: formatCentsUSD(ai.consumed_cents) },
+    { label: t("Consumed"), value: formatCentsUSD(ai.consumed_cents) },
     {
-      label: t("Orçamento"),
-      value: ai.budget_cents ? formatCentsUSD(ai.budget_cents) : t("Ilimitado"),
+      label: t("Budget"),
+      value: ai.budget_cents ? formatCentsUSD(ai.budget_cents) : t("Unlimited"),
     },
-    { label: t("Limite"), value: t(MODO_LABEL[ai.enforcement_mode]) },
+    { label: t("Limit"), value: t(MODO_LABEL[ai.enforcement_mode]) },
   ];
 
   // Audit lag card
   const auditPrimary = formatLag(audit.lag_seconds);
   const auditDetails = [
-    { label: t("Último evento"), value: formatDate(audit.last_at, tagDoIdioma) },
+    { label: t("Last event"), value: formatDate(audit.last_at, tagDoIdioma) },
     {
       label: "Lag",
       value: audit.lag_seconds !== null ? formatLag(audit.lag_seconds) : "—",
@@ -128,7 +120,7 @@ export function HealthGrid({ health }: HealthGridProps) {
       />
 
       <HealthCard
-        title={t("Orçamento IA")}
+        title={t("AI Budget")}
         status={ai.status}
         icon={<Brain size={18} aria-hidden />}
         primaryValue={aiPrimary}

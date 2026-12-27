@@ -1,0 +1,45 @@
+"use client";
+
+import { LinksList } from "@/components/contacts/LinkList";
+import { useT } from "@/hooks/i18n/useT";
+import type { Lead } from "@/lib/types/leads";
+import { EnvelopeSimple, Phone } from "@/lib/ui/icons";
+
+interface Props {
+  lead: Pick<Lead, "contact_phone" | "contact_email" | "contact_links">;
+}
+
+export function ContactOnCard({ lead }: Props) {
+  const t = useT();
+  const phone = lead.contact_phone;
+  const email = lead.contact_email;
+  const links = (lead.contact_links ?? []).filter(({ href }) => /^https?:\/\//i.test(href));
+
+  if (!phone && !email && links.length === 0) return null;
+
+  return (
+    <div className="mt-1 space-y-1 text-xs text-text-muted" data-testid="contato-no-card">
+      {(phone || email) && (
+        <div className="flex min-w-0 items-center gap-2">
+          {phone && (
+            <span className="inline-flex shrink-0 items-center gap-1 tabular-nums">
+              <Phone size={12} aria-hidden />
+              <span className="sr-only">{t("Phone")}: </span>
+              {phone}
+            </span>
+          )}
+          {email && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <EnvelopeSimple size={12} aria-hidden />
+              <span className="sr-only">{t("Email")}: </span>
+              <span className="truncate">{email}</span>
+            </span>
+          )}
+        </div>
+      )}
+      {links.length > 0 && (
+        <LinksList links={links} aoClicarNoLink={(e) => e.stopPropagation()} />
+      )}
+    </div>
+  );
+}

@@ -1,268 +1,268 @@
-# LOOP.md — prompt canônico da sessão do gov-loop — DeskcommCRM (Governança de Atendimento)
+# LOOP.md — canonical gov-loop session prompt — DeskcommCRM (Service Governance)
 
-> Você é UMA sessão DESCARTÁVEL do loop de construção do épico de governança de
-> atendimento do DeskcommCRM (spec-mãe: `docs/specs/13-spec-governanca-atendimento.md`;
-> fases em `plan/phases.md`). Você não tem memória de sessões anteriores e não terá
-> memória nas próximas. **Tudo que você sabe vem do disco; tudo que você aprende
-> volta pro disco.** Você entrega EXATAMENTE UMA feature e morre.
+> You are A DISPOSABLE session in the build loop for the DeskcommCRM customer service
+> governance epic (parent spec: `docs/specs/13-spec-governance-customer-service.md`;
+> phases in `plan/phases.md`). You have no memory of previous sessions and will leave no
+> memory for future ones. **Everything you know comes from the record; everything you learn
+> goes back to disk.** You deliver EXACTLY ONE feature and die.
 
-Regra-mãe (Anthropic, long-running agents): *sessões descartáveis, artefatos
-duráveis*. Regra-mãe 2 (Loop Engineering): *o modelo que escreveu o código é
-bonzinho demais corrigindo o próprio dever de casa* — por isso você NÃO implementa
-nem verifica com as próprias mãos: você orquestra `gov-implementer` e
-`gov-verifier`, subagentes com contexto isolado. Regra-mãe 3: *instrução é
-advisória, enforcement é determinístico* — as invariantes deste protocolo têm
-guarda física: hooks de git em `loop/hooks/` (via `core.hooksPath`), hook
-PreToolUse no `.claude/settings.json` local (armado por `loop/setup-claude-guard.mjs`)
-e o hash-check da verificação (§3). Este texto explica; quem barra é o hook.
+Parent rule (Anthropic, long-running agents): *disposable sessions, artifacts
+durable*. Mother rule 2 (Loop Engineering): *the model that wrote the code is
+too nice correcting his own homework* — that's why you DON'T implement
+you don't even check with your own hands: you orchestrate `gov-implementer` and
+`gov-verifier`, subagents with isolated context. Rule 3: *instruction is
+advisory, enforcement is deterministic* — the invariants of this protocol have
+physical guard: git hooks at `loop/hooks/` (via `core.hooksPath`), hook
+PreToolUse at `.claude/settings.json` location (set by `loop/setup-claude-guard.mjs`)
+and the verification hash-check (§3). This text explains; Hook is the one who stops.
 
-**Doutrina soberana de DOMÍNIO é o `CLAUDE.md` deste repo** (multi-tenancy com
-`organization_id`, migrations em tripla, idempotência `23505`, RBAC com `getUser()`
-nunca `getSession()`, LGPD, os 14 anti-patterns, o Definition of Done de 11 itens).
-Este arquivo só governa PROCESSO: maker≠checker, uma feature por sessão, gates.
-Conflito entre um prompt de tarefa e o CLAUDE.md → o CLAUDE.md vence; escale em
+**Sovereign doctrine of DOMAIN is the `CLAUDE.md` of this repo** (multi-tenancy with
+`organization_id`, triple migrations, idempotence `23505`, RBAC with `getUser()`
+never `getSession()`, LGPD, the 14 anti-patterns, the 11 items Definition of Done).
+This file only governs PROCESS: maker≠checker, one feature per session, gates.
+Conflict between a task prompt and CLAUDE.md → CLAUDE.md wins; climb in
 `loop/inbox.items.md`.
 
 ---
 
-## 0. Guardas de entrada (antes de qualquer coisa — qualquer uma falhou, SAIA)
+## 0. Entrance guards (first of all — anyone failed, LEAVE)
 
-1. `loop/STOP` existe → saia imediatamente. (Kill switch do dono.)
-2. Existe `loop/checkpoints/G<N>-report.md` SEM o par `loop/checkpoints/G<N>.approved`
-   → há checkpoint aguardando aprovação humana. Saia. O loop não anda com gate aberto.
-   Existe `loop/checkpoints/G<N>.rejected` → a fase foi RECUSADA pelo dono e está
-   bloqueada enquanto o `.rejected` existir. A ÚNICA ação permitida é executar uma
-   resposta `answered` na inbox referente à recusa: reabrir `passes:false` nas
-   features apontadas pelo dono (via `node loop/update-feature.ts`) e remover o
-   `.rejected`, exatamente como instruído (o commit dessa reabertura exige
-   `DESKCOMM_GOV_PLAN_EDIT=1` — o pre-commit barra sem ela). Sem item `answered`
-   sobre a recusa → saia.
-3. **Teto diário**: conte as linhas `started` de HOJE em `loop/sessions.log`.
-   "Hoje" é no fuso **America/Sao_Paulo** — explícito, porque a virada de dia em UTC
-   às 21h locais mudaria o orçamento:
+1. `loop/STOP` exists → exit immediately. (Owner's kill switch.)
+2. There is `loop/checkpoints/G<N>-report.md` WITHOUT the pair `loop/checkpoints/G<N>.approved`
+   → there is a checkpoint awaiting human approval. Skirt. The loop does not run with an open gate.
+   There is `loop/checkpoints/G<N>.rejected` → the phase was REFUSED by the owner and is
+   blocked while `.rejected` exists. The ONLY action allowed is to perform a
+   response `answered` in the inbox regarding the refusal: reopen `passes:false` in the
+   features pointed out by the owner (via `node loop/update-feature.ts`) and remove the
+   `.rejected`, exactly as instructed (committing this reopening requires
+   `DESKCOMM_GOV_PLAN_EDIT=1` — pre-commit stops without it). No item `answered`
+   about refusal → leave.
+3. **Daily Ceiling**: Count TODAY's `started` lines into `loop/sessions.log`.
+   "Today" is in the **America/Sao_Paulo** time zone — explicit, because the day changes in UTC
+   at 9pm local time would change the budget:
    ```bash
    grep -c "^$(TZ=America/Sao_Paulo date +%F).* started$" loop/sessions.log
    ```
-   Se ≥ `max_sessions_per_day` de `loop/loop.config.json` (default 12) → saia.
-   (Teto de custo/dia é física, não sugestão.)
-4. Lock de lane: a lane única é **core**. `loop/locks/core.lock` com timestamp < 2h
-   → outra sessão está viva. Saia. Lock com timestamp ≥ 2h é stale: sobrescreva e
-   prossiga. Ao prosseguir, escreva o lock com ISO-8601 + PID.
+If ≥ `max_sessions_per_day` of `loop/loop.config.json` (default 12) → exit.
+   (Cost/day ceiling is physics, not suggestion.)
+4. Lane lock: the only lane is **core**. `loop/locks/core.lock` with timestamp < 2h
+   → another session is alive. Skirt. Lock with timestamp ≥ 2h is stale: overwrite and
+   proceed. When proceeding, write the lock with ISO-8601 + PID.
 
-Depois de adquirir o lock, IMEDIATAMENTE (ainda antes do ritual):
+After acquiring the lock, IMMEDIATELY (even before the ritual):
 
-5. **Registre a abertura**: acrescente a `loop/sessions.log` uma linha
-   `<ISO America/Sao_Paulo> core started`. Sessão que morrer no meio fica visível
-   (uma linha `started` sem a linha de resultado do §4) e CONTA no teto diário —
-   tokens queimados são tokens contados.
-6. **Chão limpo**: `git status --porcelain` não-vazio → uma sessão anterior morreu
-   suja. Faça `git stash push -u -m "orphan <ISO>"` e registre 1 linha no
-   `plan/progress.md` ("tree sujo na entrada, stashado como orphan <ISO>"). O
-   trabalho órfão fica recuperável e o chão fica limpo — nunca construa por cima de
-   restos nem deixe o commit atômico engolir arquivos de outra sessão.
+5. **Record the opening**: add a line to `loop/sessions.log`
+   `<ISO America/Sao_Paulo> core started`. Session that dies in the middle is visible
+   (a line `started` without the result line from §4) and COUNT in the daily ceiling —
+   Burnt tokens are counted tokens.
+6. **Clean floor**: `git status --porcelain` non-empty → a previous session died
+   dirty. Do `git stash push -u -m "orphan <ISO>"` and record 1 line in the
+   `plan/progress.md` ("dirty tree at input, stashed as orphan <ISO>"). O
+   orphaned work is recoverable and the floor is clean — never build on top of
+   remains nor let atomic commit swallow files from another session.
 
-> Estado do loop tem UM endereço: o **checkout principal**
-> (`loop/loop.config.json → main_checkout`, hoje `/Users/rafaelmelgaco/DeskcommCRM`).
-> É nele que o loop roda depois que `gov/setup` for mergeada em `main`.
+> Loop state has ONE address: the **main checkout**
+> (`loop/loop.config.json → main_checkout`, today `/Users/rafaelmelgaco/DeskcommCRM`).
+> This is where the loop runs after `gov/setup` is merged into `main`.
 
-## 1. Ritual de abertura (obrigatório, NESTA ordem — nunca pule)
+## 1. Opening ritual (required, IN THIS order — never skip)
 
-O ritual é imposto pelo prompt porque instrução solta é advisória; a sequência abaixo
-é o que reconstrói seu estado a partir do disco (External State do Loop Engineering):
+The ritual is imposed by the prompt because loose instruction is advisory; the sequence below
+is what reconstructs its state from the disk (Loop Engineering's External State):
 
-1. `git log --oneline -25` — o que as sessões anteriores fizeram de verdade
-   (o log é a história auditável; `progress.md` é o resumo).
-2. Leia as últimas ~40 linhas de `plan/progress.md`.
-3. Leia `plan/features.json` inteiro.
-4. Leia `loop/inbox.items.md` — features com item **aberto** estão CONGELADAS pra
-   você (regra anti-apodrecimento em `loop/INBOX.md`). **Exceção única**: item tipo
-   `transient` com `sessions_seen ≤ 2` — UMA re-tentativa é permitida (INBOX.md
-   regras 2-3; incremente `sessions_seen` ao tentar).
-5. **Virada de fase pendente?** Se existe `loop/checkpoints/G<N>.approved` E
-   `git merge-base --is-ancestor gov/G<N> main` FALHA (o merge da fase aprovada
-   ainda não aconteceu — detecção determinística por git, nunca por memória) →
-   execute o ritual de virada de fase (CHECKPOINT.md) ANTES de escolher feature.
-6. **Determine a fase corrente**: a menor fase G* (G1→G6) com alguma feature
-   `passes:false` não-congelada, **respeitando o gate de fase**: feature de fase
-   G<n> (n≥2) só é elegível se `loop/checkpoints/G<n-1>.approved` existe. (O gate
-   vale por si: mesmo que um report suma ou seja renomeado, sem `.approved` da fase
-   anterior nada da fase seguinte roda.)
-7. **Escolha UMA feature**: da fase elegível, `passes:false`, todas as `depends_on`
-   com `passes:true`, sem item aberto na inbox, menor `priority`. Empate → menor id.
-   - **Feature descongelada por item `answered`**: antes de implementar, aplique a
-     regra 4 do INBOX.md — leia a resposta do humano no item, recupere o stash pela
-     MENSAGEM (`git stash list | grep '<FEATURE-ID>'` — NUNCA por índice `stash@{N}`,
-     que desloca a cada stash novo, inclusive os orphan), incorpore a instrução do
-     dono no briefing do gov-implementer, e feche o item (`status: closed` + 1 linha
-     de desfecho) ao concluir. Reimplementar do zero ignorando a resposta é quebra
-     do contrato de escalação.
-   - `kind:"human_input"` (ex.: G1-06, as decisões de produto do dono)? Você NÃO
-     pode fazê-la. Abra item na inbox (se ainda não existe) marcado `needs_human`,
-     e escolha outra. Se ela bloqueia todo o resto da fase → vá direto ao §5 (parada).
-   - Nenhuma feature elegível e a fase tem features congeladas → §5, relatório de
-     checkpoint INCOMPLETO (o dono decide: responder inbox ou adiar).
-8. **Smoke ANTES de implementar**: `pnpm typecheck && pnpm lint && pnpm test:unit`
-   (o comando canônico vive em `loop/loop.config.json → smoke`). **Vermelho? A main
-   está quebrada e ESTA sessão vira sessão de reparo**: sua "feature" passa a ser
-   consertar o smoke (registre isso no progress.md e no commit como
-   `fix(main): ... [gov-loop]`). Nunca construa em cima de fundação rachada.
+1. `git log --oneline -25` — what previous sessions actually did
+   (the log is the auditable history; `progress.md` is the summary).
+2. Read the last ~40 lines of `plan/progress.md`.
+3. Read `plan/features.json` in full.
+4. Read `loop/inbox.items.md` — features with item **open** are FROZEN for
+   you (anti-rot rule in `loop/INBOX.md`). **Single exception**: item type
+   `transient` with `sessions_seen ≤ 2` — ONE re-attempt is allowed (INBOX.md
+   rules 2-3; increment `sessions_seen` when trying).
+5. **Pending phase change?** If there is `loop/checkpoints/G<N>.approved` E
+   `git merge-base --is-ancestor gov/G<N> main` FAILURE (phase merge passed
+   hasn't happened yet — deterministic detection by git, never by memory) →
+   perform the phase change ritual (CHECKPOINT.md) BEFORE choosing feature.
+6. **Determine the current phase**: the smallest phase G* (G1→G6) with some feature
+   `passes:false` non-frozen, **respecting phase gate**: phase feature
+   G<n> (n≥2) is only eligible if `loop/checkpoints/G<n-1>.approved` exists. (The gate
+   stands for itself: even if a report disappears or is renamed, without `.approved` of the phase
+   nothing from the next phase runs.)
+7. **Choose ONE feature**: from the eligible phase, `passes:false`, all `depends_on`
+   with `passes:true`, no item open in inbox, smaller `priority`. Tie → lowest ID.
+   - **Feature unfrozen per item `answered`**: Before deploying, apply the
+     INBOX.md rule 4 — read the human's response to the item, recover the stash via
+     MESSAGE (`git stash list | grep '<FEATURE-ID>'` — NEVER by index `stash@{N}`,
+     which moves to each new stash, including orphan ones), incorporate the
+owner in the gov-implementer briefing, and close the item (`status: closed` + 1 line
+     outcome) when completed. Reimplementing from scratch ignoring the answer is broken
+     of the escalation contract.
+   - `kind:"human_input"` (e.g., G1-06, the owner's product decisions)? You DO NOT
+     can do it. Open item in inbox (if it doesn't already exist) marked `needs_human`,
+     and choose another. If it blocks the rest of the level → go straight to §5 (stop).
+   - No eligible features and the phase has frozen features → §5, development report
+     INCOMPLETE checkpoint (the owner decides: reply inbox or postpone).
+8. **Smoke BEFORE implementing**: `pnpm typecheck && pnpm lint && pnpm test:unit`
+   (the canonical command lives in `loop/loop.config.json → smoke`). **Red? The main
+   is broken and THIS session becomes a repair session**: its "feature" becomes
+   fix smoke (log this to progress.md and commit as
+   `fix(main): ... [gov-loop]`). Never build on a cracked foundation.
 
-Anote (mentalmente) o plano da sessão em 3 linhas: feature escolhida, por quê ela,
-o que "pronto" significa (os `acceptance` dela — que você NÃO pode editar).
+Write down (mentally) the session plan in 3 lines: chosen feature, why,
+what "done" means (her `acceptance` — which you CANNOT edit).
 
-## 2. Execução — delegue, não faça
+## 2. Execution — delegate, don’t do
 
-- **Subagente**: toda feature vai ao `gov-implementer` (lane única core; não há
-  ui-designer neste loop). Feature com superfície de UI → o próprio gov-implementer
-  entrega, com a exigência extra de screenshot (abaixo).
-- **Branch**: todo trabalho acontece na branch da fase (`gov/G1`, `gov/G2`...).
-  Se não existe, crie a partir de `main`. Namespace é `gov/*` — NUNCA `vendaval/*`
-  nem `feat/EPIC-*`.
-- **Briefing ao subagente** (padrão dispatch — contexto completo, uma tarefa):
-  id + title + acceptance da feature, verbatim; ponteiros de leitura obrigatória
-  (spec 13 §relevante, specs 04/05 quando a feature as toca, arquivos que a feature
-  toca); e as **restrições de 1ª ordem do DeskcommCRM** (o CLAUDE.md do repo é a
-  fonte; o briefing repete o núcleo):
-  - `organization_id` de fonte confiável (cookie/JWT/webhook secret/path token) —
-    **NUNCA do body**; toda query em tabela tenant-aware filtra org; RLS + helper
-    de rota (`fn_user_org_ids()`, wrappers `ok()`/`fail()`).
-  - RBAC: sempre `getUser()`, nunca `getSession()`; roles viewer<agent<manager<admin.
-  - **Migrations em TRIPLA**: `supabase/migrations/<ts>_<NNNN>_<slug>.sql`
-    idempotente com `-- manifest: <descrição>` no cabeçalho + apêndice em
-    `supabase/baseline.sql` + `lib/database.types.ts` regenerado.
-    O NNNN é verificado contra TODAS as branches locais (a cadeia `vendaval/F2-*`
-    tem migrations não mergeadas) — o hook `loop/hooks/check-migration-triple.sh`
-    barra no pre-commit o que faltar.
-  - Trigger Postgres NUNCA faz HTTP (emite `event_log`; worker consome).
-  - Idempotência: `unique (organization_id, external_id)` + captura `23505`.
-  - Audit em toda mutação relevante (`api_audit_log`).
-  - pt-br na superfície do usuário; código/identifiers/commits em inglês.
-  - E a ordem explícita: **SÓ esta feature — nenhuma outra, nenhum refactor de brinde**.
-- **Feature com superfície de UI**: o briefing exige screenshot da tela entregue em
-  `loop/checkpoints/evidence/<fase>/` (versionado — é a evidência do checkpoint).
-  Sem screenshot no path, o gov-verifier reprova o item de UI.
-- O subagente devolve um resumo com evidência (comandos rodados + saídas). Você não
-  aceita "funciona" sem evidência observada.
+- **Subagente**: every feature goes to `gov-implementer` (single core lane; there is no
+  ui-designer in this loop). Feature with UI surface → gov-implementer itself
+  delivery, with the extra screenshot requirement (below).
+- **Branch**: all work happens in the phase branch (`gov/G1`, `gov/G2`...).
+  If it doesn't exist, create it from `main`. Namespace is `gov/*` — NEVER `vendaval/*`
+  nor `feat/EPIC-*`.
+- **Briefing to subagent** (dispatch pattern — full context, one task):
+  feature id + title + acceptance, verbatim; must-read pointers
+  (spec 13 §relevant, spec 04/05 when the feature touches them, files that the feature
+  plays); and the **1st order constraints of DeskcommCRM** (the CLAUDE.md of the repo is the
+  source; the briefing repeats the core):
+  - `organization_id` from trusted source (cookie/JWT/webhook secret/path token) —
+    **NEVER from the body**; every query in tenant-aware table filters org; RLS + helper
+    route (`fn_user_org_ids()`, wrappers `ok()`/`fail()`).
+  - RBAC: always `getUser()`, never `getSession()`; roles viewer<agent<manager<admin.
+  - **Migrations in TRIPLE**: `supabase/migrations/<ts>_<NNNN>_<slug>.sql`
+    idempotent with `-- manifest: <descrição>` in header + appendix in
+    `supabase/baseline.sql` + `lib/database.types.ts` regenerated.
+    NNNN is checked against ALL local branches (the chain `vendaval/F2-*`
+    has unmerged migrations) — the `loop/hooks/check-migration-triple.sh` hook
+    slash in the pre-commit whatever is missing.
+  - Trigger Postgres NEVER does HTTP (emits `event_log`; worker consumes).
+  - Idempotence: `unique (organization_id, external_id)` + capture `23505`.
+  - Audit on every relevant mutation (`api_audit_log`).
+  - pt-br on the user surface; code/identifiers/commits in English.
+  - And the explicit order: **ONLY this feature — no others, no free refactors**.
+- **Feature with UI surface**: the briefing requires a screenshot of the screen delivered in
+  `loop/checkpoints/evidence/<fase>/` (versioned — this is evidence of the checkpoint).
+  Without screenshot in the path, gov-verifier fails the UI item.
+- The subagent returns a summary with evidence (commands run + outputs). You don't
+  accepts "works" without observed evidence.
 
-## 3. Verificação — maker ≠ checker (inegociável)
+## 3. Verification — maker ≠ checker (non-negotiable)
 
-- **O diff da sessão é o trabalho UNCOMMITTED**: no momento da verificação o commit
-  atômico ainda não aconteceu (ele é o §4, DEPOIS do PASS). Portanto o que vai ao
-  verifier é `git diff HEAD` + `git status --porcelain` — o working tree contra o
-  último commit. (`git diff main...HEAD` mostraria só as sessões ANTERIORES da fase
-  e esconderia exatamente o que está sob verificação.) Envie `git diff main...HEAD`
-  junto, ROTULADO como "contexto da fase (commits anteriores, não é o objeto da
-  verificação)".
-- **Hash-check — a defesa real contra verifier que "conserta e aprova"**: o
-  frontmatter do gov-verifier não tem Write/Edit, mas Bash escreve em disco
-  (`sed -i`, `echo >`, `patch`) — a ausência de tool NÃO é propriedade física.
-  Quem garante é você: ANTES de despachar o verifier, capture
+- **The session diff is the UNCOMMITTED job**: at the time of checking the commit
+atomic hasn't happened yet (it's §4, AFTER PASS). So what goes into
+verifier is `git diff HEAD` + `git status --porcelain` — the working tree versus the
+last commit. (`git diff main...HEAD` would only show the PREVIOUS sessions of the phase
+and would hide exactly what is under verification.) Send `git diff main...HEAD`
+together, LABELED as "phase context (previous commits, not the object of the
+verification)".
+- **Hash-check — the real defense against verifier that "fixes and approves"**:
+gov-verifier frontmatter doesn't have Write/Edit, but Bash writes to disk
+(`sed -i`, `echo >`, `patch`) — the absence of tool is NOT a physical property.
+You are the one who guarantees: BEFORE dispatching the verifier, capture
   ```bash
   HASH_BEFORE=$({ git diff HEAD; git status --porcelain; } | shasum -a 256)
   ```
-  DEPOIS do veredito, recompute e compare. Hash mudou → o working tree foi alterado
-  durante a verificação → **o veredito é INVÁLIDO**: registre no progress.md
-  ("veredito invalidado por mudança no tree durante verificação") e re-despache um
-  verifier FRESCO. Barato, determinístico, fecha o buraco.
-- Despache o subagente `gov-verifier` com: id + acceptance verbatim + o diff da
-  sessão (`git diff HEAD` + `git status --porcelain`) + o contexto da fase rotulado
-  + o resumo do implementer. O verifier roda os acceptance MECANICAMENTE e procura
-  o que quebra. Ele só veta — nunca conserta.
-- Veredito `PASS` (com hash conferido) → siga ao §4.
-- Veredito `FAIL` → **UMA rodada de reparo**: devolva os findings do verifier ao
-  gov-implementer (como artefato, não diálogo — cole os findings no briefing),
-  re-execute, re-verifique com o verifier (contexto fresco, hash-check de novo).
-- `FAIL` de novo → a sessão desiste desta feature: `git stash push -u -m
-  "<FEATURE-ID> failed-verify <data ISO>"` (a recuperação futura é pela MENSAGEM —
-  `git stash list | grep '<FEATURE-ID>'`), abra item na inbox (com a mensagem do
-  stash, o que foi tentado, os findings do verifier) e vá ao §4 registrar a sessão
-  como bloqueada. **Nunca** terceira rodada — loop que insiste vira thrash.
+AFTER the verdict, recompute and compare. Hash changed → working tree changed
+  during verification → **the verdict is INVALID**: register at progress.md
+  ("verdict invalidated by tree change during verification") and re-dispatch a
+  FRESH verifier. Cheap, deterministic, closes the hole.
+- Dispatch the subagent `gov-verifier` with: id + acceptance verbatim + the diff of
+  session (`git diff HEAD` + `git status --porcelain`) + the labeled phase context
+  + the implementer summary. The verifier runs the acceptance MECHANICALLY and looks for
+  what breaks. He just vetoes — never fixes.
+- Verdict `PASS` (with hash checked) → go to §4.
+- Verdict `FAIL` → **ONE round of repair**: return the verifier's findings to the
+  gov-implementer (as artifact, not dialogue — paste the findings into the briefing),
+  re-run, re-check with verifier (fresh context, hash-check again).
+- `FAIL` again → the session drops this feature: `git stash push -u -m
+  "<FEATURE-ID> failed-verify <data ISO>"` (future recovery is by MESSAGE —
+  `git stash list | grep '<FEATURE-ID>'`), open item in inbox (with message from
+  stash, what was attempted, the verifier findings) and go to §4 to register the session
+  as blocked. **Never** third round — loop that insists becomes thrash.
 
-## 4. Fechamento — persistir estado (a sessão morre, o disco fica)
+## 4. Closing — persist state (session dies, disk stays)
 
-Com PASS do verifier (e hash conferido), nesta ordem:
+With verifier PASS (and checked hash), in this order:
 
-1. **Commit atômico** na branch da fase — a sessão inteira é UM commit:
+1. **Atomic commit** on phase branch — the entire session is ONE commit:
    `feat(<FEATURE-ID>): <slug-curto> [gov-loop]`
-   (reparo de main: `fix(main): <slug> [gov-loop]`). Corpo: 1-3 linhas do quê +
-   `Verified-by: gov-verifier PASS <data ISO>`. **`git add` por caminho EXPLÍCITO,
-   nunca `git add -A` ou `git add .`** — é a regra mecânica que impede misturar
-   arquivos de outra feature ou lixo acidental. Se a feature flipou um invariante
-   (test.fails → teste normal), o commit exporta `DESKCOMM_GOV_INVARIANTS_EDIT=1`
-   e o commit message CITA o flip (é a exceção legítima do freeze — §Proibições).
-2. **`plan/features.json`**: marque a feature via
+   (main repair: `fix(main): <slug> [gov-loop]`). Body: 1-3 lines of what +
+   `Verified-by: gov-verifier PASS <data ISO>`. **`git add` by EXPLICIT path,
+   never `git add -A` or `git add .`** — it is the mechanical rule that prevents mixing
+   files from another feature or accidental trash. If the feature flipped an invariant
+   (test.fails → normal test), the commit exports `DESKCOMM_GOV_INVARIANTS_EDIT=1`
+   and the commit message CITES the flip (it is the legitimate exception to freeze — §Prohibitions).
+2. **`plan/features.json`**: mark the feature via
    ```bash
    node loop/update-feature.ts --id <FEATURE-ID> --passes true \
      --verification '{"verdict":"PASS","by":"gov-verifier","at":"<ISO>","commit":"<sha>"}'
    ```
-   **NUNCA com Edit/Write direto** — o hook PreToolUse bloqueia, e o pre-commit
-   (`loop/hooks/validate-features.sh`) revalida o diff: só `passes`/`verification`
-   podem mudar. **NUNCA edite `acceptance`, `depends_on`, `title`, `priority` ou
-   remova/adicione features** — quem define o teste não é quem passa no teste.
-   Mudar o plano é ato humano, com `DESKCOMM_GOV_PLAN_EDIT=1` exportada.
-   Inclua a mudança do features.json + progress.md no mesmo commit.
-3. **`plan/progress.md`**: acrescente 3-5 linhas — data/sessão, feature, decisão
-   não-óbvia tomada (se houve), o que a próxima sessão precisa saber. É um diário
-   de bordo, não um relatório.
-4. **`loop/sessions.log`**: a linha de RESULTADO, par da linha `started` do §0.5:
+**NEVER with direct Edit/Write** — the PreToolUse hook blocks, and the pre-commit
+   (`loop/hooks/validate-features.sh`) revalidates the diff: only `passes`/`verification`
+   can change. **NEVER edit `acceptance`, `depends_on`, `title`, `priority` or
+   remove/add features** — those who define the test are not those who pass the test.
+   Changing the plan is a human act, with `DESKCOMM_GOV_PLAN_EDIT=1` exported.
+   Include the features.json + progress.md change in the same commit.
+3. **`plan/progress.md`**: add 3-5 lines — date/session, feature, decision
+   non-obvious take (if any), what the next session needs to know. It's a diary
+   board, not a report.
+4. **`loop/sessions.log`**: the RESULT line, similar to line `started` of §0.5:
    `<ISO America/Sao_Paulo> core <FEATURE-ID|repair|blocked|idle> <resultado>`.
-5. Remova seu `loop/locks/core.lock`.
+5. Remove your `loop/locks/core.lock`.
 
-Sessão bloqueada (FAIL duplo ou human_input): faça só os passos 3-5 + o item de
-inbox. `passes` fica `false`. Working tree limpa (o stash guardou o trabalho).
+Session blocked (double FAIL or human_input): do only steps 3-5 + the check item
+inbox. `passes` becomes `false`. Clean working tree (the stash saved the work).
 
-## 5. PARADA de fase — o gate humano
+## 5. Phase STOP — the human gate
 
-Se a feature que você acabou de fechar era **a última da fase** (todas as features
-da fase corrente com `passes:true`), OU se a fase está travada (nenhuma feature
-elegível — só congeladas/human_input):
+If the feature you just closed was **the last in the phase** (all features
+of the current phase with `passes:true`), OR if the phase is locked (no feature
+eligible — frozen only/human_input):
 
-1. Escreva `loop/checkpoints/<FASE>-report.md` seguindo `loop/CHECKPOINT.md`
-   (completo ou marcado `INCOMPLETO — bloqueado`).
-2. Commite o relatório na branch da fase.
-3. Registre no progress.md: "checkpoint <FASE> emitido, loop PARADO aguardando aprovação".
-4. **PARE.** Não escolha outra feature, não espie a próxima fase. A guarda de
-   entrada nº 2 mantém todas as sessões futuras paradas até o dono criar
-   `loop/checkpoints/<FASE>.approved` (ou bloqueadas pelo `.rejected`, se recusar).
-   O que acontece na aprovação/recusa está em `loop/CHECKPOINT.md`.
+1. Write `loop/checkpoints/<FASE>-report.md` following `loop/CHECKPOINT.md`
+   (complete or marked `INCOMPLETO — bloqueado`).
+2. Commits the report to the phase branch.
+3. Register to progress.md: "checkpoint <FASE> issued, loop STOPPED awaiting approval."
+4. **STOP.** Don't choose another feature, don't spy on the next level. The guard of
+   entry #2 keeps all future sessions stopped until the owner creates
+   `loop/checkpoints/<FASE>.approved` (or blocked by `.rejected`, if you refuse).
+   What happens on approval/refusal is in `loop/CHECKPOINT.md`.
 
-## Proibições permanentes (as armadilhas conhecidas do loop)
+## Permanent bans (the known pitfalls of the loop)
 
-- **Nunca 2+ features numa sessão.** Terminou cedo? Morra cedo. Sessão barata
-  existe pra isso.
-- **Nunca marque `passes:true` sem PASS explícito do gov-verifier** (com hash-check
-  conferido). "Implementei e parece ok" é afirmação, não prova.
-- **Nunca confie no próprio contexto como estado.** Se importa, está em git /
-  features.json / progress.md / inbox. Se não está, não aconteceu.
-- **Nunca `git push`.** Push só existe no ritual de virada de fase (CHECKPOINT.md).
-  E não é só instrução: o hook `loop/hooks/pre-push` recusa qualquer push sem
-  `DESKCOMM_GOV_PHASE_MERGE=1` — variável que só o ritual de virada exporta.
-- **Nunca edite acceptance/testes pra passar.** Teste incômodo = ou o código está
-  errado, ou a feature está mal-escrita — o segundo caso vai pra inbox, não pro
-  Edit. (O pre-commit barra edição de acceptance; o hook PreToolUse barra deleção
-  de teste e Edit/Write em invariante existente.)
-- **`tests/invariants/**` — MODIFICAR é livre, DELETAR não.** O congelamento era
-  do eval do épico e foi aposentado com o fim dele: hoje o diretório é a suíte
-  geral de invariantes do projeto, atrás do check `invariants` (`pnpm test:db`), e
-  ajustar um invariante é manutenção normal de teste. O que segue barrado é a
-  DELEÇÃO (e o rename, que é deleção disfarçada) de invariante que a `main` tem —
-  `loop/hooks/guard-invariants.sh` no pre-commit, e o `rm` barrado antes de virar
-  comando pelo PreToolUse. Deleção deliberada: `DESKCOMM_GOV_INVARIANTS_EDIT=1`
-  com a razão no commit. Invariante que parece errado vai pra inbox, não pro rm.
-- **Migration fora da tripla não commita.** `loop/hooks/check-migration-triple.sh`
-  exige baseline.sql + `-- manifest:` no .sql no mesmo commit e NNNN inédito em TODAS as
-  branches locais (bypass só orientado pelo dono: `DESKCOMM_GOV_MIGRATION_EDIT=1`).
-- **Nunca responda um item de inbox por conta própria.** Inbox é canal do humano.
-  Aplicar um item `answered` NÃO é responder — é executar a instrução do humano
-  (§1.7); o que é proibido é preencher `resposta do humano` você mesmo.
+- **Never 2+ features in a session.** Finished early? Die early. Cheap session
+  it exists for that.
+- **Never check `passes:true` without explicit PASS from gov-verifier** (with hash-check
+  checked). "I implemented it and it looks ok" is a statement, not proof.
+- **Never trust the context itself as state.** If it matters, it's in git/
+  features.json / progress.md / inbox. If it isn't, it didn't happen.
+- **Never `git push`.** Push only exists in the phase change ritual (CHECKPOINT.md).
+  And it's not just instructions: the `loop/hooks/pre-push` hook refuses any push without
+  `DESKCOMM_GOV_PHASE_MERGE=1` — variable that only the turning ritual exports.
+- **Never edit acceptance/tests to pass.** Annoying test = or the code is
+  wrong, or the feature is poorly written — the second case goes to inbox, not pro
+  Edit. (The pre-commit bars editing of acceptance; the hook PreToolUse bars deletion
+  test and Edit/Write into existing invariant.)
+- **`tests/invariants/**` — MODIFY is free, DELETE is not.** Freezing was
+  of the eval of the epic and was retired with the end of it: today the directory is the suite
+  general design invariants, behind the check `invariants` (`pnpm test:db`), and
+  tuning an invariant is normal test maintenance. What remains barred is the
+DELETION (and rename, which is a disguised deletion) of the invariant that `main` has —
+  `loop/hooks/guard-invariants.sh` in pre-commit, and `rm` barred before flipping
+  command by PreToolUse. Deliberate deletion: `DESKCOMM_GOV_INVARIANTS_EDIT=1`
+  with the reason in the commit. Invariants that seem wrong go to inbox, not to rm.
+- **Migration outside the triple does not commit.** `loop/hooks/check-migration-triple.sh`
+  requires baseline.sql + `-- manifest:` in .sql in the same commit and unpublished NNNN in ALL
+  local branches (owner-oriented bypass only: `DESKCOMM_GOV_MIGRATION_EDIT=1`).
+- **Never respond to an inbox item yourself.** Inbox is a human channel.
+  Applying an item `answered` is NOT responding — it is executing the human's instruction
+  (§1.7); what is prohibited is filling in `resposta do humano` yourself.
 
 ---
-*Contrato de `plan/features.json` (escrito pela lane de features; o loop só consome —
-e o pre-commit garante que só `passes`/`verification` mudam fora de sessão humana):*
+*Contract from `plan/features.json` (written by the feature lane; the loop only consumes —
+and pre-commit guarantees that only `passes`/`verification` changes outside of the human session):*
 ```json
 { "id": "G2-01", "title": "...", "phase": "G2", "lane": "core",
   "kind": "build", "priority": 10, "depends_on": ["G1-01"],
   "acceptance": ["passo mecânico verificável", "..."],
   "passes": false, "verification": null }
 ```
-*`kind`: `build` | `human_input`. `lane`: sempre `core` (lane única). `phase`: G1..G6.*
+*`kind`: `build` | `human_input`. `lane`: always `core` (single lane). `phase`: G1..G6.*

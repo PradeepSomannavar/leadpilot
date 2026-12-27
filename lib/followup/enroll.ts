@@ -1,33 +1,21 @@
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-import { ERRO_SEM_CANAL, ehSemCanalDeAtendimento } from "@/lib/atendimento/erro-de-canal";
-import { assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-import { beginServiceAtOrigin } from "@/lib/atendimento/origem";
-/**
- * Inscrição de um contato num fluxo publicado.
- *
- * Extraído do POST /api/v1/ai/followups/enrollments para o mesmo caminho
- * servir a ação de webhook (service-role + organization_id da regra).
- */
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+import { ERRO_SEM_CANAL, isMissingServiceChannel } from "@/lib/customer-service/channel-error";
+import { assertServiceBoundarySupabase } from "@/lib/customer-service/source";
+import { beginServiceAtOrigin } from "@/lib/customer-service/source";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
-import { invalidarRetrato } from "@/lib/cron/piso-ocioso";
+import { invalidateSnapshot } from "@/lib/cron/floor-idle";
 import {
   createSupabaseFollowupGateDb,
   resolveAgentForAutomaticTrigger,
 } from "@/lib/followup/agent-followup-gate";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 
-/**
- * A frase da recusa por falta de canal — a mesma que a tela mostra (#3923).
- *
- * Ela diz o que FAZER, não só o que falhou: quem recebe é quem acabou de tentar
- * inscrever um cliente e não tem número pareado na instalação. A tela tem a
- * própria chave de i18n (`FollowupDoContato`, frase idêntica): o texto da tela
- * muda com o idioma da sessão lá, e este aqui é o que o consumidor da API lê.
- */
-export const MENSAGEM_SEM_NUMERO_CONECTADO =
-  "Conecte um número de WhatsApp antes de iniciar o follow-up.";
+
+export const NO_CONNECTED_NUMBER_MESSAGE =
+  "Connect a WhatsApp number before starting the follow-up.";
 
 export const ENROLLMENT_LIST_COLUMNS =
   "id, pointer_id, version_id, contact_id, status, current_node_id, next_eval_at, outcome, started_at, completed_at, updated_at";
@@ -64,15 +52,14 @@ export async function enrollFollowupFlow(
     .eq("id", pointerId)
     .maybeSingle();
   if (pointerErr) return { ok: false, code: "internal_error", message: pointerErr.message, status: 500 };
-  if (!pointer) return { ok: false, code: "not_found", message: "Fluxo não encontrado.", status: 404 };
-  // Roteiro de atendimento não se inscreve pelo relógio: ele começa no turno do
-  // agente (palavra-gatilho ou roteador). O banco recusaria a linha
-  // (`trg_enrollment_superficie_coerente`); aqui a recusa vira mensagem legível.
+  if (!pointer) return { ok: false, code: "not_found", message: "Flow not found.", status: 404 };
+
+
   if (pointer.surface === "atendimento") {
     return {
       ok: false,
       code: "flow_not_enrollable",
-      message: "Roteiro de atendimento começa na conversa, não por inscrição.",
+      message: "A support script starts in the conversation, not by enrollment.",
       status: 422,
     };
   }
@@ -81,7 +68,7 @@ export async function enrollFollowupFlow(
     return {
       ok: false,
       code: "flow_not_active",
-      message: "Fluxo não está ativo (precisa estar publicado).",
+      message: "Flow isn't active (it needs to be published).",
       status: 422,
     };
   }
@@ -93,7 +80,7 @@ export async function enrollFollowupFlow(
     .eq("id", contactId)
     .maybeSingle();
   if (contactErr) return { ok: false, code: "internal_error", message: contactErr.message, status: 500 };
-  if (!contact) return { ok: false, code: "not_found", message: "Contato não encontrado.", status: 404 };
+  if (!contact) return { ok: false, code: "not_found", message: "Contact not found.", status: 404 };
 
   const { data: version, error: versionErr } = await supabase
     .from("followup_flow_versions")
@@ -103,19 +90,17 @@ export async function enrollFollowupFlow(
     .maybeSingle();
   if (versionErr) return { ok: false, code: "internal_error", message: versionErr.message, status: 500 };
   if (!version) {
-    return { ok: false, code: "internal_error", message: "Version ativa do fluxo não encontrada.", status: 500 };
+    return { ok: false, code: "internal_error", message: "Active version of the flow not found.", status: 500 };
   }
 
   const graph = flowGraphSchema.parse(version.graph);
   const triggerNode = graph.nodes.find((n) => n.type === "trigger");
   if (!triggerNode) {
-    return { ok: false, code: "internal_error", message: "Grafo publicado sem nó trigger.", status: 500 };
+    return { ok: false, code: "internal_error", message: "Published graph without a trigger node.", status: 500 };
   }
 
   // Task 8.6: fixa qual agente arma este enrollment. Se o caller passou agentId,
-  // valida que é um agente DA ORG (nunca confia no body pra tenancy). Senão,
-  // resolve do próprio pointer (agentes publicados que o habilitam) — mesmo
-  // pick determinístico do silence-sweep. Sem nenhum resolvível → null (ok).
+  // valida que é um agente DA ORG (nunca confia no body pra tenancy).
   let agentId: string | null = null;
   if (input.agentId !== undefined) {
     const { data: agent, error: agentErr } = await supabase
@@ -125,7 +110,7 @@ export async function enrollFollowupFlow(
       .eq("id", input.agentId)
       .maybeSingle();
     if (agentErr) return { ok: false, code: "internal_error", message: agentErr.message, status: 500 };
-    if (!agent) return { ok: false, code: "not_found", message: "Agente não encontrado.", status: 404 };
+    if (!agent) return { ok: false, code: "not_found", message: "Agent not found.", status: 404 };
     agentId = input.agentId;
   } else {
     agentId = await resolveAgentForAutomaticTrigger(
@@ -135,28 +120,19 @@ export async function enrollFollowupFlow(
     );
   }
 
-  // #3923 — SEM CANAL CONECTADO, ISSO NÃO É UM BUG: É UM ESTADO.
-  //
-  // `beginServiceAtOrigin` faz `throw error` com o erro do PostgREST, e sem
-  // tratamento ele saía da rota como 500 SEM CORPO (o defeito medido na issue).
-  // A recusa do banco está certa — sem sessão de canal não há conversa para
-  // nascer —, então o que muda é só o reconhecimento: a mesma régua de
-  // `lib/contacts/conversa-ao-criar.ts` (mensagem `service_channel_not_found`),
-  // devolvida como erro tratado para a rota montar o envelope e a tela dizer o
-  // que fazer. Qualquer OUTRO erro segue propagando: não é desta fatia decidir
-  // que 500 virou 4xx.
+
   let boundary: ServiceBoundary;
   try {
     boundary = input.resolveServiceBoundary
       ? await input.resolveServiceBoundary()
       : await beginServiceAtOrigin(supabase, organizationId, contactId);
     if (input.resolveServiceBoundary) await assertServiceBoundarySupabase(supabase, boundary);
-  } catch (erro) {
-    if (!ehSemCanalDeAtendimento(erro)) throw erro;
+  } catch (errorLocal) {
+    if (!isMissingServiceChannel(errorLocal)) throw errorLocal;
     return {
       ok: false,
       code: ERRO_SEM_CANAL,
-      message: MENSAGEM_SEM_NUMERO_CONECTADO,
+      message: NO_CONNECTED_NUMBER_MESSAGE,
       status: 409,
     };
   }
@@ -184,7 +160,7 @@ export async function enrollFollowupFlow(
       return {
         ok: false,
         code: "conflict",
-        message: "Este contato já está em um follow-up ativo (1 por lead na organização).",
+        message: "This contact is already in an active follow-up (1 per lead in the organization).",
         status: 409,
       };
     }
@@ -196,10 +172,9 @@ export async function enrollFollowupFlow(
     };
   }
 
-  // #3694: o cron do follow-up pula o tick quando não há inscrição vencida, e o
-  // retrato do piso ocioso vale 30 s. Quem acabou de inscrever espera o fluxo
-  // COMEÇAR na batida seguinte, não uma janela depois.
-  invalidarRetrato();
+
+
+  invalidateSnapshot();
 
   if (input.actorUserId) {
     void audit({

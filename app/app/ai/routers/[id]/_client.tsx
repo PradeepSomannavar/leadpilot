@@ -3,7 +3,7 @@ import { senderRoutesSchema, type SenderRoute } from "@/lib/ai/agents/sender-rou
 import * as React from "react";
 import Link from "next/link";
 import { useRouter as useNextRouter } from "next/navigation";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -40,7 +40,7 @@ import {
   useDeleteRouter,
   useSaveMembers,
   useTestRouter,
-  useEstagiosDoFunil,
+  usePipelineStageSummaries,
   type RouterDetailState,
   type RouterMemberInput,
   type RouterTestResult,
@@ -48,10 +48,10 @@ import {
 import type { ClassifierModelOption } from "@/lib/ai/classifier-models";
 import type { ChannelSessionLite } from "../../agents/[id]/_components/AgentForm";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
-// #2155 — funil/etapa de DESTINO da intenção: o card vai para o funil do produto.
+// #2155 — destination pipeline/stage for the intent: the card goes to the product pipeline.
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 import { useT } from "@/hooks/i18n/useT";
-import type { NumeroSemRoteador } from "../estado-dos-numeros";
+import type { NumberWithoutRouter } from "../numbers-state";
 
 interface AgentLite {
   id: string;
@@ -63,21 +63,18 @@ interface Props {
   initialState: RouterDetailState;
   agents: AgentLite[];
   channelSessions: ChannelSessionLite[];
-  /** Só os modelos que esta organização consegue usar — ver lib/ai/classifier-models. */
+  /** Only models this organization can use; see lib/ai/classifier-models. */
   classifierModels: ClassifierModelOption[];
   /**
-   * #4340 — o `channel_session` deste roteador saiu da lista de canais
-   * oferecíveis (arquivado/removido). O selo passa a dizer "inativo" e a tela
-   * diz o motivo. O `is_active` do formulário continua o GRAVADO: salvar outra
-   * coisa não pode desativar o roteador sem o operador ter escolhido.
+   * #4340 — this router's `channel_session` is no longer in the list of
+   * available channels (archived/removed).
    */
   numeroRemovido?: boolean;
   /**
-   * #4340 — números vivos desta empresa que ainda não têm roteador: os destinos
-   * possíveis da ação "mover o roteador para o número novo". Vazio = nenhum
-   * número livre (a tela mantém só o aviso).
+   * #4340 — active numbers in this organization without a router, eligible
+   * destinations for "move router to the new number."
    */
-  numerosLivres?: NumeroSemRoteador[];
+  numerosLivres?: NumberWithoutRouter[];
 }
 
 interface DraftMember extends RouterMemberInput {
@@ -85,14 +82,12 @@ interface DraftMember extends RouterMemberInput {
 }
 
 const NONE = "__none__";
-/** "deixa o sistema escolher" — grava null nos dois campos e volta ao padrão. */
+/** "Let the system choose"—store null in both fields and return to the default. */
 const AUTO = "__auto__";
 
 /**
- * A chave do seletor carrega provedor E modelo (`provider::model_id`) porque os
- * dois precisam ser gravados juntos: `resolveOrgLlmConfig` decide o provedor pela
- * config da ORGANIZAÇÃO, então um id de modelo salvo sozinho viaja para o
- * provedor errado e a classificação falha em toda mensagem.
+ * The selector key carries BOTH provider and model (`provider::model_id`)
+ * because they must be saved together:
  */
 function classifierKeyFrom(config: Record<string, unknown> | null | undefined): string {
   const cfg = config ?? {};
@@ -104,12 +99,10 @@ function classifierKeyFrom(config: Record<string, unknown> | null | undefined): 
 }
 
 /**
- * #2415 — o recorte que o baseline, o `currentMembers` (payload do PUT) e a
- * reidratação comparam: os mesmos campos de entrada/saída do membro. `?? null`
- * nos de destino porque o SSR legado chega sem `pipeline_id`/`stage_id` e
- * `undefined` não pode virar "tem destino" na comparação nem no salvamento.
+ * #2415 — the fields compared by the baseline, `currentMembers` (PUT payload),
+ * and rehydration: the same member input/output fields.
  */
-function camposDoMembro(m: {
+function memberFields(m: {
   agent_id: string;
   intent_name: string;
   intent_description: string;
@@ -135,8 +128,8 @@ export function RouterEditorClient({
   agents,
   channelSessions,
   classifierModels,
-  numeroRemovido = false,
-  numerosLivres = [],
+  numeroRemovido: numberRemoved = false,
+  numerosLivres: availableNumbers = [],
 }: Props) {
   const t = useT();
   const nextRouter = useNextRouter();
@@ -147,7 +140,7 @@ export function RouterEditorClient({
   const members = data?.members ?? initialState.members;
 
   const channel = channelSessions.find((c) => c.id === router.channel_session_id);
-  const telefoneExemplo = useTelefoneExemplo();
+  const examplePhone = useExamplePhone();
 
   const [senderRoutes, setSenderRoutes] = React.useState<SenderRoute[]>(() => {
     const parsed = senderRoutesSchema.safeParse(router.config?.sender_routes ?? []);
@@ -157,15 +150,14 @@ export function RouterEditorClient({
     JSON.stringify(senderRoutes) !== JSON.stringify(router.config?.sender_routes ?? []);
   const [name, setName] = React.useState(router.name);
   const [isActive, setIsActive] = React.useState(router.is_active);
-  // #4363 — a frase que o CLIENTE lê quando o classificador troca quem atende.
-  // `""` = desligada (o padrão): a tela não precisa de um switch só para isto —
-  // campo vazio é a ausência da frase, e o PATCH grava `null`.
-  const [passagemAoCliente, setPassagemAoCliente] = React.useState(
+  // #4363 — the message the CUSTOMER sees when the classifier changes who
+  // handles the conversation. `""` means disabled (the default):
+  const [customerHandoffCopy, setCustomerHandoffCopy] = React.useState(
     router.passagem_ao_cliente ?? "",
   );
   const [fallbackAgentId, setFallbackAgentId] = React.useState(router.fallback_agent_id ?? "");
-  // Uma chave só para os dois campos: escolher modelo sem levar o provedor junto
-  // manda o id para o provedor da ORG, e a classificação falha sempre.
+  // One key for both fields: selecting a model without its provider sends the
+  // ID to the organization's provider, causing classification to always fail.
   const [classifier, setClassifier] = React.useState(() => classifierKeyFrom(router.config));
   const [contextMessageCount, setContextMessageCount] = React.useState(() =>
     typeof router.config?.context_message_count === "number"
@@ -175,54 +167,40 @@ export function RouterEditorClient({
   const [draftMembers, setDraftMembers] = React.useState<DraftMember[]>(() =>
     members.map((m) => ({ ...m, key: m.id })),
   );
-  // #2415 — o estado inicial do SSR e a resposta do React Query podem divergir
-  // (o SELECT do page.tsx não trazia pipeline_id/stage_id; a API devolve os
-  // dois). Sem esta reidratação, o draft ficava preso ao estado incompleto e o
-  // destino do funil/etapa voltava para "Sem destino" a cada recarga. Só
-  // reidrata quando o draft ainda reflete o estado ANTERIOR: edição local
-  // pendente não é sobrescrita pelo refetch.
-  // #2569 — esta reidratação só existe se a BUSCA existir: ela dispara quando
-  // `members` muda, e `members` só muda se o detalhe ser buscado. Foi o que
-  // faltou depois do #2415 — `useRouter` recebia o snapshot do SSR como
-  // `initialData`, o React Query o tratava como dado fresco (staleTime de 30 s,
-  // sem refetch em foco) e o GET nunca acontecia ao abrir a tela: o seletor
-  // ficava em "Sem destino" mesmo com a API devolvendo o funil gravado. Por
-  // isso o hook agora usa `placeholderData` (hooks/ai/useRouters.ts). O segundo
-  // pedaço do #2569 — o DESENHO não esperar as listas para mostrar o destino que
-  // já está no draft — está em `DestinoDoCard`.
+  // #2415 — initial SSR state and the React Query response may differ (the
+  // page.tsx SELECT did not include pipeline_id/stage_id).
   const prevMembers = React.useRef(members);
   React.useEffect(() => {
-    const anterior = prevMembers.current;
-    if (anterior === members) return;
+    const previous = prevMembers.current;
+    if (previous === members) return;
     prevMembers.current = members;
     setDraftMembers((prev) => {
-      const aindaRefleteOAnterior =
-        JSON.stringify(prev.map(camposDoMembro)) === JSON.stringify(anterior.map(camposDoMembro));
-      if (!aindaRefleteOAnterior) return prev;
+      const stillMatchesPrevious =
+        JSON.stringify(prev.map(memberFields)) === JSON.stringify(previous.map(memberFields));
+      if (!stillMatchesPrevious) return prev;
       return members.map((m) => ({ ...m, key: m.id }));
     });
   }, [members]);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [testMessage, setTestMessage] = React.useState("");
-  // #4340 — destino da ação de mover. Com um número só livre, ele já vem
-  // escolhido: o caso comum (o número novo ÚNICO) vira um clique.
-  const [novoNumero, setNovoNumero] = React.useState(
-    numerosLivres.length === 1 ? numerosLivres[0]!.id : "",
+  // #4340 — destination for the move action. If only one number is available,
+  // preselect it so the common case takes a single click.
+  const [newNumber, setNewNumber] = React.useState(
+    availableNumbers.length === 1 ? availableNumbers[0]!.id : "",
   );
-  const [movendoNumero, setMovendoNumero] = React.useState(false);
+  const [movingNumber, setMovingNumber] = React.useState(false);
 
   const updateRouter = useUpdateRouter(routerId);
   const deleteRouter = useDeleteRouter();
   const saveMembers = useSaveMembers(routerId);
   const testRouter = useTestRouter(routerId);
-  // Fluxos de atendimento disponíveis para amarrar a uma intenção (surface=atendimento).
-  // Com o módulo desligado o seletor não existe: amarrar a um roteiro que não roda
-  // seria prometer um comportamento que a instalação não tem.
+  // Available support flows to link to an intent (surface=atendimento).
+  // When the module is disabled, the selector is not rendered:
   const { activeOrg } = useAuth();
-  const roteirosLigados = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
-  const { data: atendimentoFlows } = useFollowupFlows({
+  const flowsEnabled = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
+  const { data: supportFlows } = useFollowupFlows({
     surface: "atendimento",
-    enabled: roteirosLigados,
+    enabled: flowsEnabled,
   });
 
   const baseline = React.useMemo(
@@ -236,12 +214,12 @@ export function RouterEditorClient({
           ? router.config.context_message_count
           : 4,
       passagemAoCliente: router.passagem_ao_cliente ?? "",
-      members: members.map(camposDoMembro),
+      members: members.map(memberFields),
     }),
     [router, members],
   );
 
-  const currentMembers = draftMembers.map(camposDoMembro);
+  const currentMembers = draftMembers.map(memberFields);
 
   const dirty =
     routesDirty ||
@@ -250,14 +228,14 @@ export function RouterEditorClient({
     fallbackAgentId !== baseline.fallbackAgentId ||
     classifier !== baseline.classifier ||
     contextMessageCount !== baseline.contextMessageCount ||
-    passagemAoCliente !== baseline.passagemAoCliente ||
+    customerHandoffCopy !== baseline.passagemAoCliente ||
     JSON.stringify(currentMembers) !== JSON.stringify(baseline.members);
 
   const memberErrors = draftMembers.map((m) => {
-    if (!m.agent_id) return t("Escolha o agente que atende esta intenção.");
-    if (m.intent_name.trim().length === 0) return t("Dê um nome curto para a intenção.");
+    if (!m.agent_id) return t("Choose the agent that handles this intent.");
+    if (m.intent_name.trim().length === 0) return t("Give the intent a short name.");
     if (m.intent_description.trim().length === 0)
-      return t("Descreva quando a IA deve escolher esta intenção.");
+      return t("Describe when the AI should choose this intent.");
     return null;
   });
   const duplicateNames = new Set(
@@ -301,7 +279,7 @@ export function RouterEditorClient({
 
   async function handleSave() {
     if (!isValid) {
-      toast.error(t("Resolva os campos destacados antes de salvar."));
+      toast.error(t("Resolve the highlighted fields before saving."));
       return;
     }
     try {
@@ -312,18 +290,18 @@ export function RouterEditorClient({
         fallbackAgentId !== baseline.fallbackAgentId ||
         classifier !== baseline.classifier ||
         contextMessageCount !== baseline.contextMessageCount ||
-        passagemAoCliente !== baseline.passagemAoCliente
+        customerHandoffCopy !== baseline.passagemAoCliente
       ) {
         const [provider, modelId] = classifier.split("::");
         await updateRouter.mutateAsync({
           name,
           is_active: isActive,
           fallback_agent_id: fallbackAgentId || null,
-          // #4363 — campo vazio DESLIGA a frase (o PATCH grava `null`), que é o
-          // padrão do produto e o comportamento de antes desta mudança.
-          passagem_ao_cliente: passagemAoCliente.trim() === "" ? null : passagemAoCliente.trim(),
-          // O PATCH mescla `config` com a existente, então mandar só estes dois
-          // campos preserva sticky/min_confidence.
+          // #4363 — an empty field DISABLES the message (the PATCH stores
+          // `null`), preserving the product default and previous behavior.
+          passagem_ao_cliente: customerHandoffCopy.trim() === "" ? null : customerHandoffCopy.trim(),
+          // PATCH merges `config` with the existing value, so sending only
+          // these fields preserves sticky/min_confidence.
           config: {
             ...(classifier === AUTO
               ? { classifier_model: null, classifier_provider: null }
@@ -336,39 +314,34 @@ export function RouterEditorClient({
       if (JSON.stringify(currentMembers) !== JSON.stringify(baseline.members)) {
         await saveMembers.mutateAsync(currentMembers);
       }
-      toast.success(t("Roteador salvo."));
+      toast.success(t("Router saved."));
     } catch (err) {
       showApiError(err);
     }
   }
 
-  /**
-   * #4340 — o gesto que faz o roteador acompanhar a troca de número. O PATCH
-   * leva `channel_session_id` e a rota aplica a régua (só sai de número
-   * removido / só entra em número vivo e sem roteador) e a auditoria "de X
-   * para Y". Aqui não há regra: só o pedido e o desfecho.
-   */
-  async function handleMoverParaNumero() {
-    if (!novoNumero) return;
-    setMovendoNumero(true);
+  /** #4340 — move the router to the replacement number. */
+  async function handleMoveToNumber() {
+    if (!newNumber) return;
+    setMovingNumber(true);
     try {
-      await updateRouter.mutateAsync({ channel_session_id: novoNumero });
-      toast.success(t("Roteador movido para o número novo."));
-      setNovoNumero("");
-      // O aviso de número removido e os números livres vêm do SSR (page.tsx);
-      // invalidar o React Query não os recalcula.
+      await updateRouter.mutateAsync({ channel_session_id: newNumber });
+      toast.success(t("Router moved to the new number."));
+      setNewNumber("");
+      // The removed-number notice and available numbers come from SSR
+      // (page.tsx); invalidating React Query does not recalculate them.
       nextRouter.refresh();
     } catch (err) {
       showApiError(err);
     } finally {
-      setMovendoNumero(false);
+      setMovingNumber(false);
     }
   }
 
   function handleDelete() {
     deleteRouter.mutate(routerId, {
       onSuccess: () => {
-        toast.success(t("Roteador removido."));
+        toast.success(t("Router removed."));
         nextRouter.push("/app/ai/routers");
       },
       onError: showApiError,
@@ -388,15 +361,15 @@ export function RouterEditorClient({
             href="/app/ai/routers"
             className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
           >
-            <CaretLeft size={14} aria-hidden /> {t("Roteadores")}
+            <CaretLeft size={14} aria-hidden /> {t("Routers")}
           </Link>
-          {/* Estado EFETIVO: número removido não roteia, diga o que disser a linha. */}
+          {/* Effective state: a removed number cannot route, regardless of the row's setting. */}
           <Badge
-            variant={router.is_active && !numeroRemovido ? "success" : "neutral"}
+            variant={router.is_active && !numberRemoved ? "success" : "neutral"}
             className="text-xs"
             data-testid="estado-do-roteador"
           >
-            {router.is_active && !numeroRemovido ? t("ativo") : t("inativo")}
+            {router.is_active && !numberRemoved ? t("active") : t("inactive")}
           </Badge>
         </div>
         {canManage && (
@@ -406,34 +379,34 @@ export function RouterEditorClient({
             onClick={() => setDeleteOpen(true)}
             className="text-destructive"
           >
-            <Trash /> {t("Excluir roteador")}
+            <Trash /> {t("Delete router")}
           </Button>
         )}
       </div>
 
-      {numeroRemovido && (
+      {numberRemoved && (
         <Card
           className="flex flex-col gap-1 border-amber-500/40 bg-amber-500/5 p-4"
           data-testid="numero-removido"
         >
           <p className="flex items-center gap-2 text-sm font-medium text-amber-700 dark:text-amber-400">
-            <Warning size={16} aria-hidden /> {t("Este roteador aponta para um número removido")}
+            <Warning size={16} aria-hidden /> {t("This router points to a removed number")}
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Nenhuma conversa chega neste roteador: o número foi removido do WhatsApp. Mova o roteador para o número novo para as conversas voltarem a ser classificadas — sem isso, elas caem no agente principal do número, sem decisão de intenção.",
+              "No conversation reaches this router: the number was removed from WhatsApp. Move the router to the new number so conversations get classified again — otherwise, they fall to the number's main agent, with no intent decision.",
             )}
           </p>
-          {canManage && numerosLivres.length > 0 ? (
+          {canManage && availableNumbers.length > 0 ? (
             <div className="mt-2 flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="w-full space-y-1 sm:max-w-xs">
-                <Label htmlFor="router-novo-numero">{t("Número novo")}</Label>
-                <Select value={novoNumero || undefined} onValueChange={setNovoNumero}>
+                <Label htmlFor="router-novo-numero">{t("New number")}</Label>
+                <Select value={newNumber || undefined} onValueChange={setNewNumber}>
                   <SelectTrigger id="router-novo-numero">
-                    <SelectValue placeholder={t("Selecione um número")} />
+                    <SelectValue placeholder={t("Select a number")} />
                   </SelectTrigger>
                   <SelectContent>
-                    {numerosLivres.map((numero) => (
+                    {availableNumbers.map((numero) => (
                       <SelectItem key={numero.id} value={numero.id}>
                         {numero.rotulo}
                       </SelectItem>
@@ -443,17 +416,17 @@ export function RouterEditorClient({
               </div>
               <Button
                 type="button"
-                onClick={handleMoverParaNumero}
-                disabled={!novoNumero || movendoNumero || updateRouter.isPending}
+                onClick={handleMoveToNumber}
+                disabled={!newNumber || movingNumber || updateRouter.isPending}
                 data-testid="mover-roteador-de-numero"
               >
-                <ArrowRight /> {t("Mover roteador para este número")}
+                <ArrowRight /> {t("Move router to this number")}
               </Button>
             </div>
           ) : null}
-          {canManage && numerosLivres.length === 0 ? (
+          {canManage && availableNumbers.length === 0 ? (
             <p className="text-xs text-muted-foreground">
-              {t("Nenhum número livre para mover: conecte o número novo em Canais.")}
+              {t("No free number to move to: connect the new number in Channels.")}
             </p>
           ) : null}
         </Card>
@@ -462,9 +435,9 @@ export function RouterEditorClient({
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="space-y-4">
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Identificação")}</h3>
+            <h3 className="text-sm font-medium">{t("Identification")}</h3>
             <div className="space-y-1">
-              <Label htmlFor="router-name">{t("Nome")}</Label>
+              <Label htmlFor="router-name">{t("Name")}</Label>
               <Input
                 id="router-name"
                 value={name}
@@ -474,15 +447,15 @@ export function RouterEditorClient({
               />
             </div>
             <div className="space-y-1">
-              <Label>{t("Número de WhatsApp")}</Label>
+              <Label>{t("WhatsApp number")}</Label>
               <p className="rounded-md border border-border/60 px-3 py-2 text-sm text-muted-foreground">
                 {channel
                   ? `${channel.display_name}${channel.phone_number ? ` · ${channel.phone_number}` : ""}`
-                  : t("Número removido")}
+                  : t("Number removed")}
               </p>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "O número não pode ser trocado depois de criado — crie outro roteador para um número diferente.",
+                  "The number can't be changed once created — create another router for a different number.",
                 )}
               </p>
             </div>
@@ -495,52 +468,52 @@ export function RouterEditorClient({
               />
               <Label htmlFor="router-active">
                 {isActive
-                  ? t("Ativo — está roteando as conversas deste número")
-                  : t("Inativo — não roteia nada")}
+                  ? t("Active — it's routing conversations for this number")
+                  : t("Inactive — it doesn't route anything")}
               </Label>
             </div>
           </Card>
 
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Mensagem de passagem ao cliente")}</h3>
+            <h3 className="text-sm font-medium">{t("Handoff message to the customer")}</h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Sai uma vez, para o cliente, quando a intenção da mensagem dele leva a conversa para outro agente do roteador. Escreva no idioma em que vocês atendem.",
+                "Sent once, to the customer, when the intent of their message moves the conversation to another agent in the router. Write it in the language you support customers in.",
               )}
             </p>
             <div className="space-y-1">
-              <Label htmlFor="router-passagem">{t("Frase enviada na troca")}</Label>
+              <Label htmlFor="router-passagem">{t("Sentence sent on handoff")}</Label>
               <Textarea
                 id="router-passagem"
-                value={passagemAoCliente}
-                onChange={(e) => setPassagemAoCliente(e.target.value)}
+                value={customerHandoffCopy}
+                onChange={(e) => setCustomerHandoffCopy(e.target.value)}
                 disabled={!canManage}
                 maxLength={1200}
                 rows={3}
-                placeholder={t("Ex.: Você está falando agora com o time de suporte. Já passei o seu caso para eles.")}
+                placeholder={t("E.g.: You're now talking to the support team. I've already passed your case to them.")}
               />
               <p className="text-xs text-muted-foreground">
-                {passagemAoCliente.trim() === ""
-                  ? t("Desligada: o agente novo se apresenta com as palavras dele.")
-                  : t("Ligada: o cliente recebe esta frase uma vez, antes da resposta do agente novo.")}
+                {customerHandoffCopy.trim() === ""
+                  ? t("Off: the new agent introduces itself in its own words.")
+                  : t("On: the customer receives this sentence once, before the new agent's reply.")}
               </p>
             </div>
           </Card>
 
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Agente por número do remetente")}</h3>
+            <h3 className="text-sm font-medium">{t("Agent by sender number")}</h3>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Com regras nesta lista, o telefone vinculado à conversa escolhe o agente antes da IA. Os demais números usam o fallback público. Intenções, campanhas e o agente anterior não mudam essa escolha.",
+                "With rules in this list, the phone linked to the conversation picks the agent before the AI does. Other numbers use the public fallback. Intents, campaigns and the previous agent don't change this choice.",
               )}
             </p>
             {senderRoutes.map((route, index) => (
               <div key={index} className="space-y-2 rounded-md border p-2">
-                <Label htmlFor={`sender-phone-${index}`}>{t("Telefone com DDI")}</Label>
+                <Label htmlFor={`sender-phone-${index}`}>{t("Phone with country code")}</Label>
                 <Input
                   id={`sender-phone-${index}`}
                   value={route.phone ?? ""}
-                  placeholder={telefoneExemplo}
+                  placeholder={examplePhone}
                   disabled={!canManage}
                   onChange={(e) =>
                     setSenderRoutes((prev) =>
@@ -548,7 +521,7 @@ export function RouterEditorClient({
                     )
                   }
                 />
-                <Label htmlFor={`sender-agent-${index}`}>{t("Agente reservado")}</Label>
+                <Label htmlFor={`sender-agent-${index}`}>{t("Reserved agent")}</Label>
                 <Select
                   value={route.agent_id || NONE}
                   disabled={!canManage}
@@ -562,7 +535,7 @@ export function RouterEditorClient({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={NONE}>{t("Escolha um agente")}</SelectItem>
+                    <SelectItem value={NONE}>{t("Choose an agent")}</SelectItem>
                     {agents.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
                         {a.name}
@@ -575,7 +548,7 @@ export function RouterEditorClient({
                   disabled={!canManage}
                   onClick={() => setSenderRoutes((prev) => prev.filter((_, i) => i !== index))}
                 >
-                  {t("Remover regra de remetente")}
+                  {t("Remove sender rule")}
                 </Button>
               </div>
             ))}
@@ -584,21 +557,21 @@ export function RouterEditorClient({
               disabled={!canManage || senderRoutes.length >= 100}
               onClick={() => setSenderRoutes((prev) => [...prev, { phone: "", agent_id: "" }])}
             >
-              {t("Adicionar número do remetente")}
+              {t("Add sender number")}
             </Button>
             {senderRoutes.length > 0 && (
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Escolha abaixo um fallback público diferente dos agentes reservados. Salve antes de testar. O teste de classificação de texto não simula o número de origem.",
+                  "Choose below a public fallback different from the reserved agents. Save before testing. The text classification test doesn't simulate the source number.",
                 )}
               </p>
             )}
           </Card>
 
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Modelo que identifica a intenção")}</h3>
+            <h3 className="text-sm font-medium">{t("Model that identifies the intent")}</h3>
             <div className="space-y-1">
-              <Label htmlFor="router-classifier">{t("Modelo do classificador")}</Label>
+              <Label htmlFor="router-classifier">{t("Classifier model")}</Label>
               <Select
                 value={classifier}
                 onValueChange={setClassifier}
@@ -609,7 +582,7 @@ export function RouterEditorClient({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={AUTO}>
-                    {t("Automático — usa o provedor da organização")}
+                    {t("Automatic — uses the organization's provider")}
                   </SelectItem>
                   {classifierModels.map((m) => (
                     <SelectItem
@@ -617,7 +590,7 @@ export function RouterEditorClient({
                       value={`${m.provider}::${m.model_id}`}
                     >
                       {m.display_name} · {m.provider}
-                      {m.origem === "plataforma" ? ` (${t("chave desta instalação")})` : ""}
+                      {m.origem === "plataforma" ? ` (${t("this installation's key")})` : ""}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -625,16 +598,16 @@ export function RouterEditorClient({
               <p className="text-xs text-muted-foreground">
                 {classifierModels.length === 0
                   ? t(
-                      "Nenhuma chave de IA utilizável nesta organização — cadastre uma em Agentes IA › Credenciais para poder escolher o modelo.",
+                      "No usable AI key in this organization — register one in AI Agents › Credentials to choose a model.",
                     )
                   : t(
-                      "Só aparecem modelos de provedores com chave cadastrada aqui. Se a conta do provedor estiver sem crédito, a identificação falha e tudo cai no fallback.",
+                      "Only models from providers with a key registered here appear. If the provider's account is out of credit, identification fails and everything falls back.",
                     )}
               </p>
             </div>
             <div className="space-y-1">
               <Label htmlFor="router-context-count">
-                {t("Mensagens anteriores para o roteamento")}
+                {t("Previous messages for routing")}
               </Label>
               <Input
                 id="router-context-count"
@@ -649,21 +622,21 @@ export function RouterEditorClient({
                 }
               />
               <p className="text-xs text-muted-foreground">
-                {t("Além da mensagem atual; inclui cliente e atendente.")}
+                {t("In addition to the current message; includes customer and agent.")}
               </p>
               <details className="text-xs text-muted-foreground">
-                <summary className="cursor-pointer">{t("Como funciona")}</summary>
+                <summary className="cursor-pointer">{t("How it works")}</summary>
                 {t(
-                  "Vale para a sua IA de sempre, que classifica com estas mensagens anteriores. O Jev recebe só a mensagem atual. Mais mensagens podem aumentar custo e demora.",
+                  "Applies to your usual AI, which classifies using these previous messages. Jev receives only the current message. More messages can increase cost and delay.",
                 )}
               </details>
             </div>
           </Card>
 
           <Card className="space-y-3 p-4">
-            <h3 className="text-sm font-medium">{t("Se nenhuma intenção casar")}</h3>
+            <h3 className="text-sm font-medium">{t("If no intent matches")}</h3>
             <div className="space-y-1">
-              <Label htmlFor="router-fallback">{t("Agente de fallback")}</Label>
+              <Label htmlFor="router-fallback">{t("Fallback agent")}</Label>
               <Select
                 value={fallbackAgentId || NONE}
                 onValueChange={(v) => setFallbackAgentId(v === NONE ? "" : v)}
@@ -674,7 +647,7 @@ export function RouterEditorClient({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value={NONE}>
-                    {t("Nenhum — responde com o atendimento padrão")}
+                    {t("None — responds with the default support")}
                   </SelectItem>
                   {agents.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
@@ -685,7 +658,7 @@ export function RouterEditorClient({
               </Select>
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Quando a IA não tem certeza do que o cliente quer, ela chama este agente em vez de travar a conversa.",
+                  "When the AI isn't sure what the customer wants, it calls this agent instead of getting stuck.",
                 )}
               </p>
             </div>
@@ -706,16 +679,16 @@ export function RouterEditorClient({
           <Card className="space-y-3 p-4">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div className="min-w-0">
-                <h3 className="text-sm font-medium">{t("Intenções")}</h3>
+                <h3 className="text-sm font-medium">{t("Intents")}</h3>
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Cada intenção descreve uma situação e diz qual agente deve assumir a conversa quando o cliente quer aquilo.",
+                    "Each intent describes a situation and says which agent should take over the conversation when the customer wants that.",
                   )}
                 </p>
               </div>
               {canManage && (
                 <Button variant="outline" size="sm" onClick={addMember} className="shrink-0">
-                  <Plus /> {t("Intenção")}
+                  <Plus /> {t("Intent")}
                 </Button>
               )}
             </div>
@@ -723,7 +696,7 @@ export function RouterEditorClient({
             {draftMembers.length === 0 ? (
               <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
                 {t(
-                  "Nenhuma intenção ainda. Sem intenções, toda conversa cai direto no agente de fallback (ou fica sem resposta automática, se você não escolher um).",
+                  "No intents yet. Without intents, every conversation goes straight to the fallback agent (or gets no automatic response, if you don't choose one).",
                 )}
               </p>
             ) : (
@@ -733,7 +706,7 @@ export function RouterEditorClient({
                     <IntentRow
                       member={m}
                       agents={agents}
-                      flows={roteirosLigados ? (atendimentoFlows ?? []) : null}
+                      flows={flowsEnabled ? (supportFlows ?? []) : null}
                       disabled={!canManage}
                       error={memberErrors[i] ?? null}
                       duplicate={duplicateNames.has(m.intent_name.trim().toLowerCase())}
@@ -753,7 +726,7 @@ export function RouterEditorClient({
                 disabled={!dirty || !isValid || saving}
                 className="w-full sm:w-auto"
               >
-                {saving ? t("Salvando…") : t("Salvar")}
+                {saving ? t("Saving…") : t("Save")}
               </Button>
             </div>
           )}
@@ -764,17 +737,17 @@ export function RouterEditorClient({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Excluir")} &ldquo;{router.name}&rdquo;?
+              {t("Delete")} &ldquo;{router.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "O número volta a ser atendido pelos gatilhos normais dos agentes (sem roteamento por intenção). As intenções deste roteador são apagadas junto. Não é possível desfazer.",
+                "The number goes back to being handled by the agents' normal triggers (without intent-based routing). This router's intents are deleted along with it. This can't be undone.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>{t("Excluir")}</AlertDialogAction>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete}>{t("Delete")}</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -783,10 +756,8 @@ export function RouterEditorClient({
 }
 
 /**
- * #2155 — para onde o CARD vai quando a intenção casa. Sem destino, o agente é
- * escolhido e o negócio fica no funil de entrada (o defeito da issue): o agente
- * do produto não escreve num funil que não é o dele. `pipeline_id` sozinho vale —
- * a etapa vira a primeira aberta do funil.
+ * #2155 — where the CARD goes when an intent matches. Without a destination,
+ * the agent is selected and the deal stays in the intake pipeline (the issue):
  */
 function DestinoDoCard({
   pipelineId,
@@ -802,35 +773,30 @@ function DestinoDoCard({
   const t = useT();
   const { data: pipelinesRes } = usePipelines();
   const pipelines = pipelinesRes?.data ?? [];
-  // #2569 — as etapas vêm da rota LEVE do funil, não do quadro inteiro: o seletor
-  // de etapa é uma pergunta de configuração e não pode esperar (nem depender)
-  // do payload de leads/anexos/tarefas do Kanban.
-  const { data: estagiosDoFunil } = useEstagiosDoFunil(pipelineId);
-  const stages = estagiosDoFunil ?? [];
+  // #2569 — stages come from the pipeline's LIGHTWEIGHT route, not the full board:
+  const { data: pipelineStages } = usePipelineStageSummaries(pipelineId);
+  const stages = pipelineStages ?? [];
   /**
-   * #2569 — o id gravado manda; o NOME é o que a lista de funis/etapas traz
-   * depois. Enquanto ela não volta (ou se o funil gravado já foi arquivado e
-   * saiu da lista), o gatilho NÃO pode ficar vazio nem cair no "Sem destino":
-   * as duas leituras dizem que a intenção não tem destino, que é exatamente o
-   * relato da issue. O gatilho diz que há destino e o nome chega no lugar
-   * quando a lista chega.
+   * #2569 — the stored ID is authoritative; the pipeline/stage list supplies
+   * the NAME later.
    */
-  const rotuloDoFunil =
+  const pipelineLabel =
     pipelineId === null
       ? undefined
-      : (pipelines.find((pl) => pl.id === pipelineId)?.name ?? t("Funil selecionado"));
-  const rotuloDaEtapa =
+      : (pipelines.find((pl) => pl.id === pipelineId)?.name ?? t("Selected pipeline"));
+  const stageLabel =
     stageId === null
-      ? t("Primeira etapa aberta")
-      : (stages.find((st) => st.id === stageId)?.name ?? t("Etapa selecionada"));
+      ? t("First open stage")
+      : (stages.find((st) => st.id === stageId)?.name ?? t("Selected stage"));
   return (
     <div className="flex flex-wrap items-end gap-2" data-testid="seletor-de-destino">
       <div className="min-w-48 flex-1 space-y-1">
-        <Label>{t("Funil de destino (opcional)")}</Label>
+        <Label>{t("Destination pipeline (optional)")}</Label>
         <Select
           value={pipelineId ?? NONE}
           onValueChange={(v) =>
-            // trocar de funil invalida a etapa: ela não pertence ao funil novo.
+            // Changing the pipeline invalidates the stage; it does not belong
+            // to the new pipeline.
             onChange(
               v === NONE
                 ? { pipeline_id: null, stage_id: null }
@@ -839,11 +805,11 @@ function DestinoDoCard({
           }
           disabled={disabled}
         >
-          <SelectTrigger aria-label={t("Funil de destino (opcional)")}>
-            <SelectValue placeholder={t("Sem destino — só escolher o agente")}>{rotuloDoFunil}</SelectValue>
+          <SelectTrigger aria-label={t("Destination pipeline (optional)")}>
+            <SelectValue placeholder={t("No destination — just choose the agent")}>{pipelineLabel}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={NONE}>{t("Sem destino — só escolher o agente")}</SelectItem>
+            <SelectItem value={NONE}>{t("No destination — just choose the agent")}</SelectItem>
             {pipelines.map((pl) => (
               <SelectItem key={pl.id} value={pl.id}>
                 {pl.name}
@@ -854,17 +820,17 @@ function DestinoDoCard({
       </div>
       {pipelineId !== null && (
         <div className="min-w-40 flex-1 space-y-1">
-          <Label>{t("Etapa de destino")}</Label>
+          <Label>{t("Destination stage")}</Label>
           <Select
             value={stageId ?? AUTO}
             onValueChange={(v) => onChange({ stage_id: v === AUTO ? null : v })}
             disabled={disabled}
           >
-            <SelectTrigger aria-label={t("Etapa de destino")}>
-              <SelectValue placeholder={t("Primeira etapa aberta")}>{rotuloDaEtapa}</SelectValue>
+            <SelectTrigger aria-label={t("Destination stage")}>
+              <SelectValue placeholder={t("First open stage")}>{stageLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={AUTO}>{t("Primeira etapa aberta")}</SelectItem>
+              <SelectItem value={AUTO}>{t("First open stage")}</SelectItem>
               {stages.map((st) => (
                 <SelectItem key={st.id} value={st.id}>
                   {st.name}
@@ -890,7 +856,7 @@ function IntentRow({
 }: {
   member: DraftMember;
   agents: AgentLite[];
-  /** `null` = módulo de roteiros desligado: o seletor não aparece. */
+/** `null` means the flow module is off, so the selector is hidden. */
   flows: Array<{ id: string; name: string }> | null;
   disabled: boolean;
   error: string | null;
@@ -903,25 +869,25 @@ function IntentRow({
     <div className="space-y-2">
       <div className="flex items-center gap-2">
         <div className="flex-1 space-y-1">
-          <Label>{t("Nome da intenção")}</Label>
+          <Label>{t("Intent name")}</Label>
           <Input
             value={member.intent_name}
             onChange={(e) => onChange({ intent_name: e.target.value })}
-            placeholder={t("Ex.: quer comprar")}
+            placeholder={t("E.g.: wants to buy")}
             disabled={disabled}
             maxLength={120}
             aria-invalid={duplicate}
           />
         </div>
         <div className="flex-1 space-y-1">
-          <Label>{t("Agente que atende")}</Label>
+          <Label>{t("Agent that handles it")}</Label>
           <Select
             value={member.agent_id || undefined}
             onValueChange={(v) => onChange({ agent_id: v })}
             disabled={disabled}
           >
             <SelectTrigger>
-              <SelectValue placeholder={t("Selecione o agente")} />
+              <SelectValue placeholder={t("Select the agent")} />
             </SelectTrigger>
             <SelectContent>
               {agents.map((a) => (
@@ -938,19 +904,19 @@ function IntentRow({
             size="icon"
             className="mt-5 shrink-0"
             onClick={onRemove}
-            aria-label={t("Remover intenção")}
+            aria-label={t("Remove intent")}
           >
             <Trash />
           </Button>
         )}
       </div>
       <div className="space-y-1">
-        <Label>{t("Quando escolher esta intenção")}</Label>
+        <Label>{t("When to choose this intent")}</Label>
         <Textarea
           value={member.intent_description}
           onChange={(e) => onChange({ intent_description: e.target.value })}
           placeholder={t(
-            "Escreva como explicaria para um atendente novo: em que situação o cliente cai aqui.",
+            "Write it as you'd explain to a new agent: what situation makes the client land here.",
           )}
           disabled={disabled}
           rows={2}
@@ -959,17 +925,17 @@ function IntentRow({
       </div>
       {flows !== null && (
         <div className="space-y-1" data-testid="seletor-de-roteiro">
-          <Label>{t("Fluxo de atendimento (opcional)")}</Label>
+          <Label>{t("Support flow (optional)")}</Label>
           <Select
             value={member.flow_pointer_id ?? NONE}
             onValueChange={(v) => onChange({ flow_pointer_id: v === NONE ? null : v })}
             disabled={disabled}
           >
             <SelectTrigger>
-              <SelectValue placeholder={t("Nenhum — só roteia o agente")} />
+              <SelectValue placeholder={t("None — just routes to the agent")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={NONE}>{t("Nenhum — só roteia o agente")}</SelectItem>
+              <SelectItem value={NONE}>{t("None — just routes to the agent")}</SelectItem>
               {flows.map((f) => (
                 <SelectItem key={f.id} value={f.id}>
                   {f.name}
@@ -979,7 +945,7 @@ function IntentRow({
           </Select>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Quando a intenção casar, este fluxo começa e as perguntas dele guiam o atendimento até o cliente completar.",
+              "When the intent matches, this flow starts and its questions guide the conversation until the client finishes.",
             )}
           </p>
         </div>
@@ -996,7 +962,7 @@ function IntentRow({
         disabled={disabled}
       />
       {duplicate ? (
-        <p className="text-xs text-destructive">{t("Já existe outra intenção com este nome.")}</p>
+        <p className="text-xs text-destructive">{t("Another intent with this name already exists.")}</p>
       ) : error ? (
         <p className="text-xs text-destructive">{error}</p>
       ) : null}
@@ -1029,7 +995,7 @@ function ExamplesInput({
 
   return (
     <div className="space-y-1">
-      <Label>{t("Frases de exemplo (opcional)")}</Label>
+      <Label>{t("Example phrases (optional)")}</Label>
       <div className="flex flex-wrap gap-1 rounded-md border border-border/60 p-2">
         {value.map((ex) => (
           <button
@@ -1038,14 +1004,14 @@ function ExamplesInput({
             onClick={() => !disabled && remove(ex)}
             className="group flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs hover:bg-destructive/15"
             disabled={disabled}
-            aria-label={`${t("Remover exemplo")} ${ex}`}
+            aria-label={`${t("Remove example")} ${ex}`}
           >
             {ex}
             <span className="text-muted-foreground group-hover:text-destructive">×</span>
           </button>
         ))}
         {value.length === 0 ? (
-          <span className="text-xs text-muted-foreground">{t("Sem frases de exemplo.")}</span>
+          <span className="text-xs text-muted-foreground">{t("No example phrases.")}</span>
         ) : null}
       </div>
       {!disabled && (
@@ -1059,7 +1025,7 @@ function ExamplesInput({
                 add(draft);
               }
             }}
-            placeholder={t("Ex.: quanto custa? (Enter)")}
+            placeholder={t("E.g.: how much does it cost? (Enter)")}
             disabled={value.length >= 10}
             maxLength={200}
           />
@@ -1069,7 +1035,7 @@ function ExamplesInput({
             onClick={() => add(draft)}
             disabled={draft.trim() === ""}
           >
-            {t("Adicionar")}
+            {t("Add")}
           </button>
         </div>
       )}
@@ -1092,40 +1058,26 @@ function TestPanel({
   onMessageChange: (v: string) => void;
   onTest: () => void;
   /**
-   * O tipo vem do hook, não é redeclarado aqui. Enquanto eram duas declarações
-   * do mesmo contrato, a próxima mudança acertava uma só — foi assim que a rota
-   * passou a poder devolver ausência e este lado continuou prometendo número.
+   * Use the hook's type instead of redeclaring it here. Duplicated
+   * declarations of the same contract drifted when changes updated only one.
    */
   result: RouterTestResult | undefined;
   pending: boolean;
 }) {
   const t = useT();
-  // A guarda é sobre a CONFIANÇA, não sobre o campo vizinho. Antes, os três
-  // renders checavam `intent_name` e por acaso concordavam — ninguém havia
-  // escrito que um vale só com o outro. Bastaria um quarto render sem a guarda
-  // para o valor ausente aparecer na tela.
-  // O valor sai para um const ANTES do JSX para que o TypeScript o estreite lá
-  // dentro. Sem ele, o render precisava de `(result.confidence ?? 0)` — e um
-  // `?? 0` sobre confiança, dentro do PR que existe para extingui-lo, é a
-  // definição de padrão que volta pela porta dos fundos. A cerca em
-  // `tests/unit/confianca-do-handoff-nao-e-similaridade.test.ts` passou a cobrir
-  // `app/app/ai` por causa desta linha.
-  //
-  // Decidindo (e com a IA de sempre respondendo), em produção vale a escolha do
-  // Jev — e este bloco diz o que ACONTECERIA, então lê inteiro o lado que vale.
-  // Lendo a intenção e a confiança da IA ao lado do agente do Jev, ele dizia
-  // "cairia no atendimento padrão" com o agente do Jev logo abaixo.
-  const vale = result?.jev?.decide ? result.jev : result;
-  const confianca = vale?.confidence ?? null;
-  const abaixoDoMinimo =
-    confianca !== null && result !== undefined && confianca < result.min_confidence;
+  // Guard on TRUST, not the neighboring field. Previously all three renders
+  // checked `intent_name` and happened to agree.
+  const threshold = result?.jev?.decide ? result.jev : result;
+  const confidence = threshold?.confidence ?? null;
+  const belowMinimum =
+    confidence !== null && result !== undefined && confidence < result.min_confidence;
   return (
     <Card className="space-y-3 p-4">
       <CardHeader className="p-0">
-        <CardTitle className="text-sm">{t("Testar classificação")}</CardTitle>
+        <CardTitle className="text-sm">{t("Test classification")}</CardTitle>
         <CardDescription>
           {t(
-            "Escreva uma frase como um cliente escreveria e veja qual intenção e qual agente o roteador escolheria — sem afetar nenhuma conversa real.",
+            "Write a sentence the way a client would, and see which intent and which agent the router would choose — without affecting any real conversation.",
           )}
         </CardDescription>
       </CardHeader>
@@ -1133,13 +1085,13 @@ function TestPanel({
         {!isActive && (
           <div className="flex items-start gap-2 rounded-md bg-accent-soft p-3 text-xs text-text-muted">
             <Info className="mt-0.5 shrink-0" aria-hidden />
-            <p>{t("Ative o roteador para poder testar a classificação.")}</p>
+            <p>{t("Turn on the router to test the classification.")}</p>
           </div>
         )}
         <Textarea
           value={message}
           onChange={(e) => onMessageChange(e.target.value)}
-          placeholder={t("Ex.: oi, quero saber o preço do plano premium")}
+          placeholder={t("E.g.: hi, I want to know the price of the premium plan")}
           rows={2}
           maxLength={4000}
           disabled={!canTest || !isActive}
@@ -1150,7 +1102,7 @@ function TestPanel({
           onClick={onTest}
           disabled={!canTest || !isActive || pending || !message.trim()}
         >
-          {pending ? t("Testando…") : t("Testar classificação")}
+          {pending ? t("Testing…") : t("Test classification")}
           {!pending && <ArrowRight />}
         </Button>
         {result && (
@@ -1159,42 +1111,41 @@ function TestPanel({
             data-testid="teste-resultado"
           >
             <p>
-              {t("Intenção")}:{" "}
-              <span className="font-medium">{vale?.intent_name ?? t("nenhuma casou")}</span>
-              {confianca !== null && (
+              {t("Intent")}:{" "}
+              <span className="font-medium">{threshold?.intent_name ?? t("none matched")}</span>
+              {confidence !== null && (
                 <span className="ml-2 text-xs text-muted-foreground">
-                  {t("confiança")} {(confianca * 100).toFixed(0)}%
+                  {t("confidence")} {(confidence * 100).toFixed(0)}%
                 </span>
               )}
             </p>
-            {abaixoDoMinimo && confianca !== null && (
+            {belowMinimum && confidence !== null && (
               <p className="text-xs text-amber-600">
-                {t("Confiança")} {(confianca * 100).toFixed(0)}% — {t("abaixo do mínimo de")}{" "}
+                {t("Confidence")} {(confidence * 100).toFixed(0)}% — {t("below the minimum of")}{" "}
                 {(result.min_confidence * 100).toFixed(0)}%,{" "}
-                {t("cairia no atendimento padrão em produção.")}
+                {t("would fall into standard support in production.")}
               </p>
             )}
             <p>
-              {t("Agente que atenderia")}:{" "}
+              {t("Agent that would respond")}:{" "}
               <span className="font-medium" data-testid="teste-agente-que-atenderia">
-                {vale?.agent_name ?? t("nenhum (sem fallback)")}
+                {threshold?.agent_name ?? t("none (no fallback)")}
               </span>
             </p>
           </div>
         )}
-        {result?.jev && <EscolhasLadoALado result={result} jev={result.jev} />}
+        {result?.jev && <SideBySideChoices result={result} jev={result.jev} />}
       </CardContent>
     </Card>
   );
 }
 
 /**
- * A escolha da IA de sempre e a do Jev, lado a lado, na mesma frase — é aqui que
- * quem configura vê se os dois levariam o cliente ao MESMO agente antes de
- * deixar o Jev decidir. Nada disto é gravado como comparação (só o atendimento
- * de verdade conta no cartão do Jev).
+ * Show the usual AI's choice and Jev's side by side in the same sentence.
+ * This lets the person configuring the router see whether both would send
+ * the customer to the SAME agent before ...
  */
-function EscolhasLadoALado({
+function SideBySideChoices({
   result,
   jev,
 }: {
@@ -1203,11 +1154,11 @@ function EscolhasLadoALado({
 }) {
   const t = useT();
   const porcento = (n: number) => `${(n * 100).toFixed(0)}%`;
-  const jevAbaixoDoMinimo =
+  const jevBelowMinimum =
     jev.intent_name !== null && jev.confidence !== null && jev.confidence < result.min_confidence;
-  // A mesma marca dos dois lados: decidindo, o bloco de cima lê só o Jev, e a
-  // escolha da IA abaixo do mínimo (que leva ao de reserva) ficava sem motivo.
-  const iaAbaixoDoMinimo =
+  // Apply the same marker to both sides. When deciding, the block above reads
+  // only Jev, leaving the usual AI's below-threshold fallback unexplained.
+  const aiBelowMinimum =
     result.intent_name !== null &&
     result.confidence !== null &&
     result.confidence < result.min_confidence;
@@ -1217,18 +1168,18 @@ function EscolhasLadoALado({
         className="rounded-md border border-border/60 p-3 text-sm"
         data-testid="teste-escolha-da-ia"
       >
-        <p className="text-xs text-muted-foreground">{t("Sua IA escolheu")}</p>
+        <p className="text-xs text-muted-foreground">{t("Your AI chose")}</p>
         <p className="font-medium">
           {result.ia_consultada === false
-            ? t("Não foi necessário consultar a IA de sempre.")
+            ? t("There was no need to consult the usual AI.")
             : result.confidence === null
-              ? t("não respondeu")
-              : (result.agent_name ?? t("nenhum (sem fallback)"))}
+              ? t("did not respond")
+              : (result.agent_name ?? t("none (no fallback)"))}
         </p>
         {result.confidence !== null && (
           <p className="text-xs text-muted-foreground">
-            {result.intent_name ?? t("nenhuma intenção")} · {porcento(result.confidence)}
-            {iaAbaixoDoMinimo && ` — ${t("abaixo do mínimo")}`}
+            {result.intent_name ?? t("no intent")} · {porcento(result.confidence)}
+            {aiBelowMinimum && ` — ${t("below the minimum")}`}
           </p>
         )}
       </div>
@@ -1236,49 +1187,51 @@ function EscolhasLadoALado({
         className="rounded-md border border-border/60 p-3 text-sm"
         data-testid="teste-escolha-do-jev"
       >
-        <p className="text-xs text-muted-foreground">{t("O Jev escolheu")}</p>
+        <p className="text-xs text-muted-foreground">{t("Jev chose")}</p>
         <p className="font-medium">
-          {jev.respondeu ? (jev.agent_name ?? t("nenhum (sem fallback)")) : t("não respondeu")}
+          {jev.respondeu ? (jev.agent_name ?? t("none (no fallback)")) : t("did not respond")}
         </p>
-        {/* Sem motivo, "não respondeu" não levava a lugar nenhum: o porquê (a
-            chave, o crédito, o roteador sem intenções) está no cartão dele. */}
+        {/* Without a reason, "did not respond" led nowhere. The cause (key,
+            credit, or router without intents) is shown on Jev's card. */}
         {!jev.respondeu && (
           <Link className="text-xs underline underline-offset-4" href="/app/ai/providers">
-            {t("Ver o motivo no cartão do Jev")}
+            {t("See the reason on Jev’s card")}
           </Link>
         )}
         {jev.respondeu && jev.confidence !== null && (
           <p className="text-xs text-muted-foreground">
-            {jev.intent_name ?? t("nenhuma intenção")} · {porcento(jev.confidence)}
-            {jevAbaixoDoMinimo && ` — ${t("abaixo do mínimo")}`}
+            {jev.intent_name ?? t("no intent")} · {porcento(jev.confidence)}
+            {jevBelowMinimum && ` — ${t("below the minimum")}`}
           </p>
         )}
       </div>
       <p className="text-xs text-muted-foreground sm:col-span-2" data-testid="teste-quem-decide">
         {result.modo_roteador === "sob_demanda" && jev.estado === "decidindo"
           ? jev.decide
-            ? t("O Jev decidiu sozinho; a IA de sempre não foi chamada.")
+            ? t("Jev decided on its own; the usual AI wasn't called.")
             : t(
-                "O Jev precisou de reserva. A IA de sempre foi consultada; sem resposta válida, valem as regras de fallback do roteador.",
+                "Jev needed a fallback. The usual AI was consulted; without a valid response, the router's fallback rules apply.",
               )
           : jev.decide
             ? t(
-                "O Jev decide esta tarefa: em produção, vale a escolha dele, e a sua IA fica de reserva.",
+                "Jev decides this task: in production, its choice counts, and your AI stays on standby.",
               )
             : jev.estado === "observando"
-              ? // Sem a resposta da IA não há "escolha da sua IA": vale a regra de sempre.
+              ? // Without the AI response, there is no "your AI's choice";
+                // the usual rule applies.
                 result.confidence === null
                 ? t(
-                    "O Jev só observa esta tarefa. Sem a resposta da sua IA, em produção vale a regra de sempre: o agente que já atendia a conversa ou o “Agente de fallback” do roteador.",
+                    "Jev only observes this task. Without your AI’s response, in production the usual rule applies: the agent who was already handling the conversation, or the router’s “Fallback agent”.",
                   )
-                : t("O Jev só observa esta tarefa: em produção, vale a escolha da sua IA.")
-              : // Sem a resposta da IA, vale a regra de sempre, tenha o Jev respondido ou não (R2).
+                : t("Jev only observes this task: in production, your AI’s choice counts.")
+              : // Without the AI response, the usual rule applies whether
+                // Jev responded or not (R2).
                 result.confidence === null
                 ? t(
-                    "O Jev decide esta tarefa, mas sem a resposta da sua IA vale a regra de sempre — nunca só o Jev.",
+                    "Jev decides this task, but without your AI’s response, the usual rule applies — never Jev alone.",
                   )
                 : t(
-                    "O Jev decide esta tarefa, mas não respondeu: em produção, a sua IA decidiria no lugar dele.",
+                    "Jev decides this task, but didn’t respond: in production, your AI would decide in its place.",
                   )}
       </p>
     </div>

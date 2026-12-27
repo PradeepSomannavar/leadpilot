@@ -5,29 +5,28 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { copyToClipboard } from "./clipboard";
 
-/** Família dos "erros inesperados" em http://IP: navigator.clipboard é undefined fora de secure context. */
-describe("copyToClipboard — dentro E fora de secure context", () => {
+describe("copyToClipboard — inside AND outside secure contexts", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it("com navigator.clipboard disponível → delega e devolve true", async () => {
+  it("Available navigator.clipboard delegates and returns true", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     vi.stubGlobal("navigator", { clipboard: { writeText } });
     await expect(copyToClipboard("abc")).resolves.toBe(true);
     expect(writeText).toHaveBeenCalledWith("abc");
   });
 
-  it("SEM navigator.clipboard (contexto não-seguro) → fallback execCommand e devolve true", async () => {
-    vi.stubGlobal("navigator", {}); // clipboard ausente — exatamente o browser em http://IP
+  it("WITHOUT navigator.clipboard in insecure contexts, execCommand fallback returns true", async () => {
+    vi.stubGlobal("navigator", {});
     const exec = vi.fn().mockReturnValue(true);
     document.execCommand = exec;
     await expect(copyToClipboard("xyz")).resolves.toBe(true);
     expect(exec).toHaveBeenCalledWith("copy");
   });
 
-  it("clipboard nega (permissão) E execCommand falha → devolve false, sem lançar", async () => {
+  it("Clipboard permission denial AND failed execCommand return false without throwing", async () => {
     vi.stubGlobal("navigator", {
       clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
     });
@@ -35,12 +34,7 @@ describe("copyToClipboard — dentro E fora de secure context", () => {
     await expect(copyToClipboard("x")).resolves.toBe(false);
   });
 
-  /**
-   * Régua anti-regressão (mesmo padrão da de crypto.randomUUID): código
-   * CLIENT-SIDE não pode chamar navigator.clipboard cru — em http://IP é
-   * TypeError no clique do botão "copiar". Sempre via lib/clipboard.ts.
-   */
-  it('nenhum arquivo "use client" usa navigator.clipboard cru', () => {
+  it("No use-client file uses raw navigator.clipboard", () => {
     const root = join(__dirname, "..");
     const offenders: string[] = [];
     const walk = (dir: string) => {
@@ -50,7 +44,7 @@ describe("copyToClipboard — dentro E fora de secure context", () => {
         if (statSync(p).isDirectory()) {
           walk(p);
         } else if (/\.(ts|tsx)$/.test(name) && !/\.test\./.test(name)) {
-          if (p.endsWith(join("lib", "clipboard.ts"))) continue; // o próprio helper
+          if (p.endsWith(join("lib", "clipboard.ts"))) continue;
           const src = readFileSync(p, "utf8");
           const isClient = src.slice(0, 200).includes('"use client"');
           if (isClient && /navigator\.clipboard/.test(src)) offenders.push(p);
@@ -62,20 +56,14 @@ describe("copyToClipboard — dentro E fora de secure context", () => {
   });
 });
 
-/**
- * Família #2580 — "Endereço da fonte" em Webhooks: painel modal (Sheet/Dialog)
- * com focus trap. O fallback precisa nascer DENTRO da árvore do diálogo e
- * focar o textarea antes de selecionar, senão o execCommand copia nada.
- */
-describe("copyToClipboard — fallback dentro de painel modal com focus trap", () => {
+describe("copyToClipboard — modal focus-trap fallback", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     document.body.innerHTML = "";
   });
 
-  /** Monta a tela: um dialog role=dialog com o botão copiar dentro (foco nele, como o trap faz). */
-  function montaDialogo(): HTMLElement {
+  function mountsDialog(): HTMLElement {
     document.body.innerHTML = `
       <div id="fora"><button id="fora-botao">copiar fora</button></div>
       <div role="dialog" aria-modal="true" id="dialogo">
@@ -85,64 +73,63 @@ describe("copyToClipboard — fallback dentro de painel modal com focus trap", (
     return document.querySelector("#dialogo") as HTMLElement;
   }
 
-  it("com diálogo aberto o textarea nasce DENTRO do diálogo e o copy roda com ele anexado", async () => {
-    const dialogo = montaDialogo();
-    vi.stubGlobal("navigator", {}); // sem Clipboard API — cai direto no fallback
-    let textareaDentroDoDialogo = false;
+  it("Open dialogs host the attached fallback textarea INSIDE the dialog during copy", async () => {
+    const dialog = mountsDialog();
+    vi.stubGlobal("navigator", {});
+    let textareaInsideOfDialog = false;
     document.execCommand = vi.fn(() => {
-      textareaDentroDoDialogo = dialogo.querySelector("textarea") !== null;
+      textareaInsideOfDialog = dialog.querySelector("textarea") !== null;
       return true;
     });
     await expect(copyToClipboard("https://hooks.exemplo.com/f/abc")).resolves.toBe(true);
     expect(document.execCommand).toHaveBeenCalledWith("copy");
-    expect(textareaDentroDoDialogo).toBe(true);
-    // o helper limpa depois: nada de textarea vazando dentro do diálogo
-    expect(dialogo.querySelector("textarea")).toBeNull();
+    expect(textareaInsideOfDialog).toBe(true);
+    expect(dialog.querySelector("textarea")).toBeNull();
   });
 
-  it("o textarea do fallback chama focus() ANTES de select()", async () => {
-    montaDialogo();
+  it("Fallback textarea calls focus() BEFORE select()", async () => {
+    mountsDialog();
     vi.stubGlobal("navigator", {});
     document.execCommand = vi.fn().mockReturnValue(true);
-    const focar = vi.spyOn(HTMLTextAreaElement.prototype, "focus");
-    const selecionar = vi.spyOn(HTMLTextAreaElement.prototype, "select");
+    const focusLocal = vi.spyOn(HTMLTextAreaElement.prototype, "focus");
+    const select = vi.spyOn(HTMLTextAreaElement.prototype, "select");
     await copyToClipboard("abc");
-    expect(focar).toHaveBeenCalledTimes(1);
-    expect(selecionar).toHaveBeenCalledTimes(1);
-    expect(focar.mock.invocationCallOrder[0]!).toBeLessThan(
-      selecionar.mock.invocationCallOrder[0]!,
+    expect(focusLocal).toHaveBeenCalledTimes(1);
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(focusLocal.mock.invocationCallOrder[0]!).toBeLessThan(
+      select.mock.invocationCallOrder[0]!,
     );
   });
 
-  it("SEM diálogo aberto continua anexando em document.body (demais call sites)", async () => {
+  it("WITHOUT an open dialog, attaches to document.body for other call sites", async () => {
     document.body.innerHTML = `<button id="soltinho">copiar</button>`;
     (document.querySelector("#soltinho") as HTMLButtonElement).focus();
     vi.stubGlobal("navigator", {});
-    let textareaNoBody = false;
+    let textareaInBody = false;
     document.execCommand = vi.fn(() => {
-      textareaNoBody = document.querySelector("body > textarea") !== null;
+      textareaInBody = document.querySelector("body > textarea") !== null;
       return true;
     });
     await expect(copyToClipboard("abc")).resolves.toBe(true);
-    expect(textareaNoBody).toBe(true);
+    expect(textareaInBody).toBe(true);
   });
 
-  it("o foco volta ao botão depois da cópia, DENTRO do diálogo", async () => {
-    montaDialogo();
-    const botao = document.querySelector("#copiar") as HTMLButtonElement;
+  it("Focus returns to the button after copy INSIDE dialogs", async () => {
+    mountsDialog();
+    const button = document.querySelector("#copiar") as HTMLButtonElement;
     vi.stubGlobal("navigator", {});
     document.execCommand = vi.fn().mockReturnValue(true);
     await copyToClipboard("abc");
-    expect(document.activeElement).toBe(botao);
+    expect(document.activeElement).toBe(button);
   });
 
-  it("o foco volta ao botão depois da cópia, SEM diálogo aberto", async () => {
+  it("Focus returns to the button after copy WITHOUT dialogs", async () => {
     document.body.innerHTML = `<button id="soltinho">copiar</button>`;
-    const botao = document.querySelector("#soltinho") as HTMLButtonElement;
-    botao.focus();
+    const buttonLocal = document.querySelector("#soltinho") as HTMLButtonElement;
+    buttonLocal.focus();
     vi.stubGlobal("navigator", {});
     document.execCommand = vi.fn().mockReturnValue(true);
     await copyToClipboard("abc");
-    expect(document.activeElement).toBe(botao);
+    expect(document.activeElement).toBe(buttonLocal);
   });
 });

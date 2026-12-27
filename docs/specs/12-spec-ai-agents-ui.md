@@ -1,5 +1,5 @@
 ---
-title: Spec Técnica 12 — AI Agents UI (Telas, Fluxos, Wireframes)
+title: Technical Spec 12 — AI Agents UI (Screens, Flows, Wireframes)
 parent: docs/research/pre-development/ai-agent-framework-deskcomm-whatsapp/09-handoff.md
 depends_on: 09-spec-frontend-backend-integration.md, 10-spec-ai-agents-runtime.md, 11-spec-mcp-server-internal.md
 related: 10-spec-ai-agents-runtime.md, 11-spec-mcp-server-internal.md
@@ -9,15 +9,15 @@ date: 2026-05-05
 owner: Rafael Melgaço
 ---
 
-# Spec 12 — AI Agents UI (Telas, Fluxos, Wireframes)
+# Spec 12 — AI Agents UI (Screens, Flows, Wireframes)
 
-> Mapa completo de telas, fluxos de navegação, wireframes ASCII, componentes shadcn, validação de formulário, estados de erro e interação com endpoints (Spec 10) e MCP catalog (Spec 11). Mantém o design system locked do projeto (Sage + Atkinson Hyperlegible + Aerada + Phosphor — ver memória `project_design_system_locked`).
+> Complete screen map, navigation flows, ASCII wireframes, shadcn components, form validation, error states and interaction with endpoints (Spec 10) and MCP catalog (Spec 11). Maintains the project's locked design system (Sage + Atkinson Hyperlegible + Aerada + Phosphor — see memory `project_design_system_locked`).
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
-### 1.1 Mapa de telas
+### 1.1 Screen map
 
 ```
 /ai/agents                          → Lista (entry point, no menu lateral)
@@ -33,21 +33,21 @@ owner: Rafael Melgaço
    └─ /ai/credentials               → Gestão de provider keys (org-level)
 ```
 
-### 1.2 Acessibilidade do menu
+### 1.2 Menu accessibility
 
-Adiciona item "Agentes IA" na sidebar principal, entre "Pipelines" e "Configurações", visível para `manager+`. Ícone Phosphor `Robot` ou `Brain`.
+Adds "AI Agents" item to the main sidebar, between "Pipelines" and "Settings", visible to `manager+`. Phosphor icon `Robot` or `Brain`.
 
 ### 1.3 Stack UI
 
 - Next.js 15 App Router, Server Components por default
 - Forms: `react-hook-form` + Zod (mesmas schemas Spec 10)
 - shadcn/ui new-york + custom Sage palette
-- Server Actions para save/publish (não chama fetch direto do client)
-- Realtime: Supabase channel `ai_agent_runs:org_id=eq.X` para atualizar log de runs ao vivo
+- Server Actions for save/publish (does not call fetch directly from the client)
+- Realtime: Supabase channel `ai_agent_runs:org_id=eq.X` to update the run log live
 
 ---
 
-## 2. Tela: `/ai/agents` (Lista)
+## 2. Screen: `/ai/agents` (List)
 
 ### 2.1 Wireframe
 
@@ -81,30 +81,30 @@ Adiciona item "Agentes IA" na sidebar principal, entre "Pipelines" e "Configura�
 ### 2.2 Componentes
 
 - `<AgentsList />` (Server Component) — fetch via `GET /api/v1/ai/agents` (organization_id do JWT)
-- `<AgentCard />` por linha — Server Component
-- `<AgentRowMenu />` (Client) — dropdown com Editar / Duplicar / Pausar/Despausar / Renomear / Arquivar
-- `<AgentsListFilters />` (Client, useQueryState para URL persistence)
+- `<AgentCard />` per line — Server Component
+- `<AgentRowMenu />` (Client) — dropdown with Edit / Duplicate / Pause/Unpause / Rename / Archive
+- `<AgentsListFilters />` (Client, useQueryState for URL persistence)
 
 ### 2.3 Estados
 
-- **Vazio**: empty state com ilustração Sage + CTA "Crie seu primeiro agente"
-- **Permissão insuficiente** (`viewer`): mostra lista read-only sem botão "+ Novo"
-- **Erro 5xx**: card com retry button + Sentry-correlated request id
+- **Empty**: empty state with Sage illustration + CTA "Create your first agent"
+- **Insufficient permission** (`viewer`): shows read-only list without "+New" button
+- **Error 5xx**: card with retry button + Sentry-correlated request id
 
-### 2.4 Ações do menu (⋯)
+### 2.4 Menu actions (⋯)
 
-| Ação | Endpoint | Confirmação | Audit |
+| Action | Endpoint | Confirmation | Audit |
 |---|---|---|---|
-| Editar | navigate `/ai/agents/:id` | — | — |
+| Edit | navigate `/ai/agents/:id` | — | — |
 | Duplicar | `POST /agents/:id:duplicate` | — | `ai_agent.duplicated` |
 | Renomear | `PATCH /agents/:id` (modal inline) | — | `ai_agent.renamed` |
-| Pausar | `POST /agents/:id:pause` | "Tem certeza? Agente para de responder" | `ai_agent.paused` |
-| Despausar | `unpauseAgentAction` (limpa `paused_at`; a versão nunca deixou de estar publicada) | — | `ai_agent.updated` (`metadata.unpaused`) |
-| Arquivar | `DELETE /agents/:id` | "Esta ação é reversível por 30 dias" | `ai_agent.archived` |
+| Pause | `POST /agents/:id:pause` | "Are you sure? Agent stops responding" | `ai_agent.paused` |
+| Unpause | `unpauseAgentAction` (clear `paused_at`; the version was never published) | — | `ai_agent.updated` (`metadata.unpaused`) |
+| Archive | `DELETE /agents/:id` | "This action is reversible for 30 days" | `ai_agent.archived` |
 
 ---
 
-## 3. Tela: `/ai/agents/:id` (Detail / Edit)
+## 3. Screen: `/ai/agents/:id` (Detail / Edit)
 
 ### 3.1 Header
 
@@ -120,17 +120,17 @@ Adiciona item "Agentes IA" na sidebar principal, entre "Pipelines" e "Configura�
 │ └──────────────────────────────────────────────────────────────────────────┘│
 ```
 
-- "Salvar rascunho" cria nova versão `status='draft'` (sem afetar produção).
-- "Publicar v4" só fica habilitado se há draft com diferenças vs versão publicada e validações passam.
-- Indicador de status no header é um Badge:
-  - 🟢 `published_version_id != null && paused_at == null && draft inexistente` — só publicado
+- "Save draft" creates new version `status='draft'` (without affecting production).
+- "Publish v4" is only enabled if there is a draft with differences vs the published version and validations pass.
+- Status indicator in header is a Badge:
+  - 🟢 `published_version_id != null && paused_at == null && draft inexistente` — just published
   - 🟡 `published_version_id != null && paused_at == null && draft existente` — publicado + draft pendente ("v3 publicada, v4 em rascunho")
-  - ⚪ `paused_at != null` (pausado: grava só `paused_at`, a versão segue publicada e `published_version_id` fica) ou `published_version_id == null` (nunca publicado). A régua viva é `estadoDoAgente` em `lib/ai/agents/no-ar.ts`
-  - 🔴 versão tem invalidez (credential deletada, session offline) — bloqueia publish
+  - ⚪ `paused_at != null` (paused: only record `paused_at`, the version remains published and `published_version_id` remains) or `published_version_id == null` (never published). The living rule is `estadoDoAgente` in `lib/ai/agents/in-air.ts`
+  - 🔴 version is invalid (credential deleted, session offline) — blocks publish
 
-### 3.2 Tab: Configuração (form principal)
+### 3.2 Tab: Configuration (main form)
 
-Layout 2 colunas em desktop, stack em mobile.
+Layout 2 columns on desktop, stack on mobile.
 
 ```
 ┌─ Coluna esquerda ─────────────────────┬─ Coluna direita ─────────────────────┐
@@ -194,41 +194,41 @@ Layout 2 colunas em desktop, stack em mobile.
 └───────────────────────────────────────┴──────────────────────────────────────┘
 ```
 
-### 3.2.1 Follow-up e retornos do agente
+### 3.2.1 Agent follow-up and feedback
 
-Na edição da versão, a seção **Follow-up** expõe controles independentes:
+In version editing, the **Follow-up** section exposes independent controls:
 
-- `callback_enabled`: permite que o agente marque novos retornos prometidos. O
-  campo ausente em versões antigas é mostrado como habilitado. Desligá-lo oculta
-  a criação pontual pelo Conversador e Operador, sem retirar consulta ou
-  cancelamento de retornos existentes.
-- `enabled` e `flow_pointer_ids`: continuam controlando somente os fluxos
-  automáticos publicados. O controle de callbacks não desmarca esses campos nem
-  apaga a seleção de fluxos.
+- `callback_enabled`: allows the agent to schedule new promised follow-ups. The
+missing field in old versions is shown as enabled. Turning it off hides
+the specific creation by the Conversator and Operator, without removing consultation or
+cancellation of existing returns.
+- `enabled` and `flow_pointer_ids`: continue to control only the flows
+automatic published. The callback control does not deselect these fields or
+clears the stream selection.
 
 O PATCH envia somente a propriedade alterada dentro de `followup`; o servidor
-preserva as demais propriedades da versão.
+preserves the other properties of the version.
 
-### 3.3 Validações de form (Zod, sincronizadas com Spec 10)
+### 3.3 Form validations (Zod, synchronized with Spec 10)
 
-| Campo | Regra | Mensagem |
+| Field | Rule | Message |
 |---|---|---|
-| name | min 1, max 100, único na org | "Nome obrigatório / Já existe" |
-| priority | int 0-100 | "Prioridade entre 0 e 100" |
+| name | min 1, max 100, unique in org | "Name required / Already exists" |
+| priority | int 0-100 | "Priority between 0 and 100" |
 | system_prompt | min 10, max 50000 | "Prompt muito curto/longo" |
 | provider | enum 3 valores | — |
-| model | exists in `ai_models` para o provider | "Modelo indisponível" |
-| credential_id | exists, is_active, validated, mesmo provider | "Credencial não validada / outro provider" |
-| tool_ids | subset do catálogo MCP | "Tool desconhecida: X" |
-| channel_session_id | exists, status='working' | "Sessão WhatsApp não está conectada" |
+| model | exists in `ai_models` for the provider | "Model unavailable" |
+| credential_id | exists, is_active, validated, same provider | "Credential not validated / other provider" |
+| tool_ids | catalog subset MCP | "Unknown Tool: X" |
+| channel_session_id | exists, status='working' | "Session WhatsApp is not connected" |
 | max_steps | 1-25 | — |
 | token_budget | 1000-500000 | — |
 | cost_budget_cents | 1-10000 | — |
-| keyword_regex | regex válida | "Regex inválida" (try/catch new RegExp) |
-| business_hours | from < to | "Horário fim deve ser maior que início" |
-| handoff_keywords | array, cada item min 2 chars | — |
+| keyword_regex | valid regex | "Invalid regex" (try/catch new RegExp) |
+| business_hours | from < to | "End time must be greater than start" |
+| handoff_keywords | array, each item min 2 chars | — |
 
-### 3.4 Estados de save/publish
+### 3.4 Save/publish states
 
 ```
 ┌─ Estado: clean (versão atual igual à publicada) ─┐
@@ -325,15 +325,15 @@ preserva as demais propriedades da versão.
 
 ### 4.2 Comportamento
 
-- **Botão "Executar teste"** chama `POST /api/v1/ai/agents/:id/versions/:vid:test` com a versão **draft mais recente** (não a publicada — esse é o ponto: testar ANTES de publicar).
-- Resposta vem como uma `ai_agent_runs` row com `is_dry_run=true`.
-- Trace renderizada com `<RunTrace />` component — collapse por step, sintaxe highlighting nos JSON args/results.
-- Custo do dry-run **conta no budget mensal do tenant** (warning visível: "Este teste consome créditos reais do provider").
-- Limite: 5 tests por minuto por agente (rate limit anti-loop UX).
+- **"Run Test"** button calls `POST /api/v1/ai/agents/:id/versions/:vid:test` with the latest **draft version** (not the published one — that's the point: test BEFORE you publish).
+- Response comes as a `ai_agent_runs` row with `is_dry_run=true`.
+- Trace rendered with `<RunTrace />` component — collapse by step, syntax highlighting in JSON args/results.
+- Dry-run cost **counts in the tenant's monthly budget** (visible warning: "This test consumes real credits from the provider").
+- Limit: 5 tests per minute per agent (rate limit anti-UX loop).
 
 ---
 
-## 5. Tab: Execuções
+## 5. Tab: Executions
 
 ### 5.1 Wireframe
 
@@ -356,21 +356,21 @@ preserva as demais propriedades da versão.
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-### 5.2 Detalhe (drawer ao clicar na linha)
+### 5.2 Detail (drawer when clicking on the line)
 
-Drawer lateral com mesma trace UI da Tab Testar, mais:
-- Link "Ver conversa" → navega para `/conversations/:id` com mensagem destacada
-- Link "Ver inbound original" → drawer da mensagem
-- Botão "Reportar problema" → abre modal de feedback ligado ao `run_id`
+Side drawer with the same UI trace as the Test Tab, plus:
+- Link "View conversation" → navigates to `/conversations/:id` with highlighted message
+- Link "View original inbound" → message drawer
+- "Report problem" button → opens feedback modal linked to `run_id`
 
 ### 5.3 Realtime
 
-- Supabase channel `ai_agent_runs:agent_id=eq.X` → toast quando novo run completa: "Nova execução: ✓ 3.2s"
-- Tabela atualiza top-to-bottom sem scroll loss
+- Supabase channel `ai_agent_runs:agent_id=eq.X` → toast when new run completes: "New run: ✓ 3.2s"
+- Table updates top-to-bottom without scroll loss
 
 ---
 
-## 6. Tab: Histórico de versões
+## 6. Tab: Version history
 
 ### 6.1 Wireframe
 
@@ -385,12 +385,12 @@ Drawer lateral com mesma trace UI da Tab Testar, mais:
 └─────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- Diff mostra system_prompt em side-by-side (react-diff-viewer), tools como add/remove chips, mudanças de provider/model/limits em tabela.
-- "Reverter" cria uma nova versão v5 idêntica à v3 e a publica (não republica diretamente — preserva ordem de versão).
+- Diff shows system_prompt in side-by-side (react-diff-viewer), tools like add/remove chips, provider/model/limits changes in table.
+- "Revert" creates a new v5 version identical to v3 and publishes it (does not republish directly — preserves version order).
 
 ---
 
-## 7. Tela: `/ai/credentials`
+## 7. Screen: `/ai/credentials`
 
 ### 7.1 Wireframe
 
@@ -446,13 +446,13 @@ Drawer lateral com mesma trace UI da Tab Testar, mais:
 ```
 
 - "Salvar e validar" → POST `/api/v1/ai/credentials`. Toast: "Credencial salva. Validando..."
-- Após validação async (1-3s): toast verde "Validada — 8 modelos disponíveis" OU vermelho "Erro: Invalid API key"
-- Se falhou, credencial fica `is_active=true` mas `validated_at=null`. UI bloqueia uso até revalidar.
+- After async validation (1-3s): green toast "Validated — 8 models available" OR red "Error: Invalid API key"
+- If failed, credential is `is_active=true` but `validated_at=null`. UI blocks use until revalidated.
 
 ### 7.3 Excluir credencial
 
-- Bloqueio: se `credential_id` está em uso por alguma `ai_agent_versions` publicada → erro 409 "Em uso por X agentes. Substitua antes de excluir."
-- Modal de confirmação destacando consequência.
+- Block: if `credential_id` is in use by any published `ai_agent_versions` → error 409 "In use by X agents. Replace before deleting."
+- Confirmation modal highlighting consequence.
 
 ---
 
@@ -460,17 +460,17 @@ Drawer lateral com mesma trace UI da Tab Testar, mais:
 
 | Componente | Path | Responsabilidade |
 |---|---|---|
-| `<AgentStatusBadge />` | `app/(app)/ai/agents/_components/` | Render do estado (published/draft/paused/invalid) |
-| `<AgentCard />` | idem | Linha da lista |
-| `<AgentForm />` | idem | Form principal (configuração) |
-| `<ToolPicker />` | idem | Checklist de MCP tools, agrupado por categoria |
-| `<ModelPicker />` | idem | Dropdown provider + modelo, com preço |
-| `<CredentialPicker />` | idem | Dropdown de credenciais filtrado por provider |
-| `<TriggerEditor />` | idem | UI de filtros (eventos, regex, horário) |
-| `<RunTrace />` | idem | Render JSON da trace passo-a-passo |
-| `<RunsTable />` | idem | Tabela de runs com realtime |
-| `<VersionDiff />` | idem | Diff side-by-side de versões |
-| `<HandoffKeywordsInput />` | idem | Chips input para keywords |
+| `<AgentStatusBadge />` | `app/(app)/ai/agents/_components/` | Render state (published/draft/paused/invalid) |
+| `<AgentCard />` | ditto | List row |
+| `<AgentForm />` | ditto | Main form (configuration) |
+| `<ToolPicker />` | ditto | Checklist of MCP tools, grouped by category |
+| `<ModelPicker />` | ditto | Dropdown provider + template, with price |
+| `<CredentialPicker />` | ditto | Credentials dropdown filtered by provider |
+| `<TriggerEditor />` | ditto | Filters UI (events, regex, time) |
+| `<RunTrace />` | same | Render step-by-step trace JSON |
+| `<RunsTable />` | ditto | Realtime runs table |
+| `<VersionDiff />` | ditto | Side-by-side version diff |
+| `<HandoffKeywordsInput />` | same | Chip input for keywords |
 | `<TokenCounter />` | `lib/ui/` | Contador de tokens reativo (gpt-tokenizer no client) |
 
 ---
@@ -506,9 +506,9 @@ export async function testAgentAction(agentId: string, versionId: string, messag
 
 ---
 
-## 10. Fluxos críticos (sequence)
+## 10. Critical flows (sequence)
 
-### 10.1 Criar primeiro agente (usuário novo)
+### 10.1 Create first agent (new user)
 
 ```
 User                  UI                    API                     DB
@@ -571,7 +571,7 @@ User                  UI                    API                     DB
  │<────────────────────│                     │                      │
 ```
 
-### 10.2 Mensagem WhatsApp recebida → agente responde
+### 10.2 Message WhatsApp received → agent responds
 
 ```
 Cliente WhatsApp     WAHA           Webhook handler   event_log    Dispatcher cron   /agents/run    AI Gateway   MCP Server   Supabase     WAHA
@@ -637,16 +637,16 @@ Cliente WhatsApp     WAHA           Webhook handler   event_log    Dispatcher cr
 
 ## 11. Acessibilidade & i18n
 
-- Todos labels em PT-BR (regra do projeto)
-- Atkinson Hyperlegible já é dyslexia-friendly
-- ARIA labels em badges de status
-- Trace expansível navegável por teclado (Tab/Shift+Tab + Enter)
-- Toasts com ARIA live region
-- Forms longos: skip-link "Pular para botões de ação"
+- All labels in PT-BR (project rule)
+- Atkinson Hyperlegible is already dyslexia-friendly
+- ARIA labels on status badges
+- Expandable Trace navigable by keyboard (Tab/Shift+Tab + Enter)
+- Toasts with an ARIA live region
+- Long forms: skip-link "Jump to action buttons"
 
 ---
 
-## 12. Telemetria de UI
+## 12. UI Telemetry
 
 - `ai_agent.create_started` (clicked "+ Novo")
 - `ai_agent.draft_saved` (Server Action)
@@ -655,40 +655,40 @@ Cliente WhatsApp     WAHA           Webhook handler   event_log    Dispatcher cr
 - `ai_agent.config_validation_failed` (Zod errors)
 - `ai_credential.added` (modal salvou)
 
-Todos via `/api/v1/audit` ou já capturados pelas Server Actions emitindo audit log.
+All via `/api/v1/audit` or already captured by Server Actions issuing audit log.
 
 ---
 
 ## 13. Performance
 
-- Lista paginada (default 25/page) com cursor base64+HMAC (Spec 09)
-- Realtime apenas na tab Runs (subscribe quando aberta, unsubscribe ao trocar)
+- Paginated list (default 25/page) with base64+HMAC cursor (Spec 09)
+- Realtime only in the Runs tab (subscribe when open, unsubscribe when switching)
 - Token counter no client (gpt-tokenizer ~30kb gzip) — debounce 200ms
-- Save / Publish: skeleton durante a Server Action; otimista para campos rápidos (rename), pessimista para mudanças com side effects (publish)
+- Save / Publish: skeleton during Server Action; optimistic for quick fields (rename), pessimistic for changes with side effects (publish)
 
 ---
 
 ## 14. Definition of Done (UI)
 
-1. 3 telas implementadas: lista, detail (4 tabs), credentials
-2. Todas validações Zod sincronizadas com Spec 10
-3. Server Actions para todos botões com side effect
-4. Realtime na tab Runs
-5. Diff de versões funcional
-6. Test mode renderiza trace clicável passo-a-passo
+1. 3 screens implemented: list, detail (4 tabs), credentials
+2. All Zod validations synchronized with Spec 10
+3. Server Actions for all buttons with side effect
+4. Realtime in the Runs tab
+5. Functional version diff
+6. Test mode renders clickable trace step-by-step
 7. Empty states + erros 4xx/5xx tratados
-8. RBAC respeitado (viewer vê read-only, manager full-read, admin write)
+8. RBAC respected (viewer sees read-only, manager full-read, admin write)
 9. Token counter live no system prompt
-10. Modal de exclusão de credential bloqueia se em uso
-11. Skeleton/loading states em todas as telas
-12. Mobile: forms colapsam para single column < 768px
+10. Credential deletion modal blocks if in use
+11. Skeleton/loading states on all screens
+12. Mobile: forms collapse to a single column < 768px
 13. Audit log entries aparecem ao publicar / arquivar
 
 ---
 
 ## 15. Cross-references
 
-- Spec 10 — endpoints + schema que esta UI consome
-- Spec 11 — catálogo MCP que popula o ToolPicker
+- Spec 10 — endpoints + schema that this UI consumes
+- Spec 11 — catalog MCP that populates ToolPicker
 - Spec 09 — frontend-backend integration (cursor, request id, error handling)
 - Memory `project_design_system_locked` — Sage + Atkinson + Aerada

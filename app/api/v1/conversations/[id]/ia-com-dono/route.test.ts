@@ -1,26 +1,3 @@
-/**
- * O MODO "IA COM O DONO" NA ROTA (#3967, fatia 1).
- *
- * O que este arquivo mede: o CONTRATO DE ESCRITA da rota. O ponto da issue é que
- * a conversa ganha a IA sem perder o dono, então o teste não olha só a resposta
- * 200 — ele olha o PAYLOAD do UPDATE:
- *
- *   - escreve `metadata.ai_com_dono` e `bot_silenced_until`, e MAIS NADA;
- *   - não toca `assigned_to_user_id`/`assignee_kind`/`assigned_at`/`status`/
- *     contadores — é a ausência de escrita que prova "a conversa não perdeu o
- *     dono nem saiu da fila";
- *   - não chama `fn_conversation_assign` (o `release`/claim da RPC) em nenhum
- *     caminho.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Acrescentar `assigned_to_user_id: null` ao UPDATE: "escreve SÓ metadata e
- *   silêncio" acusa.
- * - Trocar `bot_silenced_until: null` por `SILENCIO_DURAVEL` no ramo de ligar:
- *   "ligar limpa o silêncio" acusa (e é o que faria o gate calar a IA).
- * - Remover a recusa de conversa sem dono: o caso 409 acusa.
- * - Remover a recusa de contato travado: os três casos de trava acusam.
- * - Remover a régua de dono do ligar: "agent que NÃO é o dono" acusa.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -36,11 +13,11 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const EU = "22222222-2222-4222-8222-222222222222";
-const OUTRO = "33333333-3333-4333-8333-333333333333";
-const CONVERSA = "44444444-4444-4444-8444-444444444444";
+const CURRENT_USER = "22222222-2222-4222-8222-222222222222";
+const OTHER_USER = "33333333-3333-4333-8333-333333333333";
+const CONVERSATION = "44444444-4444-4444-8444-444444444444";
 
-interface Linha {
+interface Row {
   id?: string;
   contact_id?: string | null;
   status?: string;
@@ -51,59 +28,54 @@ interface Linha {
   contacts?: { force_human: boolean | null; ai_opt_out: boolean | null; is_blocked: boolean | null } | null;
 }
 
-/**
- * Dublê do client de request. Guarda o payload do UPDATE em `escritas` — é dele
- * que saem as asserções de "só isto foi escrito". `rpc` existe para provar que a
- * rota NÃO passa por `fn_conversation_assign`.
- */
-function duble(linha: Linha | null) {
-  const estado = { payload: null as Record<string, unknown> | null, rpc: [] as string[] };
+function mockClient(row: Row | null) {
+  const state = { payload: null as Record<string, unknown> | null, rpc: [] as string[] };
   const base: Record<string, unknown> = {};
   base.select = () => base;
   base.eq = () => base;
-  base.maybeSingle = async () => ({ data: linha, error: null });
+  base.maybeSingle = async () => ({ data: row, error: null });
   base.update = (payload: Record<string, unknown>) => {
-    estado.payload = payload;
-    const depois: Record<string, unknown> = {};
-    depois.eq = () => depois;
-    depois.select = () => depois;
-    depois.maybeSingle = async () => ({ data: { id: CONVERSA, ...linha, ...payload }, error: null });
-    return depois;
+    state.payload = payload;
+    const updated: Record<string, unknown> = {};
+    updated.eq = () => updated;
+    updated.select = () => updated;
+    updated.maybeSingle = async () => ({ data: { id: CONVERSATION, ...row, ...payload }, error: null });
+    return updated;
   };
   const client = {
     from: () => base,
-    rpc: async (nome: string) => {
-      estado.rpc.push(nome);
+    rpc: async (name: string) => {
+      state.rpc.push(name);
       return { data: null, error: null };
     },
   };
   vi.mocked(createClient).mockResolvedValue(client as never);
-  return estado;
+  return state;
 }
 
-const chamar = (corpo: unknown = { ligado: true }) =>
+const callRoute = (body: unknown = { ligado: true }) =>
   POST(
-    new NextRequest(`http://localhost/api/v1/conversations/${CONVERSA}/ia-com-dono`, {
+    new NextRequest(`http://localhost/api/v1/conversations/${CONVERSATION}/ia-com-dono`, {
       method: "POST",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     }),
-    { params: Promise.resolve({ id: CONVERSA }) },
+    { params: Promise.resolve({ id: CONVERSATION }) },
   );
 
-function sessao(role = "agent") {
+function setSession(role = "agent") {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: EU, idioma: "pt-BR" },
+    user: { id: CURRENT_USER, idioma: "en" },
     org: { orgId: ORG, role },
   } as Awaited<ReturnType<typeof requireRole>>);
 }
 
-const comDono = (extra: Linha = {}): Linha => ({
-  id: CONVERSA,
+const withOwner = (extra: Row = {}): Row => ({
+  id: CONVERSATION,
   contact_id: "55555555-5555-4555-8555-555555555555",
   status: "claimed",
-  assigned_to_user_id: EU,
+  assigned_to_user_id: CURRENT_USER,
   assignee_kind: "user",
   bot_silenced_until: "infinity",
   metadata: { handoff_tecnico: { chamado: "T-1" } },
@@ -114,35 +86,35 @@ const comDono = (extra: Linha = {}): Linha => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  sessao();
+  setSession();
 });
 
-describe("ia-com-dono: ligar", () => {
-  it("escreve metadata.ai_com_dono e limpa o silêncio — e MAIS NADA (o dono fica)", async () => {
-    const estado = duble(comDono());
-    const res = await chamar({ ligado: true });
-    const corpo = await res.json();
+describe("AI with owner: enable", () => {
+  it("writes metadata.ai_com_dono and clears silence — and NOTHING ELSE (owner stays assigned)", async () => {
+    const state = mockClient(withOwner());
+    const res = await callRoute({ ligado: true });
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data.ai_com_dono).toBe(true);
-    // O dono é o mesmo antes e depois: a resposta o devolve por nome.
-    expect(corpo.data.dono_preservado).toBe(EU);
+    expect(body.data.ai_com_dono).toBe(true);
+    // The owner is unchanged: the response returns the owner by name.
+    expect(body.data.dono_preservado).toBe(CURRENT_USER);
 
-    const payload = estado.payload!;
+    const payload = state.payload!;
     expect(Object.keys(payload).sort()).toEqual(["bot_silenced_until", "metadata"]);
     expect(payload.bot_silenced_until).toBeNull();
     expect(payload.metadata).toEqual({ handoff_tecnico: { chamado: "T-1" }, ai_com_dono: true });
   });
 
-  it("NÃO chama fn_conversation_assign: nenhum release, nenhum claim", async () => {
-    const estado = duble(comDono());
-    await chamar({ ligado: true });
-    expect(estado.rpc).toEqual([]);
+  it("does NOT call fn_conversation_assign: no release and no claim", async () => {
+    const state = mockClient(withOwner());
+    await callRoute({ ligado: true });
+    expect(state.rpc).toEqual([]);
   });
 
-  it("preserva as outras marcas do jsonb (handoff_tecnico, devolucao_ao_rodizio)", async () => {
-    const estado = duble(
-      comDono({
+  it("preserves other jsonb markers (handoff_tecnico, devolucao_ao_rodizio)", async () => {
+    const state = mockClient(
+      withOwner({
         metadata: {
           handoff_tecnico: { chamado: "T-9" },
           devolucao_ao_rodizio: { devolucoes: 2 },
@@ -150,145 +122,145 @@ describe("ia-com-dono: ligar", () => {
         },
       }),
     );
-    await chamar({ ligado: true });
+    await callRoute({ ligado: true });
 
-    expect(estado.payload!.metadata).toEqual({
+    expect(state.payload!.metadata).toEqual({
       handoff_tecnico: { chamado: "T-9" },
       devolucao_ao_rodizio: { devolucoes: 2 },
       ai_com_dono: true,
     });
   });
 
-  it("recusa conversa SEM dono (não há o que preservar) e não escreve", async () => {
-    const estado = duble(comDono({ assigned_to_user_id: null, assignee_kind: null }));
-    const res = await chamar({ ligado: true });
-    const corpo = await res.json();
+  it("rejects a conversation with NO owner (nothing to preserve) without writing", async () => {
+    const state = mockClient(withOwner({ assigned_to_user_id: null, assignee_kind: null }));
+    const res = await callRoute({ ligado: true });
+    const body = await res.json();
 
     expect(res.status).toBe(409);
-    expect(corpo.error.message).toContain("não tem atendente");
-    expect(estado.payload).toBeNull();
+    expect(body.error.message).toContain("This conversation has no agent — take the conversation before turning on the AI with the owner.");
+    expect(state.payload).toBeNull();
   });
 });
 
-describe("ia-com-dono: desligar", () => {
-  it("remove a chave do metadata e devolve o silêncio durável (estado de hoje)", async () => {
-    const estado = duble(comDono({ bot_silenced_until: null, metadata: { ai_com_dono: true } }));
-    const res = await chamar({ ligado: false });
-    const corpo = await res.json();
+describe("AI with owner: disable", () => {
+  it("removes the metadata key and restores durable silence (current state)", async () => {
+    const state = mockClient(withOwner({ bot_silenced_until: null, metadata: { ai_com_dono: true } }));
+    const res = await callRoute({ ligado: false });
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data.ai_com_dono).toBe(false);
+    expect(body.data.ai_com_dono).toBe(false);
 
-    const payload = estado.payload!;
+    const payload = state.payload!;
     expect(Object.keys(payload).sort()).toEqual(["bot_silenced_until", "metadata"]);
     expect(payload.bot_silenced_until).toBe("infinity");
-    // Desligar REMOVE a chave: quem nunca ligou tem o mesmo jsonb de antes.
+    // Disabling REMOVES the key: a conversation where it was never enabled has the same jsonb as before.
     expect(payload.metadata).toEqual({});
   });
 
-  it("desligar não exige dono (é o caminho de saída, não de entrada)", async () => {
-    const estado = duble(comDono({ assigned_to_user_id: null, assignee_kind: null }));
-    const res = await chamar({ ligado: false });
+  it("does not require an owner to disable (this is the exit path, not entry)", async () => {
+    const state = mockClient(withOwner({ assigned_to_user_id: null, assignee_kind: null }));
+    const res = await callRoute({ ligado: false });
 
     expect(res.status).toBe(200);
-    expect(estado.payload!.metadata).toEqual({ handoff_tecnico: { chamado: "T-1" } });
+    expect(state.payload!.metadata).toEqual({ handoff_tecnico: { chamado: "T-1" } });
   });
 });
 
-describe("ia-com-dono: recusas (trava do contato e conversa encerrada)", () => {
+describe("AI with owner: rejections (contact lock and closed conversation)", () => {
   it.each([
-    ["force_human", { force_human: true, ai_opt_out: false, is_blocked: false }, "humano obrigatório"],
-    ["ai_opt_out", { force_human: false, ai_opt_out: true, is_blocked: false }, "não falar com a IA"],
-    ["is_blocked", { force_human: false, ai_opt_out: false, is_blocked: true }, "bloqueado"],
-  ])("contato com %s: 409 e nada é escrito", async (_nome, contato, trecho) => {
-    const estado = duble(comDono({ contacts: contato }));
-    const res = await chamar({ ligado: true });
-    const corpo = await res.json();
+    ["force_human", { force_human: true, ai_opt_out: false, is_blocked: false }, "human-required"],
+    ["ai_opt_out", { force_human: false, ai_opt_out: true, is_blocked: false }, "not to talk to the AI"],
+    ["is_blocked", { force_human: false, ai_opt_out: false, is_blocked: true }, "blocked"],
+  ])("contact with %s: 409 and nothing is written", async (_name, contact, snippet) => {
+    const state = mockClient(withOwner({ contacts: contact }));
+    const res = await callRoute({ ligado: true });
+    const body = await res.json();
 
     expect(res.status).toBe(409);
-    expect(corpo.error.message).toContain(trecho);
-    expect(estado.payload).toBeNull();
+    expect(body.error.message).toContain(snippet);
+    expect(state.payload).toBeNull();
   });
 
   it.each([
     ["closed", { status: "closed" }],
     ["archived", { status: "archived" }],
-  ])("conversa %s: 409 e nada é escrito", async (_nome, extra) => {
-    const estado = duble(comDono(extra));
-    const res = await chamar({ ligado: true });
+  ])("conversation %s: 409 and nothing is written", async (_name, extra) => {
+    const state = mockClient(withOwner(extra));
+    const res = await callRoute({ ligado: true });
 
     expect(res.status).toBe(409);
-    expect(estado.payload).toBeNull();
+    expect(state.payload).toBeNull();
   });
 
-  it("conversa inexistente: 404", async () => {
-    duble(null);
-    const res = await chamar({ ligado: true });
+  it("returns 404 for a missing conversation", async () => {
+    mockClient(null);
+    const res = await callRoute({ ligado: true });
     expect(res.status).toBe(404);
   });
 
-  it("corpo inválido: 400 e nada é escrito", async () => {
-    const estado = duble(comDono());
-    const res = await chamar({ ligado: "sim" });
+  it("returns 400 for an invalid body without writing anything", async () => {
+    const state = mockClient(withOwner());
+    const res = await callRoute({ ligado: "sim" });
 
     expect(res.status).toBe(400);
-    expect(estado.payload).toBeNull();
+    expect(state.payload).toBeNull();
   });
 });
 
-describe("ia-com-dono: permissões da casa", () => {
-  it("requireSupportWrite roda ANTES de tudo e barra a escrita em impersonação", async () => {
-    const estado = duble(comDono());
+describe("AI with owner: access permissions", () => {
+  it("runs requireSupportWrite FIRST and blocks writes during impersonation", async () => {
+    const state = mockClient(withOwner());
     vi.mocked(requireSupportWrite).mockResolvedValue(
       new Response(JSON.stringify({ error: { code: "forbidden" } }), { status: 403 }) as never,
     );
 
-    const res = await chamar({ ligado: true });
+    const res = await callRoute({ ligado: true });
 
     expect(res.status).toBe(403);
     expect(requireRole).not.toHaveBeenCalled();
-    expect(estado.payload).toBeNull();
+    expect(state.payload).toBeNull();
   });
 
-  it("agent que NÃO é o dono não liga a IA na conversa do colega: 403 e nada é escrito", async () => {
-    const estado = duble(comDono({ assigned_to_user_id: OUTRO }));
-    const res = await chamar({ ligado: true });
-    const corpo = await res.json();
+  it("an agent who is NOT the owner cannot enable AI on a colleague's conversation: 403, no writes", async () => {
+    const state = mockClient(withOwner({ assigned_to_user_id: OTHER_USER }));
+    const res = await callRoute({ ligado: true });
+    const body = await res.json();
 
     expect(res.status).toBe(403);
-    expect(corpo.error.code).toBe("forbidden");
-    expect(estado.payload).toBeNull();
+    expect(body.error.code).toBe("forbidden");
+    expect(state.payload).toBeNull();
   });
 
-  it.each(["manager", "admin"])("%s liga a IA na conversa de outro atendente (o dono fica)", async (role) => {
-    sessao(role);
-    const estado = duble(comDono({ assigned_to_user_id: OUTRO }));
-    const res = await chamar({ ligado: true });
-    const corpo = await res.json();
+  it.each(["manager", "admin"])("%s can enable AI on another agent's conversation (owner stays assigned)", async (role) => {
+    setSession(role);
+    const state = mockClient(withOwner({ assigned_to_user_id: OTHER_USER }));
+    const res = await callRoute({ ligado: true });
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data.dono_preservado).toBe(OUTRO);
-    expect(estado.payload!.bot_silenced_until).toBeNull();
+    expect(body.data.dono_preservado).toBe(OTHER_USER);
+    expect(state.payload!.bot_silenced_until).toBeNull();
   });
 
-  it("agent que não é o dono DESLIGA (como o pausar): 200", async () => {
-    const estado = duble(comDono({ assigned_to_user_id: OUTRO, metadata: { ai_com_dono: true } }));
-    const res = await chamar({ ligado: false });
+  it("an agent who is not the owner can DISABLE it (as with pause): 200", async () => {
+    const state = mockClient(withOwner({ assigned_to_user_id: OTHER_USER, metadata: { ai_com_dono: true } }));
+    const res = await callRoute({ ligado: false });
 
     expect(res.status).toBe(200);
-    expect(estado.payload!.bot_silenced_until).toBe("infinity");
+    expect(state.payload!.bot_silenced_until).toBe("infinity");
   });
 
-  it("viewer não escreve (requireRole 'agent' recusa)", async () => {
-    const estado = duble(comDono());
+  it("a viewer cannot write (requireRole 'agent' rejects the request)", async () => {
+    const state = mockClient(withOwner());
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: { code: "forbidden_role" } }), { status: 403 }),
     } as unknown as Awaited<ReturnType<typeof requireRole>>);
 
-    const res = await chamar({ ligado: true });
+    const res = await callRoute({ ligado: true });
 
     expect(res.status).toBe(403);
-    expect(estado.payload).toBeNull();
+    expect(state.payload).toBeNull();
   });
 });

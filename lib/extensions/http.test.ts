@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: mocks.user,
-  mfaEmDivida: mocks.debt,
-  mfaEmDividaEstrita: mocks.debt,
+  isMfaOutstanding: mocks.debt,
+  isMfaOutstandingStrict: mocks.debt,
   sessionAal: mocks.aal,
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: mocks.log } }));
@@ -158,7 +158,7 @@ describe("corpo limitado e resultado incerto", () => {
     const result = extensionFailure(new Error("segredo ou corpo do catálogo"));
     expect(result.status).toBe(503);
     const body = await result.text();
-    expect(body).toContain("histórico");
+    expect(body).toContain("history");
     expect(body).not.toContain("segredo");
     expect(JSON.stringify(mocks.log.mock.calls)).not.toContain("segredo");
   });

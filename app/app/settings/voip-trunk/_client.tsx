@@ -78,11 +78,7 @@ export function TrunkSettingsClient({
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => estadoInicial(trunk));
   // Guarda o que foi SALVO com sucesso (não o form ao vivo) — sem isto o bloco
-  // de cópia mudaria a cada tecla digitada, antes da senha nova existir de
-  // verdade no banco. O servidor nunca devolve a senha de volta (nem cifrada);
-  // isto é a ÚNICA janela em que o bloco completo (com senha) existe pronto
-  // pra colar — o mesmo espírito de "a chave nunca mais aparece depois de
-  // salva" da tela de Credenciais de IA.
+  // de cópia mudaria a cada tecla digitada, antes da senha nova existir de …
   const [ultimoSalvo, setUltimoSalvo] = useState<FormState | null>(null);
 
   const mutation = useMutation({
@@ -122,7 +118,7 @@ ${ultimoSalvo.from_domain ? `from_domain=${ultimoSalvo.from_domain}` : ""}
 type=auth
 auth_type=userpass
 username=${ultimoSalvo.username}
-password=${ultimoSalvo.password || "(senha não alterada nesta sessão — use a já configurada)"}
+password=${ultimoSalvo.password || "(password not changed in this session — use the one already set)"}
 
 [${trunk?.endpoint_name ?? ""}-aor]
 type=aor
@@ -140,7 +136,7 @@ retry_interval=60`
     <div className="flex max-w-2xl flex-col gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>{t("Provedor SIP")}</CardTitle>
+          <CardTitle>{t("SIP provider")}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
@@ -154,7 +150,7 @@ retry_interval=60`
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="port">{t("Porta")}</Label>
+            <Label htmlFor="port">{t("Port")}</Label>
             <Input
               id="port"
               type="number"
@@ -164,7 +160,7 @@ retry_interval=60`
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="username">{t("Usuário")}</Label>
+            <Label htmlFor="username">{t("User")}</Label>
             <Input
               id="username"
               value={form.username}
@@ -174,27 +170,27 @@ retry_interval=60`
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="password">
-              {t("Senha")}{" "}
+              {t("Password")}{" "}
               {trunk ? (
                 <span className="text-muted-foreground">
-                  ({t("configurada, termina em")} {trunk.password_last4})
+                  ({t("configured, ends in")} {trunk.password_last4})
                 </span>
               ) : null}
             </Label>
             <Input
               id="password"
               type="password"
-              placeholder={trunk ? t("Deixe em branco para manter a atual") : ""}
+              placeholder={trunk ? t("Leave blank to keep the current one") : ""}
               value={form.password}
               disabled={!canWrite}
               onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
             />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="from_domain">{t("From-domain (opcional)")}</Label>
+            <Label htmlFor="from_domain">{t("From-domain (optional)")}</Label>
             <Input
               id="from_domain"
-              placeholder={t("IP público da VPS, se o provedor exigir")}
+              placeholder={t("VPS public IP, if the provider requires it")}
               value={form.from_domain}
               disabled={!canWrite}
               onChange={(e) => setForm((f) => ({ ...f, from_domain: e.target.value }))}
@@ -207,11 +203,11 @@ retry_interval=60`
               disabled={!canWrite}
               onCheckedChange={(checked) => setForm((f) => ({ ...f, is_active: checked }))}
             />
-            <Label htmlFor="is_active">{t("Ativo")}</Label>
+            <Label htmlFor="is_active">{t("Active")}</Label>
           </div>
           {canWrite && (
             <Button onClick={() => mutation.mutate()} disabled={mutation.isPending} className="w-fit">
-              {mutation.isPending ? t("Salvando...") : t("Salvar")}
+              {mutation.isPending ? t("Saving...") : t("Save")}
             </Button>
           )}
         </CardContent>
@@ -220,12 +216,12 @@ retry_interval=60`
       {blocoParaColar && (
         <Card>
           <CardHeader>
-            <CardTitle>{t("Cole em asterisk/pjsip.conf")}</CardTitle>
+            <CardTitle>{t("Paste into asterisk/pjsip.conf")}</CardTitle>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <p className="text-sm text-muted-foreground">
               {t(
-                "Só aparece agora, logo após salvar — a senha não é guardada em claro, então este bloco completo não pode ser reconstruído depois.",
+                "Only shown now, right after saving — the password isn't stored in plain text, so this full block can't be rebuilt later.",
               )}
             </p>
             <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">{blocoParaColar}</pre>
@@ -240,11 +236,11 @@ retry_interval=60`
               className="w-fit"
               onClick={async () => setCopiou(await copyToClipboard(blocoParaColar))}
             >
-              {t(copiou === true ? "Copiado" : "Copiar")}
+              {t(copiou === true ? "Copied" : "Copy")}
             </Button>
             {copiou === false && (
               <p role="alert" className="text-sm text-muted-foreground">
-                {t("Não consegui copiar. Selecione o bloco acima e copie à mão.")}
+                {t("Couldn't copy. Select the block above and copy it manually.")}
               </p>
             )}
           </CardContent>

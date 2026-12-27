@@ -14,37 +14,16 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { aiClassifyConfigSchema } from "@/lib/followup/graph-schema";
 import {
-  ALVOS_DA_CLASSIFICACAO,
-  ESPERA_PELA_RESPOSTA,
-  opcoes,
-  type AlvoDaClassificacao,
-} from "@/lib/followup/vocabulario";
+  CLASSIFICATION_TARGETS,
+  WAIT_FOR_RESPONSE,
+  options,
+  type ClassificationTarget,
+} from "@/lib/followup/vocabulary";
 import { useT } from "@/hooks/i18n/useT";
 
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
-/**
- * ⚠️ AS CLASSES AQUI USAM A SEMÂNTICA v1 DE PROPÓSITO — não é esquecimento.
- *
- * O contrato do grafo já tem ramos nomeados (`branches`, id estável separado do
- * rótulo), e é tentador fazer este formulário passar a emiti-los: resolveria o
- * defeito de renomear uma classe e soltar a aresta. NÃO FAÇA sem migrar as
- * arestas junto, porque o modo de falha é o pior que existe neste código:
- *
- * As arestas de saída de um nó que já existe estão gravadas como
- * `class_match:<texto>`. Assim que o nó ganha `branches`, ele passa a ser um nó
- * v2: `classEdgeMatch` (node-handlers) devolve `{type:'branch'}`, `selectEdge`
- * não casa a aresta antiga e cai no `always`. Só que o CANVAS continua
- * desenhando tudo certo, porque `branchIdForCondition` resolve `class_match`
- * pelo rótulo — tela correta, roteamento errado, e nada acusando.
- *
- * Migrar um nó exige reescrever as arestas dele NO MESMO INSTANTE. Isso é
- * operação de canvas, com atomicidade, não mudança de formulário.
- *
- * O estado de hoje é seguro e completo do lado do usuário: o nó já desenha uma
- * bolinha por classe e roteia por `class_match`. O que falta é só a identidade
- * estável no rename, e ela tem item próprio.
- */
+/** ⚠️ These classes INTENTIONALLY use v1 semantics — this is not an oversight. */
 export function ClassifyForm({
   config,
   onChange,
@@ -59,7 +38,7 @@ export function ClassifyForm({
   const [hint, setHint] = useState(config.hint ?? "");
   const [error, setError] = useState<string | null>(null);
 
-  const commit = (next: { classesText: string; graceMin: number; target: AlvoDaClassificacao; hint: string }) => {
+  const commit = (next: { classesText: string; graceMin: number; target: ClassificationTarget; hint: string }) => {
     const classes = next.classesText
       .split(",")
       .map((c) => c.trim())
@@ -72,7 +51,7 @@ export function ClassifyForm({
     };
     const parsed = aiClassifyConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -82,7 +61,7 @@ export function ClassifyForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="classify-classes">{t("Classes (separadas por vírgula)")}</Label>
+        <Label htmlFor="classify-classes">{t("Classes (comma-separated)")}</Label>
         <Input
           id="classify-classes"
           value={classesText}
@@ -90,15 +69,15 @@ export function ClassifyForm({
             setClassesText(e.target.value);
             commit({ classesText: e.target.value, graceMin, target, hint });
           }}
-          placeholder={t("interessado, sem interesse")}
+          placeholder={t("interested, not interested")}
         />
       </div>
       <div className="space-y-2">
-        <Label htmlFor="classify-grace">{t(ESPERA_PELA_RESPOSTA.rotulo)}</Label>
+        <Label htmlFor="classify-grace">{t(WAIT_FOR_RESPONSE.rotulo)}</Label>
         <Input
           id="classify-grace"
           type="number"
-          min={ESPERA_PELA_RESPOSTA.minimoMinutos}
+          min={WAIT_FOR_RESPONSE.minimoMinutos}
           value={graceMin}
           onChange={(e) => {
             const v = Number(e.target.value);
@@ -106,14 +85,14 @@ export function ClassifyForm({
             commit({ classesText, graceMin: v, target, hint });
           }}
         />
-        <p className="text-xs text-text-muted">{ESPERA_PELA_RESPOSTA.ajuda(t)}</p>
+        <p className="text-xs text-text-muted">{WAIT_FOR_RESPONSE.ajuda(t)}</p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="classify-target">{t("O que a IA vai ler")}</Label>
+        <Label htmlFor="classify-target">{t("What the AI will read")}</Label>
         <Select
           value={target}
           onValueChange={(v) => {
-            const next = v as AlvoDaClassificacao;
+            const next = v as ClassificationTarget;
             setTarget(next);
             commit({ classesText, graceMin, target: next, hint });
           }}
@@ -122,16 +101,16 @@ export function ClassifyForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(ALVOS_DA_CLASSIFICACAO).map(({ valor, rotulo }) => (
-              <SelectItem key={valor} value={valor}>
-                {t(rotulo)}
+            {options(CLASSIFICATION_TARGETS).map(({ valor: value, rotulo: label }) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="classify-hint">{t("Instrução (opcional)")}</Label>
+        <Label htmlFor="classify-hint">{t("Instruction (optional)")}</Label>
         <Textarea
           id="classify-hint"
           maxLength={500}

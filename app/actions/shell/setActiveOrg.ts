@@ -1,7 +1,7 @@
 "use server";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { loadAuthUser, mfaEmDivida } from "@/lib/auth/server";
+import { loadAuthUser, isMfaOutstanding } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { audit } from "@/lib/audit";
@@ -10,8 +10,8 @@ export async function setActiveOrg(orgId: string): Promise<{ ok: boolean; error?
   if (!z.string().uuid().safeParse(orgId).success) return { ok: false, error: "invalid_organization" };
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "auth_required" };
-  if (user.support) return { ok: false, error: "Encerre o acompanhamento antes de trocar de organização." };
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (user.support) return { ok: false, error: "End the support session before switching organizations." };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
   // Consulta fresca: não usa status de membership serializado no browser.
   const db = await createClient();
   const { data: membership, error } = await db.from("user_organizations")

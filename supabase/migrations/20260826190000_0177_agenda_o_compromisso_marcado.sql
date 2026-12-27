@@ -4,7 +4,7 @@
 --
 -- Hoje o DeskcommCRM sabe agendar um RETORNO — o sistema volta a falar com o
 -- lead daqui a X — e isso mora em `cron_jobs` (kind='at', job_kind=
--- 'followup_turn'), escrito por `lib/followup/retorno-crm.ts`. É uma decisão
+-- 'followup_turn'), escrito por `lib/followup/return-crm.ts`. É uma decisão
 -- interna: o cliente não sabe, ninguém combinou nada com ele, e não ocupa a
 -- hora de ninguém.
 --
@@ -209,7 +209,7 @@ create table if not exists public.calendar_appointments (
   -- O fuso em que a pessoa MARCOU. Guardado porque "quinta às 14h" é o que foi
   -- combinado; o instante UTC sozinho não sabe dizer isso depois de uma virada
   -- de horário de verão. Sem CHECK: a validação de fuso é do Intl, e o repo já
-  -- tem o lugar dela — `fusoValido` em lib/tempo/fusos.ts, aplicado no Zod.
+  -- tem o lugar dela — `fusoValido` em lib/time/time-zones.ts, aplicado no Zod.
   time_zone text not null default 'America/Sao_Paulo',
 
   status text not null default 'confirmed',

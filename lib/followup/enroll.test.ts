@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 
-import { esquecerRetrato, recursoTemTrabalho } from "@/lib/cron/piso-ocioso";
+import { forgetSnapshot, resourceHasWork } from "@/lib/cron/floor-idle";
 
 import { enrollFollowupFlow } from "./enroll";
 import { flowGraphSchema } from "./graph-schema";
@@ -72,7 +72,7 @@ function fakeDb(pointer: Row) {
 }
 
 describe("enrollFollowupFlow", () => {
-  it("inscreve contato em fluxo ativo publicado", async () => {
+  it("enrolls contacts in active published flows", async () => {
     const db = fakeDb({
       id: POINTER,
       organization_id: ORG,
@@ -89,7 +89,7 @@ describe("enrollFollowupFlow", () => {
     expect(result.ok).toBe(true);
   });
 
-  it("recusa fluxo que não está publicado", async () => {
+  it("rejects unpublished flows", async () => {
     const db = fakeDb({
       id: POINTER,
       organization_id: ORG,
@@ -107,22 +107,19 @@ describe("enrollFollowupFlow", () => {
     if (!result.ok) expect(result.code).toBe("flow_not_active");
   });
 
-  it("inscrição invalida o retrato do piso ocioso — quem inscreve espera o fluxo começar agora (#3694)", async () => {
-    // O cron do follow-up pula o tick quando não há inscrição vencida, e o
-    // retrato vale 30 s. Se a inscrição não avisasse, o contato recém-inscrito
-    // ficaria parado no nó trigger até a janela vencer.
-    esquecerRetrato();
-    let leituras = 0;
+  it("enrollment invalidates idle-floor snapshot so flow starts immediately (#3694)", async () => {
+    forgetSnapshot();
+    let reads = 0;
     const db = {
       query: () => {
-        leituras += 1;
+        reads += 1;
         return Promise.resolve({ rows: [{ followup: false }], rowCount: 1 });
       },
     } as never;
 
-    // Primeira leitura: instalação sem inscrição vencida.
-    expect(await recursoTemTrabalho("followup", 0, db)).toBe(false);
-    expect(leituras).toBe(1);
+
+    expect(await resourceHasWork("followup", 0, db)).toBe(false);
+    expect(reads).toBe(1);
 
     const supabase = fakeDb({
       id: POINTER,
@@ -139,14 +136,14 @@ describe("enrollFollowupFlow", () => {
     });
     expect(result.ok).toBe(true);
 
-    // Mesma janela: sem a invalidação, a leitura seria servida pelo retrato de
-    // antes da inscrição (uma ida ao banco, não duas).
-    await recursoTemTrabalho("followup", 1, db);
-    expect(leituras).toBe(2);
-    esquecerRetrato();
+
+
+    await resourceHasWork("followup", 1, db);
+    expect(reads).toBe(2);
+    forgetSnapshot();
   });
 
-  it("recusa roteiro de atendimento — ele começa na conversa, não por inscrição", async () => {
+  it("rejects service scripts, which start in conversation rather than enrollment", async () => {
     const db = fakeDb({
       id: POINTER,
       organization_id: ORG,
@@ -165,17 +162,14 @@ describe("enrollFollowupFlow", () => {
     if (!result.ok) expect(result.code).toBe("flow_not_enrollable");
   });
 
-  it("#3923 — instalação SEM canal pareado devolve erro tratado, não uma exceção crua", async () => {
-    // `fn_service_begin` levanta `service_channel_not_found` (P0002) quando a
-    // organização não tem sessão de canal. Antes, o `throw` de
-    // `beginServiceAtOrigin` subia até a rota e virava 500 SEM CORPO.
+  it("#3923 — installations WITHOUT paired channels return handled errors", async () => {
     const base = fakeDb({
       id: POINTER,
       organization_id: ORG,
       status: "active",
       active_version_id: VERSION,
     });
-    const semCanal = {
+    const withoutChannel = {
       ...base,
       rpc: async () => ({
         data: null,
@@ -183,7 +177,7 @@ describe("enrollFollowupFlow", () => {
       }),
     };
 
-    const result = await enrollFollowupFlow(semCanal as never, {
+    const result = await enrollFollowupFlow(withoutChannel as never, {
       organizationId: ORG,
       pointerId: POINTER,
       contactId: CONTACT,
@@ -191,25 +185,25 @@ describe("enrollFollowupFlow", () => {
       requestId: "r-3923",
     });
 
-    // 409: o corpo do pedido está correto; quem não está pronto é a instalação.
+
     expect(result).toMatchObject({
       ok: false,
       code: "service_channel_not_found",
       status: 409,
     });
-    if (!result.ok) expect(result.message).toMatch(/conecte um número/i);
+    if (!result.ok) expect(result.message).toMatch(/Connect a WhatsApp number before starting the follow-up\./i);
   });
 
-  it("#3923 — OUTRO erro do banco continua propagando (a régua é da mensagem, não do P0002)", async () => {
-    // `P0002` é o `no_data_found` genérico do Postgres: se a correção olhasse
-    // só o código, qualquer "não achei a linha" viraria "conecte um número".
+  it("#3923 — OTHER database errors still propagate; rule matches messages, not P0002", async () => {
+
+
     const base = fakeDb({
       id: POINTER,
       organization_id: ORG,
       status: "active",
       active_version_id: VERSION,
     });
-    const outroErro = {
+    const otherError = {
       ...base,
       rpc: async () => ({
         data: null,
@@ -218,7 +212,7 @@ describe("enrollFollowupFlow", () => {
     };
 
     await expect(
-      enrollFollowupFlow(outroErro as never, {
+      enrollFollowupFlow(otherError as never, {
         organizationId: ORG,
         pointerId: POINTER,
         contactId: CONTACT,

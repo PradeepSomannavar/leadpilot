@@ -1,7 +1,7 @@
 import {
   interfaceSettingsSchema,
-  INTERFACE_COMPLETA,
-  interfaceTemDestino,
+  FULL_INTERFACE,
+  interfaceHasDestination,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 import { randomUUID } from "node:crypto";
@@ -9,12 +9,12 @@ import { env } from "@/lib/env";
 import { audit } from "@/lib/audit";
 import { signInviteToken, INVITE_TTL_SECONDS } from "@/lib/auth/invite-token";
 import { buildInviteEmail } from "@/lib/email/templates/invite";
-import { idiomaDoEmailDaOrganizacao } from "@/lib/email/idioma-da-organizacao";
-import { sendEmail, type EmailDeliveryError, type TransporteDeEmail } from "@/lib/email/roteador";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { organizationEmailLanguage } from "@/lib/email/organization-language";
+import { sendEmail, type EmailDeliveryError, type EmailTransport } from "@/lib/email/router";
+import { outputBranding } from "@/lib/branding/exit";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** Link sempre existe, inclusive quando a instalação não configurou e-mail. */
+
 export async function issueInvite(input: {
   interfaceSettings?: InterfaceSettings;
   email: string;
@@ -27,17 +27,14 @@ export async function issueInvite(input: {
   inviteId?: string;
   issuedAt?: number;
   dispatch?: boolean;
-  /**
-   * O idioma do convite, quando quem chama já o sabe. Ausente, é resolvido pela
-   * organização (`organizations.locale`) → `APP_LOCALE` → `pt-BR` (#4302).
-   */
+
   idioma?: Idioma;
 }) {
   const interfaceSettings = interfaceSettingsSchema.parse(
-    input.interfaceSettings ?? INTERFACE_COMPLETA,
+    input.interfaceSettings ?? FULL_INTERFACE,
   );
-  if (!interfaceTemDestino(interfaceSettings, input.role))
-    throw new Error("Selecione ao menos uma área permitida ao papel.");
+  if (!interfaceHasDestination(interfaceSettings, input.role))
+    throw new Error("Select at least one area allowed for the role.");
   const email = input.email.trim().toLowerCase();
   const inviteId = input.inviteId ?? randomUUID();
   const iat = input.issuedAt ?? Math.floor(Date.now() / 1000);
@@ -54,38 +51,29 @@ export async function issueInvite(input: {
   });
   const acceptUrl = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/team/accept-invite/${token}`;
   let dispatched = false;
-  /**
-   * POR QUE O MOTIVO É DEVOLVIDO, e não só o `false`.
-   *
-   * `email_dispatched: false` manda quem convidou procurar o link na tela, e
-   * isso já funcionava. O que faltava era dizer POR QUE não saiu: e-mail nunca
-   * configurado, servidor recusando o remetente, ou limite de envio estourado
-   * levam a três consertos diferentes, e o booleano sozinho os achatava num
-   * "não deu". O `via` acompanha porque, com dois transportes possíveis, "o
-   * envio falhou" não diz onde olhar.
-   */
+
   let deliveryError: EmailDeliveryError | undefined;
-  let via: TransporteDeEmail | undefined;
-  // Falhas de infraestrutura não desfazem a organização já criada nem o link.
+  let via: EmailTransport | undefined;
+
   if (input.dispatch !== false) {
     try {
-      const marca = await marcaDaSaida(input.organizationId, { semMemo: true });
-      // A pessoa convidada ainda não tem preferência salva: o idioma vem da
-      // organização que a convidou. Nunca lança — sem banco, sai em pt-BR.
-      const idioma = input.idioma ?? (await idiomaDoEmailDaOrganizacao(input.organizationId));
+      const brand = await outputBranding(input.organizationId, { semMemo: true });
+
+
+      const language = input.idioma ?? (await organizationEmailLanguage(input.organizationId));
       const message = buildInviteEmail({
         inviterName: input.inviterName,
         orgName: input.orgName,
         acceptUrl,
         role: input.role,
         expiresAt: new Date(exp * 1000),
-        marca,
-        idioma,
+        marca: brand,
+        idioma: language,
       });
       const result = await sendEmail({
         to: email,
         ...message,
-        fromName: marca.nome,
+        fromName: brand.nome,
         tags: [
           { name: "kind", value: "team_invite" },
           { name: "org", value: input.organizationId },
@@ -95,7 +83,7 @@ export async function issueInvite(input: {
       deliveryError = result.ok ? undefined : result.error;
       via = result.via;
     } catch {
-      /* A superfície de recuperação é o link devolvido abaixo. */
+
       deliveryError = "send_failed";
     }
     await audit({

@@ -1,35 +1,17 @@
-/**
- * A PORTA DE INSCRIÇÃO NO FOLLOW-UP — e o escopo de posse do Atendente (#3746).
- *
- * A issue mediu o botão "Iniciar follow-up" no painel da conversa travado em
- * `manager`+: `requireRole("manager")` no POST de `enrollments` e um
- * `roleAtLeast(..., "manager")` na tela. O Atendente é quem está na conversa e
- * quem ouve "me lembra na semana que vem" — e ele não podia inscrever ninguém.
- *
- * O que este arquivo prende, e é o recorte fechado da issue (opção 1):
- *
- *   1. `agent` cuja CONVERSA do payload está atribuída a ele → 201, e a
- *      inscrição sai pelo caminho de sempre (`enrollFollowupFlow`);
- *   2. `agent` que NÃO é dono → 403 `fora_da_posse`, e NADA é inscrito;
- *   3. `manager` → 201 sem posse nenhuma (anti-regressão do que já funcionava);
- *   4. o GET com `?contact_id=` responde `meta.pode_inscrever` com a MESMA
- *      régua — é o que a seção do painel lê para oferecer o botão, em vez de
- *      comparar papel no componente.
- */
 
 const mocks = vi.hoisted(() => ({
   auth: vi.fn(),
   enroll: vi.fn(),
-  /** `createAdminClient().from(...)` — a régua de posse lê contato e conversa. */
+  /** `createAdminClient().from(...)` — the ownership rule reads contact and conversation. */
   adminFrom: vi.fn(),
-  /** `createClient().from(...)` — o GET lista os enrollments. */
+  /** `createClient().from(...)` — the GET lists the enrollments. */
   lista: vi.fn(),
 }));
 
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.auth }));
 vi.mock("@/lib/supabase/admin", () => ({
-  createAdminClient: () => ({ from: (tabela: string) => mocks.adminFrom(tabela) }),
+  createAdminClient: () => ({ from: (table: string) => mocks.adminFrom(table) }),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({ from: () => mocks.lista() }),
@@ -45,52 +27,52 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GET, POST } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "c0000000-0000-4000-8000-000000000001";
-const CONVERSA = "c0000000-0000-4000-8000-0000000000c1";
-const FLUXO = "f0000000-0000-4000-8000-0000000000aa";
-const ATENDENTE = "33333333-3333-4333-8333-333333333333";
-const OUTRO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "c0000000-0000-4000-8000-000000000001";
+const CONVERSATION = "c0000000-0000-4000-8000-0000000000c1";
+const FLOW = "f0000000-0000-4000-8000-0000000000aa";
+const ATTENDANT = "33333333-3333-4333-8333-333333333333";
+const OTHER = "44444444-4444-4444-8444-444444444444";
 
-/** A carteira do contato, como a régua a lê (`contacts.carteira_user_id`). */
-function contatoDoAdmin(carteira: string | null = null) {
+/** The contact's wallet, as the rule reads it (`contacts.carteira_user_id`). */
+function adminContact(wallet: string | null = null) {
   const chain = {
     select: () => chain,
     eq: () => chain,
-    maybeSingle: async () => ({ data: { carteira_user_id: carteira }, error: null }),
+    maybeSingle: async () => ({ data: { carteira_user_id: wallet }, error: null }),
   };
   return chain;
 }
 
-/** As conversas do contato — a régua lê a fila como lista. */
-function conversasFalsas(linhas: Array<Record<string, unknown>> = []) {
+/** The contact's conversations — the rule reads the queue as a list. */
+function fakeConversations(rows: Array<Record<string, unknown>> = []) {
   const chain: Record<string, unknown> = {};
   chain.select = () => chain;
   chain.eq = () => chain;
   chain.then = (ok: (v: unknown) => unknown, err: (e: unknown) => unknown) =>
-    Promise.resolve({ data: linhas, error: null }).then(ok, err);
+    Promise.resolve({ data: rows, error: null }).then(ok, err);
   return chain;
 }
 
-/** A lista do GET: encadeia `.eq`/`.order` e resolve como o PostgREST resolve. */
-function listaDe(linhas: Array<Record<string, unknown>> = []) {
+/** The GET list: chains `.eq`/`.order` and resolves the way PostgREST resolves. */
+function listOf(rows: Array<Record<string, unknown>> = []) {
   const chain: Record<string, unknown> = {};
   chain.select = () => chain;
   chain.eq = () => chain;
   chain.order = () => chain;
   chain.then = (ok: (v: unknown) => unknown, err: (e: unknown) => unknown) =>
-    Promise.resolve({ data: linhas, error: null }).then(ok, err);
+    Promise.resolve({ data: rows, error: null }).then(ok, err);
   return chain;
 }
 
-function inscricao(corpo: Record<string, unknown> = {}) {
+function enrollment(body: Record<string, unknown> = {}) {
   return new NextRequest("http://localhost/api/v1/ai/followups/enrollments", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pointer_id: FLUXO, contact_id: CONTATO, conversation_id: CONVERSA, ...corpo }),
+    body: JSON.stringify({ pointer_id: FLOW, contact_id: CONTACT, conversation_id: CONVERSATION, ...body }),
   });
 }
 
-function listagem(contactId: string) {
+function listing(contactId: string) {
   return new NextRequest(
     `http://localhost/api/v1/ai/followups/enrollments?contact_id=${encodeURIComponent(contactId)}`,
     { method: "GET" },
@@ -99,118 +81,118 @@ function listagem(contactId: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.adminFrom.mockImplementation((tabela: string) =>
-    tabela === "contacts" ? contatoDoAdmin() : conversasFalsas(),
+  mocks.adminFrom.mockImplementation((table: string) =>
+    table === "contacts" ? adminContact() : fakeConversations(),
   );
-  mocks.lista.mockReturnValue(listaDe());
-  mocks.enroll.mockResolvedValue({ ok: true, enrollment: { id: "e-1", contact_id: CONTATO } });
+  mocks.lista.mockReturnValue(listOf());
+  mocks.enroll.mockResolvedValue({ ok: true, enrollment: { id: "e-1", contact_id: CONTACT } });
   mocks.auth.mockResolvedValue({
     ok: true,
-    user: { id: ATENDENTE, idioma: "pt-BR" },
+    user: { id: ATTENDANT, idioma: "pt-BR" },
     org: { orgId: ORG, name: "Org", role: "agent" },
   });
 });
 
-describe("#3746 — o Atendente inscreve o cliente que ele atende", () => {
-  it("⭐ `agent` dono da conversa do payload inscreve: 201 e a inscrição acontece", async () => {
-    mocks.adminFrom.mockImplementation((tabela: string) =>
-      tabela === "contacts"
-        ? contatoDoAdmin()
-        : conversasFalsas([{ id: CONVERSA, assigned_to_user_id: ATENDENTE }]),
+describe("#3746 — the Attendant enrolls the customer they serve", () => {
+  it("⭐ `agent` who owns the payload's conversation enrolls: 201 and the enrollment happens", async () => {
+    mocks.adminFrom.mockImplementation((table: string) =>
+      table === "contacts"
+        ? adminContact()
+        : fakeConversations([{ id: CONVERSATION, assigned_to_user_id: ATTENDANT }]),
     );
 
-    const resposta = await POST(inscricao());
+    const response = await POST(enrollment());
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(mocks.enroll).toHaveBeenCalledTimes(1);
     expect(mocks.enroll).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ organizationId: ORG, contactId: CONTATO, pointerId: FLUXO, actorUserId: ATENDENTE }),
+      expect.objectContaining({ organizationId: ORG, contactId: CONTACT, pointerId: FLOW, actorUserId: ATTENDANT }),
     );
   });
 
-  it("`agent` com o CONTATO na carteira dele também inscreve, mesmo sem a conversa", async () => {
-    // A conversa existe e é de OUTRA pessoa: a posse vem da carteira, e o OR da
-    // regra não pede as duas.
-    mocks.adminFrom.mockImplementation((tabela: string) =>
-      tabela === "contacts"
-        ? contatoDoAdmin(ATENDENTE)
-        : conversasFalsas([{ id: CONVERSA, assigned_to_user_id: OUTRO }]),
+  it("`agent` with the CONTACT in their wallet also enrolls, even without the conversation", async () => {
+    // The conversation exists and belongs to SOMEONE ELSE: ownership comes from the wallet, and the rule's OR
+    // doesn't require both.
+    mocks.adminFrom.mockImplementation((table: string) =>
+      table === "contacts"
+        ? adminContact(ATTENDANT)
+        : fakeConversations([{ id: CONVERSATION, assigned_to_user_id: OTHER }]),
     );
 
-    const resposta = await POST(inscricao());
+    const response = await POST(enrollment());
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(mocks.enroll).toHaveBeenCalledTimes(1);
   });
 
-  it("⭐ `agent` que NÃO é dono leva 403 `fora_da_posse` e nada é inscrito", async () => {
-    mocks.adminFrom.mockImplementation((tabela: string) =>
-      tabela === "contacts"
-        ? contatoDoAdmin(OUTRO)
-        : conversasFalsas([{ id: CONVERSA, assigned_to_user_id: OUTRO }]),
+  it("⭐ an `agent` who is NOT the owner gets 403 `fora_da_posse` and nothing is enrolled", async () => {
+    mocks.adminFrom.mockImplementation((table: string) =>
+      table === "contacts"
+        ? adminContact(OTHER)
+        : fakeConversations([{ id: CONVERSATION, assigned_to_user_id: OTHER }]),
     );
 
-    const resposta = await POST(inscricao());
+    const response = await POST(enrollment());
 
-    expect(resposta.status).toBe(403);
-    expect(((await resposta.json()) as { error: { code: string } }).error.code).toBe("fora_da_posse");
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as { error: { code: string } }).error.code).toBe("fora_da_posse");
     expect(mocks.enroll).not.toHaveBeenCalled();
   });
 
-  it("a conversa do payload é o escopo: conversa de OUTRO contato é 404, não 403", async () => {
-    // A régua conferiu a conversa pedida e ela não é deste contato — é um id
-    // errado no payload, e dizer "não é seu" mandaria o suporte caçar permissão.
-    mocks.adminFrom.mockImplementation((tabela: string) =>
-      tabela === "contacts" ? contatoDoAdmin() : conversasFalsas([]),
+  it("the payload's conversation is the scope: ANOTHER contact's conversation is 404, not 403", async () => {
+    // The rule checked the requested conversation and it isn't this contact's — it's a wrong
+    // id in the payload, and saying "it isn't yours" would send support chasing permission.
+    mocks.adminFrom.mockImplementation((table: string) =>
+      table === "contacts" ? adminContact() : fakeConversations([]),
     );
 
-    const resposta = await POST(inscricao());
+    const response = await POST(enrollment());
 
-    expect(resposta.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(mocks.enroll).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE: `manager` inscreve sem posse nenhuma (anti-regressão)", async () => {
+  it("CONTROL: `manager` enrolls without any ownership (anti-regression)", async () => {
     mocks.auth.mockResolvedValue({
       ok: true,
-      user: { id: OUTRO, idioma: "pt-BR" },
+      user: { id: OTHER, idioma: "pt-BR" },
       org: { orgId: ORG, name: "Org", role: "manager" },
     });
 
-    const resposta = await POST(inscricao());
+    const response = await POST(enrollment());
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(mocks.enroll).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("#3746 — o painel lê a capacidade do servidor (`meta.pode_inscrever`)", () => {
-  it("`agent` dono do cliente recebe `pode_inscrever: true`", async () => {
-    mocks.adminFrom.mockImplementation((tabela: string) =>
-      tabela === "contacts"
-        ? contatoDoAdmin(ATENDENTE)
-        : conversasFalsas([{ id: CONVERSA, assigned_to_user_id: ATENDENTE }]),
+describe("#3746 — the panel reads the capability from the server (`meta.pode_inscrever`)", () => {
+  it("`agent` who owns the customer receives `pode_inscrever: true`", async () => {
+    mocks.adminFrom.mockImplementation((table: string) =>
+      table === "contacts"
+        ? adminContact(ATTENDANT)
+        : fakeConversations([{ id: CONVERSATION, assigned_to_user_id: ATTENDANT }]),
     );
 
-    const resposta = await GET(listagem(CONTATO));
+    const response = await GET(listing(CONTACT));
 
-    expect(resposta.status).toBe(200);
-    expect((await resposta.json()) as { meta?: { pode_inscrever?: boolean } }).toMatchObject({
+    expect(response.status).toBe(200);
+    expect((await response.json()) as { meta?: { pode_inscrever?: boolean } }).toMatchObject({
       meta: { pode_inscrever: true },
     });
   });
 
-  it("`agent` de fora do cliente recebe `pode_inscrever: false` (o botão não aparece)", async () => {
-    mocks.adminFrom.mockImplementation((tabela: string) =>
-      tabela === "contacts"
-        ? contatoDoAdmin(OUTRO)
-        : conversasFalsas([{ id: CONVERSA, assigned_to_user_id: OUTRO }]),
+  it("an `agent` outside the customer receives `pode_inscrever: false` (the button doesn't appear)", async () => {
+    mocks.adminFrom.mockImplementation((table: string) =>
+      table === "contacts"
+        ? adminContact(OTHER)
+        : fakeConversations([{ id: CONVERSATION, assigned_to_user_id: OTHER }]),
     );
 
-    const resposta = await GET(listagem(CONTATO));
+    const response = await GET(listing(CONTACT));
 
-    expect((await resposta.json()) as { meta?: { pode_inscrever?: boolean } }).toMatchObject({
+    expect((await response.json()) as { meta?: { pode_inscrever?: boolean } }).toMatchObject({
       meta: { pode_inscrever: false },
     });
   });

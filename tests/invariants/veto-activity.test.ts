@@ -3,15 +3,6 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 import { emitVetoActivity, vetoReason } from "@/lib/leads/veto-activity";
 
-/**
- * Wave 3 (CORE 2), cenário 11 — o agente decidir NÃO falar é evento.
- *
- * Contra Postgres real porque as duas metades que importam são do banco: a
- * constraint de lastro (atividade de IA precisa de trace_id) e o roteamento do
- * contato para UM negócio — com o event_log recebendo o caso ambíguo em vez de
- * o card errado receber a atividade.
- */
-
 if (!process.env.TEST_DB_CONTAINER) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
 }
@@ -27,13 +18,13 @@ const PIPE = "0072aaaa-3333-4000-8000-000000000001";
 const STAGE = "0072aaaa-4444-4000-8000-000000000001";
 const AGENT = "0072aaaa-2222-4000-8000-000000000001";
 const SESSION = "0072aaaa-9999-4000-8000-000000000001";
-const CONTATO_COM_LEAD = "0072aaaa-7777-4000-8000-000000000001";
-const CONTATO_SEM_LEAD = "0072aaaa-7777-4000-8000-000000000002";
+const CONTACT_WITH_LEAD = "0072aaaa-7777-4000-8000-000000000001";
+const CONTACT_WITHOUT_LEAD = "0072aaaa-7777-4000-8000-000000000002";
 const LEAD = "0072aaaa-5555-4000-8000-000000000001";
 
-async function novoTrace(contactId: string, gate: string, code: string): Promise<string> {
-  // before_send_traces.job_id tem FK para job_queue — o trace é auditoria de UMA
-  // tentativa de envio, e tentativa sem job não existe.
+async function newTrace(contactId: string, gate: string, code: string): Promise<string> {
+
+
   const { rows: jobs } = await pool.query<{ id: string }>(
     `insert into job_queue (organization_id, contact_id, kind, payload)
      values ($1, $2, 'inbound_turn', '{}'::jsonb) returning id`,
@@ -70,12 +61,12 @@ beforeAll(async () => {
     values ('${SESSION}', '${ORG}', 'sessao-0072', 'WORKING', '\\x00'::bytea) on conflict (id) do nothing;
 
     insert into contacts (id, organization_id, name, display_name) values
-      ('${CONTATO_COM_LEAD}', '${ORG}', 'Com negócio', 'Com negócio'),
-      ('${CONTATO_SEM_LEAD}', '${ORG}', 'Sem negócio', 'Sem negócio')
+      ('${CONTACT_WITH_LEAD}', '${ORG}', 'Com negócio', 'Com negócio'),
+      ('${CONTACT_WITHOUT_LEAD}', '${ORG}', 'Sem negócio', 'Sem negócio')
     on conflict (id) do nothing;
 
     insert into crm_leads (id, organization_id, pipeline_id, stage_id, title, contact_id, status)
-    values ('${LEAD}', '${ORG}', '${PIPE}', '${STAGE}', 'Negócio do veto', '${CONTATO_COM_LEAD}', 'open')
+    values ('${LEAD}', '${ORG}', '${PIPE}', '${STAGE}', 'Negócio do veto', '${CONTACT_WITH_LEAD}', 'open')
     on conflict (id) do nothing;
   `);
 });
@@ -84,13 +75,13 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("veto vira atividade no negócio certo", () => {
-  it("com agente identificado: actor 'ai' com o trace como lastro", async () => {
-    const traceId = await novoTrace(CONTATO_COM_LEAD, "stop", "opted_out");
+describe("veto becomes activity in the right business", () => {
+  it("with identified agent: actor 'ai' with trace as ballast", async () => {
+    const traceId = await newTrace(CONTACT_WITH_LEAD, "stop", "opted_out");
     const r = await emitVetoActivity({
       pool,
       organizationId: ORG,
-      contactId: CONTATO_COM_LEAD,
+      contactId: CONTACT_WITH_LEAD,
       traceId,
       gate: "stop",
       code: "opted_out",
@@ -112,18 +103,18 @@ describe("veto vira atividade no negócio certo", () => {
       source_module: "agent_guardrails",
       source_id: traceId,
       trace_no_lastro: traceId,
-      reason: "Não enviei: o contato pediu para parar de receber mensagens",
+      reason: "Didn't send: the contact asked to stop receiving messages",
     });
   });
 
-  // Sem agente identificado a linha ainda entra — o que se recusa é afirmar
-  // QUAL agente calou, não registrar que houve decisão.
-  it("sem agente: entra como 'system', e a decisão não se perde", async () => {
-    const traceId = await novoTrace(CONTATO_COM_LEAD, "window", "outside_window");
+
+
+  it("without agent: enters as 'system', and the decision is not lost", async () => {
+    const traceId = await newTrace(CONTACT_WITH_LEAD, "window", "outside_window");
     await emitVetoActivity({
       pool,
       organizationId: ORG,
-      contactId: CONTATO_COM_LEAD,
+      contactId: CONTACT_WITH_LEAD,
       traceId,
       gate: "window",
       code: "outside_window",
@@ -136,20 +127,20 @@ describe("veto vira atividade no negócio certo", () => {
     expect(rows[0]).toMatchObject({
       actor_kind: "system",
       actor_agent_id: null,
-      reason: "Não enviei: fora da janela de horário permitida",
+      reason: "Didn't send: outside the allowed time window",
     });
   });
 });
 
-// Spec 34: o "Não enviei" da trava comercial diz QUAL pedaço do texto a acionou e
-// guarda o texto na linha da timeline — nunca no rastro da cadeia.
-describe("veto comercial grava o texto e o trecho na linha", () => {
-  it("payload leva texto_barrado e trecho; o motivo cita o trecho", async () => {
-    const traceId = await novoTrace(CONTATO_COM_LEAD, "commercial_restriction", "commercial_requires_human");
+
+
+describe("commercial veto writes the text and the excerpt on the line", () => {
+  it("payload takes barred_text and excerpt; the reason cites the excerpt", async () => {
+    const traceId = await newTrace(CONTACT_WITH_LEAD, "commercial_restriction", "commercial_requires_human");
     const r = await emitVetoActivity({
       pool,
       organizationId: ORG,
-      contactId: CONTATO_COM_LEAD,
+      contactId: CONTACT_WITH_LEAD,
       traceId,
       gate: "commercial_restriction",
       code: "commercial_requires_human",
@@ -165,18 +156,18 @@ describe("veto comercial grava o texto e o trecho na linha", () => {
       [LEAD, traceId],
     );
     expect(rows[0]).toEqual({
-      reason: 'Não enviei: a mensagem tocava em valores ou negociação, que são só com a equipe (o texto tinha "custo")',
+      reason: 'I didn\'t send it: the message touched on amounts or negotiation, which are only handled by the team (the text had "custo")',
       texto: "Fica sem custo nenhum",
       trecho: "custo",
     });
   });
 
-  it("sem texto nem trecho as chaves não existem no payload", async () => {
-    const traceId = await novoTrace(CONTATO_COM_LEAD, "stop", "opted_out");
+  it("without text or excerpt, the keys do not exist in the payload", async () => {
+    const traceId = await newTrace(CONTACT_WITH_LEAD, "stop", "opted_out");
     await emitVetoActivity({
       pool,
       organizationId: ORG,
-      contactId: CONTATO_COM_LEAD,
+      contactId: CONTACT_WITH_LEAD,
       traceId,
       gate: "stop",
       code: "opted_out",
@@ -191,13 +182,13 @@ describe("veto comercial grava o texto e o trecho na linha", () => {
   });
 });
 
-describe("veto sem negócio para pendurar", () => {
-  it("vai para o event_log, NÃO para o card de outra pessoa", async () => {
-    const traceId = await novoTrace(CONTATO_SEM_LEAD, "pacing", "rate_limited");
+describe("veto with no deal to hang", () => {
+  it("goes to the event_log, NOT someone else's card", async () => {
+    const traceId = await newTrace(CONTACT_WITHOUT_LEAD, "pacing", "rate_limited");
     const r = await emitVetoActivity({
       pool,
       organizationId: ORG,
-      contactId: CONTATO_SEM_LEAD,
+      contactId: CONTACT_WITHOUT_LEAD,
       traceId,
       gate: "pacing",
       code: "rate_limited",
@@ -214,7 +205,7 @@ describe("veto sem negócio para pendurar", () => {
         where organization_id = $1 and event_type = 'agent.activity_unrouted'
           and entity_id = $2
         order by created_at desc limit 1`,
-      [ORG, CONTATO_SEM_LEAD],
+      [ORG, CONTACT_WITHOUT_LEAD],
     );
     expect(rows[0]).toMatchObject({
       motivo: "no_open_lead",
@@ -222,25 +213,25 @@ describe("veto sem negócio para pendurar", () => {
       trace: traceId,
     });
 
-    // E o negócio do OUTRO contato não recebeu nada por engano.
-    const { rows: vazamento } = await pool.query(
+
+    const { rows: leak } = await pool.query(
       `select count(*)::int as n from crm_lead_activities
         where lead_id = $1 and payload->>'gate' = 'pacing'`,
       [LEAD],
     );
-    expect(vazamento[0]!.n).toBe(0);
+    expect(leak[0]!.n).toBe(0);
   });
 });
 
 describe("vetoReason", () => {
-  it("traduz os gates conhecidos para linguagem de gente", () => {
-    expect(vetoReason("stop", "opted_out")).toContain("pediu para parar");
-    expect(vetoReason("budget", "exhausted")).toContain("orçamento");
+  it("translates known gates into people's language", () => {
+    expect(vetoReason("stop", "opted_out")).toContain("asked to stop");
+    expect(vetoReason("budget", "exhausted")).toContain("budget");
   });
 
-  it("gate desconhecido não vira linha vazia — mostra a regra e o código", () => {
+  it("unknown gate does not become an empty line — shows the rule and code", () => {
     expect(vetoReason("gate_novo", "cod_x")).toBe(
-      'Não enviei: bloqueado pela regra "gate_novo" (cod_x)',
+      'I didn\'t send it: blocked by the rule "gate_novo" (cod_x)',
     );
   });
 });

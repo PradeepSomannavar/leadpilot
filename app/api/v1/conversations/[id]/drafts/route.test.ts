@@ -5,135 +5,122 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 
 import { POST } from "./route";
 
 vi.mock("@/lib/api/auth-dual", () => ({
   resolveAuthDual: vi.fn(),
-  tetoDeEscritaDoToken: vi.fn(),
+  tokenWriteLimit: vi.fn(),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 
-/**
- * POST /api/v1/conversations/[id]/drafts (issue #1611) — a porta da integração.
- *
- * O banco é o MESMO dublê com predicado do teste das regras: a linha da
- * conversa só aparece se `organization_id` casar. É por isso que o caso
- * cross-tenant mede a rota, e não o mock.
- *
- * `idempotency_keys` entra no dublê porque o helper roda DE VERDADE aqui —
- * mesmo critério do teste de `messages`: o que se mede é a integração entre a
- * rota e `comIdempotencia`, e o número que decide o caso é a CONTAGEM de
- * rascunhos, não a igualdade das respostas (um caminho que devolvesse o recibo
- * gravado e criasse de novo passaria na igualdade e duplicaria o rascunho).
- */
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const ORG_B = "bbbbbbbb-0000-4000-8000-000000000002";
-const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
-const CONV_B = "bbbbbbbb-1111-4000-8000-000000000002";
-const USER = "aaaaaaaa-3333-4000-8000-000000000003";
-const CHAVE = "aaaaaaaa-2222-4000-8000-000000000010";
+const CONVERSATION_A = "aaaaaaaa-1111-4000-8000-000000000001";
+const CONVERSATION_B = "bbbbbbbb-1111-4000-8000-000000000002";
+const USER_ID = "aaaaaaaa-3333-4000-8000-000000000003";
+const IDEMPOTENCY_KEY = "aaaaaaaa-2222-4000-8000-000000000010";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-let drafts: Linha[] = [];
-let chaves: Linha[] = [];
+let drafts: Row[] = [];
+let idempotencyKeys: Row[] = [];
 let inserts: number;
 
-function clienteFake(conversas: Linha[]) {
-  function builder(tabela: string) {
-    const filtros: Array<[string, unknown]> = [];
-    let payload: Linha | null = null;
-    let patch: Linha | null = null;
-    let maiorQue: [string, unknown] | null = null;
-    const linhas = () =>
-      tabela === "conversation_drafts"
+function fakeClient(conversations: Row[]) {
+  function buildQuery(table: string) {
+    const filters: Array<[string, unknown]> = [];
+    let payload: Row | null = null;
+    let patch: Row | null = null;
+    let greaterThan: [string, unknown] | null = null;
+    const rows = () =>
+      table === "conversation_drafts"
         ? drafts
-        : tabela === "idempotency_keys"
-          ? chaves
-          : conversas;
-    const casa = (l: Linha) =>
-      filtros.every(([c, v]) => l[c] === v) &&
-      (maiorQue === null || String(l[maiorQue[0]]) > String(maiorQue[1]));
+        : table === "idempotency_keys"
+          ? idempotencyKeys
+          : conversations;
+    const matches = (row: Row) =>
+      filters.every(([c, v]) => row[c] === v) &&
+      (greaterThan === null || String(row[greaterThan[0]]) > String(greaterThan[1]));
     const q = {
       select: () => q,
-      insert: (v: Linha) => {
-        // O recibo é gravado no INSERT e ninguém chama `.select()` depois: o
-        // helper aguarda este retorno direto, então a linha entra aqui.
-        if (tabela === "idempotency_keys") {
-          chaves.push({ id: `chave-${chaves.length + 1}`, ...v });
+      insert: (v: Row) => {
+        // The receipt is written by INSERT and no `.select()` follows: the
+        // helper awaits this direct return, so the row is added here.
+        if (table === "idempotency_keys") {
+          idempotencyKeys.push({ id: `chave-${idempotencyKeys.length + 1}`, ...v });
           return { error: null };
         }
         payload = v;
         return q;
       },
-      update: (v: Linha) => {
+      update: (v: Row) => {
         patch = v;
         return q;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       is: () => q,
       gt: (c: string, v: unknown) => {
-        maiorQue = [c, v];
+        greaterThan = [c, v];
         return q;
       },
       maybeSingle: async () => {
         if (payload) {
           inserts += 1;
-          const nova = { id: "00000000-0000-4000-8000-000000000020", ...payload };
-          drafts.push(nova);
-          return { data: { id: nova.id }, error: null };
+          const createdRow = { id: "00000000-0000-4000-8000-000000000020", ...payload };
+          drafts.push(createdRow);
+          return { data: { id: createdRow.id }, error: null };
         }
-        const alvo = linhas().find(casa) ?? null;
-        return { data: alvo, error: null };
+        const target = rows().find(matches) ?? null;
+        return { data: target, error: null };
       },
-      // O recibo TERMINAL é gravado por um UPDATE aguardado direto, sem
-      // `maybeSingle`: é o `then` que aplica o patch na linha que casou.
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) => {
+      // The TERMINAL receipt is written by a directly awaited UPDATE without
+      // `maybeSingle`: `then` applies the patch to the matching row.
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) => {
         if (patch) {
-          for (const l of linhas().filter(casa)) Object.assign(l, patch);
+          for (const row of rows().filter(matches)) Object.assign(row, patch);
           patch = null;
         }
-        return Promise.resolve({ data: null, error: null }).then(comOk, comErro);
+        return Promise.resolve({ data: null, error: null }).then(onSuccess, onError);
       },
     };
     return q;
   }
-  return { from: builder } as unknown as SupabaseClient;
+  return { from: buildQuery } as unknown as SupabaseClient;
 }
 
-function req(url: string, body: unknown, chave?: string) {
+function request(url: string, body: unknown, idempotencyKey?: string) {
   return new NextRequest(`http://localhost${url}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
-      ...(chave === undefined ? {} : { "Idempotency-Key": chave }),
+      ...(idempotencyKey === undefined ? {} : { "Idempotency-Key": idempotencyKey }),
     },
     body: JSON.stringify(body),
   });
 }
 
-const contexto = (id = CONV_A) => ({ params: Promise.resolve({ id }) });
+const routeContext = (id = CONVERSATION_A) => ({ params: Promise.resolve({ id }) });
 
 beforeEach(() => {
   vi.clearAllMocks();
   drafts = [];
-  chaves = [];
+  idempotencyKeys = [];
   inserts = 0;
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
-  vi.mocked(tetoDeEscritaDoToken).mockResolvedValue(null);
+  vi.mocked(tokenWriteLimit).mockResolvedValue(null);
   vi.mocked(resolveAuthDual).mockResolvedValue({
     ok: true,
     organizationId: ORG_A,
-    actor: { type: "user", id: USER },
-    supabase: clienteFake([{ id: CONV_A, organization_id: ORG_A }]),
+    actor: { type: "user", id: USER_ID },
+    supabase: fakeClient([{ id: CONVERSATION_A, organization_id: ORG_A }]),
     idioma: "pt-BR",
     via: "token",
     apiTokenId: "token-1",
@@ -141,166 +128,166 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/conversations/[id]/drafts", () => {
-  it("devolve 201 com draft_id e URL, e audita a criação", async () => {
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/drafts`, {
+  it("returns 201 with draft_id and URL and audits the creation", async () => {
+    const response = await POST(
+      request(`/api/v1/conversations/${CONVERSATION_A}/drafts`, {
         texto: "Sua cobrança venceu hoje.",
         origem: "erp",
       }),
-      contexto(),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(201);
-    const corpo = (await resposta.json()) as { data: { draft_id: string; url: string } };
-    expect(corpo.data.draft_id).toBe("00000000-0000-4000-8000-000000000020");
-    expect(corpo.data.url).toBe(`/app/inbox?id=${CONV_A}&rascunho=${corpo.data.draft_id}`);
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as { data: { draft_id: string; url: string } };
+    expect(body.data.draft_id).toBe("00000000-0000-4000-8000-000000000020");
+    expect(body.data.url).toBe(`/app/inbox?id=${CONVERSATION_A}&rascunho=${body.data.draft_id}`);
     expect(drafts[0]).toMatchObject({ organization_id: ORG_A, source: "erp" });
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "conversation.draft_created",
         organizationId: ORG_A,
-        resourceId: CONV_A,
+        resourceId: CONVERSATION_A,
         actorApiTokenId: "token-1",
       }),
     );
   });
 
-  it("404 quando a conversa é de OUTRA organização — e nada é gravado", async () => {
+  it("returns 404 for a conversation in ANOTHER organization without writing anything", async () => {
     vi.mocked(resolveAuthDual).mockResolvedValue({
       ok: true,
       organizationId: ORG_A,
-      actor: { type: "user", id: USER },
-      supabase: clienteFake([{ id: CONV_B, organization_id: ORG_B }]),
+      actor: { type: "user", id: USER_ID },
+      supabase: fakeClient([{ id: CONVERSATION_B, organization_id: ORG_B }]),
       idioma: "pt-BR",
       via: "token",
       apiTokenId: "token-1",
     } as unknown as Awaited<ReturnType<typeof resolveAuthDual>>);
 
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_B}/drafts`, { texto: "oi", origem: "erp" }),
-      contexto(CONV_B),
+    const response = await POST(
+      request(`/api/v1/conversations/${CONVERSATION_B}/drafts`, { texto: "oi", origem: "erp" }),
+      routeContext(CONVERSATION_B),
     );
 
-    expect(resposta.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(inserts).toBe(0);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("422 acima do teto de 4096 caracteres, sem tocar o banco", async () => {
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/drafts`, {
+  it("returns 422 above the 4096-character limit without touching the database", async () => {
+    const response = await POST(
+      request(`/api/v1/conversations/${CONVERSATION_A}/drafts`, {
         texto: "x".repeat(4097),
         origem: "erp",
       }),
-      contexto(),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(inserts).toBe(0);
   });
 
-  it("403 quando a identidade é negada — nem banco, nem auditoria", async () => {
+  it("returns 403 when identity is denied without database access or auditing", async () => {
     vi.mocked(resolveAuthDual).mockResolvedValue({
       ok: false,
       response: fail("forbidden", "Acesso negado.", 403),
     });
 
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/drafts`, { texto: "oi", origem: "erp" }),
-      contexto(),
+    const response = await POST(
+      request(`/api/v1/conversations/${CONVERSATION_A}/drafts`, { texto: "oi", origem: "erp" }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(inserts).toBe(0);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("429 quando o teto de escrita por token recusa", async () => {
-    vi.mocked(tetoDeEscritaDoToken).mockResolvedValue(
+  it("returns 429 when the token write limit rejects the request", async () => {
+    vi.mocked(tokenWriteLimit).mockResolvedValue(
       fail("rate_limited", "Too many requests.", 429),
     );
 
-    const resposta = await POST(
-      req(`/api/v1/conversations/${CONV_A}/drafts`, { texto: "oi", origem: "erp" }),
-      contexto(),
+    const response = await POST(
+      request(`/api/v1/conversations/${CONVERSATION_A}/drafts`, { texto: "oi", origem: "erp" }),
+      routeContext(),
     );
 
-    expect(resposta.status).toBe(429);
+    expect(response.status).toBe(429);
     expect(inserts).toBe(0);
     expect(audit).not.toHaveBeenCalled();
-    expect(tetoDeEscritaDoToken).toHaveBeenCalledWith(expect.anything(), "drafts", expect.any(String));
+    expect(tokenWriteLimit).toHaveBeenCalledWith(expect.anything(), "drafts", expect.any(String));
   });
 
-  it("422 quando a conversa não é UUID", async () => {
-    const resposta = await POST(
-      req(`/api/v1/conversations/conversa-invalida/drafts`, { texto: "oi", origem: "erp" }),
-      contexto("conversa-invalida"),
+  it("returns 422 when the conversation ID is not a UUID", async () => {
+    const response = await POST(
+      request(`/api/v1/conversations/conversa-invalida/drafts`, { texto: "oi", origem: "erp" }),
+      routeContext("conversa-invalida"),
     );
 
-    expect(resposta.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(inserts).toBe(0);
   });
 });
 
 describe("POST /api/v1/conversations/[id]/drafts — Idempotency-Key", () => {
-  const corpo = { texto: "Sua cobrança venceu hoje.", origem: "erp" };
+  const body = { texto: "Sua cobrança venceu hoje.", origem: "erp" };
   const url = (id: string) => `/api/v1/conversations/${id}/drafts`;
 
-  it("mesma chave e mesmo corpo: DUAS chamadas, UM rascunho, a MESMA resposta", async () => {
-    const primeira = await POST(req(url(CONV_A), corpo, CHAVE), contexto());
-    const segunda = await POST(req(url(CONV_A), corpo, CHAVE), contexto());
+  it("same key and body: TWO calls, ONE draft, the SAME response", async () => {
+    const firstResponse = await POST(request(url(CONVERSATION_A), body, IDEMPOTENCY_KEY), routeContext());
+    const secondResponse = await POST(request(url(CONVERSATION_A), body, IDEMPOTENCY_KEY), routeContext());
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(201);
-    expect(await segunda.json()).toEqual(await primeira.json());
-    // O número que decide: a integração que repete o pedido para de duplicar.
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(201);
+    expect(await secondResponse.json()).toEqual(await firstResponse.json());
+    // The decisive number: integrations retrying the request no longer create duplicates.
     expect(inserts).toBe(1);
     expect(drafts).toHaveLength(1);
-    // O replay não é uma segunda criação — a trilha não pode contar duas.
+    // A replay is not a second creation; the audit trail must not count twice.
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
-  it("mesma chave e corpo DIFERENTE: 409, e nada é criado", async () => {
-    const primeira = await POST(req(url(CONV_A), corpo, CHAVE), contexto());
-    const segunda = await POST(
-      req(url(CONV_A), { texto: "Outro texto.", origem: "erp" }, CHAVE),
-      contexto(),
+  it("same key with a DIFFERENT body returns 409 and creates nothing", async () => {
+    const firstResponse = await POST(request(url(CONVERSATION_A), body, IDEMPOTENCY_KEY), routeContext());
+    const secondResponse = await POST(
+      request(url(CONVERSATION_A), { texto: "Outro texto.", origem: "erp" }, IDEMPOTENCY_KEY),
+      routeContext(),
     );
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(409);
-    const erro = (await segunda.json()) as { error: { code: string } };
-    expect(erro.error.code).toBe("idempotency_conflict");
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(409);
+    const error = (await secondResponse.json()) as { error: { code: string } };
+    expect(error.error.code).toBe("idempotency_conflict");
     expect(inserts).toBe(1);
   });
 
-  it("mesma chave em OUTRA conversa: 409, e não o replay da primeira", async () => {
+  it("same key on ANOTHER conversation returns 409, not a replay of the first", async () => {
     vi.mocked(resolveAuthDual).mockResolvedValue({
       ok: true,
       organizationId: ORG_A,
-      actor: { type: "user", id: USER },
-      supabase: clienteFake([
-        { id: CONV_A, organization_id: ORG_A },
-        { id: CONV_B, organization_id: ORG_A },
+      actor: { type: "user", id: USER_ID },
+      supabase: fakeClient([
+        { id: CONVERSATION_A, organization_id: ORG_A },
+        { id: CONVERSATION_B, organization_id: ORG_A },
       ]),
       idioma: "pt-BR",
       via: "token",
       apiTokenId: "token-1",
     } as unknown as Awaited<ReturnType<typeof resolveAuthDual>>);
 
-    const primeira = await POST(req(url(CONV_A), corpo, CHAVE), contexto());
-    const segunda = await POST(req(url(CONV_B), corpo, CHAVE), contexto(CONV_B));
+    const firstResponse = await POST(request(url(CONVERSATION_A), body, IDEMPOTENCY_KEY), routeContext());
+    const secondResponse = await POST(request(url(CONVERSATION_B), body, IDEMPOTENCY_KEY), routeContext(CONVERSATION_B));
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(409);
+    expect(firstResponse.status).toBe(201);
+    expect(secondResponse.status).toBe(409);
     expect(inserts).toBe(1);
   });
 
-  it("chave que não é UUID: 400, e o efeito nem começa", async () => {
-    const resposta = await POST(req(url(CONV_A), corpo, "nao-e-uuid"), contexto());
+  it("a non-UUID key returns 400 and the effect never starts", async () => {
+    const response = await POST(request(url(CONVERSATION_A), body, "nao-e-uuid"), routeContext());
 
-    expect(resposta.status).toBe(400);
+    expect(response.status).toBe(400);
     expect(inserts).toBe(0);
-    expect(chaves).toHaveLength(0);
+    expect(idempotencyKeys).toHaveLength(0);
   });
 });

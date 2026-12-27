@@ -2,7 +2,7 @@
 --
 -- ═══ O DEFEITO, MEDIDO EM PRODUÇÃO ═══
 --
--- `lib/leads/nascimento-do-lead.ts` faz check-then-act: consulta se o contato já
+-- `lib/leads/lead-creation.ts` faz check-then-act: consulta se o contato já
 -- tem lead aberto e, se não tiver, insere. Entre a consulta e o insert não há
 -- nada — então duas mensagens que chegam juntas passam as duas pela consulta
 -- antes de qualquer insert concluir, e nascem dois cards.

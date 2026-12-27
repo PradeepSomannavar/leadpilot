@@ -1,0 +1,98 @@
+/** ESCREVER a autorização de IA de um contato — num lugar só. */
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { logger } from "@/lib/logger";
+
+export type AuthorizationReason =
+  | `respondi:${string}`
+  | `campanha:${string}`
+  | `automacao:${string}`
+  | "retomada_manual";
+
+
+export async function authorizeContactForAi(
+  supabase: SupabaseClient,
+  input: {
+    organizationId: string;
+    contactId: string;
+    reason: AuthorizationReason;
+    apenasSeNaoAutorizado?: boolean;
+  },
+): Promise<{ ok: boolean; autorizou: boolean }> {
+  try {
+
+
+    let q = supabase
+      .from("contacts")
+      .update({
+        ai_authorized_at: new Date().toISOString(),
+        ai_authorized_reason: input.reason,
+      })
+      .eq("organization_id", input.organizationId)
+      .eq("id", input.contactId)
+      .eq("ai_opt_out", false);
+
+    if (input.apenasSeNaoAutorizado) {
+      q = q.is("ai_authorized_at", null);
+    }
+
+    const { data, error } = await q.select("id").maybeSingle();
+    if (data == null && !error) {
+
+
+      logger.info("[elegibilidade] autorização de IA não concedida", {
+        organization_id: input.organizationId,
+        contact_id: input.contactId,
+        reason: input.reason,
+      });
+    }
+    if (error) {
+      logger.warn("[elegibilidade] autorização de IA não gravada", {
+        organization_id: input.organizationId,
+        contact_id: input.contactId,
+        reason: input.reason,
+        detail: error.message.slice(0, 160),
+      });
+      return { ok: false, autorizou: false };
+    }
+    return { ok: true, autorizou: data != null };
+  } catch (err) {
+    logger.warn("[elegibilidade] autorização de IA falhou", {
+      organization_id: input.organizationId,
+      contact_id: input.contactId,
+      reason: input.reason,
+      detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
+    });
+    return { ok: false, autorizou: false };
+  }
+}
+
+/**
+ * Limpa a autorização — a IA volta a NÃO responder (no gate 'allowlist') até
+ * alguém re-autorizar. Best-effort pela mesma razão.
+ */
+export async function revokeAiAuthorization(
+  supabase: SupabaseClient,
+  input: { organizationId: string; contactId: string },
+): Promise<void> {
+  try {
+    const { error } = await supabase
+      .from("contacts")
+      .update({ ai_authorized_at: null, ai_authorized_reason: null })
+      .eq("organization_id", input.organizationId)
+      .eq("id", input.contactId);
+    if (error) {
+      logger.warn("[elegibilidade] revogação de autorização de IA não gravada", {
+        organization_id: input.organizationId,
+        contact_id: input.contactId,
+        detail: error.message.slice(0, 160),
+      });
+    }
+  } catch (err) {
+    logger.warn("[elegibilidade] revogação de autorização de IA falhou", {
+      organization_id: input.organizationId,
+      contact_id: input.contactId,
+      detail: err instanceof Error ? err.message.slice(0, 160) : "desconhecido",
+    });
+  }
+}

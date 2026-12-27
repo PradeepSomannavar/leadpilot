@@ -26,11 +26,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
-import { diaDeHojeLocal } from "@/lib/ai/pacing-knobs";
+import { localDateToday } from "@/lib/ai/pacing-knobs";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { filtrarNegocios } from "@/lib/propostas/filtrar-negocios";
+import { contactLabel } from "@/lib/contacts/contact-label";
+import { filterDeals } from "@/lib/proposals/filter-deals";
 
 export interface LeadOption {
   id: string;
@@ -51,14 +51,12 @@ interface NewProposalClientProps {
 
 /**
  * A validade padrão de uma proposta: HOJE + 15 dias, contando no calendário de
- * quem usa a tela (#2935). A soma acontece em data LOCAL e só então é
- * formatada; `toISOString()` convertia para UTC e, depois das 21h em Brasília,
- * o "hoje + 15" saía com 16 dias.
+ * quem usa a tela (#2935).
  */
-export function validadePadrao(agora: Date = new Date()): string {
+export function defaultValidity(agora: Date = new Date()): string {
   const d = new Date(agora);
   d.setDate(d.getDate() + 15);
-  return diaDeHojeLocal(d);
+  return localDateToday(d);
 }
 
 export function NewProposalClient({
@@ -69,7 +67,7 @@ export function NewProposalClient({
   const router = useRouter();
 
   // Data default: 15 dias no futuro, no calendário de quem usa a tela (#2935).
-  const dataValidadePadrao = useMemo(() => validadePadrao(), []);
+  const dataValidadePadrao = useMemo(() => defaultValidity(), []);
 
   const [leadId, setLeadId] = useState<string>(() => {
     if (preselectedLeadId && initialLeads.some((l) => l.id === preselectedLeadId)) {
@@ -85,12 +83,12 @@ export function NewProposalClient({
 
   // Filtro de leads para facilitar busca caso haja muitos negócios (sem acento, #4413)
   const leadsFiltrados = useMemo(
-    () => filtrarNegocios(initialLeads, buscaLead),
+    () => filterDeals(initialLeads, buscaLead),
     [initialLeads, buscaLead],
   );
 
   function getLeadLabel(lead: LeadOption): string {
-    const nomeContato = rotuloDoContato(lead.contact);
+    const nomeContato = contactLabel(lead.contact);
     const tituloNegocio = lead.title ? `${lead.title} — ` : "";
     return `${tituloNegocio}${nomeContato}`;
   }
@@ -99,13 +97,13 @@ export function NewProposalClient({
     e.preventDefault();
 
     if (!leadId) {
-      alert(t("Por favor, selecione o negócio associado à proposta."));
+      alert(t("Please select the deal associated with the proposal."));
       return;
     }
 
     const trimmedTitulo = titulo.trim();
     if (!trimmedTitulo) {
-      alert(t("Por favor, informe o título da proposta."));
+      alert(t("Please enter the proposal's title."));
       return;
     }
 
@@ -133,17 +131,17 @@ export function NewProposalClient({
         <Button variant="ghost" size="sm" asChild>
           <Link href="/app/proposals" className="flex items-center gap-1.5 text-muted-foreground">
             <ArrowLeft className="h-4 w-4" />
-            <span>{t("Voltar às propostas")}</span>
+            <span>{t("Back to proposals")}</span>
           </Link>
         </Button>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-xl">{t("Nova Proposta Comercial")}</CardTitle>
+          <CardTitle className="text-xl">{t("New Commercial Proposal")}</CardTitle>
           <CardDescription>
             {t(
-              "Preencha as informações básicas para iniciar o rascunho da proposta. Os itens, produtos e valores poderão ser adicionados no editor a seguir.",
+              "Fill in the basic information to start the proposal draft. Items, products and amounts can be added in the editor next.",
             )}
           </CardDescription>
         </CardHeader>
@@ -156,11 +154,11 @@ export function NewProposalClient({
                 className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
               >
                 <p className="font-medium">
-                  {t("Nenhum negócio elegível encontrado")}
+                  {t("No eligible deal found")}
                 </p>
                 <p className="mt-1">
                   {t(
-                    "Para criar uma proposta, é necessário ter pelo menos um negócio ativo com um contato vinculado na organização.",
+                    "To create a proposal, you need at least one active deal with a linked contact in the organization.",
                   )}
                 </p>
               </div>
@@ -169,7 +167,7 @@ export function NewProposalClient({
             {/* Seleção do Negócio (Lead) */}
             <div className="space-y-2">
               <Label htmlFor="lead-select">
-                {t("Negócio (Lead)")} <span className="text-destructive">*</span>
+                {t("Deal (Lead)")} <span className="text-destructive">*</span>
               </Label>
 
               {initialLeads.length > 5 ? (
@@ -177,7 +175,7 @@ export function NewProposalClient({
                   <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                   <Input
                     type="search"
-                    placeholder={t("Filtrar negócio por título, cliente ou telefone…")}
+                    placeholder={t("Filter deals by title, client or phone number…")}
                     value={buscaLead}
                     onChange={(e) => setBuscaLead(e.target.value)}
                     className="pl-8 text-sm"
@@ -192,12 +190,12 @@ export function NewProposalClient({
                 disabled={criando || initialLeads.length === 0}
               >
                 <SelectTrigger id="lead-select" className="w-full">
-                  <SelectValue placeholder={t("Selecione o negócio...")} />
+                  <SelectValue placeholder={t("Select the deal...")} />
                 </SelectTrigger>
                 <SelectContent className="max-h-60">
                   {leadsFiltrados.length === 0 ? (
                     <div className="p-3 text-center text-sm text-muted-foreground">
-                      {t("Nenhum negócio encontrado com este filtro.")}
+                      {t("No deal found with this filter.")}
                     </div>
                   ) : (
                     leadsFiltrados.map((lead) => (
@@ -209,19 +207,19 @@ export function NewProposalClient({
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                {t("A proposta será vinculada ao negócio e ao contato correspondente.")}
+                {t("The proposal will be linked to the deal and its matching contact.")}
               </p>
             </div>
 
             {/* Título da Proposta */}
             <div className="space-y-2">
               <Label htmlFor="titulo-input">
-                {t("Título da proposta")} <span className="text-destructive">*</span>
+                {t("Proposal title")} <span className="text-destructive">*</span>
               </Label>
               <Input
                 id="titulo-input"
                 type="text"
-                placeholder={t("Ex.: Proposta de Prestação de Serviços, Orçamento Especial")}
+                placeholder={t("E.g.: Service Proposal, Special Quote")}
                 value={titulo}
                 onChange={(e) => setTitulo(e.target.value)}
                 maxLength={200}
@@ -230,13 +228,13 @@ export function NewProposalClient({
                 autoFocus
               />
               <p className="text-xs text-muted-foreground">
-                {t("Identificação que aparecerá para o cliente e na lista de propostas.")}
+                {t("Identification that will show to the client and in the proposal list.")}
               </p>
             </div>
 
             {/* Data de Validade */}
             <div className="space-y-2">
-              <Label htmlFor="valid-until-input">{t("Validade da proposta")}</Label>
+              <Label htmlFor="valid-until-input">{t("Proposal validity")}</Label>
               <Input
                 id="valid-until-input"
                 type="date"
@@ -245,18 +243,18 @@ export function NewProposalClient({
                 disabled={criando}
               />
               <p className="text-xs text-muted-foreground">
-                {t("Data limite até a qual os valores e condições são garantidos.")}
+                {t("Deadline up to which the amounts and terms are guaranteed.")}
               </p>
             </div>
 
             {/* Condições e Observações */}
             <div className="space-y-2">
-              <Label htmlFor="condicoes-input">{t("Condições de pagamento / Observações")}</Label>
+              <Label htmlFor="condicoes-input">{t("Payment terms / Notes")}</Label>
               <Textarea
                 id="condicoes-input"
                 rows={3}
                 placeholder={t(
-                  "Ex.: Pagamento em até 3x sem juros no cartão ou 5% de desconto à vista via Pix.",
+                  "E.g.: Payment in up to 3 interest-free installments by card, or 5% off for cash via Pix.",
                 )}
                 value={condicoes}
                 onChange={(e) => setCondicoes(e.target.value)}
@@ -268,7 +266,7 @@ export function NewProposalClient({
 
           <CardFooter className="flex items-center justify-between border-t p-6">
             <Button variant="outline" type="button" asChild disabled={criando}>
-              <Link href="/app/proposals">{t("Cancelar")}</Link>
+              <Link href="/app/proposals">{t("Cancel")}</Link>
             </Button>
 
             <Button
@@ -278,10 +276,10 @@ export function NewProposalClient({
               {criando ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {t("Criando proposta…")}
+                  {t("Creating proposal…")}
                 </>
               ) : (
-                t("Criar e abrir editor")
+                t("Create and open editor")
               )}
             </Button>
           </CardFooter>

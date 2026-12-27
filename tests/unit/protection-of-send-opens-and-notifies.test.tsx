@@ -1,0 +1,216 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+
+import type * as CanaisModule from "@/hooks/channels/useChannelSessions";
+import type { ChannelSession } from "@/hooks/channels/useChannelSessions";
+import type { PacingKnobs } from "@/lib/agent-engine/pacing/defaults";
+import type { PacingKnobsItem } from "@/hooks/channels/usePacingKnobs";
+
+const getMock = vi.fn();
+const postMock = vi.fn();
+const deleteMock = vi.fn();
+vi.mock("@/lib/api/client", () => ({
+  apiClient: {
+    get: (...a: unknown[]) => getMock(...a),
+    post: (...a: unknown[]) => postMock(...a),
+    delete: (...a: unknown[]) => deleteMock(...a),
+  },
+}));
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const pacing = vi.hoisted(() => ({ lista: [] as PacingKnobsItem[], update: vi.fn() }));
+vi.mock("@/hooks/channels/usePacingKnobs", () => ({
+  usePacingKnobs: () => ({ data: { items: pacing.lista } }),
+  useUpdatePacingKnobs: () => ({ mutateAsync: pacing.update, isPending: false }),
+}));
+
+const listing: {
+  data: ChannelSession[] | undefined;
+  isLoading: boolean;
+  isError: boolean;
+  schemaOutdated: boolean;
+} = { data: [], isLoading: false, isError: false, schemaOutdated: false };
+
+
+
+vi.mock("@/hooks/channels/useChannelSessions", async (original) => {
+  const real = await original<typeof CanaisModule>();
+  return { ...real, useChannelSessions: () => listing };
+});
+
+import { ConnectionsClient } from "@/components/connections/ConnectionsClient";
+import { AntiBanSheet } from "@/components/connections/AntiBanSheet";
+
+function channel(over: Partial<ChannelSession> = {}): ChannelSession {
+  return {
+    id: "canal-1",
+    waha_session_name: "org_1111_aaa",
+    display_name: "Sales",
+    phone_number: "5511999999999",
+    status: "WORKING",
+    status_reason: null,
+    last_health_check_at: null,
+    last_status_change_at: null,
+    daily_message_limit: 250,
+    is_warmup_complete: null,
+    created_at: "2026-08-01T00:00:00Z",
+    ...over,
+  };
+}
+
+const KNOBS: PacingKnobs = {
+  throttleMs: 1_200,
+  jitterMaxMs: 800,
+  atrasoNotarMs: 900,
+  msPorCaractere: 22,
+  atrasoMinimoMs: 1_200,
+  atrasoMaximoMs: 7_500,
+  windowStartHour: 7,
+  windowEndHour: 22,
+  respostaStartHour: 7,
+  respostaEndHour: 22,
+  allowSunday: true,
+  prospeccaoDias: [0, 1, 2, 3, 4, 5, 6],
+  timezone: "America/Sao_Paulo",
+  warmupDailyCaps: [
+    { minAgeDays: 0, cap: 20 },
+    { minAgeDays: 7, cap: 60 },
+    { minAgeDays: 30, cap: null },
+  ],
+};
+
+function itemOfPacing(over: Partial<PacingKnobsItem> = {}): PacingKnobsItem {
+  return {
+    channel_session: {
+      id: "canal-1",
+      waha_session_name: "org_1111_aaa",
+      display_name: "Sales",
+      phone_number: "5511999999999",
+      status: "WORKING",
+      daily_message_limit: 250,
+    },
+    effective: KNOBS,
+    warmup: { number_activated_at: null, age_days: 0, skipped: false, cap_today: 20 },
+    overrides: null,
+    defaults: KNOBS,
+    bounds: {
+      intervalMaxMs: 600_000,
+      msPorCaractereMax: 200,
+      atrasoMaximoMsMax: 60_000,
+      hourLastStart: 23,
+      hourEnd: 24,
+      daily_limit: { min: 1, max: 2_000 },
+    },
+    ...over,
+  };
+}
+
+function newCustomer() {
+  return new QueryClient({ defaultOptions: { queries: { retry: false } } });
+}
+
+function wrap(ui: ReactNode, qc: QueryClient = newCustomer()) {
+  return <QueryClientProvider client={qc}>{ui}</QueryClientProvider>;
+}
+
+beforeEach(() => {
+  getMock.mockReset();
+  postMock.mockReset();
+  deleteMock.mockReset();
+  pacing.lista = [];
+  pacing.update.mockReset();
+  listing.data = [];
+  listing.isLoading = false;
+  listing.isError = false;
+  listing.schemaOutdated = false;
+});
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+describe("#669 — messing with channels invalidates BOTH lists", () => {
+  it("the single funnel (through create/delete/reconnect/health check) invalidates channel-sessions and pacing-knobs", async () => {
+    listing.data = [channel()];
+    const qc = newCustomer();
+    const invalidar = vi.spyOn(qc, "invalidateQueries");
+
+    render(wrap(<ConnectionsClient wahaConfigured />, qc));
+
+    await waitFor(() =>
+      expect(invalidar).toHaveBeenCalledWith({ queryKey: ["pacing-knobs"] }),
+    );
+    expect(invalidar).toHaveBeenCalledWith({ queryKey: ["channel-sessions"] });
+  });
+});
+
+describe("#669 — panel does not die silent when the connection disappears from the list", () => {
+  it("with null item the panel opens with honest warning and the two outputs, not blank", () => {
+    render(wrap(<AntiBanSheet item={null} canWrite onClose={vi.fn()} />));
+
+    expect(screen.getByTestId("anti-ban-indisponivel")).toHaveTextContent(
+      /It may have been removed, or this list is out of date\./,
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+
+    expect(screen.getByTestId("anti-ban-fechar")).toHaveAccessibleName("Close");
+    expect(screen.queryByTestId("anti-ban-form")).toBeNull();
+  });
+
+  it("'Try again' invalidates pacing-knobs; 'Close' closes", async () => {
+    const qc = newCustomer();
+    const invalidar = vi.spyOn(qc, "invalidateQueries");
+    const onClose = vi.fn();
+
+    render(wrap(<AntiBanSheet item={null} canWrite onClose={onClose} />, qc));
+
+    fireEvent.click(screen.getByTestId("anti-ban-tentar-de-novo"));
+    await waitFor(() =>
+      expect(invalidar).toHaveBeenCalledWith({ queryKey: ["pacing-knobs"] }),
+    );
+
+    fireEvent.click(screen.getByTestId("anti-ban-fechar"));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("when the list comes back with the connection, the form hydrates and the normal panel takes over", async () => {
+    const qc = newCustomer();
+    const onClose = vi.fn();
+    const { rerender } = render(
+      wrap(<AntiBanSheet item={null} canWrite onClose={onClose} />, qc),
+    );
+    expect(screen.queryByTestId("anti-ban-form")).toBeNull();
+
+    rerender(wrap(<AntiBanSheet item={itemOfPacing()} canWrite onClose={onClose} />, qc));
+
+    expect(await screen.findByTestId("anti-ban-form")).toBeInTheDocument();
+    expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
+  });
+
+  it("control: with the connection in the list, the normal panel appears and the warning NO", async () => {
+    render(wrap(<AntiBanSheet item={itemOfPacing()} canWrite onClose={vi.fn()} />));
+
+    expect(await screen.findByTestId("anti-ban-form")).toBeInTheDocument();
+    expect(screen.getByText(/Sending protection —/)).toBeInTheDocument();
+    expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
+  });
+
+  it("end-to-end: clicking 'Send Protection' with old list shows warning, not silence", async () => {
+    listing.data = [channel()];
+    pacing.lista = [];
+
+    render(wrap(<ConnectionsClient wahaConfigured />));
+
+
+    expect(screen.queryByTestId("anti-ban-indisponivel")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: /Send protection/ }));
+
+    expect(await screen.findByTestId("anti-ban-indisponivel")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
+  });
+});

@@ -1,113 +1,103 @@
-/**
- * O card do nó é onde o dono do fluxo lê o que cada saída faz sem abrir nada.
- * Estes casos guardam as duas propriedades que ele perdeu na prática: o texto
- * não pode ser cortado em uma linha só (o valor da regra está no FIM da frase),
- * e uma regra que aponta para uma etapa que não existe precisa se acusar ali —
- * não só quando alguém clica em Publicar.
- *
- * A medida em pixels do corte é da spec de tela (`tests/e2e/followup-cartoes.spec.ts`);
- * aqui a propriedade é de marcação, que é o que o jsdom sabe dizer.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import type { EtapasDoFluxo } from "../EtapasDoFluxo";
+import type { FlowStages } from "../FlowStages";
 import { NodeCard } from "./NodeCard";
 import { NODE_VISUALS } from "./nodeVisuals";
 
-let etapasDoFluxo: EtapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: {} };
-vi.mock("../EtapasDoFluxo", () => ({ useEtapasDoFluxo: () => etapasDoFluxo }));
+let flowStages: FlowStages = { etapas: [], carregando: false, falhou: false, nomes: {} };
+vi.mock("../FlowStages", () => ({ useFlowStages: () => flowStages }));
 vi.mock("@xyflow/react", () => ({
   Handle: () => null,
   Position: { Top: "top", Right: "right", Bottom: "bottom", Left: "left" },
 }));
 
-const LONGA = "O desfecho do passo anterior não foi “respondeu com interesse”";
+const LONGA = "The previous step's outcome wasn't “respondeu com interesse”";
 
-describe("NodeCard — o texto não é cortado em uma linha", () => {
-  it("o subtítulo quebra em duas linhas e guarda o texto inteiro no title", () => {
-    render(<NodeCard id="c1" visual={NODE_VISUALS.condition} label="Verificar condição" subtitle={LONGA} />);
+describe("NodeCard — text is not cut to a single line", () => {
+  it("the subtitle wraps to two lines and keeps the full text in the title", () => {
+    render(<NodeCard id="c1" visual={NODE_VISUALS.condition} label="Check condition" subtitle={LONGA} />);
 
     const subtitulo = screen.getByTitle(LONGA);
     expect(subtitulo.className).toContain("line-clamp-2");
     expect(subtitulo.className).not.toContain("truncate");
   });
 
-  it("o rótulo da saída também quebra — é onde mora o valor da regra", () => {
+  it("the output label also wraps — that is where the rule value lives", () => {
     render(
       <NodeCard
         id="c1"
         visual={NODE_VISUALS.condition}
-        label="Verificar condição"
+        label="Check condition"
         subtitle="2 regras"
         branches={[
           { id: "regra-1", label: LONGA, check: null, kind: "match", condition: { type: "branch", branch_id: "regra-1" } },
-          { id: "else", label: "Nenhuma delas", check: null, kind: "fallback", condition: { type: "always" } },
+          { id: "else", label: "None of them", check: null, kind: "fallback", condition: { type: "always" } },
         ]}
       />,
     );
 
-    const linha = screen.getByTestId("node-branch-c1-regra-1");
-    expect(linha.querySelector("span.line-clamp-3")).not.toBeNull();
-    expect(linha.querySelector("span.truncate")).toBeNull();
+    const row = screen.getByTestId("node-branch-c1-regra-1");
+    expect(row.querySelector("span.line-clamp-3")).not.toBeNull();
+    expect(row.querySelector("span.truncate")).toBeNull();
   });
 });
 
-describe("NodeCard — regra que não aponta para etapa nenhuma se acusa no card", () => {
-  const regraDeEtapa = (valor: string) => ({
+describe("NodeCard — a rule pointing to no stage is flagged on the card", () => {
+  const stageRule = (value: string) => ({
     id: "regra-1",
     label: null,
-    check: { id: "regra-1", field: "lead_stage" as const, op: "eq" as const, value: valor },
+    check: { id: "regra-1", field: "lead_stage" as const, op: "eq" as const, value: value },
     kind: "match" as const,
     condition: { type: "branch" as const, branch_id: "regra-1" },
   });
-  const cartao = (valor: string) =>
+  const card = (value: string) =>
     render(
       <NodeCard
         id="c1"
         visual={NODE_VISUALS.condition}
-        label="Verificar condição"
+        label="Check condition"
         subtitle="2 regras"
         branches={[
-          regraDeEtapa(valor),
-          { id: "else", label: "Nenhuma delas", check: null, kind: "fallback", condition: { type: "always" } },
+          stageRule(value),
+          { id: "else", label: "None of them", check: null, kind: "fallback", condition: { type: "always" } },
         ]}
       />,
     );
 
-  it("nome digitado à mão: a saída fica marcada e o title diz o que fazer", () => {
-    etapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: { etapa: () => null } };
-    cartao("PAGO");
+  it("manually typed name: the output is flagged and the title explains what to do", () => {
+    flowStages = { etapas: [], carregando: false, falhou: false, nomes: { etapa: () => null } };
+    card("PAGO");
 
-    const linha = screen.getByTestId("node-branch-c1-regra-1");
-    expect(linha.dataset.regraSemEtapa).toBe("true");
-    expect(linha.getAttribute("title")).toContain("escolha a etapa na lista");
+    const row = screen.getByTestId("node-branch-c1-regra-1");
+    expect(row.dataset.regraSemEtapa).toBe("true");
+    expect(row.getAttribute("title")).toContain("Open the node and choose the stage from the list.");
   });
 
-  it("etapa existente não acusa nada e aparece pelo nome", () => {
+  it("an existing stage is not flagged and appears by name", () => {
     const ID = "6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b";
-    etapasDoFluxo = { etapas: [], carregando: false, falhou: false, nomes: { etapa: (id) => (id === ID ? "Pago · Vendas" : null) } };
-    cartao(ID);
+    flowStages = { etapas: [], carregando: false, falhou: false, nomes: { etapa: (id) => (id === ID ? "Pago · Vendas" : null) } };
+    card(ID);
 
-    const linha = screen.getByTestId("node-branch-c1-regra-1");
-    expect(linha.dataset.regraSemEtapa).toBeUndefined();
-    expect(linha).toHaveTextContent("O lead está na etapa “Pago · Vendas”");
+    const row = screen.getByTestId("node-branch-c1-regra-1");
+    expect(row.dataset.regraSemEtapa).toBeUndefined();
+    expect(row).toHaveTextContent("The lead is in stage “Pago · Vendas”");
   });
 
-  it("enquanto as etapas carregam, o card não acusa uma etapa que existe", () => {
-    etapasDoFluxo = { etapas: [], carregando: true, falhou: false, nomes: { etapa: () => "…" } };
-    cartao("6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b");
+  it("does not flag an existing stage while stages are still loading", () => {
+    flowStages = { etapas: [], carregando: true, falhou: false, nomes: { etapa: () => "…" } };
+    card("6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b");
 
     expect(screen.getByTestId("node-branch-c1-regra-1").dataset.regraSemEtapa).toBeUndefined();
   });
 
-  it("leitura das etapas que FALHOU não vira acusação — o cartão não sabe, e não inventa", () => {
-    // O provider responde "…" quando a consulta caiu; o cartão só acusa com null.
-    etapasDoFluxo = { etapas: [], carregando: false, falhou: true, nomes: { etapa: () => "…" } };
-    cartao("6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b");
+  it("a FAILED stage read is not an accusation — the card does not know, so it does not invent", () => {
+    // The provider returns "…" when the query fails; the card reports an issue only for null.
+    flowStages = { etapas: [], carregando: false, falhou: true, nomes: { etapa: () => "…" } };
+    card("6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b");
 
-    const linha = screen.getByTestId("node-branch-c1-regra-1");
-    expect(linha.dataset.regraSemEtapa).toBeUndefined();
-    expect(linha).not.toHaveTextContent("(não encontrada)");
+    const row = screen.getByTestId("node-branch-c1-regra-1");
+    expect(row.dataset.regraSemEtapa).toBeUndefined();
+    expect(row).not.toHaveTextContent("(not found)");
   });
 });

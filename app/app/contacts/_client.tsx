@@ -18,66 +18,61 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useContactList } from "@/hooks/contacts/useContactList";
-import { useBulkContacts, type AcaoEmLoteDeContatos } from "@/hooks/contacts/useBulkContacts";
-import { useSelecaoEmLote } from "@/hooks/contacts/useSelecaoEmLote";
+import { useBulkContacts, type BulkContactAction } from "@/hooks/contacts/useBulkContacts";
+import { useBulkSelection } from "@/hooks/contacts/useBulkSelection";
 import { ContactsTable } from "@/components/contacts/ContactsTable";
-import { BarraDeContatosEmLote } from "@/components/contacts/BarraDeContatosEmLote";
-import { PontoDaEtiqueta } from "@/components/tags/PontoDaEtiqueta";
+import { BulkContactsBar } from "@/components/contacts/BulkContactsBar";
+import { TagDot } from "@/components/tags/TagPoint";
 import { NewContactDialog } from "@/components/contacts/NewContactDialog";
 import { ImportContactsDialog } from "@/components/contacts/ImportContactsDialog";
 import { SyncPhoneContactsDialog } from "@/components/contacts/SyncPhoneContactsDialog";
-import { TAG_DE_CLIENTE } from "@/lib/contacts/cliente";
-import { queryDaExportacao, type FormatoDeExport } from "@/lib/contacts/exportar";
+import { CUSTOMER_TAG } from "@/lib/contacts/customer";
+import { exportQuery, type ExportFormat } from "@/lib/contacts/export";
 import { roleAtLeast } from "@/lib/auth/types";
-import { ORIGEM_AGENDA_DO_CELULAR } from "@/lib/leads/origem-do-contato";
-import { type ModoDeEtiqueta } from "@/lib/inbox/marcador-da-conversa";
+import { PHONE_ADDRESS_BOOK_SOURCE } from "@/lib/leads/contact-source";
+import { type LabelMode } from "@/lib/inbox/marker-of-the-conversation";
 import { useActiveOrg, usePermission } from "@/hooks/auth/AuthProvider";
 import { MergeDialog } from "@/components/contacts/MergeDialog";
 import { EmptyContacts } from "@/components/empty";
 import type { ContactOrderBy } from "@/lib/schemas/contacts";
 
 const SOURCE_OPTIONS = [
-  { value: undefined, label: "Todas as origens" },
+  { value: undefined, label: "All sources" },
   { value: "manual", label: "Manual" },
   { value: "whatsapp", label: "WhatsApp" },
-  { value: "site", label: "Site (landing page)" },
+  { value: "site", label: "Website (landing page)" },
   { value: "nuvemshop", label: "Nuvemshop" },
-  { value: "import_csv", label: "Importado (CSV)" },
-  { value: ORIGEM_AGENDA_DO_CELULAR, label: "Agenda do celular" },
-  // Os dois valores que a atribuição de anúncio grava em `contacts.source`
-  // (`PlataformaDeAnuncio` em lib/leads/atribuicao-de-anuncio.ts). Sem eles, o
-  // contato que veio de um clique em anúncio existe no banco e não é
-  // alcançável por nenhum filtro desta tela. O handler aceita qualquer valor
-  // (`_handler.ts:167` faz `eq("source", q.source)`), então a lista é a única
-  // porta — e ela estava incompleta desde que a atribuição passou a existir.
-  { value: "meta_ads", label: "Anúncio da Meta" },
-  { value: "google_ads", label: "Anúncio do Google" },
+  { value: "import_csv", label: "Imported (CSV)" },
+  { value: PHONE_ADDRESS_BOOK_SOURCE, label: "Phone contacts" },
+  // The two values ad attribution writes to `contacts.source`
+  // (`PlataformaDeAnuncio` in lib/leads/ad-attribution.ts).
+  { value: "meta_ads", label: "Meta ad" },
+  { value: "google_ads", label: "Google ad" },
 ];
 
 const PAGE_SIZE_OPTIONS = [25, 50, 100] as const;
 
 export function ContactsListClient() {
   const t = useT();
-  const orgAtiva = useActiveOrg();
-  const clientesLigado = orgAtiva?.cliente_pela_agenda === true;
+  const activeOrg = useActiveOrg();
+  const customerRuleEnabled = activeOrg?.cliente_pela_agenda === true;
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  // VÁRIAS etiquetas com E/OU (#1274). O estado é a LISTA, e uma etiqueta só é
-  // a lista de um — o que faz "nenhuma escolha" e "vip escolhida" passarem pelo
-  // mesmo caminho, e impede a segunda forma de nascer daqui.
+  // MULTIPLE tags with AND/OR (#1274). State is the LIST, and one tag is
+  // a one-item list — making "nenhuma escolha" and "vip escolhida" go through …
   const [tags, setTags] = useState<string[]>([]);
-  const [tagMode, setTagMode] = useState<ModoDeEtiqueta | undefined>(undefined);
+  const [tagMode, setTagMode] = useState<LabelMode | undefined>(undefined);
   const [source, setSource] = useState<string | undefined>(undefined);
-  // Só pessoais (spec 21, etapa 15 — filtro "Pessoais"): ligado lista SÓ
-  // pessoais (`?pessoais=true`, etapa 13); desligado é o padrão que exclui.
-  const [soPessoais, setSoPessoais] = useState(false);
+  // Personal only (spec 21, stage 15 — "Pessoais" filter): enabled lists ONLY
+  // personal contacts (`?pessoais=true`, stage 13); disabled is the excluding default.
+  const [personalOnly, setPersonalOnly] = useState(false);
   const [orderBy, setOrderBy] = useState<ContactOrderBy>("last_activity_at");
   const [orderDir, setOrderDir] = useState<"asc" | "desc">("desc");
   const [limit, setLimit] = useState<number>(25);
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [syncOpen, setSyncOpen] = useState(false);
-  const [duplicadosOpen, setDuplicadosOpen] = useState(false);
+  const [duplicatesOpen, setDuplicatesOpen] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput), 250);
@@ -90,39 +85,34 @@ export function ContactsListClient() {
       tag: tags.length > 0 ? tags : undefined,
       tagMode,
       source,
-      pessoais: soPessoais || undefined,
+      pessoais: personalOnly || undefined,
       order_by: orderBy,
       order_dir: orderDir,
       limit,
     }),
-    [search, tags, tagMode, source, soPessoais, orderBy, orderDir, limit],
+    [search, tags, tagMode, source, personalOnly, orderBy, orderDir, limit],
   );
   const q = useContactList(filters);
 
-  // LOTE (#2484, fatia F3): a seleção múltipla e a barra de ações dos contatos.
-  // O portão de tela é o MESMO piso da edição individual (`contact.update` —
-  // agent+); quem só lê nem vê a barra. (A rota ainda valida por conta própria:
-  // este portão é de tela, a fonte da regra é a API.)
-  const podeAgirEmLote = usePermission("contact.update");
-  const podeMudarResponsavel = usePermission("contact.carteira");
-  const selecao = useSelecaoEmLote();
-  const lote = useBulkContacts();
+  // BULK (#2484, slice F3): contact multiselection and action bar.
+  const canBulkAct = usePermission("contact.update");
+  const canChangeOwner = usePermission("contact.carteira");
+  const selection = useBulkSelection();
+  const bulk = useBulkContacts();
 
-  const rodarLote = useCallback(
-    (args: AcaoEmLoteDeContatos) => {
-      const ids = Array.from(selecao.selecionados);
+  const runBulk = useCallback(
+    (args: BulkContactAction) => {
+      const ids = Array.from(selection.selecionados);
       if (ids.length === 0) return;
-      lote.mutate(
+      bulk.mutate(
         { ids, ...args },
         {
-          // A seleção é limpa depois do lote, aconteça o que acontecer: manter
-          // marcados os contatos recusados (de outra organização, inexistentes)
-          // deixaria a barra no lugar mensageando um lote que não existe mais.
-          onSuccess: () => selecao.limpar(),
+          // Clear the selection after the bulk operation, whatever happens:
+          onSuccess: () => selection.limpar(),
         },
       );
     },
-    [lote, selecao],
+    [bulk, selection],
   );
 
   const allContacts = useMemo(
@@ -133,16 +123,11 @@ export function ContactsListClient() {
   const tagOptions = useMemo(() => {
     const set = new Set<string>();
     for (const c of allContacts) for (const tag of c.tags) set.add(tag);
-    // `cliente` na lista mesmo que nenhum contato da página carregada a tenha —
-    // COM A REGRA LIGADA. As demais opções saem do que já foi paginado — o que
-    // basta para etiqueta que a equipe criou e usa em bloco, e falha justamente
-    // para esta, que o sistema escreve sozinho e cujo primeiro uso é "filtrar
-    // quem já é cliente" numa base grande, onde a primeira página pode não ter
-    // nenhum. Desligada, a opção fixa ofereceria um filtro de uma regra que não
-    // roda; quem já tem a etiqueta continua aparecendo pela linha de cima.
-    if (clientesLigado) set.add(TAG_DE_CLIENTE);
+    // Include `cliente` even if no contact on the loaded page has it —
+    // WITH THE RULE ENABLED.
+    if (customerRuleEnabled) set.add(CUSTOMER_TAG);
     return Array.from(set).sort();
-  }, [allContacts, clientesLigado]);
+  }, [allContacts, customerRuleEnabled]);
 
   const handleSort = useCallback(
     (column: ContactOrderBy) => {
@@ -156,108 +141,106 @@ export function ContactsListClient() {
     [orderBy],
   );
 
-  // O MESMO gate da rota (`requireRole("manager")`): um botão que só devolve
-  // 403 é armadilha — quem tem papel de leitura nem vê a porta.
-  const podeExportar = roleAtLeast(orgAtiva?.role, "manager");
+  // The SAME gate as the route (`requireRole("manager")`): a button only returning
+  // 403 is a trap — read-only users do not even see the entry point.
+  const canExport = roleAtLeast(activeOrg?.role, "manager");
 
   /**
-   * Exportar é exportar o QUE A TELA ESTÁ MOSTRANDO: os mesmos filtros da lista
-   * viajam na query (busca, etiquetas em E/OU, origem, pessoais), sem `cursor`
-   * nem `limit` — o arquivo é o conjunto filtrado inteiro, não a página que a
-   * pessoa rolou até aqui.
+   * Export means exporting WHAT THE SCREEN SHOWS: the same list filters
+   * travel in the query (search, AND/OR tags, source, personal), without `cursor` …
    */
-  const exportar = useCallback(
-    (formato: FormatoDeExport) => {
-      const qs = queryDaExportacao(formato, {
+  const exportContacts = useCallback(
+    (format: ExportFormat) => {
+      const qs = exportQuery(format, {
         search,
         tags,
         tagMode,
         source,
-        pessoais: soPessoais,
+        pessoais: personalOnly,
         order_by: orderBy,
         order_dir: orderDir,
       });
-      // `Content-Disposition: attachment` na resposta faz o navegador baixar,
-      // não navegar — o mesmo gesto do "Exportar CSV" da tela de auditoria.
+      // `Content-Disposition: attachment` makes the browser download the response,
+      // not navigate — the same action as "Exportar CSV" on the audit screen.
       window.location.href = `/api/v1/contacts/export?${qs}`;
     },
-    [search, tags, tagMode, source, soPessoais, orderBy, orderDir],
+    [search, tags, tagMode, source, personalOnly, orderBy, orderDir],
   );
 
   return (
     <div className="space-y-4 md:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3 sm:gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Contatos")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Contacts")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Customer 360 — busque, filtre e gerencie contatos.")}
+            {t("Customer 360 — search, filter, and manage contacts.")}
           </p>
         </div>
         {/*
-          A estrutura é a da main (o "Importar CSV" do PR #313). Os botões
-          QUEBRAM linha em vez de passar da tela: o `whitespace-nowrap` do
-          Button impede o rótulo de comprimir, e sem `flex-wrap` a fila
-          estourava em 390px (medido: "Novo contato" em 446–585). O `shrink-0`
-          do PR #267 saiu por outro motivo: com o header em linha (sm+), ele
-          esmagava o título até largura 0. O `flex-wrap` do header faz o mesmo
-          um nível acima: quando título e botões não cabem lado a lado, os
-          botões descem de linha e o título não é espremido. Onde cabem
-          (1280px), nada muda.
+          Structure follows main ("Importar CSV" from PR #313). Buttons
+          WRAP instead of overflowing: Button's `whitespace-nowrap`
+          prevents labels from shrinking, and without `flex-wrap` the row
+          overflowed at 390px (measured: "Novo contato" at 446–585). The `shrink-0`
+          from PR #267 was removed for another reason: with a row header (sm+), it
+          squeezed the title to width 0. Header `flex-wrap` does the same
+          one level up: when title and buttons cannot fit side by side, the
+          buttons wrap and the title is not squeezed. Where they fit
+          (1280px), nothing changes.
         */}
         <div className="flex flex-wrap items-center gap-2">
           {/*
-            A porta do recurso de duplicados fica AQUI, na tela que já existe, e
-            não num item de menu novo: quem descobre que tem contato repetido
-            descobre olhando a lista, e a barra lateral não precisa crescer para
-            um trabalho que se faz de vez em quando.
+            The duplicates entry point belongs HERE, on the existing screen, not
+            in a new menu item: users discover duplicate contacts
+            by looking at the list, and the sidebar need not grow for
+            an occasional task.
           */}
-          <Button variant="outline" onClick={() => setDuplicadosOpen(true)}>
+          <Button variant="outline" onClick={() => setDuplicatesOpen(true)}>
             <UsersThree size={16} weight="bold" aria-hidden />
-            <span>{t("Duplicados")}</span>
+            <span>{t("Duplicates")}</span>
           </Button>
           <Button variant="outline" onClick={() => setImportOpen(true)}>
             <UploadSimple size={16} weight="bold" aria-hidden />
-            <span>{t("Importar CSV")}</span>
+            <span>{t("Import CSV")}</span>
           </Button>
           {/*
-            O lado de cá do mesmo gesto (#2736): a base que a equipe já tem
-            mora na agenda do celular pareado, e ela não passa por CSV nenhum.
-            Colado ao "Importar CSV" de propósito — os dois são "trazer base de
-            fora", e separá-los em cantos diferentes da tela faria cada um
-            parecer um recurso que o outro não é.
+            This side of the same action (#2736): the team's existing contacts
+            live in the paired phone's address book and never pass through CSV.
+            Deliberately beside "Importar CSV" — both bring contacts
+            from outside, and placing them in different corners would make each
+            seem like a capability the other lacks.
           */}
           <Button variant="outline" onClick={() => setSyncOpen(true)}>
             <ArrowsClockwise size={16} weight="bold" aria-hidden />
-            <span>{t("Sincronizar agenda")}</span>
+            <span>{t("Sync contacts")}</span>
           </Button>
           {/*
-            A porta de VOLTA do mesmo dado: importar sem exportar deixava o CRM
-            como saída única (SSH + psql), e o celular nem importa CSV — importa
-            vCard. Os dois formatos moram num menu porque são dois arquivos
-            diferentes para dois destinos diferentes, e um botão por formato
-            dobraria a largura do header numa tela de 390px.
+            The RETURN path for the same data: importing without exporting left the CRM
+            with only one exit (SSH + psql), and phones do not import CSV — they import
+            vCard. Both formats share a menu because they are two different files
+            for two different destinations, and one button per format
+            would double the header width on a 390px screen.
           */}
-          {podeExportar && (
+          {canExport && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
                   <DownloadSimple size={16} weight="bold" aria-hidden />
-                  <span>{t("Exportar")}</span>
+                  <span>{t("Export")}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => exportar("csv")}>
-                  {t("Exportar CSV")}
+                <DropdownMenuItem onClick={() => exportContacts("csv")}>
+                  {t("Export CSV")}
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => exportar("vcf")}>
-                  {t("Exportar vCard")}
+                <DropdownMenuItem onClick={() => exportContacts("vcf")}>
+                  {t("Export vCard")}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           )}
           <Button onClick={() => setCreateOpen(true)}>
             <Plus size={16} weight="bold" aria-hidden />
-            <span>{t("Novo contato")}</span>
+            <span>{t("New contact")}</span>
           </Button>
         </div>
       </header>
@@ -271,7 +254,7 @@ export function ContactsListClient() {
           />
           <Input
             type="search"
-            placeholder={t("Buscar por nome, email ou telefone…")}
+            placeholder={t("Search by name, email, or phone…")}
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             className="h-9 w-full pl-8"
@@ -281,12 +264,12 @@ export function ContactsListClient() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm" disabled={tagOptions.length === 0}>
-              {tags[0] ? <PontoDaEtiqueta tag={tags[0]} className="mr-2" /> : null}
-              {/* Resumo, e não a lista inteira: o gatilho tem a largura do filtro de
-                  origem ao lado. Uma etiqueta mostra o nome; duas mostram a
-                  primeira e o resto em contagem. */}
+              {tags[0] ? <TagDot tag={tags[0]} className="mr-2" /> : null}
+              {/* Summary, not the full list: the trigger matches the adjacent
+                  source filter's width. One tag shows its name; two show the
+                  first and a count of the rest. */}
               {tags.length === 0
-                ? `${t("Tag")}: ${t("todas")}`
+                ? `${t("Tag")}: ${t("all")}`
                 : tags.length === 1
                   ? `${t("Tag")}: ${tags[0]}`
                   : `${t("Tag")}: ${tags[0]} +${tags.length - 1}`}
@@ -301,45 +284,45 @@ export function ContactsListClient() {
                 setTagMode(undefined);
               }}
             >
-              {t("Todas")}
+              {t("All")}
             </DropdownMenuItem>
-            {/* O E/OU so aparece com DUAS etiquetas: com uma so o parametro nao
-                muda o resultado, e um controle que nao muda nada e pior do que
-                nenhum. */}
+            {/* AND/OR appears only with TWO tags: with one, the parameter does not
+                change the result, and a control that changes nothing is worse than
+                none. */}
             {tags.length > 1 && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuRadioGroup
                   value={tagMode === "ou" ? "ou" : "e"}
-                  onValueChange={(modo) => setTagMode(modo === "ou" ? "ou" : undefined)}
+                  onValueChange={(mode) => setTagMode(mode === "ou" ? "ou" : undefined)}
                 >
-                  <DropdownMenuRadioItem value="e">{t("Todas (E)")}</DropdownMenuRadioItem>
-                  <DropdownMenuRadioItem value="ou">{t("Qualquer uma (OU)")}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="e">{t("All (AND)")}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="ou">{t("Any (OR)")}</DropdownMenuRadioItem>
                 </DropdownMenuRadioGroup>
               </>
             )}
             <DropdownMenuSeparator />
-            {/* `DropdownMenuCheckboxItem` marca e NAO fecha o menu — e o
-                `onSelect` com `preventDefault` trava esse comportamento, porque
-                o item de checkbox fecha por padrao. Sem isso, escolher a segunda
-                etiqueta exigiria reabrir o menu. */}
+            {/* `DropdownMenuCheckboxItem` selects WITHOUT closing the menu — and
+                `onSelect` with `preventDefault` ensures this behavior, because
+                checkbox items close by default. Otherwise, choosing a second
+                tag would require reopening the menu. */}
             {tagOptions.map((tagOption) => (
               <DropdownMenuCheckboxItem
                 key={tagOption}
                 checked={tags.includes(tagOption)}
                 onCheckedChange={() => {
-                  const escolhida = tags.includes(tagOption);
-                  const proximas = escolhida
+                  const selected = tags.includes(tagOption);
+                  const nextTags = selected
                     ? tags.filter((et) => et !== tagOption)
                     : [...tags, tagOption];
-                  setTags(proximas);
-                  // O modo so faz sentido com DUAS: com uma so ele nao muda o
-                  // resultado, e o `&modo=ou` na URL seria ruido.
-                  setTagMode(proximas.length > 1 ? tagMode : undefined);
+                  setTags(nextTags);
+                  // The mode matters only with TWO: with one, it does not change
+                  // the result, and `&modo=ou` in the URL would be noise.
+                  setTagMode(nextTags.length > 1 ? tagMode : undefined);
                 }}
                 onSelect={(e) => e.preventDefault()}
               >
-                <PontoDaEtiqueta tag={tagOption} className="mr-2" />
+                <TagDot tag={tagOption} className="mr-2" />
                 {tagOption}
               </DropdownMenuCheckboxItem>
             ))}
@@ -349,7 +332,7 @@ export function ContactsListClient() {
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
-              {t(SOURCE_OPTIONS.find((s) => s.value === source)?.label ?? "Origem")}
+              {t(SOURCE_OPTIONS.find((s) => s.value === source)?.label ?? "Source")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -361,27 +344,27 @@ export function ContactsListClient() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {/* Só pessoais: o filtro que acha quem saiu da operação — e a porta do
-            desmarcar em lote mental (abre a ficha e desmarca um a um). O
-            `data-testid` é contrato do e2e da spec. */}
+        {/* Personal only: finds contacts removed from operations — and enables
+            mentally grouped deselection (open each record and deselect individually). The
+            `data-testid` is part of the spec's e2e contract. */}
         <Button
-          variant={soPessoais ? "default" : "outline"}
+          variant={personalOnly ? "default" : "outline"}
           size="sm"
           data-testid="filtro-pessoais"
-          aria-pressed={soPessoais}
-          onClick={() => setSoPessoais((v) => !v)}
+          aria-pressed={personalOnly}
+          onClick={() => setPersonalOnly((v) => !v)}
         >
-          {t("Pessoais")}
+          {t("Personal")}
         </Button>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant="outline" size="sm">
-              {limit} {t("por página")}
+              {limit} {t("per page")}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuLabel>{t("Itens por página")}</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("Items per page")}</DropdownMenuLabel>
             <DropdownMenuSeparator />
             {PAGE_SIZE_OPTIONS.map((n) => (
               <DropdownMenuItem key={n} onClick={() => setLimit(n)}>
@@ -391,7 +374,7 @@ export function ContactsListClient() {
           </DropdownMenuContent>
         </DropdownMenu>
 
-        {(search || tags.length > 0 || source || soPessoais) && (
+        {(search || tags.length > 0 || source || personalOnly) && (
           <Button
             variant="ghost"
             size="sm"
@@ -401,28 +384,28 @@ export function ContactsListClient() {
               setTags([]);
               setTagMode(undefined);
               setSource(undefined);
-              setSoPessoais(false);
+              setPersonalOnly(false);
             }}
           >
-            {t("Limpar filtros")}
+            {t("Clear filters")}
           </Button>
         )}
       </div>
 
-      {podeAgirEmLote && (
-        <BarraDeContatosEmLote
-          quantidade={selecao.quantidade}
-          pendente={lote.isPending}
-          onAdicionarEtiqueta={(tag) => rodarLote({ action: "tag", op: "add", tag })}
-          onRemoverEtiqueta={(tag) => rodarLote({ action: "tag", op: "remove", tag })}
+      {canBulkAct && (
+        <BulkContactsBar
+          quantidade={selection.quantidade}
+          pendente={bulk.isPending}
+          onAdicionarEtiqueta={(tag) => runBulk({ action: "tag", op: "add", tag })}
+          onRemoverEtiqueta={(tag) => runBulk({ action: "tag", op: "remove", tag })}
           onMudarResponsavel={
-            podeMudarResponsavel
-              ? (donoUserId) =>
-                  rodarLote({ action: "carteira", dono_user_id: donoUserId, origem: "manual" })
+            canChangeOwner
+              ? (ownerUserId) =>
+                  runBulk({ action: "carteira", dono_user_id: ownerUserId, origem: "manual" })
               : undefined
           }
-          onPreencherCampo={(chave, valor) => rodarLote({ action: "custom-field", chave, valor })}
-          onLimpar={selecao.limpar}
+          onPreencherCampo={(key, value) => runBulk({ action: "custom-field", chave: key, valor: value })}
+          onLimpar={selection.limpar}
         />
       )}
 
@@ -434,14 +417,14 @@ export function ContactsListClient() {
         </div>
       ) : q.isError ? (
         <Card className="p-6 text-center">
-          <p className="text-sm text-error-fg">{t("Erro ao carregar contatos.")}</p>
+          <p className="text-sm text-error-fg">{t("Error loading contacts.")}</p>
           <Button
             size="sm"
             variant="outline"
             className="mt-2"
             onClick={() => q.refetch()}
           >
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </Card>
       ) : allContacts.length === 0 ? (
@@ -450,16 +433,16 @@ export function ContactsListClient() {
         </Card>
       ) : (
         <>
-          {/* Abaixo de `md` a tabela vira cartão e o cabeçalho some, levando a
-              caixa "selecionar todas": este botão é a porta que a substitui. */}
-          {podeAgirEmLote && (
+          {/* Below `md`, the table becomes cards and the header disappears with its
+              "selecionar todas" checkbox: this button is the replacement entry point. */}
+          {canBulkAct && (
             <Button
               size="sm"
               variant="outline"
               className="md:hidden"
-              onClick={() => selecao.selecionarTodos(allContacts.map((c) => c.id))}
+              onClick={() => selection.selecionarTodos(allContacts.map((c) => c.id))}
             >
-              {t("Selecionar todos os contatos visíveis")}
+              {t("Select all visible contacts")}
             </Button>
           )}
           <Card className="overflow-hidden">
@@ -468,22 +451,21 @@ export function ContactsListClient() {
               orderBy={orderBy}
               orderDir={orderDir}
               onSort={handleSort}
-              // Sem `contact.update` não há barra, então as caixas seriam um
-              // controle que marca e não leva a nada: a tabela só as desenha
-              // quando recebe `onAlternarSelecao`.
-              selecionados={podeAgirEmLote ? selecao.selecionados : undefined}
-              onAlternarSelecao={podeAgirEmLote ? selecao.alternar : undefined}
+              // Without `contact.update` there is no bar, so checkboxes would be a
+              // control that selects without leading to anything:
+              selecionados={canBulkAct ? selection.selecionados : undefined}
+              onAlternarSelecao={canBulkAct ? selection.alternar : undefined}
               onSelecionarTodosVisiveis={
-                podeAgirEmLote
-                  ? () => selecao.selecionarTodos(allContacts.map((c) => c.id))
+                canBulkAct
+                  ? () => selection.selecionarTodos(allContacts.map((c) => c.id))
                   : undefined
               }
             />
           </Card>
           <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
             <p className="text-sm text-muted-foreground">
-              {allContacts.length} {allContacts.length === 1 ? t("contato") : t("contatos")}
-              {q.hasNextPage ? ` ${t("carregados — há mais resultados")}` : ""}
+              {allContacts.length} {allContacts.length === 1 ? t("contact") : t("contacts")}
+              {q.hasNextPage ? ` ${t("loaded — more results available")}` : ""}
             </p>
             {q.hasNextPage && (
               <Button
@@ -492,7 +474,7 @@ export function ContactsListClient() {
                 onClick={() => q.fetchNextPage()}
                 disabled={q.isFetchingNextPage}
               >
-                {q.isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+                {q.isFetchingNextPage ? t("Loading…") : t("Load more")}
               </Button>
             )}
           </div>
@@ -502,7 +484,7 @@ export function ContactsListClient() {
       <NewContactDialog open={createOpen} onOpenChange={setCreateOpen} />
       <ImportContactsDialog open={importOpen} onOpenChange={setImportOpen} />
       <SyncPhoneContactsDialog open={syncOpen} onOpenChange={setSyncOpen} />
-      <MergeDialog open={duplicadosOpen} onOpenChange={setDuplicadosOpen} />
+      <MergeDialog open={duplicatesOpen} onOpenChange={setDuplicatesOpen} />
     </div>
   );
 }

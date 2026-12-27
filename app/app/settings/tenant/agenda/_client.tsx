@@ -1,16 +1,16 @@
 "use client";
-import { TituloDaAgenda } from "@/components/agenda/TituloDaAgenda";
-import { AgendasConectadas } from "@/components/agenda/AgendasConectadas";
-import { PrazosDePresenca } from "@/components/agenda/PrazosDePresenca";
-import { AgendaDosColegas } from "@/components/agenda/AgendaDosColegas";
-import { MeetComAcessoAberto } from "@/components/agenda/MeetComAcessoAberto";
-import { ClientePelaAgenda } from "@/components/agenda/ClientePelaAgenda";
-import { DiasBloqueados } from "@/components/agenda/DiasBloqueados";
-import { ConfiguracaoDoServico } from "@/components/agenda/ConfiguracaoDoServico";
+import { CalendarTitle } from "@/components/calendar/CalendarTitle";
+import { ConnectedCalendars } from "@/components/calendar/ConnectedCalendars";
+import { AttendanceConfirmationTiming } from "@/components/calendar/PresenceDeadlines";
+import { TeammateCalendars } from "@/components/calendar/ColleagueCalendars";
+import { OpenAccessMeet } from "@/components/calendar/MeetWithOpenAccess";
+import { CustomerFromAppointment } from "@/components/calendar/CustomerFromAppointment";
+import { BlockedDays } from "@/components/calendar/BlockedDays";
+import { ServiceConfig } from "@/components/calendar/ServiceSettings";
 
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
-import { MOEDA_PADRAO, parseReaisToCents } from "@/lib/money";
+import { DEFAULT_CURRENCY, parseCurrencyToCents } from "@/lib/money";
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -18,20 +18,20 @@ import { toast } from "sonner";
 
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { Button } from "@/components/ui/button";
-import { LOCAIS_DE_ATENDIMENTO } from "@/lib/agenda/locais";
+import { SERVICE_LOCATIONS } from "@/lib/calendar/locais";
 import {
-  TETO_DE_LEMBRETES_EXTRAS,
-  deMinutos,
-  desempacotarLembretes,
-  empacotarLembretes,
-  lerPassosDoFormulario,
-  minutosLivres,
-  paraMinutos,
-  type UnidadeDeAntecedencia,
-} from "@/lib/agenda/lembretes";
+  MAX_EXTRA_REMINDERS,
+  fromMinutes,
+  unpackReminders,
+  packReminders,
+  readFormSteps,
+  availableMinutes,
+  toMinutes,
+  type LeadTimeUnit,
+} from "@/lib/calendar/reminders";
 import { apiClient } from "@/lib/api/client";
 
-export interface TipoRow {
+export interface AppointmentTypeRow {
   service_enabled?: boolean;
   booking_mode?: string;
   service_capacity?: number | null;
@@ -59,31 +59,23 @@ export interface TipoRow {
   default_price_cents: number | null;
 }
 
-/**
- * As dez do CHECK da tabela, com o nome que o dono do negócio usa.
- *
- * ⚠️ O VALOR é o do banco e o RÓTULO é da tela — e os dois não se misturam. A
- * tabela guarda `reuniao` sem acento porque é chave; quem lê vê "Reunião". Se o
- * rótulo virasse valor, o CHECK recusaria e a recusa apareceria como erro
- * interno para quem está usando.
- */
+/** As dez do CHECK da tabela, com o nome que o dono do negócio usa. */
 const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
-  { valor: "consulta", rotulo: "Consulta" },
-  { valor: "procedimento", rotulo: "Procedimento" },
-  { valor: "retorno", rotulo: "Retorno" },
-  { valor: "visita", rotulo: "Visita" },
-  { valor: "vistoria", rotulo: "Vistoria" },
-  { valor: "reuniao", rotulo: "Reunião" },
+  { valor: "consulta", rotulo: "Consultation" },
+  { valor: "procedimento", rotulo: "Procedure" },
+  { valor: "retorno", rotulo: "Follow-up" },
+  { valor: "visita", rotulo: "Visit" },
+  { valor: "vistoria", rotulo: "Inspection" },
+  { valor: "reuniao", rotulo: "Meeting" },
   { valor: "call", rotulo: "Call" },
-  { valor: "orcamento", rotulo: "Orçamento" },
-  { valor: "demonstracao", rotulo: "Demonstração" },
-  { valor: "outro", rotulo: "Outro" },
+  { valor: "orcamento", rotulo: "Budget" },
+  { valor: "demonstracao", rotulo: "Demo" },
+  { valor: "outro", rotulo: "Other" },
 ];
 
 // Fonte única: a tela que MARCA precisa do mesmo vocabulário, e copiá-lo para lá
-// faria uma das duas mostrar o código cru no dia em que um valor entrasse no
-// CHECK do banco. Ver o cabeçalho de `lib/agenda/locais.ts`.
-const LOCAIS = LOCAIS_DE_ATENDIMENTO;
+// faria uma das duas mostrar o código cru no dia em que um valor entrasse no …
+const LOCAIS = SERVICE_LOCATIONS;
 
 const rotuloDe = (lista: ReadonlyArray<{ valor: string; rotulo: string }>, valor: string) =>
   lista.find((c) => c.valor === valor)?.rotulo ?? valor;
@@ -104,38 +96,24 @@ const VAZIO: Rascunho = {
   default_owner_user_id: "",
 };
 
-/**
- * O LEMBRETE DO COMPROMISSO — a lista que faltava.
- *
- * O cron `agenda-reminder` lê `reminder_enabled` e os degraus desde o
- * `99c33257`, e a tela só deixava UM texto compartilhado e no máximo um extra
- * (mais dois escondidos numa caixa de vírgulas). Cada aviso agora é um cartão:
- * antecedência + mensagem. Quantos o operador quiser (teto de segurança no
- * CHECK, não na operação).
- *
- * ⚠️ **CAMPO DESABILITADO NÃO ENTRA NO `FormData`, e isso é o desenho.** Com o
- * aviso desligado o `PATCH` manda `reminder_enabled: false` e OMITE os degraus:
- * a lista guardada fica intacta para quando alguém religar, em vez de ser
- * sobrescrita por um valor que a tela não deixou ninguém escolher.
- */
+/** O LEMBRETE DO COMPROMISSO — a lista que faltava. */
 type CartaoDeLembrete = {
   id: string;
   quantidade: number;
-  unidade: UnidadeDeAntecedencia;
+  unidade: LeadTimeUnit;
   body: string;
 };
 
-export interface CanalParaLembrete {
+export interface ReminderChannel {
   id: string;
   nome: string;
 }
 
 /**
  * Um modelo aprovado que o lembrete consegue mandar — a página só passa os que
- * `modeloServeAoLembrete` aceita, com o número dono no rótulo: o modelo só sai
- * por ele (`lib/agenda/lembrete-por-modelo.ts`).
+ * `modeloServeAoLembrete` aceita, com o número dono no rótulo:
  */
-export interface ModeloParaLembrete {
+export interface ReminderTemplate {
   id: string;
   nome: string;
 }
@@ -147,22 +125,22 @@ function LembreteDoCompromisso({
   modelos,
   erroModelos,
 }: {
-  tipo: TipoRow;
-  canais: CanalParaLembrete[];
+  tipo: AppointmentTypeRow;
+  canais: ReminderChannel[];
   erroCanais: string | null;
-  modelos: ModeloParaLembrete[];
+  modelos: ReminderTemplate[];
   erroModelos: string | null;
 }) {
   const t = useT();
   const [ligado, setLigado] = React.useState(tipo.reminder_enabled);
   const [cartoes, setCartoes] = React.useState<CartaoDeLembrete[]>(() =>
-    desempacotarLembretes({
+    unpackReminders({
       reminder_minutes_before: tipo.reminder_minutes_before,
       reminder_extra_offsets_minutes: tipo.reminder_extra_offsets_minutes,
       reminder_body: tipo.reminder_body,
       reminder_bodies: tipo.reminder_bodies,
     }).map((p, i) => {
-      const u = deMinutos(p.minutes);
+      const u = fromMinutes(p.minutes);
       return {
         id: `r${i + 1}`,
         quantidade: u.quantidade,
@@ -172,19 +150,18 @@ function LembreteDoCompromisso({
     }),
   );
   // Semente = quantos cartões já nasceram. Passar o valor inicial não lê
-  // `.current` no render — é o que o lint recusa em `++seq.current` no
-  // inicializador do `useState`.
+  // `.current` no render — é o que o lint recusa em `++seq.current` no …
   const seq = React.useRef(cartoes.length);
 
   function minutosDe(c: CartaoDeLembrete) {
-    return paraMinutos(c.quantidade, c.unidade);
+    return toMinutes(c.quantidade, c.unidade);
   }
 
   function atualizar(id: string, patch: Partial<CartaoDeLembrete>) {
     setCartoes((cs) => cs.map((c) => (c.id === id ? { ...c, ...patch } : c)));
   }
 
-  function mudarUnidade(id: string, unidade: UnidadeDeAntecedencia) {
+  function mudarUnidade(id: string, unidade: LeadTimeUnit) {
     setCartoes((cs) =>
       cs.map((c) => {
         if (c.id !== id) return c;
@@ -200,7 +177,7 @@ function LembreteDoCompromisso({
     );
   }
 
-  const teto = 1 + TETO_DE_LEMBRETES_EXTRAS;
+  const teto = 1 + MAX_EXTRA_REMINDERS;
   const passos = cartoes.map((c) => ({ minutes: minutosDe(c), body: c.body }));
 
   return (
@@ -214,10 +191,10 @@ function LembreteDoCompromisso({
           onChange={(e) => setLigado(e.target.checked)}
           className="size-4 shrink-0 rounded-sm border-border accent-accent"
         />
-        {t("Avisar o cliente antes do compromisso, pelo WhatsApp")}
+        {t("Notify the client before the appointment, via WhatsApp")}
       </label>
       <label className="grid gap-1 text-xs text-text-muted">
-        {t("Canal para enviar os lembretes")}
+        {t("Channel for sending reminders")}
         <select
           name="reminder_channel_session_id"
           disabled={!ligado || Boolean(erroCanais)}
@@ -226,12 +203,12 @@ function LembreteDoCompromisso({
           className="w-full min-w-0 rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50 max-md:min-h-11"
         >
           <option value="">
-            {t("Automático — conversa da reserva ou único canal disponível")}
+            {t("Automatic — the booking's conversation or the only available channel")}
           </option>
           {tipo.reminder_channel_session_id &&
           !canais.some((c) => c.id === tipo.reminder_channel_session_id) ? (
             <option value={tipo.reminder_channel_session_id}>
-              {t("Canal configurado indisponível — escolha outro")}
+              {t("Configured channel unavailable — choose another")}
             </option>
           ) : null}
           {canais.map((c) => (
@@ -242,13 +219,13 @@ function LembreteDoCompromisso({
         </select>
         <span>
           {t(
-            "O canal escolhido vale para todas as reservas deste tipo, inclusive as criadas manualmente. Se ele não puder enviar, a equipe recebe um aviso; o sistema não troca de número sozinho.",
+            "The chosen channel applies to all bookings of this type, including those created manually. If it can't send, the team gets an alert; the system doesn't switch numbers on its own.",
           )}
         </span>
         {erroCanais ? (
           <span role="alert">
             {t(
-              "Não foi possível carregar os canais. A escolha guardada será preservada; tente novamente.",
+              "We couldn't load the channels. The saved choice will be kept; try again.",
             )}
           </span>
         ) : null}
@@ -261,7 +238,7 @@ function LembreteDoCompromisso({
         entra no FormData, então falha de leitura preserva a escolha guardada.
       */}
       <label className="grid gap-1 text-xs text-text-muted">
-        {t("Se a janela de 24 h do cliente já tiver fechado, mandar este modelo aprovado")}
+        {t("If the customer's 24-hour window has already closed, send this approved template")}
         <select
           name="reminder_meta_template_id"
           disabled={!ligado || Boolean(erroModelos)}
@@ -270,12 +247,12 @@ function LembreteDoCompromisso({
           className="w-full min-w-0 rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50 max-md:min-h-11"
         >
           <option value="">
-            {t("Nenhum — fora da janela o lembrete não sai e a equipe recebe um aviso")}
+            {t("None — outside the window the reminder doesn't go out and the team gets an alert")}
           </option>
           {tipo.reminder_meta_template_id &&
           !modelos.some((m) => m.id === tipo.reminder_meta_template_id) ? (
             <option value={tipo.reminder_meta_template_id}>
-              {t("Modelo configurado indisponível — escolha outro")}
+              {t("Configured template unavailable — choose another")}
             </option>
           ) : null}
           {modelos.map((m) => (
@@ -286,19 +263,19 @@ function LembreteDoCompromisso({
         </select>
         <span>
           {t(
-            "Vale só para o número oficial, que depois de 24 horas sem mensagem do cliente aceita apenas modelo aprovado. O modelo sai pelo número dono dele, e as variáveis recebem, nesta ordem: {{1}} primeiro nome, {{2}} dia e hora, {{3}} título, {{4}} endereço.",
+            "Only applies to the official number, which after 24 hours without a customer message accepts only approved templates. The template is sent from the number that owns it, and the variables receive, in this order: {{1}} first name, {{2}} day and time, {{3}} title, {{4}} address.",
           )}
         </span>
         {erroModelos ? (
           <span role="alert">
             {t(
-              "Não foi possível carregar os modelos aprovados. A escolha guardada será preservada; tente novamente.",
+              "We couldn't load the approved templates. The saved choice will be kept; try again.",
             )}
           </span>
         ) : modelos.length === 0 ? (
           <span>
             {t(
-              "Nenhum modelo aprovado no WhatsApp ainda. Crie um em Conexões → Modelos e ele aparece aqui quando for aprovado.",
+              "No WhatsApp-approved templates yet. Create one in Connections → Templates and it'll show up here once approved.",
             )}
           </span>
         ) : null}
@@ -320,7 +297,7 @@ function LembreteDoCompromisso({
             >
               <div className="flex flex-wrap items-end gap-2">
                 <label className="flex min-w-22 flex-col gap-1 text-xs text-text-muted">
-                  {t("Quanto antes")}
+                  {t("How far in advance")}
                   <input
                     type="number"
                     min={min}
@@ -337,11 +314,11 @@ function LembreteDoCompromisso({
                   />
                 </label>
                 <label className="flex min-w-28 flex-col gap-1 text-xs text-text-muted">
-                  <span className="sr-only">{t("Unidade")}</span>
+                  <span className="sr-only">{t("Unit")}</span>
                   <select
                     disabled={!ligado}
                     value={c.unidade}
-                    onChange={(e) => mudarUnidade(c.id, e.target.value as UnidadeDeAntecedencia)}
+                    onChange={(e) => mudarUnidade(c.id, e.target.value as LeadTimeUnit)}
                     data-testid={
                       i === 0
                         ? `editar-lembrete-unidade-${tipo.id}`
@@ -349,12 +326,12 @@ function LembreteDoCompromisso({
                     }
                     className="rounded-md border border-border bg-surface p-2 text-sm text-text disabled:opacity-50"
                   >
-                    <option value="minutos">{t("minutos")}</option>
-                    <option value="horas">{t("horas")}</option>
-                    <option value="dias">{t("dias")}</option>
+                    <option value="minutos">{t("minutes")}</option>
+                    <option value="horas">{t("hours")}</option>
+                    <option value="dias">{t("days")}</option>
                   </select>
                 </label>
-                <span className="pb-2 text-xs text-text-muted">{t("antes")}</span>
+                <span className="pb-2 text-xs text-text-muted">{t("before")}</span>
                 {ligado && cartoes.length > 1 ? (
                   <Button
                     type="button"
@@ -364,12 +341,12 @@ function LembreteDoCompromisso({
                     data-testid={`editar-lembrete-remover-${tipo.id}-${i}`}
                     onClick={() => setCartoes((cs) => cs.filter((x) => x.id !== c.id))}
                   >
-                    {t("Remover")}
+                    {t("Remove")}
                   </Button>
                 ) : null}
               </div>
               <label className="flex flex-col gap-1 text-xs text-text-muted">
-                {t("Mensagem deste lembrete")}
+                {t("This reminder's message")}
                 <textarea
                   rows={3}
                   maxLength={1000}
@@ -377,7 +354,7 @@ function LembreteDoCompromisso({
                   value={c.body}
                   onChange={(e) => atualizar(c.id, { body: e.target.value })}
                   placeholder={t(
-                    "Oi {{nome}}! Passando pra lembrar: {{titulo}}, {{dia}} às {{hora}}.",
+                    "Hi {{nome}}! Just a reminder: {{titulo}}, {{dia}} at {{hora}}.",
                   )}
                   data-testid={
                     i === 0
@@ -399,7 +376,7 @@ function LembreteDoCompromisso({
           className="w-fit"
           data-testid={`editar-lembrete-adicionar-${tipo.id}`}
           onClick={() => {
-            const u = deMinutos(minutosLivres(cartoes.map(minutosDe)));
+            const u = fromMinutes(availableMinutes(cartoes.map(minutosDe)));
             setCartoes((cs) => [
               ...cs,
               {
@@ -411,19 +388,19 @@ function LembreteDoCompromisso({
             ]);
           }}
         >
-          {t("Adicionar lembrete")}
+          {t("Add reminder")}
         </Button>
       ) : null}
       <p className="text-[11px] text-text-muted">
         {t(
-          "Deixe a mensagem em branco para o texto padrão. Variáveis: {{nome}}, {{titulo}}, {{dia}}, {{hora}}, {{endereco}}.",
+          "Leave the message blank for the default text. Variables: {{nome}}, {{titulo}}, {{dia}}, {{hora}}, {{endereco}}.",
         )}
       </p>
     </div>
   );
 }
 
-export function TiposDeAgendamentoClient({
+export function AppointmentTypesClient({
   tiposIniciais,
   canais = [],
   erroCanais = null,
@@ -442,11 +419,11 @@ export function TiposDeAgendamentoClient({
   meetAbertoLigado,
   podeMudarMeetAberto,
 }: {
-  tiposIniciais: TipoRow[];
-  canais?: CanalParaLembrete[];
+  tiposIniciais: AppointmentTypeRow[];
+  canais?: ReminderChannel[];
   erroCanais?: string | null;
   /** Modelos aprovados que o lembrete consegue mandar fora da janela de 24 h. */
-  modelos?: ModeloParaLembrete[];
+  modelos?: ReminderTemplate[];
   erroModelos?: string | null;
   tituloDaAgenda?: string | null;
   pessoas: Array<{ id: string; papel: string; nome: string }>;
@@ -468,30 +445,10 @@ export function TiposDeAgendamentoClient({
   const t = useT();
   const router = useRouter();
   // A moeda da organização é a régua do preço padrão digitado aqui (#3367).
-  // O leitor de sessão devolve a MESMA coluna que `moedaDaOrganizacao` lê no
-  // servidor (`organizations.currency`), e cai no padrão fora do provider —
-  // mesma degradação das outras telas de dinheiro.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [criando, setCriando] = React.useState(false);
   const [serviceDraft, setServiceDraft] = React.useState(false);
-  /**
-   * O RASCUNHO NASCE COM QUEM ESTÁ CRIANDO.
-   *
-   * O tipo nascia sem dono por padrão DA PRÓPRIA TELA: `VAZIO` trazia
-   * `default_owner_user_id: ""`, o POST omitia o campo, a coluna não tem default
-   * no banco — e a lista passava a acusar "sem responsável — não aparece para
-   * marcar", um estado que a tela mesma fabricou. Foi assim que "Call
-   * Estratégica" nasceu inútil na instalação do dono do produto.
-   *
-   * A migration 0195 não alcança este caso por construção: o trigger dela é
-   * `after insert on user_organizations`, guardado ao PRIMEIRO membro ativo. Ele
-   * dispara quando entra MEMBRO, nunca quando entra TIPO — e a org do dono já
-   * tinha membro havia tempo.
-   *
-   * O default vive AQUI e não no POST de propósito: forçar o criador na rota
-   * transformaria "Definir depois" num controle decorativo, e deixar um tipo sem
-   * dono continua sendo escolha legítima de quem opera.
-   */
+  /** O RASCUNHO NASCE COM QUEM ESTÁ CRIANDO. */
   const [rascunho, setRascunho] = React.useState<Rascunho>(() => ({
     ...VAZIO,
     default_owner_user_id: usuarioAtualId,
@@ -518,7 +475,7 @@ export function TiposDeAgendamentoClient({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4" data-testid="tipos-de-agendamento-config">
-      {podeEditar && servicoId && <ConfiguracaoDoServico key={servicoId} typeId={servicoId} name={tiposIniciais.find((x) => x.id === servicoId)?.name ?? ""} pessoas={pessoas} onClose={() => setServicoId(null)} onEditType={() => { setEditandoId(servicoId); setServicoId(null); }}/>}
+      {podeEditar && servicoId && <ServiceConfig key={servicoId} typeId={servicoId} name={tiposIniciais.find((x) => x.id === servicoId)?.name ?? ""} pessoas={pessoas} onClose={() => setServicoId(null)} onEditType={() => { setEditandoId(servicoId); setServicoId(null); }}/>}
       {podeEditar ? (
         <div>
           {criando ? (
@@ -539,7 +496,7 @@ export function TiposDeAgendamentoClient({
                         ? { default_owner_user_id: rascunho.default_owner_user_id }
                         : {}),
                     }),
-                  t("Tipo de agendamento criado."),
+                  t("Appointment type created."),
                 );
                 if (feito) {
                   setCriando(false);
@@ -548,19 +505,19 @@ export function TiposDeAgendamentoClient({
               }}
             >
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Nome")}
+                {t("Name")}
                 <input
                   data-testid="novo-tipo-nome"
                   required
                   minLength={2}
                   value={rascunho.name}
                   onChange={(e) => setRascunho((r) => ({ ...r, name: e.target.value }))}
-                  placeholder={t("Retorno")}
+                  placeholder={t("Follow-up")}
                   className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Categoria")}
+                {t("Category")}
                 <select
                   data-testid="novo-tipo-categoria"
                   value={rascunho.category}
@@ -575,7 +532,7 @@ export function TiposDeAgendamentoClient({
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Duração (minutos)")}
+                {t("Duration (minutes)")}
                 <input
                   data-testid="novo-tipo-duracao"
                   type="number"
@@ -589,7 +546,7 @@ export function TiposDeAgendamentoClient({
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted">
-                {t("Onde acontece")}
+                {t("Where it happens")}
                 <select
                   data-testid="novo-tipo-local"
                   value={rascunho.location_kind}
@@ -604,11 +561,11 @@ export function TiposDeAgendamentoClient({
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-medium text-text-muted sm:col-span-2">
-                {/* ⚠️ SEM RESPONSÁVEL NÃO HÁ AGENDA. `lib/agenda/consulta.ts` exige
+                {/* ⚠️ SEM RESPONSÁVEL NÃO HÁ AGENDA. `lib/calendar/query.ts` exige
                     dono para saber de QUEM é a jornada; sem ele a rota devolve
                     `sem_responsavel` e a tela de marcar não oferece horário nenhum.
                     Era exatamente o estado dos três tipos semeados. */}
-                {t("Quem atende (sem isto, não há horário para oferecer)")}
+                {t("Who attends (without this, there are no times to offer)")}
                 <select
                   data-testid="novo-tipo-dono"
                   value={rascunho.default_owner_user_id}
@@ -617,7 +574,7 @@ export function TiposDeAgendamentoClient({
                   }
                   className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text outline-hidden focus:border-border-strong"
                 >
-                  <option value="">{t("Definir depois")}</option>
+                  <option value="">{t("Set later")}</option>
                   {pessoas.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.nome}
@@ -625,20 +582,20 @@ export function TiposDeAgendamentoClient({
                   ))}
                 </select>
               </label>
-              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceDraft} onChange={(e) => setServiceDraft(e.target.checked)}/>{t("Criar como serviço em rascunho")}</label>
-              {serviceDraft && <p className="text-sm text-text-muted">{t("Depois de criar, abra Serviço e horários para configurar e ativar. Nenhuma reserva é oferecida antes da ativação.")}</p>}
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={serviceDraft} onChange={(e) => setServiceDraft(e.target.checked)}/>{t("Create as a draft service")}</label>
+              {serviceDraft && <p className="text-sm text-text-muted">{t("After creating, open Service and hours to set up and activate. No booking is offered before activation.")}</p>}
               <div className="flex justify-end gap-2 sm:col-span-2">
                 <Button type="button" variant="ghost" size="sm" onClick={() => setCriando(false)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
                 <Button type="submit" size="sm" data-testid="salvar-novo-tipo" disabled={salvando}>
-                  {salvando ? t("Criando…") : t("Criar tipo")}
+                  {salvando ? t("Creating…") : t("Create type")}
                 </Button>
               </div>
             </form>
           ) : (
             <Button size="sm" data-testid="abrir-novo-tipo" onClick={() => setCriando(true)}>
-              {t("Novo tipo de agendamento")}
+              {t("New appointment type")}
             </Button>
           )}
         </div>
@@ -659,11 +616,11 @@ export function TiposDeAgendamentoClient({
             className="rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
           >
             <p className="font-medium text-destructive">
-              {t("Não consegui carregar os tipos de agendamento.")}
+              {t("Couldn't load the appointment types.")}
             </p>
             <p className="mt-1 text-text-muted">
               {t(
-                "Isto é uma falha de leitura, não uma lista vazia — pode haver tipos cadastrados que não estão aparecendo. Recarregue a página; se continuar, avise quem cuida da instalação.",
+                "This is a read failure, not an empty list — there may be registered types that aren't showing up. Reload the page; if it continues, let whoever maintains the installation know.",
               )}
             </p>
             <p className="mt-1 font-mono text-xs text-text-muted">{erroDeLeitura}</p>
@@ -674,7 +631,7 @@ export function TiposDeAgendamentoClient({
             className="rounded-lg border border-border bg-surface p-4 text-sm text-text-muted"
           >
             {t(
-              "Nenhum tipo de agendamento ainda. Crie o primeiro para que a Agenda tenha o que oferecer.",
+              "No appointment types yet. Create the first one so the Calendar has something to offer.",
             )}
           </li>
         ) : null}
@@ -694,20 +651,10 @@ export function TiposDeAgendamentoClient({
               </span>
               <span className="text-xs tabular-nums text-text-muted">{tipo.duration_minutes} min</span>
               <span className="text-xs text-text-muted">{t(rotuloDe(LOCAIS, tipo.location_kind))}</span>
-              {tipo.service_enabled && <span className="text-xs text-text-muted">{tipo.booking_mode === "collective_limited" ? `${t("Coletivo com capacidade")} · ${tipo.service_capacity}` : tipo.booking_mode === "collective_unlimited" ? t("Coletivo sem limite automático") : t("Individual por profissional")}</span>}
+              {tipo.service_enabled && <span className="text-xs text-text-muted">{tipo.booking_mode === "collective_limited" ? `${t("Group with capacity")} · ${tipo.service_capacity}` : tipo.booking_mode === "collective_unlimited" ? t("Group with no automatic limit") : t("Individual per professional")}</span>}
               {!tipo.default_owner_user_id && !tipo.service_enabled ? (
                 // O aviso existe porque o sintoma é MUDO: sem dono, a tela de
                 // marcar simplesmente não mostra horário, sem dizer por quê.
-                //
-                // E ele É A PORTA quando há como resolver. Antes era um `<span>`
-                // inerte: acusava o estado e a única saída era descobrir sozinho
-                // que o botão "Editar" abre um seletor de responsável. Acusar sem
-                // oferecer caminho é o mesmo defeito do aviso da Agenda que não
-                // levava aos horários — dito duas vezes no mesmo produto.
-                //
-                // Mesmo `data-testid` nos dois ramos: ele é contrato de quem lê a
-                // tela, e trocá-lo faria a cerca existente parar de encontrar o
-                // aviso sem nada acusar.
                 podeEditar ? (
                   <button
                     type="button"
@@ -715,43 +662,42 @@ export function TiposDeAgendamentoClient({
                     onClick={() => setEditandoId(tipo.id)}
                     className="text-xs text-warning underline underline-offset-2"
                   >
-                    {t("sem responsável — definir quem atende")}
+                    {t("no owner — set who handles it")}
                   </button>
                 ) : (
                   <span data-testid={`sem-dono-${tipo.id}`} className="text-xs text-warning">
-                    {t("sem responsável — não aparece para marcar")}
+                    {t("no one assigned — won't show up for booking")}
                   </span>
                 )
               ) : null}
               {tipo.reminder_enabled ? (
                 // O estado tem de aparecer SEM abrir o formulário: um aviso que
-                // sai sozinho para o telefone do cliente é a última coisa que
-                // pode viver escondida atrás de um clique em "Editar".
+                // sai sozinho para o telefone do cliente é a última coisa que …
                 <span
                   data-testid={`lembrete-ligado-${tipo.id}`}
                   className="text-xs text-text-muted tabular-nums"
                 >
-                  {t("avisa o cliente")}{" "}
+                  {t("notifies the client")}{" "}
                   {[tipo.reminder_minutes_before, ...(tipo.reminder_extra_offsets_minutes ?? [])]
                     .sort((a, b) => b - a)
                     .join(", ")}{" "}
-                  min {t("antes")}
+                  min {t("before")}
                   {tipo.reminder_body || Object.keys(tipo.reminder_bodies ?? {}).length > 0
-                    ? ` · ${t("texto próprio")}`
+                    ? ` · ${t("custom text")}`
                     : ""}
                 </span>
               ) : null}
-              {!tipo.is_active ? <span className="text-xs text-text-subtle">{tipo.service_enabled ? t("Rascunho: novas reservas estão desativadas.") : t("desativado")}</span> : null}
+              {!tipo.is_active ? <span className="text-xs text-text-subtle">{tipo.service_enabled ? t("Draft: new bookings are turned off.") : t("disabled")}</span> : null}
               {podeEditar ? (
                 <span className="ml-auto flex flex-wrap gap-1">
-                  {(tipo.is_active || !tipo.service_enabled) && <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(servicoId === tipo.id ? null : tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configurar")} {tipo.name}</Button>}
+                  {(tipo.is_active || !tipo.service_enabled) && <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(servicoId === tipo.id ? null : tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configure")} {tipo.name}</Button>}
                   <Button
                     variant="ghost"
                     size="sm"
                     data-testid={`editar-${tipo.id}`}
                     onClick={() => setEditandoId(editandoId === tipo.id ? null : tipo.id)}
                   >
-                    {editandoId === tipo.id ? t("Fechar") : t("Editar")}
+                    {editandoId === tipo.id ? t("Close") : t("Edit")}
                   </Button>
                   {tipo.is_active ? (
                     <Button
@@ -762,14 +708,14 @@ export function TiposDeAgendamentoClient({
                       onClick={() =>
                         void comErro(
                           () => apiClient.delete("/api/v1/agenda/tipos", { id: tipo.id }),
-                          "Tipo desativado.",
+                          "Type deactivated.",
                         )
                       }
                     >
                       Desativar
                     </Button>
                   ) : tipo.service_enabled ? (
-                    <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configurar")} {tipo.name}</Button>
+                    <Button variant="outline" size="sm" className="h-auto min-h-11 whitespace-normal text-left" onClick={() => { setServicoId(tipo.id); window.scrollTo({ top: 0, behavior: "smooth" }); }}>{t("Configure")} {tipo.name}</Button>
                   ) : (
                     <Button
                       variant="ghost"
@@ -779,15 +725,8 @@ export function TiposDeAgendamentoClient({
                       onClick={() =>
                         void comErro(
                           // Rota PRÓPRIA, e o `as never` que estava aqui saiu.
-                          //
-                          // Este botão nunca funcionou: mandava `is_active` num
-                          // PATCH cujo schema é `criarSchema.partial()`, onde
-                          // esse campo não existe. Zod descarta chave
-                          // desconhecida em silêncio, o corpo chegava vazio e a
-                          // resposta era 422 "Nenhum campo para alterar.". O
-                          // cast era o que impedia o typecheck de acusar.
                           () => apiClient.post("/api/v1/agenda/tipos/reativar", { id: tipo.id }),
-                          "Tipo reativado.",
+                          "Type reactivated.",
                         )
                       }
                     >
@@ -815,43 +754,24 @@ export function TiposDeAgendamentoClient({
                           dados.get("duration_minutes") ?? tipo.duration_minutes,
                         ),
                         // `|| null`, e NÃO omitir quando vazio.
-                        //
-                        // A tela oferece `<option value="">{t("Sem responsável")}</option>`
-                        // logo abaixo, e omitir o campo fazia essa escolha não
-                        // chegar ao servidor: depois de definido, o responsável não
-                        // podia mais ser removido. Controle que a tela oferece e o
-                        // código ignora é o pior dos dois — pior que não existir,
-                        // porque quem clica conclui que salvou.
-                        //
-                        // `alterarSchema` aceita `nullish()`, então o nulo é
-                        // contrato, não contorno. O efeito de limpar é a agenda
-                        // daquele tipo parar de oferecer horário e o aviso amarelo
-                        // voltar — que é o laço de retorno correto.
                         default_owner_user_id:
                           String(dados.get("default_owner_user_id") ?? "") || null,
                         // Caixa desmarcada não aparece no `FormData` — daí a
-                        // comparação, e não um `Boolean(...)` do valor ausente.
-                        // Vazio é uma ESCOLHA (voltar a digitar na hora), e
-                        // por isso vira `null` em vez de sumir do corpo: omitir
-                        // deixaria o preço antigo gravado e a tela mentindo.
+                        // comparação, e não um `Boolean(...)` do valor ausente. …
                         default_price_cents: (() => {
                           const bruto = String(dados.get("default_price_cents") ?? "").trim();
                           if (bruto === "") return null;
-                          // Lido pela régua da moeda da organização (#3367): em
-                          // dólar `1,300` é mil e trezentos, e o preço sugerido
-                          // que a comanda recebe nasce no mesmo centavo.
-                          const cents = parseReaisToCents(bruto, moeda);
+                          // Lido pela régua da moeda da organização (#3367):
+                          const cents = parseCurrencyToCents(bruto, moeda);
                           return cents === null ? null : cents;
                         })(),
                         reminder_enabled: dados.get("reminder_enabled") === "on",
                         levar_dados_do_negocio: dados.get("levar_dados_do_negocio") === "on",
-                        // O campo desabilitado também não aparece, e omitir é o
-                        // certo: desligar o aviso não pode apagar a lista que
-                        // alguém escolheu (ver `LembreteDoCompromisso`).
+                        // O campo desabilitado também não aparece, e omitir é o certo:
                         ...(dados.get("reminder_enabled") === "on"
                           ? (() => {
-                              const emp = empacotarLembretes(
-                                lerPassosDoFormulario(String(dados.get("reminder_steps") ?? "")),
+                              const emp = packReminders(
+                                readFormSteps(String(dados.get("reminder_steps") ?? "")),
                               );
                               return {
                                 ...(dados.has("reminder_channel_session_id")
@@ -876,7 +796,7 @@ export function TiposDeAgendamentoClient({
                             })()
                           : {}),
                       }),
-                    "Tipo alterado.",
+                    "Type changed.",
                   );
                   if (feito) setEditandoId(null);
                 }}
@@ -892,7 +812,7 @@ export function TiposDeAgendamentoClient({
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
-                    {t("Duração")}
+                    {t("Duration")}
                     <input
                       name="duration_minutes"
                       type="number"
@@ -904,14 +824,14 @@ export function TiposDeAgendamentoClient({
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
-                    {t("Quem atende")}
+                    {t("Who attends")}
                     <select
                       name="default_owner_user_id"
                       defaultValue={tipo.default_owner_user_id ?? ""}
                       data-testid={`editar-dono-${tipo.id}`}
                       className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
                     >
-                      <option value="">{t("Sem responsável")}</option>
+                      <option value="">{t("No owner")}</option>
                       {pessoas.map((p) => (
                         <option key={p.id} value={p.id}>
                           {p.nome}
@@ -920,12 +840,12 @@ export function TiposDeAgendamentoClient({
                     </select>
                   </label>
                   <label className="flex flex-col gap-1 text-xs text-text-muted">
-                    {t("Preço padrão")}
+                    {t("Standard price")}
                     <input
                       name="default_price_cents"
                       type="text"
                       inputMode="decimal"
-                      placeholder={t("digite na hora")}
+                      placeholder={t("enter it at the time")}
                       defaultValue={
                         tipo.default_price_cents === null
                           ? ""
@@ -935,7 +855,7 @@ export function TiposDeAgendamentoClient({
                       className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
                     />
                     <span className="text-[11px] text-text-muted">
-                      {t("Opcional. Vira o valor sugerido na comanda, e pode ser mudado lá.")}
+                      {t("Optional. Becomes the suggested amount on the service order, and can be changed there.")}
                     </span>
                   </label>
                 </div>
@@ -950,9 +870,9 @@ export function TiposDeAgendamentoClient({
                     className="mt-0.5 size-4 shrink-0 rounded-sm border-border accent-accent"
                   />
                   <span className="grid gap-0.5">
-                    <span>{t("Levar os dados do negócio para o Google")}</span>
+                    <span>{t("Bring the deal details to Google")}</span>
                     <span className="text-[11px]">
-                      {t("Negócio, etapa, produtos, cliente e telefone entram na descrição do evento. Todo convidado lê, inclusive o cliente.")}
+                      {t("Deal, stage, products, customer and phone go into the event description. Every guest reads it, including the customer.")}
                     </span>
                   </span>
                 </label>
@@ -970,7 +890,7 @@ export function TiposDeAgendamentoClient({
                     data-testid={`salvar-${tipo.id}`}
                     disabled={salvando}
                   >
-                    {salvando ? t("Salvando…") : t("Salvar")}
+                    {salvando ? t("Saving…") : t("Save")}
                   </Button>
                 </div>
               </form>
@@ -978,11 +898,11 @@ export function TiposDeAgendamentoClient({
           </li>
         ))}
       </ul>
-      {podeConfigurarGoogle && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Contas e calendários Google")}</summary><div className="mt-4"><AgendasConectadas /></div></details>}
-      <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Regras gerais da agenda")}</summary><div className="mt-4 space-y-4">
-        <TituloDaAgenda tituloInicial={tituloDaAgenda} podeEditar={podeEditar}/>
-      <PrazosDePresenca podeEditar={podeEditar}/>
-      <ClientePelaAgenda
+      {podeConfigurarGoogle && <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("Google accounts and calendars")}</summary><div className="mt-4"><ConnectedCalendars /></div></details>}
+      <details className="rounded-lg border border-border bg-surface p-4"><summary className="cursor-pointer font-semibold">{t("General calendar rules")}</summary><div className="mt-4 space-y-4">
+        <CalendarTitle tituloInicial={tituloDaAgenda} podeEditar={podeEditar}/>
+      <AttendanceConfirmationTiming podeEditar={podeEditar}/>
+      <CustomerFromAppointment
         ligadoInicial={clientePelaAgendaLigado}
         podeLigar={podeLigarClientePelaAgenda}
       />
@@ -990,12 +910,12 @@ export function TiposDeAgendamentoClient({
           da agenda: é a mesma pergunta ("como a agenda se comporta nesta
           empresa?"), e separá-la noutra tela esconderia de quem configura que
           ela existe. */}
-      <AgendaDosColegas
+      <TeammateCalendars
         ligadoInicial={colegasPodemMexerNaAgendaLigado}
         podeMudar={podeMudarAgendaDosColegas}
       />
-      <MeetComAcessoAberto ligadoInicial={meetAbertoLigado} podeMudar={podeMudarMeetAberto}/>
-      <DiasBloqueados podeEditar={podeEditar}/>
+      <OpenAccessMeet ligadoInicial={meetAbertoLigado} podeMudar={podeMudarMeetAberto}/>
+      <BlockedDays podeEditar={podeEditar}/>
       </div></details>
     </div>
   );

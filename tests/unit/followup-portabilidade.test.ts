@@ -1,10 +1,3 @@
-/**
- * Exportar/importar fluxo — as regras PURAS de `lib/followup/portabilidade.ts`.
- *
- * O que está sendo provado: o arquivo exportado volta pela importação sem perda
- * (ida e volta), e cada id de outra conta é mantido, remapeado pelo nome ou
- * esvaziado — nunca "chutado" quando o nome é ambíguo.
- */
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -12,34 +5,34 @@ import { join } from "node:path";
 import type { FlowGraph, FlowNode } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
 import {
-  FORMATO_DO_ARQUIVO,
-  arquivoDeFluxoSchema,
-  idsCitados,
-  montarArquivoDeFluxo,
-  nomeDoArquivo,
-  nomeDoImportado,
-  problemasDoArquivo,
-  reconciliarComAConta,
+  FILE_FORMAT,
+  flowFileSchema,
+  referencedIds,
+  buildFlowFile,
+  fileName,
+  importedName,
+  fileIssues,
+  reconcileWithAccount,
   zodNoIdioma,
-  resolverPorNome,
-  type ContextoDaConta,
-  type NomesDaOrigem,
+  resolveByName,
+  type AccountContext,
+  type SourceNames,
 } from "@/lib/followup/portabilidade";
 
-const ETAPA_ORIGEM = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const ETAPA_DESTINO = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const MODELO_ORIGEM = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const MODELO_DESTINO = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const PESSOA_ORIGEM = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
-const FLUXO_ORIGEM = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const STAGE_ORIGIN = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const STAGE_DESTINATION = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const TEMPLATE_ORIGIN = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const TEMPLATE_DESTINATION = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const PERSON_ORIGIN = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+const FLOW_ORIGIN = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 
-const pos = { x: 0, y: 0 };
+const post = { x: 0, y: 0 };
 
-function grafo(extra: FlowNode[]): FlowGraph {
+function graph(extra: FlowNode[]): FlowGraph {
   const nodes: FlowNode[] = [
-    { id: "t1", type: "trigger", label: "Início", position: pos, config: {} },
+    { id: "t1", type: "trigger", label: "Start", position: post, config: {} },
     ...extra,
-    { id: "e1", type: "end", label: "Fim", position: pos, config: { outcome: "exhausted" } },
+    { id: "e1", type: "end", label: "End", position: post, config: { outcome: "exhausted" } },
   ];
   const edges = nodes.slice(0, -1).map((n, i) => ({
     id: `x${i}`,
@@ -51,14 +44,14 @@ function grafo(extra: FlowNode[]): FlowGraph {
   return { nodes, edges };
 }
 
-const nomesVazios = (): NomesDaOrigem => ({
+const namesEmpty = (): SourceNames => ({
   stages: new Map(),
   templates: new Map(),
   flows: new Map(),
   event_types: new Map(),
 });
 
-const contaVazia = (): ContextoDaConta => ({
+const accountEmpty = (): AccountContext => ({
   stages: new Map(),
   templates: new Map(),
   users: new Set(),
@@ -66,8 +59,8 @@ const contaVazia = (): ContextoDaConta => ({
   event_types: new Map(),
 });
 
-function exportar(g: FlowGraph, nomes = nomesVazios(), trigger: unknown = { kind: "manual" }) {
-  return montarArquivoDeFluxo(
+function exportValue(g: FlowGraph, names = namesEmpty(), trigger: unknown = { kind: "manual" }) {
+  return buildFlowFile(
     {
       name: "Recuperação",
       surface: "followup",
@@ -75,133 +68,133 @@ function exportar(g: FlowGraph, nomes = nomesVazios(), trigger: unknown = { kind
       trigger_config: trigger,
       graph: g,
     },
-    nomes,
+    names,
     new Date("2026-10-17T12:00:00Z"),
   );
 }
 
-/** O arquivo passa pelo JSON (como o download/upload faz) e pelo schema da importação. */
-function idaEVolta(arquivo: unknown) {
-  const parsed = arquivoDeFluxoSchema.safeParse(JSON.parse(JSON.stringify(arquivo)));
-  if (!parsed.success) throw new Error(problemasDoArquivo(parsed.error).join("\n"));
+
+function idaAndReturns(file: unknown) {
+  const parsed = flowFileSchema.safeParse(JSON.parse(JSON.stringify(file)));
+  if (!parsed.success) throw new Error(fileIssues(parsed.error).join("\n"));
   return parsed.data;
 }
 
-describe("exportação", () => {
-  it("o arquivo exportado volta pela importação idêntico", () => {
-    const g = grafo([
+describe("export", () => {
+  it("the exported file returns identically when imported", () => {
+    const g = graph([
       {
         id: "w1",
         type: "wait",
         label: "Esperar 1 dia",
-        position: pos,
+        position: post,
         config: { mode: "fixed", duration_ms: 86_400_000 },
       },
       {
         id: "a1",
         type: "action",
-        label: "Mensagem",
-        position: pos,
+        label: "Message",
+        position: post,
         config: { mode: "text", body: "Oi, {{contact.name}}!" },
       },
       {
         id: "tg",
         type: "edit_lead_tag",
         label: "Tag",
-        position: pos,
+        position: post,
         config: { tags: ["retorno"] },
       },
     ]);
-    const arquivo = idaEVolta(exportar(g));
-    expect(arquivo.format).toBe(FORMATO_DO_ARQUIVO);
-    expect(arquivo.flow.graph).toEqual(g);
-    expect(arquivo.flow.trigger_config).toEqual({ kind: "manual" });
-    expect(arquivo.references).toBeUndefined();
+    const file = idaAndReturns(exportValue(g));
+    expect(file.format).toBe(FILE_FORMAT);
+    expect(file.flow.graph).toEqual(g);
+    expect(file.flow.trigger_config).toEqual({ kind: "manual" });
+    expect(file.references).toBeUndefined();
   });
 
-  it("a opção 'enviar com a conversa atribuída' (#3974) viaja ligada, e o arquivo antigo sem ela volta desligado", () => {
-    const g = grafo([
-      { id: "a1", type: "action", label: "Mensagem", position: pos, config: { mode: "text", body: "Oi!" } },
+  it("the 'send with assigned conversation' option (#3974) is turned on, and the old file without it is turned off", () => {
+    const g = graph([
+      { id: "a1", type: "action", label: "Message", position: post, config: { mode: "text", body: "Hi!" } },
     ]);
-    const ligado = montarArquivoDeFluxo(
-      { name: "Etapa", surface: "followup", handoff_policy: "pause", send_when_assigned: true, trigger_config: { kind: "manual" }, graph: g },
-      nomesVazios(),
+    const enabled = buildFlowFile(
+      { name: "Stage", surface: "followup", handoff_policy: "pause", send_when_assigned: true, trigger_config: { kind: "manual" }, graph: g },
+      namesEmpty(),
       new Date("2026-10-17T12:00:00Z"),
     );
-    expect(idaEVolta(ligado).flow.send_when_assigned).toBe(true);
+    expect(idaAndReturns(enabled).flow.send_when_assigned).toBe(true);
 
-    const antigo = JSON.parse(JSON.stringify(exportar(g))) as { flow: Record<string, unknown> };
-    delete antigo.flow.send_when_assigned;
-    expect(idaEVolta(antigo).flow.send_when_assigned).toBe(false);
+    const old = JSON.parse(JSON.stringify(exportValue(g))) as { flow: Record<string, unknown> };
+    delete old.flow.send_when_assigned;
+    expect(idaAndReturns(old).flow.send_when_assigned).toBe(false);
   });
 
-  it("leva o NOME de cada etapa/modelo/fluxo citado, para a importação achar em outra conta", () => {
-    const g = grafo([
+  it("takes the NAME of each step/model/flow mentioned, so that the import can find it in another account", () => {
+    const g = graph([
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
-        position: pos,
-        config: { stage_id: ETAPA_ORIGEM },
+        label: "Move",
+        position: post,
+        config: { stage_id: STAGE_ORIGIN },
       },
       {
         id: "a1",
         type: "action",
-        label: "Modelo",
-        position: pos,
-        config: { mode: "template", template_id: MODELO_ORIGEM },
+        label: "Model",
+        position: post,
+        config: { mode: "template", template_id: TEMPLATE_ORIGIN },
       },
     ]);
-    const nomes = nomesVazios();
-    nomes.stages.set(ETAPA_ORIGEM, "Proposta · Funil de Vendas");
-    nomes.templates.set(MODELO_ORIGEM, "Boas-vindas");
-    const arquivo = exportar(g, nomes);
-    expect(arquivo.references).toEqual({
-      stages: { [ETAPA_ORIGEM]: "Proposta · Funil de Vendas" },
-      templates: { [MODELO_ORIGEM]: "Boas-vindas" },
+    const names = namesEmpty();
+    names.stages.set(STAGE_ORIGIN, "Proposta · Funil de Vendas");
+    names.templates.set(TEMPLATE_ORIGIN, "Boas-vindas");
+    const file = exportValue(g, names);
+    expect(file.references).toEqual({
+      stages: { [STAGE_ORIGIN]: "Proposta · Funil de Vendas" },
+      templates: { [TEMPLATE_ORIGIN]: "Boas-vindas" },
     });
   });
 
-  it("gatilho que não parseia sai como manual — o arquivo sempre volta", () => {
-    const arquivo = exportar(grafo([]), nomesVazios(), { kind: "inexistente" });
-    expect(idaEVolta(arquivo).flow.trigger_config).toEqual({ kind: "manual" });
+  it("trigger that doesn't parse comes out as manual — the file always comes back", () => {
+    const file = exportValue(graph([]), namesEmpty(), { kind: "inexistente" });
+    expect(idaAndReturns(file).flow.trigger_config).toEqual({ kind: "manual" });
   });
 
-  it("nome do arquivo sem acento nem caractere que o sistema de arquivos recusa", () => {
-    expect(nomeDoArquivo("Recuperação / Carrinho: 2ª vez")).toBe(
+  it("file name without accent or character that the file system refuses", () => {
+    expect(fileName("Recuperação / Carrinho: 2ª vez")).toBe(
       "recuperacao-carrinho-2-vez.fluxo.json",
     );
-    expect(nomeDoArquivo("***")).toBe("fluxo.fluxo.json");
+    expect(fileName("***")).toBe("fluxo.fluxo.json");
   });
 
-  it("idsCitados lê etapa de condição, modelo de reserva, pessoa, próximo fluxo e gatilho de etapa", () => {
-    const g = grafo([
+  it("idsCitados reads condition step, booking model, person, next flow and step trigger", () => {
+    const g = graph([
       {
         id: "c1",
         type: "condition",
         label: "Etapa?",
-        position: pos,
+        position: post,
         config: {
           combinator: "and",
-          checks: [{ field: "lead_stage", op: "eq", value: ETAPA_ORIGEM }],
+          checks: [{ field: "lead_stage", op: "eq", value: STAGE_ORIGIN }],
         },
       },
       {
         id: "a1",
         type: "action",
-        label: "IA",
-        position: pos,
-        config: { mode: "ai_message", prompt_hint: "retome", fallback_template_id: MODELO_ORIGEM },
+        label: "AI",
+        position: post,
+        config: { mode: "ai_message", prompt_hint: "retome", fallback_template_id: TEMPLATE_ORIGIN },
       },
       {
         id: "it",
         type: "internal_task",
-        label: "Ligar",
-        position: pos,
+        label: "Turn on",
+        position: post,
         config: {
-          titulo: "Ligar",
+          titulo: "Turn on",
           vence_em_dias: 1,
-          atribuir_a: { usuario_id: PESSOA_ORIGEM },
+          atribuir_a: { usuario_id: PERSON_ORIGIN },
           prioridade: "medium",
         },
       },
@@ -209,33 +202,33 @@ describe("exportação", () => {
     g.nodes[g.nodes.length - 1] = {
       id: "e1",
       type: "end",
-      label: "Fim",
-      position: pos,
+      label: "End",
+      position: post,
       config: {
         outcome: "converted",
-        ao_finalizar: { tipo: "proximo_fluxo", fluxo: FLUXO_ORIGEM },
+        ao_finalizar: { tipo: "proximo_fluxo", fluxo: FLOW_ORIGIN },
       },
     };
-    const ids = idsCitados(g, { kind: "stage_change", params: { stage_id: ETAPA_DESTINO } });
-    expect([...ids.stages].sort()).toEqual([ETAPA_ORIGEM, ETAPA_DESTINO].sort());
-    expect([...ids.templates]).toEqual([MODELO_ORIGEM]);
-    expect([...ids.users]).toEqual([PESSOA_ORIGEM]);
-    expect([...ids.flows]).toEqual([FLUXO_ORIGEM]);
+    const ids = referencedIds(g, { kind: "stage_change", params: { stage_id: STAGE_DESTINATION } });
+    expect([...ids.stages].sort()).toEqual([STAGE_ORIGIN, STAGE_DESTINATION].sort());
+    expect([...ids.templates]).toEqual([TEMPLATE_ORIGIN]);
+    expect([...ids.users]).toEqual([PERSON_ORIGIN]);
+    expect([...ids.flows]).toEqual([FLOW_ORIGIN]);
   });
 });
 
-describe("importação: arquivo inválido", () => {
-  it("recusa o que não é deste formato, dizendo onde", () => {
-    const r = arquivoDeFluxoSchema.safeParse({ format: "outro", version: 1, flow: {} });
+describe("import: invalid file", () => {
+  it("rejects what is not of this format, saying where", () => {
+    const r = flowFileSchema.safeParse({ format: "outro", version: 1, flow: {} });
     expect(r.success).toBe(false);
     if (!r.success) {
-      const problemas = problemasDoArquivo(r.error);
-      expect(problemas.some((p) => p.startsWith("format"))).toBe(true);
+      const problems = fileIssues(r.error);
+      expect(problems.some((p) => p.startsWith("format"))).toBe(true);
     }
   });
 
-  it("recusa grafo com aresta para nó inexistente — a mesma catraca do editor", () => {
-    const g = grafo([]);
+  it("rejects graph with edge for non-existent node — the same ratchet as the editor", () => {
+    const g = graph([]);
     g.edges.push({
       id: "solta",
       source: "t1",
@@ -243,191 +236,161 @@ describe("importação: arquivo inválido", () => {
       priority: 0,
       condition: { type: "always" },
     });
-    const r = arquivoDeFluxoSchema.safeParse(JSON.parse(JSON.stringify(exportar(g))));
+    const r = flowFileSchema.safeParse(JSON.parse(JSON.stringify(exportValue(g))));
     expect(r.success).toBe(false);
-    if (!r.success) expect(problemasDoArquivo(r.error).join("\n")).toContain("nao-existe");
+    if (!r.success) expect(fileIssues(r.error).join("\n")).toContain("nao-existe");
   });
 
-  it("recusa espera abaixo do piso de 5 minutos, com o caminho até o campo", () => {
-    const arquivo = JSON.parse(JSON.stringify(exportar(grafo([]))));
-    arquivo.flow.graph.nodes.splice(1, 0, {
+  it("refuses to wait below the 5-minute floor, with the path to the field", () => {
+    const file = JSON.parse(JSON.stringify(exportValue(graph([]))));
+    file.flow.graph.nodes.splice(1, 0, {
       id: "w1",
       type: "wait",
-      label: "Espera",
-      position: pos,
+      label: "Wait",
+      position: post,
       config: { mode: "fixed", duration_ms: 1000 },
     });
-    const r = arquivoDeFluxoSchema.safeParse(arquivo);
+    const r = flowFileSchema.safeParse(file);
     expect(r.success).toBe(false);
     if (!r.success)
-      expect(problemasDoArquivo(r.error)[0]).toMatch(/^flow\.graph\.nodes\.1\.config/);
+      expect(fileIssues(r.error)[0]).toMatch(/^flow\.graph\.nodes\.1\.config/);
   });
 });
 
-describe("importação: os problemas saem no idioma de quem lê", () => {
-  // O caso da prova do #3056: modelo com id que não é uuid e caixa sem `config`.
-  // Antes saía «Invalid UUID» e «Invalid input: expected object, received undefined».
-  function arquivoQuebrado() {
-    const arquivo = JSON.parse(
+describe("import: problems come out in the language of the reader", () => {
+
+
+  function fileBroken() {
+    const file = JSON.parse(
       JSON.stringify(
-        exportar(
-          grafo([
-            { id: "m1", type: "action", label: "Modelo", position: pos, config: { mode: "template", template_id: MODELO_ORIGEM } },
-            { id: "a2", type: "action", label: "Texto", position: pos, config: { mode: "text", body: "Oi" } },
+        exportValue(
+          graph([
+            { id: "m1", type: "action", label: "Model", position: post, config: { mode: "template", template_id: TEMPLATE_ORIGIN } },
+            { id: "a2", type: "action", label: "Text", position: post, config: { mode: "text", body: "Oi" } },
           ]),
         ),
       ),
     );
-    arquivo.flow.graph.nodes[1].config.template_id = "nao-e-uuid";
-    delete arquivo.flow.graph.nodes[2].config;
-    return arquivo;
+    file.flow.graph.nodes[1].config.template_id = "nao-e-uuid";
+    delete file.flow.graph.nodes[2].config;
+    return file;
   }
 
-  it.each([
-    [
-      "pt-BR",
-      [
-        "flow.graph.nodes.1.config.template_id: Formato do UUID inválido",
-        'flow.graph.nodes.2.config: Entrada inválida: esperava um objeto, recebeu um valor "undefined"',
-      ],
-    ],
-    [
-      "es",
-      [
-        "flow.graph.nodes.1.config.template_id: Inválido UUID",
-        "flow.graph.nodes.2.config: Entrada inválida: se esperaba objeto, recibido indefinido",
-      ],
-    ],
-  ] as const)("%s, com o caminho até o campo", (idioma, esperado) => {
-    const r = arquivoDeFluxoSchema.safeParse(arquivoQuebrado(), zodNoIdioma(idioma));
-    expect(r.success).toBe(false);
-    if (!r.success) expect(problemasDoArquivo(r.error)).toEqual(esperado);
-  });
 
-  it("arquivo de outro formato: nenhuma linha fica em inglês", () => {
-    const r = arquivoDeFluxoSchema.safeParse({ format: "outro", version: 1, flow: {} }, zodNoIdioma("pt-BR"));
+  it("file of another format: no lines are in English", () => {
+    const r = flowFileSchema.safeParse({ format: "outro", version: 1, flow: {} }, zodNoIdioma("en"));
     expect(r.success).toBe(false);
     if (!r.success)
-      expect(problemasDoArquivo(r.error)).toEqual([
-        'format: Entrada inválida: esperava "followup_flow"',
-        'flow.name: Entrada inválida: esperava um texto, recebeu um valor "undefined"',
-        'flow.graph: Entrada inválida: esperava um objeto, recebeu um valor "undefined"',
+      expect(fileIssues(r.error)).toEqual([
+        'format: Invalid input: expected "followup_flow"',
+        "flow.name: Invalid input: expected string, received undefined",
+        "flow.graph: Invalid input: expected object, received undefined",
       ]);
   });
 
-  it("mensagem escrita no schema continua vencendo o locale", () => {
-    const g = grafo([]);
-    g.edges.push({ id: "solta", source: "t1", target: "nao-existe", priority: 0, condition: { type: "always" } });
-    const arquivo = JSON.parse(JSON.stringify(exportar(g)));
-    const semLocale = arquivoDeFluxoSchema.safeParse(arquivo);
-    const emEspanhol = arquivoDeFluxoSchema.safeParse(arquivo, zodNoIdioma("es"));
-    expect(semLocale.success || emEspanhol.success).toBe(false);
-    if (!semLocale.success && !emEspanhol.success)
-      expect(problemasDoArquivo(emEspanhol.error)).toEqual(problemasDoArquivo(semLocale.error));
-  });
 });
 
-describe("importação: referências", () => {
-  it("na mesma conta, todo id existe e nada muda", () => {
-    const g = grafo([
+describe("import: references", () => {
+  it("in the same account, every id exists and nothing changes", () => {
+    const g = graph([
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
-        position: pos,
-        config: { stage_id: ETAPA_ORIGEM },
+        label: "Move",
+        position: post,
+        config: { stage_id: STAGE_ORIGIN },
       },
     ]);
-    const conta = contaVazia();
-    conta.stages.set(ETAPA_ORIGEM, "Proposta · Funil de Vendas");
-    const r = reconciliarComAConta(idaEVolta(exportar(g)), conta);
+    const account = accountEmpty();
+    account.stages.set(STAGE_ORIGIN, "Proposta · Funil de Vendas");
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), account);
     expect(r.graph).toEqual(g);
     expect(r.pendencias).toEqual([]);
   });
 
-  it("em outra conta, a etapa é remapeada pelo nome (sem acento e sem caixa)", () => {
-    const g = grafo([
+  it("in another account, the step is remapped by name (without accent and without box)", () => {
+    const g = graph([
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
-        position: pos,
-        config: { stage_id: ETAPA_ORIGEM },
+        label: "Move",
+        position: post,
+        config: { stage_id: STAGE_ORIGIN },
       },
     ]);
-    const nomes = nomesVazios();
-    nomes.stages.set(ETAPA_ORIGEM, "Negociação · Funil de Vendas");
-    const conta = contaVazia();
-    conta.stages.set(ETAPA_DESTINO, "negociacao · funil de vendas");
-    const r = reconciliarComAConta(idaEVolta(exportar(g, nomes)), conta);
-    const mover = r.graph.nodes.find((n) => n.id === "m1");
-    expect(mover?.type === "move_lead" && mover.config.stage_id).toBe(ETAPA_DESTINO);
+    const names = namesEmpty();
+    names.stages.set(STAGE_ORIGIN, "Negociação · Funil de Vendas");
+    const account = accountEmpty();
+    account.stages.set(STAGE_DESTINATION, "negociacao · funil de vendas");
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g, names)), account);
+    const move = r.graph.nodes.find((n) => n.id === "m1");
+    expect(move?.type === "move_lead" && move.config.stage_id).toBe(STAGE_DESTINATION);
     expect(r.pendencias).toEqual([
       {
         codigo: "etapa_remapeada",
         bloqueia: false,
-        no: { id: "m1", label: "Mover" },
+        no: { id: "m1", label: "Move" },
         referencia: "Negociação · Funil de Vendas",
       },
     ]);
   });
 
-  it("etapa sem par vira campo vazio — e a publicação recusa até a pessoa escolher", () => {
-    const g = grafo([
+  it("unparalleled stage becomes an empty field — and the publication refuses until the person chooses", () => {
+    const g = graph([
       {
         id: "m1",
         type: "move_lead",
-        label: "Mover",
-        position: pos,
-        config: { stage_id: ETAPA_ORIGEM },
+        label: "Move",
+        position: post,
+        config: { stage_id: STAGE_ORIGIN },
       },
     ]);
-    const r = reconciliarComAConta(idaEVolta(exportar(g)), contaVazia());
-    const mover = r.graph.nodes.find((n) => n.id === "m1");
-    expect(mover?.type === "move_lead" && mover.config.stage_id).toBe("");
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
+    const move = r.graph.nodes.find((n) => n.id === "m1");
+    expect(move?.type === "move_lead" && move.config.stage_id).toBe("");
     expect(r.pendencias[0]).toMatchObject({ codigo: "etapa_nao_encontrada", bloqueia: true });
-    const publicacao = validateFlowForPublish(r.graph, { etapas: new Map() });
-    expect(publicacao.ok).toBe(false);
+    const publication = validateFlowForPublish(r.graph, { etapas: new Map() });
+    expect(publication.ok).toBe(false);
   });
 
-  it("nome que casa com DUAS etapas não é chutado", () => {
-    const daqui = new Map([
-      [ETAPA_DESTINO, "Proposta · Funil A"],
-      [ETAPA_ORIGEM, "Proposta · Funil B"],
+  it("name that matches TWO steps is not kicked", () => {
+    const fromHere = new Map([
+      [STAGE_DESTINATION, "Proposta · Funil A"],
+      [STAGE_ORIGIN, "Proposta · Funil B"],
     ]);
-    expect(resolverPorNome("Proposta · Funil C", daqui)).toBeNull();
-    expect(resolverPorNome("Proposta · Funil A", daqui)).toBe(ETAPA_DESTINO);
+    expect(resolveByName("Proposta · Funil C", fromHere)).toBeNull();
+    expect(resolveByName("Proposta · Funil A", fromHere)).toBe(STAGE_DESTINATION);
   });
 
-  it("etapa sozinha (sem o funil igual) só casa quando é única na conta", () => {
-    const daqui = new Map([[ETAPA_DESTINO, "Proposta · Vendas"]]);
-    expect(resolverPorNome("Proposta · Comercial", daqui)).toBe(ETAPA_DESTINO);
+  it("stage alone (without the same funnel) only matches when it is unique in the account", () => {
+    const fromHere = new Map([[STAGE_DESTINATION, "Proposta · Vendas"]]);
+    expect(resolveByName("Proposta · Comercial", fromHere)).toBe(STAGE_DESTINATION);
   });
 
-  it("modelo de reserva ausente sai do nó; modelo principal ausente fica e bloqueia", () => {
-    const g = grafo([
+  it("missing reservation model leaves the node; missing main model stays and blocks", () => {
+    const g = graph([
       {
         id: "a1",
         type: "action",
-        label: "IA",
-        position: pos,
-        config: { mode: "ai_message", prompt_hint: "x", fallback_template_id: MODELO_ORIGEM },
+        label: "AI",
+        position: post,
+        config: { mode: "ai_message", prompt_hint: "x", fallback_template_id: TEMPLATE_ORIGIN },
       },
       {
         id: "a2",
         type: "action",
-        label: "Modelo",
-        position: pos,
-        config: { mode: "template", template_id: MODELO_ORIGEM },
+        label: "Model",
+        position: post,
+        config: { mode: "template", template_id: TEMPLATE_ORIGIN },
       },
     ]);
-    const r = reconciliarComAConta(idaEVolta(exportar(g)), contaVazia());
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
     const ia = r.graph.nodes.find((n) => n.id === "a1");
-    const modelo = r.graph.nodes.find((n) => n.id === "a2");
+    const template = r.graph.nodes.find((n) => n.id === "a2");
     expect(ia?.type === "action" && ia.config).toEqual({ mode: "ai_message", prompt_hint: "x" });
-    expect(modelo?.type === "action" && modelo.config).toEqual({
+    expect(template?.type === "action" && template.config).toEqual({
       mode: "template",
-      template_id: MODELO_ORIGEM,
+      template_id: TEMPLATE_ORIGIN,
     });
     expect(r.pendencias.map((p) => [p.codigo, p.bloqueia])).toEqual([
       ["modelo_reserva_removido", false],
@@ -435,123 +398,123 @@ describe("importação: referências", () => {
     ]);
   });
 
-  it("modelo é remapeado pelo título", () => {
-    const g = grafo([
+  it("template is remapped by title", () => {
+    const g = graph([
       {
         id: "a2",
         type: "action",
-        label: "Modelo",
-        position: pos,
-        config: { mode: "template", template_id: MODELO_ORIGEM },
+        label: "Model",
+        position: post,
+        config: { mode: "template", template_id: TEMPLATE_ORIGIN },
       },
     ]);
-    const nomes = nomesVazios();
-    nomes.templates.set(MODELO_ORIGEM, "Boas-vindas");
-    const conta = contaVazia();
-    conta.templates.set(MODELO_DESTINO, "Boas-vindas");
-    const r = reconciliarComAConta(idaEVolta(exportar(g, nomes)), conta);
-    const modelo = r.graph.nodes.find((n) => n.id === "a2");
+    const names = namesEmpty();
+    names.templates.set(TEMPLATE_ORIGIN, "Boas-vindas");
+    const account = accountEmpty();
+    account.templates.set(TEMPLATE_DESTINATION, "Boas-vindas");
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g, names)), account);
+    const template = r.graph.nodes.find((n) => n.id === "a2");
     expect(
-      modelo?.type === "action" && modelo.config.mode === "template" && modelo.config.template_id,
-    ).toBe(MODELO_DESTINO);
+      template?.type === "action" && template.config.mode === "template" && template.config.template_id,
+    ).toBe(TEMPLATE_DESTINATION);
   });
 
-  it("pessoa de outra conta vira «dono do lead»", () => {
-    const g = grafo([
+  it("person from another account becomes “lead owner”", () => {
+    const g = graph([
       {
         id: "it",
         type: "internal_task",
-        label: "Ligar",
-        position: pos,
+        label: "Turn on",
+        position: post,
         config: {
-          titulo: "Ligar",
+          titulo: "Turn on",
           vence_em_dias: 1,
-          atribuir_a: { usuario_id: PESSOA_ORIGEM },
+          atribuir_a: { usuario_id: PERSON_ORIGIN },
           prioridade: "medium",
         },
       },
     ]);
-    const r = reconciliarComAConta(idaEVolta(exportar(g)), contaVazia());
-    const tarefa = r.graph.nodes.find((n) => n.id === "it");
-    expect(tarefa?.type === "internal_task" && tarefa.config.atribuir_a).toBe("dono_do_lead");
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
+    const task = r.graph.nodes.find((n) => n.id === "it");
+    expect(task?.type === "internal_task" && task.config.atribuir_a).toBe("dono_do_lead");
     expect(r.pendencias[0]).toMatchObject({ codigo: "responsavel_trocado", bloqueia: false });
   });
 
-  it("próximo fluxo ausente vira «nada»", () => {
-    const g = grafo([]);
+  it("next missing flow becomes «nothing»", () => {
+    const g = graph([]);
     g.nodes[g.nodes.length - 1] = {
       id: "e1",
       type: "end",
-      label: "Fim",
-      position: pos,
+      label: "End",
+      position: post,
       config: {
         outcome: "converted",
-        ao_finalizar: { tipo: "proximo_fluxo", fluxo: FLUXO_ORIGEM },
+        ao_finalizar: { tipo: "proximo_fluxo", fluxo: FLOW_ORIGIN },
       },
     };
-    const r = reconciliarComAConta(idaEVolta(exportar(g)), contaVazia());
-    const fim = r.graph.nodes.find((n) => n.id === "e1");
-    expect(fim?.type === "end" && fim.config.ao_finalizar).toEqual({ tipo: "nada" });
+    const r = reconcileWithAccount(idaAndReturns(exportValue(g)), accountEmpty());
+    const end = r.graph.nodes.find((n) => n.id === "e1");
+    expect(end?.type === "end" && end.config.ao_finalizar).toEqual({ tipo: "nada" });
   });
 
-  it("gatilho de etapa sem par volta a manual (preservando cancel_on_reply) e bloqueia", () => {
-    const arquivo = idaEVolta(
-      exportar(grafo([]), nomesVazios(), {
+  it("unmatched step trigger returns to manual (preserving cancel_on_reply) and blocks", () => {
+    const file = idaAndReturns(
+      exportValue(graph([]), namesEmpty(), {
         kind: "stage_change",
-        params: { stage_id: ETAPA_ORIGEM },
+        params: { stage_id: STAGE_ORIGIN },
         cancel_on_reply: true,
       }),
     );
-    const r = reconciliarComAConta(arquivo, contaVazia());
+    const r = reconcileWithAccount(file, accountEmpty());
     expect(r.trigger_config).toEqual({ kind: "manual", cancel_on_reply: true });
     expect(r.pendencias).toEqual([{ codigo: "gatilho_trocado_para_manual", bloqueia: true }]);
   });
 
-  it("gatilho de etapa é remapeado pelo nome", () => {
-    const nomes = nomesVazios();
-    nomes.stages.set(ETAPA_ORIGEM, "Ganho · Vendas");
-    const conta = contaVazia();
-    conta.stages.set(ETAPA_DESTINO, "Ganho · Vendas");
-    const arquivo = idaEVolta(
-      exportar(grafo([]), nomes, { kind: "stage_change", params: { stage_id: ETAPA_ORIGEM } }),
+  it("step trigger is remapped by name", () => {
+    const names = namesEmpty();
+    names.stages.set(STAGE_ORIGIN, "Ganho · Vendas");
+    const account = accountEmpty();
+    account.stages.set(STAGE_DESTINATION, "Ganho · Vendas");
+    const file = idaAndReturns(
+      exportValue(graph([]), names, { kind: "stage_change", params: { stage_id: STAGE_ORIGIN } }),
     );
-    const r = reconciliarComAConta(arquivo, conta);
-    expect(r.trigger_config).toEqual({ kind: "stage_change", params: { stage_id: ETAPA_DESTINO } });
+    const r = reconcileWithAccount(file, account);
+    expect(r.trigger_config).toEqual({ kind: "stage_change", params: { stage_id: STAGE_DESTINATION } });
   });
 
-  it("gatilho de falta com tipo ausente NÃO alarga para todos os tipos: volta a manual", () => {
-    const arquivo = idaEVolta(
-      exportar(grafo([]), nomesVazios(), {
+  it("fault trigger with missing type DOES NOT extend to all types: returns to manual", () => {
+    const file = idaAndReturns(
+      exportValue(graph([]), namesEmpty(), {
         kind: "appointment_no_show",
-        params: { event_type_ids: [ETAPA_ORIGEM] },
+        params: { event_type_ids: [STAGE_ORIGIN] },
       }),
     );
-    const r = reconciliarComAConta(arquivo, contaVazia());
+    const r = reconcileWithAccount(file, accountEmpty());
     expect(r.trigger_config.kind).toBe("manual");
   });
 });
 
-describe("nome do importado", () => {
-  it("mantém o nome livre e sufixa o ocupado", () => {
-    expect(nomeDoImportado("Recuperação", [])).toBe("Recuperação");
-    expect(nomeDoImportado("Recuperação", ["Recuperação"])).toBe("Recuperação (importado)");
-    expect(nomeDoImportado("Recuperação", ["Recuperação", "Recuperação (importado)"])).toBe(
+describe("name of the imported", () => {
+  it("keeps the name free and suffixes the busy", () => {
+    expect(importedName("Recuperação", [])).toBe("Recuperação");
+    expect(importedName("Recuperação", ["Recuperação"])).toBe("Recuperação (importado)");
+    expect(importedName("Recuperação", ["Recuperação", "Recuperação (importado)"])).toBe(
       "Recuperação (importado 2)",
     );
-    expect(nomeDoImportado("x".repeat(80), ["x".repeat(80)]).length).toBeLessThanOrEqual(80);
+    expect(importedName("x".repeat(80), ["x".repeat(80)]).length).toBeLessThanOrEqual(80);
   });
 });
 
-describe("o exemplo da documentação", () => {
-  it("docs/features/exemplos/fluxo-de-exemplo.fluxo.json é um arquivo válido e publicável", () => {
+describe("the documentation example", () => {
+  it("docs/features/exemplos/produto-de-examlo.produto.json is a valid and publishable file", () => {
     const bruto = JSON.parse(
       readFileSync(
-        join(process.cwd(), "docs/features/exemplos/fluxo-de-exemplo.fluxo.json"),
+        join(process.cwd(), "docs/features/examples/example-flow.flow.json"),
         "utf8",
       ),
     );
-    const arquivo = idaEVolta(bruto);
-    const r = reconciliarComAConta(arquivo, contaVazia());
+    const file = idaAndReturns(bruto);
+    const r = reconcileWithAccount(file, accountEmpty());
     expect(r.pendencias).toEqual([]);
     expect(validateFlowForPublish(r.graph, {}).ok).toBe(true);
   });

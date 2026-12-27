@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: mocks.role }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  mfaEmDivida: vi.fn(),
+  isMfaOutstanding: vi.fn(),
   sessionAal: vi.fn(),
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
@@ -60,8 +60,8 @@ const routes: Array<{
 }> = [
   {
     name: "lista",
-    // Request é parte do contrato HTTP; cast permite provar a falha anterior,
-    // cuja função ignorava integralmente esse argumento.
+
+
     call: (org) => (list as (request: Request) => Promise<Response>)(request("GET", org)),
   },
   {
@@ -101,35 +101,35 @@ beforeEach(() => {
   mocks.receipt.mockResolvedValue({ id: OPERATION, organization_id: ORGANIZATION_B });
 });
 
-function expectNoEffectOrRead(): void {
+function expectInEffectOrRead(): void {
   expect(mocks.list).not.toHaveBeenCalled();
   expect(mocks.guide).not.toHaveBeenCalled();
   expect(mocks.configure).not.toHaveBeenCalled();
   expect(mocks.receipt).not.toHaveBeenCalled();
 }
 
-describe("contexto exibido pela extensão e cookie compartilhado entre abas", () => {
-  it.each(routes)("$name recusa A apresentada quando cookie já aponta para B", async ({ call }) => {
+describe("extension context and cookies shared between tabs", () => {
+  it.each(routes)("$name rejects presented A when cookie already selects B", async ({ call }) => {
     const response = await call(ORGANIZATION_A);
     expect(response.status).toBe(409);
     expect((await response.json()).error.code).toBe("extension_context_changed");
-    expectNoEffectOrRead();
+    expectInEffectOrRead();
   });
 
-  it.each(routes)("$name exige uma precondição explícita", async ({ call }) => {
+  it.each(routes)("$name requires an explicit precondition", async ({ call }) => {
     const response = await call();
     expect(response.status).toBe(400);
     expect((await response.json()).error.code).toBe("validation_failed");
-    expectNoEffectOrRead();
+    expectInEffectOrRead();
   });
 
-  it("precondição malformada não escolhe organização nem consulta o serviço", async () => {
+  it("malformed precondition neither selects organization nor queries service", async () => {
     const response = await routes[0]!.call("b0000000-0000-4000-8000-000000000002,other");
     expect(response.status).toBe(400);
-    expectNoEffectOrRead();
+    expectInEffectOrRead();
   });
 
-  it("configura a organização canônica quando o contexto coincide", async () => {
+  it("configures canonical organization when contexts match", async () => {
     const response = await routes[2]!.call(ORGANIZATION_B);
     expect(response.status).toBe(200);
     expect(mocks.configure).toHaveBeenCalledWith(
@@ -142,41 +142,41 @@ describe("contexto exibido pela extensão e cookie compartilhado entre abas", ()
     expect((await response.json()).data.organization_id).toBe(ORGANIZATION_B);
   });
 
-  it("organização no corpo não substitui a autoridade do cookie", async () => {
+  it("body organization never overrides cookie authority", async () => {
     const response = await configure(
       request("PUT", ORGANIZATION_B, { ...configuration, organization_id: ORGANIZATION_A }),
       { params: Promise.resolve({ id: INSTALLATION }) },
     );
     expect(response.status).toBe(422);
-    expectNoEffectOrRead();
+    expectInEffectOrRead();
   });
 
-  it("abertura confere que o card existe na versão vigente", async () => {
+  it("opening verifies the card exists in the current version", async () => {
     const card = (id: string) => ({ id, action: { capability: "tasks.open" } });
     mocks.guide.mockResolvedValue({
       organization_id: ORGANIZATION_B,
       revision: 2,
       manifest: { contributions: { crm_cards: [card("prioridades")] } },
     });
-    const abrir = (cardId: string) =>
+    const openLocal = (cardId: string) =>
       open(request("POST", ORGANIZATION_B, { capability: "tasks.open", expected_revision: 2, card_id: cardId }), {
         params: Promise.resolve({ id: INSTALLATION }),
       });
 
-    const existente = await abrir("prioridades");
-    expect(existente.status).toBe(200);
-    expect((await existente.json()).data).toEqual({ href: "/app/tasks" });
+    const existing = await openLocal("prioridades");
+    expect(existing.status).toBe(200);
+    expect((await existing.json()).data).toEqual({ href: "/app/tasks" });
 
-    // Uma aba aberta antes de uma troca de versão pede um card que a versão vigente não tem.
-    const ausente = await abrir("card-que-saiu");
-    expect(ausente.status).toBe(409);
-    expect((await ausente.json()).error.code).toBe("extension_card_unavailable");
+
+    const absent = await openLocal("card-que-saiu");
+    expect(absent.status).toBe(409);
+    expect((await absent.json()).error.code).toBe("extension_card_unavailable");
   });
 
-  it("o guard de papel precede o contexto informado pelo cliente", async () => {
+  it("role guard precedes client-provided context", async () => {
     mocks.role.mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
     const response = await routes[2]!.call(ORGANIZATION_B);
     expect(response.status).toBe(403);
-    expectNoEffectOrRead();
+    expectInEffectOrRead();
   });
 });

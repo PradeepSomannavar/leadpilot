@@ -2,36 +2,35 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
 export default async function ForbiddenPage() {
-  // Rota fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`. Pode chegar aqui
-  // sem sessão (link direto, robô), por isso `user` é opcional.
+  // This route is outside the `app/app/layout.tsx` tree and does not use its `IdiomaProvider`, so
+  // it resolves the locale directly, like `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = normalizarIdioma(
+  const locale = normalizeLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
 
   return (
-    <IdiomaProvider locale={idioma}>
+    <IdiomaProvider locale={locale}>
       <main className="flex min-h-screen items-center justify-center p-8">
         <Card className="w-full max-w-md p-8 text-center">
-          <h1 className="text-2xl font-semibold">{traduzir("403 — Sem permissão", idioma)}</h1>
+          <h1 className="text-2xl font-semibold">{translate("403 — No permission", locale)}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            {traduzir("Você não tem acesso a essa área.", idioma)}
+            {translate("You don't have access to this area.", locale)}
           </p>
           <div className="mt-6 flex justify-center gap-2">
             <Button asChild variant="outline">
-              <Link href="/">{traduzir("Voltar", idioma)}</Link>
+              <Link href="/">{translate("Back", locale)}</Link>
             </Button>
             <Button asChild>
-              <Link href="/app/inbox">{traduzir("Voltar pra Inbox", idioma)}</Link>
+              <Link href="/app/inbox">{translate("Back to Inbox", locale)}</Link>
             </Button>
           </div>
         </Card>

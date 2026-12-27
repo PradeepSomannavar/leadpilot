@@ -1,0 +1,35 @@
+import { describe, expect, it, vi } from "vitest";
+
+import { hasWhatsAppAccount } from "./resolve-contact-whatsapp-id";
+import type { WahaClient } from "./client";
+
+const customer = (impl: (s: string, p: string) => Promise<{ numberExists: boolean }>) =>
+  ({ checkContactExists: vi.fn(impl) }) as unknown as WahaClient & {
+    checkContactExists: ReturnType<typeof vi.fn>;
+  };
+
+describe("Number has a WhatsApp account", () => {
+  it("Any existing spelling returns true and queries the supplied session", async () => {
+    const c = customer(async () => ({ numberExists: true }));
+    expect(await hasWhatsAppAccount(c, "sessao", "+5511900000001")).toBe(true);
+    expect(c.checkContactExists).toHaveBeenCalledWith("sessao", "5511900000001");
+  });
+
+  it("All spellings answered and none existing returns false", async () => {
+    const c = customer(async () => ({ numberExists: false }));
+    expect(await hasWhatsAppAccount(c, "s", "+5511999990000")).toBe(false);
+    expect(c.checkContactExists.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it("In Brazil, ONE ninth-digit spelling is sufficient", async () => {
+    const c = customer(async (_s, p) => ({ numberExists: p === "551199990000" }));
+    expect(await hasWhatsAppAccount(c, "s", "+5511999990000")).toBe(true);
+  });
+
+  it("Transport failure with no confirmed spelling returns unknown null, not false", async () => {
+    const c = customer(async () => {
+      throw new Error("waha_502");
+    });
+    expect(await hasWhatsAppAccount(c, "s", "+5511900000001")).toBeNull();
+  });
+});

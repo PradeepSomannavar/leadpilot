@@ -1,8 +1,4 @@
-/**
- * Tipos canônicos de mídia do messaging — camada provider-agnóstica.
- * Hoje só o WAHA produz mídia; a Meta Cloud API (futura) implementa a mesma
- * interface de fetch e o resto do sistema não muda (spec Onda 0).
- */
+
 
 export const MAX_MEDIA_BYTES = 52_428_800; // 50MB — espelha file_size_limit do bucket
 
@@ -18,13 +14,13 @@ export class MediaTooLargeError extends Error {
   }
 }
 
-const MIME_EXT: Record<string, string> = {
+const MIME_EXTERNAL: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
   "image/webp": "webp",
   "image/gif": "gif",
   "video/mp4": "mp4",
-  "application/mp4": "mp4", // WAHA/NOWEB anuncia vídeo do WhatsApp com esse mime
+  "application/mp4": "mp4",
   "video/3gpp": "3gp",
   "audio/ogg": "ogg",
   "audio/mpeg": "mp3",
@@ -48,10 +44,10 @@ const MIME_EXT: Record<string, string> = {
 
 export function extFromMime(mime: string): string {
   const base = (mime ?? "").split(";")[0]!.trim().toLowerCase();
-  return MIME_EXT[base] ?? "bin";
+  return MIME_EXTERNAL[base] ?? "bin";
 }
 
-/** Path canônico no bucket whatsapp-media: {org}/{conversa}/{mensagem}.{ext} */
+
 export function storagePathFor(
   orgId: string,
   conversationId: string,

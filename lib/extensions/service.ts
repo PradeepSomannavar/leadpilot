@@ -11,20 +11,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { assertCatalogOrigin, downloadArtifact } from "./download";
-import { SQL_ERRORS } from "./erros-do-banco";
-import { causaSegura, ExtensionError } from "./errors";
+import { SQL_ERRORS } from "./database-errors";
+import { safeCause, ExtensionError } from "./errors";
 import {
-  lerManifestoAdmitido,
-  montarAnterior,
-  montarInstalada,
-  MOTIVO_PACOTE_ILEGIVEL,
-} from "./instalada";
+  readAcceptedManifest,
+  buildPrevious,
+  buildInstalled,
+  UNREADABLE_PACKAGE_REASON,
+} from "./installed";
 import {
   EXTENSION_OPERATION_KINDS,
   EXTENSION_OPERATION_STATUSES,
-  ehEstadoDeOperacao,
-  ehTipoDeOperacao,
-} from "./vocabulario";
+  isOperationStatus,
+  isOperationType,
+} from "./vocabulary";
 import { ExtensionServiceError, requireExtensionPlatformFor } from "./http";
 import {
   checkCompatibility,
@@ -100,7 +100,7 @@ const operationRowSchema = z.object({
   created_at: z.string(),
   updated_at: z.string(),
 });
-/** O que a tela usa do `result` de uma troca. Recibo antigo sem esses campos projeta `null`. */
+
 const tradeResultSchema = z.object({
   from_revision: z.number().int().nullable().optional(),
   from_version: z.string().nullable().optional(),
@@ -117,16 +117,15 @@ function dbFailure(error: { code?: string; message?: string } | null): void {
   const known = error.code === "P0001" && error.message ? SQL_ERRORS[error.message] : undefined;
   if (known && error.message)
     throw new ExtensionServiceError(error.message, known.message, known.status);
-  // O código e a mensagem do banco só existem aqui: o erro que sobe é genérico de propósito, porque
-  // a tela não mostra detalhe do banco. Sem este registro, "a tabela não existe" — um deploy cujo
-  // código chegou antes da migration — virava um aviso na tela de todo mundo e nada no log.
+
+
   logger.warn("[extensions] falha do banco sem código conhecido", {
     db_code: error.code ?? null,
     detail: (error.message ?? "").slice(0, 200),
   });
   throw new ExtensionServiceError(
     "upstream_unavailable",
-    "Não foi possível confirmar o resultado. Consulte o histórico antes de repetir o pedido.",
+    "We couldn't confirm the result. Check the history before repeating the request.",
     503,
   );
 }
@@ -158,7 +157,7 @@ function operationView(value: unknown): ExtensionOperationView {
     const code = known.find((candidate) => candidate === row.error_code);
     message = code
       ? new ExtensionError(code).message
-      : "Não foi possível concluir a preparação. Confira o catálogo e faça um novo pedido.";
+      : "The preparation couldn't be completed. Check the catalog and make a new request.";
   }
   const result = tradeResult(row.result);
   const affected =
@@ -189,15 +188,11 @@ function operationView(value: unknown): ExtensionOperationView {
   };
 }
 
-/**
- * Leitor tolerante da lista. Um recibo gravado por uma versão MAIS NOVA do sistema (um tipo ou
- * estado que esta não conhece) sai da lista em vez de derrubar a gestão inteira. Precisa estar
- * na imagem para a qual um rollback volta; por isso nasce junto com os tipos novos.
- */
+
 function readableOperations(rows: unknown[]): ExtensionOperationView[] {
   return rows.flatMap((value) => {
     const identity = z.object({ id: uuid, kind: z.unknown(), status: z.unknown() }).parse(value);
-    if (!ehTipoDeOperacao(identity.kind) || !ehEstadoDeOperacao(identity.status)) {
+    if (!isOperationType(identity.kind) || !isOperationStatus(identity.status)) {
       logger.warn("[extensions] recibo de versão mais nova", { operation_id: identity.id });
       return [];
     }
@@ -214,15 +209,9 @@ const ARTIFACT_COLS = "id,sha256,byte_length,manifest,document";
 const BINDING_COLS =
   "organization_id,installation_id,enabled,configuration,revision,deactivated_by_removal_at";
 
-/**
- * Leitura por lista de ids em lotes. O filtro `in` vai na URL do PostgREST; 256 uuids passam de
- * 9 KB e esbarram no limite de linha de requisição de proxies comuns.
- */
+
 const IN_BATCH = 64;
-/**
- * Pares publicador/nome por consulta de removidas. Com slugs de até 64 caracteres, 16 pares cabem
- * em menos de 3 KB de URL.
- */
+
 const IDENTITY_BATCH = 16;
 type DbRead = { data: unknown; error: { code?: string; message?: string } | null };
 async function readInBatches(
@@ -242,20 +231,20 @@ async function readInBatches(
 }
 
 function admittedManifest(value: z.infer<typeof artifactRowSchema>): ExtensionManifest {
-  const leitura = lerManifestoAdmitido(value);
-  if (leitura.ok) return leitura.manifest;
-  if (leitura.code === "extension_storage_failed") {
+  const readLocal = readAcceptedManifest(value);
+  if (readLocal.ok) return readLocal.manifest;
+  if (readLocal.code === "extension_storage_failed") {
     throw new ExtensionServiceError(
       "extension_storage_failed",
-      "O pacote local precisa ser conferido pelo administrador da instalação.",
+      "The local package needs to be checked by the installation administrator.",
       503,
     );
   }
-  throw new ExtensionError(leitura.code);
+  throw new ExtensionError(readLocal.code);
 }
 
-/** Snapshot que esta versão já não sabe ler some do catálogo, e não da gestão inteira. */
-function entradasLegiveis(row: z.infer<typeof catalogRowSchema>): CatalogEntry[] {
+
+function inputsReadable(row: z.infer<typeof catalogRowSchema>): CatalogEntry[] {
   try {
     return validateCatalogSnapshot(row.snapshot).entries;
   } catch (error) {
@@ -268,12 +257,7 @@ function entradasLegiveis(row: z.infer<typeof catalogRowSchema>): CatalogEntry[]
   }
 }
 
-/**
- * Quem administra a instalação vê e faz as ações de plataforma. Negado e "não deu para conferir"
- * são respostas diferentes: tratar a falha da conferência como negação rebaixava a gestão para a
- * de um membro comum sem erro visível, e a leitura de um recibo de plataforma virava 404, que a
- * tela lê como "recibo inexistente" e apaga.
- */
+
 export async function canManageInstallation(user: AuthUser): Promise<boolean> {
   if (!user.is_platform_admin || user.support) return false;
   const check = await requireExtensionPlatformFor(user);
@@ -281,7 +265,7 @@ export async function canManageInstallation(user: AuthUser): Promise<boolean> {
   if (check.response.status >= 500) {
     throw new ExtensionServiceError(
       "upstream_unavailable",
-      "Não foi possível confirmar a permissão de acesso.",
+      "We couldn't confirm the access permission.",
       503,
     );
   }
@@ -310,8 +294,8 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
       .select(CATALOG_COLS)
       .order("admitted_at", { ascending: false })
       .limit(8),
-    // Removidas filtradas NO BANCO, antes do limite: senão o acúmulo de removidas empurra as
-    // vigentes para fora da lista.
+
+
     admin
       .from("extension_installations")
       .select(INSTALL_COLS)
@@ -345,11 +329,8 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
   }
   const catalogs = z.array(catalogRowSchema).parse(catalogResult.data ?? []);
   const installations = z.array(installationRowSchema).parse(installationResult.data ?? []);
-  // Vínculos desta organização que a remoção desligou e cuja instalação continua removida: dão o
-  // card "Removida". As ativas saem NO BANCO, antes do limite: filtradas depois, as reinstaladas
-  // ocupavam o corte e escondiam removidas mais antigas. O limite de 128 cards fica declarado na
-  // spec. (Até 128 ids ativos cabem na URL do PostgREST.)
-  // O PostgREST não aceita `in` com lista vazia; o UUID nulo não é id de nenhuma instalação.
+
+
   const activeIds = installations.length
     ? installations.map((item) => item.id)
     : ["00000000-0000-0000-0000-000000000000"];
@@ -379,8 +360,8 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
   const previousIds = canInstall
     ? installations.flatMap((item) => (item.previous_artifact_id ? [item.previous_artifact_id] : []))
     : [];
-  // Artefatos por id, e não um `limit` cego: com o acúmulo de versões ele deixava de fora
-  // justamente os vigentes, que apareciam como "pacote ilegível".
+
+
   const [artifactRows, bindingRows] = await Promise.all([
     readInBatches([...rows.map((item) => item.artifact_id), ...previousIds], (batch) =>
       admin.from("extension_artifacts").select(ARTIFACT_COLS).in("id", batch),
@@ -413,13 +394,8 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
       .parse(countResult.data ?? [])
       .map((item) => [item.installation_id, item]),
   );
-  const catalogEntries = new Map(catalogs.map((row) => [row.id, entradasLegiveis(row)]));
-  // Removidas das identidades que os catálogos admitidos listam, e não "as 128 mais recentes":
-  // uma removida fora desse corte aparecia como nunca instalada, a tela pedia a instalação com
-  // revisão nula, e o banco respondia "mudou em outra sessão" para sempre. A consulta é por PARES
-  // exatos (publicador e nome juntos), sem repetir a identidade de cada versão do catálogo: cada
-  // lote traz no máximo uma linha por par, longe do corte de linhas do PostgREST, e nenhuma
-  // removida sai duas vezes.
+  const catalogEntries = new Map(catalogs.map((row) => [row.id, inputsReadable(row)]));
+
   const identityBatches = canInstall
     ? [...catalogEntries].flatMap(([catalogId, entries]) => {
         const pairs = [
@@ -432,8 +408,8 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
         return batches;
       })
     : [];
-  // No máximo quatro consultas por vez: o caso comum é uma ou duas, e o pior (8 catálogos cheios)
-  // não pode disparar dezenas de requisições simultâneas numa VPS pequena.
+
+
   const removedResults: DbRead[] = [];
   for (let index = 0; index < identityBatches.length; index += 4) {
     removedResults.push(
@@ -464,14 +440,14 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
   ];
 
   const views: InstalledExtensionView[] = rows.map((item) => {
-    const view = montarInstalada({
+    const view = buildInstalled({
       item,
       artifact: artifacts.get(item.artifact_id),
       catalog: catalogs.find((source) => source.id === item.catalog_id),
       binding: bindings.get(item.id),
       previous:
         canInstall && item.previous_artifact_id
-          ? montarAnterior(
+          ? buildPrevious(
               artifacts.get(item.previous_artifact_id),
               item,
               catalogEntries.get(item.catalog_id) ?? [],
@@ -479,8 +455,8 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
           : null,
       activeOrganizations: canInstall ? (counts.get(item.id)?.active_organizations ?? 0) : null,
     });
-    if (view.compatibility_reason === MOTIVO_PACOTE_ILEGIVEL) {
-      // Registra a identidade, nunca o conteúdo do pacote.
+    if (view.compatibility_reason === UNREADABLE_PACKAGE_REASON) {
+
       logger.warn("[extensions] pacote instalado ilegível nesta versão", {
         installation_id: item.id,
       });
@@ -516,14 +492,14 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
   };
 }
 
-/** O único caminho de conteúdo instalado consulta estado local; não acessa catálogo remoto. */
+
 export async function loadExtensionGuide(
   organizationId: string,
   installationId: string,
 ): Promise<ExtensionGuideView> {
   const admin = createAdminClient();
-  // A instalação ANTES do vínculo: removida, a organização precisa ouvir "removeu de todas as
-  // organizações", e não "desativada nesta organização", que manda procurar quem ativa.
+
+
   const installed = await admin
     .from("extension_installations")
     .select(INSTALL_COLS)
@@ -545,7 +521,7 @@ export async function loadExtensionGuide(
   if (!binding?.enabled)
     throw new ExtensionServiceError(
       "extension_inactive",
-      "Esta extensão está desativada nesta organização. Consulte o administrador para ativá-la.",
+      "This extension is deactivated in this organization. Contact the administrator to activate it.",
       404,
     );
   const artifactResult = await admin
@@ -576,54 +552,52 @@ export async function loadCrmExtensions(organizationId: string): Promise<Extensi
     .eq("enabled", true)
     .limit(8);
   dbFailure(result.error);
-  const ativos = z.array(z.object({ installation_id: uuid })).parse(result.data ?? []);
-  // Sem ordem explícita o banco devolve pela chave (uuid aleatório) e uma trilha "Fase 1..8"
-  // aparece embaralhada. O hub segue a ordem de instalação, que é a ordem do catálogo.
-  // `authenticated` não lê extension_installations; a data vem pelo admin, só para os ids
-  // que o RLS da sessão já liberou.
-  const datas = ativos.length
+  const active = z.array(z.object({ installation_id: uuid })).parse(result.data ?? []);
+
+
+  const dates = active.length
     ? await createAdminClient()
         .from("extension_installations")
         .select("id,installed_at")
         .in(
           "id",
-          ativos.map((item) => item.installation_id),
+          active.map((item) => item.installation_id),
         )
     : { data: [], error: null };
-  dbFailure(datas.error);
-  const instaladaEm = new Map(
+  dbFailure(dates.error);
+  const installedIn = new Map(
     z
       .array(z.object({ id: uuid, installed_at: z.string() }))
-      .parse(datas.data ?? [])
+      .parse(dates.data ?? [])
       .map((linha) => [linha.id, Date.parse(linha.installed_at)]),
   );
-  const ids = [...ativos].sort(
+  const ids = [...active].sort(
     (a, b) =>
-      (instaladaEm.get(a.installation_id) ?? Infinity) - (instaladaEm.get(b.installation_id) ?? Infinity) ||
+      (installedIn.get(a.installation_id) ?? Infinity) - (installedIn.get(b.installation_id) ?? Infinity) ||
       a.installation_id.localeCompare(b.installation_id),
   );
-  const guias = await Promise.allSettled(
+  const guides = await Promise.allSettled(
     ids.map((item) => loadExtensionGuide(organizationId, item.installation_id)),
   );
-  // Um guia ativo que esta versão já não lê (ou cujo pacote falhou na conferência) sai
-  // do hub sozinho. Antes, um só derrubava a lista e escondia todos os outros cards.
-  guias.forEach((resultado, indice) => {
-    if (resultado.status === "rejected") {
-      const motivo = resultado.reason as { code?: unknown };
+
+
+  guides.forEach((resultLocal, indexLocal) => {
+    if (resultLocal.status === "rejected") {
+      const reasonLocal = resultLocal.reason as { code?: unknown };
       logger.warn("[extensions] guia ativo fora do hub", {
-        installation_id: ids[indice]!.installation_id,
-        error_code: typeof motivo?.code === "string" ? motivo.code : null,
+        installation_id: ids[indexLocal]!.installation_id,
+        error_code: typeof reasonLocal?.code === "string" ? reasonLocal.code : null,
       });
     }
   });
-  const lidos = guias.flatMap((resultado) =>
-    resultado.status === "fulfilled" ? [resultado.value] : [],
+  const readLocal2 = guides.flatMap((resultLocal2) =>
+    resultLocal2.status === "fulfilled" ? [resultLocal2.value] : [],
   );
-  if (ids.length > 0 && lidos.length === 0) {
-    // Nenhum dos ativos pôde ser lido: é falha, não lista vazia, e o hub precisa distinguir.
-    throw (guias[0] as PromiseRejectedResult).reason;
+  if (ids.length > 0 && readLocal2.length === 0) {
+
+    throw (guides[0] as PromiseRejectedResult).reason;
   }
-  return lidos;
+  return readLocal2;
 }
 
 export async function readExtensionOperation(
@@ -634,8 +608,8 @@ export async function readExtensionOperation(
   const admin = createAdminClient();
   let query = admin.from("extension_operations").select(OP_COLS).eq("id", operationId);
   if (platform) {
-    // Quem administra a instalação lê recibos da plataforma e os da organização ativa, como na
-    // lista; nunca o de outra organização, que nenhuma tela desta sessão tem como consumir.
+
+
     query = organizationId
       ? query.or(`organization_id.eq.${organizationId},organization_id.is.null`)
       : query.is("organization_id", null);
@@ -643,7 +617,7 @@ export async function readExtensionOperation(
     if (!organizationId)
       throw new ExtensionServiceError(
         "extension_operation_not_found",
-        "Pedido não encontrado.",
+        "Request not found.",
         404,
       );
     query = query.eq("organization_id", organizationId);
@@ -651,12 +625,12 @@ export async function readExtensionOperation(
   const result = await query.maybeSingle();
   dbFailure(result.error);
   if (!result.data)
-    throw new ExtensionServiceError("extension_operation_not_found", "Pedido não encontrado.", 404);
+    throw new ExtensionServiceError("extension_operation_not_found", "Request not found.", 404);
   const [operation] = readableOperations([result.data]);
   if (!operation) {
     throw new ExtensionServiceError(
       "extension_operation_unreadable",
-      "Este pedido foi registrado por uma versão mais nova do sistema.",
+      "This request was recorded by a newer version of the system.",
       409,
     );
   }
@@ -700,11 +674,11 @@ export interface InstallExtensionRequest {
   publisher: string;
   name: string;
   version: string;
-  /** Revisão da instalação que a tela exibiu; `null` quando não havia linha para a identidade. */
+
   expected_installation_revision: number | null;
 }
 
-/** Instalar, atualizar, trocar para versão menor e reinstalar: o recibo diz qual foi. */
+
 export async function installExtension(
   actorId: string,
   operationId: string,
@@ -733,7 +707,7 @@ export async function installExtension(
     .single();
   dbFailure(source.error);
   const catalog = catalogRowSchema.parse(source.data);
-  // Entry vem do recibo preparado, não do pedido nem de uma segunda descoberta remota.
+
   const snapshot = validateCatalogSnapshot({
     format_version: 1,
     origin: catalog.origin,
@@ -763,15 +737,15 @@ export async function installExtension(
       throw new ExtensionError("extension_incompatible");
   } catch (error) {
     if (!(error instanceof ExtensionError)) throw error;
-    // O recibo guarda só o código estável; o porquê operacional (status HTTP, erro de
-    // rede) ia embora aqui. Vai a log e à auditoria, sem texto remoto nem do pacote.
-    const causa = causaSegura(error);
+
+
+    const cause = safeCause(error);
     logger.warn("[extensions] instalação falhou", {
       operation_id: operationId,
       catalog_id: input.catalog_id,
       kind: receipt.kind,
       error_code: error.code,
-      ...causa,
+      ...cause,
     });
     const failed = await admin.rpc("fn_extensions_fail_install", {
       p_actor: actorId,
@@ -779,30 +753,30 @@ export async function installExtension(
       p_error_code: error.code,
     });
     dbFailure(failed.error);
-    const falha = operationView(failed.data);
+    const failure = operationView(failed.data);
     if (appliedSchema.parse(failed.data).applied_now) {
       await audit({
         action: isUpdate ? "extension.update_failed" : "extension.install_failed",
         actorUserId: actorId,
         actingAsPlatformAdmin: true,
         resourceType: "extension_operation",
-        resourceId: falha.id,
+        resourceId: failure.id,
         metadata: {
-          operation_id: falha.id,
+          operation_id: failure.id,
           error_code: error.code,
           catalog_id: input.catalog_id,
           publisher: entry.publisher,
           name: entry.name,
           version: entry.version,
           ...(isUpdate ? { from_version: from.from_version ?? null } : {}),
-          ...causa,
+          ...cause,
         },
       });
     }
-    return falha;
+    return failure;
   }
-  // Só esta transação publica. Falha de conexão daqui em diante deixa resultado
-  // a reconciliar; não transforma uma confirmação possivelmente consumada em failed.
+
+
   const finished = await admin.rpc("fn_extensions_finish_install", {
     p_actor: actorId,
     p_operation: operationId,
@@ -866,12 +840,7 @@ export async function cancelExtensionInstall(
   return operation;
 }
 
-/**
- * Desfazer a última troca. A compatibilidade da versão de destino é conferida aqui, antes da
- * RPC, sobre a revisão que o pedido traz: a RPC exige a mesma revisão sob a trava, então o
- * anterior conferido é o que será aplicado. Um pedido repetido (mesma chave) vai direto à RPC,
- * que devolve o recibo original.
- */
+
 export async function revertExtension(
   actorId: string,
   operationId: string,
@@ -893,8 +862,8 @@ export async function revertExtension(
       .maybeSingle();
     dbFailure(installed.error);
     const installation = installationRowSchema.nullable().parse(installed.data);
-    // Sem linha, removida, revisão divergente ou sem anterior: a RPC dá o código certo, na ordem
-    // certa (inclusive "sistema em atualização" antes de tudo).
+
+
     if (
       installation &&
       !installation.removed_at &&
@@ -938,11 +907,7 @@ export async function revertExtension(
   return operation;
 }
 
-/**
- * Remover da instalação. Além do registro da instância, cada organização desligada recebe a
- * própria linha `extension.deactivated_by_removal`, separada da desativação que a própria organização faz: é por ela que `/app/audit` da organização
- * explica por que o guia sumiu. Nenhuma linha numa repetição idempotente.
- */
+
 export async function removeExtension(
   actorId: string,
   operationId: string,
@@ -995,7 +960,7 @@ export async function configureExtension(
   input: { expected_revision: number; enabled: boolean; configuration: ExtensionConfiguration },
 ): Promise<ExtensionOperationView> {
   const admin = createAdminClient();
-  // A ativação usa o mesmo contrato de leitura/instalação antes da mutação.
+
   if (input.enabled) {
     const result = await admin
       .from("extension_installations")
@@ -1008,8 +973,8 @@ export async function configureExtension(
       .nullable()
       .parse(result.data);
     if (!installed) throw serviceError("extension_installation_not_found");
-    // Removida: a RPC recusa com `extension_removed` (ou devolve o recibo de uma repetição);
-    // conferir a compatibilidade antes daria o motivo errado.
+
+
     if (!installed.removed_at) {
       const artifact = await admin
         .from("extension_artifacts")

@@ -1,52 +1,6 @@
 /**
- * PATCH /api/v1/admin/tenants/[id]/members/[userId]/email — o admin da
- * plataforma corrige o e-mail de LOGIN de um membro do tenant.
- *
- * O caso de uso é o cadastro com o endereço errado: a pessoa não recebe a
- * confirmação, não consegue recuperar a senha e ninguém mais consegue entrar em
- * contato. O e-mail NÃO é imutável — mas ele é o identificador de login, e por
- * isso a troca passa por todas as dependências:
- *
- *  - AUTENTICAÇÃO: o e-mail mora em `auth.users` (GoTrue). A troca é pela API
- *    admin com `email_confirm: true` — sem ela, o GoTrue exigiria confirmar no
- *    endereço NOVO, e numa instalação sem SMTP (o estado de um primeiro deploy)
- *    esse e-mail nunca sai: a troca ficaria pendente para sempre. Quem confirma
- *    aqui é o admin da plataforma, com MFA, e o ato fica auditado.
- *  - UNICIDADE: o GoTrue recusa e-mail já usado por outro login — em QUALQUER
- *    organização desta instalação —, e a recusa vira 409 com mensagem clara.
- *  - LOGIN / RECUPERAÇÃO DE SENHA / CÓDIGOS DE RECUPERAÇÃO: todos procuram a
- *    pessoa pelo e-mail em `auth.users` na hora (`useRecoveryCode`,
- *    `requestPasswordReset`), então passam a valer para o endereço novo sem
- *    nenhuma cópia a atualizar. Nenhuma tabela pública guarda o e-mail de login
- *    (conferido: a auditoria guarda só hash).
- *  - SESSÕES: continuam válidas. O e-mail não é credencial de sessão; a pessoa
- *    segue logada e usa o endereço novo no próximo login.
- *  - CONVITES pendentes para o endereço antigo continuam amarrados a ele — e é
- *    o certo: o convite é para quem controla aquela caixa.
- *
- * As três guardas que a decisão do dono exigiu para a troca (recorte do #1967):
- *
- *  (a) A EMPRESA FICA SABENDO. Um aviso `email_de_login_trocado` na Central de
- *      CADA organização em que a pessoa tem acesso ATIVO — o login é um só na
- *      instalação, então toda empresa que ele abre precisa saber, não só a que
- *      o admin escolheu na URL. Com o nome da pessoa e a data — NUNCA um
- *      endereço (a Central é lida por toda a empresa). O tenant do path também
- *      precisa ser um desses: vínculo revogado é 404, para que a empresa avisada
- *      não seja uma em que a pessoa já não está. Gravados ANTES do GoTrue: se
- *      os avisos não gravam, nada é trocado (falha fechada na ação); se o
- *      GoTrue recusar depois, os avisos recém-criados são desfeitos.
- *  (b) O ENDEREÇO ANTIGO FICA SABENDO. Depois da troca, um e-mail à caixa
- *      anterior, com a marca da instalação (`marcaDaSaida`) e sem o endereço
- *      novo. Falha ABERTA: sem envio configurado (o estado de um primeiro
- *      deploy) a troca segue, e o registro diz que o aviso não saiu.
- *  (c) QUEM TEM FATOR PROVA. `requirePlatformAdminEscrita()` → `mfaEmDividaEstrita()`:
- *      o admin com TOTP cadastrado precisa da sessão `aal2`; sem fator, a
- *      política de MFA é opcional e a troca segue.
- *
- * O que fica de fora, de propósito: trocar o e-mail de um ADMIN DA PLATAFORMA.
- * Um admin trocando o e-mail de outro seria o caminho para tomar a conta dele
- * (o endereço novo recebe a recuperação de senha). Isso se faz pelo próprio
- * dono da conta, não pela gestão de tenants.
+ * PATCH /api/v1/admin/tenants/[id]/members/[userId]/email — the platform
+ * admin corrects a tenant member's LOGIN email address.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -55,34 +9,34 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit, hashEmail } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { sendEmail } from "@/lib/email/roteador";
-import { buildAvisoDeTrocaDeEmail } from "@/lib/email/templates/aviso-de-troca-de-email";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
+import { outputBranding } from "@/lib/branding/exit";
+import { sendEmail } from "@/lib/email/router";
+import { buildEmailChangeNotice } from "@/lib/email/templates/notice-of-email-switch";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { FUSO_PADRAO, fusoValido } from "@/lib/tempo/fusos";
+import { DEFAULT_TIME_ZONE, validTimeZone } from "@/lib/time/time-zones";
 
 const bodySchema = z.object({
-  email: z.string().trim().toLowerCase().email("E-mail inválido").max(254),
+  email: z.string().trim().toLowerCase().email("Invalid email").max(254),
 });
 
-type AvisoAoEnderecoAntigo = "enviado" | "sem_envio_configurado" | "sem_endereco_anterior" | "falhou";
+type OldAddressNotice = "enviado" | "sem_envio_configurado" | "sem_endereco_anterior" | "falhou";
 
-/** O nome que vai para a Central. Nunca um endereço — nem quando o nome é um. */
-function nomeParaOAviso(metadata: Record<string, unknown> | undefined): string {
-  const nome = typeof metadata?.full_name === "string" ? metadata.full_name.trim() : "";
-  return nome && !nome.includes("@") ? nome : "uma pessoa da equipe";
+/** Name shown in the alerts center. Never an email address, even if entered as the name. */
+function noticeDisplayName(metadata: Record<string, unknown> | undefined): string {
+  const displayName = typeof metadata?.full_name === "string" ? metadata.full_name.trim() : "";
+  return displayName && !displayName.includes("@") ? displayName : "a team member";
 }
 
-function dataNoFuso(idioma: string, fuso: string | null | undefined): string {
-  const timeZone = fuso && fusoValido(fuso) ? fuso : FUSO_PADRAO;
+function dateInTimezone(idioma: string, localeTimezone: string | null | undefined): string {
+  const timeZone = localeTimezone && validTimeZone(localeTimezone) ? localeTimezone : DEFAULT_TIME_ZONE;
   return new Intl.DateTimeFormat(idioma, { dateStyle: "short", timeZone }).format(new Date());
 }
 
@@ -93,7 +47,7 @@ export async function PATCH(
   const requestId = randomUUID();
   const { id, userId } = await params;
   if (!z.string().uuid().safeParse(id).success || !z.string().uuid().safeParse(userId).success) {
-    return fail("not_found", "Membro não encontrado", 404, { requestId });
+    return fail("not_found", "Member not found", 404, { requestId });
   }
 
   const supportDenied = await requireSupportWrite(id);
@@ -101,24 +55,23 @@ export async function PATCH(
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   let email: string;
   try {
     email = bodySchema.parse(await req.json()).email;
   } catch {
-    return fail("validation_failed", "Informe um e-mail válido.", 400, { requestId });
+    return fail("validation_failed", "Enter a valid email.", 400, { requestId });
   }
 
   const admin = createAdminClient();
 
-  // Todos os vínculos ATIVOS do login (o e-mail vale para todos eles). A
-  // pessoa precisa ter acesso ativo a ESTE tenant: a rota é da gestão de
-  // tenants, e o par do path é o que o admin escolheu na tela.
-  const [lidoVinculos, lidoAdmin] = await Promise.all([
+  // All ACTIVE memberships for the login (the email applies to all of them).
+  // The member must have active access to THIS tenant:
+  const [membershipsResult, adminResult] = await Promise.all([
     admin
       .from("user_organizations")
       .select("organization_id")
@@ -131,103 +84,103 @@ export async function PATCH(
       .is("revoked_at", null)
       .maybeSingle(),
   ]);
-  // Falha FECHADA: sem saber se o alvo é admin da plataforma, a guarda contra
-  // tomada de conta não decide — e um `null` de erro leria como "não é".
-  const erroDeLeitura = lidoVinculos.error ?? lidoAdmin.error;
-  if (erroDeLeitura) {
+  // Fail CLOSED: the account takeover guard cannot decide without knowing
+  // whether the target is a platform admin; an error `null` would read as "no".
+  const readError = membershipsResult.error ?? adminResult.error;
+  if (readError) {
     logger.error("[admin.members.email] leitura das guardas falhou; e-mail NÃO trocado", {
       requestId,
       organization_id: id,
-      erro: erroDeLeitura.message,
+      erro: readError.message,
     });
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
-  const orgIds: string[] = (lidoVinculos.data ?? []).map((v: { organization_id: string }) => v.organization_id);
-  const ehAdmin = lidoAdmin.data;
+  const orgIds: string[] = (membershipsResult.data ?? []).map((v: { organization_id: string }) => v.organization_id);
+  const ehAdmin = adminResult.data;
   if (!orgIds.includes(id)) {
-    return fail("not_found", "Membro sem acesso ativo neste tenant.", 404, { requestId });
+    return fail("not_found", "Member has no active access in this tenant.", 404, { requestId });
   }
   if (ehAdmin) {
     return fail(
       "forbidden",
-      "O e-mail de um administrador da plataforma não se troca por aqui: só o próprio dono da conta pode mudá-lo.",
+      "A platform administrator's email can't be changed here: only the account owner can change it.",
       403,
       { requestId },
     );
   }
 
-  const { data: atual, error: leituraErr } = await admin.auth.admin.getUserById(userId);
-  if (leituraErr || !atual?.user) {
-    return fail("not_found", "Login não encontrado.", 404, { requestId });
+  const { data: current, error: leituraErr } = await admin.auth.admin.getUserById(userId);
+  if (leituraErr || !current?.user) {
+    return fail("not_found", "Login not found.", 404, { requestId });
   }
-  const anterior = (atual.user.email ?? "").toLowerCase();
-  if (anterior === email) {
-    return fail("state_conflict", "Este já é o e-mail desta pessoa.", 409, { requestId });
+  const previous = (current.user.email ?? "").toLowerCase();
+  if (previous === email) {
+    return fail("state_conflict", "This is already this person's email.", 409, { requestId });
   }
 
-  // O fuso de cada empresa a avisar (a data do aviso é a do relógio dela).
-  const { data: fusos, error: fusosErr } = await admin
+  // Use each notified company's timezone to date its alert.
+  const { data: timezones, error: timezonesError } = await admin
     .from("organizations")
     .select("id, timezone")
     .in("id", orgIds);
-  if (fusosErr) {
+  if (timezonesError) {
     logger.error("[admin.members.email] leitura dos fusos falhou; e-mail NÃO trocado", {
       requestId,
       organization_id: id,
-      erro: fusosErr.message,
+      erro: timezonesError.message,
     });
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
-  const fusoDe = new Map<string, string | null>(
-    (fusos ?? []).map((o: { id: string; timezone: string | null }) => [o.id, o.timezone]),
+  const timezoneByOrg = new Map<string, string | null>(
+    (timezones ?? []).map((o: { id: string; timezone: string | null }) => [o.id, o.timezone]),
   );
-  const vinculos = orgIds.map((orgId) => ({ orgId, fuso: fusoDe.get(orgId) ?? null }));
+  const memberships = orgIds.map((orgId) => ({ orgId, fuso: timezoneByOrg.get(orgId) ?? null }));
 
-  // (a) A Central ANTES do GoTrue: troca invisível para a empresa não acontece.
-  const fusoDaOrg = fusoDe.get(id) ?? null;
-  const nome = nomeParaOAviso(atual.user.user_metadata);
-  const { data: itens, error: centralErr } = await admin
+  // (a) Notify the alerts center BEFORE GoTrue so the change cannot go unnoticed by the company.
+  const orgTimezone = timezoneByOrg.get(id) ?? null;
+  const displayName = noticeDisplayName(current.user.user_metadata);
+  const { data: items, error: centralErr } = await admin
     .from("agent_inbox_items")
     .insert(
-      vinculos.map((v) => ({
+      memberships.map((v) => ({
         organization_id: v.orgId,
         kind: "email_de_login_trocado",
         severity: "warn",
-        title: "E-mail de login trocado pelo administrador da plataforma",
-        body: `O e-mail de login de ${nome} foi trocado pelo administrador da plataforma em ${dataNoFuso("pt-BR", v.fuso)}.`,
+        title: "Login email changed by the platform administrator",
+        body: `The login email for ${displayName} was changed by the platform administrator on ${dateInTimezone("pt-BR", v.fuso)}.`,
       })),
     )
     .select("id");
-  if (centralErr || !itens || itens.length !== vinculos.length) {
+  if (centralErr || !items || items.length !== memberships.length) {
     logger.error("[admin.members.email] aviso na Central falhou; e-mail NÃO trocado", {
       requestId,
       organization_id: id,
       erro: centralErr?.message,
     });
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
-  const avisosNaCentral = (itens as Array<{ id: string }>).map((i) => i.id);
+  const alerts = (items as Array<{ id: string }>).map((i) => i.id);
 
   const { error } = await admin.auth.admin.updateUserById(userId, {
     email,
     email_confirm: true,
   });
-  // #3696: o `getUser` da pessoa está no cache curto; sem isto, o e-mail velho segue até 30 s.
-  invalidarUsuario(userId);
+  // #3696: the user's `getUser` result is cached briefly; otherwise the old email persists for up to 30 seconds.
+  invalidateUser(userId);
   if (error) {
-    // Compensação: os avisos diziam que a troca aconteceu, e ela não aconteceu.
-    const { error: desfazerErr } = await admin
+    // Rollback: the alerts said the change happened, but it did not.
+    const { error: rollbackError } = await admin
       .from("agent_inbox_items")
       .delete()
-      .in("id", avisosNaCentral);
-    if (desfazerErr) {
+      .in("id", alerts);
+    if (rollbackError) {
       logger.warn("[admin.members.email] avisos na Central ficaram sem troca", {
         requestId,
         organization_id: id,
-        erro: desfazerErr.message,
+        erro: rollbackError.message,
       });
     }
-    // GoTrue: `email_exists` (422) quando outro login já usa o endereço.
+    // GoTrue returns `email_exists` (422) when another login already uses the address.
     const code = (error as { code?: string }).code;
     if (
       code === "email_exists" ||
@@ -235,7 +188,7 @@ export async function PATCH(
     ) {
       return fail(
         "state_conflict",
-        "Este e-mail já é usado por outro login nesta instalação.",
+        "This email is already used by another login on this installation.",
         409,
         {
           requestId,
@@ -243,34 +196,34 @@ export async function PATCH(
       );
     }
     if (code === "validation_failed" || code === "email_address_invalid") {
-      return fail("validation_failed", "O provedor de autenticação recusou este e-mail.", 400, {
+      return fail("validation_failed", "The authentication provider refused this email.", 400, {
         requestId,
       });
     }
-    return fail("internal_error", "Não foi possível trocar o e-mail agora.", 500, { requestId });
+    return fail("internal_error", "Couldn't change the email right now.", 500, { requestId });
   }
 
-  // (b) O endereço antigo, depois da troca. Falha aberta: informar não pode
-  // desfazer a ação que já aconteceu.
-  let avisoAoAntigo: AvisoAoEnderecoAntigo = "sem_endereco_anterior";
-  if (anterior) {
+  // (b) Notify the old address after the change. Fail open: a failed notice
+  // cannot undo the completed change.
+  let oldAddressNotice: OldAddressNotice = "sem_endereco_anterior";
+  if (previous) {
     try {
-      const idioma = normalizarIdioma(
-        typeof atual.user.user_metadata?.locale === "string" ? atual.user.user_metadata.locale : null,
+      const idioma = normalizeLanguage(
+        typeof current.user.user_metadata?.locale === "string" ? current.user.user_metadata.locale : null,
       );
-      const marca = await marcaDaSaida(id, { semMemo: true });
-      const corpo = buildAvisoDeTrocaDeEmail({ marca, idioma, data: dataNoFuso(idioma, fusoDaOrg) });
-      const envio = await sendEmail({ to: anterior, fromName: marca.nome, ...corpo });
-      avisoAoAntigo = envio.ok ? "enviado" : envio.error === "not_configured" ? "sem_envio_configurado" : "falhou";
-      if (!envio.ok) {
+      const branding = await outputBranding(id, { semMemo: true });
+      const requestBody = buildEmailChangeNotice({ marca: branding, idioma, data: dateInTimezone(idioma, orgTimezone) });
+      const delivery = await sendEmail({ to: previous, fromName: branding.nome, ...requestBody });
+      oldAddressNotice = delivery.ok ? "enviado" : delivery.error === "not_configured" ? "sem_envio_configurado" : "falhou";
+      if (!delivery.ok) {
         logger.warn("[admin.members.email] aviso ao endereço antigo não saiu", {
           requestId,
           organization_id: id,
-          erro: envio.error,
+          erro: delivery.error,
         });
       }
     } catch (err) {
-      avisoAoAntigo = "falhou";
+      oldAddressNotice = "falhou";
       logger.warn("[admin.members.email] aviso ao endereço antigo lançou", {
         requestId,
         organization_id: id,
@@ -279,7 +232,7 @@ export async function PATCH(
     }
   }
 
-  // Só hash: a auditoria não guarda e-mail em claro (dado pessoal).
+  // Hashes only: the audit log does not store plaintext email addresses (personal data).
   void audit({
     action: "member.email_changed",
     actorUserId: adminCtx.user.id,
@@ -290,10 +243,10 @@ export async function PATCH(
     resourceId: userId,
     requestId,
     metadata: {
-      email_hash_anterior: anterior ? hashEmail(anterior) : null,
+      email_hash_anterior: previous ? hashEmail(previous) : null,
       email_hash_novo: hashEmail(email),
-      avisos_na_central: avisosNaCentral,
-      aviso_ao_endereco_antigo: avisoAoAntigo,
+      avisos_na_central: alerts,
+      aviso_ao_endereco_antigo: oldAddressNotice,
     },
   });
 

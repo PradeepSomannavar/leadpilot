@@ -8,29 +8,25 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { translate } from "@/lib/i18n/dicionario";
+import { isModuleEnabled } from "@/lib/installation/modules";
 
 export const dynamic = "force-dynamic";
 const patchSchema = z.object({
   enabled: z.boolean(),
   default_valid_days: z.number().int().positive().max(365),
   default_conditions: z.string().max(4000).nullable(),
-  // N2 — OPCIONAL de propósito (não obrigatório como o plano escrevia): a
-  // tela de Configurações › Propostas manda só os 3 campos antigos, e ela não
-  // está no escopo desta task. Obrigatório quebraria o salvar dela com 422.
+  // N2 — intentionally OPTIONAL, not required as the plan stated:
   followup_dias: z.number().int().positive().max(365).optional(),
   avisar_no_whatsapp: z.boolean().optional(),
 });
 
 /**
- * Doc 79: com o módulo desligado na INSTALAÇÃO, esta rota não existe — nenhuma
- * empresa vê nem liga Propostas. 404, o mesmo de `seModuloDesligado` do banco
- * externo. Vem depois do papel (403 antes de 404: não diz a quem não pode o
- * que está instalado).
+ * Doc 79: when the module is disabled for the INSTALLATION, this route does not exist:
+ * no organization can see or enable Proposals.
  */
-async function seModuloDesligado(requestId: string): Promise<Response | null> {
-  if (await moduloLigado(createAdminClient(), "propostas")) return null;
+async function ifModuleDisabled(requestId: string): Promise<Response | null> {
+  if (await isModuleEnabled(createAdminClient(), "propostas")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 
@@ -38,18 +34,17 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "organizations" });
   if (!authz.ok) return authz.response;
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const isDisabled = await ifModuleDisabled(requestId);
+  if (isDisabled) return isDisabled;
   const supabase = await createClient();
   const { data } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
-  const propostasGravadas = (data?.settings as Record<string, unknown> | null)?.proposals as Record<string, unknown> | null;
-  // N2 — o default de `followup_dias` vale também para organização que gravou
-  // o objeto ANTES do knob existir (o `??` abaixo só cobriria `proposals`
-  // inteiramente ausente).
+  const savedProposals = (data?.settings as Record<string, unknown> | null)?.proposals as Record<string, unknown> | null;
+  // N2 — the `followup_dias` default also applies to organizations that saved
+  // the object BEFORE the setting existed (the `??` below would only cover `proposals` itself).
   const proposals = {
     followup_dias: 3,
     avisar_no_whatsapp: true,
-    ...(propostasGravadas ?? { enabled: false, default_valid_days: 15, default_conditions: null }),
+    ...(savedProposals ?? { enabled: false, default_valid_days: 15, default_conditions: null }),
   };
   return ok(proposals, { requestId });
 }
@@ -61,27 +56,24 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "organizations" });
   if (!authz.ok) return authz.response;
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const isDisabled = await ifModuleDisabled(requestId);
+  if (isDisabled) return isDisabled;
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
-  // ADMIN CLIENT, nao createClient() — RLS de organizations so permite
-  // UPDATE a platform_admin; um manager comum casaria 0 linhas em silencio
-  // (issue #144, ver settings/routing/route.ts). O gate de papel acima
-  // continua sendo a protecao real.
+  // ADMIN CLIENT, not createClient() — RLS on organizations only allows
+  // UPDATE by platform_admin;
   const supabase = createAdminClient();
-  const { data: atual } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
-  const settingsAtual = (atual?.settings as Record<string, unknown> | null) ?? {};
-  // N2 — merge raso sobre o `proposals` já gravado (não substituição cega):
-  // a tela antiga manda só os 3 campos de sempre; sem isto, cada salvar dela
-  // apagaria o `followup_dias` de volta para o default.
-  const proposalsAtual = (settingsAtual.proposals as Record<string, unknown> | null) ?? {};
-  const settingsMesclado = { ...settingsAtual, proposals: { ...proposalsAtual, ...parsed.data } };
+  const { data: existingValue } = await supabase.from("organizations").select("settings").eq("id", authz.org.orgId).single();
+  const existingSettings = (existingValue?.settings as Record<string, unknown> | null) ?? {};
+  // N2 — shallow merge into stored `proposals` rather than replacing it blindly:
+  // the old UI still sends only its usual three fields.
+  const currentProposals = (existingSettings.proposals as Record<string, unknown> | null) ?? {};
+  const mergedSettings = { ...existingSettings, proposals: { ...currentProposals, ...parsed.data } };
 
-  const { error } = await supabase.from("organizations").update({ settings: settingsMesclado }).eq("id", authz.org.orgId);
-  if (error) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+  const { error } = await supabase.from("organizations").update({ settings: mergedSettings }).eq("id", authz.org.orgId);
+  if (error) return fail("internal_error", t("Could not save."), 500, { requestId });
 
   void audit({
     action: "proposals.config_changed", actorUserId: authz.user.id, organizationId: authz.org.orgId,

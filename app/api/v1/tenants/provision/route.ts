@@ -1,23 +1,6 @@
 /**
- * POST /api/v1/tenants/provision — um sistema externo cria (ou reencontra,
- * idempotente por integração + id externo) uma organização e recebe uma chave
- * de API `dsk_…` para operá-la.
- *
- * Decisão do dono (doc 38, opção b): a porta existe, mas a chave é do DONO DA
- * INSTALAÇÃO — `TENANT_PROVISIONING_SECRET` no `.env`, nunca uma chave de
- * organização — e nasce DESLIGADA. Sem o segredo (ou com um curto demais), a
- * rota responde 404: para quem não ligou, ela não existe. É uma segunda porta
- * de cadastro que não passa pela chave de cadastro da instalação, então só quem
- * já manda na instalação pode abri-la.
- *
- * O `organization_id` não vem do cliente em momento nenhum: ele nasce aqui, ou é
- * reencontrado pelo marcador que o próprio provisionamento gravou.
- *
- * A chave devolvida tem `mcp:read`/`mcp:write` e papel `agent` — abre as
- * ferramentas e rotas de atendente, não as de `ai_operator`/`manager` (ver
- * `lib/tenants/api-key.ts`). E não há teto de organizações por instalação:
- * quem tem o segredo cria quantas quiser, variando `external_id`. É por isso
- * que o segredo é do dono da instalação e a rota nasce desligada.
+ * POST /api/v1/tenants/provision — an external system creates (or finds again,
+ * idempotently by integration + external ID) an organization and receives a key …
  */
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -26,12 +9,12 @@ import { checkRateLimit, peekRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import {
-  EmailJaTemContaError,
+  EmailAlreadyHasAccountError,
   ProvisionConflictError,
   provisionExternalTenant,
 } from "@/lib/auth/provision";
 import { env } from "@/lib/env";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { logger } from "@/lib/logger";
 import { extractBearer } from "@/lib/mcp/auth";
 import { provisionTenantSchema, type ProvisionTenantInput } from "@/lib/schemas/tenant-provisioning";
@@ -40,72 +23,56 @@ import { rotateIntegrationApiKey } from "@/lib/tenants/api-key";
 
 export const dynamic = "force-dynamic";
 
-/** Abaixo disto o segredo é adivinhável, e a rota fica desligada. */
-const TAMANHO_MINIMO_DO_SEGREDO = 32;
-/** FALHAS por IP por minuto — acima disto é varredura de segredo, não integração. */
-const FALHAS_POR_MINUTO = 10;
+/** Below this length the secret is guessable, so the route stays disabled. */
+const MIN_SECRET_LENGTH = 32;
+/** FAILURES per IP per minute. Above this is secret guessing, not integration traffic. */
+const FAILURES_PER_MINUTE = 10;
 
-function segredoDaInstalacao(): string | null {
-  const segredo = env.TENANT_PROVISIONING_SECRET.trim();
-  return segredo.length >= TAMANHO_MINIMO_DO_SEGREDO ? segredo : null;
+function installationSecret(): string | null {
+  const secretValue = env.TENANT_PROVISIONING_SECRET.trim();
+  return secretValue.length >= MIN_SECRET_LENGTH ? secretValue : null;
 }
 
-/**
- * Comparação em tempo constante; tamanhos diferentes nunca autenticam.
- *
- * O extrator é o canônico do repo (`/^Bearer\s+(.+)$/i`), e não um
- * `startsWith("Bearer ")` próprio: este é sensível a maiúscula e a exatamente
- * um espaço, e um parceiro que mandasse `bearer <segredo>` levaria 401 aqui e
- * 200 em qualquer outra rota com bearer.
- */
-function bearerConfere(req: NextRequest, esperado: string): boolean {
-  const recebido = extractBearer(req.headers.get("authorization")) ?? "";
-  const a = Buffer.from(recebido);
-  const b = Buffer.from(esperado);
+/** Constant-time comparison; inputs of different lengths never authenticate. */
+function bearerMatches(req: NextRequest, expected: string): boolean {
+  const received = extractBearer(req.headers.get("authorization")) ?? "";
+  const a = Buffer.from(received);
+  const b = Buffer.from(expected);
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  const esperado = segredoDaInstalacao();
-  if (!esperado) return fail("not_found", "Not found.", 404, { requestId });
+  const expected = installationSecret();
+  if (!expected) return fail("not_found", "Not found.", 404, { requestId });
 
-  // O limite existe para quem tenta ADIVINHAR o segredo, então ele conta
-  // FALHAS, não chamadas: a integração legítima acerta e nunca esbarra nele.
-  //
-  // Sem IP não há balde por IP — e isto é decisão de segurança, a mesma de
-  // `lib/auth/rate-limit.ts:88`. Um sentinela `"desconhecido"` jogaria todo
-  // mundo num balde só, e o kit self-host expõe o app sem proxy, então
-  // `x-forwarded-for` ausente é o caminho NORMAL: o atacante dividiria o balde
-  // com a integração e derrubaria a rota da instalação inteira. O balde por IP
-  // é isolamento, nunca prova de origem: forjar o header só troca de balde.
-  const ip = ipDoCliente(req.headers);
-  const balde = ip === null ? null : `tenants_provision:falha:ip:${ip}`;
-  const falhas = balde === null ? 0 : await peekRateLimit(balde, 60);
-  // Tipado como mapa de strings de propósito: o ternário devolveria a UNIÃO
-  // `{} | {…}`, e sob `exactOptionalPropertyTypes` a união espalhada carrega as
-  // chaves como `?: undefined` — que não é `HeadersInit`. O tipo explícito é o
-  // que existe de menos invasivo aqui; alargar `HeadersInit` seria o contrário.
-  const cabecalhosDoLimite: Record<string, string> =
-    balde === null
+  // The limit is for callers trying to GUESS the secret, so it counts
+  // FAILURES, not calls: a legitimate integration gets it right and never hits the limit.
+  const ip = clientIpFromHeaders(req.headers);
+  const bucket = ip === null ? null : `tenants_provision:falha:ip:${ip}`;
+  const failures = bucket === null ? 0 : await peekRateLimit(bucket, 60);
+  // Intentionally typed as a string map: the ternary would return the UNION
+  // `{} | {…}`, and with `exactOptionalPropertyTypes` the spread union carries the …
+  const rateLimitHeaders: Record<string, string> =
+    bucket === null
       ? {}
       : {
-          "X-RateLimit-Limit": String(FALHAS_POR_MINUTO),
-          "X-RateLimit-Remaining": String(Math.max(0, FALHAS_POR_MINUTO - falhas)),
+          "X-RateLimit-Limit": String(FAILURES_PER_MINUTE),
+          "X-RateLimit-Remaining": String(Math.max(0, FAILURES_PER_MINUTE - failures)),
         };
-  if (balde !== null && falhas >= FALHAS_POR_MINUTO) {
+  if (bucket !== null && failures >= FAILURES_PER_MINUTE) {
     return fail("rate_limited", "Too many requests.", 429, {
       requestId,
-      headers: { ...cabecalhosDoLimite, "Retry-After": "60" },
+      headers: { ...rateLimitHeaders, "Retry-After": "60" },
     });
   }
 
-  if (!bearerConfere(req, esperado)) {
-    if (balde !== null) await checkRateLimit(balde, FALHAS_POR_MINUTO, 60);
-    return fail("unauthenticated", "Credencial inválida.", 401, {
+  if (!bearerMatches(req, expected)) {
+    if (bucket !== null) await checkRateLimit(bucket, FAILURES_PER_MINUTE, 60);
+    return fail("unauthenticated", "Invalid credential.", 401, {
       requestId,
-      headers: cabecalhosDoLimite,
+      headers: rateLimitHeaders,
     });
   }
 
@@ -145,15 +112,15 @@ export async function POST(req: NextRequest): Promise<Response> {
       {
         status: replay ? 200 : 201,
         requestId,
-        // A resposta carrega a chave em texto, uma vez só: nenhum cache guarda.
-        headers: { ...cabecalhosDoLimite, "Cache-Control": "no-store" },
+        // The response includes the plaintext key just once; no cache keeps it.
+        headers: { ...rateLimitHeaders, "Cache-Control": "no-store" },
       },
     );
   } catch (err) {
-    if (err instanceof EmailJaTemContaError) {
+    if (err instanceof EmailAlreadyHasAccountError) {
       return fail(
         "owner_email_ja_tem_conta",
-        "Esse e-mail já tem conta nesta instalação — convide a pessoa pela tela da empresa.",
+        "That email already has an account on this installation — invite the person through the company's screen.",
         409,
         { requestId },
       );
@@ -161,19 +128,17 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof ProvisionConflictError) {
       return fail(
         "provisioning_conflict",
-        "Já existe uma organização com este identificador que não nasceu deste provisionamento.",
+        "There's already an organization with this identifier that wasn't created by this provisioning.",
         409,
         { requestId },
       );
     }
-    // #2846 (doc 146): com a cobrança ligada e planos oferecidos sem um padrão, o
-    // gatilho da 0679 não deixa a empresa nascer sem plano. É configuração da
-    // instalação, não falha: o integrador recebe o motivo, e repetir depois que
-    // houver padrão funciona (o dono já criado é reaproveitado).
+    // #2846 (doc 146): with billing active and plans offered without a default, the
+    // trigger from 0679 prevents creating a company without a plan.
     if (err instanceof Error && err.message.includes("plano_obrigatorio")) {
       return fail(
         "plano_obrigatorio",
-        "Esta instalação cobra por plano e ainda não tem um plano padrão para empresas novas. Peça a quem administra para definir um.",
+        "This installation charges per plan and doesn't have a default plan for new companies yet. Ask whoever administers it to set one.",
         409,
         { requestId },
       );
@@ -182,6 +147,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       requestId,
       erro: err instanceof Error ? err.message : String(err),
     });
-    return fail("internal_error", "Não foi possível provisionar a organização.", 500, { requestId });
+    return fail("internal_error", "Couldn't provision the organization.", 500, { requestId });
   }
 }

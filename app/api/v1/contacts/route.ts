@@ -2,8 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/contacts — list (handler em ./_handler.ts)
  * POST /api/v1/contacts — create (handler em ./_handler.ts)
- *
- * Thin wrapper: auth + Zod + ok/fail. Lógica em listContactsHandler/createContactHandler.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -14,15 +12,15 @@ import { ok, fail } from "@/lib/api/wrappers";
 import type { Actor } from "@/lib/api/handlers/types";
 import { requireRole } from "@/lib/auth/require-role";
 import { extractBearer, validateBearerToken, ensureRole, ensureScope, McpAuthError } from "@/lib/mcp/auth";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import {
-  contactCreateSchemaDoPais,
+  contactCreateSchemaForCountry,
   contactListQuerySchema,
   validateRequest,
   type ContactCreate,
 } from "@/lib/schemas";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -31,24 +29,8 @@ import { listContactsHandler, createContactHandler } from "./_handler";
 export const dynamic = "force-dynamic";
 
 /**
- * Resolução de identidade para GET /api/v1/contacts — dois modos, uma fonte
- * de verdade cada:
- *
- *  a) Sessão de navegador (cookie) → `requireRole("viewer", …)`, o MESMO gate
- *     usado no resto de `/api/v1/*` (rank efetivo do banco + MFA de sessão).
- *  b) `Authorization: Bearer dsk_…` → `validateBearerToken()` (`lib/mcp/auth.ts`),
- *     o autenticador de `api_tokens` que o MCP server já usa. `organization_id`
- *     vem da LINHA DO TOKEN no banco — nunca de query/body do cliente — então
- *     não existe caminho para um Bearer de uma org ler contatos de outra.
- *
- * Erro de token (ausente/inválido/revogado/expirado) fecha em 401; token válido
- * sem o scope `mcp:read` (ou role abaixo de `viewer`) fecha em 403. Nenhum dos
- * dois ramos loga o header ou o plaintext do token.
- *
- * ⚠️ NÃO BASTA implementar isto aqui: o `proxy.ts` global roda ANTES de
- * qualquer route handler e só reconhece cookie de sessão — sem uma entrada em
- * `lib/auth/public-paths.ts` para `/api/v1/contacts`, todo Bearer recebe 401
- * do proxy antes de chegar neste arquivo. Ver o comentário lá.
+ * Identity resolution for GET /api/v1/contacts — two modes, each with one
+ * source of truth:
  */
 type ContactsAuth =
   | { ok: true; organizationId: string; actor: Actor; supabase: SupabaseClient; idioma?: Idioma }
@@ -89,7 +71,7 @@ async function resolveContactsAuth(req: NextRequest, requestId: string): Promise
       throw err;
     }
 
-    // organization_id vem do TOKEN (fonte confiável), nunca do cliente.
+    // organization_id comes from the TOKEN (trusted source), never from the client.
     return {
       ok: true,
       organizationId: auth.organizationId,
@@ -115,13 +97,13 @@ export async function GET(req: NextRequest): Promise<Response> {
   const auth = await resolveContactsAuth(req, requestId);
   if (!auth.ok) return auth.response;
   const { organizationId, actor, supabase, idioma } = auth;
-  const t = (texto: string) => traduzir(texto, idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, idioma ?? "en");
 
   const url = new URL(req.url);
   const qsParsed = contactListQuerySchema.safeParse({
     search: url.searchParams.get("search") ?? undefined,
-    // `getAll` (#1274): a repetição na URL soe viva pelo `getAll`. Um `get` leria
-    // so a primeira e a tela mostraria uma escolha que a lista ignora.
+    // `getAll` (#1274): repeated URL values are read with `getAll`. A `get` would read
+    // only the first, and the UI would show a selection the list ignores.
     tag: url.searchParams.getAll("tag"),
     modo: url.searchParams.get("modo") ?? undefined,
     source: url.searchParams.get("source") ?? undefined,
@@ -133,7 +115,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     order_dir: url.searchParams.get("order_dir") ?? undefined,
   });
   if (!qsParsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: qsParsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -165,20 +147,19 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // spec 13 §4: writing requires agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const activeOrg = authz.org;
 
-  // O documento do titular é validado pela régua do PAÍS da organização (issue
-  // #1033): quem decide é a coluna `organizations.country`, nunca o corpo da
-  // requisição — mesma doutrina da moeda em `lib/catalogo/moeda-da-org.ts`.
-  const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
+  // The data subject's document is validated using the organization's COUNTRY rules (issue
+  // #1033):
+  const profile = await organizationProfile(supabase, activeOrg.orgId);
 
   let input;
   try {
-    input = await validateRequest(contactCreateSchemaDoPais(perfil), req);
+    input = await validateRequest(contactCreateSchemaForCountry(profile), req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -194,9 +175,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       supabase,
       {
         organization_id: activeOrg.orgId,
-        // O PAPEL vai junto porque a criação no "Só os seus" decide por ele:
-        // só Atendente ganha a conversa do contato novo (#3479). É a mesma
-        // forma que as rotas de conversa já usam no `actor`.
+        // The ROLE is passed along because creation in "Only yours" depends on it:
+        // only an agent is assigned the new contact's conversation (#3479).
         actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: user.idioma,

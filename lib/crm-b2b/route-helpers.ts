@@ -1,6 +1,3 @@
-/**
- * Helpers de rota para CRM B2B — Zod + ApiError → fail().
- */
 import { ZodError } from "zod";
 import { randomUUID } from "node:crypto";
 
@@ -8,18 +5,11 @@ import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import type { RoleCheck } from "@/lib/auth/require-role";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * Empresas, pessoas e importação são MÓDULO OPCIONAL da instalação, desligado
- * por padrão (doc 68, `lib/instalacao/modulos.ts`). Desligado, nenhuma rota
- * dele existe: 404, a mesma resposta de uma rota nunca instalada — e a mesma de
- * `notFound()` na tela. Toda rota do módulo chama isto primeiro, como as de
- * `/api/v1/external-db`.
- */
-export async function seModuloB2bDesligado(requestId: string): Promise<Response | null> {
-  if (await moduloLigado(createAdminClient(), "crm_b2b")) return null;
+export async function ifB2bModuleDisabled(requestId: string): Promise<Response | null> {
+  if (await isModuleEnabled(createAdminClient(), "crm_b2b")) return null;
   return fail("not_found", "Not found.", 404, { requestId });
 }
 
@@ -41,7 +31,7 @@ export function handleRouteError(err: unknown, requestId: string): Response {
     return fail(err.code, err.message, err.status, { requestId, details: err.details });
   }
   if (err instanceof ZodError) {
-    return fail("validation_failed", "Dados inválidos.", 422, {
+    return fail("validation_failed", "Invalid data.", 422, {
       requestId,
       details: { issues: err.issues },
     });

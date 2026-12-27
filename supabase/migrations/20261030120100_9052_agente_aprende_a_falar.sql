@@ -1,8 +1,8 @@
--- manifest: **O agente pode responder por nota de voz, por versão (ElevenLabs).** `ai_agent_versions.voz_enabled boolean not null default false` + `voz_quando text not null default 'espelhar'` com CHECK fechado (`nunca`/`espelhar`/`sempre`: três comportamentos com código dedicado em `lib/agent-engine/agent/voz-do-turno.ts`; coluna nova, então o CHECK não quebra `update.sh` de ninguém). Nasce DESLIGADO em toda versão existente, como `video_frames_enabled` (0058). `fn_ai_agent_version_content_immutable` passa a cobrir as duas colunas — corpo copiado da última definição em vigor (0616: `handoff_legal_enabled`, `proposal_ai_draft_enabled`, `inbound_debounce_ms`, `search_path = ''`) mais as duas linhas; sem elas uma versão publicada ficaria editável nesses campos. Idempotente; espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116).
+-- manifest: **O agente pode responder por nota de voz, por versão (ElevenLabs).** `ai_agent_versions.voz_enabled boolean not null default false` + `voz_quando text not null default 'espelhar'` com CHECK fechado (`nunca`/`espelhar`/`sempre`: três comportamentos com código dedicado em `lib/agent-engine/agent/turn-voice.ts`; coluna nova, então o CHECK não quebra `update.sh` de ninguém). Nasce DESLIGADO em toda versão existente, como `video_frames_enabled` (0058). `fn_ai_agent_version_content_immutable` passa a cobrir as duas colunas — corpo copiado da última definição em vigor (0616: `handoff_legal_enabled`, `proposal_ai_draft_enabled`, `inbound_debounce_ms`, `search_path = ''`) mais as duas linhas; sem elas uma versão publicada ficaria editável nesses campos. Idempotente; espelho no apêndice do `supabase/baseline.sql`, antes da VARREDURA anon (0116).
 -- ============================================================================
 -- 9052 — O AGENTE APRENDE A FALAR: `voz_enabled` + `voz_quando` por versão.
 --
--- Fase 6b do plano de voz (docs/superpowers/plans/2026-10-29-voz-elevenlabs.md).
+-- Fase 6b do plano de voz (docs/superpowers/plans/2026-10-29-voice-elevenlabs.md).
 -- Precedente: `video_frames_enabled` (migration 0058) — feature que custa
 -- dinheiro nasce DESLIGADA e por versão publicada, nunca por organização
 -- inteira (um agente de teste e um de produção na mesma org podem discordar).
@@ -10,7 +10,7 @@
 -- `voz_quando` tem o vocabulário FECHADO de propósito (ao contrário da maioria
 -- das colunas novas deste repo, que nascem abertas): são três comportamentos
 -- de PRODUTO com código dedicado para cada um
--- (`lib/agent-engine/agent/voz-do-turno.ts`), não um rótulo livre que o
+-- (`lib/agent-engine/agent/turn-voice.ts`), não um rótulo livre que o
 -- operador inventa — mais parecido com `send_ledger.status` do que com
 -- `agent_cases.kind`. Nenhum clone tem linha com valor fora da lista (coluna
 -- nova), então o CHECK não arrisca quebrar o `update.sh` de ninguém.
@@ -63,7 +63,7 @@ comment on column public.ai_agent_versions.voz_quando is
 create or replace function fn_ai_agent_version_content_immutable() returns trigger
 -- search_path fixo na PRÓPRIA definição: um create or replace sem a cláusula
 -- apaga o alter function ... set search_path da 0521 (invariante
--- tests/invariants/avisos-do-security-advisor.test.ts).
+-- tests/invariants/security-advisor-notices.test.ts).
 language plpgsql set search_path = '' as $fn$
 begin
   if old.status <> 'draft' and (

@@ -10,12 +10,12 @@ vi.mock("@/lib/event-log/register-handlers", () => ({
   ensureHandlersRegistered: vi.fn(),
 }));
 
-import { drenarEventosDoInbound, kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
+import { drainInboundEvents, kickLocalPipeline } from "@/lib/dev/kick-local-pipeline";
 import { env } from "@/lib/env";
 import { drainEventLog } from "@/lib/event-log/drain";
 
 describe("kickLocalPipeline", () => {
-  it("não propaga erro do tick do contato (contrato: nunca 5xx no webhook)", async () => {
+  it("Does not propagate contact-tick errors: webhook contract forbids 5xx", async () => {
     const admin = {
       from: () => ({
         select: () => ({
@@ -36,20 +36,18 @@ describe("kickLocalPipeline", () => {
     ).resolves.toBeUndefined();
   });
 
-  it("acorda a espera existente antes de aplicar o texto (não o contrário)", () => {
+  it("Wakes the existing wait before applying text, not afterward", () => {
     const src = readFileSync(join(process.cwd(), "lib/dev/kick-local-pipeline.ts"), "utf8");
-    const acordar = src.indexOf("await acordarFollowupPorInbound(admin, inbound)");
-    const aplicar = src.indexOf("await aplicarTextoNosFollowups(admin, inbound)");
-    expect(acordar).toBeGreaterThan(0);
-    expect(aplicar).toBeGreaterThan(acordar);
+    const wake = src.indexOf("await acordarFollowupPorInbound(admin, inbound)");
+    const apply = src.indexOf("await applyTextToFollowups(admin, inbound)");
+    expect(wake).toBeGreaterThan(0);
+    expect(apply).toBeGreaterThan(wake);
   });
 });
 
-describe("drenarEventosDoInbound — o webhook não drena a fila de todo mundo quando há worker", () => {
+describe("drenarEventosDoInbound — webhook does not drain everyone's queue when a worker exists", () => {
   const ENV_ORIGINAL = env.EVENT_LOG_WORKER_DRAINS;
-  // O 2º tick do contato depois do dreno não é o que se mede aqui: o admin
-  // falha na primeira consulta, e o contrato fail-soft engole.
-  const adminQueFalha = {
+  const adminThatFailure = {
     from: () => {
       throw new Error("sem banco neste teste");
     },
@@ -63,9 +61,9 @@ describe("drenarEventosDoInbound — o webhook não drena a fila de todo mundo q
     env.EVENT_LOG_WORKER_DRAINS = ENV_ORIGINAL;
   });
 
-  it("com worker drenando, o dreno é só da organização e dos gatilhos que inscrevem o contato", async () => {
+  it("With a draining worker, request draining covers only the organization and contact-enrollment triggers", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "true";
-    await drenarEventosDoInbound(adminQueFalha, INBOUND);
+    await drainInboundEvents(adminThatFailure, INBOUND);
 
     expect(drainEventLog).toHaveBeenCalledTimes(1);
     const [, opts] = vi.mocked(drainEventLog).mock.calls[0]!;
@@ -76,25 +74,25 @@ describe("drenarEventosDoInbound — o webhook não drena a fila de todo mundo q
     ]);
   });
 
-  it("sem worker (variável vazia), o dreno continua global — o comportamento de antes", async () => {
+  it("Without a worker, an empty variable preserves previous global draining", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "";
-    await drenarEventosDoInbound(adminQueFalha, INBOUND);
+    await drainInboundEvents(adminThatFailure, INBOUND);
 
     expect(drainEventLog).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminQueFalha]);
+    expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminThatFailure]);
   });
 
-  it("`false` explícito no .env também volta ao dreno global", async () => {
+  it("Explicit `false` in .env also restores global draining", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "false";
-    await drenarEventosDoInbound(adminQueFalha, INBOUND);
+    await drainInboundEvents(adminThatFailure, INBOUND);
 
-    expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminQueFalha]);
+    expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminThatFailure]);
   });
 
-  it("sem mensagem (captação) não há organização para escopar: segue global", async () => {
+  it("Without a message during capture, there is no organization scope and draining remains global", async () => {
     env.EVENT_LOG_WORKER_DRAINS = "true";
-    await drenarEventosDoInbound(adminQueFalha);
+    await drainInboundEvents(adminThatFailure);
 
-    expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminQueFalha]);
+    expect(vi.mocked(drainEventLog).mock.calls[0]).toEqual([adminThatFailure]);
   });
 });

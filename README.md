@@ -177,7 +177,7 @@ hostgator-setup-kit/    VPS install and update scripts
 ## Languages
 
 The interface supports several languages through [`lib/i18n/`](lib/i18n/idiomas.ts). Translations live in
-`lib/i18n/traducoes/` (English is in `en.json`). To add a language, add a new translation file there.
+`lib/i18n/translations/` (English is in `en.json`). To add a language, add a new translation file there.
 
 ## Tests
 
@@ -199,7 +199,7 @@ database invariants.
 | [`docs/white-label.md`](docs/white-label.md) | Branding and reselling: name, colors, logo, e-mails, one install per client vs shared |
 | [`docs/SETUP.md`](docs/SETUP.md) | Development setup for every integration |
 | [`hostgator-setup-kit/README.md`](hostgator-setup-kit/README.md) | VPS installation kit |
-| [`docs/ATUALIZANDO.md`](docs/ATUALIZANDO.md) | Updating an installation |
+| [`docs/UPDATING.md`](docs/UPDATING.md) | Updating an installation |
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | One-page architecture overview |
 | [`CLAUDE.md`](CLAUDE.md) | Code conventions: multi-tenancy, RLS, migrations, audit log |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Branch, commit and review flow |

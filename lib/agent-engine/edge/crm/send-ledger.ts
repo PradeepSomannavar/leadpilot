@@ -1,5 +1,5 @@
 import { ApiError } from "@/lib/api/types";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Queryable } from "../../queue/queue";
@@ -18,21 +18,14 @@ export type Row = {
   id: string;
   status: SendLedgerStatus;
   crm_message_id: string | null;
-  /**
-   * Migration 9051. Opcional no TYPE (não no banco) de propósito: dublês de
-   * teste existentes constroem este objeto sem o campo, e exigi-lo quebraria
-   * cada um — a leitura trata ausência e `null` como a mesma coisa ("nada
-   * sintetizado ainda").
-   */
+
   media_storage_path?: string | null;
 };
 export interface LedgerStore {
   create(input: Intent, hash: string): Promise<string>;
   find(input: Intent): Promise<Row | null>;
   rotate(input: Intent, hash: string): Promise<string>;
-  /** Pela PK primeiro: o envio grava `messages.id = chave` (`internalMessageId`). O
-   * `metadata->>'idempotency_key'` não tem índice e só alcança linha gravada antes
-   * dessa convenção, então fica de reserva para quando a PK não acha. */
+
   message(org: string, key: string): Promise<{ id: string; status: string } | null>;
   update(
     org: string,
@@ -41,12 +34,7 @@ export interface LedgerStore {
     id: string | null,
     error: string | null,
   ): Promise<void>;
-  /**
-   * Grava o caminho da mídia JÁ sintetizada — só se a linha ainda não tiver
-   * um (o `coalesce` é a defesa: duas tentativas correndo em paralelo nunca
-   * deveriam acontecer, já que o job tem dono exclusivo, mas um UPDATE que só
-   * escreve quando está vazio custa zero e fecha a dúvida).
-   */
+
   setMediaPath(org: string, key: string, path: string): Promise<string>;
 }
 
@@ -54,27 +42,17 @@ export interface LedgerStore {
 export function bodyHash(body: string): string {
   return createHash("sha256").update(body).digest("hex");
 }
-/**
- * A resolução de CHAVE — extraída de `sendWithLedger` para que a síntese de
- * voz (Fase 6a do plano de voz) possa resolver a MESMA identidade de linha
- * ANTES de decidir se precisa sintetizar, sem duplicar a lógica de
- * create/find/rotate num segundo lugar que pudesse divergir dela.
- *
- * Comportamento idêntico ao bloco que existia inline em `sendWithLedger` —
- * refactor puro, sem mudança de regra. Os cinco casos de
- * `tests/unit/followup-send-ledger.test.ts` são a prova de que a extração não
- * mudou nada.
- */
-type ResolucaoDeChave =
+
+type KeyResolution =
   | { kind: "key"; key: string; row: Row | null }
   | { kind: "already_sent"; key: string; crmMessageId: string | null }
   | { kind: "blocked"; key: string };
 
-export async function resolverChaveDoLedger(
+export async function resolveLedgerKey(
   store: LedgerStore,
   input: Intent,
   hash: string,
-): Promise<ResolucaoDeChave> {
+): Promise<KeyResolution> {
   try {
     const key = await store.create(input, hash);
     return { kind: "key", key, row: null };
@@ -91,34 +69,29 @@ export async function resolverChaveDoLedger(
   }
 }
 
-/** Inline e daemon compartilham identidade (job,seq), reconciliação e mensagem.
- * Página/worker perdido não cria uma segunda intenção. queued é reavaliado pelo
- * handler com o MESMO id; somente sent/delivered/read confirmam entrega. */
+
 export async function sendWithLedger(
   store: LedgerStore,
   input: Intent,
   send: (key: string, messageId: string) => Promise<{ id: string; status: string }>,
 ): Promise<SendOutcome> {
   const hash = bodyHash(input.body);
-  const resolucao = await resolverChaveDoLedger(store, input, hash);
-  if (resolucao.kind === "already_sent")
-    return { kind: "already_sent", idempotencyKey: resolucao.key, crmMessageId: resolucao.crmMessageId };
-  if (resolucao.kind === "blocked") return { kind: "blocked", idempotencyKey: resolucao.key };
-  const key = resolucao.key;
-  // Chave saída de `create` ou `rotate` é um uuid que acabou de nascer (`row`
-  // null): nenhuma mensagem pode carregá-la ainda. Procurar seria uma leitura
-  // sob o lock do número que só pode devolver vazio.
-  const existing = resolucao.row ? await store.message(input.tenantId, key) : null;
+  const resolution = await resolveLedgerKey(store, input, hash);
+  if (resolution.kind === "already_sent")
+    return { kind: "already_sent", idempotencyKey: resolution.key, crmMessageId: resolution.crmMessageId };
+  if (resolution.kind === "blocked") return { kind: "blocked", idempotencyKey: resolution.key };
+  const key = resolution.key;
+
+
+  const existing = resolution.row ? await store.message(input.tenantId, key) : null;
   let message = existing;
   if (!message || message.status === "queued") {
     try {
       message = await send(key, existing?.id ?? key);
     } catch (error) {
-      // Organização parada NÃO é veto do contato. Gravar `vetoed` faria o dono
-      // do job ler `blocked` — e no agent-engine `blocked` cancela TODOS os
-      // follow-ups do contato como opt-out irrevogável (`applySendOutcome`).
-      // Sobe como está: `terminal: true` encerra o job sem tocar no contato.
-      if (error instanceof OrgNaoOperanteError) throw error;
+
+
+      if (error instanceof InactiveOrgError) throw error;
       if (error instanceof ApiError && error.status === 403) {
         await store.update(input.tenantId, key, "vetoed", null, "handler 403");
         return { kind: "blocked", idempotencyKey: key };
@@ -136,14 +109,13 @@ export async function sendWithLedger(
     key,
     status,
     message.id,
-    status === "failed" ? "handler marcou a mensagem como failed" : null,
+    status === "failed" ? "handler marked the message as failed" : null,
   );
   return status === "accepted"
     ? { kind: "sent", idempotencyKey: key, crmMessageId: message.id }
     : { kind: status, idempotencyKey: key, crmMessageId: message.id };
 }
-/** Reconcilia um recibo já existente sem criar intenção nem chamar o canal.
- * Consumidores determinísticos consultam isto antes dos gates de um NOVO envio. */
+
 export async function reconcileAcceptedSend(
   db: Queryable, input: { tenantId: string; jobId: string; seq: number },
 ): Promise<boolean> {
@@ -174,11 +146,7 @@ export function pgSendLedger(db: Queryable): LedgerStore {
       return rows[0] ?? null;
     },
     async rotate(i, hash) {
-      // `media_storage_path=null` É PARTE DA ROTAÇÃO, não um extra: rotate()
-      // é uma tentativa lógica NOVA (a anterior falhou), e o áudio que a
-      // tentativa anterior sintetizou — se houver — pode não corresponder ao
-      // texto desta. Herdar o path antigo serviria o ÁUDIO ERRADO para a
-      // mensagem nova, calado.
+
       const { rows } = await db.query<{ id: string }>(
         "update send_ledger set id=gen_random_uuid(),status='requested',body_hash=$4,crm_message_id=null,last_error=null,media_storage_path=null,updated_at=now() where organization_id=$1 and job_id=$2 and seq=$3 returning id",
         [i.tenantId, i.jobId, i.seq, hash],
@@ -192,11 +160,11 @@ export function pgSendLedger(db: Queryable): LedgerStore {
         [org, key],
       );
       if (rows[0]) return rows[0];
-      const legado = await db.query<{ id: string; status: string }>(
+      const legacy = await db.query<{ id: string; status: string }>(
         "select id,status from messages where organization_id=$1 and metadata->>'idempotency_key'=$2 limit 1",
         [org, key],
       );
-      return legado.rows[0] ?? null;
+      return legacy.rows[0] ?? null;
     },
     async update(org, key, status, id, error) {
       await db.query(
@@ -243,8 +211,8 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
       return data as Row | null;
     },
     async rotate(i, hash) {
-      // Ver o comentário irmão em `pgSendLedger.rotate`: path antigo não pode
-      // sobreviver a uma tentativa lógica nova.
+
+
       const { data, error } = await db
         .from("send_ledger")
         .update({
@@ -265,14 +233,14 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
       return data.id;
     },
     async message(org, key) {
-      const porId = await db
+      const byId = await db
         .from("messages")
         .select("id,status")
         .eq("organization_id", org)
         .eq("id", key)
         .maybeSingle();
-      if (porId.error) throw porId.error;
-      if (porId.data) return porId.data;
+      if (byId.error) throw byId.error;
+      if (byId.data) return byId.data;
       const { data, error } = await db
         .from("messages")
         .select("id,status")
@@ -297,17 +265,16 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
       if (error) throw error;
     },
     async setMediaPath(org, key, path) {
-      // `coalesce` não existe no builder do supabase-js para update — lê
-      // primeiro, decide, grava; a janela é a mesma "concorrência não
-      // realista" documentada em `pgSendLedger.setMediaPath`.
-      const atual = await db
+
+
+      const current = await db
         .from("send_ledger")
         .select("media_storage_path")
         .eq("organization_id", org)
         .eq("id", key)
         .maybeSingle();
-      if (atual.error) throw atual.error;
-      if (atual.data?.media_storage_path) return atual.data.media_storage_path as string;
+      if (current.error) throw current.error;
+      if (current.data?.media_storage_path) return current.data.media_storage_path as string;
       const { data, error } = await db
         .from("send_ledger")
         .update({ media_storage_path: path, updated_at: new Date().toISOString() })
@@ -320,56 +287,30 @@ export function supabaseSendLedger(db: SupabaseClient): LedgerStore {
     },
   };
 }
-/**
- * Motivo do cancelamento quando o passo de follow-up foi vetado pela trava de
- * repetição (`spinning`, código `mass_identical` — ver `decideSpinning`).
- *
- * `{n}` é a CONTAGEM de repetições que o próprio veto carrega (`matchCount`),
- * materializada no texto por `motivoDoVetoDaTrava`. A chave com `{n}` é a mesma
- * convenção do dicionário para texto que leva número (ex.: "Este contato tem {n}
- * compromissos na Agenda."), e a tradução mora lá.
- */
-export const MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO =
-  "A trava de repetição (anti-ban) segurou este envio: o mesmo texto já saiu {n} vez(es) por este número. Varie o texto antes de reenviar.";
 
-/** O motivo de sempre, para toda causa de não-envio que não é a trava de repetição. */
-export const MOTIVO_DO_PASSO_SEM_ENVIO =
-  "O assistente concluiu este passo sem enviar uma mensagem. Revise o próximo passo.";
+export const REPETITION_GUARD_VETO_REASON =
+  "The repetition safeguard (anti-ban) held this send: the same text has already gone out {n} time(s) from this number. Vary the text before resending.";
 
-/**
- * A CONTAGEM de repetições de um trace de veto — `null` quando o trace não a tem.
- *
- * O `trace` é o JSONB que `persistTrace` grava em `before_send_traces`: um
- * registro por gate, e o `detail` só existe no gate que devolveu valores
- * estruturados. Veto de outra trava (ou linha gravada antes de a cadeia passar
- * a mandar `matchCount`) não tem número — e sem número não há o que nomear.
- */
-function contagemDoVetoDeRepeticao(trace: unknown): number | null {
+
+export const STEP_WITHOUT_SEND_REASON =
+  "The assistant finished this step without sending a message. Review the next step.";
+
+
+function repetitionVetoCount(trace: unknown): number | null {
   if (!Array.isArray(trace)) return null;
-  for (const entrada of trace) {
-    if (typeof entrada !== "object" || entrada === null) continue;
-    const registro = entrada as { code?: unknown; detail?: unknown };
-    if (registro.code !== "mass_identical") continue;
-    const detalhe = registro.detail as { matchCount?: unknown } | undefined;
-    const contagem = detalhe?.matchCount;
-    if (typeof contagem === "number" && Number.isFinite(contagem) && contagem > 0) return contagem;
+  for (const input of trace) {
+    if (typeof input !== "object" || input === null) continue;
+    const record = input as { code?: unknown; detail?: unknown };
+    if (record.code !== "mass_identical") continue;
+    const detail = record.detail as { matchCount?: unknown } | undefined;
+    const count = detail?.matchCount;
+    if (typeof count === "number" && Number.isFinite(count) && count > 0) return count;
   }
   return null;
 }
 
-/**
- * Por que o passo não enviou, quando o `send_ledger` não tem linha para o job.
- *
- * A cadeia `before_send` veta ANTES de gravar no ledger, então o veto da trava
- * de repetição nunca chega ao ramo `status = 'vetoed'` abaixo: o único rastro
- * dele é a linha em `before_send_traces` (`vetoed_gate`/`vetoed_code`/`trace`),
- * escrita na mesma tentativa. Sem esta leitura, o motivo gravado na inscrição é
- * sempre o genérico — quem abre o follow-up não descobre que houve trava.
- *
- * Devolve `null` para TODA causa que não é a trava de repetição com contagem:
- * o chamador cai no texto de sempre, e nenhuma outra causa muda de motivo.
- */
-async function motivoDoVetoDaTrava(db: Queryable, org: string, job: string): Promise<string | null> {
+
+async function holdVetoReason(db: Queryable, org: string, job: string): Promise<string | null> {
   const { rows } = await db.query<{ vetoed_code: string | null; trace: unknown }>(
     `select vetoed_code, trace from before_send_traces
       where organization_id=$1 and job_id=$2 and vetoed_code is not null
@@ -377,15 +318,15 @@ async function motivoDoVetoDaTrava(db: Queryable, org: string, job: string): Pro
       limit 1`,
     [org, job],
   );
-  const linha = rows[0];
-  if (linha?.vetoed_code !== "mass_identical") return null;
-  const contagem = contagemDoVetoDeRepeticao(linha.trace);
-  if (contagem === null) return null;
-  return MOTIVO_DO_VETO_DA_TRAVA_DE_REPETICAO.replace("{n}", String(contagem));
+  const row = rows[0];
+  if (row?.vetoed_code !== "mass_identical") return null;
+  const count = repetitionVetoCount(row.trace);
+  if (count === null) return null;
+  return REPETITION_GUARD_VETO_REASON.replace("{n}", String(count));
 }
 
-/** Resultado do turno sem importar runtime/env; ausência de envio é terminal explícito. */
-export async function resultadoDoEnvioDoFollowup(
+
+export async function followUpSendResult(
   db: Queryable,
   org: string,
   job: string,
@@ -395,16 +336,16 @@ export async function resultadoDoEnvioDoFollowup(
     [org, job],
   );
   if (!rows.length) {
-    // #4428: sem linha no ledger, o veto da cadeia é o que explica o silêncio —
-    // e ele tem nome. As demais causas continuam com o texto genérico.
-    const motivoDoVeto = await motivoDoVetoDaTrava(db, org, job);
+
+
+    const vetoReason = await holdVetoReason(db, org, job);
     return {
       kind: "skipped",
-      reason: motivoDoVeto ?? MOTIVO_DO_PASSO_SEM_ENVIO,
+      reason: vetoReason ?? STEP_WITHOUT_SEND_REASON,
     };
   }
   if (rows.every((row) => row.status === "vetoed"))
-    return { kind: "skipped", reason: "O envio foi recusado pelas regras do atendimento." };
+    return { kind: "skipped", reason: "The sending was refused by the service rules." };
   if (rows.some((row) => row.status !== "accepted")) throw new Error("followup_message_not_sent");
   return { kind: "sent" };
 }

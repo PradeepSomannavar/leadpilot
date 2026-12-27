@@ -1,20 +1,4 @@
-/**
- * GET /api/v1/ai/evolution — o Painel de Evolução da IA (Fase 4 do Harness).
- *
- * Lê o que as fases 0-3 depositaram — memória da org, propostas aplicadas do
- * flywheel, skills instaladas e ativadas, decisões de roteamento, buscas de
- * conhecimento, transições do funil e custo — e devolve tudo agregado.
- *
- * Auth: sessão por cookie, papel manager+. `organization_id` sai do JWT.
- * Usamos o client com escopo de usuário para a RLS valer; o filtro explícito de
- * `organization_id` é defesa em profundidade exigida pela convenção do repo.
- *
- * Só há busca de dados aqui — a agregação mora em `lib/ai/evolution/aggregate.ts`
- * (pura e testável). Duas armadilhas do transporte são responsabilidade DESTE
- * arquivo, e estão marcadas onde acontecem: o client PostgREST (não um pool `pg`
- * cru, que entregaria `timestamptz` como `Date` e quebraria o `.slice(0, 10)` do
- * agregador) e a coerção de `numeric` para `number`.
- */
+/** GET /api/v1/ai/evolution — the AI Evolution Panel (Harness Phase 4). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -23,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { aggregateEvolution, type EvolutionInput } from "@/lib/ai/evolution/aggregate";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -61,12 +45,12 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("manager", { requestId, resource: "ai_evolution" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const parsed = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
   if (!parsed.success) {
-    return fail("validation_failed", t("Filtros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid filters."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -78,66 +62,53 @@ export async function GET(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
 
   /**
-   * Uma fonte fora do ar não pode apagar o painel inteiro: o bloco dela aparece
-   * zerado e os outros continuam contando a história. Log com `requestId` e nome
-   * da tabela — sem os dois, a fonte muda vira um bloco zerado indistinguível de
-   * "não aconteceu nada".
+   * One source being down can't erase the whole panel: its block shows up
+   * zeroed and the others keep telling the story.
    */
-  function fonteFalhou(tabela: string, error: { message: string }): void {
-    console.warn(`[ai-evolution] leitura de ${tabela} falhou`, {
+  function sourceFailed(table: string, error: { message: string }): void {
+    console.warn(`[ai-evolution] leitura de ${table} falhou`, {
       requestId,
-      table: tabela,
+      table: table,
       error: error.message,
     });
   }
 
-  /**
-   * Base de TODA leitura: a org do JWT e a MESMA janela que vai em `input.range`.
-   * O agregador monta as séries diárias sobre os dias do range mas conta os totais
-   * sobre o que receber — linha fora da janela sumiria do gráfico e continuaria no
-   * card, duas respostas diferentes para a mesma pergunta na mesma tela.
-   */
-  function janela(tabela: string, colunas: string, colunaData: string, apenasContagem = false) {
+  /** Base of EVERY read: the JWT's org and the SAME window that goes in `input.range`. */
+  function windowQuery(table: string, columns: string, dateColumn: string, countOnly = false) {
     return supabase
-      .from(tabela)
-      .select(colunas, apenasContagem ? { count: "exact", head: true } : undefined)
+      .from(table)
+      .select(columns, countOnly ? { count: "exact", head: true } : undefined)
       .eq("organization_id", orgId)
-      .gte(colunaData, fromIso)
-      .lte(colunaData, toIso);
+      .gte(dateColumn, fromIso)
+      .lte(dateColumn, toIso);
   }
 
-  async function ler<T>(tabela: string, colunas: string, colunaData: string): Promise<T[]> {
-    // `order` antes do `limit`: sem ele, QUAIS linhas voltam ao bater o teto é
-    // indefinido — as séries diárias viram amostra arbitrária e o custo
-    // sub-relata, tudo com cara de número exato. Ordenar pela mesma coluna que já
-    // está no predicado sai de graça nas duas tabelas quentes
-    // (`idx_llm_calls_org_time`, `idx_ai_router_decisions_org_created`); nas
-    // outras o volume é pequeno.
-    const { data, error } = await janela(tabela, colunas, colunaData)
-      .order(colunaData, { ascending: true })
+  async function readRows<T>(table: string, columns: string, dateColumn: string): Promise<T[]> {
+    // `order` before `limit`: without it, WHICH rows come back when hitting the cap is
+    // undefined — the daily series become an arbitrary sample and the cost …
+    const { data, error } = await windowQuery(table, columns, dateColumn)
+      .order(dateColumn, { ascending: true })
       .limit(ROW_CAP);
     if (error) {
-      fonteFalhou(tabela, error);
+      sourceFailed(table, error);
       return [];
     }
     const rows = (data ?? []) as T[];
-    // Teto batido: o painel está mostrando um RECORTE, não o período. Reaproveita
-    // o canal de aviso em vez de calar — número truncado sem sinal é pior que
-    // bloco zerado, porque parece completo.
+    // Cap hit: the panel is showing a SLICE, not the period.
     if (rows.length === ROW_CAP) {
-      fonteFalhou(tabela, { message: `row cap de ${ROW_CAP} atingido — período truncado` });
+      sourceFailed(table, { message: `row cap of ${ROW_CAP} reached — period truncated` });
     }
     return rows;
   }
 
   /**
-   * Contagem sem trazer linha: `head: true` devolve só o `count`. Contar o tamanho
-   * da página daria o teto de `ROW_CAP` como resposta — uma taxa distorcida.
+   * Count without bringing rows: `head: true` returns only the `count`. Counting the page
+   * size would give `ROW_CAP` as the answer — a distorted rate.
    */
-  async function contar(tabela: string, colunaData: string, extraEq: [string, string]): Promise<number> {
-    const { count, error } = await janela(tabela, "id", colunaData, true).eq(extraEq[0], extraEq[1]);
+  async function countRows(table: string, dateColumn: string, extraEq: [string, string]): Promise<number> {
+    const { count, error } = await windowQuery(table, "id", dateColumn, true).eq(extraEq[0], extraEq[1]);
     if (error) {
-      fonteFalhou(tabela, error);
+      sourceFailed(table, error);
       return 0;
     }
     return count ?? 0;
@@ -157,50 +128,38 @@ export async function GET(req: NextRequest): Promise<Response> {
     handoffEvents,
     stages,
   ] = await Promise.all([
-    ler<{ created_at: string; title: string }>("org_memory_entries", "created_at, title", "created_at"),
-    // `applied_at` é nulo enquanto a proposta não foi aplicada, e `NULL` não
-    // satisfaz `gte`/`lte` — a própria janela já deixa só as aplicadas de fora.
-    ler<{ applied_at: string; type: string; content: string }>(
+    readRows<{ created_at: string; title: string }>("org_memory_entries", "created_at, title", "created_at"),
+    // `applied_at` is null while the proposal hasn't been applied, and `NULL` doesn't
+    // satisfy `gte`/`lte` — the window alone already leaves the non-applied ones out.
+    readRows<{ applied_at: string; type: string; content: string }>(
       "flywheel_distiller_proposals",
       "applied_at, type, content",
       "applied_at",
     ),
-    // Skills instaladas no período: os ponteiros da PRÓPRIA org (o catálogo de
-    // plataforma tem `organization_id` nulo e não é instalação do tenant — o
-    // filtro de org já o exclui). A tabela não tem `created_at`; `updated_at` É o
-    // momento em que o ponteiro se moveu, ou seja, a instalação/atualização.
-    ler<{ updated_at: string; name: string }>("skill_pointers", "updated_at, name", "updated_at"),
-    ler<{ created_at: string; skill_name: string }>("skill_activations", "created_at, skill_name", "created_at"),
-    // `router_id` vai junto: nulo é o turno de um número SEM roteador (#4340),
-    // que `aggregateEvolution` deixa fora de todas as contas.
-    ler<{ created_at: string; outcome: string; intent_name: string | null; router_id: string | null }>(
+    // Skills installed in the period: the pointers of the org ITSELF (the platform
+    // catalog has a null `organization_id` and isn't a tenant install — the …
+    readRows<{ updated_at: string; name: string }>("skill_pointers", "updated_at, name", "updated_at"),
+    readRows<{ created_at: string; skill_name: string }>("skill_activations", "created_at, skill_name", "created_at"),
+    // `router_id` comes along: null is the turn of a number WITHOUT a router (#4340),
+    // which `aggregateEvolution` leaves out of every count.
+    readRows<{ created_at: string; outcome: string; intent_name: string | null; router_id: string | null }>(
       "ai_router_decisions",
       "created_at, outcome, intent_name, router_id",
       "created_at",
     ),
-    ler<{ created_at: string; hits: number; top_score: number | null; threshold: number; author_kind: string }>(
+    readRows<{ created_at: string; hits: number; top_score: number | null; threshold: number; author_kind: string }>(
       "knowledge_searches",
       "created_at, hits, top_score, threshold, author_kind",
       "created_at",
     ),
-    ler<{ created_at: string; to_stage: string }>("lead_state_transitions", "created_at, to_stage", "created_at"),
-    ler<{ cost_cents: number | null }>("llm_calls", "cost_cents", "created_at"),
-    contar("messages", "created_at", ["direction", "inbound"]),
-    // ⚠️ DUAS FONTES DE HANDOFF, DE PROPÓSITO — não "simplifique" para uma.
-    // Há dois runtimes no repo e cada um registra o handoff no seu lugar:
-    //   • agent-engine (canônico desde a Fase 0, o mesmo que produz as outras
-    //     fontes deste painel) grava `agent_inbox_items(kind='handoff')` e NÃO
-    //     escreve em `event_log` — ver `lib/agent-engine/agent/human-handoff.ts`;
-    //   • runtime nativo antigo emite `event_log('ai.handoff_triggered')` — ver
-    //     `lib/ai/handoff/orchestrator.ts` e `lib/mcp/tools/handoff.ts`.
-    // Contar só o `event_log` daria 0% de handoff para todo tenant no agent-engine
-    // — "sua IA nunca precisa de ajuda", a mentira mais lisonjeira que este painel
-    // poderia contar. Somar não duplica: um turno passa por um runtime OU pelo
-    // outro, nunca pelos dois.
-    contar("agent_inbox_items", "created_at", ["kind", "handoff"]),
-    contar("event_log", "created_at", ["event_type", "ai.handoff_triggered"]),
-    // Mapeamento declarado do funil: quais passos do agente cada pipeline recebe.
-    // Sem janela de data — é o estado ATUAL do funil, não um evento do período.
+    readRows<{ created_at: string; to_stage: string }>("lead_state_transitions", "created_at, to_stage", "created_at"),
+    readRows<{ cost_cents: number | null }>("llm_calls", "cost_cents", "created_at"),
+    countRows("messages", "created_at", ["direction", "inbound"]),
+    // ⚠️ TWO HANDOFF SOURCES, ON PURPOSE — don't "simplify" it to one.
+    countRows("agent_inbox_items", "created_at", ["kind", "handoff"]),
+    countRows("event_log", "created_at", ["event_type", "ai.handoff_triggered"]),
+    // Declared funnel mapping: which agent steps each pipeline receives.
+    // Without a date window — it's the CURRENT state of the funnel, not an event of the period.
     supabase
       .from("crm_stages")
       .select("agent_stage_hint, crm_pipelines!inner(name)")
@@ -210,18 +169,18 @@ export async function GET(req: NextRequest): Promise<Response> {
       .limit(ROW_CAP),
   ]);
 
-  if (stages.error) fonteFalhou("crm_stages", stages.error);
+  if (stages.error) sourceFailed("crm_stages", stages.error);
 
-  const porPipeline = new Map<string, Array<string | null>>();
+  const byPipeline = new Map<string, Array<string | null>>();
   for (const r of (stages.data ?? []) as Array<{
     agent_stage_hint: string | null;
     crm_pipelines: { name: string } | { name: string }[];
   }>) {
     const p = Array.isArray(r.crm_pipelines) ? r.crm_pipelines[0] : r.crm_pipelines;
     if (!p) continue;
-    const lista = porPipeline.get(p.name) ?? [];
-    lista.push(r.agent_stage_hint);
-    porPipeline.set(p.name, lista);
+    const list = byPipeline.get(p.name) ?? [];
+    list.push(r.agent_stage_hint);
+    byPipeline.set(p.name, list);
   }
 
   const input: EvolutionInput = {
@@ -233,13 +192,12 @@ export async function GET(req: NextRequest): Promise<Response> {
     routerDecisions,
     knowledgeSearches,
     stageTransitions,
-    // ⚠️ COERÇÃO OBRIGATÓRIA. `cost_cents` é `numeric`, e o agregador repassa este
-    // total sem tocar nele. Se uma linha vier como string, `acc + '12.5'` concatena
-    // em silêncio e o card mostra texto (ou NaN) — nunca um erro.
+    // ⚠️ MANDATORY COERCION. `cost_cents` is `numeric`, and the aggregator passes this
+    // total through without touching it.
     costCents: llmCalls.reduce((acc, c) => acc + Number(c.cost_cents ?? 0), 0),
     inboundCount,
     handoffCount: handoffInbox + handoffEvents,
-    pipelines: [...porPipeline.entries()].map(([name, hints]) => ({ name, hints })),
+    pipelines: [...byPipeline.entries()].map(([name, hints]) => ({ name, hints })),
   };
 
   return ok(aggregateEvolution(input), { requestId });

@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+
+import { errorCode } from "@/lib/ai/log-invocation";
+
+describe("codigoDoErro — mesma régua do motor", () => {
+  it("saldo acabado vira limite_ou_saldo (o caso medido)", () => {
+    expect(
+      errorCode({
+        message:
+          '{"message":"Insufficient credits. This account never purchased credits. Make sure your key is on the correct account or org, and if so, purchase more at https://openrouter.ai/settings/credits"}',
+      }),
+    ).toBe("limite_ou_saldo");
+  });
+
+  it("chave recusada vira credencial_recusada", () => {
+    expect(errorCode({ message: "401 Unauthorized: invalid api key" })).toBe(
+      "credencial_recusada",
+    );
+    expect(errorCode({ message: "recusado", status: 403 })).toBe("credencial_recusada");
+  });
+
+  it("modelo que não existe mais vira modelo_inexistente", () => {
+    expect(errorCode({ message: "The model `gpt-4-turbo-x` does not exist" })).toBe(
+      "modelo_inexistente",
+    );
+  });
+
+  it("provedor fora do ar vira provedor_indisponivel", () => {
+    expect(errorCode({ message: "fetch failed" })).toBe("provedor_indisponivel");
+    expect(errorCode({ message: "boom", statusCode: 503 })).toBe("provedor_indisponivel");
+  });
+
+  it("payload sem message não estoura — classifica o que der", () => {
+    expect(typeof errorCode({ detalhe: "algo estranho" })).toBe("string");
+  });
+
+  it("nunca devolve o balde antigo", () => {
+    expect(errorCode({ message: "qualquer coisa" })).not.toBe("erro_legado");
+  });
+});

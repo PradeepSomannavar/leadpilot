@@ -1,16 +1,8 @@
-/**
- * DELETE /api/v1/notifications/push — remove a inscrição deste aparelho e
- * audita quando removeu (sem efeito, sem auditoria).
- * PUT — a inscrição aceita só serviços de push conhecidos; o resto é 422 pelo
- * `fail()` canônico, sem gravar nada.
- *
- * Roda com: npx vitest run app/api/v1/notifications/push/route.test.ts
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   removidas: [] as Array<{ organization_id: string }>,
   filtros: [] as Array<[string, unknown]>,
   audit: vi.fn(),
@@ -25,100 +17,100 @@ vi.mock("@/lib/auth/require-role", () => ({
     org: { orgId: ORG, role: "agent" },
   })),
 }));
-vi.mock("@/lib/audit", () => ({ audit: estado.audit }));
+vi.mock("@/lib/audit", () => ({ audit: state.audit }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     from: () => {
       const q = {
         delete: () => q,
         eq: (c: string, v: unknown) => {
-          estado.filtros.push([c, v]);
+          state.filtros.push([c, v]);
           return q;
         },
-        select: async () => ({ data: estado.removidas, error: null }),
-        upsert: estado.upsert,
+        select: async () => ({ data: state.removidas, error: null }),
+        upsert: state.upsert,
       };
       return q;
     },
   }),
 }));
 
-const telaBloqueada = vi.hoisted(() => ({ ler: vi.fn(async () => ({ modo: "nome", idioma: "pt-BR" })) }));
+const lockScreen = vi.hoisted(() => ({ ler: vi.fn(async () => ({ modo: "nome", idioma: "pt-BR" })) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ admin: true }) }));
-vi.mock("@/lib/notifications/tela-bloqueada", () => ({ lerTelaBloqueada: telaBloqueada.ler }));
-vi.mock("@/lib/notifications/vapid", () => ({ vapidPronto: () => true, vapidPublica: () => "pub" }));
+vi.mock("@/lib/notifications/lock-screen", () => ({ readLockScreen: lockScreen.ler }));
+vi.mock("@/lib/notifications/vapid", () => ({ isVapidReady: () => true, publicVapidKey: () => "pub" }));
 
 import { DELETE, GET, PUT } from "./route";
 
-function pedido(corpo: unknown) {
+function makeRequest(requestBody: unknown) {
   return new NextRequest("http://localhost/api/v1/notifications/push", {
     method: "DELETE",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(requestBody),
   });
 }
 
 beforeEach(() => {
-  estado.removidas = [];
-  estado.filtros = [];
-  estado.audit.mockReset();
-  estado.upsert.mockClear();
+  state.removidas = [];
+  state.filtros = [];
+  state.audit.mockReset();
+  state.upsert.mockClear();
 });
 
-function inscricao(endpoint: string, extra: Record<string, unknown> = {}) {
+function subscription(endpoint: string, extra: Record<string, unknown> = {}) {
   return new NextRequest("http://localhost/api/v1/notifications/push", {
     method: "PUT",
     body: JSON.stringify({ endpoint, keys: { p256dh: "k", auth: "a" }, ...extra }),
   });
 }
 
-const gravado = () => (estado.upsert.mock.calls.at(-1) as unknown as [Record<string, unknown>])[0];
+const saved = () => (state.upsert.mock.calls.at(-1) as unknown as [Record<string, unknown>])[0];
 
-describe("PUT da inscrição de push", () => {
-  it("grava os tipos que o aparelho calou, sem repetição", async () => {
+describe("PUT push subscription", () => {
+  it("stores notification types muted on the device without duplicates", async () => {
     const res = await PUT(
-      inscricao("https://web.push.apple.com/abc", { tipos_calados: ["message", "handoff", "message"] }),
+      subscription("https://web.push.apple.com/abc", { tipos_calados: ["message", "handoff", "message"] }),
     );
     expect(res.status).toBe(200);
-    expect(gravado().tipos_calados).toEqual(["message", "handoff"]);
-    expect(gravado().organization_id).toBe(ORG);
+    expect(saved().tipos_calados).toEqual(["message", "handoff"]);
+    expect(saved().organization_id).toBe(ORG);
   });
 
-  it("navegador de antes desta versão (sem o campo) grava vazio: recebe todos", async () => {
-    await PUT(inscricao("https://fcm.googleapis.com/fcm/send/abc"));
-    expect(gravado().tipos_calados).toEqual([]);
+  it("stores an empty list for an older browser that omits the field so it receives everything", async () => {
+    await PUT(subscription("https://fcm.googleapis.com/fcm/send/abc"));
+    expect(saved().tipos_calados).toEqual([]);
   });
 
-  it("tipo fora do vocabulário é 422 e não grava", async () => {
-    const res = await PUT(inscricao("https://fcm.googleapis.com/fcm/send/abc", { tipos_calados: ["tudo"] }));
+  it("returns 422 for an unknown notification type without writing", async () => {
+    const res = await PUT(subscription("https://fcm.googleapis.com/fcm/send/abc", { tipos_calados: ["tudo"] }));
     expect(res.status).toBe(422);
-    expect(estado.upsert).not.toHaveBeenCalled();
+    expect(state.upsert).not.toHaveBeenCalled();
   });
 
-  it("serviço conhecido é gravado", async () => {
-    const res = await PUT(inscricao("https://fcm.googleapis.com/fcm/send/abc"));
+  it("stores a recognized service", async () => {
+    const res = await PUT(subscription("https://fcm.googleapis.com/fcm/send/abc"));
     expect(res.status).toBe(200);
-    expect(estado.upsert).toHaveBeenCalledTimes(1);
+    expect(state.upsert).toHaveBeenCalledTimes(1);
   });
 
-  it("serviço desconhecido é 422 e não grava", async () => {
-    const res = await PUT(inscricao("https://fcm.googleapis.com.evil.tld/fcm/send/abc"));
+  it("returns 422 for an unknown service without writing", async () => {
+    const res = await PUT(subscription("https://fcm.googleapis.com.evil.tld/fcm/send/abc"));
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { code: string } };
     expect(body.error.code).toBe("validation_failed");
-    expect(estado.upsert).not.toHaveBeenCalled();
+    expect(state.upsert).not.toHaveBeenCalled();
   });
 });
 
 describe("DELETE /api/v1/notifications/push", () => {
-  it("removeu a inscrição → 200 e auditoria com a organização da linha", async () => {
-    estado.removidas = [{ organization_id: ORG }];
-    const res = await DELETE(pedido({ endpoint: "https://push/1" }));
+  it("removed subscription → 200 and an audit entry for the row's organization", async () => {
+    state.removidas = [{ organization_id: ORG }];
+    const res = await DELETE(makeRequest({ endpoint: "https://push/1" }));
     expect(res.status).toBe(200);
-    expect(estado.filtros).toEqual([
+    expect(state.filtros).toEqual([
       ["endpoint", "https://push/1"],
       ["user_id", "u-ana"],
     ]);
-    expect(estado.audit).toHaveBeenCalledWith(
+    expect(state.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "notification_prefs.push_subscription_removed",
         actorUserId: "u-ana",
@@ -129,26 +121,26 @@ describe("DELETE /api/v1/notifications/push", () => {
     );
   });
 
-  it("nada removido → 200 sem auditoria", async () => {
-    const res = await DELETE(pedido({ endpoint: "https://push/1" }));
+  it("nothing removed → 200 without an audit entry", async () => {
+    const res = await DELETE(makeRequest({ endpoint: "https://push/1" }));
     expect(res.status).toBe(200);
-    expect(estado.audit).not.toHaveBeenCalled();
+    expect(state.audit).not.toHaveBeenCalled();
   });
 
-  it("corpo inválido → 422, sem tocar no banco", async () => {
-    const res = await DELETE(pedido({ endpoint: "nao-e-url" }));
+  it("invalid body → 422 without touching the database", async () => {
+    const res = await DELETE(makeRequest({ endpoint: "nao-e-url" }));
     expect(res.status).toBe(422);
-    expect(estado.filtros).toEqual([]);
+    expect(state.filtros).toEqual([]);
   });
 });
 
 describe("GET /api/v1/notifications/push", () => {
-  // A bandeja do app aberto aplica a mesma opção que o funil do servidor.
-  it("devolve a opção da tela bloqueada da organização ativa", async () => {
+  // The open app's tray applies the same option as the server-side pipeline.
+  it("returns the active organization's lock-screen option", async () => {
     const res = await GET();
     expect(res.status).toBe(200);
     const json = (await res.json()) as { data: { conteudo: string } };
     expect(json.data.conteudo).toBe("nome");
-    expect(telaBloqueada.ler).toHaveBeenCalledWith({ admin: true }, ORG);
+    expect(lockScreen.ler).toHaveBeenCalledWith({ admin: true }, ORG);
   });
 });

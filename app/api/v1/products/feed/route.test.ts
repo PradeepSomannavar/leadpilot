@@ -2,95 +2,75 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { buscarFeedDaUrl } from "@/lib/catalogo/feed-remoto";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { fetchFeedFromUrl } from "@/lib/catalog/feed-remote";
 import { createClient } from "@/lib/supabase/server";
-
-/**
- * POST /api/v1/products/feed — a INTERFACE da fonte de catálogo.
- *
- * ─── O que este arquivo prova ───────────────────────────────────────────────
- *
- * `lib/catalogo/feed.test.ts` prova a REGRA (o plano). Aqui se prova o que a
- * regra não pode provar sozinha, e que é onde o defeito mora:
- *
- *  1. `dry_run` NÃO escreve — nem produto, nem fonte. Mock conta ZERO insert,
- *     update, delete e upsert;
- *  2. aplicar DESATIVA, não apaga: o UPDATE com `ativo = false` acontece e não
- *     existe DELETE em lugar nenhum;
- *  3. sem papel `manager` a rota responde 403 e não escreve nada;
- *  4. a organização vem do COOKIE: um `organization_id` no corpo é ignorado.
- *
- * O quarto é a mesma classe de bug que o teste da rota de produto avulso cobra
- * (CLAUDE.md, multi-tenancy): aceitar o escopo do corpo é escrever no catálogo
- * de outra loja com o papel de `manager` da própria.
- */
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   escritas: [] as { tabela: string; tipo: string; valor: unknown }[],
-  /** Os `organization_id` que a rota passou em algum `.eq()`. */
+  /** The `organization_id` values the route passed to `.eq()`. */
   equais: [] as [string, unknown][],
   produtos: [] as unknown[],
-  /** A chave `catalogo_por_feed` da instalação. */
+  /** The installation's `catalogo_por_feed` flag. */
   moduloLigado: true,
 }));
 
-/** Cliente de mentira: conta ESCRITAS e devolve as linhas combinadas na leitura. */
-function cadeia(tabela: string) {
-  const passo: Record<string, unknown> = {};
-  const registrar = (tipo: string) => (valor?: unknown) => {
-    if (tipo === "insert" || tipo === "update" || tipo === "delete" || tipo === "upsert") {
-      estado.escritas.push({ tabela, tipo, valor });
+/** Fake client: counts WRITES and returns the configured rows on reads. */
+function chain(table: string) {
+  const step: Record<string, unknown> = {};
+  const record = (kind: string) => (value?: unknown) => {
+    if (kind === "insert" || kind === "update" || kind === "delete" || kind === "upsert") {
+      state.escritas.push({ tabela: table, tipo: kind, valor: value });
     }
-    return passo;
+    return step;
   };
   for (const verbo of ["select", "insert", "update", "delete", "upsert", "in", "order", "limit", "is", "not"]) {
-    passo[verbo] = registrar(verbo);
+    step[verbo] = record(verbo);
   }
-  passo.eq = (coluna: string, valor: unknown) => {
-    estado.equais.push([coluna, valor]);
-    return passo;
+  step.eq = (column: string, value: unknown) => {
+    state.equais.push([column, value]);
+    return step;
   };
-  passo.single = async () => ({ data: null, error: null });
-  passo.maybeSingle = async () => ({ data: null, error: null });
-  // Qualquer `await` sobre a cadeia resolve com a leitura combinada.
-  passo.then = (resolve: (v: unknown) => unknown) =>
-    Promise.resolve({ data: estado.produtos, error: null }).then(resolve);
-  return passo;
+  step.single = async () => ({ data: null, error: null });
+  step.maybeSingle = async () => ({ data: null, error: null });
+  // Awaiting the query chain returns the configured read result.
+  step.then = (resolve: (v: unknown) => unknown) =>
+    Promise.resolve({ data: state.produtos, error: null }).then(resolve);
+  return step;
 }
 
-const clienteFalso = { from: (tabela: string) => cadeia(tabela) };
+const fakeClient = { from: (table: string) => chain(table) };
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => clienteFalso }));
-vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: vi.fn(async (_db: unknown, modulo: string) => modulo === "catalogo_por_feed" && estado.moduloLigado),
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => fakeClient }));
+vi.mock("@/lib/installation/modules", () => ({
+  isModuleEnabled: vi.fn(async (_db: unknown, moduleFlag: string) => moduleFlag === "catalogo_por_feed" && state.moduloLigado),
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
-vi.mock("@/lib/catalogo/feed-remoto", () => ({ buscarFeedDaUrl: vi.fn() }));
-vi.mock("@/lib/catalogo/moeda-da-org", () => ({ moedaDaOrganizacao: vi.fn(async () => "BRL") }));
-vi.mock("@/lib/catalogo/fotos-por-url", () => ({
-  guardarFotosPorUrl: vi.fn(async ({ produtoId, urls }: { produtoId: string; urls: string[] }) => ({
+vi.mock("@/lib/catalog/feed-remote", () => ({ fetchFeedFromUrl: vi.fn() }));
+vi.mock("@/lib/catalog/org-currency", () => ({ organizationCurrency: vi.fn(async () => "BRL") }));
+vi.mock("@/lib/catalog/photos-by-url", () => ({
+  storePhotosByUrl: vi.fn(async ({ produtoId: productId, urls }: { produtoId: string; urls: string[] }) => ({
     ok: true,
-    caminhos: urls.map((url: string, i: number) => `${ORG_ID}/${produtoId}/${i}-${url.split("/").pop()}`),
+    caminhos: urls.map((url: string, i: number) => `${ORG_ID}/${productId}/${i}-${url.split("/").pop()}`),
   })),
 }));
-vi.mock("@/lib/catalogo/fotos-no-bucket", () => ({ apagarDoBucket: vi.fn(async () => undefined) }));
+vi.mock("@/lib/catalog/photos-in-bucket", () => ({ deleteFromBucket: vi.fn(async () => undefined) }));
 
-function pedido(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/products/feed", {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-const existente = {
+const existingProduct = {
   id: "p-existente",
   id_externo: "SKU-1",
   nome: "Fone Bluetooth",
@@ -101,16 +81,16 @@ const existente = {
   ativo: true,
 };
 
-const ITENS = [
-  // existe, preço novo
+const ITEMS = [
+  // existing product, new price
   { id: "SKU-1", nome: "Fone Bluetooth", preco: "1.200,00" },
-  // novo
+  // new product
   { id: "SKU-2", nome: "Carregador turbo", preco: 89.9 },
 ];
 
-/** O produto que sumiu do feed — precisa ser DESATIVADO, e continuar na tabela. */
-const SUMIU = {
-  ...existente,
+/** The product missing from the feed must be DEACTIVATED but stay in the table. */
+const MISSING_PRODUCT = {
+  ...existingProduct,
   id: "p-sumiu",
   id_externo: "SKU-9",
   nome: "Capa antiga",
@@ -118,184 +98,184 @@ const SUMIU = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  estado.escritas = [];
-  estado.equais = [];
-  estado.produtos = [existente, SUMIU];
-  estado.moduloLigado = true;
-  vi.mocked(createClient).mockResolvedValue(clienteFalso as never);
+  state.escritas = [];
+  state.equais = [];
+  state.produtos = [existingProduct, MISSING_PRODUCT];
+  state.moduloLigado = true;
+  vi.mocked(createClient).mockResolvedValue(fakeClient as never);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: USER_ID, idioma: "pt" },
     org: { orgId: ORG_ID },
   } as never);
-  vi.mocked(moedaDaOrganizacao).mockResolvedValue("BRL");
+  vi.mocked(organizationCurrency).mockResolvedValue("BRL");
 });
 
 describe("POST /api/v1/products/feed — dry_run", () => {
-  it("devolve o plano e NÃO escreve nada", async () => {
+  it("returns the plan and writes NOTHING", async () => {
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ itens: ITENS }));
-    const corpo = (await res.json()) as { data: { aplicado: boolean; resumo: Record<string, number> } };
+    const res = await POST(request({ itens: ITEMS }));
+    const body = (await res.json()) as { data: { aplicado: boolean; resumo: Record<string, number> } };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.aplicado).toBe(false);
-    expect(corpo.data.resumo).toMatchObject({ criar: 1, atualizar: 1, desativar: 1, inalterados: 0 });
-    // A prova do critério: nenhuma escrita de qualquer tipo.
-    expect(estado.escritas).toEqual([]);
+    expect(body.data.aplicado).toBe(false);
+    expect(body.data.resumo).toMatchObject({ criar: 1, atualizar: 1, desativar: 1, inalterados: 0 });
+    // Verify the criterion: no writes of any kind.
+    expect(state.escritas).toEqual([]);
   });
 
-  it("dry_run com URL também não grava a fonte", async () => {
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITENS) });
+  it("a URL dry_run does not save the source either", async () => {
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ url: "https://revenda.example/feed.json" }));
+    const res = await POST(request({ url: "https://revenda.example/feed.json" }));
 
     expect(res.status).toBe(200);
-    expect(estado.escritas).toEqual([]);
+    expect(state.escritas).toEqual([]);
   });
 });
 
-describe("POST /api/v1/products/feed — aplicar", () => {
-  it("cria, atualiza e DESATIVA (nunca apaga)", async () => {
+describe("POST /api/v1/products/feed — apply", () => {
+  it("creates, updates, and DEACTIVATES (never deletes)", async () => {
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ itens: ITENS, dry_run: false }));
-    const corpo = (await res.json()) as { data: { aplicado: boolean; resumo: Record<string, number> } };
+    const res = await POST(request({ itens: ITEMS, dry_run: false }));
+    const body = (await res.json()) as { data: { aplicado: boolean; resumo: Record<string, number> } };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.aplicado).toBe(true);
-    expect(corpo.data.resumo).toMatchObject({ criados: 1, atualizados: 1, desativados: 1 });
+    expect(body.data.aplicado).toBe(true);
+    expect(body.data.resumo).toMatchObject({ criados: 1, atualizados: 1, desativados: 1 });
 
-    const inserts = estado.escritas.filter((e) => e.tipo === "insert");
+    const inserts = state.escritas.filter((e) => e.tipo === "insert");
     expect(inserts).toHaveLength(1);
     expect(inserts[0]!.valor).toMatchObject({ id_externo: "SKU-2", origem: "feed", organization_id: ORG_ID });
 
-    // O desfecho do que saiu do feed é UPDATE com `ativo = false`…
-    const desativacao = estado.escritas.find(
+    // A product removed from the feed gets an UPDATE with `ativo = false`…
+    const desativacao = state.escritas.find(
       (e) => e.tipo === "update" && (e.valor as { ativo?: boolean }).ativo === false,
     );
     expect(desativacao).toBeDefined();
-    // …e NÃO existe DELETE em lugar nenhum: a linha fica para a conversa e a
-    // proposta que apontam para ela.
-    expect(estado.escritas.filter((e) => e.tipo === "delete")).toEqual([]);
+    // …and there is NO DELETE: keep the row for conversations and proposals
+    // that reference it.
+    expect(state.escritas.filter((e) => e.tipo === "delete")).toEqual([]);
   });
 
-  it("guarda a fonte quando veio por URL", async () => {
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITENS) });
+  it("saves the source when supplied by URL", async () => {
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ url: "https://revenda.example/feed.json", dry_run: false }));
+    const res = await POST(request({ url: "https://revenda.example/feed.json", dry_run: false }));
 
     expect(res.status).toBe(200);
-    const upsert = estado.escritas.find((e) => e.tipo === "upsert");
+    const upsert = state.escritas.find((e) => e.tipo === "upsert");
     expect(upsert?.tabela).toBe("catalog_feed_sources");
     expect(upsert?.valor).toMatchObject({ organization_id: ORG_ID, url: "https://revenda.example/feed.json" });
   });
 
-  it("baixa as fotos do feed e grava CAMINHO, não URL", async () => {
+  it("downloads feed photos and saves the PATH, not the URL", async () => {
     const { POST } = await import("./route");
 
     await POST(
-      pedido({
+      request({
         dry_run: false,
         itens: [{ id: "SKU-3", nome: "Película", preco: 19.9, fotos: "https://cdn.example/a.jpg|https://cdn.example/b.jpg" }],
       }),
     );
 
-    const insert = estado.escritas.find((e) => e.tipo === "insert");
+    const insert = state.escritas.find((e) => e.tipo === "insert");
     const fotos = (insert?.valor as { fotos?: string[] }).fotos ?? [];
     expect(fotos).toHaveLength(2);
-    expect(fotos.every((caminho) => caminho.startsWith(`${ORG_ID}/`))).toBe(true);
-    expect(fotos.some((caminho) => caminho.startsWith("http"))).toBe(false);
+    expect(fotos.every((path) => path.startsWith(`${ORG_ID}/`))).toBe(true);
+    expect(fotos.some((path) => path.startsWith("http"))).toBe(false);
   });
 });
 
-describe("POST /api/v1/products/feed — autoridade e escopo", () => {
-  it("sem papel `manager` responde 403 e não escreve", async () => {
-    const negado = new Response(JSON.stringify({ error: { code: "forbidden_role" } }), { status: 403 });
+describe("POST /api/v1/products/feed — authorization and scope", () => {
+  it("without the `manager` role, returns 403 without writing", async () => {
+    const denied = new Response(JSON.stringify({ error: { code: "forbidden_role" } }), { status: 403 });
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
-      response: negado,
+      response: denied,
     } as never);
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ itens: ITENS, dry_run: false }));
+    const res = await POST(request({ itens: ITEMS, dry_run: false }));
 
     expect(res.status).toBe(403);
-    expect(estado.escritas).toEqual([]);
+    expect(state.escritas).toEqual([]);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("a organização vem do COOKIE — o `organization_id` do corpo é ignorado", async () => {
+  it("the organization comes from the COOKIE; the body `organization_id` is ignored", async () => {
     const { POST } = await import("./route");
 
     await POST(
-      pedido({
+      request({
         dry_run: false,
         organization_id: "99999999-9999-4999-8999-999999999999",
         itens: [{ id: "SKU-4", nome: "Suporte", preco: 49 }],
       }),
     );
 
-    const escopos = estado.equais.filter(([coluna]) => coluna === "organization_id").map(([, valor]) => valor);
-    expect(escopos.length).toBeGreaterThan(0);
-    expect(new Set(escopos)).toEqual(new Set([ORG_ID]));
-    const insert = estado.escritas.find((e) => e.tipo === "insert");
+    const scopes = state.equais.filter(([column]) => column === "organization_id").map(([, value]) => value);
+    expect(scopes.length).toBeGreaterThan(0);
+    expect(new Set(scopes)).toEqual(new Set([ORG_ID]));
+    const insert = state.escritas.find((e) => e.tipo === "insert");
     expect((insert?.valor as { organization_id?: string }).organization_id).toBe(ORG_ID);
   });
 });
 
-describe("POST /api/v1/products/feed — módulo `catalogo_por_feed` desligado (doc 322, A)", () => {
-  it("responde 404, não busca a URL, não lê o catálogo e não escreve", async () => {
-    estado.moduloLigado = false;
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITENS) });
+describe("POST /api/v1/products/feed — `catalogo_por_feed` module disabled (doc 322, A)", () => {
+  it("returns 404 without fetching the URL, reading the catalog, or writing", async () => {
+    state.moduloLigado = false;
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ url: "https://revenda.example/feed.json", dry_run: false }));
+    const res = await POST(request({ url: "https://revenda.example/feed.json", dry_run: false }));
 
     expect(res.status).toBe(404);
-    expect(vi.mocked(buscarFeedDaUrl)).not.toHaveBeenCalled();
+    expect(vi.mocked(fetchFeedFromUrl)).not.toHaveBeenCalled();
     expect(vi.mocked(requireRole)).not.toHaveBeenCalled();
-    expect(estado.equais).toEqual([]);
-    expect(estado.escritas).toEqual([]);
+    expect(state.equais).toEqual([]);
+    expect(state.escritas).toEqual([]);
   });
 
-  it("aplicar pela URL zera a conta de falhas da fonte e resolve o aviso da Central", async () => {
-    vi.mocked(buscarFeedDaUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITENS) });
+  it("applying by URL resets the source failure count and resolves the Central notice", async () => {
+    vi.mocked(fetchFeedFromUrl).mockResolvedValue({ ok: true, texto: JSON.stringify(ITEMS) });
     const { POST } = await import("./route");
 
-    await POST(pedido({ url: "https://revenda.example/feed.json", dry_run: false }));
+    await POST(request({ url: "https://revenda.example/feed.json", dry_run: false }));
 
-    const upsert = estado.escritas.find((e) => e.tipo === "upsert");
+    const upsert = state.escritas.find((e) => e.tipo === "upsert");
     expect(upsert?.valor).toMatchObject({ falhas_seguidas: 0, ultimo_erro: null });
-    const resolvido = estado.escritas.find((e) => e.tabela === "agent_inbox_items" && e.tipo === "update");
+    const resolvido = state.escritas.find((e) => e.tabela === "agent_inbox_items" && e.tipo === "update");
     expect(resolvido?.valor).toMatchObject({ status: "resolved" });
   });
 });
 
-describe("POST /api/v1/products/feed — o teto proporcional", () => {
-  const muitos = () =>
-    Array.from({ length: 12 }, (_, i) => ({ ...existente, id: `p-${i}`, id_externo: `SKU-${i}`, nome: `Item ${i}` }));
+describe("POST /api/v1/products/feed — proportional limit", () => {
+  const manyProducts = () =>
+    Array.from({ length: 12 }, (_, i) => ({ ...existingProduct, id: `p-${i}`, id_externo: `SKU-${i}`, nome: `Item ${i}` }));
 
-  it("dry_run devolve a recusa para a tela mostrar", async () => {
-    estado.produtos = muitos();
+  it("dry_run returns the rejection for the UI to display", async () => {
+    state.produtos = manyProducts();
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ itens: [{ id: "SKU-0", nome: "Item 0", preco: "1.000,00" }] }));
-    const corpo = (await res.json()) as { data: { recusa: string | null } };
+    const res = await POST(request({ itens: [{ id: "SKU-0", nome: "Item 0", preco: "1.000,00" }] }));
+    const body = (await res.json()) as { data: { recusa: string | null } };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.recusa).toContain("11 de 12");
+    expect(body.data.recusa).toContain("11 of 12 active products");
   });
 
-  it("aplicar a rodada recusada responde 422 e não escreve nada", async () => {
-    estado.produtos = muitos();
+  it("applying a rejected sync returns 422 without writing anything", async () => {
+    state.produtos = manyProducts();
     const { POST } = await import("./route");
 
-    const res = await POST(pedido({ itens: [{ id: "SKU-0", nome: "Item 0", preco: "1.000,00" }], dry_run: false }));
+    const res = await POST(request({ itens: [{ id: "SKU-0", nome: "Item 0", preco: "1.000,00" }], dry_run: false }));
 
     expect(res.status).toBe(422);
-    expect(estado.escritas).toEqual([]);
+    expect(state.escritas).toEqual([]);
   });
 });

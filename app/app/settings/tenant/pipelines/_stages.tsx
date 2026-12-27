@@ -16,84 +16,53 @@ import {
 } from "@/components/ui/select";
 import {
   useAgentMapping,
-  type EtapaDoFunil,
-  type MapaDoAgente,
+  type PipelineStage,
+  type AgentMap,
 } from "@/hooks/pipelines/useAgentMapping";
 import {
-  useArquivarEtapa,
-  useCriarEtapa,
-  useEditarEtapa,
-  type PatchDeEtapa,
+  useArchiveStage,
+  useCreateStage,
+  useEditStage,
+  type StagePatch,
 } from "@/hooks/pipelines/useStages";
-import { useTaxasDasEtapas } from "@/hooks/pipelines/useWinRates";
+import { useStageRates } from "@/hooks/pipelines/useWinRates";
 import { LEAD_STAGES, type LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import { ApiError } from "@/lib/api/types";
-import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
-import type { TaxaDaEtapa } from "@/lib/metrics/taxa-da-etapa";
+import { STEP_LABEL } from "@/lib/leads/agent-mapping";
+import type { StageRate } from "@/lib/metrics/stage-rate";
 import { Archive, CaretDown, CaretUp, Plus, Warning } from "@/lib/ui/icons";
-import { SeloDeAutoria } from "@/components/operacao/SeloDeAutoria";
+import { AuthorshipBadge } from "@/components/operations/AuthorshipBadge";
 import { useT } from "@/hooks/i18n/useT";
 
-import { mensagemDeErro } from "./_mapping";
+import { errorMessage } from "./_mapping";
 
-/**
- * Onde o dono do negócio transforma o funil que veio de fábrica no funil dele.
- *
- * ⚠️ ESTA TELA EXISTE PORQUE O SISTEMA JÁ DECIDE POR QUEM INSTALA. O gatilho
- * `trg_seed_default_pipeline_for_org` semeia um funil de e-commerce em TODA
- * organização criada — uma clínica abre o produto e vê "Carrinho abandonado",
- * "Aguardando pagamento", "Em separacao". Até aqui não havia tela, rota nem
- * action que renomeasse, criasse ou tirasse uma etapa do quadro.
- *
- * ⚠️ AS REGRAS SÃO DA API; AQUI SÓ HÁ REFLEXO. Nada nesta tela recalcula o que
- * `lib/leads/stage-editing.ts` já decide — quando a operação é impossível, quem
- * diz é o servidor, e a frase dele (escrita para leigo, citando o nome da etapa)
- * vai inteira para a tela. O que a tela faz por conta própria é só o que ela
- * pode saber antes de perguntar: não OFERECER um destino que a API recusaria
- * (etapa de fechamento ou de perda receberia negócios e os daria por encerrados)
- * e avisar ANTES que marcar o fechamento aqui o tira de lá.
- *
- * ⚠️ ARQUIVAR É O ÚNICO "REMOVER" QUE EXISTE, e não é eufemismo:
- * `crm_leads_stage_id_fkey` é `ON DELETE RESTRICT` — o histórico dos negócios
- * aponta para a etapa e apagá-la levaria o histórico junto.
- */
+/** Onde o dono do negócio transforma o funil que veio de fábrica no funil dele. */
 
 /** A âncora desta seção. O mapeamento linka para cá quando aponta uma lacuna do funil. */
-export const ancoraDasEtapas = (pipelineId: string) => `etapas-${pipelineId}`;
+export const stageAnchor = (pipelineId: string) => `etapas-${pipelineId}`;
 
 /** O papel de uma etapa no desfecho do negócio. `nenhum` é a maioria das colunas. */
-export type Papel = "nenhum" | "won" | "lost";
+export type Role = "nenhum" | "won" | "lost";
 
 /**
  * ⚠️ OS RÓTULOS SÓ FAZEM SENTIDO SOB O CABEÇALHO DA COLUNA («O que acontece
- * nesta coluna»), e é assim que foram escritos. A primeira versão dizia
- * «Nenhuma das duas» — correto em relação ao parágrafo do topo, e ilegível na
- * linha: um seletor solto dizendo "nenhuma das duas" faz o dono da clínica
- * perguntar "das duas o quê?". Se o cabeçalho sair, estes textos saem junto.
+ * nesta coluna»), e é assim que foram escritos.
  */
-const ROTULO_DO_PAPEL: Readonly<Record<Papel, string>> = {
-  nenhum: "Nada especial",
-  won: "Aqui o cliente fecha",
-  lost: "Aqui o cliente desiste",
+const ROTULO_DO_PAPEL: Readonly<Record<Role, string>> = {
+  nenhum: "Nothing special",
+  won: "This is where the client closes",
+  lost: "This is where the client gives up",
 };
 
-export function papelDaEtapa(etapa: EtapaDoFunil): Papel {
+export function stageRole(etapa: PipelineStage): Role {
   if (etapa.is_won) return "won";
   if (etapa.is_lost) return "lost";
   return "nenhum";
 }
 
-/**
- * O papel escolhido traduzido no corpo do PATCH.
- *
- * ⚠️ SÓ O QUE MUDA VIAJA. Mandar `is_lost: false` numa etapa que já não é de
- * perda faria a API validar uma desmarcação que ninguém pediu — e ela recusa
- * desmarcação (o funil precisa de uma etapa de perda). O campo do papel que a
- * etapa ABANDONA entra de propósito: sem ele, virar a etapa de perda em etapa de
- * fechamento pediria "ganho e perda ao mesmo tempo".
- */
-export function patchDePapel(etapa: EtapaDoFunil, papel: Papel): PatchDeEtapa {
-  const patch: PatchDeEtapa = {};
+/** O papel escolhido traduzido no corpo do PATCH. */
+export function rolePatch(etapa: PipelineStage, papel: Role): StagePatch {
+  const patch: StagePatch = {};
   const querWon = papel === "won";
   const querLost = papel === "lost";
   if (etapa.is_won !== querWon) patch.is_won = querWon;
@@ -101,28 +70,14 @@ export function patchDePapel(etapa: EtapaDoFunil, papel: Papel): PatchDeEtapa {
   return patch;
 }
 
-/**
- * As etapas que podem receber os negócios de uma que está sendo arquivada.
- *
- * ⚠️ FECHAMENTO E PERDA FICAM DE FORA, e o motivo é grave o bastante para não
- * ser detalhe de lista: `fn_crm_lead_close_on_stage` fecha o negócio pelo
- * estágio. Mandar N negócios para a etapa de fechamento os marcaria como
- * vendidos, com data de fechamento — receita mexida por alguém arrumando o
- * quadro. A API recusa; a tela nem oferece, porque oferecer é convidar ao erro.
- */
-export function destinosPossiveis(etapas: EtapaDoFunil[], etapaId: string): EtapaDoFunil[] {
+/** As etapas que podem receber os negócios de uma que está sendo arquivada. */
+export function possibleDestinations(etapas: PipelineStage[], etapaId: string): PipelineStage[] {
   return etapas.filter((e) => e.id !== etapaId && !e.is_won && !e.is_lost);
 }
 
-/**
- * O vizinho da ESQUERDA depois de mover a etapa uma casa (`null` = primeira coluna).
- *
- * É o que o PATCH espera: quem clica na seta sabe onde a coluna vai parar, não
- * qual fração de `position` isso vira. Subir uma casa é "passar a ficar depois
- * de quem estava DUAS casas atrás" — daí o `i - 2`.
- */
-export function vizinhoAoMover(
-  etapas: EtapaDoFunil[],
+/** O vizinho da ESQUERDA depois de mover a etapa uma casa (`null` = primeira coluna). */
+export function neighborWhenMoving(
+  etapas: PipelineStage[],
   i: number,
   direcao: "subir" | "descer",
 ): string | null {
@@ -131,7 +86,7 @@ export function vizinhoAoMover(
 }
 
 /** Passo do assistente que cada etapa representa — `mapeamento` do avesso. */
-function passoPorEtapa(mapa: MapaDoAgente): Map<string, LeadStage> {
+function passoPorEtapa(mapa: AgentMap): Map<string, LeadStage> {
   const m = new Map<string, LeadStage>();
   for (const passo of LEAD_STAGES) {
     const id = mapa[passo];
@@ -141,21 +96,14 @@ function passoPorEtapa(mapa: MapaDoAgente): Map<string, LeadStage> {
 }
 
 /** "1 negócio", "4 negócios" — a tela recompõe a frase, então pluraliza como o servidor. */
-export function contagemDeNegocios(
+export function dealCount(
   n: number,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  return `${n} ${n === 1 ? t("negócio") : t("negócios")}`;
+  return `${n} ${n === 1 ? t("deal") : t("deals")}`;
 }
 
-/**
- * O que o 422 do arquivamento diz sobre o caso — contagem e QUAL regra recusou.
- *
- * ⚠️ `precisaDestino` VEM DO SERVIDOR, não é re-derivado aqui. A tela troca essa
- * recusa específica por uma pergunta; decidir isso por conta própria ("tem
- * negócio e não é de ganho/perda") faria qualquer recusa NOVA sobre uma etapa
- * comum com negócios sumir atrás da pergunta.
- */
+/** O que o 422 do arquivamento diz sobre o caso — contagem e QUAL regra recusou. */
 function casoDoErro(e: unknown): { negocios: number | null; precisaDestino: boolean } {
   const d = e instanceof ApiError ? (e.details as Record<string, unknown> | undefined) : undefined;
   return {
@@ -173,18 +121,8 @@ type Arquivamento = {
   erro: string | null;
 };
 
-/**
- * As larguras das colunas, em UM lugar só.
- *
- * O cabeçalho e a linha precisam medir igual — divergência faz cada rótulo
- * nomear a coluna errada, e nenhum teste pega isso (a prova mede o alinhamento
- * no navegador, mas só depois de alguém rodá-la). Constante compartilhada torna
- * a divergência impossível em vez de indetectável.
- */
-// ⚠️ AS CLASSES SÃO LITERAIS INTEIRAS, com o prefixo `sm:` incluído: o Tailwind
-// varre o texto-fonte, então `sm:${...}` montado por interpolação NÃO gera CSS.
-// E o prefixo é o certo de qualquer jeito — no celular a linha empilha e largura
-// fixa espremeria os controles.
+/** As larguras das colunas, em UM lugar só. */
+// ⚠️ AS CLASSES SÃO LITERAIS INTEIRAS, com o prefixo `sm:` incluído:
 const LARGURA = {
   chance: "sm:w-[124px]",
   ordem: "sm:w-[76px]",
@@ -192,132 +130,81 @@ const LARGURA = {
   arquivar: "sm:w-[104px]",
 } as const;
 
-/**
- * O texto de cada rótulo, em UM lugar só — porque ele aparece em DOIS.
- *
- * No desktop, como cabeçalho de coluna; no celular, em cima de cada controle da
- * linha empilhada. Duas cópias divergiriam e o celular ficaria com o texto
- * antigo, que é exatamente o defeito que estes rótulos existem para consertar.
- */
-export const ROTULO = {
-  nome: "Nome da coluna (clique para renomear)",
-  chance: "Chance de fechamento (0 a 100)",
-  ordem: "Ordem",
-  papel: "O que acontece nesta coluna",
+/** O texto de cada rótulo, em UM lugar só — porque ele aparece em DOIS. */
+export const LABEL = {
+  nome: "Column name (click to rename)",
+  chance: "Chance of closing (0 to 100)",
+  ordem: "Order",
+  papel: "What happens in this column",
 } as const;
 
-/**
- * A frase da taxa histórica (issue #1753) — a CONTAGEM com a amostra à vista.
- *
- * Três formas, e as três são honestas com o que a conta sabe:
- *
- * - `total: 0` → «sem dados». NUNCA «0%»: zero porcento afirmaria «já
- *   passaram 20 e nenhum fechou», que é o oposto do silêncio — e é o número
- *   que a previsão usaria para derrubar a etapa para perto de perda.
- * - com amostra pequena → a fração aparece (é dado), mas o convite não: com 7
- *   casos, arredondar é chute com cara de regra (`MINIMO_DE_CASOS`).
- * - com amostra suficiente → a fração e a régua, para quem opera decidir.
- *
- * O `ganhos`/`total` sai daqui como frase, não como «40%» solto: toda medida
- * publicada vem com a amostra (doutrina `sistema-vivo`, §medida do propósito).
- */
-export function fraseDaTaxa(
-  taxa: TaxaDaEtapa,
+/** A frase da taxa histórica (issue #1753) — a CONTAGEM com a amostra à vista. */
+export function rateText(
+  taxa: StageRate,
   t: (texto: string) => string = (texto) => texto,
 ): string {
   if (taxa.total === 0 || taxa.percentual === null) {
-    return t("Sem dados no período — nenhum negócio encerrado passou por esta etapa.");
+    return t("No data in the period — no closed deal went through this stage.");
   }
-  const passaram = `${contagemDeNegocios(taxa.total, t)} ${
+  const passaram = `${dealCount(taxa.total, t)} ${
     taxa.total === 1
-      ? t("encerrado passou por esta etapa")
-      : t("encerrados passaram por esta etapa")
+      ? t("closed went through this stage")
+      : t("closed went through this stage")
   }`;
   const fechamento = `${taxa.ganhos} ${
-    taxa.ganhos === 1 ? t("foi ganho") : t("foram ganhos")
+    taxa.ganhos === 1 ? t("was won") : t("were won")
   } (${taxa.percentual}%)`;
-  const veredito = taxa.sugestao === null ? ` ${t("Poucos casos para sugerir.")}` : "";
+  const veredito = taxa.sugestao === null ? ` ${t("Too few cases to suggest.")}` : "";
   return `${passaram}; ${fechamento}.${veredito}`;
 }
 
 /**
  * A ORIGEM do número, sem a qual «39%» é um chute que ninguém consegue
- * contestar. Data numérica em vez de «12 meses»: o texto não envelhece quando
- * a janela muda por query string, e `dd/MM/yyyy` é o mesmo em pt e em es.
+ * contestar. Data numérica em vez de «12 meses»:
  */
-export function periodoDaTaxa(
+export function ratePeriod(
   inicio: string,
   fim: string,
   t: (texto: string) => string = (texto) => texto,
 ): string {
-  return t("Período: de {inicio} a {fim}")
+  return t("Period: from {inicio} to {fim}")
     .replace("{inicio}", format(new Date(inicio), "dd/MM/yyyy"))
     .replace("{fim}", format(new Date(fim), "dd/MM/yyyy"));
 }
 
 /**
  * A frase da ETAPA ATUAL (issue #2032) — quem está NA coluna AGORA, medido
- * pela ENTRADA do negócio na etapa (`crm_leads.stage_changed_at`, carimbada
- * pelo trigger da 0071, com `created_at` de reserva para quem não tem carimbo).
- *
- * Duas honestidades nesta frase:
- *
- * - `null` sem ninguém. Etapa vazia não ganha frase — «0 h» afirmaria que
- *   alguém acabou de entrar, que é o oposto do silêncio.
- * - A origem está ESCRITA junto, porque a taxa logo acima é de OUTRA
- *   população (quem passou pela etapa na janela de dias) e este número é de
- *   quem está aqui fora de qualquer janela. Sem as duas frases dizerem qual é
- *   qual, o leitor soma medida que não se soma.
+ * pela ENTRADA do negócio na etapa (`crm_leads.stage_changed_at`, carimbada …
  */
-export function fraseDeTempoNaEtapa(
+export function timeInStageText(
   linha: { quantidade: number; horas_mediana: number | null },
   t: (texto: string) => string = (texto) => texto,
 ): string | null {
   if (linha.quantidade === 0 || linha.horas_mediana === null) return null;
-  const mediana = t("mediana de {horas} h desde a entrada (stage_changed_at)").replace(
+  const mediana = t("median of {horas} h since entering (stage_changed_at)").replace(
     "{horas}",
     String(linha.horas_mediana),
   );
-  return `${contagemDeNegocios(linha.quantidade, t)} ${t("nesta etapa agora")} — ${mediana}.`;
+  return `${dealCount(linha.quantidade, t)} ${t("in this stage now")} — ${mediana}.`;
 }
 
-/**
- * A frase READ-ONLY dos fluxos armados nesta etapa (issue #3603).
- *
- * O gatilho por etapa já existia — quem configurou sabe que ele existe, quem
- * abre o funil depois não descobre: nenhuma tela dizia «entrar aqui dispara uma
- * sequência de toques». Esta linha é só a ponte entre o editor de follow-up e a
- * configuração do funil; ela NÃO edita nada (não há botão, não há seletor), e o
- * texto é o nome que o dono do fluxo deu a ele.
- *
- * Fluxo que pede IA e que nenhum agente com follow-up ligado arma sai com o
- * aviso entre parênteses: o motor o barra, e a linha não pode prometê-lo.
- *
- * `null` quando o campo veio ausente — a leitura dos fluxos falhou ou é cache
- * antigo. Nesse caso a tela não diz nem «tem» nem «não tem»: `[]` é a única
- * situação em que «nenhum fluxo» é afirmação verdadeira.
- */
-export function fraseDosFluxosDaEtapa(
-  etapa: EtapaDoFunil,
+/** A frase READ-ONLY dos fluxos armados nesta etapa (issue #3603). */
+export function stageFlowsText(
+  etapa: PipelineStage,
   t: (texto: string) => string = (texto) => texto,
 ): string | null {
   if (!Array.isArray(etapa.fluxos)) return null;
-  if (etapa.fluxos.length === 0) return t("Nenhum fluxo de follow-up armado nesta etapa.");
+  if (etapa.fluxos.length === 0) return t("No follow-up flow armed on this stage.");
   // O fluxo que o motor barra por falta de agente aparece, mas marcado: ele
   // existe e está parado, e é esse o conserto que quem lê precisa fazer.
-  const aviso = t("não dispara: nenhum agente com follow-up ligado arma este fluxo");
+  const aviso = t("won't fire: no agent with follow-up turned on arms this flow");
   const nomes = etapa.fluxos.map((f) => (f.sem_agente ? `${f.name} (${aviso})` : f.name)).join(", ");
-  return `${t("Fluxos de follow-up armados nesta etapa:")} ${nomes}.`;
+  return `${t("Follow-up flows armed on this stage:")} ${nomes}.`;
 }
 
 /**
  * A contagem ao lado do campo de probabilidade, com o convite só quando a
  * amostra sustenta.
- *
- * ⚠️ NADA GRAVA SOZINHO — este componente só CHAMA `aoAceitar`, que é o
- * mesmo `aplicar(etapa.id, { win_probability })` de digitar no campo. A
- * decisão continua sendo de quem opera, e é por isso que a proposta não toca
- * em `crm_lead_scores` nem em nenhuma outra tabela.
  */
 function SugestaoDeTaxa({
   taxa,
@@ -327,7 +214,7 @@ function SugestaoDeTaxa({
   desabilitado,
   aoAceitar,
 }: {
-  taxa: TaxaDaEtapa;
+  taxa: StageRate;
   inicio: string;
   fim: string;
   /** A leitura bateu o teto da rota: o número é parte do período, não todo. */
@@ -340,8 +227,8 @@ function SugestaoDeTaxa({
   return (
     <div className="space-y-1">
       <p className="text-xs leading-snug text-text-muted" data-testid={`taxa-${taxa.etapa_id}`}>
-        {fraseDaTaxa(taxa, t)} {periodoDaTaxa(inicio, fim, t)}
-        {truncado ? ` ${t("Amostra limitada: este número cobre só parte do período.")}` : ""}
+        {rateText(taxa, t)} {ratePeriod(inicio, fim, t)}
+        {truncado ? ` ${t("Limited sample: this number covers only part of the period.")}` : ""}
       </p>
       {sugestao !== null ? (
         <Button
@@ -351,7 +238,7 @@ function SugestaoDeTaxa({
           data-testid={`usar-taxa-${taxa.etapa_id}`}
           onClick={() => aoAceitar(sugestao)}
         >
-          {t("Usar {chance}%?").replace("{chance}", String(sugestao))}
+          {t("Use {chance}%?").replace("{chance}", String(sugestao))}
         </Button>
       ) : null}
     </div>
@@ -368,33 +255,32 @@ export function StagesSection({
 }) {
   const t = useT();
   const consulta = useAgentMapping(pipelineId);
-  const taxas = useTaxasDasEtapas(pipelineId);
+  const taxas = useStageRates(pipelineId);
   // Confere o FORMATO antes de confiar: esta chave pode receber o corpo de
-  // outra leitura parada no cache, e corpo errado não pode virar «sem dados» na
-  // tela do gestor.
+  // outra leitura parada no cache, e corpo errado não pode virar «sem dados» na …
   const corpoDasTaxas = taxas.data && Array.isArray(taxas.data.taxas) ? taxas.data : null;
-  const criar = useCriarEtapa(pipelineId);
-  const editar = useEditarEtapa(pipelineId);
-  const arquivar = useArquivarEtapa(pipelineId);
+  const criar = useCreateStage(pipelineId);
+  const editar = useEditStage(pipelineId);
+  const arquivar = useArchiveStage(pipelineId);
 
   const [erro, setErro] = useState<
     { etapaId: string | null; texto: string; sobrePapel?: boolean } | null
   >(null);
-  const [confirmacao, setConfirmacao] = useState<{ etapaId: string; papel: Papel; texto: string } | null>(null);
+  const [confirmacao, setConfirmacao] = useState<{ etapaId: string; papel: Role; texto: string } | null>(null);
   const [arquivamento, setArquivamento] = useState<Arquivamento | null>(null);
   const [nova, setNova] = useState<string | null>(null);
 
   if (consulta.isError) {
     return (
       <p className="text-sm text-text-muted" data-testid="etapas-erro-leitura">
-        {t("Não foi possível carregar as etapas deste funil agora. Recarregue a página.")}
+        {t("Couldn't load this pipeline's stages right now. Reload the page.")}
       </p>
     );
   }
   if (!consulta.data) {
     return (
       <p className="text-sm text-text-muted" data-testid="etapas-carregando">
-        {t("Carregando as etapas deste funil…")}
+        {t("Loading this pipeline's stages…")}
       </p>
     );
   }
@@ -403,22 +289,19 @@ export function StagesSection({
   const passos = passoPorEtapa(consulta.data.mapeamento);
   const ocupado = criar.isPending || editar.isPending || arquivar.isPending || consulta.isFetching;
 
-  function aplicar(etapaId: string, patch: PatchDeEtapa) {
+  function aplicar(etapaId: string, patch: StagePatch) {
     if (Object.keys(patch).length === 0) return;
     setErro(null);
     setConfirmacao(null);
     // ⚠️ SÓ RECUSA DE PAPEL GANHA O LINK PARA O MAPEAMENTO. O vínculo com o
-    // assistente é o que trava trocar ganho/perda; ele não tem nada a ver com
-    // nome duplicado nem com ordem. Condicionar o link a "esta linha tem passo"
-    // produzia o non sequitur "Já existe uma etapa chamada «Cancelado». Ir para
-    // o mapeamento do assistente."
+    // assistente é o que trava trocar ganho/perda;
     const sobrePapel = patch.is_won !== undefined || patch.is_lost !== undefined;
     editar.mutate(
       { stageId: etapaId, patch },
       {
-        onSuccess: () => toast.success(t("Etapa atualizada.")),
+        onSuccess: () => toast.success(t("Stage updated.")),
         onError: (e) => {
-          const texto = mensagemDeErro(e, t);
+          const texto = errorMessage(e, t);
           setErro({ etapaId, texto, sobrePapel });
           // O blur que grava pode vir do clique que recolhe o funil (#4083): aí o
           // aviso da linha nasce num corpo `hidden`, e o toast é o que fica à vista.
@@ -428,13 +311,12 @@ export function StagesSection({
     );
   }
 
-  function escolherPapel(etapa: EtapaDoFunil, papel: Papel) {
-    const patch = patchDePapel(etapa, papel);
+  function escolherPapel(etapa: PipelineStage, papel: Role) {
+    const patch = rolePatch(etapa, papel);
     if (Object.keys(patch).length === 0) return;
 
     // ⚠️ O AVISO CITA A ETAPA QUE PERDE A MARCAÇÃO, e é a única informação que
-    // importa aqui: "só uma pode" é regra abstrata; «Pago» é a coluna que vai
-    // deixar de fechar negócio quando ele confirmar.
+    // importa aqui: "só uma pode" é regra abstrata;
     const atual = etapas.find((e) => e.id !== etapa.id && (papel === "won" ? e.is_won : e.is_lost));
     if ((papel === "won" || papel === "lost") && atual) {
       setErro(null);
@@ -443,33 +325,32 @@ export function StagesSection({
         papel,
         texto:
           papel === "won"
-            ? `${t("Só uma etapa pode ser a de fechamento. Marcar esta desmarca")} «${atual.name}».`
-            : `${t("Só uma etapa pode ser a de perda. Marcar esta desmarca")} «${atual.name}».`,
+            ? `${t("Only one stage can be the closing one. Marking this one unmarks")} «${atual.name}».`
+            : `${t("Only one stage can be the lost one. Marking this one unmarks")} «${atual.name}».`,
       });
       return;
     }
     aplicar(etapa.id, patch);
   }
 
-  function pedirArquivamento(etapa: EtapaDoFunil, destino: string | null) {
+  function pedirArquivamento(etapa: PipelineStage, destino: string | null) {
     setErro(null);
     arquivar.mutate(
       { stageId: etapa.id, destinoId: destino },
       {
         onSuccess: () => {
           setArquivamento(null);
-          toast.success(`«${etapa.name}» ${t("saiu do quadro.")}`);
+          toast.success(`«${etapa.name}» ${t("left the board.")}`);
         },
         onError: (e) => {
           // Negócios parados na etapa não é recusa final: é a pergunta "para
-          // onde eles vão?" — e QUEM DIZ que é esse o caso é o servidor
-          // (`precisa_destino`), não uma re-derivação daqui.
+          // onde eles vão?" — e QUEM DIZ que é esse o caso é o servidor …
           const caso = casoDoErro(e);
           setArquivamento({
             etapaId: etapa.id,
             negocios: caso.negocios,
             destino: null,
-            erro: caso.precisaDestino ? null : mensagemDeErro(e, t),
+            erro: caso.precisaDestino ? null : errorMessage(e, t),
           });
         },
       },
@@ -483,26 +364,26 @@ export function StagesSection({
     criar.mutate(nome, {
       onSuccess: () => {
         setNova(null);
-        toast.success(`«${nome}» ${t("entrou no fim do funil.")}`);
+        toast.success(`«${nome}» ${t("entered at the end of the pipeline.")}`);
       },
-      onError: (e) => setErro({ etapaId: null, texto: mensagemDeErro(e, t) }),
+      onError: (e) => setErro({ etapaId: null, texto: errorMessage(e, t) }),
     });
   }
 
   return (
-    <div className="scroll-mt-20 space-y-4" id={ancoraDasEtapas(pipelineId)} data-testid={`etapas-${pipelineId}`}>
+    <div className="scroll-mt-20 space-y-4" id={stageAnchor(pipelineId)} data-testid={`etapas-${pipelineId}`}>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold">{t("Etapas deste funil")}</h3>
+        <h3 className="text-sm font-semibold">{t("Stages of this pipeline")}</h3>
         <p className="max-w-3xl text-sm leading-relaxed text-text-muted">
           {t(
-            "Estas são as colunas do seu quadro, na ordem em que o cliente avança. Você pode renomear, criar, reordenar e arquivar.",
+            "These are your board's columns, in the order the client moves through them. You can rename, create, reorder, and archive.",
           )}
         </p>
         <p className="max-w-3xl text-sm leading-relaxed text-text-muted">
-          {t("Duas colunas têm papel especial: a")} <strong>{t("de fechamento")}</strong>{" "}
-          {t("é onde o negócio vira venda, e a")} <strong>{t("de perda")}</strong>{" "}
+          {t("Two columns have a special role: the")} <strong>{t("closing stage")}</strong>{" "}
+          {t("is where the deal turns into a sale, and the")} <strong>{t("lost stage")}</strong>{" "}
           {t(
-            "é onde ele se perde. Cada funil precisa de uma de cada — por isso a marcação se muda de lugar, não se apaga.",
+            "is where it's lost. Every pipeline needs one of each — that's why the mark moves to another column instead of being removed.",
           )}
         </p>
       </div>
@@ -522,10 +403,10 @@ export function StagesSection({
         data-testid="etapas-cabecalho"
       >
         <span className="w-6 shrink-0" />
-        <span className="min-w-0 flex-1">{t(ROTULO.nome)}</span>
-        <span className={`${LARGURA.chance} shrink-0`}>{t(ROTULO.chance)}</span>
-        <span className={`${LARGURA.ordem} shrink-0 text-center`}>{t(ROTULO.ordem)}</span>
-        <span className={`${LARGURA.papel} shrink-0`}>{t(ROTULO.papel)}</span>
+        <span className="min-w-0 flex-1">{t(LABEL.nome)}</span>
+        <span className={`${LARGURA.chance} shrink-0`}>{t(LABEL.chance)}</span>
+        <span className={`${LARGURA.ordem} shrink-0 text-center`}>{t(LABEL.ordem)}</span>
+        <span className={`${LARGURA.papel} shrink-0`}>{t(LABEL.papel)}</span>
         <span className={`${LARGURA.arquivar} shrink-0`} />
       </div>
 
@@ -536,12 +417,12 @@ export function StagesSection({
           const tempo =
             corpoDasTaxas?.tempo_na_etapa?.etapas.find((linha) => linha.etapa_id === etapa.id) ??
             null;
-          const fraseDeTempo = tempo ? fraseDeTempoNaEtapa(tempo, t) : null;
-          const fraseDosFluxos = fraseDosFluxosDaEtapa(etapa, t);
+          const fraseDeTempo = tempo ? timeInStageText(tempo, t) : null;
+          const fraseDosFluxos = stageFlowsText(etapa, t);
           const erroDaLinha = erro?.etapaId === etapa.id ? erro.texto : null;
           const confirmandoAqui = confirmacao?.etapaId === etapa.id ? confirmacao : null;
           const arquivandoAqui = arquivamento?.etapaId === etapa.id ? arquivamento : null;
-          const destinos = destinosPossiveis(etapas, etapa.id);
+          const destinos = possibleDestinations(etapas, etapa.id);
 
           return (
             <li
@@ -558,7 +439,7 @@ export function StagesSection({
                     vive no cabeçalho — mesmas constantes, `sm:hidden`. */}
                 <div className="min-w-0 flex-1 space-y-1">
                   <span className="block text-xs font-medium text-text-muted sm:hidden">
-                    {t(ROTULO.nome)}
+                    {t(LABEL.nome)}
                   </span>
                   <NomeDaEtapa
                     etapa={etapa}
@@ -572,7 +453,7 @@ export function StagesSection({
                     digitar um número seria uma promessa que a regra ignora. */}
                 <div className={`${LARGURA.chance} shrink-0 space-y-1`}>
                   <span className="block text-xs font-medium text-text-muted sm:hidden">
-                    {t(ROTULO.chance)}
+                    {t(LABEL.chance)}
                   </span>
                   <ProbabilidadeDaEtapa
                     key={`prob-${etapa.id}-${etapa.win_probability ?? "sem"}`}
@@ -607,7 +488,7 @@ export function StagesSection({
                       {/* Este bloco não tem período: o corte é na leitura dos
                           negócios abertos, e a frase diz isso — não a da taxa. */}
                       {corpoDasTaxas?.tempo_na_etapa?.truncado
-                        ? ` ${t("Amostra limitada: este número cobre só parte dos negócios abertos do funil.")}`
+                        ? ` ${t("Limited sample: this figure covers only part of the pipeline's open deals.")}`
                         : ""}
                     </p>
                   ) : null}
@@ -621,17 +502,17 @@ export function StagesSection({
                   className={`flex flex-col gap-1 ${LARGURA.ordem} shrink-0 sm:flex-row sm:items-center sm:justify-center sm:gap-1`}
                 >
                   <span className="text-xs font-medium text-text-muted sm:hidden">
-                    {t(ROTULO.ordem)}
+                    {t(LABEL.ordem)}
                   </span>
                   <div className="flex items-center gap-1">
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`${t("Mover")} «${etapa.name}» ${t("uma coluna para trás")}`}
+                    aria-label={`${t("Move")} «${etapa.name}» ${t("one column back")}`}
                     data-testid={`subir-${etapa.id}`}
                     disabled={i === 0 || ocupado}
                     onClick={() =>
-                      aplicar(etapa.id, { depois_de: vizinhoAoMover(etapas, i, "subir") })
+                      aplicar(etapa.id, { depois_de: neighborWhenMoving(etapas, i, "subir") })
                     }
                   >
                     <CaretUp size={16} aria-hidden />
@@ -639,11 +520,11 @@ export function StagesSection({
                   <Button
                     variant="ghost"
                     size="icon"
-                    aria-label={`${t("Mover")} «${etapa.name}» ${t("uma coluna para frente")}`}
+                    aria-label={`${t("Move")} «${etapa.name}» ${t("one column forward")}`}
                     data-testid={`descer-${etapa.id}`}
                     disabled={i === etapas.length - 1 || ocupado}
                     onClick={() =>
-                      aplicar(etapa.id, { depois_de: vizinhoAoMover(etapas, i, "descer") })
+                      aplicar(etapa.id, { depois_de: neighborWhenMoving(etapas, i, "descer") })
                     }
                   >
                     <CaretDown size={16} aria-hidden />
@@ -653,15 +534,15 @@ export function StagesSection({
 
                 <div className={`w-full shrink-0 space-y-1 ${LARGURA.papel} sm:space-y-0`}>
                   <span className="block text-xs font-medium text-text-muted sm:hidden">
-                    {t(ROTULO.papel)}
+                    {t(LABEL.papel)}
                   </span>
                   <Select
-                    value={papelDaEtapa(etapa)}
-                    onValueChange={(v) => escolherPapel(etapa, v as Papel)}
+                    value={stageRole(etapa)}
+                    onValueChange={(v) => escolherPapel(etapa, v as Role)}
                     disabled={ocupado}
                   >
                     <SelectTrigger
-                      aria-label={`${t("Papel de")} «${etapa.name}» ${t("no funil")}`}
+                      aria-label={`${t("Role of")} «${etapa.name}» ${t("in the pipeline")}`}
                       data-testid={`papel-${etapa.id}`}
                     >
                       <SelectValue />
@@ -688,7 +569,7 @@ export function StagesSection({
                   }}
                 >
                   <Archive size={16} className="mr-1" aria-hidden />
-                  {t("Arquivar")}
+                  {t("Archive")}
                 </Button>
               </div>
 
@@ -699,7 +580,7 @@ export function StagesSection({
                   carrega nome, chance, ordem, papel e arquivar. */}
               <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
                 <span className="font-medium">
-                  {t("Janela de esfriando (vazio = 24 h de padrão)")}
+                  {t("Going-cold window (empty = 24 h default)")}
                 </span>
                 <JanelaDaEtapa
                   key={`janela-${etapa.id}-${etapa.expected_duration_hours ?? "padrao"}`}
@@ -712,7 +593,7 @@ export function StagesSection({
               {/* Uma coluna que apareceu no quadro sem o dono ter criado precisa
                   dizer de onde veio — senão o assistente muda o funil e a única
                   pista fica no log que nenhuma tela lê. */}
-              <SeloDeAutoria
+              <AuthorshipBadge
                 kind={etapa.last_change_actor_kind ?? null}
                 em={etapa.last_change_at ?? null}
                 className={`etapa-autoria-${etapa.id}`}
@@ -740,17 +621,17 @@ export function StagesSection({
                   checked={etapa.avisar_na_central === true}
                   onCheckedChange={(v) => aplicar(etapa.id, { avisar_na_central: v })}
                   disabled={ocupado}
-                  aria-label={`${t("Avisar a equipe na Central quando um negócio entrar em")} «${etapa.name}»`}
+                  aria-label={`${t("Notify the team in the Notification center when a deal enters")} «${etapa.name}»`}
                   data-testid={`avisar-${etapa.id}`}
                 />
-                {t("Avisar a equipe na Central quando um negócio entrar aqui")}
+                {t("Notify the team in the Notification center when a deal enters here")}
               </label>
 
               {passo && (
                 <p className="text-xs text-text-muted" data-testid={`passo-de-${etapa.id}`}>
-                  {t("O assistente usa esta etapa para")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
+                  {t("The assistant uses this stage to")} «{t(STEP_LABEL[passo])}».{" "}
                   <a className="underline underline-offset-2" href={`#${ancoraMapeamento}`}>
-                    {t("Mudar isso")}
+                    {t("Change this")}
                   </a>
                 </p>
               )}
@@ -765,12 +646,12 @@ export function StagesSection({
                     <Button
                       size="sm"
                       data-testid={`confirmar-papel-sim-${etapa.id}`}
-                      onClick={() => aplicar(etapa.id, patchDePapel(etapa, confirmandoAqui.papel))}
+                      onClick={() => aplicar(etapa.id, rolePatch(etapa, confirmandoAqui.papel))}
                     >
-                      {t("Marcar mesmo assim")}
+                      {t("Mark anyway")}
                     </Button>
                     <Button size="sm" variant="ghost" onClick={() => setConfirmacao(null)}>
-                      {t("Cancelar")}
+                      {t("Cancel")}
                     </Button>
                   </div>
                 </Card>
@@ -787,31 +668,31 @@ export function StagesSection({
                     </p>
                   ) : arquivandoAqui.negocios === null ? (
                     <p className="text-sm leading-relaxed">
-                      {t("Arquivar")} «{etapa.name}»?{" "}
+                      {t("Archive")} «{etapa.name}»?{" "}
                       {t(
-                        "A coluna sai do quadro e para de receber negócios novos. Nada é apagado — o histórico de quem passou por ela continua guardado —, mas",
+                        "The column leaves the board and stops receiving new deals. Nothing is deleted — the history of everyone who passed through it stays stored —, but",
                       )}{" "}
-                      <strong>{t("não dá para trazer a coluna de volta por aqui")}</strong>.
+                      <strong>{t("there's no way to bring the column back from here")}</strong>.
                     </p>
                   ) : destinos.length === 0 ? (
                     // Sem destino possível não há pergunta a fazer — e mandar
                     // escolher entre nada seria um beco sem saída.
                     <p className="text-sm leading-relaxed" data-testid={`arquivar-sem-destino-${etapa.id}`}>
-                      {contagemDeNegocios(arquivandoAqui.negocios, t)}{" "}
+                      {dealCount(arquivandoAqui.negocios, t)}{" "}
                       {arquivandoAqui.negocios === 1
-                        ? t("está nesta etapa e não há outra coluna em aberto para recebê-lo.")
+                        ? t("is at this stage and there's no other open column to receive it.")
                         : t(
-                            "estão nesta etapa e não há outra coluna em aberto para recebê-los.",
+                            "are at this stage and there's no other open column to receive them.",
                           )}{" "}
-                      {t("Crie uma etapa antes de arquivar")} «{etapa.name}».
+                      {t("Create a stage before archiving")} «{etapa.name}».
                     </p>
                   ) : (
                     <>
                       <p className="text-sm leading-relaxed" data-testid={`arquivar-pergunta-${etapa.id}`}>
-                        {contagemDeNegocios(arquivandoAqui.negocios, t)}{" "}
+                        {dealCount(arquivandoAqui.negocios, t)}{" "}
                         {arquivandoAqui.negocios === 1
-                          ? t("está nesta etapa. Para onde ele vai?")
-                          : t("estão nesta etapa. Para onde eles vão?")}
+                          ? t("is at this stage. Where does it go?")
+                          : t("are at this stage. Where do they go?")}
                       </p>
                       <div className="sm:w-72">
                         <Select
@@ -821,10 +702,10 @@ export function StagesSection({
                           }
                         >
                           <SelectTrigger
-                            aria-label={`${t("Para onde vão os negócios de")} «${etapa.name}»`}
+                            aria-label={`${t("Where the deals from")} «${etapa.name}»`}
                             data-testid={`destino-${etapa.id}`}
                           >
-                            <SelectValue placeholder={t("Escolha a etapa")} />
+                            <SelectValue placeholder={t("Choose the stage")} />
                           </SelectTrigger>
                           <SelectContent>
                             {destinos.map((d) => (
@@ -852,12 +733,12 @@ export function StagesSection({
                       className="text-sm leading-relaxed text-warning-fg"
                       data-testid={`arquivar-perde-passo-${etapa.id}`}
                     >
-                      {t("Esta etapa é a que o assistente usa para")} «{t(ROTULO_DO_PASSO[passo])}».{" "}
+                      {t("This is the stage the assistant uses to")} «{t(STEP_LABEL[passo])}».{" "}
                       {t(
-                        "Arquivando, ele para de mover o card nesse passo até você escolher outra etapa em",
+                        "By archiving it, it stops moving the card at that step until you choose another stage in",
                       )}{" "}
                       <a className="underline underline-offset-2" href={`#${ancoraMapeamento}`}>
-                        «{t("Para onde o card vai em cada passo")}»
+                        «{t("Where the card goes at each step")}»
                       </a>
                       .
                     </p>
@@ -868,9 +749,7 @@ export function StagesSection({
                       <Button
                         size="sm"
                         data-testid={`arquivar-confirmar-${etapa.id}`}
-                        // Com negócios na etapa, arquivar sem destino não é
-                        // oferecido: perder o rastro deles não pode ser um
-                        // clique de distância.
+                        // Com negócios na etapa, arquivar sem destino não é oferecido:
                         disabled={
                           ocupado ||
                           (arquivandoAqui.negocios !== null && !arquivandoAqui.destino)
@@ -878,12 +757,12 @@ export function StagesSection({
                         onClick={() => pedirArquivamento(etapa, arquivandoAqui.destino)}
                       >
                         {arquivandoAqui.negocios === null
-                          ? t("Arquivar")
-                          : t("Mover os negócios e arquivar")}
+                          ? t("Archive")
+                          : t("Move the deals and archive")}
                       </Button>
                     )}
                     <Button size="sm" variant="ghost" onClick={() => setArquivamento(null)}>
-                      {arquivandoAqui.erro ? t("Fechar") : t("Cancelar")}
+                      {arquivandoAqui.erro ? t("Close") : t("Cancel")}
                     </Button>
                   </div>
                 </Card>
@@ -901,7 +780,7 @@ export function StagesSection({
                       <>
                         {" "}
                         <a className="underline underline-offset-2" href={`#${ancoraMapeamento}`}>
-                          {t("Ir para o mapeamento do assistente")}
+                          {t("Go to the assistant mapping")}
                         </a>
                         .
                       </>
@@ -917,7 +796,7 @@ export function StagesSection({
       {nova === null ? (
         <Button variant="ghost" size="sm" data-testid="nova-etapa" onClick={() => setNova("")}>
           <Plus size={16} className="mr-1" aria-hidden />
-          {t("Acrescentar etapa ao fim")}
+          {t("Add stage to the end")}
         </Button>
       ) : (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -925,8 +804,8 @@ export function StagesSection({
             autoFocus
             value={nova}
             maxLength={80}
-            placeholder={t("Nome da nova coluna")}
-            aria-label={t("Nome da nova etapa")}
+            placeholder={t("New column name")}
+            aria-label={t("New stage name")}
             data-testid="nova-etapa-nome"
             onChange={(e) => setNova(e.target.value)}
             onKeyDown={(e) => {
@@ -941,10 +820,10 @@ export function StagesSection({
             disabled={ocupado || nova.trim().length === 0}
             onClick={criarEtapa}
           >
-            {t("Criar")}
+            {t("Create")}
           </Button>
           <Button size="sm" variant="ghost" onClick={() => setNova(null)}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </Button>
         </div>
       )}
@@ -962,28 +841,13 @@ export function StagesSection({
   );
 }
 
-/**
- * A janela de "esfriando" da etapa, editada no lugar em DIAS e HORAS (#1532).
- *
- * A coluna é `crm_stages.expected_duration_hours` em HORAS, mas ninguém pensa
- * "72 horas" — pensa "3 dias". A conversão acontece AQUI, na ponta: o PATCH
- * manda horas inteiras, e a régua (1 a 8760) é a mesma da rota.
- *
- * Mesmo contrato do nome e da chance: salva ao CONFIRMAR, nunca a cada tecla.
- * VAZIO nos dois campos = sem janela configurada, e limpar é um valor
- * legítimo — a etapa volta ao padrão de 24 h/72 h do radar
- * (`resolveStageWindow`), que é o estado de quem nunca mexeu nisso.
- *
- * O blur NÃO salva quando o foco só está passando para o outro campo do
- * PAR: sem isto, digitar "2" dias e Tab para as horas gravaria 48 h por um
- * instante — dois PATCHes e um valor que ninguém digitou.
- */
+/** A janela de "esfriando" da etapa, editada no lugar em DIAS e HORAS (#1532). */
 function JanelaDaEtapa({
   etapa,
   desabilitado,
   aoConfirmar,
 }: {
-  etapa: EtapaDoFunil;
+  etapa: PipelineStage;
   desabilitado: boolean;
   aoConfirmar: (valor: number | null) => void;
 }) {
@@ -998,8 +862,7 @@ function JanelaDaEtapa({
   const diasRef = useRef<HTMLInputElement>(null);
   const horaRef = useRef<HTMLInputElement>(null);
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou). Sem esta marca, Escape
-  // gravava o que devia descartar.
+  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function restaurar() {
@@ -1025,7 +888,7 @@ function JanelaDaEtapa({
     const total = d * 24 + h;
     if (!Number.isInteger(d) || !Number.isInteger(h) || d < 0 || h < 0 || total < 1 || total > 8760) {
       restaurar();
-      toast.error(t("A janela de esfriando vai de 1 hora a 8760 horas (365 dias)."));
+      toast.error(t("The going-cold window ranges from 1 hour to 8760 hours (365 days)."));
       return;
     }
     if (total === gravada) return;
@@ -1042,7 +905,7 @@ function JanelaDaEtapa({
     }
   }
 
-  const rotulo = t("Janela de esfriando");
+  const rotulo = t("Going-cold window");
   return (
     <span className="inline-flex items-center gap-1">
       <Input
@@ -1054,7 +917,7 @@ function JanelaDaEtapa({
         value={dias}
         disabled={desabilitado}
         placeholder="0"
-        aria-label={`${rotulo} — ${t("dias")} — «${etapa.name}»`}
+        aria-label={`${rotulo} — ${t("days")} — «${etapa.name}»`}
         data-testid={`janela-dias-${etapa.id}`}
         onChange={(e) => setDias(e.target.value)}
         onBlur={(e) => {
@@ -1064,7 +927,7 @@ function JanelaDaEtapa({
         onKeyDown={aoTeclar}
         className="w-[76px]"
       />
-      <span aria-hidden>{t("dias")}</span>
+      <span aria-hidden>{t("days")}</span>
       <Input
         ref={horaRef}
         type="number"
@@ -1074,7 +937,7 @@ function JanelaDaEtapa({
         value={hora}
         disabled={desabilitado}
         placeholder="0"
-        aria-label={`${rotulo} — ${t("horas")} — «${etapa.name}»`}
+        aria-label={`${rotulo} — ${t("hours")} — «${etapa.name}»`}
         data-testid={`janela-horas-${etapa.id}`}
         onChange={(e) => setHora(e.target.value)}
         onBlur={(e) => {
@@ -1084,28 +947,18 @@ function JanelaDaEtapa({
         onKeyDown={aoTeclar}
         className="w-[64px]"
       />
-      <span aria-hidden>{t("horas")}</span>
+      <span aria-hidden>{t("hours")}</span>
     </span>
   );
 }
 
-/**
- * A probabilidade de ganho da etapa, editada no lugar (0–100).
- *
- * Mesmo contrato do nome: salva ao CONFIRMAR (Enter ou sair do campo), nunca a
- * cada tecla. Vazio = sem calibração — e limpar é um valor legítimo, não um
- * apagão acidental: a previsão passa a reportar a etapa no balde "sem
- * probabilidade" em vez de somar zero.
- *
- * `key` na linha de cima remonta o campo quando o valor GRAVADO muda, então uma
- * edição de outra aba não fica escondida atrás de um rascunho velho.
- */
+/** A probabilidade de ganho da etapa, editada no lugar (0–100). */
 function ProbabilidadeDaEtapa({
   etapa,
   desabilitado,
   aoConfirmar,
 }: {
-  etapa: EtapaDoFunil;
+  etapa: PipelineStage;
   desabilitado: boolean;
   aoConfirmar: (valor: number | null) => void;
 }) {
@@ -1113,12 +966,11 @@ function ProbabilidadeDaEtapa({
   const [rascunho, setRascunho] = useState(
     etapa.win_probability == null ? "" : String(etapa.win_probability),
   );
-  // Ganho e perda valem 100 e 0 na regra (`lib/leads/previsao.ts`): o número
+  // Ganho e perda valem 100 e 0 na regra (`lib/leads/forecast.ts`): o número
   // gravado ali seria lido por ninguém e entenderia mal quem lê a tela.
   const fixa = etapa.is_won || etapa.is_lost;
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou). Sem esta marca, Escape
-  // gravava o que devia descartar; o mesmo conserto do JanelaDaEtapa (#2161).
+  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function confirmar() {
@@ -1135,7 +987,7 @@ function ProbabilidadeDaEtapa({
     const numero = Number(bruto);
     if (!Number.isInteger(numero) || numero < 0 || numero > 100) {
       setRascunho(etapa.win_probability == null ? "" : String(etapa.win_probability));
-      toast.error(t("A chance de fechamento vai de 0 a 100."));
+      toast.error(t("The chance of closing ranges from 0 to 100."));
       return;
     }
     if (numero === etapa.win_probability) return;
@@ -1154,10 +1006,10 @@ function ProbabilidadeDaEtapa({
       placeholder={fixa ? (etapa.is_won ? "100" : "0") : "—"}
       title={
         fixa
-          ? t("Etapa de fechamento ou de perda: a chance vale 100 e 0 na regra, sem calibração.")
-          : t(ROTULO.chance)
+          ? t("Closing or lost stage: the chance is 100 and 0 by rule, with no calibration.")
+          : t(LABEL.chance)
       }
-      aria-label={`${t(ROTULO.chance)} «${etapa.name}»`}
+      aria-label={`${t(LABEL.chance)} «${etapa.name}»`}
       data-testid={`probabilidade-${etapa.id}`}
       onChange={(e) => setRascunho(e.target.value)}
       onBlur={confirmar}
@@ -1174,30 +1026,20 @@ function ProbabilidadeDaEtapa({
   );
 }
 
-/**
- * O nome da etapa, editado no lugar.
- *
- * ⚠️ SALVA AO CONFIRMAR (Enter ou sair do campo), NUNCA A CADA TECLA: um PATCH
- * por caractere gravaria "P", "Pr", "Pro"… no banco e faria a validação de nome
- * duplicado disparar no meio da digitação. O rascunho é local; a fonte da verdade
- * continua sendo o servidor — a linha inteira é remontada quando o nome gravado
- * muda (`key` da `li`), então uma edição feita em outra aba não fica escondida
- * atrás de um rascunho velho.
- */
+/** O nome da etapa, editado no lugar. */
 function NomeDaEtapa({
   etapa,
   desabilitado,
   aoConfirmar,
 }: {
-  etapa: EtapaDoFunil;
+  etapa: PipelineStage;
   desabilitado: boolean;
   aoConfirmar: (nome: string) => void;
 }) {
   const t = useT();
   const [rascunho, setRascunho] = useState(etapa.name);
   // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou). Sem esta marca, Escape
-  // gravava o que devia descartar; o mesmo conserto do JanelaDaEtapa (#2161).
+  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function confirmar() {
@@ -1218,7 +1060,7 @@ function NomeDaEtapa({
       value={rascunho}
       maxLength={80}
       disabled={desabilitado}
-      aria-label={`${t("Nome da etapa")} «${etapa.name}»`}
+      aria-label={`${t("Stage name")} «${etapa.name}»`}
       data-testid={`nome-${etapa.id}`}
       onChange={(e) => setRascunho(e.target.value)}
       onBlur={confirmar}

@@ -31,22 +31,22 @@ interface ApproveButtonProps {
 
 const VARIANT_LABELS: Record<LgpdRequestType, { button: string; title: string; description: string }> = {
   data_request: {
-    button: "Aprovar export",
-    title: "Aprovar exportação de dados",
+    button: "Approve export",
+    title: "Approve data export",
     description:
-      "Ao confirmar, os dados do titular são exportados e enviados para o e-mail abaixo. Confira se é a pessoa certa: o envio não pode ser desfeito.",
+      "Once confirmed, the data subject's data is exported and sent to the email below. Check it is the right person: the delivery cannot be undone.",
   },
   redact: {
-    button: "Aprovar anonimização",
-    title: "Aprovar anonimização de contato",
+    button: "Approve anonymization",
+    title: "Approve contact anonymization",
     description:
-      "Ao confirmar, todos os dados pessoais do titular serão anonimizados (irreversível). O histórico de timestamps é preservado.",
+      "Once confirmed, all of the data subject's personal data will be anonymized (irreversible). The timestamp history is preserved.",
   },
   store_redact: {
-    button: "Aprovar anonimização (tenant)",
-    title: "Aprovar anonimização de tenant",
+    button: "Approve anonymization (tenant)",
+    title: "Approve tenant anonymization",
     description:
-      "Ao confirmar, todos os dados pessoais do tenant serão anonimizados (irreversível). Esta ação afeta todos os contatos do tenant.",
+      "Once confirmed, all of the tenant's personal data will be anonymized (irreversible). This action affects all of the tenant's contacts.",
   },
 };
 
@@ -68,12 +68,12 @@ export function ApproveButton({ requestId, requestType, status, titular }: Appro
       { id: requestId, approved_reason: reason.trim() },
       {
         onSuccess: () => {
-          toast.success(t("Aprovação registrada — request mudou para processing"));
+          toast.success(t("Approval recorded — request moved to processing"));
           setOpen(false);
           setReason("");
         },
         onError: () => {
-          toast.error(t("Falha ao aprovar a solicitação. Tente novamente."));
+          toast.error(t("Failed to approve the request. Try again."));
         },
       },
     );
@@ -96,39 +96,39 @@ export function ApproveButton({ requestId, requestType, status, titular }: Appro
 
         {requestType === "data_request" && (
           <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-md border bg-muted/30 px-3 py-2 text-sm">
-            <dt className="text-muted-foreground">{t("Titular")}</dt>
+            <dt className="text-muted-foreground">{t("Data subject")}</dt>
             <dd className="font-medium break-words">
-              {titular?.nome ?? t("Sem nome no cadastro")}
+              {titular?.nome ?? t("No name on record")}
             </dd>
-            <dt className="text-muted-foreground">{t("Envio para")}</dt>
+            <dt className="text-muted-foreground">{t("Send to")}</dt>
             <dd className="font-medium break-all">
-              {titular?.email_destino ?? t("Sem e-mail: o arquivo fica para entrega manual")}
+              {titular?.email_destino ?? t("No email: the file is kept for manual delivery")}
             </dd>
           </dl>
         )}
 
         <div className="space-y-2 py-2">
           <Label htmlFor="approved_reason">
-            {t("Justificativa")}{" "}
-            <span className="text-muted-foreground text-xs">({t("mínimo 10 caracteres")})</span>
+            {t("Justification")}{" "}
+            <span className="text-muted-foreground text-xs">({t("minimum 10 characters")})</span>
           </Label>
           <Textarea
             id="approved_reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder={t("Descreva o motivo da aprovação manual desta solicitação…")}
+            placeholder={t("Describe the reason for manually approving this request…")}
             rows={3}
             maxLength={500}
             className="resize-none"
             aria-describedby="approved_reason_hint"
           />
           <p id="approved_reason_hint" className="text-xs text-muted-foreground">
-            {reason.trim().length}/500 {t("caracteres")}
+            {reason.trim().length}/500 {t("characters")}
           </p>
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={(e) => {
               e.preventDefault();
@@ -136,7 +136,7 @@ export function ApproveButton({ requestId, requestType, status, titular }: Appro
             }}
             disabled={!isValid || isPending}
           >
-            {isPending ? t("Aprovando…") : t("Confirmar aprovação")}
+            {isPending ? t("Approving…") : t("Confirm approval")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

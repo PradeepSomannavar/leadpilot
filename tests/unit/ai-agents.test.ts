@@ -2,44 +2,45 @@ import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 
-/**
- * A tela de Agentes de IA diz "agente", não "agent" (#2997).
- *
- * É a sonda da própria issue — `git grep -niE '(t|traduzir)\("[^"]*agents?[ ".,]'
- * -- app/app/ai/agents` — sobre a pasta inteira, e não uma lista de frases: a
- * próxima frase em inglês que alguém escrever reprova aqui, não só as que a
- * issue enumerou. Arquivos de teste ficam de fora (`it("mcp_agent …")` casa o
- * `t(` do `it(` e não é texto de tela).
- */
-const RAIZ = resolve(__dirname, "../..");
-const PASTA = join(RAIZ, "app/app/ai/agents");
-const FRASE_EM_INGLES = /(t|traduzir)\("[^"]*agents?[ ".,]/i;
+const ROOT = resolve(__dirname, "../..");
+const FOLDER = join(ROOT, "app/app/ai/agents");
+const PHRASE_IN_PORTUGUESE = /(t|translate)\("[^"]*\bagentes?\b/i;
 
-function arquivosDaTela(pasta: string): string[] {
-  return readdirSync(pasta, { withFileTypes: true }).flatMap((e) => {
-    const caminho = join(pasta, e.name);
-    if (e.isDirectory()) return arquivosDaTela(caminho);
-    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [caminho] : [];
+function filesOfScreen(folder: string): string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((e) => {
+    const path = join(folder, e.name);
+    if (e.isDirectory()) return filesOfScreen(path);
+    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [path] : [];
   });
 }
 
-describe("Agentes de IA: o texto da tela diz agente", () => {
-  const arquivos = arquivosDaTela(PASTA);
+describe("AI Agents: Screen Text Says Agent", () => {
+  const files = filesOfScreen(FOLDER);
 
-  it("a varredura alcança a tela (guarda contra sonda vazia)", () => {
-    expect(arquivos.map((a) => relative(PASTA, a))).toEqual(
+  it("scan reaches screen (guard against empty probe)", () => {
+    expect(files.map((a) => relative(FOLDER, a).replaceAll("\\", "/"))).toEqual(
       expect.arrayContaining(["_components/AgentRowMenu.tsx", "[id]/_components/AgentForm.tsx"]),
     );
   });
 
-  it('nenhum t("…agent…") sobra na pasta', () => {
-    const sobras = arquivos.flatMap((arquivo) =>
-      readFileSync(arquivo, "utf-8")
+  it('screen copy uses English "agent", not Portuguese "agente"', () => {
+    const sobras = files.flatMap((file) =>
+      readFileSync(file, "utf-8")
         .split("\n")
-        .flatMap((linha, i) =>
-          FRASE_EM_INGLES.test(linha) ? [`${relative(RAIZ, arquivo)}:${i + 1}: ${linha.trim()}`] : [],
+        .flatMap((row, i) =>
+          PHRASE_IN_PORTUGUESE.test(row) ? [`${relative(ROOT, file)}:${i + 1}: ${row.trim()}`] : [],
         ),
     );
     expect(sobras).toEqual([]);
+  });
+
+  it("the language guard rejects Portuguese singular and plural copy", () => {
+    expect(PHRASE_IN_PORTUGUESE.test('t("Editar agente")')).toBe(true);
+    expect(PHRASE_IN_PORTUGUESE.test('translate("Agentes de IA", language)')).toBe(true);
+  });
+
+  it("the language guard accepts the English migration terminology", () => {
+    expect(PHRASE_IN_PORTUGUESE.test('t("Edit agent")')).toBe(false);
+    expect(PHRASE_IN_PORTUGUESE.test('translate("AI agents", language)')).toBe(false);
   });
 });

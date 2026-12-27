@@ -34,7 +34,7 @@ function fixture(metadata = ANCHOR): string {
   `;
 }
 
-function nascer(
+function be(
   message = MESSAGE,
   contact = CONTACT,
   conversation = CONVERSATION,
@@ -45,10 +45,10 @@ function nascer(
     '${message}','${conversation}')`;
 }
 
-describe("LeadSubmitted: prova causal no banco", () => {
-  it("nasce da mensagem com clique, preserva o payload canônico e emite exatamente um evento", () => {
+describe("LeadSubmitted: causal proof in the bank", () => {
+  it("is born from the click message, preserves the canonical payload and emits exactly one event", () => {
     const out = sql(`begin; ${fixture()}
-      select 'nasceu=' || (${nascer()})::text;
+      select 'nasceu=' || (${be()})::text;
       select 'prova=' || (source_metadata->'meta_capi_lead_birth_v1'->>'ctwa_clid')
         from public.crm_leads where contact_id='${CONTACT}';
       select 'evento=' || count(*) || ':' || bool_and(event_type='lead.created'
@@ -61,7 +61,7 @@ describe("LeadSubmitted: prova causal no banco", () => {
         and metadata->>'source'='nascimento-da-conversa')
         from public.event_log where event_type='lead.created'
           and entity_id=(select id from public.crm_leads where contact_id='${CONTACT}');
-      select 'segundo=' || coalesce((${nascer()})::text,'null'); rollback;`);
+      select 'segundo=' || coalesce((${be()})::text,'null'); rollback;`);
     expect(out).toContain(`prova=${CLICK}`);
     expect(out).toContain("evento=1:true");
     expect(out).toContain("segundo=null");
@@ -76,34 +76,34 @@ describe("LeadSubmitted: prova causal no banco", () => {
       }),
     ],
     ["UTM de página", JSON.stringify({ utm_source: "instagram", ad_platform: "site" })],
-  ])("%s não prova nascimento CTWA", (_name, metadata) => {
+  ])("%s does not prove birth CTWA", (name, metadata) => {
     const out = sql(`begin; ${fixture(metadata)}
       update public.contacts set source='meta_ads', source_metadata='{"ad_platform":"meta_ads","ad_source_id":"clique-antigo"}'::jsonb
         where id='${CONTACT}';
-      select ${nascer()};
+      select ${be()};
       select 'prova=' || (source_metadata ? 'meta_capi_lead_birth_v1')::text
         from public.crm_leads where contact_id='${CONTACT}'; rollback;`);
     expect(out).toContain("prova=false");
   });
 
-  it("não herda chave reservada que entrou no first-touch do contato", () => {
+  it("does not inherit the reserved key entered in the contact's first-touch", () => {
     const out = sql(`begin; ${fixture("{}")}
       update public.contacts set source='meta_ads',
         source_metadata='{"meta_capi_lead_birth_v1":{"ctwa_clid":"forjado"},"ad_platform":"meta_ads"}'::jsonb
         where id='${CONTACT}';
-      select ${nascer()};
+      select ${be()};
       select 'prova=' || (source_metadata ? 'meta_capi_lead_birth_v1')::text
         from public.crm_leads where contact_id='${CONTACT}'; rollback;`);
     expect(out).toContain("prova=false");
   });
 
-  it("recusa mensagem de outro contato ou conversa sem criar lead", () => {
+  it("decline a message from another contact or conversation without creating a lead", () => {
     for (const args of [
       [GOV_CONTACT_1, CONVERSATION],
       [CONTACT, GOV_CONV_UNASSIGNED],
     ]) {
       expect(() =>
-        sql(`begin; ${fixture()} select ${nascer(MESSAGE, args[0], args[1])}; rollback;`),
+        sql(`begin; ${fixture()} select ${be(MESSAGE, args[0], args[1])}; rollback;`),
       ).toThrow();
     }
     expect(() =>
@@ -114,11 +114,11 @@ describe("LeadSubmitted: prova causal no banco", () => {
     ).toThrow();
     expect(() =>
       sql(`begin; ${fixture()}
-      select ${nascer("00000000-0000-4000-8000-000000000098")}; rollback;`),
+      select ${be("00000000-0000-4000-8000-000000000098")}; rollback;`),
     ).toThrow();
   });
 
-  it("recusa mensagem outbound mesmo quando há contato e conversa válidos", () => {
+  it("refuses outbound message even when there is valid contact and conversation", () => {
     expect(
       sql(`begin; ${fixture("{}")}
         update public.messages set direction='outbound' where id='${MESSAGE}';
@@ -127,11 +127,11 @@ describe("LeadSubmitted: prova causal no banco", () => {
     expect(() =>
       sql(`begin; ${fixture("{}")}
         update public.messages set direction='outbound' where id='${MESSAGE}';
-        select ${nascer()}; rollback;`),
+        select ${be()}; rollback;`),
     ).toThrow();
   });
 
-  it("authenticated não cria nem muda a chave da mensagem; metadados comuns continuam graváveis", () => {
+  it("authenticated does not create or change the message key; common metadata remains writable", () => {
     const claims = `select set_config('request.jwt.claims','{"sub":"${GOV_AGENT_A}"}',true);`;
     expect(() =>
       sql(`begin; ${fixture("{}")} set local role authenticated; ${claims}
@@ -163,8 +163,8 @@ describe("LeadSubmitted: prova causal no banco", () => {
     expect(service).toContain(CLICK);
   });
 
-  it("um rollback desfaz lead e lead.created conjuntamente", () => {
-    const out = sql(`begin; ${fixture()} select ${nascer()}; rollback;
+  it("a rollback undoes lead and lead.created together", () => {
+    const out = sql(`begin; ${fixture()} select ${be()}; rollback;
       select 'lead=' || count(*) from public.crm_leads where contact_id='${CONTACT}';
       select 'evento=' || count(*) from public.event_log where event_type='lead.created'
         and organization_id='${GOV_ORG}' and payload->>'conversation_id'='${CONVERSATION}';`);
@@ -172,25 +172,25 @@ describe("LeadSubmitted: prova causal no banco", () => {
     expect(out).toContain("evento=0");
   });
 
-  it("campanha outbound não herda prova nem converte clique antigo", () => {
+  it("outbound campaign does not inherit proof or convert old clicks", () => {
     const out = sql(`begin; ${fixture()}
-      select ${nascer(MESSAGE, CONTACT, CONVERSATION, "campanha")};
+      select ${be(MESSAGE, CONTACT, CONVERSATION, "campanha")};
       select 'prova=' || (source_metadata ? 'meta_capi_lead_birth_v1')::text
         from public.crm_leads where contact_id='${CONTACT}'; rollback;`);
     expect(out).toContain("prova=false");
   });
 
-  it("outros canais continuam criando negócio, mas sem prova CTWA", () => {
+  it("other channels continue to create business, but without proof CTWA", () => {
     const out = sql(`begin; ${fixture()}
       update public.conversations set channel='instagram' where id='${CONVERSATION}';
-      select 'nasceu=' || (${nascer()})::text;
+      select 'nasceu=' || (${be()})::text;
       select 'prova=' || (source_metadata ? 'meta_capi_lead_birth_v1')::text
         from public.crm_leads where contact_id='${CONTACT}'; rollback;`);
     expect(out).toContain("nasceu=");
     expect(out).toContain("prova=false");
   });
 
-  it("authenticated não insere nem altera a prova reservada do lead", () => {
+  it("authenticated does not insert or change the lead's reserved proof", () => {
     const claims = `select set_config('request.jwt.claims','{"sub":"${GOV_AGENT_A}"}',true);`;
     expect(() =>
       sql(`begin; set local role authenticated; ${claims}
@@ -199,46 +199,46 @@ describe("LeadSubmitted: prova causal no banco", () => {
         '{"meta_capi_lead_birth_v1":{"ctwa_clid":"falso"}}'::jsonb); rollback;`),
     ).toThrow();
     expect(() =>
-      sql(`begin; ${fixture()} select ${nascer()};
+      sql(`begin; ${fixture()} select ${be()};
       set local role authenticated; ${claims}
       update public.crm_leads set source_metadata='{"meta_capi_lead_birth_v1":{"ctwa_clid":"falso"}}'::jsonb
         where contact_id='${CONTACT}'; rollback;`),
     ).toThrow();
     expect(() =>
-      sql(`begin; ${fixture()} select ${nascer()};
+      sql(`begin; ${fixture()} select ${be()};
       set local role authenticated; ${claims}
       update public.crm_leads set created_at=now()-interval '30 days'
         where contact_id='${CONTACT}'; rollback;`),
     ).toThrow();
     expect(() =>
       sql(`begin; ${fixture()} set local role authenticated; ${claims}
-      select ${nascer()}; rollback;`),
+      select ${be()}; rollback;`),
     ).toThrow();
     expect(() =>
-      sql(`begin; ${fixture()} select ${nascer()}; set local role authenticated; ${claims}
+      sql(`begin; ${fixture()} select ${be()}; set local role authenticated; ${claims}
       select public.fn_claim_meta_lead_submitted('${GOV_ORG}',
         (select id from public.crm_leads where contact_id='${CONTACT}')); rollback;`),
     ).toThrow();
     expect(() =>
-      sql(`begin; ${fixture()} select ${nascer()}; set local role authenticated; ${claims}
+      sql(`begin; ${fixture()} select ${be()}; set local role authenticated; ${claims}
       select public.fn_settle_meta_lead_submitted('${GOV_ORG}',
         (select id from public.crm_leads where contact_id='${CONTACT}'),
         '00000000-0000-4000-8000-000000000001','sent',null,null); rollback;`),
     ).toThrow();
     expect(() =>
-      sql(`begin; ${fixture()} select ${nascer()};
+      sql(`begin; ${fixture()} select ${be()};
       update public.crm_leads set source_metadata = source_metadata ||
         '{"meta_capi_lead_birth_v1":{"ctwa_clid":"forjado"}}'::jsonb
         where contact_id='${CONTACT}'; rollback;`),
     ).toThrow();
     expect(() =>
-      sql(`begin; ${fixture()} select ${nascer()}; set local role service_role;
+      sql(`begin; ${fixture()} select ${be()}; set local role service_role;
       update public.crm_leads set source_metadata = source_metadata ||
         '{"meta_capi_lead_birth_v1":{"ctwa_clid":"forjado"}}'::jsonb
         where contact_id='${CONTACT}'; rollback;`),
     ).toThrow();
     expect(() =>
-      sql(`begin; ${fixture()} select ${nascer()};
+      sql(`begin; ${fixture()} select ${be()};
       set local role authenticated; ${claims}
       select set_config('deskcomm.meta_capi_birth_lead_id',
         (select id::text from public.crm_leads where contact_id='${CONTACT}'),true);
@@ -248,8 +248,8 @@ describe("LeadSubmitted: prova causal no banco", () => {
     ).toThrow();
   });
 
-  it("claim tem dono único, lease retomável, sent terminal e eventos independentes", () => {
-    const out = sql(`begin; ${fixture()} select ${nascer()};
+  it("claim has a single owner, resumable lease, terminal sent and independent events", () => {
+    const out = sql(`begin; ${fixture()} select ${be()};
       create temporary table claims as select public.fn_claim_meta_lead_submitted('${GOV_ORG}',
         (select id from public.crm_leads where contact_id='${CONTACT}')) as first_claim;
       select 'primeiro=' || (first_claim->>'acquired') from claims;
@@ -294,8 +294,8 @@ describe("LeadSubmitted: prova causal no banco", () => {
     expect(out).toContain("coexistem=4");
   });
 
-  it("claim não assume uma linha LeadSubmitted com plataforma ou event_id incompatíveis", () => {
-    const out = sql(`begin; ${fixture()} select ${nascer()};
+  it("claim does not assume a LeadSubmitted line with incompatible platform or event_id", () => {
+    const out = sql(`begin; ${fixture()} select ${be()};
       insert into public.ad_conversion_dispatches
         (organization_id,lead_id,platform,event_name,status,event_id)
       select '${GOV_ORG}',id,'google_ads','LeadSubmitted','skipped','outro-evento'
@@ -309,8 +309,8 @@ describe("LeadSubmitted: prova causal no banco", () => {
     expect(out).toContain("linha=google_ads:outro-evento");
   });
 
-  it("claim não assume uma linha com retrato de evento ou horário divergente", () => {
-    const out = sql(`begin; ${fixture()} select ${nascer()};
+  it("claim does not assume a line with a divergent event portrait or time", () => {
+    const out = sql(`begin; ${fixture()} select ${be()};
       insert into public.ad_conversion_dispatches
         (organization_id,lead_id,platform,event_name,status,event_id,meta_event_name,event_occurred_at)
       select '${GOV_ORG}',id,'meta_ads','LeadSubmitted','skipped',

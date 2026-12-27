@@ -1,11 +1,4 @@
-/**
- * PATCH /api/v1/phone-numbers/[id] — edita um número já cadastrado.
- *
- * `number` e `trunk_endpoint` não são editáveis por aqui de propósito: trocar
- * o DID em produção silenciosamente é o tipo de mudança que quebra roteamento
- * sem ninguém perceber até a próxima ligação perdida — quem quiser um número
- * diferente cadastra outro e desativa este.
- */
+/** PATCH /api/v1/phone-numbers/[id] — edits a registered number. */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -20,21 +13,18 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// Ver nota em ../route.ts: o embed de agent não infere bem tipo em
-// update().select() -- a resposta do PATCH devolve só colunas próprias.
+// See the note in ../route.ts: the agent embed types do not infer well in
+// update().select() -- PATCH returns only the number's own columns.
 const MUTATION_COLUMNS =
   "id, number, label, routing_mode, default_ai_agent_id, is_active, created_at";
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
-  // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role: quem está só ACOMPANHANDO a organização de outra
-  // pessoa não escreve por ela. Sem esta linha, um acompanhamento somente
-  // leitura originava ligação, cadastrava número e trocava a credencial do
-  // tronco — em nome do cliente, com a trilha apontando para ele.
-  const acompanhamentoNegado = await requireSupportWrite();
-  if (acompanhamentoNegado) return acompanhamentoNegado;
+  // Guard the administrative support side EFFECT BEFORE RBAC and the service
+  // role client:
+  const supportWriteDenied = await requireSupportWrite();
+  if (supportWriteDenied) return supportWriteDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "phone_numbers" });
@@ -56,7 +46,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (Object.keys(input).length === 0) {
-    return fail("validation_failed", "Nada para atualizar.", 422, { requestId });
+    return fail("validation_failed", "Nothing to update.", 422, { requestId });
   }
 
   const supabase = await createClient();
@@ -69,7 +59,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!row) return fail("not_found", "Número não encontrado.", 404, { requestId });
+  if (!row) return fail("not_found", "Number not found.", 404, { requestId });
 
   await audit({
     action: "phone_number.updated",

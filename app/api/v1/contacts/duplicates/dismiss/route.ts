@@ -1,18 +1,4 @@
-/**
- * POST /api/v1/contacts/duplicates/dismiss — "Não são a mesma empresa" (Spec 31, PR A).
- *
- * Tira da lista de Duplicados, para TODA a organização, um par de fichas que o
- * NOME sugeriu. A dispensa é a linha de `merge_queue` (`discarded`,
- * `nao_sao_a_mesma`) gravada por `dispensarParDeContatos`, sob trava: dispensar de
- * novo, ou com o par invertido, não grava segunda linha.
- *
- * Só par de nome se dispensa. Mesmo telefone, mesmo e-mail ou mesmo CPF é
- * `par_forte` (422): a sugestão forte não some por clique — junta-se as fichas.
- *
- * Esta rota é a porta: autoriza, valida, chama, audita. Mesmo papel da fusão
- * (`manager`), mesmo `requireSupportWrite` antes do efeito. A organização é a da
- * SESSÃO: um `organization_id` no corpo não tem campo no schema e é descartado.
- */
+/** POST /api/v1/contacts/duplicates/dismiss — "These are not the same company" (Spec 31, PR A). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -21,7 +7,7 @@ import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { dispensarParDeContatos } from "@/lib/contacts/dispensar-par";
+import { dismissContactPair } from "@/lib/contacts/dismiss-pair";
 import { contactsDismissDuplicateSchema, validateRequest } from "@/lib/schemas";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 
@@ -50,54 +36,53 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  // Sem banco direto (`SUPABASE_DB_URL` ausente) ou com erro na transação, a
-  // resposta segue o envelope `{error}` com `requestId` — nunca o 500 cru do Next.
-  let resultado: Awaited<ReturnType<typeof dispensarParDeContatos>>;
+  // Without a direct database (`SUPABASE_DB_URL` missing) or if the transaction fails, the
+  // response keeps the `{error}` envelope with `requestId` — never Next's raw 500.
+  let result: Awaited<ReturnType<typeof dismissContactPair>>;
   try {
-    resultado = await dispensarParDeContatos(getRequestPool(), {
+    result = await dismissContactPair(getRequestPool(), {
       organizationId: org.orgId,
       contactIds: input.contact_ids as [string, string],
       userId: user.id,
     });
   } catch {
-    return fail("internal_error", "Não foi possível dispensar a sugestão agora.", 500, { requestId });
+    return fail("internal_error", "We couldn't dismiss the suggestion right now.", 500, { requestId });
   }
 
-  if (!resultado.ok) {
-    if (resultado.motivo === "nao_encontrado") {
+  if (!result.ok) {
+    if (result.motivo === "nao_encontrado") {
       return fail(
         "not_found",
-        "Um dos contatos não está disponível — ele pode ter sido anonimizado ou já mesclado em outro.",
+        "One of the contacts isn't available — it may have been anonymized or already merged into another.",
         404,
         { requestId },
       );
     }
     return fail(
       "not_dismissable",
-      "Mesmo telefone, mesmo e-mail, mesmo CPF ou a mesma conta de WhatsApp não se dispensa: junte as fichas.",
+      "Same phone, same email, same tax ID (CPF) or the same WhatsApp account can't be dismissed: merge the records.",
       422,
       { requestId },
     );
   }
 
-  // Audit SÓ quando houve efeito: repetir a dispensa de um par já dispensado não
-  // mudou nada, e uma linha de trilha por clique repetido seria ruído. Metadado só
-  // com os ids — nunca nome nem telefone.
-  if (resultado.criada) {
-    const [primeiroId] = resultado.candidatos;
+  // Audit only when there was an effect: dismissing an already dismissed pair again
+  // changes nothing, and an audit row for each repeated click would be noise.
+  if (result.criada) {
+    const [firstId] = result.candidatos;
     await audit({
       action: "contact.duplicate_dismissed",
       actorUserId: user.id,
       organizationId: org.orgId,
       resourceType: "contact",
-      resourceId: primeiroId,
+      resourceId: firstId,
       requestId,
-      metadata: { candidates: resultado.candidatos },
+      metadata: { candidates: result.candidatos },
     });
   }
 
   return ok(
-    { candidates: resultado.candidatos, criada: resultado.criada },
-    { requestId, status: resultado.criada ? 201 : 200 },
+    { candidates: result.candidatos, criada: result.criada },
+    { requestId, status: result.criada ? 201 : 200 },
   );
 }

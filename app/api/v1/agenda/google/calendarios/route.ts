@@ -3,9 +3,9 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
-import { coverageSchema } from "@/lib/agenda/google/sync-model";
-import { googleRpc } from "@/lib/agenda/google/sync-store";
-import { canReadCalendar, canWriteCalendar } from "@/lib/agenda/google/transport";
+import { coverageSchema } from "@/lib/calendar/google/sync-model";
+import { googleRpc } from "@/lib/calendar/google/sync-store";
+import { canReadCalendar, canWriteCalendar } from "@/lib/calendar/google/transport";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 export async function GET() {
@@ -22,7 +22,7 @@ export async function GET() {
     .eq("provider", "google_calendar")
     .order("id");
   if (error)
-    return fail("internal_error", "Não foi possível carregar suas agendas.", 500, { requestId });
+    return fail("internal_error", "Couldn't load your calendars.", 500, { requestId });
   if (!connections?.length) return ok({ connections: [], calendars: [] }, { requestId });
   const { data: calendars, error: ce } = await db
     .from("calendar_connection_calendars")
@@ -36,7 +36,7 @@ export async function GET() {
     )
     .order("name");
   if (ce)
-    return fail("internal_error", "Não foi possível carregar suas agendas.", 500, { requestId });
+    return fail("internal_error", "Couldn't load your calendars.", 500, { requestId });
   return ok(
     {
       connections: connections.map((c) => ({
@@ -102,7 +102,7 @@ export async function PATCH(req: Request) {
       stale ? "conflict" : "forbidden",
       stale
         ? "Suas agendas mudaram. Atualize a lista antes de salvar."
-        : "Escolha agendas disponíveis da sua própria conexão.",
+        : "Choose available calendars from your own connection.",
       stale ? 409 : 403,
       { requestId },
     );

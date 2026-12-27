@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { CatalogEntry } from "@/lib/extensions/manifest";
 import type {
   ExtensionListView,
@@ -20,14 +20,10 @@ const { router, toast } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 vi.mock("sonner", () => ({ toast }));
 
-// A convenção da casa, espelhada de hooks/realtime/useRefetchDeSeguranca.test.tsx
-// (PR #2821): quem pula o trabalho de rede com a aba oculta precisa de um teste
-// que consiga ESCONDER a aba. O getter do documento passa a devolver a variável,
-// e o evento de visibilitychange é disparado à mão.
-let visibilidade: DocumentVisibilityState = "visible";
+let visibility: DocumentVisibilityState = "visible";
 
-function definirVisibilidade(valor: DocumentVisibilityState) {
-  visibilidade = valor;
+function setVisibility(valueLocal: DocumentVisibilityState) {
+  visibility = valueLocal;
   document.dispatchEvent(new Event("visibilitychange"));
 }
 
@@ -100,7 +96,6 @@ function operation({
   extra = {},
 }: {
   id?: string;
-  /** Omitido: a organização que o banco exige para o tipo (só `configure` tem uma). */
   organizationId?: string | null;
   kind?: ExtensionOperationView["kind"];
   status?: ExtensionOperationView["status"];
@@ -161,7 +156,7 @@ afterEach(() => {
 });
 
 describe("ExtensionsManager", () => {
-  it("envia a organização apresentada como precondição da leitura e configuração", async () => {
+  it("Sends the displayed organization as a read and configuration precondition", async () => {
     let configurationReceipt: ExtensionOperationView | null = null;
     const fetchMock = vi
       .fn()
@@ -172,19 +167,16 @@ describe("ExtensionsManager", () => {
         return Promise.resolve(json({ data: configurationReceipt }));
       })
       .mockImplementationOnce(() => {
-        // O que o servidor devolve DEPOIS de gravar: revisão nova e o valor salvo.
-        // Com a revisão parada em 1 o card nunca remontava e o gate ficava cego
-        // para a mensagem que sumia na remontagem.
-        const salva = list(ORG_A, { operations: [configurationReceipt!] });
-        salva.installations[0]!.enabled = true;
-        salva.installations[0]!.revision = 2;
-        return Promise.resolve(json({ data: salva }));
+        const saves = list(ORG_A, { operations: [configurationReceipt!] });
+        saves.installations[0]!.enabled = true;
+        saves.installations[0]!.revision = 2;
+        return Promise.resolve(json({ data: saves }));
       });
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
@@ -192,10 +184,8 @@ describe("ExtensionsManager", () => {
     const configHeaders = new Headers((fetchMock.mock.calls[1]?.[1] as RequestInit).headers);
     expect(listHeaders.get("X-Expected-Organization-Id")).toBe(ORG_A);
     expect(configHeaders.get("X-Expected-Organization-Id")).toBe(ORG_A);
-    expect(await screen.findByText("Configuração salva.")).toBeVisible();
-    expect(toast.success).not.toHaveBeenCalledWith("Configuração salva.");
-    // O tema da extensão é pintado pelo layout do servidor: sem o refresh, a cor só
-    // mudava depois de recarregar a página.
+    expect(await screen.findByText("Configuration saved.")).toBeVisible();
+    expect(toast.success).not.toHaveBeenCalledWith("Configuration saved.");
     expect(router.refresh).toHaveBeenCalledTimes(1);
   });
 
@@ -211,7 +201,7 @@ describe("ExtensionsManager", () => {
       "com organização diferente",
       (id: string) => operation({ id, kind: "configure", organizationId: ORG_B }),
     ],
-  ])("preserva o recibo e não anuncia configuração %s", async (_case, response) => {
+  ])("Preserves the receipt without announcing configuration %s", async (_case, response) => {
     let receiptId = "";
     const fetchMock = vi
       .fn()
@@ -225,18 +215,18 @@ describe("ExtensionsManager", () => {
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
 
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-    expect(screen.queryByText("Configuração salva.")).toBeNull();
+    expect(screen.queryByText("Configuration saved.")).toBeNull();
     expect(readPendingReceipts(window.localStorage, ACTOR, ORG_A)).toEqual([
       expect.objectContaining({ id: receiptId, kind: "configure" }),
     ]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("invalida o snapshot quando outra organização aparece e remove as ações", async () => {
+  it("Invalidates the snapshot when another organization appears and removes actions", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: list() }))
@@ -252,28 +242,28 @@ describe("ExtensionsManager", () => {
     expect(router.refresh).toHaveBeenCalled();
   });
 
-  it("não apresenta falha inicial como lista vazia", async () => {
+  it("Does not present initial failure as an empty list", async () => {
     vi.stubGlobal(
       "fetch",
       vi
         .fn()
         .mockResolvedValue(
-          json({ error: { code: "upstream_unavailable", message: "Serviço indisponível." } }, 503),
+          json({ error: { code: "upstream_unavailable", message: "Service unavailable." } }, 503),
         ),
     );
     renderManager();
 
     expect(await screen.findByTestId("extensions-unavailable")).toBeInTheDocument();
-    expect(screen.queryByText("Nenhuma extensão instalada")).toBeNull();
-    expect(screen.queryByText("Nenhum catálogo revisado disponível")).toBeNull();
+    expect(screen.queryByText("No extensions installed")).toBeNull();
+    expect(screen.queryByText("No reviewed catalog available")).toBeNull();
   });
 
-  it("marca snapshot anterior como desatualizado e bloqueia mutações", async () => {
+  it("Marks the previous snapshot stale and blocks mutations", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: list() }))
       .mockResolvedValueOnce(
-        json({ error: { code: "upstream_unavailable", message: "Serviço indisponível." } }, 503),
+        json({ error: { code: "upstream_unavailable", message: "Service unavailable." } }, 503),
       );
     vi.stubGlobal("fetch", fetchMock);
     renderManager();
@@ -286,7 +276,7 @@ describe("ExtensionsManager", () => {
     expect(screen.getByTestId(`extension-installed-${INSTALLATION}`)).toBeInTheDocument();
   });
 
-  it("recusa catálogo acima de 512 KiB antes de ler o arquivo", async () => {
+  it("Rejects a catalog over 512 KiB before reading the file", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list() })));
     renderManager();
     const input = await screen.findByTestId("extension-catalog-file");
@@ -299,12 +289,12 @@ describe("ExtensionsManager", () => {
     await userEvent.upload(input, file);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "O arquivo pode ter até 512 KiB. Escolha um arquivo menor.",
+      "The file can be up to 512 KiB. Choose a smaller file.",
     );
     expect(arrayBuffer).not.toHaveBeenCalled();
   });
 
-  it("explica falha de leitura do catálogo sem iniciar a admissão", async () => {
+  it("Explains catalog read failure without starting admission", async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ data: list() }));
     vi.stubGlobal("fetch", fetchMock);
     renderManager();
@@ -318,28 +308,28 @@ describe("ExtensionsManager", () => {
     await userEvent.click(screen.getByTestId("extension-catalog-submit"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível ler este arquivo. Escolha o catálogo novamente e tente outra vez.",
+      "We couldn't read this file. Choose the catalog again and try once more.",
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("não inicia mutação quando o recibo não pode ser persistido", async () => {
+  it("Does not start a mutation when its receipt cannot be persisted", async () => {
     const fetchMock = vi.fn().mockResolvedValue(json({ data: list() }));
     vi.stubGlobal("fetch", fetchMock);
     renderManager();
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
       throw new DOMException("blocked", "SecurityError");
     });
 
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
 
-    expect(await screen.findByText("Os pedidos estão bloqueados neste navegador")).toBeVisible();
+    expect(await screen.findByText("Requests are blocked in this browser")).toBeVisible();
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("conserva recibo diante de 404 HTML", async () => {
+  it("Retains the receipt on HTML 404", async () => {
     persistPendingReceipt(window.localStorage, ACTOR, ORG_A, RECEIPT);
     const fetchMock = vi
       .fn()
@@ -348,7 +338,7 @@ describe("ExtensionsManager", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderManager();
 
-    await userEvent.click(await screen.findByText("Verificar recibo"));
+    await userEvent.click(await screen.findByText("Check receipt"));
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const operationHeaders = new Headers((fetchMock.mock.calls[1]?.[1] as RequestInit).headers);
@@ -366,7 +356,7 @@ describe("ExtensionsManager", () => {
     ],
     ["com organização diferente", () => operation({ organizationId: ORG_B })],
     ["com UUID diferente", () => operation({ id: "00000000-0000-4000-8000-000000000099" })],
-  ])("conserva recibo quando o GET retorna DTO %s", async (_case, response) => {
+  ])("Retains the receipt when GET returns DTO %s", async (_case, response) => {
     persistPendingReceipt(window.localStorage, ACTOR, ORG_A, RECEIPT);
     const fetchMock = vi
       .fn()
@@ -375,61 +365,56 @@ describe("ExtensionsManager", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderManager();
 
-    await userEvent.click(await screen.findByText("Verificar recibo"));
+    await userEvent.click(await screen.findByText("Check receipt"));
 
     await waitFor(() => expect(router.refresh).toHaveBeenCalled());
     expect(readPendingReceipts(window.localStorage, ACTOR, ORG_A)).toEqual([RECEIPT]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("quando outra aba resolve o recibo, esta aba tira o aviso e recarrega o estado sem reenviar", async () => {
-    // Só a lista recarregada traz este título: é o sinal de que a aba consultou o servidor.
-    const reconciliada = list();
-    reconciliada.installations[0]!.display = {
-      ...reconciliada.installations[0]!.display,
+  it("When another tab resolves the receipt, this tab removes the notice and reloads state without resending", async () => {
+    const reconciled = list();
+    reconciled.installations[0]!.display = {
+      ...reconciled.installations[0]!.display,
       title: { "pt-BR": "Rotina comercial, estado reconciliado" },
     };
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: list() }))
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-      .mockResolvedValue(json({ data: reconciliada }));
+      .mockResolvedValue(json({ data: reconciled }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
 
-    const [pendente] = await waitFor(() => {
-      const recibos = readPendingReceipts(window.localStorage, ACTOR, ORG_A);
-      expect(recibos).toHaveLength(1);
-      return recibos;
+    const [pending] = await waitFor(() => {
+      const receipts = readPendingReceipts(window.localStorage, ACTOR, ORG_A);
+      expect(receipts).toHaveLength(1);
+      return receipts;
     });
-    const linha = await screen.findByTestId(`extension-local-receipt-${pendente!.id}`);
-    expect(linha).toHaveTextContent(/A conexão caiu sem confirmação/);
+    const row = await screen.findByTestId(`extension-local-receipt-${pending!.id}`);
+    expect(row).toHaveTextContent(/The connection dropped without confirmation\./);
 
-    // Outra aba reconciliou o pedido e apagou o recibo deste navegador.
-    let chave = "";
+    let keyLocal = "";
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i);
-      if (k?.endsWith(pendente!.id)) chave = k;
+      if (k?.endsWith(pending!.id)) keyLocal = k;
     }
-    window.localStorage.removeItem(chave);
-    fireEvent(window, new StorageEvent("storage", { key: chave }));
+    window.localStorage.removeItem(keyLocal);
+    fireEvent(window, new StorageEvent("storage", { key: keyLocal }));
 
     await waitFor(() => expect(screen.queryByText(/A conexão caiu sem confirmação/)).toBeNull());
-    // A outra aba mudou o estado do servidor: esta aba recarrega a lista em vez de
-    // seguir mostrando (e permitindo mutar sobre) a de antes.
     expect(await screen.findByText("Rotina comercial, estado reconciliado")).toBeVisible();
-    // E nada foi reenviado: o único pedido de escrita é o que caiu.
-    const escritas = fetchMock.mock.calls.filter(
+    const writes = fetchMock.mock.calls.filter(
       ([, init]) => ((init as RequestInit | undefined)?.method ?? "GET") !== "GET",
     );
-    expect(escritas).toHaveLength(1);
+    expect(writes).toHaveLength(1);
   });
 
-  it("409 que não é conflito de revisão mostra o motivo do servidor, não 'outra pessoa alterou'", async () => {
+  it("409 that is not a revision conflict shows the server reason, not a concurrent-edit message", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: list() }))
@@ -438,7 +423,7 @@ describe("ExtensionsManager", () => {
           {
             error: {
               code: "extension_active_limit",
-              message: "O limite de extensões ativas foi atingido. Desative uma antes de ativar outra.",
+              message: "The active extension limit has been reached. Deactivate one before activating another.",
             },
           },
           409,
@@ -449,28 +434,28 @@ describe("ExtensionsManager", () => {
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
 
-    expect(await screen.findByText(/O limite de extensões ativas foi atingido/)).toBeVisible();
+    expect(await screen.findByText(/The active extension limit has been reached/)).toBeVisible();
     expect(screen.queryByText(/Outra pessoa alterou esta extensão/)).toBeNull();
   });
 
-  it("extensão que ficou incompatível e segue ativa pode ser desativada, com a configuração preservada", async () => {
-    const quebrada = list();
-    Object.assign(quebrada.installations[0]!, {
+  it("An incompatible extension still active can be disabled while preserving configuration", async () => {
+    const broken = list();
+    Object.assign(broken.installations[0]!, {
       enabled: true,
       revision: 4,
       configuration: { density: "compact", show_description: false },
       compatible: false,
-      compatibility_reason: "O pacote gravado não pôde ser conferido por esta versão do CRM.",
+      compatibility_reason: "The saved package couldn't be verified by this version of the CRM.",
     });
-    let corpo: unknown = null;
+    let bodyLocal: unknown = null;
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: quebrada }))
+      .mockResolvedValueOnce(json({ data: broken }))
       .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
-        corpo = JSON.parse(String(init?.body));
+        bodyLocal = JSON.parse(String(init?.body));
         const id = new Headers(init?.headers).get("Idempotency-Key")!;
         return Promise.resolve(json({ data: operation({ id, kind: "configure" }) }));
       })
@@ -482,7 +467,7 @@ describe("ExtensionsManager", () => {
     await user.click(await screen.findByTestId(`extension-disable-incompatible-${INSTALLATION}`));
 
     await waitFor(() =>
-      expect(corpo).toEqual({
+      expect(bodyLocal).toEqual({
         expected_revision: 4,
         enabled: false,
         configuration: { density: "compact", show_description: false },
@@ -490,21 +475,20 @@ describe("ExtensionsManager", () => {
     );
   });
 
-  it("Verificar instalação retoma o MESMO recibo: nada de segundo pedido com chave nova", async () => {
-    const preparando = {
+  it("Verify installation resumes the SAME receipt without a second request with a new key", async () => {
+    const preparing = {
       ...operation({ kind: "install", status: "preparing" }),
-      // A retomada só reenvia com a identidade completa do pedido preparado.
       catalog_id: "00000000-0000-4000-8000-000000000009",
       installation_id: null,
     };
-    const emPreparo = list(ORG_A, { operations: [preparando] });
-    const chaves: string[] = [];
+    const inPreparation = list(ORG_A, { operations: [preparing] });
+    const keys: string[] = [];
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: emPreparo }))
-      .mockResolvedValueOnce(json({ data: preparando }))
+      .mockResolvedValueOnce(json({ data: inPreparation }))
+      .mockResolvedValueOnce(json({ data: preparing }))
       .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
-        chaves.push(new Headers(init?.headers).get("Idempotency-Key") ?? "");
+        keys.push(new Headers(init?.headers).get("Idempotency-Key") ?? "");
         return Promise.resolve(json({ data: operation({ kind: "install", status: "completed" }) }));
       })
       .mockResolvedValue(json({ data: list() }));
@@ -512,47 +496,45 @@ describe("ExtensionsManager", () => {
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByTestId(`extension-operation-verify-${preparando.id}`));
+    await user.click(await screen.findByTestId(`extension-operation-verify-${preparing.id}`));
 
-    await waitFor(() => expect(chaves).toHaveLength(1));
-    // A retomada usa a identidade do recibo, e não uma chave nova — é o que impede a
-    // preparação interrompida de virar uma segunda instalação.
-    expect(chaves[0]).toBe(preparando.id);
+    await waitFor(() => expect(keys).toHaveLength(1));
+    expect(keys[0]).toBe(preparing.id);
     const [url, init] = fetchMock.mock.calls[2] as [string, RequestInit];
     expect(String(url)).toContain("/api/v1/extensions/install");
     expect((init.method ?? "GET").toUpperCase()).toBe("POST");
     expect(JSON.parse(String(init.body))).toMatchObject({ expected_installation_revision: null });
   });
 
-  it("Verificar atualização reenvia o mesmo pedido com a revisão que a preparação encontrou", async () => {
-    const preparando = operation({
+  it("Verify update resends the same request with the revision found during preparation", async () => {
+    const preparingLocal = operation({
       kind: "update",
       status: "preparing",
       extra: { catalog_id: CATALOG, version: "1.1.0", from_revision: 3, from_version: "1.0.0" },
     });
-    let corpo: unknown = null;
+    let bodyLocal2: unknown = null;
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparando] }) }))
-      .mockResolvedValueOnce(json({ data: preparando }))
+      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparingLocal] }) }))
+      .mockResolvedValueOnce(json({ data: preparingLocal }))
       .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
-        corpo = JSON.parse(String(init?.body));
-        return Promise.resolve(json({ data: { ...preparando, status: "completed" } }));
+        bodyLocal2 = JSON.parse(String(init?.body));
+        return Promise.resolve(json({ data: { ...preparingLocal, status: "completed" } }));
       })
       .mockResolvedValue(json({ data: list() }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    const verificar = await screen.findByTestId(`extension-operation-verify-${preparando.id}`);
-    expect(verificar).toHaveTextContent("Verificar atualização");
-    expect(screen.getByTestId(`extension-operation-cancel-${preparando.id}`)).toHaveTextContent(
-      "Cancelar atualização",
+    const verify = await screen.findByTestId(`extension-operation-verify-${preparingLocal.id}`);
+    expect(verify).toHaveTextContent("Check update");
+    expect(screen.getByTestId(`extension-operation-cancel-${preparingLocal.id}`)).toHaveTextContent(
+      "Cancel update",
     );
-    await user.click(verificar);
+    await user.click(verify);
 
     await waitFor(() =>
-      expect(corpo).toEqual({
+      expect(bodyLocal2).toEqual({
         catalog_id: CATALOG,
         publisher: "equipe-exemplo",
         name: "rotina-comercial",
@@ -563,8 +545,8 @@ describe("ExtensionsManager", () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
-  it("a gestão continua de pé com recibos de atualização, troca, desfazer e remoção na lista", async () => {
-    const recibos = [
+  it("Management stays functional with update, switch, undo and removal receipts in the list", async () => {
+    const receiptsLocal = [
       operation({
         id: "00000000-0000-4000-8000-000000000021",
         kind: "update",
@@ -586,25 +568,25 @@ describe("ExtensionsManager", () => {
         extra: { from_revision: 4, organizations_affected: 1 },
       }),
     ];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list(ORG_A, { operations: recibos }) })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list(ORG_A, { operations: receiptsLocal }) })));
     renderManager();
 
-    expect(await screen.findByText("Atualização")).toBeVisible();
-    expect(screen.getByText("Troca de versão")).toBeVisible();
-    expect(screen.getByText("Troca desfeita")).toBeVisible();
-    expect(screen.getByText("Remoção")).toBeVisible();
+    expect(await screen.findByText("Update")).toBeVisible();
+    expect(screen.getByText("Version switch")).toBeVisible();
+    expect(screen.getByText("Switch undone")).toBeVisible();
+    expect(screen.getByText("Removal")).toBeVisible();
     expect(
-      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 2 organizações com ela ativa"),
+      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 2 organizations with it active"),
     ).toBeVisible();
-    expect(screen.getByText("equipe-exemplo/rotina-comercial@1.0.0 · 1 organização desativada")).toBeVisible();
+    expect(screen.getByText("equipe-exemplo/rotina-comercial@1.0.0 · 1 organization deactivated")).toBeVisible();
     expect(
-      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 1 organização com ela ativa"),
+      screen.getByText("equipe-exemplo/rotina-comercial 1.0.0 → 1.1.0 · 1 organization with it active"),
     ).toBeVisible();
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it.each(["update", "revert", "removal"] as const)(
-    "recibo local de %s confirmado pelo servidor sai do navegador",
+    "A local %s receipt confirmed by the server leaves the browser",
     async (kind) => {
       persistPendingReceipt(window.localStorage, ACTOR, ORG_A, {
         ...RECEIPT,
@@ -619,43 +601,43 @@ describe("ExtensionsManager", () => {
       vi.stubGlobal("fetch", fetchMock);
       renderManager();
 
-      await userEvent.click(await screen.findByText("Verificar recibo"));
+      await userEvent.click(await screen.findByText("Check receipt"));
 
       await waitFor(() => expect(readPendingReceipts(window.localStorage, ACTOR, ORG_A)).toEqual([]));
       expect(router.refresh).not.toHaveBeenCalled();
     },
   );
 
-  it("o bloco de todas as organizações aparece também na versão incompatível, e desfazer para versão incompatível fica bloqueado com o motivo", async () => {
-    const dados = list(ORG_A, {
+  it("The all-organizations block also appears for an incompatible version; reverting to one is blocked with the reason", async () => {
+    const dataLocal = list(ORG_A, {
       installations: [
         installation({
           version: "1.1.0",
           compatible: false,
-          compatibility_reason: "O pacote gravado não pôde ser conferido por esta versão do CRM.",
+          compatibility_reason: "The saved package couldn't be verified by this version of the CRM.",
           installation_revision: 2,
           active_organizations: 3,
           previous: {
             version: "1.0.0",
             compatible: false,
-            compatibility_reason: "Esta extensão não é compatível com a API disponível nesta instalação.",
+            compatibility_reason: "This extension isn't compatible with the API available in this installation.",
             in_catalog: true,
           },
         }),
       ],
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dados })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dataLocal })));
     renderManager();
 
     expect(await screen.findByTestId(`extension-platform-${INSTALLATION}`)).toHaveTextContent(
-      "3 organizações estão com esta extensão ativa.",
+      "3 organizations have this extension active.",
     );
     expect(screen.getByTestId(`extension-revert-${INSTALLATION}`)).toBeDisabled();
-    expect(screen.getByText("A versão 1.0.0 não é compatível com esta versão do CRM.")).toBeVisible();
+    expect(screen.getByText("Version 1.0.0 isn't compatible with this version of the CRM.")).toBeVisible();
     expect(screen.getByTestId(`extension-remove-${INSTALLATION}`)).toBeEnabled();
   });
 
-  it("quem não administra a instalação não vê o bloco de todas as organizações", async () => {
+  it("Users who do not administer the installation cannot see the all-organizations block", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue(
@@ -671,11 +653,11 @@ describe("ExtensionsManager", () => {
 
     await screen.findByTestId(`extension-installed-${INSTALLATION}`);
     expect(screen.queryByTestId(`extension-platform-${INSTALLATION}`)).toBeNull();
-    expect(screen.queryByText("Nesta organização")).toBeNull();
+    expect(screen.queryByText("In this organization")).toBeNull();
   });
 
-  it("desfazer só acontece dentro do diálogo, que diz para qual versão volta e quantas organizações estão ativas", async () => {
-    const dados = list(ORG_A, {
+  it("Undo happens only inside the dialog stating the target version and active organization count", async () => {
+    const dataLocal2 = list(ORG_A, {
       installations: [
         installation({
           version: "1.1.0",
@@ -685,14 +667,14 @@ describe("ExtensionsManager", () => {
         }),
       ],
     });
-    let corpo: unknown = null;
-    let destino = "";
+    let bodyLocal3: unknown = null;
+    let destination = "";
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: dados }))
+      .mockResolvedValueOnce(json({ data: dataLocal2 }))
       .mockImplementationOnce((input: RequestInfo | URL, init?: RequestInit) => {
-        destino = String(input);
-        corpo = JSON.parse(String(init?.body));
+        destination = String(input);
+        bodyLocal3 = JSON.parse(String(init?.body));
         const id = new Headers(init?.headers).get("Idempotency-Key")!;
         return Promise.resolve(
           json({
@@ -710,52 +692,52 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     await user.click(await screen.findByTestId(`extension-revert-${INSTALLATION}`));
-    const dialogo = await screen.findByTestId(`extension-revert-dialog-${INSTALLATION}`);
+    const dialog = await screen.findByTestId(`extension-revert-dialog-${INSTALLATION}`);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(dialogo).toHaveTextContent("Voltar Rotina comercial para a versão 1.0.0?");
-    expect(dialogo).toHaveTextContent("1 organização está com esta extensão ativa.");
-    expect(dialogo).toHaveTextContent("A versão 1.0.0 não está mais no catálogo admitido.");
+    expect(dialog).toHaveTextContent("Revert Rotina comercial to version 1.0.0?");
+    expect(dialog).toHaveTextContent("1 organization has this extension active.");
+    expect(dialog).toHaveTextContent("Version 1.0.0 is no longer in the admitted catalog.");
     await user.click(screen.getByTestId(`extension-revert-confirm-${INSTALLATION}`));
 
-    await waitFor(() => expect(corpo).toEqual({ expected_installation_revision: 2 }));
-    expect(destino).toContain(`/api/v1/extensions/${INSTALLATION}/revert`);
+    await waitFor(() => expect(bodyLocal3).toEqual({ expected_installation_revision: 2 }));
+    expect(destination).toContain(`/api/v1/extensions/${INSTALLATION}/revert`);
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Troca desfeita: a versão 1.0.0 voltou a valer em todas as organizações.",
+        "Switch undone: version 1.0.0 took effect again in all organizations.",
       ),
     );
   });
 
-  it("remover numa aba desatualizada avisa que a extensão mudou e recarrega, sem anunciar remoção", async () => {
-    const dados = list(ORG_A, { installations: [installation({ active_organizations: 2 })] });
+  it("Removal in a stale tab warns that the extension changed and reloads without announcing removal", async () => {
+    const dataLocal3 = list(ORG_A, { installations: [installation({ active_organizations: 2 })] });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: dados }))
+      .mockResolvedValueOnce(json({ data: dataLocal3 }))
       .mockResolvedValueOnce(
         json(
           {
             error: {
               code: "extension_version_changed",
-              message: "A extensão mudou em outra sessão. Recarregue antes de continuar.",
+              message: "The extension changed in another session. Reload before continuing.",
             },
           },
           409,
         ),
       )
-      .mockResolvedValue(json({ data: dados }));
+      .mockResolvedValue(json({ data: dataLocal3 }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
     await user.click(await screen.findByTestId(`extension-remove-${INSTALLATION}`));
     expect(await screen.findByTestId(`extension-remove-dialog-${INSTALLATION}`)).toHaveTextContent(
-      "2 organizações com ela ativa deixam de ver os guias agora; a configuração de cada uma fica guardada.",
+      "2 organizations with it active stop seeing the guides now; each one's configuration stays saved.",
     );
     await user.click(screen.getByTestId(`extension-remove-confirm-${INSTALLATION}`));
 
     await waitFor(() =>
       expect(toast.warning).toHaveBeenCalledWith(
-        "A extensão mudou em outra sessão. Recarregamos o estado atual; revise antes de repetir.",
+        "The extension changed in another session. We reloaded the current state; review it before repeating.",
       ),
     );
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
@@ -763,8 +745,8 @@ describe("ExtensionsManager", () => {
     expect(readPendingReceipts(window.localStorage, ACTOR, ORG_A)).toEqual([]);
   });
 
-  it("remover o que outra sessão já removeu recarrega a tela em vez de manter as ações", async () => {
-    const removidaAgora = list(ORG_A, { installations: [] });
+  it("Removing what another session already removed reloads the screen instead of retaining actions", async () => {
+    const removedNow = list(ORG_A, { installations: [] });
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: list() }))
@@ -773,13 +755,13 @@ describe("ExtensionsManager", () => {
           {
             error: {
               code: "extension_removed",
-              message: "O responsável pela instalação removeu esta extensão de todas as organizações.",
+              message: "The installation owner removed this extension from all organizations.",
             },
           },
           410,
         ),
       )
-      .mockResolvedValue(json({ data: removidaAgora }));
+      .mockResolvedValue(json({ data: removedNow }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
@@ -789,20 +771,19 @@ describe("ExtensionsManager", () => {
 
     await waitFor(() =>
       expect(toast.warning).toHaveBeenCalledWith(
-        "O responsável pela instalação removeu esta extensão de todas as organizações.",
+        "The installation owner removed this extension from all organizations.",
       ),
     );
     await waitFor(() => expect(screen.queryByTestId(`extension-remove-${INSTALLATION}`)).toBeNull());
-    // Recarregou: a gestão continua de pé com a lista nova, e não virou "estado indisponível".
-    expect(await screen.findByText("Nenhuma extensão instalada")).toBeVisible();
+    expect(await screen.findByText("No extensions installed")).toBeVisible();
     expect(screen.queryByTestId("extensions-unavailable")).toBeNull();
     expect(screen.queryByTestId("extensions-stale")).toBeNull();
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("a mensagem de um salvamento não reaparece depois que a mesma instalação é removida e reinstalada", async () => {
-    const ativa = list(ORG_A, { installations: [installation({ enabled: true, revision: 2, installation_revision: 1 })] });
-    const reinstalada = list(ORG_A, {
+  it("A save message does not reappear after the same installation is removed and reinstalled", async () => {
+    const active = list(ORG_A, { installations: [installation({ enabled: true, revision: 2, installation_revision: 1 })] });
+    const reinstalled = list(ORG_A, {
       installations: [
         installation({
           enabled: false,
@@ -819,27 +800,26 @@ describe("ExtensionsManager", () => {
         const id = new Headers(init?.headers).get("Idempotency-Key")!;
         return Promise.resolve(json({ data: operation({ id, kind: "configure" }) }));
       })
-      .mockResolvedValueOnce(json({ data: ativa }))
-      .mockResolvedValue(json({ data: reinstalada }));
+      .mockResolvedValueOnce(json({ data: active }))
+      .mockResolvedValue(json({ data: reinstalled }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
-    expect(await screen.findByText("Configuração salva.")).toBeVisible();
+    expect(await screen.findByText("Configuration saved.")).toBeVisible();
 
-    // Outra sessão removeu e reinstalou: mesmo id, revisão da instalação nova.
     fireEvent(window, new Event("focus"));
     expect(await screen.findByTestId(`extension-reactivate-${INSTALLATION}`)).toBeVisible();
-    expect(screen.queryByText("Configuração salva.")).toBeNull();
+    expect(screen.queryByText("Configuration saved.")).toBeNull();
   });
 
   it.each([
     [
       "salva",
       (id: string) => json({ data: operation({ id, kind: "configure" }) }),
-      "Configuração salva.",
+      "Configuration saved.",
     ],
     [
       "recusada por revisão divergente",
@@ -848,81 +828,72 @@ describe("ExtensionsManager", () => {
           {
             error: {
               code: "extension_revision_conflict",
-              message: "A configuração mudou em outra sessão. Recarregue antes de salvar.",
+              message: "The configuration changed in another session. Reload before saving.",
             },
           },
           409,
         ),
-      "Outra pessoa alterou esta extensão. Recarregamos o valor atual; revise antes de salvar novamente.",
+      "Someone else changed this extension. We reloaded the current value; review it before saving again.",
     ],
   ])(
-    "a mensagem da configuração %s sobrevive quando a recarga do próprio salvamento traz outra revisão da instalação",
-    async (_caso, resposta, mensagem) => {
-      // Entre o clique e a resposta, outra sessão desfez a última troca: a instalação volta com
-      // outra `installation_revision`, e é sobre ESSE card que a pessoa espera ler o desfecho.
-      const depois = list(ORG_A, {
+    "The %s configuration message survives when saving reloads another installation revision",
+    async (_caseLocal, responseLocal, messageLocal) => {
+      const after = list(ORG_A, {
         installations: [installation({ revision: 2, installation_revision: 2 })],
       });
       const fetchMock = vi
         .fn()
         .mockResolvedValueOnce(json({ data: list() }))
         .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) =>
-          Promise.resolve(resposta(new Headers(init?.headers).get("Idempotency-Key")!)),
+          Promise.resolve(responseLocal(new Headers(init?.headers).get("Idempotency-Key")!)),
         )
-        .mockResolvedValue(json({ data: depois }));
+        .mockResolvedValue(json({ data: after }));
       vi.stubGlobal("fetch", fetchMock);
       const user = userEvent.setup();
       renderManager();
 
-      await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+      await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
       await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
 
-      expect(await screen.findByText(mensagem)).toBeVisible();
+      expect(await screen.findByText(messageLocal)).toBeVisible();
     },
   );
 
-  it("a mensagem não volta quando a instalação some da lista entre a remoção e a reinstalação", async () => {
-    // A organização que tinha a extensão DESLIGADA não vê a removida: a remoção só marca vínculo
-    // ativo. Entre a remoção e a reinstalação o card some da lista, e é aí que uma regra que só
-    // compara revisões de quem está na lista perde o rastro e deixa a frase antiga voltar.
-    const salva = list(ORG_A, {
+  it("The message does not return when the installation disappears between removal and reinstallation", async () => {
+    const savesLocal = list(ORG_A, {
       installations: [installation({ enabled: false, revision: 2, installation_revision: 4 })],
     });
-    const semNada = list(ORG_A, { installations: [] });
-    const reinstalada = list(ORG_A, {
+    const withoutNothing = list(ORG_A, { installations: [] });
+    const reinstalledLocal = list(ORG_A, {
       installations: [installation({ enabled: false, revision: 3, installation_revision: 6 })],
     });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: salva }))
+      .mockResolvedValueOnce(json({ data: savesLocal }))
       .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
         const id = new Headers(init?.headers).get("Idempotency-Key")!;
         return Promise.resolve(json({ data: operation({ id, kind: "configure" }) }));
       })
-      .mockResolvedValueOnce(json({ data: salva }))
-      .mockResolvedValueOnce(json({ data: semNada }))
-      .mockResolvedValue(json({ data: reinstalada }));
+      .mockResolvedValueOnce(json({ data: savesLocal }))
+      .mockResolvedValueOnce(json({ data: withoutNothing }))
+      .mockResolvedValue(json({ data: reinstalledLocal }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    // Mexe na descrição, e não na chave "Ativa no CRM": esta organização tem a extensão
-    // DESLIGADA, que é a pré-condição do defeito — a remoção só marca vínculo ativo.
     await user.click(await screen.findByTestId(`extension-description-${INSTALLATION}`));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
-    expect(await screen.findByText("Configuração salva.")).toBeVisible();
+    expect(await screen.findByText("Configuration saved.")).toBeVisible();
 
-    // Removida por quem administra a instalação: esta organização nem vê o card.
     fireEvent(window, new Event("focus"));
     await waitFor(() => expect(screen.queryByTestId(`extension-installed-${INSTALLATION}`)).toBeNull());
 
-    // Reinstalada: mesmo id, revisão nova, card novo — sem a frase da vida anterior.
     fireEvent(window, new Event("focus"));
     expect(await screen.findByTestId(`extension-installed-${INSTALLATION}`)).toBeVisible();
-    expect(screen.queryByText("Configuração salva.")).toBeNull();
+    expect(screen.queryByText("Configuration saved.")).toBeNull();
   });
 
-  it("a mensagem de um salvamento não atravessa a troca de organização", async () => {
+  it("A save message does not cross organization switches", async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(json({ data: list() }))
@@ -931,34 +902,33 @@ describe("ExtensionsManager", () => {
         return Promise.resolve(json({ data: operation({ id, kind: "configure" }) }));
       })
       .mockResolvedValueOnce(json({ data: list() }))
-      // A sessão passou a valer para outra organização: o snapshot morre com ela.
       .mockResolvedValueOnce(json({ data: list(ORG_B) }))
       .mockResolvedValue(json({ data: list() }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
-    expect(await screen.findByText("Configuração salva.")).toBeVisible();
+    expect(await screen.findByText("Configuration saved.")).toBeVisible();
 
     fireEvent(window, new Event("focus"));
     expect(await screen.findByTestId("extensions-unavailable")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    await user.click(screen.getByRole("button", { name: "Try again" }));
 
     expect(await screen.findByTestId(`extension-installed-${INSTALLATION}`)).toBeVisible();
-    expect(screen.queryByText("Configuração salva.")).toBeNull();
+    expect(screen.queryByText("Configuration saved.")).toBeNull();
   });
 
-  it("desfazer ou configurar o que outra sessão removeu avisa fora do card e recarrega", async () => {
-    const removida = {
+  it("Undoing or configuring what another session removed warns outside the card and reloads", async () => {
+    const removed = {
       error: {
         code: "extension_removed",
-        message: "O responsável pela instalação removeu esta extensão de todas as organizações.",
+        message: "The installation owner removed this extension from all organizations.",
       },
     };
-    const comAnterior = list(ORG_A, {
+    const withPrevious = list(ORG_A, {
       installations: [
         installation({
           installation_revision: 2,
@@ -966,14 +936,14 @@ describe("ExtensionsManager", () => {
         }),
       ],
     });
-    const vazia = list(ORG_A, { installations: [] });
+    const empty = list(ORG_A, { installations: [] });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: comAnterior }))
-      .mockResolvedValueOnce(json(removida, 410))
-      .mockResolvedValueOnce(json({ data: comAnterior }))
-      .mockResolvedValueOnce(json(removida, 410))
-      .mockResolvedValue(json({ data: vazia }));
+      .mockResolvedValueOnce(json({ data: withPrevious }))
+      .mockResolvedValueOnce(json(removed, 410))
+      .mockResolvedValueOnce(json({ data: withPrevious }))
+      .mockResolvedValueOnce(json(removed, 410))
+      .mockResolvedValue(json({ data: empty }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
@@ -983,18 +953,18 @@ describe("ExtensionsManager", () => {
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
     expect(fetchMock.mock.calls.length).toBeGreaterThanOrEqual(3);
 
-    await user.click(await screen.findByRole("switch", { name: "Ativa no CRM" }));
+    await user.click(await screen.findByRole("switch", { name: "Active in the CRM" }));
     await user.click(screen.getByTestId(`extension-save-${INSTALLATION}`));
     await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(2));
     expect(toast.warning).toHaveBeenLastCalledWith(
-      "O responsável pela instalação removeu esta extensão de todas as organizações.",
+      "The installation owner removed this extension from all organizations.",
     );
-    expect(await screen.findByText("Nenhuma extensão instalada")).toBeVisible();
+    expect(await screen.findByText("No extensions installed")).toBeVisible();
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("preparação iniciada em outra sessão: o 409 recarrega e acende o bloqueio com o motivo", async () => {
-    const preparando = operation({
+  it("Preparation started in another session: 409 reloads and activates blocking with the reason", async () => {
+    const preparingLocal2 = operation({
       kind: "update",
       status: "preparing",
       extra: { catalog_id: CATALOG, version: "1.1.0", from_revision: 1, from_version: "1.0.0" },
@@ -1008,13 +978,13 @@ describe("ExtensionsManager", () => {
             error: {
               code: "extension_preparation_in_progress",
               message:
-                "Já existe uma preparação em andamento. Em Atividade recente, quem pediu pode retomá-la, e qualquer responsável pela instalação pode cancelá-la.",
+                "A preparation is already in progress. In Recent activity, whoever requested it can resume it, and any installation owner can cancel it.",
             },
           },
           409,
         ),
       )
-      .mockResolvedValue(json({ data: list(ORG_A, { operations: [preparando] }) }));
+      .mockResolvedValue(json({ data: list(ORG_A, { operations: [preparingLocal2] }) }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
@@ -1028,8 +998,8 @@ describe("ExtensionsManager", () => {
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it("instalação cancelada por outro responsável durante o download não vira aviso de sucesso", async () => {
-    const entrada: CatalogEntry = {
+  it("Installation canceled by another owner during download does not become a success notice", async () => {
+    const entry: CatalogEntry = {
       publisher: "equipe-exemplo",
       name: "guia-novo",
       version: "1.0.0",
@@ -1040,44 +1010,44 @@ describe("ExtensionsManager", () => {
       sha256: "b".repeat(64),
       byte_length: 100,
     };
-    const dados = list(ORG_A, {
+    const dataLocal4 = list(ORG_A, {
       catalogs: [
         {
           id: CATALOG,
           origin: "https://extensions.example/catalog.json",
           revision: 1,
           admitted_at: "2026-09-15T00:00:00.000Z",
-          entries: [entrada],
+          entries: [entry],
         },
       ],
     });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: dados }))
+      .mockResolvedValueOnce(json({ data: dataLocal4 }))
       .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
         const id = new Headers(init?.headers).get("Idempotency-Key")!;
         return Promise.resolve(
           json({ data: operation({ id, kind: "install", status: "cancelled", extra: { name: "guia-novo" } }) }),
         );
       })
-      .mockResolvedValue(json({ data: dados }));
+      .mockResolvedValue(json({ data: dataLocal4 }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
     await user.click(await screen.findByTestId("extension-install-equipe-exemplo-guia-novo-1.0.0"));
 
     await waitFor(() =>
       expect(toast.info).toHaveBeenCalledWith(
-        "O pedido foi cancelado antes de concluir. Nada foi instalado.",
+        "The request was canceled before finishing. Nothing was installed.",
       ),
     );
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("instalação cancelada por catálogo readmitido mostra o motivo e o próximo passo", async () => {
-    const entrada: CatalogEntry = {
+  it("Installation canceled by catalog readmission shows the reason and next step", async () => {
+    const entryLocal: CatalogEntry = {
       publisher: "equipe-exemplo",
       name: "guia-novo",
       version: "1.0.0",
@@ -1088,21 +1058,21 @@ describe("ExtensionsManager", () => {
       sha256: "b".repeat(64),
       byte_length: 100,
     };
-    const dados = list(ORG_A, {
+    const dataLocal5 = list(ORG_A, {
       catalogs: [
         {
           id: CATALOG,
           origin: "https://extensions.example/catalog.json",
           revision: 1,
           admitted_at: "2026-09-15T00:00:00.000Z",
-          entries: [entrada],
+          entries: [entryLocal],
         },
       ],
     });
-    const motivo = "O catálogo mudou durante a preparação. Recarregue a lista antes de instalar.";
+    const reason = "The catalog changed during preparation. Reload the list before installing.";
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: dados }))
+      .mockResolvedValueOnce(json({ data: dataLocal5 }))
       .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
         const id = new Headers(init?.headers).get("Idempotency-Key")!;
         return Promise.resolve(
@@ -1111,25 +1081,25 @@ describe("ExtensionsManager", () => {
               id,
               kind: "install",
               status: "cancelled",
-              extra: { name: "guia-novo", error_code: "extension_catalog_stale", error_message: motivo },
+              extra: { name: "guia-novo", error_code: "extension_catalog_stale", error_message: reason },
             }),
           }),
         );
       })
-      .mockResolvedValue(json({ data: dados }));
+      .mockResolvedValue(json({ data: dataLocal5 }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
     await user.click(await screen.findByTestId("extension-install-equipe-exemplo-guia-novo-1.0.0"));
 
-    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(motivo));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(reason));
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("o catálogo bloqueia a atualização, com o motivo, enquanto há preparação da mesma identidade", async () => {
-    const entrada: CatalogEntry = {
+  it("The catalog blocks updates with the reason while the same identity has ongoing preparation", async () => {
+    const entryLocal2: CatalogEntry = {
       publisher: "equipe-exemplo",
       name: "rotina-comercial",
       version: "1.1.0",
@@ -1140,55 +1110,55 @@ describe("ExtensionsManager", () => {
       sha256: "a".repeat(64),
       byte_length: 100,
     };
-    const preparando = operation({
+    const preparingLocal3 = operation({
       kind: "update",
       status: "preparing",
       extra: { catalog_id: CATALOG, version: "1.1.0", from_revision: 1, from_version: "1.0.0", actor_id: "00000000-0000-4000-8000-000000000099" },
     });
-    const dados = list(ORG_A, {
+    const dataLocal6 = list(ORG_A, {
       catalogs: [
         {
           id: CATALOG,
           origin: "https://extensions.example/catalog.json",
           revision: 1,
           admitted_at: "2026-09-15T00:00:00.000Z",
-          entries: [entrada],
+          entries: [entryLocal2],
         },
       ],
-      operations: [preparando],
+      operations: [preparingLocal3],
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dados })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dataLocal6 })));
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
-    const identidade = "equipe-exemplo-rotina-comercial-1.1.0";
-    expect(await screen.findByTestId(`extension-install-${identidade}`)).toBeDisabled();
-    expect(screen.getByTestId(`extension-catalog-preparing-${identidade}`)).toHaveTextContent(
-      "Há uma preparação desta extensão em andamento.",
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    const identity = "equipe-exemplo-rotina-comercial-1.1.0";
+    expect(await screen.findByTestId(`extension-install-${identity}`)).toBeDisabled();
+    expect(screen.getByTestId(`extension-catalog-preparing-${identity}`)).toHaveTextContent(
+      "There's a preparation for this extension in progress.",
     );
   });
 
-  it("com uma preparação da mesma extensão em curso, desfazer e remover ficam bloqueados com o motivo", async () => {
-    const preparando = operation({
+  it("While the same extension is being prepared, undo and removal are blocked with the reason", async () => {
+    const preparingLocal4 = operation({
       kind: "update",
       status: "preparing",
       extra: { catalog_id: CATALOG, version: "1.1.0", from_revision: 2, from_version: "1.0.0" },
     });
-    const dados = list(ORG_A, {
+    const dataLocal7 = list(ORG_A, {
       installations: [
         installation({
           installation_revision: 2,
           previous: { version: "0.9.0", compatible: true, compatibility_reason: null, in_catalog: true },
         }),
       ],
-      operations: [preparando],
+      operations: [preparingLocal4],
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dados })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dataLocal7 })));
     renderManager();
 
     expect(await screen.findByTestId(`extension-platform-preparing-${INSTALLATION}`)).toHaveTextContent(
-      "Há uma preparação desta extensão em andamento.",
+      "There's a preparation for this extension in progress.",
     );
     expect(screen.getByTestId(`extension-revert-${INSTALLATION}`)).toBeDisabled();
     expect(screen.getByTestId(`extension-remove-${INSTALLATION}`)).toBeDisabled();
@@ -1208,9 +1178,9 @@ describe("ExtensionsManager", () => {
       `extension-remove-blocked-${INSTALLATION}`,
     ],
   ])(
-    "o diálogo de %s aberto antes da preparação aparecer não confirma o que o banco recusa, e diz por quê",
-    async (_caso, abrir, confirmar, motivo) => {
-      const comAnterior = list(ORG_A, {
+    "A %s dialog opened before preparation appears does not confirm what the database rejects and explains why",
+    async (_caseLocal2, open, confirm, reasonLocal) => {
+      const withPreviousLocal = list(ORG_A, {
         installations: [
           installation({
             catalog_id: CATALOG,
@@ -1218,43 +1188,38 @@ describe("ExtensionsManager", () => {
           }),
         ],
       });
-      const preparando = operation({
+      const preparingLocal5 = operation({
         kind: "update",
         status: "preparing",
         extra: { catalog_id: CATALOG, version: "1.1.0", from_revision: 1, from_version: "1.0.0" },
       });
       const fetchMock = vi
         .fn()
-        .mockResolvedValueOnce(json({ data: comAnterior }))
-        .mockResolvedValue(json({ data: { ...comAnterior, operations: [preparando] } }));
+        .mockResolvedValueOnce(json({ data: withPreviousLocal }))
+        .mockResolvedValue(json({ data: { ...withPreviousLocal, operations: [preparingLocal5] } }));
       vi.stubGlobal("fetch", fetchMock);
       const user = userEvent.setup();
       renderManager();
 
-      await user.click(await screen.findByTestId(abrir));
-      expect(await screen.findByTestId(confirmar)).toBeEnabled();
+      await user.click(await screen.findByTestId(open));
+      expect(await screen.findByTestId(confirm)).toBeEnabled();
 
-      // Outra sessão pediu a atualização enquanto este diálogo estava aberto.
       fireEvent(window, new Event("focus"));
 
-      // Espera a recarga TERMINAR antes de medir: enquanto ela corre, a tela não está "fresca" e
-      // o botão ficaria desabilitado por OUTRO motivo — a primeira versão deste teste passava
-      // assim, e ficava verde mesmo sem a guarda da preparação. O marcador só existe com a lista
-      // nova no estado, e a ausência do aviso de atualizar prova que as mutações estão liberadas.
       expect(await screen.findByTestId(`extension-platform-preparing-${INSTALLATION}`)).toBeVisible();
       expect(
-        screen.queryByText("Atualize o estado das extensões antes de enviar um novo pedido."),
+        screen.queryByText("Refresh the extension state before sending a new request."),
       ).toBeNull();
-      expect(screen.getByTestId(confirmar)).toBeDisabled();
-      expect(screen.getByTestId(motivo)).toHaveTextContent(
-        "Há uma preparação desta extensão em andamento.",
+      expect(screen.getByTestId(confirm)).toBeDisabled();
+      expect(screen.getByTestId(reasonLocal)).toHaveTextContent(
+        "There's a preparation for this extension in progress.",
       );
       expect(fetchMock).toHaveBeenCalledTimes(2);
     },
   );
 
-  it("o diálogo do catálogo aberto antes da preparação aparecer não confirma o que o banco recusa", async () => {
-    const entrada: CatalogEntry = {
+  it("A catalog dialog opened before preparation appears does not confirm what the database rejects", async () => {
+    const entryLocal3: CatalogEntry = {
       publisher: "equipe-exemplo",
       name: "rotina-comercial",
       version: "1.1.0",
@@ -1265,18 +1230,18 @@ describe("ExtensionsManager", () => {
       sha256: "a".repeat(64),
       byte_length: 100,
     };
-    const dados = list(ORG_A, {
+    const dataLocal8 = list(ORG_A, {
       catalogs: [
         {
           id: CATALOG,
           origin: "https://extensions.example/catalog.json",
           revision: 1,
           admitted_at: "2026-09-15T00:00:00.000Z",
-          entries: [entrada],
+          entries: [entryLocal3],
         },
       ],
     });
-    const preparando = operation({
+    const preparingLocal6 = operation({
       kind: "update",
       status: "preparing",
       extra: {
@@ -1289,33 +1254,33 @@ describe("ExtensionsManager", () => {
     });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: dados }))
-      .mockResolvedValue(json({ data: { ...dados, operations: [preparando] } }));
+      .mockResolvedValueOnce(json({ data: dataLocal8 }))
+      .mockResolvedValue(json({ data: { ...dataLocal8, operations: [preparingLocal6] } }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
     await user.click(await screen.findByTestId("extension-install-equipe-exemplo-rotina-comercial-1.1.0"));
-    const confirmar = "extension-install-confirm-equipe-exemplo-rotina-comercial-1.1.0";
-    expect(await screen.findByTestId(confirmar)).toBeEnabled();
+    const confirmLocal = "extension-install-confirm-equipe-exemplo-rotina-comercial-1.1.0";
+    expect(await screen.findByTestId(confirmLocal)).toBeEnabled();
 
     fireEvent(window, new Event("focus"));
 
-    const identidade = "equipe-exemplo-rotina-comercial-1.1.0";
-    expect(await screen.findByTestId(`extension-catalog-preparing-${identidade}`)).toBeVisible();
+    const identityLocal = "equipe-exemplo-rotina-comercial-1.1.0";
+    expect(await screen.findByTestId(`extension-catalog-preparing-${identityLocal}`)).toBeVisible();
     expect(
-      screen.queryByText("Atualize o estado das extensões antes de enviar um novo pedido."),
+      screen.queryByText("Refresh the extension state before sending a new request."),
     ).toBeNull();
-    expect(screen.getByTestId(confirmar)).toBeDisabled();
-    expect(screen.getByTestId(`extension-install-blocked-${identidade}`)).toHaveTextContent(
-      "Há uma preparação desta extensão em andamento.",
+    expect(screen.getByTestId(confirmLocal)).toBeDisabled();
+    expect(screen.getByTestId(`extension-install-blocked-${identityLocal}`)).toHaveTextContent(
+      "There's a preparation for this extension in progress.",
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("um segundo pedido nesta aba não desbloqueia o catálogo, desfazer e remover do primeiro", async () => {
-    const entrada = (over: Partial<CatalogEntry> = {}): CatalogEntry => ({
+  it("A second request in this tab does not unblock the first request's catalog, undo or removal", async () => {
+    const entryLocal4 = (over: Partial<CatalogEntry> = {}): CatalogEntry => ({
       publisher: "equipe-exemplo",
       name: "rotina-comercial",
       version: "1.1.0",
@@ -1327,7 +1292,7 @@ describe("ExtensionsManager", () => {
       byte_length: 100,
       ...over,
     });
-    const dados = list(ORG_A, {
+    const dataLocal9 = list(ORG_A, {
       installations: [
         installation({
           previous: { version: "0.9.0", compatible: true, compatibility_reason: null, in_catalog: true },
@@ -1340,26 +1305,23 @@ describe("ExtensionsManager", () => {
           revision: 1,
           admitted_at: "2026-09-15T00:00:00.000Z",
           entries: [
-            entrada(),
-            entrada({ version: "1.2.0" }),
-            entrada({ publisher: "outra-equipe", name: "outra-extensao", version: "1.0.0" }),
+            entryLocal4(),
+            entryLocal4({ version: "1.2.0" }),
+            entryLocal4({ publisher: "outra-equipe", name: "outra-extensao", version: "1.0.0" }),
           ],
         },
       ],
     });
-    // Nenhum dos dois downloads responde: os dois pedidos ficam em voo ao mesmo tempo. O
-    // despacho é por rota, e não por ordem de chamada: a leitura periódica da lista entra no
-    // meio e consumiria a resposta reservada ao pedido.
     const fetchMock = vi.fn((input: RequestInfo | URL) =>
       String(input).includes("/api/v1/extensions/install")
         ? new Promise<Response>(() => {})
-        : Promise.resolve(json({ data: dados })),
+        : Promise.resolve(json({ data: dataLocal9 })),
     );
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
     await user.click(await screen.findByTestId("extension-install-equipe-exemplo-rotina-comercial-1.1.0"));
     await user.click(
       screen.getByTestId("extension-install-confirm-equipe-exemplo-rotina-comercial-1.1.0"),
@@ -1368,24 +1330,24 @@ describe("ExtensionsManager", () => {
 
     await waitFor(() =>
       expect(
-        fetchMock.mock.calls.filter(([entrada]) =>
-          String(entrada).includes("/api/v1/extensions/install"),
+        fetchMock.mock.calls.filter(([entryLocal5]) =>
+          String(entryLocal5).includes("/api/v1/extensions/install"),
         ),
       ).toHaveLength(2),
     );
     expect(screen.getByTestId("extension-install-equipe-exemplo-rotina-comercial-1.2.0")).toBeDisabled();
     expect(
       screen.getByTestId("extension-catalog-preparing-equipe-exemplo-rotina-comercial-1.2.0"),
-    ).toHaveTextContent("Há uma preparação desta extensão em andamento.");
+    ).toHaveTextContent("There's a preparation for this extension in progress.");
 
-    await user.click(screen.getByRole("tab", { name: "Instaladas" }));
+    await user.click(screen.getByRole("tab", { name: "Installed" }));
     expect(await screen.findByTestId(`extension-revert-${INSTALLATION}`)).toBeDisabled();
     expect(screen.getByTestId(`extension-remove-${INSTALLATION}`)).toBeDisabled();
     expect(screen.getByTestId(`extension-platform-preparing-${INSTALLATION}`)).toBeVisible();
   });
 
-  it("cancelar outro pedido não apaga o indicador do pedido desta aba que segue em voo", async () => {
-    const entrada: CatalogEntry = {
+  it("Canceling another request does not clear the in-flight indicator for this tab's request", async () => {
+    const entryLocal6: CatalogEntry = {
       publisher: "equipe-exemplo",
       name: "rotina-comercial",
       version: "1.1.0",
@@ -1396,7 +1358,7 @@ describe("ExtensionsManager", () => {
       sha256: "a".repeat(64),
       byte_length: 100,
     };
-    const deOutraExtensao = operation({
+    const ofOtherExtension = operation({
       kind: "install",
       status: "preparing",
       extra: {
@@ -1406,65 +1368,62 @@ describe("ExtensionsManager", () => {
         installation_id: null,
       },
     });
-    const dados = list(ORG_A, {
+    const dataLocal10 = list(ORG_A, {
       catalogs: [
         {
           id: CATALOG,
           origin: "https://extensions.example/catalog.json",
           revision: 1,
           admitted_at: "2026-09-15T00:00:00.000Z",
-          entries: [entrada],
+          entries: [entryLocal6],
         },
       ],
-      operations: [deOutraExtensao],
+      operations: [ofOtherExtension],
     });
-    // A atualização fica em voo (o download leva até 15 s e não responde nesta prova), e o
-    // cancelamento do outro pedido conclui. Despacho por rota: a lista é relida a cada 3 s
-    // enquanto há preparação, e por ordem de chamada essa leitura roubaria uma das respostas.
     const fetchMock = vi.fn((input: RequestInfo | URL) => {
-      const rota = String(input);
-      if (rota.includes("/api/v1/extensions/install")) return new Promise<Response>(() => {});
-      if (rota.endsWith("/cancel")) {
-        return Promise.resolve(json({ data: { ...deOutraExtensao, status: "cancelled" } }));
+      const route = String(input);
+      if (route.includes("/api/v1/extensions/install")) return new Promise<Response>(() => {});
+      if (route.endsWith("/cancel")) {
+        return Promise.resolve(json({ data: { ...ofOtherExtension, status: "cancelled" } }));
       }
-      return Promise.resolve(json({ data: dados }));
+      return Promise.resolve(json({ data: dataLocal10 }));
     });
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
     await user.click(await screen.findByTestId("extension-install-equipe-exemplo-rotina-comercial-1.1.0"));
     await user.click(
       screen.getByTestId("extension-install-confirm-equipe-exemplo-rotina-comercial-1.1.0"),
     );
-    await user.click(screen.getByTestId(`extension-operation-cancel-${deOutraExtensao.id}`));
+    await user.click(screen.getByTestId(`extension-operation-cancel-${ofOtherExtension.id}`));
 
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Preparação cancelada. Este pedido não instalará a extensão.",
+        "Preparation canceled. This request won't install the extension.",
       ),
     );
-    const botao = screen.getByTestId("extension-install-equipe-exemplo-rotina-comercial-1.1.0");
-    expect(botao).toBeDisabled();
-    expect(botao).toHaveTextContent("Preparando…");
+    const button = screen.getByTestId("extension-install-equipe-exemplo-rotina-comercial-1.1.0");
+    expect(button).toBeDisabled();
+    expect(button).toHaveTextContent("Preparing…");
   });
 
-  it("pedido de outro responsável pela instalação não oferece retomar, só cancelar", async () => {
-    const deOutro = operation({
+  it("Another installation owner's request offers cancellation only, not resumption", async () => {
+    const ofOther = operation({
       kind: "install",
       status: "preparing",
       extra: { catalog_id: CATALOG, actor_id: "00000000-0000-4000-8000-000000000099" },
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list(ORG_A, { operations: [deOutro] }) })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list(ORG_A, { operations: [ofOther] }) })));
     renderManager();
 
-    expect(await screen.findByTestId(`extension-operation-other-actor-${deOutro.id}`)).toBeVisible();
-    expect(screen.queryByTestId(`extension-operation-verify-${deOutro.id}`)).toBeNull();
-    expect(screen.getByTestId(`extension-operation-cancel-${deOutro.id}`)).toBeEnabled();
+    expect(await screen.findByTestId(`extension-operation-other-actor-${ofOther.id}`)).toBeVisible();
+    expect(screen.queryByTestId(`extension-operation-verify-${ofOther.id}`)).toBeNull();
+    expect(screen.getByTestId(`extension-operation-cancel-${ofOther.id}`)).toBeEnabled();
   });
 
-  it("o pedido pendente diz o tipo, porque o rótulo é igual para atualizar, desfazer e remover", async () => {
+  it("A pending request states its type because update, undo and removal share a label", async () => {
     persistPendingReceipt(window.localStorage, ACTOR, ORG_A, {
       ...RECEIPT,
       kind: "removal",
@@ -1475,15 +1434,15 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     expect(await screen.findByTestId(`extension-local-receipt-${RECEIPT.id}`)).toHaveTextContent(
-      "Remoção da instalação · equipe-exemplo/rotina-comercial@1.1.0",
+      "Removal from installation · equipe-exemplo/rotina-comercial@1.1.0",
     );
   });
 
   it.each([
-    ["revert", "Desfazer a última troca · "],
-    ["update", "Atualização ou troca de versão · "],
-    ["install", "Instalação · "],
-  ] as const)("o pedido pendente de %s tem título próprio", async (kind, titulo) => {
+    ["revert", "Undo the last switch · "],
+    ["update", "Update or version switch · "],
+    ["install", "Installation · "],
+  ] as const)("A pending %s request has its own title", async (kind, titleLocal) => {
     persistPendingReceipt(window.localStorage, ACTOR, ORG_A, {
       ...RECEIPT,
       kind,
@@ -1493,145 +1452,145 @@ describe("ExtensionsManager", () => {
     renderManager();
 
     expect(await screen.findByTestId(`extension-local-receipt-${RECEIPT.id}`)).toHaveTextContent(
-      `${titulo}${RECEIPT.label}`,
+      `${titleLocal}${RECEIPT.label}`,
     );
   });
 
-  it("cancelar uma troca para versão menor diz troca de versão, e não atualização", async () => {
-    const preparando = operation({
+  it("Canceling a downgrade calls it a version switch, not an update", async () => {
+    const preparingLocal7 = operation({
       kind: "update",
       status: "preparing",
       extra: { catalog_id: CATALOG, version: "0.9.0", from_revision: 2, from_version: "1.0.0" },
     });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparando] }) }))
-      .mockResolvedValueOnce(json({ data: { ...preparando, status: "cancelled" } }))
+      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparingLocal7] }) }))
+      .mockResolvedValueOnce(json({ data: { ...preparingLocal7, status: "cancelled" } }))
       .mockResolvedValue(json({ data: list() }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    const cancelar = await screen.findByTestId(`extension-operation-cancel-${preparando.id}`);
-    expect(cancelar).toHaveTextContent("Cancelar troca de versão");
-    expect(screen.getByTestId(`extension-operation-verify-${preparando.id}`)).toHaveTextContent(
-      "Verificar troca de versão",
+    const cancel = await screen.findByTestId(`extension-operation-cancel-${preparingLocal7.id}`);
+    expect(cancel).toHaveTextContent("Cancel version switch");
+    expect(screen.getByTestId(`extension-operation-verify-${preparingLocal7.id}`)).toHaveTextContent(
+      "Check version switch",
     );
-    await user.click(cancelar);
+    await user.click(cancel);
 
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Troca de versão cancelada. A versão instalada continua a mesma.",
+        "Version switch canceled. The installed version stays the same.",
       ),
     );
   });
 
   it.each([
-    ["cancelada, para versão maior", "cancelled", "1.1.0", "Atualização cancelada. A versão instalada continua a mesma."],
-    ["já concluída, para versão maior", "completed", "1.1.0", "A atualização já havia sido concluída; o recibo foi atualizado."],
-    ["já concluída, para versão menor", "completed", "0.9.0", "A troca de versão já havia sido concluída; o recibo foi atualizado."],
-  ] as const)("cancelar um update %s diz a coisa certa", async (_caso, status, destino, texto) => {
-    const preparando = operation({
+    ["cancelada, para versão maior", "cancelled", "1.1.0", "Update canceled. The installed version stays the same."],
+    ["já concluída, para versão maior", "completed", "1.1.0", "The update had already been completed; the receipt was updated."],
+    ["já concluída, para versão menor", "completed", "0.9.0", "The version switch had already been completed; the receipt was updated."],
+  ] as const)("Canceling an update %s uses the correct wording", async (_caseLocal3, status, destinationLocal, text) => {
+    const preparingLocal8 = operation({
       kind: "update",
       status: "preparing",
-      extra: { catalog_id: CATALOG, version: destino, from_revision: 2, from_version: "1.0.0" },
+      extra: { catalog_id: CATALOG, version: destinationLocal, from_revision: 2, from_version: "1.0.0" },
     });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparando] }) }))
-      .mockResolvedValueOnce(json({ data: { ...preparando, status } }))
+      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparingLocal8] }) }))
+      .mockResolvedValueOnce(json({ data: { ...preparingLocal8, status } }))
       .mockResolvedValue(json({ data: list() }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByTestId(`extension-operation-cancel-${preparando.id}`));
+    await user.click(await screen.findByTestId(`extension-operation-cancel-${preparingLocal8.id}`));
 
-    const chamado = status === "cancelled" ? toast.success : toast.info;
-    await waitFor(() => expect(chamado).toHaveBeenCalledWith(texto));
+    const called = status === "cancelled" ? toast.success : toast.info;
+    await waitFor(() => expect(called).toHaveBeenCalledWith(text));
   });
 
   it.each([
-    ["já concluída", "completed", "A instalação já havia sido concluída; o recibo foi atualizado."],
-    ["que já havia falhado", "failed", "A preparação já havia falhado; o recibo foi atualizado."],
-  ] as const)("cancelar uma instalação %s diz o que aconteceu, sem anunciar cancelamento", async (_caso, status, texto) => {
-    const preparando = operation({
+    ["já concluída", "completed", "The installation had already been completed; the receipt was updated."],
+    ["que já havia falhado", "failed", "The preparation had already failed; the receipt was updated."],
+  ] as const)("Canceling an installation %s states what happened without announcing cancellation", async (_caseLocal4, status, textLocal) => {
+    const preparingLocal9 = operation({
       kind: "install",
       status: "preparing",
       extra: { catalog_id: CATALOG, version: "1.0.0" },
     });
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparando] }) }))
-      .mockResolvedValueOnce(json({ data: { ...preparando, status } }))
+      .mockResolvedValueOnce(json({ data: list(ORG_A, { operations: [preparingLocal9] }) }))
+      .mockResolvedValueOnce(json({ data: { ...preparingLocal9, status } }))
       .mockResolvedValue(json({ data: list() }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByTestId(`extension-operation-cancel-${preparando.id}`));
+    await user.click(await screen.findByTestId(`extension-operation-cancel-${preparingLocal9.id}`));
 
-    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(texto));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith(textLocal));
     expect(toast.success).not.toHaveBeenCalled();
   });
 
-  it("para quem não administra a organização, a versão reinstalada incompatível também não pede reativar", async () => {
-    const dados = list(ORG_A, {
+  it("For nonadministrators of the organization, an incompatible reinstalled version also does not request reactivation", async () => {
+    const dataLocal11 = list(ORG_A, {
       can_manage: false,
       can_install: false,
       installations: [
         installation({
           deactivated_by_removal_at: "2026-09-15T12:00:00.000Z",
           compatible: false,
-          compatibility_reason: "Esta extensão não é compatível com a API disponível nesta instalação.",
+          compatibility_reason: "This extension isn't compatible with the API available in this installation.",
           active_organizations: null,
         }),
       ],
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dados })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dataLocal11 })));
     renderManager();
 
-    const aviso = await screen.findByTestId(`extension-reactivate-${INSTALLATION}`);
-    expect(aviso).toHaveTextContent("A versão reinstalada não pode ser ativada");
-    expect(aviso).not.toHaveTextContent("para ativar de novo");
+    const notice = await screen.findByTestId(`extension-reactivate-${INSTALLATION}`);
+    expect(notice).toHaveTextContent("The reinstalled version can't be activated; ask the installation owner for a compatible version.");
+    expect(notice).not.toHaveTextContent("para ativar de novo");
   });
 
-  it("um desfazer com nenhuma organização ativa ainda mostra a contagem", async () => {
-    const recibo = operation({
+  it("An undo with no active organizations still shows the count", async () => {
+    const receipt = operation({
       id: "00000000-0000-4000-8000-000000000055",
       kind: "revert",
       extra: { from_version: "1.1.0", to_version: "1.0.0", from_revision: 3, organizations_affected: 0 },
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list(ORG_A, { operations: [recibo] }) })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list(ORG_A, { operations: [receipt] }) })));
     renderManager();
 
     expect(
-      await screen.findByText("equipe-exemplo/rotina-comercial 1.1.0 → 1.0.0 · nenhuma organização com ela ativa"),
+      await screen.findByText("equipe-exemplo/rotina-comercial 1.1.0 → 1.0.0 · no organization with it active"),
     ).toBeVisible();
   });
 
-  it("reinstalada numa versão incompatível não manda ativar de novo", async () => {
-    const dados = list(ORG_A, {
+  it("Reinstallation with an incompatible version does not request reactivation", async () => {
+    const dataLocal12 = list(ORG_A, {
       can_install: false,
       installations: [
         installation({
           deactivated_by_removal_at: "2026-09-15T12:00:00.000Z",
           compatible: false,
-          compatibility_reason: "Esta extensão não é compatível com a API disponível nesta instalação.",
+          compatibility_reason: "This extension isn't compatible with the API available in this installation.",
           active_organizations: null,
         }),
       ],
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dados })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dataLocal12 })));
     renderManager();
 
-    const aviso = await screen.findByTestId(`extension-reactivate-${INSTALLATION}`);
-    expect(aviso).toHaveTextContent("A versão reinstalada não pode ser ativada");
-    expect(aviso).not.toHaveTextContent("Ative de novo");
+    const noticeLocal = await screen.findByTestId(`extension-reactivate-${INSTALLATION}`);
+    expect(noticeLocal).toHaveTextContent("The reinstalled version can't be activated; ask the installation owner for a compatible version.");
+    expect(noticeLocal).not.toHaveTextContent("Ative de novo");
   });
 
-  it("o diálogo do catálogo fecha quando outra sessão muda a instalação, em vez de confirmar sobre o estado novo", async () => {
-    const entrada: CatalogEntry = {
+  it("The catalog dialog closes when another session changes the installation instead of confirming against new state", async () => {
+    const entryLocal7: CatalogEntry = {
       publisher: "equipe-exemplo",
       name: "rotina-comercial",
       version: "1.1.0",
@@ -1642,73 +1601,69 @@ describe("ExtensionsManager", () => {
       sha256: "a".repeat(64),
       byte_length: 100,
     };
-    const catalogos = [
+    const catalogsLocal = [
       {
         id: CATALOG,
         origin: "https://extensions.example/catalog.json",
         revision: 1,
         admitted_at: "2026-09-15T00:00:00.000Z",
-        entries: [entrada],
+        entries: [entryLocal7],
       },
     ];
-    const antes = list(ORG_A, { catalogs: catalogos, installations: [installation({ installation_revision: 4 })] });
-    const depois = list(ORG_A, { catalogs: catalogos, installations: [installation({ installation_revision: 5 })] });
-    // A recarga de controle traz um recibo novo: é a marca visível de que ela foi aplicada à tela
-    // antes de afirmar que o diálogo continua aberto.
-    const marca = operation({ id: "00000000-0000-4000-8000-000000000077", kind: "catalog_admission" });
-    const antesComMarca = { ...antes, operations: [marca] };
+    const before = list(ORG_A, { catalogs: catalogsLocal, installations: [installation({ installation_revision: 4 })] });
+    const afterLocal = list(ORG_A, { catalogs: catalogsLocal, installations: [installation({ installation_revision: 5 })] });
+    const brand = operation({ id: "00000000-0000-4000-8000-000000000077", kind: "catalog_admission" });
+    const beforeWithBrand = { ...before, operations: [brand] };
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: antes }))
-      .mockResolvedValueOnce(json({ data: antesComMarca }))
-      .mockResolvedValue(json({ data: depois }));
+      .mockResolvedValueOnce(json({ data: before }))
+      .mockResolvedValueOnce(json({ data: beforeWithBrand }))
+      .mockResolvedValue(json({ data: afterLocal }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
-    const identidade = "equipe-exemplo-rotina-comercial-1.1.0";
-    await user.click(await screen.findByTestId(`extension-install-${identidade}`));
-    expect(await screen.findByTestId(`extension-install-dialog-${identidade}`)).toBeVisible();
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    const identityLocal2 = "equipe-exemplo-rotina-comercial-1.1.0";
+    await user.click(await screen.findByTestId(`extension-install-${identityLocal2}`));
+    expect(await screen.findByTestId(`extension-install-dialog-${identityLocal2}`)).toBeVisible();
 
-    // Controle: uma recarga SEM mudança na instalação mantém o diálogo aberto. Sem isto, uma chave
-    // que mudasse a cada recarga também "passaria", e ninguém conseguiria confirmar nada.
     fireEvent(window, new Event("focus"));
-    expect(await screen.findByTestId(`extension-operation-${marca.id}`)).toBeInTheDocument();
+    expect(await screen.findByTestId(`extension-operation-${brand.id}`)).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.getByTestId(`extension-install-dialog-${identidade}`)).toBeVisible();
+    expect(screen.getByTestId(`extension-install-dialog-${identityLocal2}`)).toBeVisible();
 
     fireEvent(window, new Event("focus"));
 
-    await waitFor(() => expect(screen.queryByTestId(`extension-install-dialog-${identidade}`)).toBeNull());
+    await waitFor(() => expect(screen.queryByTestId(`extension-install-dialog-${identityLocal2}`)).toBeNull());
     expect(fetchMock.mock.calls.every(([, init]) => ((init as RequestInit | undefined)?.method ?? "GET") === "GET")).toBe(true);
   });
 
-  it("a organização vê a extensão removida e, depois de reinstalada, por que ela está desligada", async () => {
-    const REMOVIDA = "00000000-0000-4000-8000-000000000031";
-    const dados = list(ORG_A, {
+  it("The organization sees the removed extension and, after reinstallation, why it is disabled", async () => {
+    const REMOVED = "00000000-0000-4000-8000-000000000031";
+    const dataLocal13 = list(ORG_A, {
       can_install: false,
       installations: [
-        installation({ id: REMOVIDA, removed_at: "2026-09-16T12:00:00.000Z", active_organizations: null }),
+        installation({ id: REMOVED, removed_at: "2026-09-16T12:00:00.000Z", active_organizations: null }),
         installation({ deactivated_by_removal_at: "2026-09-15T12:00:00.000Z", active_organizations: null }),
       ],
     });
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dados })));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: dataLocal13 })));
     renderManager();
 
-    const removida = await screen.findByTestId(`extension-installed-${REMOVIDA}`);
-    expect(removida).toHaveTextContent("Removida");
-    expect(screen.getByTestId(`extension-removed-${REMOVIDA}`)).toHaveTextContent(
-      /O responsável pela instalação removeu esta extensão em .+\. Os guias saíram de todas as organizações/,
+    const removedLocal = await screen.findByTestId(`extension-installed-${REMOVED}`);
+    expect(removedLocal).toHaveTextContent("Removed");
+    expect(screen.getByTestId(`extension-removed-${REMOVED}`)).toHaveTextContent(
+      /The installation owner removed this extension on 9\/16\/2026\. The guides left all organizations; this organization's configuration stayed saved\./,
     );
-    expect(screen.queryByTestId(`extension-save-${REMOVIDA}`)).toBeNull();
+    expect(screen.queryByTestId(`extension-save-${REMOVED}`)).toBeNull();
     expect(screen.getByTestId(`extension-reactivate-${INSTALLATION}`)).toHaveTextContent(
-      /Estava ativa até ser removida da instalação em .+\. Ative de novo para voltar a mostrar os guias\./,
+      /It was active until it was removed from the installation on 9\/15\/2026\. Activate it again to show the guides once more\./,
     );
   });
 
-  it("o catálogo oferece atualizar a identidade instalada, e o pedido leva a revisão exibida", async () => {
-    const entrada: CatalogEntry = {
+  it("The catalog offers to update the installed identity and the request carries the displayed revision", async () => {
+    const entryLocal8: CatalogEntry = {
       publisher: "equipe-exemplo",
       name: "rotina-comercial",
       version: "1.1.0",
@@ -1719,24 +1674,24 @@ describe("ExtensionsManager", () => {
       sha256: "a".repeat(64),
       byte_length: 100,
     };
-    const dados = list(ORG_A, {
+    const dataLocal14 = list(ORG_A, {
       catalogs: [
         {
           id: CATALOG,
           origin: "https://extensions.example/catalog.json",
           revision: 1,
           admitted_at: "2026-09-15T00:00:00.000Z",
-          entries: [entrada],
+          entries: [entryLocal8],
         },
       ],
       installations: [installation({ installation_revision: 4, active_organizations: 1 })],
     });
-    let corpo: unknown = null;
+    let bodyLocal4: unknown = null;
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(json({ data: dados }))
+      .mockResolvedValueOnce(json({ data: dataLocal14 }))
       .mockImplementationOnce((_input: RequestInfo | URL, init?: RequestInit) => {
-        corpo = JSON.parse(String(init?.body));
+        bodyLocal4 = JSON.parse(String(init?.body));
         const id = new Headers(init?.headers).get("Idempotency-Key")!;
         return Promise.resolve(
           json({
@@ -1748,24 +1703,24 @@ describe("ExtensionsManager", () => {
           }),
         );
       })
-      .mockResolvedValue(json({ data: dados }));
+      .mockResolvedValue(json({ data: dataLocal14 }));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderManager();
 
-    await user.click(await screen.findByRole("tab", { name: "Catálogo" }));
-    const identidade = "equipe-exemplo-rotina-comercial-1.1.0";
-    const botao = await screen.findByTestId(`extension-install-${identidade}`);
-    expect(botao).toHaveTextContent("Atualizar para 1.1.0");
-    await user.click(botao);
-    expect(await screen.findByTestId(`extension-install-dialog-${identidade}`)).toHaveTextContent(
-      "1 organização tem esta extensão ativa e continua com ela ativa, com a configuração de hoje.",
+    await user.click(await screen.findByRole("tab", { name: "Catalog" }));
+    const identityLocal3 = "equipe-exemplo-rotina-comercial-1.1.0";
+    const buttonLocal = await screen.findByTestId(`extension-install-${identityLocal3}`);
+    expect(buttonLocal).toHaveTextContent("Update to 1.1.0");
+    await user.click(buttonLocal);
+    expect(await screen.findByTestId(`extension-install-dialog-${identityLocal3}`)).toHaveTextContent(
+      "1 organization has this extension active and will keep it active, with today's configuration.",
     );
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    await user.click(screen.getByTestId(`extension-install-confirm-${identidade}`));
+    await user.click(screen.getByTestId(`extension-install-confirm-${identityLocal3}`));
 
     await waitFor(() =>
-      expect(corpo).toEqual({
+      expect(bodyLocal4).toEqual({
         catalog_id: CATALOG,
         publisher: "equipe-exemplo",
         name: "rotina-comercial",
@@ -1775,12 +1730,12 @@ describe("ExtensionsManager", () => {
     );
     await waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Extensão atualizada. As organizações que a usavam continuam com ela ativa.",
+        "Extension updated. The organizations that were using it keep it active.",
       ),
     );
   });
 
-  it("sincroniza recibo criado por outra aba", async () => {
+  it("Synchronizes a receipt created by another tab", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ data: list() })));
     renderManager();
     await screen.findByTestId(`extension-installed-${INSTALLATION}`);
@@ -1792,7 +1747,7 @@ describe("ExtensionsManager", () => {
     expect(await screen.findByTestId(`extension-local-receipt-${RECEIPT.id}`)).toBeVisible();
   });
 
-  it("remove recibo somente no 404 canônico", async () => {
+  it("Removes a receipt only on canonical 404", async () => {
     persistPendingReceipt(window.localStorage, ACTOR, ORG_A, RECEIPT);
     const fetchMock = vi
       .fn()
@@ -1802,7 +1757,7 @@ describe("ExtensionsManager", () => {
           {
             error: {
               code: "extension_operation_not_found",
-              message: "Pedido não encontrado. Consulte o histórico da instalação.",
+              message: "Request not found. Check the installation history.",
             },
           },
           404,
@@ -1811,12 +1766,12 @@ describe("ExtensionsManager", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderManager();
 
-    await userEvent.click(await screen.findByText("Verificar recibo"));
+    await userEvent.click(await screen.findByText("Check receipt"));
 
     await waitFor(() => expect(readPendingReceipts(window.localStorage, ACTOR, ORG_A)).toEqual([]));
   });
 
-  it("remove recibo confirmado mesmo fora da janela da lista", async () => {
+  it("Removes a confirmed receipt even outside the list window", async () => {
     persistPendingReceipt(window.localStorage, ACTOR, ORG_A, RECEIPT);
     const fetchMock = vi
       .fn()
@@ -1826,65 +1781,57 @@ describe("ExtensionsManager", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderManager();
 
-    await userEvent.click(await screen.findByText("Verificar recibo"));
+    await userEvent.click(await screen.findByText("Check receipt"));
 
     await waitFor(() => expect(readPendingReceipts(window.localStorage, ACTOR, ORG_A)).toEqual([]));
   });
 
-  it("com a aba OCULTA, a preparação em curso não recarrega a cada 3 s — e volta a recarregar com a aba visível", async () => {
-    // A operação em preparo é o que mantém o refetch de 3 s montado: enquanto
-    // ele existe, a tela relia as extensões a cada tick. Com a aba escondida
-    // ninguém está olhando o cartão, e cada releitura custa a lista inteira
-    // (refs #2821 — a mesma guarda do refetch de segurança do inbox).
-    const preparando = operation({
+  it("With the tab HIDDEN, ongoing preparation does not reload every 3 s; visible tabs resume reloading", async () => {
+    const preparingLocal10 = operation({
       kind: "update",
       status: "preparing",
       extra: { catalog_id: CATALOG, version: "1.1.0", from_revision: 1, from_version: "1.0.0" },
     });
     const fetchMock = vi
       .fn()
-      .mockResolvedValue(json({ data: list(ORG_A, { operations: [preparando] }) }));
+      .mockResolvedValue(json({ data: list(ORG_A, { operations: [preparingLocal10] }) }));
     vi.stubGlobal("fetch", fetchMock);
     vi.useFakeTimers();
-    visibilidade = "visible";
+    visibility = "visible";
     Object.defineProperty(document, "visibilityState", {
       configurable: true,
-      get: () => visibilidade,
+      get: () => visibility,
     });
     renderManager();
 
-    // A carga inicial mora num setTimeout(0): o tick zero a dispara.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(screen.getByTestId(`extension-operation-verify-${preparando.id}`)).toBeInTheDocument();
+    expect(screen.getByTestId(`extension-operation-verify-${preparingLocal10.id}`)).toBeInTheDocument();
 
-    const leituras = () =>
+    const readings = () =>
       fetchMock.mock.calls.filter(([url]) => String(url) === "/api/v1/extensions").length;
-    const antes = leituras();
+    const beforeLocal = readings();
 
-    // Aba visível: o refetch de 3 s continua correndo.
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_000);
     });
-    expect(leituras()).toBeGreaterThan(antes);
+    expect(readings()).toBeGreaterThan(beforeLocal);
 
-    // Aba oculta: o refetch para — nada é recarregado às escondidas.
-    await act(async () => definirVisibilidade("hidden"));
-    const comAbaOculta = leituras();
+    await act(async () => setVisibility("hidden"));
+    const withTabHidden = readings();
     await act(async () => {
       await vi.advanceTimersByTimeAsync(12_000);
     });
-    expect(leituras(), "a aba oculta voltou a refazer a página").toBe(comAbaOculta);
+    expect(readings(), "a aba oculta voltou a refazer a página").toBe(withTabHidden);
 
-    // De volta à aba: o refetch volta a correr.
-    await act(async () => definirVisibilidade("visible"));
+    await act(async () => setVisibility("visible"));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(3_000);
     });
-    expect(leituras()).toBeGreaterThan(comAbaOculta);
+    expect(readings()).toBeGreaterThan(withTabHidden);
   });
 });

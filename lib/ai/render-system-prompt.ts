@@ -1,17 +1,7 @@
-/**
- * Renders the system prompt for the bot agent.
- *
- * Templating uses `{{placeholder}}` style. Unknown placeholders survive
- * substitution unchanged so the operator can see what's missing in DevTools.
- *
- * Placeholders supported:
- *   {{vocabulary.lead}}  {{vocabulary.deal}}  {{vocabulary.won}}  {{vocabulary.lost}}
- *   {{contact_name}}     {{contact_locale}}
- *   {{recent_messages}}  {{retrieved_chunks}}
- */
+/** Renders the system prompt for the bot agent. */
 
 import type { BotContext } from "@/lib/ai/types";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 
 const PLACEHOLDER_RX = /\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g;
 
@@ -33,9 +23,9 @@ function lookup(path: string, scope: Record<string, unknown>): unknown {
 }
 
 function formatRecentMessages(ctx: BotContext): string {
-  if (!ctx.recent_messages.length) return "(sem histórico)";
+  if (!ctx.recent_messages.length) return "(no history)";
   const lines = ctx.recent_messages.slice(-20).map((m) => {
-    const role = m.direction === "inbound" ? "Cliente" : "Atendente";
+    const role = m.direction === "inbound" ? "Client" : "Agent";
     const body = (m.body ?? "").trim().slice(0, 500);
     return `- [${role}] ${body}`;
   });
@@ -43,12 +33,12 @@ function formatRecentMessages(ctx: BotContext): string {
 }
 
 function formatRetrievedChunks(ctx: BotContext): string {
-  if (!ctx.retrieved_chunks.length) return "(sem trechos relevantes na base de conhecimento)";
+  if (!ctx.retrieved_chunks.length) return "(no relevant excerpts in the knowledge base)";
   return ctx.retrieved_chunks
     .map((c, i) => {
-      const sim = (c.similarity * 100).toFixed(1);
+      const yes = (c.similarity * 100).toFixed(1);
       const body = c.content.trim().slice(0, 800);
-      return `### Trecho #${i + 1} (similaridade ${sim}%)\n${body}`;
+      return `### Trecho #${i + 1} (similaridade ${yes}%)\n${body}`;
     })
     .join("\n\n");
 }
@@ -63,7 +53,7 @@ export function renderSystemPrompt(template: string, ctx: BotContext): string {
 
   const scope: Record<string, unknown> = {
     vocabulary,
-    contact_name: nomeDoContato(ctx.contact) ?? "cliente",
+    contact_name: contactName(ctx.contact) ?? "cliente",
     contact_locale: ctx.contact.locale ?? "pt-BR",
     recent_messages: formatRecentMessages(ctx),
     retrieved_chunks: formatRetrievedChunks(ctx),

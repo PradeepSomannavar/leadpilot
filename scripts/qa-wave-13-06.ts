@@ -6,10 +6,10 @@
 import { chromium, type APIRequestContext } from "@playwright/test";
 import * as fs from "fs";
 import * as path from "path";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-// `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
-carregarEnvLocal();
+// `process.env` vence o `.env.local` (scripts/lib/test-env.ts).
+loadEnvLocal();
 
 const BASE_URL = "http://localhost:3001";
 const creds = JSON.parse(
@@ -66,7 +66,7 @@ async function main() {
       }
     }
 
-    // TC-02: POST /ai/agents kind=mcp_agent + version cria agent + v1 draft atomic (espera 400/422 por validação ou 201 sucesso)
+
     {
       const r = await api.post(`${BASE_URL}/api/v1/ai/agents`, {
         data: {
@@ -82,7 +82,7 @@ async function main() {
       });
       const status = r.status();
       const body = await r.json().catch(() => ({}));
-      // Aceita 201 (sucesso) ou 422/400 (validação previsível: faltam credential/channel_session)
+
       const accepted = status === 201 || status === 422 || status === 400;
       let evidence = `status=${status}, body=${JSON.stringify(body).slice(0, 200)}`;
       if (status === 201 && body?.data?.id) {
@@ -93,7 +93,7 @@ async function main() {
       record("TC-02: POST /ai/agents (kind=mcp_agent + version) reconhecido", accepted, evidence);
     }
 
-    // TC-03: GET /ai/agents/:id/versions exige id válido — 404 esperado pra UUID fake
+
     {
       const fake = "00000000-0000-0000-0000-000000000000";
       const r = await api.get(`${BASE_URL}/api/v1/ai/agents/${fake}/versions`);
@@ -101,7 +101,7 @@ async function main() {
       record("TC-03: GET /ai/agents/:id/versions com id inválido", status === 404 || status === 400, `status=${status}`);
     }
 
-    // TC-04: POST /ai/agents/:id/publish em agent inexistente retorna 404
+
     {
       const fake = "00000000-0000-0000-0000-000000000000";
       const r = await api.post(`${BASE_URL}/api/v1/ai/agents/${fake}/publish`, {
@@ -111,7 +111,7 @@ async function main() {
       record("TC-04: POST /ai/agents/:id/publish 404 em agent fake", status === 404 || status === 400 || status === 422, `status=${status}`);
     }
 
-    // TC-05: POST /ai/agents/:id/duplicate em agent inexistente retorna 404
+
     {
       const fake = "00000000-0000-0000-0000-000000000000";
       const r = await api.post(`${BASE_URL}/api/v1/ai/agents/${fake}/duplicate`, {
@@ -121,7 +121,7 @@ async function main() {
       record("TC-05: POST /ai/agents/:id/duplicate 404 em agent fake", status === 404 || status === 400, `status=${status}`);
     }
 
-    // TC-06: POST /ai/agents/:id/pause em agent inexistente retorna 404
+
     {
       const fake = "00000000-0000-0000-0000-000000000000";
       const r = await api.post(`${BASE_URL}/api/v1/ai/agents/${fake}/pause`);
@@ -147,7 +147,7 @@ async function main() {
       record("TC-08: POST /versions/:vid/test em ids fake", status === 404 || status === 400 || status === 422, `status=${status}`);
     }
 
-    // TC-09: Auth — chamar sem cookie deve retornar 401/redirect
+
     {
       const naked = await chromium.launch();
       const ctx = await naked.newContext();
@@ -157,7 +157,7 @@ async function main() {
       record("TC-09: GET /ai/agents sem auth retorna 401/4xx", status === 401 || status === 403 || status === 307, `status=${status}`);
     }
 
-    // TC-10: Cleanup — DELETE soft-archive do agent criado em TC-02 (se houver)
+
     if (createdAgentId) {
       const r = await api.delete(`${BASE_URL}/api/v1/ai/agents/${createdAgentId}`);
       const status = r.status();

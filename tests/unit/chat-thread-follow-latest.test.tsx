@@ -9,17 +9,17 @@ vi.mock("@/hooks/inbox/useMessagesRealtime", () => ({ useMessagesRealtime: () =>
   fetchNextPage: state.fetch, refetch: vi.fn(),
 }) }));
 vi.mock("@/hooks/inbox/useConversationNotes", () => ({ useConversationNotes: () => [] }));
-vi.mock("@/hooks/inbox/usePassagensDaConversa", () => ({ usePassagensDaConversa: () => [] }));
+vi.mock("@/hooks/inbox/useConversationHandoffs", () => ({ useConversationHandoffs: () => [] }));
 vi.mock("@/hooks/inbox/useClaimConversation", () => ({ useClaimConversation: () => ({ mutate: vi.fn() }) }));
 vi.mock("@/hooks/inbox/useDeleteNote", () => ({ useDeleteNote: () => ({ mutate: vi.fn() }) }));
-vi.mock("@/hooks/inbox/useAlterarMensagem", () => ({ useAlterarMensagem: () => ({ editar: {}, apagar: {}, ocultar: {}, restaurar: {} }) }));
+vi.mock("@/hooks/inbox/useChangeMessage", () => ({ useEditMessage: () => ({ editar: {}, apagar: {}, ocultar: {}, restaurar: {} }) }));
 vi.mock("@/hooks/ai/useDebugToggle", () => ({ useDebugToggle: () => ({ enabled: false }) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({ useActiveOrg: () => ({ role: "agent" }), useUser: () => ({ id: "u-1" }) }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
-vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useLocaleDeData: () => undefined }));
+vi.mock("@/hooks/i18n/useLocaleDeData", () => ({ useDateLocale: () => undefined }));
 vi.mock("@/components/inbox/MessageBubble", () => ({ MessageBubble: ({ message }: { message: Message }) => <div>{message.body}</div> }));
 vi.mock("@/components/inbox/NoteCard", () => ({ NoteCard: () => null }));
-vi.mock("@/components/inbox/PassagemCard", () => ({ PassagemCard: () => null }));
+vi.mock("@/components/inbox/HandoffCard", () => ({ ConversationHandoffCard: () => null }));
 import { ChatThread } from "@/components/inbox/ChatThread";
 
 const scroll = vi.fn();
@@ -94,29 +94,29 @@ describe("ChatThread: novas mensagens, histórico e viewport", () => {
     state.messages = [...state.messages, message(2, own)];
     rerender(<ChatThread conversationId="c-1" />);
     expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "end" });
-    expect(screen.queryByRole("button", { name: "Novas mensagens · Ir para o fim" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New messages · Go to the end" })).toBeNull();
   });
   it("recebimento durante leitura antiga avisa sem roubar a posição, e o botão leva ao fim", () => {
     const { rerender, scroller, metrics } = mount();readingHistory(scroller, metrics);
     state.messages = [...state.messages, message(2)];metrics.height += 500;
     rerender(<ChatThread conversationId="c-1" />);
     expect(scroll).not.toHaveBeenCalled();expect(metrics.top).toBe(100);
-    fireEvent.click(screen.getByRole("button", { name: "Novas mensagens · Ir para o fim" }));
+    fireEvent.click(screen.getByRole("button", { name: "New messages · Go to the end" }));
     expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "end" });
-    expect(screen.queryByRole("button", { name: "Novas mensagens · Ir para o fim" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New messages · Go to the end" })).toBeNull();
   });
   it("a rolagem manual até o fim limpa o aviso e volta a acompanhar", () => {
     const { rerender, scroller, metrics } = mount();readingHistory(scroller, metrics);
     state.messages = [...state.messages, message(2)];rerender(<ChatThread conversationId="c-1" />);
     metrics.top = metrics.height - metrics.viewport;fireEvent.scroll(scroller);
-    expect(screen.queryByRole("button", { name: "Novas mensagens · Ir para o fim" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New messages · Go to the end" })).toBeNull();
     state.messages = [...state.messages, message(3)];rerender(<ChatThread conversationId="c-1" />);
     expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "end" });
   });
   it("carregar antigas preserva a âncora pelo crescimento acima e não vai ao rodapé", () => {
     state.older = true;
     const { rerender, scroller, metrics } = mount();readingHistory(scroller, metrics);
-    fireEvent.click(screen.getByRole("button", { name: "Carregar mais antigas" }));
+    fireEvent.click(screen.getByRole("button", { name: "Load older ones" }));
     expect(state.fetch).toHaveBeenCalledOnce();
     state.pages = 2;state.messages = [message(0), ...state.messages];metrics.height += 800;
     rerender(<ChatThread conversationId="c-1" />);
@@ -163,6 +163,6 @@ describe("ChatThread: novas mensagens, histórico e viewport", () => {
     state.messages = [...state.messages, message(2)];rerender(<ChatThread conversationId="c-1" />);
     rerender(<ChatThread conversationId="c-2" />);
     expect(scroll).toHaveBeenCalledWith({ behavior: "auto", block: "end" });
-    expect(screen.queryByRole("button", { name: "Novas mensagens · Ir para o fim" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New messages · Go to the end" })).toBeNull();
   });
 });

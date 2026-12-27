@@ -3,12 +3,12 @@ import type pg from 'pg';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { importSkillPackage, installPlatformSkill } from './install';
-import { ALFABETO_DO_NOME_NO_STORAGE } from './package';
+import { STORAGE_NAME_ALPHABET } from './package';
 import type { ParsedSkillPackage } from './package';
 
 const ORG = '11111111-0000-4000-8000-000000000001';
 
-/** Mesmo padrão de mock do pool usado em org-memory.test.ts: fila de respostas em ordem de chamada. */
+
 function poolSeq(responses: Array<{ rows?: unknown[]; rowCount?: number }>): pg.Pool {
   const query = vi.fn();
   for (const r of responses) query.mockResolvedValueOnce(r);
@@ -45,7 +45,7 @@ function makePkg(overrides: Partial<ParsedSkillPackage> = {}): ParsedSkillPackag
 }
 
 describe('importSkillPackage', () => {
-  it('insere a versão primeiro, sobe os arquivos em {org}/{skill}/{versionId}/... e move o ponteiro', async () => {
+  it("inserts version first, uploads files under {org}/{skill}/{versionId}/... and moves the pointer", async () => {
     const pool = poolSeq([
       {
         rows: [
@@ -69,7 +69,7 @@ describe('importSkillPackage', () => {
     expect(insertValues).toContain(JSON.stringify(pkg.files.map((f) => f.entry)));
   });
 
-  it('org_id nunca vem do pkg — sempre input.organizationId', async () => {
+  it("org_id never comes from pkg: always input.organizationId", async () => {
     const pool = poolSeq([
       { rows: [{ id: 'ver-2', organization_id: ORG, name: 'x', description: 'd', body: 'b', matcher: {}, created_at: new Date() }] },
       { rowCount: 1 },
@@ -84,7 +84,7 @@ describe('importSkillPackage', () => {
     expect(insertValues[0]).toBe(ORG);
   });
 
-  it('upload falho: remove os já subidos e lança — a versão órfã fica no banco (ponteiro não move)', async () => {
+  it("failed upload removes already uploaded files and throws; orphan version remains without pointer movement", async () => {
     const pkg = makePkg({
       files: [
         { path: 'a.md', bytes: new TextEncoder().encode('a'), entry: { path: 'a.md', size: 1, sha256: 'a'.repeat(64), kind: 'reference' } },
@@ -108,7 +108,7 @@ describe('importSkillPackage', () => {
     expect((pool.query as ReturnType<typeof vi.fn>).mock.calls.length).toBe(1); // setSkillPointer nunca chamado
   });
 
-  it('toda chave que cruza para o Storage obedece ao alfabeto de lá (forma, não estabilidade)', async () => {
+  it("every key crossing to Storage obeys its alphabet (shape, not stability)", async () => {
     const pool = poolSeq([
       {
         rows: [
@@ -136,27 +136,27 @@ describe('importSkillPackage', () => {
 
     await importSkillPackage({ db: pool, admin }, { organizationId: ORG, pkg, createdBy: null });
 
-    const chaves = upload.mock.calls.map((c) => c[0] as string);
-    expect(chaves).toHaveLength(2);
-    for (const chave of chaves) {
-      for (const segmento of chave.split('/')) expect(segmento).toMatch(ALFABETO_DO_NOME_NO_STORAGE);
+    const keys = upload.mock.calls.map((c) => c[0] as string);
+    expect(keys).toHaveLength(2);
+    for (const key of keys) {
+      for (const segment of key.split('/')) expect(segment).toMatch(STORAGE_NAME_ALPHABET);
     }
   });
 });
 
 describe('installPlatformSkill', () => {
-  it('copia a skill_version de plataforma (por name) pra org com forked_from_version_id + move o ponteiro', async () => {
+  it("copies platform skill_version by name into the org with forked_from_version_id and moves the pointer", async () => {
     const pool = poolSeq([
       {
         rows: [
           { id: 'plat-1', name: 'frete-gratis', description: 'd', body: 'b', matcher: { any_keywords: ['frete'] }, manifest: [] },
         ],
-      }, // select da plataforma
+      },
       {
         rows: [
           { id: 'org-ver-1', organization_id: ORG, name: 'frete-gratis', description: 'd', body: 'b', matcher: { any_keywords: ['frete'] }, created_at: new Date() },
         ],
-      }, // insertSkillVersion (org)
+      },
       { rowCount: 1 }, // setSkillPointer
     ]);
 
@@ -164,11 +164,11 @@ describe('installPlatformSkill', () => {
 
     expect(out).toEqual({ versionId: 'org-ver-1' });
     const insertValues = (pool.query as ReturnType<typeof vi.fn>).mock.calls[1]![1] as unknown[];
-    expect(insertValues[0]).toBe(ORG); // tenantId é a org, nunca null
+    expect(insertValues[0]).toBe(ORG);
     expect(insertValues).toContain('plat-1'); // forked_from_version_id aponta pra origem
   });
 
-  it('skill de plataforma inexistente → lança (nada pra instalar)', async () => {
+  it("nonexistent platform skill throws: nothing to install", async () => {
     const pool = poolSeq([{ rows: [] }]);
     await expect(
       installPlatformSkill({ db: pool }, { organizationId: ORG, name: 'sumida', createdBy: null }),

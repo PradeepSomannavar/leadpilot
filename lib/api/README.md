@@ -1,10 +1,10 @@
 # lib/api/
 
-Helpers e convenções compartilhadas por toda rota `/api/v1/*`.
+Helpers and conventions shared throughout the `/api/v1/*` route.
 
 - `wrappers.ts` — `ok(data, opts)` / `fail(code, message, status, opts)` / `noContent()` + tipos `ApiSuccess<T>` / `ApiError`
-- `errors.ts` — `ApiErrorCodes` (constante canônica de códigos)
-- `idempotency.ts` — `comIdempotencia`: reserva antes do efeito, replay (mesma chave e corpo devolvem a resposta gravada) e conflito (mesma chave com corpo diferente, para o chamador responder 409). Persiste em `idempotency_keys`, com recibo de 24h e reserva de 60s.
+- `errors.ts` — `ApiErrorCodes` (canonical code constant)
+- `idempotency.ts` — `comIdempotencia`: reservation before effect, replay (same key and body return the recorded response) and conflict (same key with different body, for the caller to respond 409). Persists at `idempotency_keys`, with 24h receipt and 60s reserve.
 
 ## Exemplo
 
@@ -19,10 +19,10 @@ export async function GET(req: Request) {
 }
 ```
 
-## A adicionar (próximas specs)
+## To be added (next specs)
 
-- `auth.ts` — extrai user / tenant da request (cookie OU bearer); valida MFA; retorna `AuthContext`
+- `auth.ts` — extracts the user / tenant from the request (cookie OR bearer); validates MFA; returns `AuthContext`
 - `rate-limit.ts` — sliding window via Upstash; injeta headers `X-RateLimit-*`
-- `pagination.ts` — encode/decode de cursor opaco base64 + HMAC
+- `pagination.ts` — base64 opaque cursor encode/decode + HMAC
 - `audit.ts` — fire-and-forget write em `api_audit_log`
 - `cors.ts` — allowlist por tenant

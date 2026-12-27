@@ -1,22 +1,3 @@
-/**
- * GET /api/v1/metrics/metas — a meta mensal e o progresso (issue #3025, fatia 1).
- *
- * Dados fixados, sem banco: a rota devolve o alvo da empresa no MÊS da janela
- * pedida, o REALIZADO contado naquela janela (status `won` e `closed_at` entre
- * `from` e `to`) e o derivado — percentual, quanto falta e se foi atingida.
- * Caso sem meta responde vazio explicando: nunca NaN, nunca 0 fingindo medição.
- *
- * O falso NÃO é ingênuo: ele APLICA os filtros no dataset de cada tabela
- * (`.eq`/`.gte`/`.lt`), respeita `head: true` (que é como a contagem por
- * `count: "exact"` chega sem trazer linha) e o `select` da tabela-base sem
- * contagem. É por isso que ele também mede a JANELA: um ganho fechado fora dela
- * só deixa de contar se a rota de fato filtrar `closed_at` — a sabotagem que
- * remove esse filtro tem de derrubar estes casos, e derruba.
- *
- * A organização vem do `requireRole` (cookie validado); o falso filtra por
- * `organization_id`, então uma meta cadastrada na org do vizinho NÃO aparece —
- * é o mesmo eixo que o invariante de RLS mede em banco de verdade.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -28,37 +9,31 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
-const ORG_VIZINHA = "33333333-3333-4333-8333-333333333333";
+const NEIGHBOR_ORG = "33333333-3333-4333-8333-333333333333";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-/** Setembro de 2026: a janela que a meta da fixture refere. */
+/** September 2026: the window the fixture's goal refers to. */
 const DE = "2026-09-01T00:00:00.000Z";
-const ATE = "2026-10-01T00:00:00.000Z";
-const URL = `http://localhost/api/v1/metrics/metas?from=${DE}&to=${ATE}`;
-const PERIODO = "2026-09-01";
+const UNTIL = "2026-10-01T00:00:00.000Z";
+const URL = `http://localhost/api/v1/metrics/metas?from=${DE}&to=${UNTIL}`;
+const PERIOD = "2026-09-01";
 
-function usuario(): AuthUser {
+function fakeUser(): AuthUser {
   return {
     id: USER_ID,
     email: "a@example.com",
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR",
+    idioma: "en",
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   } as AuthUser;
 }
 
-type Linha = Record<string, unknown>;
-type Resposta = { data: unknown; count: number | null; error: { message: string } | null };
+type Row = Record<string, unknown>;
+type RpcResult = { data: unknown; count: number | null; error: { message: string } | null };
 
-/**
- * Query builder mínimo com a régua do SERVIDOR.
- *
- * `select(colunas, { count, head })`: `head: true` devolve `data: null` e só o
- * `count`, exatamente como o PostgREST — é o caminho da contagem do realizado.
- */
-function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
-  const consultas: Array<{
+function fakeSupabase(dataset: Record<string, Row[]>, errorAt?: string) {
+  const queries: Array<{
     tabela: string;
     filtros: Array<[string, unknown]>;
     ordens: string[];
@@ -67,23 +42,23 @@ function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
   }> = [];
 
   const client = {
-    from(tabela: string) {
-      const registro = {
-        tabela,
+    from(table: string) {
+      const record = {
+        tabela: table,
         filtros: [] as Array<[string, unknown]>,
         ordens: [] as string[],
         faixas: [] as Array<[number, number]>,
         contou: false,
       };
-      consultas.push(registro);
+      queries.push(record);
 
-      const filtros: Array<(linha: Linha) => boolean> = [];
+      const filters: Array<(row: Row) => boolean> = [];
       let pediuCount = false;
       let pediuHead = false;
 
-      const executar = (): Resposta => {
-        if (erroEm === tabela) return { data: null, count: null, error: { message: "falhou" } };
-        const base = (dados[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
+      const executar = (): RpcResult => {
+        if (errorAt === table) return { data: null, count: null, error: { message: "falhou" } };
+        const base = (dataset[table] ?? []).filter((l) => filters.every((f) => f(l)));
         return {
           data: pediuHead ? null : base,
           count: pediuCount ? base.length : null,
@@ -92,74 +67,66 @@ function fakeSupabase(dados: Record<string, Linha[]>, erroEm?: string) {
       };
 
       const builder: Record<string, unknown> = {};
-      builder.select = (_colunas: string, opcoes?: { count?: string; head?: boolean }) => {
-        pediuCount = opcoes?.count === "exact";
-        pediuHead = opcoes?.head === true;
-        registro.contou = pediuCount;
+      builder.select = (_columns: string, options?: { count?: string; head?: boolean }) => {
+        pediuCount = options?.count === "exact";
+        pediuHead = options?.head === true;
+        record.contou = pediuCount;
         return builder;
       };
-      builder.eq = (coluna: string, valor: unknown) => {
-        registro.filtros.push([coluna, valor]);
-        filtros.push((l) => !(coluna in l) || l[coluna] === valor);
+      builder.eq = (column: string, value: unknown) => {
+        record.filtros.push([column, value]);
+        filters.push((l) => !(column in l) || l[column] === value);
         return builder;
       };
-      builder.gte = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} >=`, valor]);
-        filtros.push(
-          (l) => l[coluna] !== null && l[coluna] !== undefined && String(l[coluna]) >= String(valor),
+      builder.gte = (column: string, value: unknown) => {
+        record.filtros.push([`${column} >=`, value]);
+        filters.push(
+          (l) => l[column] !== null && l[column] !== undefined && String(l[column]) >= String(value),
         );
         return builder;
       };
-      builder.lt = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} <`, valor]);
-        filtros.push(
-          (l) => l[coluna] !== null && l[coluna] !== undefined && String(l[coluna]) < String(valor),
+      builder.lt = (column: string, value: unknown) => {
+        record.filtros.push([`${column} <`, value]);
+        filters.push(
+          (l) => l[column] !== null && l[column] !== undefined && String(l[column]) < String(value),
         );
         return builder;
       };
-      // A partir da #3602 a rota faz uma leitura PAGINADA própria (as duas
-      // parcelas do período): `.order()` e `.range()` precisam existir aqui com
-      // a régua do servidor — `range` fatia o dataset e o `count` continua
-      // sendo o total ANTES do corte, como no PostgREST.
-      builder.order = (coluna: string) => {
-        registro.ordens.push(coluna);
+      builder.order = (column: string) => {
+        record.ordens.push(column);
         return builder;
       };
-      builder.range = (inicio: number, fim: number) => {
-        registro.faixas.push([inicio, fim]);
-        const resposta = executar();
+      builder.range = (start: number, end: number) => {
+        record.faixas.push([start, end]);
+        const response = executar();
         return Promise.resolve({
-          ...resposta,
-          data: ((resposta.data as Linha[] | null) ?? []).slice(inicio, fim + 1),
+          ...response,
+          data: ((response.data as Row[] | null) ?? []).slice(start, end + 1),
         });
       };
       builder.then = (
-        ok?: (v: Resposta) => unknown,
-        erro?: (e: unknown) => unknown,
-      ): Promise<unknown> => Promise.resolve(executar()).then(ok, erro);
+        ok?: (v: RpcResult) => unknown,
+        error?: (e: unknown) => unknown,
+      ): Promise<unknown> => Promise.resolve(executar()).then(ok, error);
       return builder;
     },
   };
-  return { consultas, client };
+  return { consultas: queries, client };
 }
 
-function meta(id: string, parcial: Record<string, unknown>): Linha {
+function meta(id: string, parcial: Record<string, unknown>): Row {
   return {
     id,
     organization_id: ORG_ID,
     indicador: "vendas_ganhas",
-    periodo: PERIODO,
+    periodo: PERIOD,
     pipeline_id: null,
     alvo: 10,
     ...parcial,
   };
 }
 
-/**
- * Um negócio ganho: `status` e `closed_at` são o par que define o realizado.
- * `pipeline_id` nulo = o funil não recorta (a meta da empresa conta tudo).
- */
-function lead(id: string, parcial: Record<string, unknown>): Linha {
+function lead(id: string, parcial: Record<string, unknown>): Row {
   return {
     id,
     organization_id: ORG_ID,
@@ -168,20 +135,15 @@ function lead(id: string, parcial: Record<string, unknown>): Linha {
     closed_at: "2026-09-10T12:00:00.000Z",
     currency: "BRL",
     value_cents: null,
-    // O trio da fatia 1 (#3602): "não preenchido" é `null` — e é o que a
-    // maioria das organizações tem, então é o default da fixture.
+    // The slice 1 trio (#3602): "not filled in" is `null` — and that's what most
+    // organizations have, so it's the fixture default.
     recurring_value_cents: null,
     recurring_period: null,
     ...parcial,
   };
 }
 
-/**
- * Fixture feliz: alvo 10, TRÊS ganhos fechados na janela — e três armadilhas
- * que só contam se a rota estiver errada: um ganho fechado em AGOSTO (fora da
- * janela), um perdido DENTRO da janela e um ganho sem `closed_at`.
- */
-function setembro(): Record<string, Linha[]> {
+function setembro(): Record<string, Row[]> {
   return {
     crm_metas: [meta("m1", { alvo: 10 })],
     crm_leads: [
@@ -191,15 +153,15 @@ function setembro(): Record<string, Linha[]> {
       lead("g4", { closed_at: "2026-08-31T23:00:00.000Z" }),
       lead("p1", { status: "lost" }),
       lead("o1", { status: "open", closed_at: null }),
-      // O vizinho: a MESMA meta, na outra organização. Não pode aparecer.
-      meta("m2", { organization_id: ORG_VIZINHA, alvo: 999 }),
-      lead("v1", { organization_id: ORG_VIZINHA }),
+      // The neighbor: the SAME goal, in the other organization. It can't show up.
+      meta("m2", { organization_id: NEIGHBOR_ORG, alvo: 999 }),
+      lead("v1", { organization_id: NEIGHBOR_ORG }),
     ],
     crm_pipelines: [{ id: "f1", name: "Comercial", organization_id: ORG_ID }],
   };
 }
 
-type MetaNaResposta = {
+type GoalInResponse = {
   escopo: string;
   pipeline_id: string | null;
   alvo: number;
@@ -209,16 +171,16 @@ type MetaNaResposta = {
   atingida: boolean;
 };
 
-async function chamar(url = URL): Promise<{ status: number; data: Record<string, unknown> }> {
+async function call(url = URL): Promise<{ status: number; data: Record<string, unknown> }> {
   const { GET } = await import("./route");
   const res = await GET(new NextRequest(url));
   return { status: res.status, data: ((await res.json()) as { data: Record<string, unknown> }).data };
 }
 
-function permitido(): void {
+function allowed(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: usuario(),
+    user: fakeUser(),
     org: { orgId: ORG_ID, name: "Org", role: "manager" },
   } as never);
 }
@@ -228,74 +190,74 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/metrics/metas", () => {
-  it("com meta: devolve alvo, realizado da janela, percentual e quanto falta", async () => {
-    permitido();
-    const { consultas, client } = fakeSupabase(setembro());
+  it("with a goal: returns target, window actual, percentage and how much is left", async () => {
+    allowed();
+    const { consultas: queries, client } = fakeSupabase(setembro());
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { status, data } = await chamar();
+    const { status, data } = await call();
     expect(status).toBe(200);
-    expect(data.periodo).toBe(PERIODO);
+    expect(data.periodo).toBe(PERIOD);
     expect(data.motivo).toBeNull();
 
-    const metas = data.metas as MetaNaResposta[];
-    expect(metas).toHaveLength(1);
-    const m = metas[0]!;
+    const goals = data.metas as GoalInResponse[];
+    expect(goals).toHaveLength(1);
+    const m = goals[0]!;
     expect(m.escopo).toBe("empresa");
     expect(m.pipeline_id).toBeNull();
     expect(m.alvo).toBe(10);
-    // Três ganhos na janela: o de agosto, o perdido e o sem `closed_at` NÃO entram.
+    // Three wins in the window: August's, the lost one and the one without `closed_at` do NOT count.
     expect(m.realizado).toBe(3);
     expect(m.percentual).toBe(30);
     expect(m.falta).toBe(7);
     expect(m.atingida).toBe(false);
 
-    // A contagem foi pedida como `head` + `count exact` — não é um `.limit()`.
-    const contagem = consultas.find((c) => c.tabela === "crm_leads")!;
-    expect(contagem.contou).toBe(true);
-    expect(contagem.filtros).toContainEqual(["status", "won"]);
-    expect(contagem.filtros).toContainEqual(["closed_at >=", DE]);
-    expect(contagem.filtros).toContainEqual(["closed_at <", ATE]);
+    // The count was requested as `head` + `count exact` — it's not a `.limit()`.
+    const count = queries.find((c) => c.tabela === "crm_leads")!;
+    expect(count.contou).toBe(true);
+    expect(count.filtros).toContainEqual(["status", "won"]);
+    expect(count.filtros).toContainEqual(["closed_at >=", DE]);
+    expect(count.filtros).toContainEqual(["closed_at <", UNTIL]);
   });
 
-  it("a janela é o recorte: ganho fechado FORA dela não entra no realizado", async () => {
-    permitido();
-    const dados = setembro();
-    // Só o ganho de AGOSTO, fora da janela: o realizado tem de ser zero.
-    dados.crm_leads = [lead("g4", { closed_at: "2026-08-31T23:00:00.000Z" })];
-    const { client } = fakeSupabase(dados);
+  it("the window is the split: a win closed OUTSIDE it doesn't enter the actual", async () => {
+    allowed();
+    const dataset = setembro();
+    // Only the AUGUST win, outside the window: the actual has to be zero.
+    dataset.crm_leads = [lead("g4", { closed_at: "2026-08-31T23:00:00.000Z" })];
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { data } = await chamar();
-    const m = (data.metas as MetaNaResposta[])[0]!;
+    const { data } = await call();
+    const m = (data.metas as GoalInResponse[])[0]!;
     expect(m.realizado).toBe(0);
     expect(m.percentual).toBe(0);
     expect(m.falta).toBe(10);
   });
 
-  it("meta do vizinho não aparece: o escopo é a organização da sessão", async () => {
-    permitido();
+  it("the neighbor's goal doesn't show up: the scope is the session's organization", async () => {
+    allowed();
     const { client } = fakeSupabase(setembro());
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { data } = await chamar();
-    const metas = data.metas as MetaNaResposta[];
-    expect(metas).toHaveLength(1);
-    expect(metas[0]!.alvo).toBe(10);
-    expect(metas.some((m) => m.alvo === 999)).toBe(false);
-    // E o ganho do vizinho também não foi contado.
-    expect(metas[0]!.realizado).toBe(3);
+    const { data } = await call();
+    const goals = data.metas as GoalInResponse[];
+    expect(goals).toHaveLength(1);
+    expect(goals[0]!.alvo).toBe(10);
+    expect(goals.some((m) => m.alvo === 999)).toBe(false);
+    // And the neighbor's win wasn't counted either.
+    expect(goals[0]!.realizado).toBe(3);
   });
 
-  it("meta atingida: percentual passa de 100 e o que falta zera (nunca negativo)", async () => {
-    permitido();
-    const dados = setembro();
-    dados.crm_metas = [meta("m1", { alvo: 2 })];
-    const { client } = fakeSupabase(dados);
+  it("goal reached: the percentage goes past 100 and what's left zeroes out (never negative)", async () => {
+    allowed();
+    const dataset = setembro();
+    dataset.crm_metas = [meta("m1", { alvo: 2 })];
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { data } = await chamar();
-    const m = (data.metas as MetaNaResposta[])[0]!;
+    const { data } = await call();
+    const m = (data.metas as GoalInResponse[])[0]!;
     expect(m.alvo).toBe(2);
     expect(m.realizado).toBe(3);
     expect(m.percentual).toBe(150);
@@ -303,81 +265,75 @@ describe("GET /api/v1/metrics/metas", () => {
     expect(m.atingida).toBe(true);
   });
 
-  it("sem meta: responde vazio EXPLICANDO, e nenhum número vira NaN", async () => {
-    permitido();
-    const dados = setembro();
-    dados.crm_metas = [];
-    const { client } = fakeSupabase(dados);
+  it("without a goal: responds empty EXPLAINING, and no number becomes NaN", async () => {
+    allowed();
+    const dataset = setembro();
+    dataset.crm_metas = [];
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { status, data } = await chamar();
+    const { status, data } = await call();
     expect(status).toBe(200);
     expect(data.metas).toEqual([]);
     expect(data.motivo).toBe("sem_meta");
     expect(typeof data.explicacao).toBe("string");
     expect((data.explicacao as string).length).toBeGreaterThan(20);
-    // A prova de que não há medição fingida: nenhum campo numérico de meta.
+    // The proof there's no fake measurement: no numeric goal field.
     expect(JSON.stringify(data)).not.toContain("NaN");
     expect(JSON.stringify(data)).not.toContain("null,\"alvo\"");
   });
 
-  it("meta de outro indicador/período não é lida como se fosse deste mês", async () => {
-    permitido();
-    const dados = setembro();
-    dados.crm_metas = [
+  it("a goal from another indicator/period isn't read as if it were this month's", async () => {
+    allowed();
+    const dataset = setembro();
+    dataset.crm_metas = [
       meta("m1", { periodo: "2026-08-01" }),
       meta("m2", { indicador: "valor_vendido" }),
     ];
-    const { client } = fakeSupabase(dados);
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { data } = await chamar();
+    const { data } = await call();
     expect(data.metas).toEqual([]);
     expect(data.motivo).toBe("sem_meta");
   });
 
-  it("leitura falhando na tabela de metas devolve 500, não um zero silencioso", async () => {
-    permitido();
+  it("a failing read on the goals table returns 500, not a silent zero", async () => {
+    allowed();
     const { client } = fakeSupabase(setembro(), "crm_metas");
     vi.mocked(createClient).mockResolvedValue(client as never);
 
     const { GET } = await import("./route");
     const res = await GET(new NextRequest(URL));
     expect(res.status).toBe(500);
-    const corpo = (await res.json()) as { error?: { code?: string } };
-    expect(corpo.error?.code).toBe("internal_error");
+    const body = (await res.json()) as { error?: { code?: string } };
+    expect(body.error?.code).toBe("internal_error");
   });
 
-  // ─── As duas parcelas do período (fatia 2, item 1, da #3602) ──────────────
-  //
-  // O defeito medido antes do conserto: a rota devolvia só a contagem e o
-  // painel mostrava o setup como se fosse o contrato inteiro — a mensalidade
-  // nova do mês não aparecia em número nenhum.
-
-  it("devolve vendido único (R$ 3.000) e recorrência nova (R$ 500/mês) SEPARADOS", async () => {
-    permitido();
-    const dados = setembro();
-    dados.crm_leads = [
+  it("returns one-off sold (R$ 3,000) and new recurrence (R$ 500/month) SEPARATED", async () => {
+    allowed();
+    const dataset = setembro();
+    dataset.crm_leads = [
       lead("g1", {
         value_cents: 300_000,
         recurring_value_cents: 50_000,
         recurring_period: "monthly",
       }),
-      // O outro ganho da janela não tem recorrência: entra no único, não na
-      // recorrência.
+      // The window's other win has no recurrence: it enters the one-off, not the
+      // recurrence.
       lead("g2", { value_cents: null }),
     ];
-    const { client } = fakeSupabase(dados);
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { status, data } = await chamar();
+    const { status, data } = await call();
     expect(status).toBe(200);
 
-    // Antes do conserto o bloco não existia: o painel somava só `value_cents` e
-    // a recorrência nova do mês não aparecia em número nenhum.
+    // Before the fix the block didn't exist: the panel summed only `value_cents` and
+    // the month's new recurrence didn't appear in any number.
     expect(data).toHaveProperty("valores_do_periodo");
 
-    const valores = data.valores_do_periodo as {
+    const values = data.valores_do_periodo as {
       base: string;
       moeda: string | null;
       moeda_mista: boolean;
@@ -386,48 +342,48 @@ describe("GET /api/v1/metrics/metas", () => {
       negocios_com_recorrencia: number;
       truncado: boolean;
     };
-    expect(valores.unico.centavos).toBe(300_000);
-    expect(valores.unico.negocios).toBe(2);
-    expect(valores.recorrente_mensal.centavos).toBe(50_000);
-    expect(valores.recorrente_mensal.negocios).toBe(1);
-    expect(valores.negocios_com_recorrencia).toBe(1);
-    expect(valores.moeda).toBe("BRL");
-    expect(valores.moeda_mista).toBe(false);
-    expect(valores.truncado).toBe(false);
+    expect(values.unico.centavos).toBe(300_000);
+    expect(values.unico.negocios).toBe(2);
+    expect(values.recorrente_mensal.centavos).toBe(50_000);
+    expect(values.recorrente_mensal.negocios).toBe(1);
+    expect(values.negocios_com_recorrencia).toBe(1);
+    expect(values.moeda).toBe("BRL");
+    expect(values.moeda_mista).toBe(false);
+    expect(values.truncado).toBe(false);
 
-    // A fronteira: NENHUM número somado. Nem campo, nem valor, na resposta.
-    expect(valores).not.toHaveProperty("total");
-    expect(valores).not.toHaveProperty("total_centavos");
+    // The boundary: NO number summed. Neither field nor value, in the response.
+    expect(values).not.toHaveProperty("total");
+    expect(values).not.toHaveProperty("total_centavos");
     expect(JSON.stringify(data)).not.toContain("350000");
 
-    // E o que já existia continua igual: a meta conta VENDAS, não valor.
-    const m = (data.metas as MetaNaResposta[])[0]!;
+    // And what already existed stays the same: the goal counts SALES, not value.
+    const m = (data.metas as GoalInResponse[])[0]!;
     expect(m.realizado).toBe(2);
     expect(m.alvo).toBe(10);
     expect(m.percentual).toBe(20);
   });
 
-  it("retrocompatível: negócio sem recorrência não entra na recorrência e o resto não muda", async () => {
-    permitido();
-    const dados = setembro();
-    dados.crm_leads = [lead("g1", { value_cents: 300_000 })];
-    const { client } = fakeSupabase(dados);
+  it("backward compatible: a deal without recurrence doesn't enter the recurrence and the rest doesn't change", async () => {
+    allowed();
+    const dataset = setembro();
+    dataset.crm_leads = [lead("g1", { value_cents: 300_000 })];
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { data } = await chamar();
-    const valores = data.valores_do_periodo as {
+    const { data } = await call();
+    const values = data.valores_do_periodo as {
       unico: { centavos: number | null; negocios: number };
       recorrente_mensal: { centavos: number | null; negocios: number };
       negocios_com_recorrencia: number;
       por_moeda: Array<{ moeda: string; unico_centavos: number }>;
     };
-    // O único é o de sempre (o `value_cents` que a tela já mostrava)…
-    expect(valores.unico.centavos).toBe(300_000);
-    // …e a recorrência é ZERO, não o valor do negócio repetido.
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    expect(valores.recorrente_mensal.negocios).toBe(0);
-    expect(valores.negocios_com_recorrencia).toBe(0);
-    expect(valores.por_moeda).toEqual([
+    // The one-off is the usual one (the `value_cents` the screen already showed)…
+    expect(values.unico.centavos).toBe(300_000);
+    // …and the recurrence is ZERO, not the deal's value repeated.
+    expect(values.recorrente_mensal.centavos).toBe(0);
+    expect(values.recorrente_mensal.negocios).toBe(0);
+    expect(values.negocios_com_recorrencia).toBe(0);
+    expect(values.por_moeda).toEqual([
       {
         moeda: "BRL",
         unico_centavos: 300_000,
@@ -437,16 +393,16 @@ describe("GET /api/v1/metrics/metas", () => {
       },
     ]);
 
-    const m = (data.metas as MetaNaResposta[])[0]!;
+    const m = (data.metas as GoalInResponse[])[0]!;
     expect(m.realizado).toBe(1);
     expect(m.alvo).toBe(10);
   });
 
-  it("período respeitado: ganho FORA da janela não conta em nenhuma das duas parcelas", async () => {
-    permitido();
-    const dados = setembro();
-    dados.crm_leads = [
-      // Fechado em agosto, com setup e mensalidade: fora da janela.
+  it("period respected: a win OUTSIDE the window counts in neither of the two parts", async () => {
+    allowed();
+    const dataset = setembro();
+    dataset.crm_leads = [
+      // Closed in August, with setup and monthly fee: outside the window.
       lead("g4", {
         closed_at: "2026-08-31T23:00:00.000Z",
         value_cents: 300_000,
@@ -455,50 +411,50 @@ describe("GET /api/v1/metrics/metas", () => {
       }),
       lead("g1", { closed_at: "2026-09-10T12:00:00.000Z", value_cents: 200_000 }),
     ];
-    const { client } = fakeSupabase(dados);
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { data } = await chamar();
-    const valores = data.valores_do_periodo as {
+    const { data } = await call();
+    const values = data.valores_do_periodo as {
       unico: { centavos: number | null; negocios: number };
       recorrente_mensal: { centavos: number | null; negocios: number };
       negocios_com_recorrencia: number;
     };
-    expect(valores.unico.centavos).toBe(200_000);
-    expect(valores.unico.negocios).toBe(1);
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    expect(valores.negocios_com_recorrencia).toBe(0);
+    expect(values.unico.centavos).toBe(200_000);
+    expect(values.unico.negocios).toBe(1);
+    expect(values.recorrente_mensal.centavos).toBe(0);
+    expect(values.negocios_com_recorrencia).toBe(0);
   });
 
-  it("sem meta cadastrada as parcelas continuam saindo: 'sem alvo' não é 'sem valor'", async () => {
-    permitido();
-    const dados = setembro();
-    dados.crm_metas = [];
-    dados.crm_leads = [
+  it("without a registered goal the parts keep coming out: 'no target' isn't 'no value'", async () => {
+    allowed();
+    const dataset = setembro();
+    dataset.crm_metas = [];
+    dataset.crm_leads = [
       lead("g1", { value_cents: 300_000, recurring_value_cents: 50_000, recurring_period: "monthly" }),
     ];
-    const { client } = fakeSupabase(dados);
+    const { client } = fakeSupabase(dataset);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const { data } = await chamar();
+    const { data } = await call();
     expect(data.motivo).toBe("sem_meta");
-    const valores = data.valores_do_periodo as {
+    const values = data.valores_do_periodo as {
       unico: { centavos: number | null };
       recorrente_mensal: { centavos: number | null };
     };
-    expect(valores.unico.centavos).toBe(300_000);
-    expect(valores.recorrente_mensal.centavos).toBe(50_000);
+    expect(values.unico.centavos).toBe(300_000);
+    expect(values.recorrente_mensal.centavos).toBe(50_000);
   });
 
-  it("janela inválida (from >= to) é recusada antes de qualquer leitura", async () => {
-    permitido();
-    const { consultas, client } = fakeSupabase(setembro());
+  it("an invalid window (from >= to) is refused before any read", async () => {
+    allowed();
+    const { consultas: queries, client } = fakeSupabase(setembro());
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const url = `http://localhost/api/v1/metrics/metas?from=${ATE}&to=${DE}`;
+    const url = `http://localhost/api/v1/metrics/metas?from=${UNTIL}&to=${DE}`;
     const { GET } = await import("./route");
     const res = await GET(new NextRequest(url));
     expect(res.status).toBe(422);
-    expect(consultas).toHaveLength(0);
+    expect(queries).toHaveLength(0);
   });
 });

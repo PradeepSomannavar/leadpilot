@@ -1,0 +1,340 @@
+import type { z } from "zod";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+
+import { toast } from "sonner";
+import { ApiError } from "@/lib/api/types";
+
+import ReadyMadeRecipes from "./ReadyMadeRecipes";
+import type { InstanciaDeReceita } from "@/lib/external-db/recipes/types";
+
+const receitasMock = vi.hoisted(() => ({
+  mapa: new Map([
+    [
+      "woocommerce-produtos",
+      {
+        id: "woocommerce-produtos",
+        familia: "woocommerce",
+        motores: ["mysql"],
+        rotulo: "WooCommerce store products",
+        resumo: "Produtos publicados de uma loja WooCommerce.",
+        descricao: "Produtos da loja",
+        parametrosFixos: {} as z.ZodTypeAny,
+        parametrosDaBusca: {} as z.ZodTypeAny,
+        tabelas: () => ["wp_posts"],
+        colunas: () => ({ wp_posts: ["ID"] }),
+        montar: () => ({ sql: "select ...", valores: [] }),
+        tetoDeItens: 5,
+      },
+    ],
+    [
+      "woocommerce-clientes",
+      {
+        id: "woocommerce-clientes",
+        familia: "woocommerce",
+        motores: ["mysql"],
+        rotulo: "Clientes WooCommerce",
+        resumo: "Clientes cadastrados na loja.",
+        descricao: "Clientes da loja",
+        parametrosFixos: {} as z.ZodTypeAny,
+        parametrosDaBusca: {} as z.ZodTypeAny,
+        tabelas: () => ["wp_posts"],
+        colunas: () => ({ wp_posts: ["ID"] }),
+        montar: () => ({ sql: "select ...", valores: [] }),
+        tetoDeItens: 5,
+      },
+    ],
+  ]),
+}));
+
+vi.mock("@/lib/external-db/recipes/record", () => ({
+  RECIPES: receitasMock.mapa,
+  receitaDe: (id: string) => receitasMock.mapa.get(id),
+}));
+
+const INSTANCIA_SALVA: InstanciaDeReceita = {
+  id: "inst-salva-1",
+  receita: "woocommerce-produtos",
+  rotulo: "Produtos salvos",
+  descricao: "Produtos já cadastrados",
+  fixos: { prefixo: "wp_" },
+  ativa: true,
+};
+
+const deps = vi.hoisted(() => ({
+  useReceitasDaConexao: vi.fn(),
+  salvarReceitas: vi.fn(),
+  previewReceita: vi.fn(),
+}));
+
+vi.mock("@/hooks/external-db/useConnectionRecipes", () => ({
+  useConnectionRecipes: deps.useReceitasDaConexao,
+  saveRecipes: deps.salvarReceitas,
+  previewRecipe: deps.previewReceita,
+}));
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
+vi.mock("@/lib/random-id", () => ({ randomId: () => "id-gerado" }));
+vi.mock("sonner", () => ({
+  toast: {
+    error: vi.fn(),
+    warning: vi.fn(),
+    info: vi.fn(),
+    success: vi.fn(),
+  },
+}));
+
+function renderComQuery(receitas: InstanciaDeReceita[], canWrite = true) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  deps.useReceitasDaConexao.mockReturnValue({
+    data: { receitas },
+    isError: false,
+    refetch: vi.fn(async () => ({} as { status: number })),
+  });
+  deps.salvarReceitas.mockResolvedValue({ receitas });
+  deps.previewReceita.mockResolvedValue({
+    instancia: { id: "inst-1", receita: "woocommerce-produtos", rotulo: "Products" },
+    colunas: ["id", "titulo"],
+    linhas: [{ id: "1", titulo: "Camisa" }],
+    linhas_devolvidas: 1,
+  });
+
+  const ui = (
+    <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite={canWrite} />
+  );
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+/** Abre a escolha da receita e escolhe a que tem o rótulo pedido. */
+async function adicionarReceita(rotulo: RegExp): Promise<void> {
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: rotulo }));
+  });
+}
+
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+});
+
+describe("Ready-made recipes — list behavior", () => {
+  it("with 0 saved: add → choose → appears in the list → save calls PUT with the new item without deleting anything", async () => {
+    renderComQuery([], true);
+
+    await adicionarReceita(/WooCommerce store products/);
+
+    // Após escolher, o input do rótulo mostra o nome da receita
+    expect(screen.getByLabelText(/Recipe name/i)).toHaveValue("WooCommerce store products");
+
+    // Clicar em Salvar
+    const botaoSalvar = screen.getByRole("button", { name: /Save/i });
+    await act(async () => {
+      fireEvent.click(botaoSalvar);
+    });
+
+    // O PUT recebeu a nova receita
+    expect(deps.salvarReceitas).toHaveBeenCalledWith("conn-1", expect.any(Array));
+    const args = deps.salvarReceitas.mock.calls[0]![1] as InstanciaDeReceita[];
+    expect(args).toHaveLength(1);
+    expect(args[0]!.receita).toBe("woocommerce-produtos");
+    expect(args[0]!.rotulo).toBe("WooCommerce store products");
+  });
+
+  it("adding does NOT create the first recipe in the list without asking (the screen defect)", async () => {
+    renderComQuery([], true);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Add recipe/i }));
+    });
+
+    // A escolha está na tela, e nada foi criado ainda.
+    expect(screen.getByText("Which recipe do you want to use?")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Recipe name/i)).toBeNull();
+  });
+
+  it("woocommerce shows the Prefixo das tabelas field (R3 regression: only ACF and JetEngine had it)", async () => {
+    renderComQuery([], true);
+    await adicionarReceita(/WooCommerce store products/);
+    expect(screen.getByLabelText(/Table prefix/i)).toHaveValue("wp_");
+  });
+
+  it("mounts while loading, then the query resolves with 1 recipe → it appears; add another and save → PUT receives both", async () => {
+    // Primeira renderização: query ainda carregando (data undefined)
+    deps.useReceitasDaConexao.mockReturnValue({
+      data: undefined,
+      isError: false,
+      refetch: vi.fn(async () => ({} as { status: number })),
+    });
+
+    const { rerender } = render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite />
+      </QueryClientProvider>,
+    );
+
+    // Em carregando, não deve haver receitas listadas
+    expect(screen.queryByText("Produtos salvos")).toBeNull();
+
+    // A query resolve com 1 receita salva
+    deps.useReceitasDaConexao.mockReturnValue({
+      data: { receitas: [INSTANCIA_SALVA] },
+      isError: false,
+      refetch: vi.fn(async () => ({} as { status: number })),
+    });
+    deps.salvarReceitas.mockResolvedValue({ receitas: [INSTANCIA_SALVA] });
+
+    await act(async () => {
+      rerender(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite />
+        </QueryClientProvider>,
+      );
+    });
+
+    // A receita salva agora aparece
+    expect(screen.getByText("Produtos salvos")).toBeInTheDocument();
+
+    // Adicionar outra receita (a segunda opção do registro)
+    await adicionarReceita(/Clientes WooCommerce/);
+
+    // Salvar
+    const botaoSalvar = screen.getByRole("button", { name: /Save/i });
+    await act(async () => {
+      fireEvent.click(botaoSalvar);
+    });
+
+    // O PUT recebeu as 2 receitas (a salva + a nova)
+    expect(deps.salvarReceitas).toHaveBeenLastCalledWith("conn-1", expect.any(Array));
+    const args = deps.salvarReceitas.mock.calls[deps.salvarReceitas.mock.calls.length - 1]![1] as InstanciaDeReceita[];
+    expect(args).toHaveLength(2);
+    expect(args.map((a) => a.receita)).toContain("woocommerce-produtos");
+    expect(args.map((a) => a.receita)).toContain("woocommerce-clientes");
+  });
+
+  it("while loading, adding is unavailable: saving before the list arrives would erase saved recipes", () => {
+    deps.useReceitasDaConexao.mockReturnValue({
+      data: undefined,
+      isError: false,
+      refetch: vi.fn(async () => ({} as { status: number })),
+    });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ReadyMadeRecipes connectionId="conn-1" motor="mysql" canWrite />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByText("Ready-made recipes")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add recipe/i })).toBeNull();
+  });
+
+  it("with 1 saved: add another → save calls PUT with both", async () => {
+    renderComQuery([INSTANCIA_SALVA], true);
+
+    await adicionarReceita(/Clientes WooCommerce/);
+
+    // SABOTAGEM (i): se salvar enviar só a nova instância, este teste fica vermelho
+    // porque o PUT deveria receber as 2 receitas (existente + nova)
+    const botaoSalvar = screen.getByRole("button", { name: /Save/i });
+    await act(async () => {
+      fireEvent.click(botaoSalvar);
+    });
+
+    const args = deps.salvarReceitas.mock.calls[deps.salvarReceitas.mock.calls.length - 1]![1] as InstanciaDeReceita[];
+    expect(args).toHaveLength(2);
+    expect(args.map((a) => a.receita)).toContain("woocommerce-produtos");
+    expect(args.map((a) => a.receita)).toContain("woocommerce-clientes");
+  });
+
+  it("with 2 saved: remove 1 → PUT receives the other, not []", async () => {
+    const inst2: InstanciaDeReceita = {
+      id: "inst-salva-2",
+      receita: "woocommerce-produtos",
+      rotulo: "Outros produtos",
+      descricao: "",
+      fixos: { prefixo: "wp_" },
+      ativa: true,
+    };
+    renderComQuery([INSTANCIA_SALVA, inst2], true);
+
+    const botoesRemover = screen.getAllByRole("button", { name: /Remove/i });
+    await act(async () => {
+      fireEvent.click(botoesRemover[0]!);
+    });
+
+    // Após clicar em "Remover", aparecem os botões de confirmação "Sim / Não"
+    const botaoSim = screen.getByRole("button", { name: /Yes/i });
+    await act(async () => {
+      fireEvent.click(botaoSim);
+    });
+
+    const ultima = deps.salvarReceitas.mock.calls[deps.salvarReceitas.mock.calls.length - 1]![1] as InstanciaDeReceita[];
+    expect(ultima).toHaveLength(1);
+    expect(ultima[0]!.id).toBe("inst-salva-2");
+  });
+
+  it("add → the default label comes from the recipe and getByLabelText finds the field", async () => {
+    renderComQuery([], true);
+
+    await adicionarReceita(/WooCommerce store products/);
+
+    const inputRotulo = screen.getByLabelText(/Recipe name/i);
+    expect(inputRotulo).toHaveValue("WooCommerce store products");
+  });
+
+  it("preview calls previewReceita with search parameters, never fixed values", async () => {
+    renderComQuery([INSTANCIA_SALVA], true);
+
+    const botoesPreview = screen.getAllByRole("button", { name: /Preview/i });
+    fireEvent.click(botoesPreview[0]!);
+
+    expect(deps.previewReceita).toHaveBeenCalledWith("conn-1", "inst-salva-1", expect.objectContaining({ limite: 5 }));
+    const args = deps.previewReceita.mock.calls[0]![2] as { limite: number };
+    expect(args).not.toHaveProperty("prefixo");
+  });
+
+  it("canWrite=false → no mutation buttons", () => {
+    renderComQuery([INSTANCIA_SALVA], false);
+
+    expect(screen.queryByRole("button", { name: /Add recipe/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Edit/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Remove/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save/i })).toBeNull();
+  });
+
+  it("adding and saving without editing sends descricao with at most 300 characters", async () => {
+    renderComQuery([], true);
+
+    await adicionarReceita(/WooCommerce store products/);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Save/i })!);
+    });
+
+    const args = deps.salvarReceitas.mock.calls[0]![1] as InstanciaDeReceita[];
+    expect(args[0]!.descricao.length).toBeLessThanOrEqual(300);
+  });
+
+  it("saving with 422 shows the failed field, not the generic message", async () => {
+    renderComQuery([], true);
+    deps.salvarReceitas.mockRejectedValueOnce(
+      new ApiError(
+        422,
+        "validation_failed",
+        { fieldErrors: { descricao: ["can have at most 300 characters"] } },
+        "req-1",
+        "Invalid fields.",
+      ),
+    );
+
+    await adicionarReceita(/WooCommerce store products/);
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: /Save/i })!);
+    });
+
+    expect(vi.mocked(toast.error)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(toast.error)).toHaveBeenCalledWith(expect.stringContaining("Description"));
+  });
+});

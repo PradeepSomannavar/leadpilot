@@ -1,23 +1,18 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/ai/routers — lista routers da org (agent+), com member_count.
- * POST /api/v1/ai/routers — cria router (admin), audit `ai.router_created`.
- *
- * Intent Router (Fase 3 do épico harness — spec 2026-07-23, migration 0085).
- * organization_id vem SEMPRE da sessão/token — nunca do body. Unique parcial
- * index (channel_session_id where is_active) garante 1 router ativo por sessão
- * — violação vira 409 tratado, não 500 cru.
+ * GET  /api/v1/ai/routers — lists the org's routers (agent+), with member_count.
+ * POST /api/v1/ai/routers — creates a router (admin), audit `ai.router_created`.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { NEW_ROUTER_CONTEXT_MESSAGES, MAX_CLASSIFIER_CONTEXT_MESSAGES } from "@/lib/ai/classifier-context";
 
 export const dynamic = "force-dynamic";
@@ -32,12 +27,10 @@ const createRouterSchema = z.object({
     c?.context_message_count === undefined ||
     (typeof c.context_message_count === "number" && Number.isInteger(c.context_message_count) &&
       c.context_message_count >= 0 && c.context_message_count <= MAX_CLASSIFIER_CONTEXT_MESSAGES),
-    "context_message_count deve ser inteiro entre 0 e 16"),
+    "context_message_count must be an integer between 0 and 16"),
 });
 
-// ---------------------------------------------------------------------------
 // GET
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -45,10 +38,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     requestId,
     resource: "ai_routers",
     role: "agent",
-    // Roteador é configuração de IA (decide qual agente responde): pelo token
-    // vale a regra de #2194 — escopo próprio `config:*` com token de admin, e
-    // token já emitido não ganha poder novo. Inclui a lista, que expõe
-    // channel_session_id e fallback_agent_id.
+    // A router is AI configuration (it decides which agent answers):
     scope: "config:read",
     tokenRole: "admin",
   });
@@ -63,7 +53,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .eq("organization_id", organizationId)
     .order("created_at", { ascending: false });
   if (routersErr) {
-    return fail("internal_error", "Erro ao listar routers.", 500, { requestId });
+    return fail("internal_error", "Error listing routers.", 500, { requestId });
   }
 
   const { data: memberRows, error: membersErr } = await admin
@@ -71,7 +61,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     .select("router_id")
     .eq("organization_id", organizationId);
   if (membersErr) {
-    return fail("internal_error", "Erro ao contar membros dos routers.", 500, { requestId });
+    return fail("internal_error", "Error counting router members.", 500, { requestId });
   }
 
   const counts = new Map<string, number>();
@@ -84,9 +74,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   return ok({ routers: result }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // POST
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -101,23 +89,23 @@ export async function POST(req: NextRequest): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
-  if (teto) return teto;
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
+  if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let rawBody: unknown;
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = createRouterSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -126,15 +114,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // Arquivado não é destino válido — a linha só sobrevive por causa das FKs.
-  //
-  // Tolerante à coluna ausente, e o erro NÃO vira 404. Esta consulta produziu o
-  // 404 mais enganoso do produto: num banco sem a migration 0106 o PostgREST
-  // devolve 42703, `data` vem null, e descartar o `error` transformava "a
-  // consulta falhou" em "esse número não é seu" — sobre um número WORKING que a
-  // tela ao lado listava. O usuário só podia concluir que o CRM tinha perdido o
-  // canal dele. Falhar aberto na informação: se não deu para verificar, dizemos
-  // que não deu, em vez de afirmar a ausência (ver lib/channels/archived).
+  // Archived isn't a valid destination — the row only survives because of the FKs.
   const base = () =>
     admin
       .from("channel_sessions")
@@ -146,10 +126,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     () => base().maybeSingle(),
   );
   if (sessionErr) {
-    return fail("internal_error", t("Erro ao verificar o número de WhatsApp."), 500, { requestId });
+    return fail("internal_error", t("Error verifying the WhatsApp number."), 500, { requestId });
   }
   if (!session) {
-    return fail("channel_session_not_found", t("Número de WhatsApp não encontrado nesta organização."), 404, {
+    return fail("channel_session_not_found", t("WhatsApp number not found in this organization."), 404, {
       requestId,
     });
   }
@@ -169,9 +149,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (insErr || !created) {
     if (insErr?.code === "23505") {
-      return fail("router_already_exists", t("Este número já tem um roteador ativo."), 409, { requestId });
+      return fail("router_already_exists", t("This number already has an active router."), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao criar router.", 500, { requestId });
+    return fail("internal_error", "Error creating router.", 500, { requestId });
   }
 
   void audit({

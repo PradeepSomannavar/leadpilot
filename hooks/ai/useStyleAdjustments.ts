@@ -3,31 +3,31 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { AjusteDeEstilo } from "@/lib/agent-engine/guardrails/ajustes-de-estilo-da-org";
+import type { StyleAdjustment } from "@/lib/agent-engine/guardrails/adjustments-of-org-style";
 
-export interface AjusteDeEstiloDaTela {
-  ajuste: AjusteDeEstilo;
+export interface ScreenStyleSetting {
+  ajuste: StyleAdjustment;
   enabled: boolean;
 }
 
-interface Resposta {
-  data: { ajustes: AjusteDeEstiloDaTela[]; podeEditar: boolean };
+interface Response {
+  data: { ajustes: ScreenStyleSetting[]; podeEditar: boolean };
 }
 
-const CHAVE = ["ai", "style-adjustments"] as const;
+const KEY = ["ai", "style-adjustments"] as const;
 
 export function useStyleAdjustments() {
   return useQuery({
-    queryKey: CHAVE,
-    queryFn: async () => (await apiClient.get<Resposta>("/api/v1/ai/style-adjustments")).data,
+    queryKey: KEY,
+    queryFn: async () => (await apiClient.get<Response>("/api/v1/ai/style-adjustments")).data,
   });
 }
 
 export function useSetStyleAdjustment() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { ajuste: AjusteDeEstilo; enabled: boolean }) =>
+    mutationFn: (input: { ajuste: StyleAdjustment; enabled: boolean }) =>
       apiClient.put("/api/v1/ai/style-adjustments", input),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: CHAVE }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }

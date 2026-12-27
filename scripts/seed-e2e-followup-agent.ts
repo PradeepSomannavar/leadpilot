@@ -1,38 +1,22 @@
-/**
- * Seed E2E de fixtures pro editor de mcp_agent (Task 7.2 — seletor de fluxo
- * de follow-up): 1 `ai_provider_credentials` + 1 `channel_sessions`, os 2
- * FKs `not null` que `POST /api/v1/ai/agents` (Mode B) exige pra criar um
- * agent+v1 draft. Não existe fixture pronta pra isso no repo (grep
- * confirmou) — os testes de agente existentes não cobrem a criação via UI/API
- * ainda. Mesmo padrão de scripts/seed-e2e-queue.ts (idempotente por
- * label/session_name únicos, service role, grava bloco em .e2e-creds.json).
- *
- * A credential nasce SEM `validated_at` (não precisamos publicar o agent
- * nesta task, só salvar draft — publish é que exige credential validada).
- * `api_key_encrypted/iv/tag` recebem bytea placeholder (nunca decifrados nos
- * caminhos exercitados pelo teste).
- *
- * Run: npx tsx scripts/seed-e2e-followup-agent.ts
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/test-env";
 
-// `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-followup-agent", credenciais);
+// `process.env` VENCE o `.env.local` (ver scripts/lib/test-env.ts).
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-followup-agent", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;

@@ -8,7 +8,7 @@ import { Robot, Plus } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 import { useAgentsList } from "@/hooks/ai/useAgents";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import { filtrarAgentes } from "@/lib/ai/agents/filtrar-agentes";
+import { filterAgents } from "@/lib/ai/agents/filter-agents";
 import { AgentCard } from "./AgentCard";
 import { AgentsListFilters, type StatusFilter } from "./AgentsListFilters";
 import { deriveAgentStatus } from "./AgentStatusBadge";
@@ -28,32 +28,31 @@ export function AgentsList({ initialData, canWrite }: Props) {
   const agents = data ?? [];
 
   const filtered = useMemo(() => {
-    // #4165: o casamento do termo é de `lib/ai/agents/filtrar-agentes.ts`, fora
-    // do componente e testável sem DOM. O filtro por status e por arquivados
-    // continua sendo desta tela.
-    const porStatus = agents.filter((a) => {
+// #4165: term matching lives in `lib/ai/agents/filter-agents.ts`, outside
+// the component and testable without a DOM.
+    const byStatus = agents.filter((a) => {
       const s = deriveAgentStatus(a);
       if (!showArchived && s === "archived") return false;
       if (status !== "all" && s !== status) return false;
       return true;
     });
-    return filtrarAgentes(porStatus, query);
+    return filterAgents(byStatus, query);
   }, [agents, status, query, showArchived]);
 
   if (!isLoading && agents.length === 0) {
     return (
       <Card className="flex flex-col items-center gap-3 p-10 text-center">
         <Robot size={36} aria-hidden className="text-muted-foreground" />
-        <h2 className="font-medium">{t("Nenhum agente configurado")}</h2>
+        <h2 className="font-medium">{t("No agent configured")}</h2>
         <p className="max-w-sm text-sm text-muted-foreground">
           {t(
-            "Crie um agente para responder a conversas no WhatsApp com IA. Você configura prompt, tools, gatilhos e janela de contexto.",
+            "Create an agent to respond to WhatsApp conversations with AI. You configure the prompt, tools, triggers, and context window.",
           )}
         </p>
         {canWrite && (
           <Link href="/app/ai/agents/new">
             <Button className="mt-1">
-              <Plus size={14} aria-hidden className="mr-2" /> {t("Criar novo")}
+              <Plus size={14} aria-hidden className="mr-2" /> {t("Create new")}
             </Button>
           </Link>
         )}
@@ -75,7 +74,7 @@ export function AgentsList({ initialData, canWrite }: Props) {
         {canWrite && (
           <Link href="/app/ai/agents/new">
             <Button>
-              <Plus size={14} aria-hidden className="mr-2" /> {t("Criar novo")}
+              <Plus size={14} aria-hidden className="mr-2" /> {t("Create new")}
             </Button>
           </Link>
         )}
@@ -83,7 +82,7 @@ export function AgentsList({ initialData, canWrite }: Props) {
 
       {filtered.length === 0 ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
-          {t("Nenhum agente corresponde aos filtros atuais.")}
+          {t("No agent matches the current filters.")}
         </Card>
       ) : (
         <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

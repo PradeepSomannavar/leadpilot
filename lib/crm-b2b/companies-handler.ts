@@ -9,12 +9,11 @@ import {
   type BrasilApiResult,
 } from "@/lib/brasil-api/client";
 import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
-import { formatCnpj, MENSAGEM_DE_CNPJ_INVALIDO, normalizeCnpj } from "@/lib/crm-b2b/normalize";
+import { formatCnpj, INVALID_CNPJ_MESSAGE, normalizeCnpj } from "@/lib/crm-b2b/normalize";
 import { companyCreateSchema, companyPatchSchema, type CompanyCreate } from "@/lib/crm-b2b/schemas";
 
 type SB = SupabaseClient;
 
-/** Cliente de consulta injetável — permite dublar a rota sem rede nem token. */
 type LookupClient = { lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult> };
 
 const SELECT =
@@ -68,7 +67,7 @@ export async function getCompanyHandler(supabase: SB, ctx: HandlerCtx, id: strin
     .eq("id", id)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Empresa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Company not found.");
 
   const { data: links } = await supabase
     .from("company_people")
@@ -101,7 +100,7 @@ export async function createCompanyHandler(
 ) {
   const body: CompanyCreate = companyCreateSchema.parse(raw);
   const normalized = body.cnpj ? normalizeCnpj(body.cnpj) : null;
-  if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", MENSAGEM_DE_CNPJ_INVALIDO);
+  if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", INVALID_CNPJ_MESSAGE);
 
   if (normalized) {
     const { data: dup } = await supabase
@@ -110,7 +109,7 @@ export async function createCompanyHandler(
       .eq("organization_id", ctx.organization_id)
       .eq("normalized_cnpj", normalized)
       .maybeSingle();
-    if (dup) err(ctx, 409, "conflict", "Já existe empresa com este CNPJ.");
+    if (dup) err(ctx, 409, "conflict", "There's already a company with this CNPJ.");
   }
 
   const insert = {
@@ -134,7 +133,7 @@ export async function createCompanyHandler(
 
   const { data, error } = await supabase.from("companies").insert(insert).select(SELECT).single();
   if (error) {
-    if (error.code === "23505") err(ctx, 409, "conflict", "CNPJ já cadastrado.");
+    if (error.code === "23505") err(ctx, 409, "conflict", "CNPJ already registered.");
     err(ctx, 500, "internal_error", error.message);
   }
 
@@ -173,7 +172,7 @@ export async function patchCompanyHandler(
   }
   if (body.cnpj !== undefined) {
     const normalized = body.cnpj ? normalizeCnpj(body.cnpj) : null;
-    if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", MENSAGEM_DE_CNPJ_INVALIDO);
+    if (body.cnpj && !normalized) err(ctx, 422, "validation_failed", INVALID_CNPJ_MESSAGE);
     patch.cnpj = normalized ? formatCnpj(normalized) : null;
     patch.normalized_cnpj = normalized;
   }
@@ -186,7 +185,7 @@ export async function patchCompanyHandler(
     .select(SELECT)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Empresa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Company not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -230,11 +229,6 @@ export async function enrichCompanyHandler(
   return getCompanyHandler(supabase, ctx, id);
 }
 
-/**
- * Consulta um CNPJ na BrasilAPI antes de criar (fluxo B2B: consulta → revisão →
- * criação). NÃO grava nada; devolve os campos públicos para a tela preencher.
- * O cliente é injetável para o teste dublar a rede.
- */
 export async function lookupCompanyCnpjHandler(
   supabase: SB,
   ctx: HandlerCtx,
@@ -243,7 +237,7 @@ export async function lookupCompanyCnpjHandler(
 ) {
   const cnpj = typeof raw?.cnpj === "string" ? raw.cnpj.trim() : "";
   const normalized = normalizeCnpj(cnpj);
-  if (!normalized) err(ctx, 422, "validation_failed", MENSAGEM_DE_CNPJ_INVALIDO);
+  if (!normalized) err(ctx, 422, "validation_failed", INVALID_CNPJ_MESSAGE);
 
   const { data: dup } = await supabase
     .from("companies")
@@ -254,15 +248,12 @@ export async function lookupCompanyCnpjHandler(
 
   const result = await client.lookupCnpj(normalized);
   if (!result.ok) {
-    // Recusa (403/429) ou falha da BrasilAPI não é "não encontrado", e a tela
-    // precisa distinguir. A dica NÃO afirma causa: a permanente (o User-Agent
-    // padrão do Node) foi consertada no cliente, e o que sobrar não foi medido.
     const status = result.code === "not_found" ? 404 : 502;
-    const dica =
+    const hint =
       result.status === 403 || result.status === 429
-        ? `A BrasilAPI recusou a consulta (HTTP ${result.status}). Tente de novo em alguns minutos; se persistir, avise o suporte.`
+        ? `BrasilAPI refused the lookup (HTTP ${result.status}). Try again in a few minutes; if it persists, tell support.`
         : undefined;
-    err(ctx, status, result.code, result.message, dica ? { dica } : undefined);
+    err(ctx, status, result.code, result.message, hint ? { dica: hint } : undefined);
   }
 
   return {
@@ -286,24 +277,21 @@ export async function deleteCompanyHandler(
     .eq("id", id)
     .maybeSingle();
   if (loadErr) err(ctx, 500, "internal_error", loadErr.message);
-  if (!existing) err(ctx, 404, "not_found", "Empresa não encontrada.");
+  if (!existing) err(ctx, 404, "not_found", "Company not found.");
 
-  // company_people aponta para companies com ON DELETE CASCADE: o banco nunca
-  // devolve 23503 aqui, ele apaga os vínculos (cargo, decisor) em silêncio.
-  // Contar antes é o que recusa a exclusão quando há pessoas vinculadas.
-  const { count: vinculos, error: countErr } = await supabase
+  const { count: linksLocal, error: countErr } = await supabase
     .from("company_people")
     .select("id", { count: "exact", head: true })
     .eq("organization_id", ctx.organization_id)
     .eq("company_id", id);
   if (countErr) err(ctx, 500, "internal_error", countErr.message);
-  if (vinculos && vinculos > 0)
+  if (linksLocal && linksLocal > 0)
     err(
       ctx,
       409,
       "conflict",
-      `Não é possível excluir: ${vinculos} pessoa(s) vinculada(s) a esta empresa. Remova os vínculos antes.`,
-      { linked_people: vinculos },
+      `Can't delete: ${linksLocal} person(s) linked to this company. Remove the links first.`,
+      { linked_people: linksLocal },
     );
 
   const { error } = await supabase
@@ -312,9 +300,8 @@ export async function deleteCompanyHandler(
     .eq("organization_id", ctx.organization_id)
     .eq("id", id);
   if (error) {
-    // Rede para FK futura sem cascade (23503): informar o motivo.
     if (error.code === "23503")
-      err(ctx, 409, "conflict", "Não é possível excluir: há vínculos ativos com esta empresa.");
+      err(ctx, 409, "conflict", "Can't delete: there are active links to this company.");
     err(ctx, 500, "internal_error", error.message);
   }
 

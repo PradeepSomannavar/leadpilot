@@ -2,18 +2,13 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
-import type { RelatorioDeAtividades } from "@/lib/reports/atividades";
+import type { ActivityReport } from "@/lib/reports/activities";
 
-export interface RelatorioComJanela extends RelatorioDeAtividades {
+export interface ReportWithWindow extends ActivityReport {
   window: { from: string; to: string };
 }
 
-/**
- * O fuso vai no pedido porque a série diária é agrupada NO BANCO. Sem ele o
- * corte do dia seria UTC, e a atividade das 21h de Brasília apareceria no dia
- * seguinte — o relatório afirmaria trabalho num dia sem trabalho.
- */
-export function fusoDoNavegador(): string {
+export function browserTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   } catch {
@@ -21,13 +16,13 @@ export function fusoDoNavegador(): string {
   }
 }
 
-export function useActivityReport(dias: number) {
-  const tz = fusoDoNavegador();
+export function useActivityReport(days: number) {
+  const tz = browserTimeZone();
   return useQuery({
-    queryKey: ["reports", "activities", dias, tz],
+    queryKey: ["reports", "activities", days, tz],
     queryFn: async () =>
-      apiClient.get<{ data: RelatorioComJanela }>(
-        `/api/v1/reports/activities?days=${dias}&tz=${encodeURIComponent(tz)}`,
+      apiClient.get<{ data: ReportWithWindow }>(
+        `/api/v1/reports/activities?days=${days}&tz=${encodeURIComponent(tz)}`,
       ),
     staleTime: 30_000,
   });

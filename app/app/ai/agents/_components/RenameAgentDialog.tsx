@@ -16,11 +16,11 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { renameAgentAction } from "../_actions";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
-} from "@/lib/ai/agents/nome-repetido";
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
+} from "@/lib/ai/agents/name-repeated";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import { useRecarregarListaDeAgentes } from "@/hooks/ai/useAgents";
+import { useReloadAgentList } from "@/hooks/ai/useAgents";
 
 interface Props {
   agent: AgentRow;
@@ -30,17 +30,17 @@ interface Props {
 
 export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
   const t = useT();
-  const recarregarLista = useRecarregarListaDeAgentes();
+  const reloadList = useReloadAgentList();
   const [name, setName] = useState(agent.name);
   const [isPending, startTransition] = useTransition();
-  // Nome que a organização já usa (#3952): a frase fica no campo, e o diálogo
-  // continua aberto com o nome digitado para a pessoa trocar.
-  const [erroNoNome, setErroNoNome] = useState<string | null>(null);
+// Name already used in the organization (#3952): the message stays in the field, and the dialog
+// remains open with the entered name so the person can change it.
+  const [nameError, setNameError] = useState<string | null>(null);
 
   useEffect(() => {
     if (open) {
       setName(agent.name);
-      setErroNoNome(null);
+      setNameError(null);
     }
   }, [open, agent.name]);
 
@@ -49,13 +49,13 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
     startTransition(async () => {
       const res = await renameAgentAction(agent.id, name);
       if (res.ok) {
-        toast.success(t("Renomeado."));
+        toast.success(t("Renamed."));
         onOpenChange(false);
-        await recarregarLista();
-      } else if (res.error === CODIGO_NOME_DE_AGENTE_EM_USO) {
-        setErroNoNome(t(NOME_DE_AGENTE_EM_USO));
+        await reloadList();
+      } else if (res.error === AGENT_NAME_IN_USE_CODE) {
+        setNameError(t(AGENT_NAME_IN_USE));
       } else {
-        toast.error(res.message ?? `${t("Falha")}: ${res.error}`);
+        toast.error(res.message ?? `${t("Error")}: ${res.error}`);
       }
     });
   };
@@ -64,30 +64,30 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Renomear agente")}</DialogTitle>
+          <DialogTitle>{t("Rename agent")}</DialogTitle>
           <DialogDescription>
-            {t("Apenas o nome interno muda. Versões publicadas e histórico são preservados.")}
+            {t("Only the internal name changes. Published versions and history are kept.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="agent-name">{t("Nome")}</Label>
+            <Label htmlFor="agent-name">{t("Name")}</Label>
             <Input
               id="agent-name"
               value={name}
               onChange={(e) => {
-                setErroNoNome(null);
+                setNameError(null);
                 setName(e.target.value);
               }}
               maxLength={120}
               required
               autoFocus
-              aria-invalid={!!erroNoNome}
-              aria-describedby={erroNoNome ? "erro-do-nome-renomear" : undefined}
+              aria-invalid={!!nameError}
+              aria-describedby={nameError ? "erro-do-nome-renomear" : undefined}
             />
-            {erroNoNome ? (
+            {nameError ? (
               <p id="erro-do-nome-renomear" role="alert" className="text-xs text-destructive">
-                {erroNoNome}
+                {nameError}
               </p>
             ) : null}
           </div>
@@ -98,10 +98,10 @@ export function RenameAgentDialog({ agent, open, onOpenChange }: Props) {
               onClick={() => onOpenChange(false)}
               disabled={isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={isPending || name.trim().length === 0}>
-              {t("Salvar")}
+              {t("Save")}
             </Button>
           </DialogFooter>
         </form>

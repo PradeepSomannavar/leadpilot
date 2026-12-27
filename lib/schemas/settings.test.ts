@@ -15,7 +15,12 @@ describe("profileSchema", () => {
       timezone: "America/Sao_Paulo",
       avatar_url: null,
     });
-    expect(r.success).toBe(true);
+    expect(r.success).toBe(false);
+    if (!r.success) expect(r.error.issues.map((issue) => issue.path)).toEqual([["locale"]]);
+  });
+
+  it("accepts English with a valid timezone", () => {
+    expect(profileSchema.safeParse({ full_name: "Rafael", locale: "en", timezone: "America/Sao_Paulo", avatar_url: null }).success).toBe(true);
   });
 
   it("rejects unknown locale", () => {
@@ -29,7 +34,7 @@ describe("profileSchema", () => {
 
   it("rejects invalid avatar_url", () => {
     const r = profileSchema.safeParse({
-      locale: "pt-BR",
+      locale: "en",
       timezone: "UTC",
       avatar_url: "not a url",
     });
@@ -38,7 +43,7 @@ describe("profileSchema", () => {
 
   it("coerces empty avatar_url to null", () => {
     const r = profileSchema.safeParse({
-      locale: "pt-BR",
+      locale: "en",
       timezone: "UTC",
       avatar_url: "",
     });
@@ -54,7 +59,7 @@ describe("tenantSchema", () => {
       legal_name: "Acme LTDA",
       cnpj: "12345678000190",
       timezone: "America/Sao_Paulo",
-      locale: "pt-BR",
+      locale: "en",
       currency: "BRL",
       media_retention_days: 90,
       media_retention_enforced: true,
@@ -69,45 +74,34 @@ describe("tenantSchema", () => {
       display_name: "Acme",
       legal_name: "Acme",
       timezone: "UTC",
-      locale: "pt-BR",
+      locale: "en",
+      currency: "BRL",
       media_retention_days: 5,
     });
     expect(r.success).toBe(false);
   });
 
-  it("não conhece mais `lost_reasons_extra` — o campo saiu do produto", () => {
+  it("No longer recognizes lost_reasons_extra, removed from the product", () => {
     const r = tenantSchema.safeParse({
       display_name: "Acme",
       legal_name: "Acme",
       timezone: "UTC",
-      locale: "pt-BR",
+      locale: "en",
       currency: "BRL",
       media_retention_days: 90,
       media_retention_enforced: true,
-      lost_reasons_extra: ["Sem orçamento"],
+      lost_reasons_extra: ["No budget"],
     });
     expect(r.success).toBe(true);
-    // Zod ignora chave desconhecida; o que importa é ela NÃO sair do parse —
-    // é isso que impede a action de voltar a gravá-la sem ninguém notar.
     if (r.success) expect("lost_reasons_extra" in r.data).toBe(false);
   });
 
-  /**
-   * ⚠️ `currency` e OBRIGATORIA de proposito, e o contrario seria pior.
-   *
-   * Com `.default("BRL")`, qualquer salvamento que omitisse o campo — um
-   * chamador novo, um payload montado a mao — PISARIA a moeda de uma
-   * organizacao mexicana em silencio, porque a action grava a linha inteira.
-   * Sao dois chamadores conhecidos (o formulario e a propria action), os dois
-   * mandam o campo, e quem esquecer falha ALTO em vez de trocar a unidade do
-   * catalogo sem avisar.
-   */
-  it("exige a moeda em vez de assumir uma", () => {
+  it("Requires currency instead of assuming one", () => {
     const r = tenantSchema.safeParse({
       display_name: "Acme",
       legal_name: "Acme",
       timezone: "UTC",
-      locale: "pt-BR",
+      locale: "en",
       media_retention_days: 90,
     });
     expect(r.success).toBe(false);
@@ -131,9 +125,7 @@ describe("notificationPrefsSchema", () => {
 });
 
 describe("pipelineConfigPatchSchema", () => {
-  // A porta da comanda do ganho (#1477): o zod descarta chave desconhecida, então
-  // tirá-la do schema faria a caixa da tela gravar NADA, sem erro nenhum.
-  it("mantém `comanda_no_ganho` booleano e recusa qualquer outra forma", () => {
+  it("Keeps comanda_no_ganho boolean and rejects every other shape", () => {
     const r = pipelineConfigPatchSchema.safeParse({ comanda_no_ganho: true });
     expect(r.success && r.data.comanda_no_ganho).toBe(true);
     expect(pipelineConfigPatchSchema.safeParse({ comanda_no_ganho: "true" }).success).toBe(false);
@@ -141,7 +133,7 @@ describe("pipelineConfigPatchSchema", () => {
 
   it("accepts partial vocabulary patch", () => {
     const r = pipelineConfigPatchSchema.safeParse({
-      vocabulary: { lead: "Cliente", won: "Pago" },
+      vocabulary: { lead: "Client", won: "Pago" },
     });
     expect(r.success).toBe(true);
   });
@@ -156,23 +148,23 @@ describe("pipelineConfigPatchSchema", () => {
   it("accepts well-formed fields", () => {
     const r = pipelineConfigPatchSchema.safeParse({
       fields: [{ key: "size", label: "Tamanho", type: "text" }],
-      lost_reasons: ["Concorrente", "Preço"],
+      lost_reasons: ["Concorrente", "Price"],
     });
     expect(r.success).toBe(true);
   });
 });
 
-describe("pipelineConfigPatchSchema — reabertura (#1538)", () => {
-  it("aceita os dois modos e a lista de campos copiáveis", () => {
-    for (const reabertura of ["mesmo_registro", "novo_negocio"]) {
-      expect(pipelineConfigPatchSchema.safeParse({ reabertura }).success).toBe(true);
+describe("pipelineConfigPatchSchema — reopening (#1538)", () => {
+  it("Accepts both modes and the copyable-field list", () => {
+    for (const reopening of ["mesmo_registro", "novo_negocio"]) {
+    expect(pipelineConfigPatchSchema.safeParse({ reabertura: reopening }).success).toBe(true);
     }
     expect(
       pipelineConfigPatchSchema.safeParse({ reabertura_campos: ["tags", "value_cents"] }).success,
     ).toBe(true);
   });
 
-  it("recusa modo desconhecido e campo fora da lista", () => {
+  it("Rejects unknown modes and unlisted fields", () => {
     expect(pipelineConfigPatchSchema.safeParse({ reabertura: "NOVO_NEGOCIO" }).success).toBe(false);
     expect(pipelineConfigPatchSchema.safeParse({ reabertura_campos: ["external_id"] }).success).toBe(
       false,
@@ -180,13 +172,13 @@ describe("pipelineConfigPatchSchema — reabertura (#1538)", () => {
   });
 });
 
-describe("pipelineConfigPatchSchema — motivos de perda com categoria (#1537)", () => {
-  it("continua aceitando lost_reasons só de texto — nenhum funil migra dado", () => {
-    const r = pipelineConfigPatchSchema.safeParse({ lost_reasons: ["Preço", "Sem perfil"] });
+describe("pipelineConfigPatchSchema — categorized loss reasons (#1537)", () => {
+  it("Still accepts text-only lost_reasons without migrating pipeline data", () => {
+    const r = pipelineConfigPatchSchema.safeParse({ lost_reasons: ["Price", "Sem perfil"] });
     expect(r.success).toBe(true);
   });
 
-  it("aceita { label, categoria } junto de texto puro na mesma lista", () => {
+  it("Accepts label/categoria objects mixed with plain text", () => {
     const r = pipelineConfigPatchSchema.safeParse({
       lost_reasons: ["Adiou", { label: "Não tinha o perfil", categoria: "Mérito" }],
     });
@@ -194,7 +186,7 @@ describe("pipelineConfigPatchSchema — motivos de perda com categoria (#1537)",
     if (r.success) expect(r.data.lost_reasons?.[1]).toEqual({ label: "Não tinha o perfil", categoria: "Mérito" });
   });
 
-  it("recusa rótulo vazio/longo e categoria fora do teto", () => {
+  it("Rejects empty/long labels and out-of-range categories", () => {
     expect(pipelineConfigPatchSchema.safeParse({ lost_reasons: [{ label: "" }] }).success).toBe(false);
     expect(
       pipelineConfigPatchSchema.safeParse({ lost_reasons: [{ label: "x".repeat(81) }] }).success,
@@ -208,8 +200,8 @@ describe("pipelineConfigPatchSchema — motivos de perda com categoria (#1537)",
     ).toBe(false);
   });
 
-  it("recusa objeto sem label e o teto de 50 motivos continua valendo", () => {
-    expect(pipelineConfigPatchSchema.safeParse({ lost_reasons: [{ categoria: "Cliente" }] }).success).toBe(
+  it("Rejects objects without label and preserves the 50-reason cap", () => {
+    expect(pipelineConfigPatchSchema.safeParse({ lost_reasons: [{ categoria: "Client" }] }).success).toBe(
       false,
     );
     expect(
@@ -219,10 +211,10 @@ describe("pipelineConfigPatchSchema — motivos de perda com categoria (#1537)",
   });
 });
 
-describe("pipelineConfigPatchSchema — entrada do Inbox por funil (#3011)", () => {
+describe("pipelineConfigPatchSchema — Inbox entry by pipeline (#3011)", () => {
   const STAGE = "aaaaaaaa-1111-4111-8111-111111111111";
 
-  it("aceita a chave ligada com a etapa declarada — e é isso que o gravador persiste", () => {
+  it("Accepts the enabled key with declared stage and persists it", () => {
     const r = pipelineConfigPatchSchema.safeParse({
       entrada_do_inbox: { ativa: true, stage_id: STAGE },
     });
@@ -230,15 +222,12 @@ describe("pipelineConfigPatchSchema — entrada do Inbox por funil (#3011)", () 
     if (r.success) expect(r.data.entrada_do_inbox).toEqual({ ativa: true, stage_id: STAGE });
   });
 
-  it("aceita desligar sem perder a etapa escolhida", () => {
-    // A tela desliga a chave e religa depois: se desligar apagasse o
-    // `stage_id`, religar obrigaria a escolher a etapa de novo (e quem
-    // desligou achando que era temporário perderia a configuração).
+  it("Accepts disabling without losing the selected stage", () => {
     const r = pipelineConfigPatchSchema.safeParse({ entrada_do_inbox: { ativa: false } });
     expect(r.success).toBe(true);
   });
 
-  it("recusa `ativa` que não é booleano — string vira chave ligada em qualquer leitura frouxa", () => {
+  it("Rejects nonboolean ativa rather than loosely treating strings as enabled", () => {
     expect(
       pipelineConfigPatchSchema.safeParse({ entrada_do_inbox: { ativa: "true", stage_id: STAGE } })
         .success,
@@ -248,18 +237,15 @@ describe("pipelineConfigPatchSchema — entrada do Inbox por funil (#3011)", () 
     ).toBe(false);
   });
 
-  it("recusa `stage_id` que não tem forma de identificador", () => {
-    // Forma não é existência: quem confere se a etapa é deste funil e está
-    // aberta é a consulta (`lib/leads/nascimento-do-lead.ts`). O que o schema
-    // recusa aqui é gravar lixo que só falharia no ingest, longe de quem salvou.
+  it("Rejects stage_id without identifier shape", () => {
     expect(
       pipelineConfigPatchSchema.safeParse({ entrada_do_inbox: { ativa: true, stage_id: "1" } })
         .success,
     ).toBe(false);
   });
 
-  it("não mexe em quem não tem a chave — ausente é o comportamento de hoje", () => {
-    const r = pipelineConfigPatchSchema.safeParse({ vocabulary: { lead: "Cliente" } });
+  it("Missing keys retain existing behavior", () => {
+    const r = pipelineConfigPatchSchema.safeParse({ vocabulary: { lead: "Client" } });
     expect(r.success && r.data.entrada_do_inbox).toBeUndefined();
   });
 });

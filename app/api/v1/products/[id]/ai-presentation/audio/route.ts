@@ -4,23 +4,23 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  BUCKET_DA_APRESENTACAO,
+  PRESENTATION_BUCKET,
   catalogProductPresentationAudioMutationSchema,
   isOggOpus,
-  MIME_DO_AUDIO_DA_APRESENTACAO,
+  PRESENTATION_AUDIO_MIME,
   publicCatalogProductPresentation,
-  TAMANHO_MAXIMO_DO_AUDIO,
+  MAX_AUDIO_SIZE,
   type CatalogProductPresentationRow,
-} from "@/lib/catalogo/apresentacao";
-import { removeCatalogPresentationAudio } from "@/lib/catalogo/apresentacao-no-bucket";
-import { apresentacaoDoCatalogoLigada } from "@/lib/catalogo/apresentacao-ligada";
-import { traduzir } from "@/lib/i18n/dicionario";
+} from "@/lib/catalog/presentation";
+import { removeCatalogPresentationAudio } from "@/lib/catalog/presentation-in-bucket";
+import { catalogPresentationEnabled } from "@/lib/catalog/presentation-enabled";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
-import { transcodificarNotaDeVoz } from "@/lib/messaging/media/voice-transcode";
+import { transcodeVoiceNote } from "@/lib/messaging/media/voice-transcode";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -59,7 +59,7 @@ async function readPresentation(
 }
 
 function conflict(t: (text: string) => string, requestId: string) {
-  return fail("conflict", t("A apresentação mudou. Recarregue e tente novamente."), 409, {
+  return fail("conflict", t("The presentation changed. Reload and try again."), 409, {
     requestId,
   });
 }
@@ -81,41 +81,41 @@ export async function POST(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = paramsSchema.safeParse(await params);
   if (!parsedParams.success) {
-    return fail("validation_failed", t("Produto inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid product."), 422, { requestId });
   }
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
   if (!(await productExists(organizationId, productId))) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
-  const corpo = await lerCorpoComTeto(request, TAMANHO_MAXIMO_DO_AUDIO + 1_048_576, {
+  const body = await readSizeLimitedBody(request, MAX_AUDIO_SIZE + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O áudio precisa ter até 16 MB."),
+    acimaDoTeto: t("The audio must be up to 16 MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
   const file = form?.get("file");
   const mutation = catalogProductPresentationAudioMutationSchema.safeParse({
     expected_updated_at: expectedFromForm(form?.get("expected_updated_at") ?? null),
   });
   if (!(file instanceof File) || !mutation.success) {
-    return fail("validation_failed", t("Arquivo e versão da apresentação são obrigatórios."), 422, {
+    return fail("validation_failed", t("The presentation's file and version are required."), 422, {
       requestId,
     });
   }
-  if (file.size <= 0 || file.size > TAMANHO_MAXIMO_DO_AUDIO) {
+  if (file.size <= 0 || file.size > MAX_AUDIO_SIZE) {
     return fail(
-      file.size > TAMANHO_MAXIMO_DO_AUDIO ? "payload_too_large" : "validation_failed",
-      t(file.size > TAMANHO_MAXIMO_DO_AUDIO ? "O áudio precisa ter até 16 MB." : "O arquivo está vazio."),
-      file.size > TAMANHO_MAXIMO_DO_AUDIO ? 413 : 422,
+      file.size > MAX_AUDIO_SIZE ? "payload_too_large" : "validation_failed",
+      t(file.size > MAX_AUDIO_SIZE ? "The audio must be up to 16 MB." : "The file is empty."),
+      file.size > MAX_AUDIO_SIZE ? 413 : 422,
       { requestId },
     );
   }
@@ -124,37 +124,37 @@ export async function POST(
   try {
     current = await readPresentation(organizationId, productId);
   } catch {
-    return fail("internal_error", t("Erro ao salvar o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error saving the audio."), 500, { requestId });
   }
   if ((current?.updated_at ?? null) !== mutation.data.expected_updated_at) return conflict(t, requestId);
 
   const raw = Buffer.from(await file.arrayBuffer());
   const normalized = isOggOpus(raw)
-    ? { buffer: raw, mime: MIME_DO_AUDIO_DA_APRESENTACAO }
-    : await transcodificarNotaDeVoz({
+    ? { buffer: raw, mime: PRESENTATION_AUDIO_MIME }
+    : await transcodeVoiceNote({
         buffer: raw,
         mime: file.type || "application/octet-stream",
-        // Sem a marca, o m4a do iPhone (AAC) volta intacto e cai no 415 abaixo.
+        // Without this flag, iPhone M4A (AAC) comes back unchanged and gets the 415 below.
         notaDeVoz: true,
       });
   if (!isOggOpus(normalized.buffer)) {
-    return fail("unsupported_media_type", t("O áudio precisa ser OGG/Opus, WebM/Opus ou M4A válido."), 415, {
+    return fail("unsupported_media_type", t("The audio must be valid OGG/Opus, WebM/Opus or M4A."), 415, {
       requestId,
       details: { content_type_declarado: file.type || null },
     });
   }
-  // A conversão pode crescer o arquivo (m4a longo vira Opus maior): o teto que
-  // o bucket e a CHECK impõem vale para o que vai ser guardado, não para a entrada.
-  if (normalized.buffer.length > TAMANHO_MAXIMO_DO_AUDIO) {
-    return fail("payload_too_large", t("O áudio precisa ter até 16 MB."), 413, { requestId });
+  // Conversion can increase file size (a long M4A can become a larger Opus file).
+  // The bucket and CHECK limit applies to the stored file, not the input.
+  if (normalized.buffer.length > MAX_AUDIO_SIZE) {
+    return fail("payload_too_large", t("The audio must be up to 16 MB."), 413, { requestId });
   }
 
   const path = `${organizationId}/${productId}/${randomUUID()}.ogg`;
   const admin = createAdminClient();
   const { error: uploadError } = await admin.storage
-    .from(BUCKET_DA_APRESENTACAO)
+    .from(PRESENTATION_BUCKET)
     .upload(path, normalized.buffer, {
-      contentType: MIME_DO_AUDIO_DA_APRESENTACAO,
+      contentType: PRESENTATION_AUDIO_MIME,
       upsert: false,
     });
   if (uploadError) {
@@ -162,12 +162,12 @@ export async function POST(
       detail: uploadError.message,
       requestId,
     });
-    return fail("internal_error", t("Erro ao subir o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error uploading the audio."), 500, { requestId });
   }
 
   const values = {
     audio_storage_path: path,
-    audio_mime: MIME_DO_AUDIO_DA_APRESENTACAO,
+    audio_mime: PRESENTATION_AUDIO_MIME,
     audio_size_bytes: normalized.buffer.length,
   };
   const supabase = await createClient();
@@ -194,7 +194,7 @@ export async function POST(
   if (result.error || !result.data) {
     await removeCatalogPresentationAudio(organizationId, productId, path, requestId);
     if (result.error?.code === "23505" || !result.data) return conflict(t, requestId);
-    return fail("internal_error", t("Erro ao salvar o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error saving the audio."), 500, { requestId });
   }
   if (current?.audio_storage_path) {
     await removeCatalogPresentationAudio(
@@ -206,7 +206,7 @@ export async function POST(
   }
   const saved = result.data as unknown as CatalogProductPresentationRow;
   const { data: signed } = await admin.storage
-    .from(BUCKET_DA_APRESENTACAO)
+    .from(PRESENTATION_BUCKET)
     .createSignedUrl(path, 3600);
   await audit({
     organizationId,
@@ -215,7 +215,7 @@ export async function POST(
     resourceType: "catalog_products",
     resourceId: productId,
     requestId,
-    metadata: { bytes: normalized.buffer.length, format: MIME_DO_AUDIO_DA_APRESENTACAO },
+    metadata: { bytes: normalized.buffer.length, format: PRESENTATION_AUDIO_MIME },
   });
   return ok(publicCatalogProductPresentation(saved, signed?.signedUrl ?? null), {
     requestId,
@@ -235,28 +235,28 @@ export async function DELETE(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = paramsSchema.safeParse(await params);
   const parsedBody = catalogProductPresentationAudioMutationSchema.safeParse(
     await request.json().catch(() => null),
   );
   if (!parsedParams.success || !parsedBody.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, { requestId });
+    return fail("validation_failed", t("Invalid data."), 422, { requestId });
   }
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
   if (!(await productExists(organizationId, productId))) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   let current: CatalogProductPresentationRow | null;
   try {
     current = await readPresentation(organizationId, productId);
   } catch {
-    return fail("internal_error", t("Erro ao remover o áudio."), 500, { requestId });
+    return fail("internal_error", t("Error removing the audio."), 500, { requestId });
   }
   if ((current?.updated_at ?? null) !== parsedBody.data.expected_updated_at) return conflict(t, requestId);
   if (!current?.audio_storage_path) {
@@ -278,7 +278,7 @@ export async function DELETE(
     .select(PRESENTATION_COLUMNS)
     .maybeSingle();
   if (!error && !data) return conflict(t, requestId);
-  if (error) return fail("internal_error", t("Erro ao remover o áudio."), 500, { requestId });
+  if (error) return fail("internal_error", t("Error removing the audio."), 500, { requestId });
 
   await removeCatalogPresentationAudio(
     organizationId,

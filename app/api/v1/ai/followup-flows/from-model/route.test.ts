@@ -1,18 +1,3 @@
-/**
- * O que estes casos protegem:
- *
- * 1. **O grafo gravado é o do CATÁLOGO, nunca o do body.** Um modelo é um
- *    atalho para não desenhar; se o cliente pudesse mandar o `draft_graph`
- *    junto, esta rota seria o PATCH com outro nome — e sem o gate de `manager`
- *    que o PATCH tem por outro caminho.
- * 2. **O fluxo nasce RASCUNHO.** Instalar não pode mandar mensagem a paciente
- *    nenhum. `status` fica no default do banco (`draft`) e `active_version_id`
- *    não é tocado.
- * 3. **`organization_id` sai da sessão, nunca do body** (anti-pattern nº 10) —
- *    e a etapa do gatilho é conferida contra ESSA organização.
- * 4. **Instalar duas vezes é 409 com o nome do fluxo**, não um segundo fluxo
- *    igual disputando o mesmo paciente.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -29,21 +14,21 @@ vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.client }));
 
 import { POST } from "./route";
-import { MODELOS_DE_FOLLOWUP, modeloPorId } from "@/lib/followup/modelos";
+import { FOLLOWUP_TEMPLATES, templateById } from "@/lib/followup/templates";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
-const ETAPA = "33333333-3333-4333-8333-333333333333";
+const STAGE = "33333333-3333-4333-8333-333333333333";
 
-/** Client de sessão fake: guarda o payload do insert e responde as duas tabelas. */
+/** Fake session client: stores the insert payload and answers both tables. */
 function clientFake(opts: {
   etapa?: { id: string; name: string; is_archived: boolean } | null;
   erroDoInsert?: { code: string; message: string };
 } = {}) {
-  const capturado: { tabela?: string; payload?: Record<string, unknown> } = {};
+  const captured: { tabela?: string; payload?: Record<string, unknown> } = {};
   const client = {
-    from: (tabela: string) => {
-      if (tabela === "crm_stages") {
+    from: (table: string) => {
+      if (table === "crm_stages") {
         return {
           select: () => ({
             eq: () => ({
@@ -56,8 +41,8 @@ function clientFake(opts: {
       }
       return {
         insert: (payload: Record<string, unknown>) => {
-          capturado.tabela = tabela;
-          capturado.payload = payload;
+          captured.tabela = table;
+          captured.payload = payload;
           return {
             select: () => ({
               single: async () =>
@@ -70,7 +55,7 @@ function clientFake(opts: {
       };
     },
   };
-  return { capturado, client };
+  return { capturado: captured, client };
 }
 
 function req(body: unknown) {
@@ -92,28 +77,28 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/followup-flows/from-model", () => {
-  it("instala o modelo de silêncio como RASCUNHO, com o grafo do catálogo", async () => {
-    const { capturado, client } = clientFake();
+  it("installs the silence template as a DRAFT, with the catalog's graph", async () => {
+    const { capturado: captured, client } = clientFake();
     deps.client.mockResolvedValue(client);
 
     const res = await POST(req({ model_id: "clinica-consulta-retomada" }));
     expect(res.status).toBe(201);
 
-    const modelo = modeloPorId("clinica-consulta-retomada")!;
-    expect(capturado.tabela).toBe("followup_flow_pointers");
-    expect(capturado.payload).toMatchObject({
+    const template = templateById("clinica-consulta-retomada")!;
+    expect(captured.tabela).toBe("followup_flow_pointers");
+    expect(captured.payload).toMatchObject({
       organization_id: ORG,
-      name: modelo.nome,
-      draft_graph: modelo.grafo,
+      name: template.nome,
+      draft_graph: template.grafo,
       trigger_config: { kind: "silence", cancel_on_reply: true },
-      handoff_policy: modelo.handoffPolicy,
+      handoff_policy: template.handoffPolicy,
     });
-    // Nem `status` nem `active_version_id`: publicar é ato de gente.
-    expect(capturado.payload).not.toHaveProperty("status");
-    expect(capturado.payload).not.toHaveProperty("active_version_id");
+    // Neither `status` nor `active_version_id`: publishing is a human act.
+    expect(captured.payload).not.toHaveProperty("status");
+    expect(captured.payload).not.toHaveProperty("active_version_id");
   });
 
-  it("audita a instalação dizendo QUAL modelo — sem isso ninguém sabe de onde o fluxo veio", async () => {
+  it("audits the installation naming WHICH template — without it nobody knows where the flow came from", async () => {
     const { client } = clientFake();
     deps.client.mockResolvedValue(client);
 
@@ -132,53 +117,53 @@ describe("POST /api/v1/ai/followup-flows/from-model", () => {
     );
   });
 
-  it("modelo de etapa sem etapa escolhida é recusado ANTES de gravar", async () => {
-    const { capturado, client } = clientFake();
+  it("a stage template without a chosen stage is refused BEFORE writing", async () => {
+    const { capturado: captured, client } = clientFake();
     deps.client.mockResolvedValue(client);
 
     const res = await POST(req({ model_id: "clinica-exame-marcar" }));
     expect(res.status).toBe(422);
     expect((await res.json()).error.code).toBe("trigger_stage_missing");
-    expect(capturado.payload).toBeUndefined();
+    expect(captured.payload).toBeUndefined();
   });
 
-  it("etapa que não é desta organização é 422, não um fluxo que nunca dispara", async () => {
-    const { capturado, client } = clientFake({ etapa: null });
+  it("a stage that isn't this organization's is 422, not a flow that never fires", async () => {
+    const { capturado: captured, client } = clientFake({ etapa: null });
     deps.client.mockResolvedValue(client);
 
-    const res = await POST(req({ model_id: "clinica-exame-marcar", stage_id: ETAPA }));
+    const res = await POST(req({ model_id: "clinica-exame-marcar", stage_id: STAGE }));
     expect(res.status).toBe(422);
     expect((await res.json()).error.code).toBe("trigger_stage_not_found");
-    expect(capturado.payload).toBeUndefined();
+    expect(captured.payload).toBeUndefined();
   });
 
-  it("etapa arquivada é 422 — card nenhum entra nela", async () => {
+  it("an archived stage is 422 — no card enters it", async () => {
     const { client } = clientFake({
-      etapa: { id: ETAPA, name: "Quer agendar", is_archived: true },
+      etapa: { id: STAGE, name: "Quer agendar", is_archived: true },
     });
     deps.client.mockResolvedValue(client);
 
-    const res = await POST(req({ model_id: "clinica-exame-marcar", stage_id: ETAPA }));
+    const res = await POST(req({ model_id: "clinica-exame-marcar", stage_id: STAGE }));
     expect(res.status).toBe(422);
     expect((await res.json()).error.code).toBe("trigger_stage_archived");
   });
 
-  it("com etapa ativa, arma o gatilho com o stage_id escolhido", async () => {
-    const { capturado, client } = clientFake({
-      etapa: { id: ETAPA, name: "Quer agendar", is_archived: false },
+  it("with an active stage, arms the trigger with the chosen stage_id", async () => {
+    const { capturado: captured, client } = clientFake({
+      etapa: { id: STAGE, name: "Quer agendar", is_archived: false },
     });
     deps.client.mockResolvedValue(client);
 
-    const res = await POST(req({ model_id: "clinica-cirurgia-decisao", stage_id: ETAPA }));
+    const res = await POST(req({ model_id: "clinica-cirurgia-decisao", stage_id: STAGE }));
     expect(res.status).toBe(201);
-    expect(capturado.payload?.trigger_config).toEqual({
+    expect(captured.payload?.trigger_config).toEqual({
       kind: "stage_change",
-      params: { stage_id: ETAPA },
+      params: { stage_id: STAGE },
       cancel_on_reply: true,
     });
   });
 
-  it("instalar o mesmo modelo duas vezes é 409 com o nome, não um clone", async () => {
+  it("installing the same template twice is 409 with the name, not a clone", async () => {
     const { client } = clientFake({
       erroDoInsert: { code: "23505", message: "duplicate key" },
     });
@@ -188,17 +173,17 @@ describe("POST /api/v1/ai/followup-flows/from-model", () => {
     expect(res.status).toBe(409);
     const body = await res.json();
     expect(body.error.code).toBe("conflict");
-    expect(body.error.message).toContain(modeloPorId("clinica-consulta-retomada")!.nome);
+    expect(body.error.message).toContain(templateById("clinica-consulta-retomada")!.nome);
   });
 
-  it("modelo inexistente é 404", async () => {
+  it("a nonexistent template is 404", async () => {
     deps.client.mockResolvedValue(clientFake().client);
     const res = await POST(req({ model_id: "clinica-nao-existe" }));
     expect(res.status).toBe(404);
   });
 
-  it("não aceita grafo pelo body — o desenho é do catálogo", async () => {
-    const { capturado, client } = clientFake();
+  it("doesn't accept a graph in the body — the design comes from the catalog", async () => {
+    const { capturado: captured, client } = clientFake();
     deps.client.mockResolvedValue(client);
 
     const res = await POST(
@@ -209,25 +194,25 @@ describe("POST /api/v1/ai/followup-flows/from-model", () => {
       }),
     );
     expect(res.status).toBe(422);
-    expect(capturado.payload).toBeUndefined();
+    expect(captured.payload).toBeUndefined();
   });
 
-  it("viewer e agent não instalam — o gate é do requireRole('manager')", async () => {
+  it("viewer and agent don't install — the gate is requireRole('manager')", async () => {
     deps.role.mockResolvedValue({ ok: false, response: new Response(null, { status: 403 }) });
     const res = await POST(req({ model_id: "clinica-consulta-retomada" }));
     expect(res.status).toBe(403);
   });
 
-  it("todo modelo do catálogo instala — nenhum reprova a própria validação da rota", async () => {
-    for (const modelo of MODELOS_DE_FOLLOWUP) {
+  it("every template in the catalog installs — none fails the route's own validation", async () => {
+    for (const template of FOLLOWUP_TEMPLATES) {
       const { client } = clientFake({
-        etapa: { id: ETAPA, name: "Quer agendar", is_archived: false },
+        etapa: { id: STAGE, name: "Quer agendar", is_archived: false },
       });
       deps.client.mockResolvedValue(client);
       const res = await POST(
-        req({ model_id: modelo.id, ...(modelo.pedeEtapa ? { stage_id: ETAPA } : {}) }),
+        req({ model_id: template.id, ...(template.pedeEtapa ? { stage_id: STAGE } : {}) }),
       );
-      expect([modelo.id, res.status]).toEqual([modelo.id, 201]);
+      expect([template.id, res.status]).toEqual([template.id, 201]);
     }
   });
 });

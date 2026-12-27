@@ -1,16 +1,3 @@
-/**
- * G3-02 + G6-01 (INB-12) — crm_request_human_handoff v2.
- *
- * Prova, contra a tool REAL (ctx.supabase mockado, triggerHandoff mockado):
- *  - a escolha do destino usa o roteamento G5 (loadEligibleAttendants +
- *    selectRoundRobin) — DETERMINÍSTICO sobre elegíveis, NÃO o antigo
- *    pickRoundRobinAssignee random sobre user_organizations;
- *  - com elegível: rpc fn_channel_routing_claim p_reason='handoff' + retorno
- *    estruturado { assigned_to };
- *  - target_user_id elegível: atribui ao alvo;
- *  - sem elegível: fila — assignee_kind limpo + evento reason='handoff' from/to
- *    null + retorno { queued:true, position }.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
@@ -35,7 +22,7 @@ interface Query {
 }
 
 interface StubState {
-  /** atendentes em attendant_availability (is_available=true). */
+  /** attendants in attendant_availability (is_available=true). */
   attendants: Array<{ user_id: string; capacity: number; schedule: unknown }>;
   queuePositionCount: number;
   allowed?: string[];
@@ -142,8 +129,8 @@ beforeEach(() => {
   vi.mocked(triggerHandoff).mockResolvedValue({ triggered: true, reason: "requested_human" });
 });
 
-describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", () => {
-  it("com elegível: selectRoundRobin determinístico ⇒ fn_channel_routing_claim reason='handoff'", async () => {
+describe("crm_request_human_handoff v2 (INB-12 — unified G5 routing)", () => {
+  it("with eligible: deterministic selectRoundRobin ⇒ fn_channel_routing_claim reason='handoff'", async () => {
     const state = stubState();
     const result = (await crmRequestHumanHandoff.handler(baseInput, makeCtx(state))) as {
       assigned_to: string | null;
@@ -166,7 +153,7 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
     expect(state.inserts).toEqual([]);
   });
 
-  it("target_user_id elegível ⇒ atribui ao alvo (não ao rodízio)", async () => {
+  it("eligible target_user_id ⇒ assigns to target (not caster)", async () => {
     const state = stubState({
       attendants: [
         { user_id: AGENT_ID, capacity: 5, schedule: {} },
@@ -182,7 +169,7 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
     expect(result.assigned_to).toBe(AGENT_B);
   });
 
-  it("sem elegível: fila — kind limpo + evento reason='handoff' + queued+position", async () => {
+  it("no eligible: queue — kind cleared + event reason='handoff' + queued+position", async () => {
     const state = stubState({ attendants: [], queuePositionCount: 4 });
     const result = (await crmRequestHumanHandoff.handler(baseInput, makeCtx(state))) as {
       assigned_to: string | null;
@@ -200,13 +187,13 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
     });
     expect(state.inserts).toEqual([]);
   });
-  it("alvo fora da política não recebe; lista vazia permanece na fila", async () => {
+  it("target outside the policy does not receive; empty list remains in the queue", async () => {
     const state = stubState({ allowed: [] });
     const result = await crmRequestHumanHandoff.handler({ ...baseInput, target_user_id: AGENT_ID }, makeCtx(state));
     expect(result).toMatchObject({ assigned_to: null, queued: true });
     expect(state.rpcCalls.some(c => c.fn === "fn_channel_routing_claim")).toBe(false);
   });
-  it("perda por revogação no claim não troca por alguém fora da lista", async () => {
+  it("loss due to claim revocation does not exchange for someone outside the list", async () => {
     const state = stubState({ allowed: [AGENT_ID], claimResult: "candidate_revoked" });
     expect(await crmRequestHumanHandoff.handler(baseInput, makeCtx(state))).toMatchObject({ assigned_to: null, queued: true });
     expect(state.rpcCalls.filter(c => c.fn === "fn_channel_routing_claim")).toHaveLength(1);
@@ -215,23 +202,8 @@ describe("crm_request_human_handoff v2 (INB-12 — roteamento G5 unificado)", ()
 
 });
 
-/**
- * O CONTEXTO QUE O AGENTE EXTERNO ESCREVE, E ONDE ELE PODE MORAR.
- *
- * Antes desta entrega a tool descartava tudo menos a intenção: `reason` era
- * fixado em `"requested_human"` e o texto que o agente escreveu ia para
- * `metadata.original_reason` — que o orquestrador copia inteiro para
- * `api_audit_log.metadata`. **Nenhum papel tem GRANT de UPDATE ou DELETE nessa
- * tabela, nem `service_role`**: texto livre de fora gravado ali é texto que a
- * cascata de LGPD não consegue redigir. O destino certo é `content`, que a
- * cascata alcança.
- *
- * E o catálogo MCP promete, desta tool, "entregando um resumo do que já
- * aconteceu na conversa". Era falso: nada de resumo saía daqui. Com os campos
- * novos a promessa vira verdade — por isso o texto do catálogo se mantém.
- */
-describe("crm_request_human_handoff · o contexto para quem assume", () => {
-  it("aceita o que o agente já tentou e o que o cliente quer", async () => {
+describe("crm_request_human_handoff · the context for whoever takes over", () => {
+  it("accepts what the agent has already tried and what the customer wants", async () => {
     const state = stubState({ allowed: [] });
     await crmRequestHumanHandoff.handler(
       {
@@ -241,36 +213,33 @@ describe("crm_request_human_handoff · o contexto para quem assume", () => {
       },
       makeCtx(state),
     );
-    const chamada = vi.mocked(triggerHandoff).mock.calls.at(-1)?.[0];
-    expect(chamada?.declarado?.cliente_quer).toBe("trocar depois de 20 dias");
-    expect(chamada?.declarado?.tentativas).toHaveLength(1);
+    const call = vi.mocked(triggerHandoff).mock.calls.at(-1)?.[0];
+    expect(call?.declarado?.cliente_quer).toBe("trocar depois de 20 dias");
+    expect(call?.declarado?.tentativas).toHaveLength(1);
   });
 
-  it("o `reason` do agente vai para o texto do motivo, NUNCA para o audit", async () => {
+  it("the agent's `reason` goes to the reason text, NEVER to the audit", async () => {
     const state = stubState({ allowed: [] });
     await crmRequestHumanHandoff.handler(
       { ...baseInput, reason: "cliente muito irritado com a entrega" },
       makeCtx(state),
     );
-    const chamada = vi.mocked(triggerHandoff).mock.calls.at(-1)?.[0];
-    expect(chamada?.motivoTexto).toBe("cliente muito irritado com a entrega");
+    const call = vi.mocked(triggerHandoff).mock.calls.at(-1)?.[0];
+    expect(call?.motivoTexto).toBe("cliente muito irritado com a entrega");
     expect(
-      JSON.stringify(chamada?.metadata ?? {}),
+      JSON.stringify(call?.metadata ?? {}),
       "texto livre de fora numa tabela sem UPDATE nem DELETE para nenhum papel",
     ).not.toContain("cliente muito irritado");
-    expect(chamada?.metadata).not.toHaveProperty("original_reason");
+    expect(call?.metadata).not.toHaveProperty("original_reason");
   });
 
-  it("a origem declarada é a do agente externo — não se confunde com a nativa", async () => {
+  it("the declared origin is that of the external agent — it cannot be confused with the native", async () => {
     const state = stubState({ allowed: [] });
     await crmRequestHumanHandoff.handler(baseInput, makeCtx(state));
     expect(vi.mocked(triggerHandoff).mock.calls.at(-1)?.[0].origem).toBe("mcp_externo");
   });
 
-  it("`next_action` deixa de mandar avisar quem o orquestrador JÁ avisou", async () => {
-    // O aviso ao cliente é o passo 0 de `triggerHandoff`, e acontece antes de a
-    // tool responder. Repetir "avise o cliente" aqui fazia o agente mandar a
-    // mesma coisa duas vezes.
+  it("`next_action` fails to notify anyone who the orchestrator has ALREADY notified", async () => {
     vi.mocked(triggerHandoff).mockResolvedValueOnce({
       triggered: true,
       reason: "requested_human",
@@ -279,11 +248,11 @@ describe("crm_request_human_handoff · o contexto para quem assume", () => {
     const r = (await crmRequestHumanHandoff.handler(baseInput, makeCtx(stubState({ allowed: [] })))) as {
       next_action: string;
     };
-    expect(r.next_action).toContain("já foi avisado");
+    expect(r.next_action).toContain("The customer was already told that a person will take over — end the turn.");
     expect(r.next_action).not.toMatch(/Avise o cliente/u);
   });
 
-  it("quando o aviso NÃO saiu, a instrução muda — e não promete nada ao cliente", async () => {
+  it("when the warning did NOT go out, the instruction changes — and does not promise the customer anything", async () => {
     vi.mocked(triggerHandoff).mockResolvedValueOnce({
       triggered: true,
       reason: "requested_human",
@@ -292,6 +261,6 @@ describe("crm_request_human_handoff · o contexto para quem assume", () => {
     const r = (await crmRequestHumanHandoff.handler(baseInput, makeCtx(stubState({ allowed: [] })))) as {
       next_action: string;
     };
-    expect(r.next_action).toContain("Não foi possível avisar o cliente");
+    expect(r.next_action).toContain("Couldn't notify the customer (the channel didn't deliver the message); the team was alerted to this.");
   });
 });

@@ -7,11 +7,11 @@ import { toast } from "sonner";
 import { checkSmtp, updateSmtp } from "@/app/actions/settings/smtp";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { CampoEditavel, type LinhaDaInstalacao } from "@/components/admin/CampoDaInstalacao";
+import { EditableField, type InstallationRow } from "@/components/admin/InstallationField";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 import type { SmtpSecurity } from "@/lib/email/config";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
@@ -23,95 +23,90 @@ interface Props {
   readonly remetente: string;
   readonly nomeDoRemetente: string;
   /**
-   * SE existe senha gravada — nunca QUAL. Mesma disciplina de `temSegredoSalvo`
-   * em `/admin/google`: devolver o valor o serializaria no payload do RSC a cada
-   * render desta tela.
+   * WHETHER a password is saved — never WHAT it is. Same discipline as `temSegredoSalvo`
+   * in `/admin/google`:
    */
   readonly temSenhaSalva: boolean;
-  /** De onde vieram os valores acima: o banco, o `.env` do servidor, ou nada. */
+  /** Source of the values above: database, server `.env`, or nowhere. */
   readonly origem: "database" | "environment" | "none";
   /**
-   * Quem entrega o e-mail AGORA. `resend` aqui não é defeito: é a instalação
-   * que já mandava e-mail antes desta tela existir, e continua mandando.
+   * Who delivers email NOW. `resend` is not an error here: this installation
+   * already sent email before this screen existed, and still does.
    */
   readonly transporte: "smtp" | "resend" | "nenhum";
   /**
-   * As chaves do SERVIÇO EXTERNO de envio, vindas do catálogo da instalação
-   * (`telaDona: "email"`). Chegam prontas do servidor — valor visível ou os
-   * quatro últimos do segredo, nunca o segredo inteiro.
+   * Keys for the EXTERNAL delivery service, from the installation catalog
+   * (`telaDona: "email"`).
    */
-  readonly servicoExterno: readonly LinhaDaInstalacao[];
+  readonly servicoExterno: readonly InstallationRow[];
   readonly idioma: Idioma;
 }
 
-export function FormularioDeSmtp({
+export function SmtpForm({
   host,
-  porta,
-  seguranca,
-  usuario,
-  remetente,
-  nomeDoRemetente,
-  temSenhaSalva,
+  porta: port,
+  seguranca: security,
+  usuario: username,
+  remetente: senderEmail,
+  nomeDoRemetente: senderName,
+  temSenhaSalva: hasSavedPassword,
   origem,
-  transporte,
-  servicoExterno,
+  transporte: transport,
+  servicoExterno: externalService,
   idioma,
 }: Props) {
   const t = useT();
   const router = useRouter();
   const [form, setForm] = useState({
     host,
-    port: String(porta),
-    security: seguranca,
-    username: usuario,
+    port: String(port),
+    security: security,
+    username: username,
     password: "",
-    from_email: remetente,
-    from_name: nomeDoRemetente,
+    from_email: senderEmail,
+    from_name: senderName,
   });
-  const [ocupado, iniciar] = useTransition();
+  const [busy, startTransition] = useTransition();
   /**
-   * Só os campos de TEXTO. `security` tem tipo próprio e sai do `<select>` como
-   * `string`; escrevê-lo por aqui obrigaria a alargar o estado para `string` e a
-   * perder, no formulário, a única garantia que existe de que o valor enviado é
-   * um dos três que o banco aceita.
+   * Text fields only. `security` has its own type and comes from `<select>` as
+   * a `string`;
    */
-  type CampoDeTexto = Exclude<keyof typeof form, "security">;
-  const set = (chave: CampoDeTexto, valor: string) =>
-    setForm((atual) => ({ ...atual, [chave]: valor }));
-  const setSeguranca = (valor: string) =>
-    setForm((atual) => ({ ...atual, security: valor as SmtpSecurity }));
+  type TextField = Exclude<keyof typeof form, "security">;
+  const set = (key: TextField, value: string) =>
+    setForm((current) => ({ ...current, [key]: value }));
+  const setSecurity = (value: string) =>
+    setForm((current) => ({ ...current, security: value as SmtpSecurity }));
 
-  const testar = () =>
-    iniciar(async () => {
+  const testConnection = () =>
+    startTransition(async () => {
       const r = await checkSmtp();
       if (r.ok) {
-        toast.success(t("Servidor de e-mail conectado e autenticado."));
+        toast.success(t("Email server connected and authenticated."));
         return;
       }
       if ("error" in r) {
-        toast.error(t(MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error]));
+        toast.error(t(WRITE_REJECTION_MESSAGE[r.error]));
         return;
       }
-      // Três desfechos, três frases: "não deu" mandaria o operador conferir as
-      // quatro coisas de uma vez. É a mesma lição do `dominio_nao_verificado`
-      // da Resend — erro que não nomeia a causa vira caça ao fantasma.
+      // Three outcomes, three messages: "it failed" would make the operator check
+      // all four things at once.
       if (r.reason === "not_configured") {
-        toast.error(t("Preencha e salve o servidor e o remetente antes de testar."));
+        toast.error(t("Fill in and save the server and the sender before testing."));
       } else if (r.reason === "authentication_failed") {
-        toast.error(t("O servidor respondeu, mas recusou o usuário e a senha."));
+        toast.error(t("The server responded, but rejected the username and password."));
       } else {
-        toast.error(t("Não foi possível falar com o servidor. Confira o endereço, a porta e a segurança."));
+        toast.error(t("We couldn't reach the server. Check the address, port, and security setting."));
       }
     });
 
-  const salvar = () =>
-    iniciar(async () => {
+  const save = () =>
+    startTransition(async () => {
       const r = await updateSmtp(form);
       if (!r.ok) {
-        toast.error(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : r.error));
+        toast.error(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : r.error));
         return;
       }
-      toast.success(t("Servidor de e-mail salvo."));
+      toast.success(t("Email server saved."));
       set("password", "");
       router.refresh();
     });
@@ -120,18 +115,18 @@ export function FormularioDeSmtp({
     <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <header>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {t("Servidor de e-mail desta instalação")}
+          {t("Email server for this installation")}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           {t(
-            "Convite de equipe, entrega de dados de LGPD e aviso de prazo saem por aqui. Preencher esta tela é a alternativa a contratar um serviço externo de envio: o e-mail passa a sair pelo seu próprio servidor.",
+            "Team invites, LGPD data delivery, and deadline notices go out from here. Filling in this screen is the alternative to hiring an external sending service: email starts going out through your own server.",
           )}
         </p>
       </header>
 
       <Card className="flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-host">{t("Endereço do servidor")}</Label>
+          <Label htmlFor="smtp-host">{t("Server address")}</Label>
           <Input
             id="smtp-host"
             data-testid="smtp-host"
@@ -140,13 +135,13 @@ export function FormularioDeSmtp({
           />
           <p className="text-xs text-muted-foreground">
             {t(
-              "Normalmente é a palavra smtp seguida do seu domínio. Só o endereço: sem smtp:// na frente e sem a porta no fim.",
+              "It's usually the word smtp followed by your domain. Just the address: no smtp:// at the front and no port at the end.",
             )}
           </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-port">{t("Porta")}</Label>
+          <Label htmlFor="smtp-port">{t("Port")}</Label>
           <Input
             id="smtp-port"
             data-testid="smtp-port"
@@ -158,22 +153,22 @@ export function FormularioDeSmtp({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-security">{t("Segurança")}</Label>
+          <Label htmlFor="smtp-security">{t("Security")}</Label>
           <select
             id="smtp-security"
             data-testid="smtp-security"
             className="w-full rounded-md border bg-background p-2 text-sm"
             value={form.security}
-            onChange={(e) => setSeguranca(e.target.value)}
+            onChange={(e) => setSecurity(e.target.value)}
           >
-            <option value="starttls">{t("STARTTLS (normalmente a porta 587)")}</option>
-            <option value="tls">{t("TLS/SSL (normalmente a porta 465)")}</option>
-            <option value="none">{t("Sem criptografia")}</option>
+            <option value="starttls">{t("STARTTLS (usually port 587)")}</option>
+            <option value="tls">{t("TLS/SSL (usually port 465)")}</option>
+            <option value="none">{t("No encryption")}</option>
           </select>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-username">{t("Usuário")}</Label>
+          <Label htmlFor="smtp-username">{t("User")}</Label>
           <Input
             id="smtp-username"
             data-testid="smtp-username"
@@ -184,24 +179,24 @@ export function FormularioDeSmtp({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-password">{t("Senha")}</Label>
+          <Label htmlFor="smtp-password">{t("Password")}</Label>
           <Input
             id="smtp-password"
             data-testid="smtp-password"
             type="password"
             value={form.password}
             onChange={(e) => set("password", e.target.value)}
-            placeholder={temSenhaSalva ? "••••••••" : t("Senha do e-mail")}
+            placeholder={hasSavedPassword ? "••••••••" : t("Email password")}
           />
           <p className="text-xs text-muted-foreground">
-            {temSenhaSalva
-              ? t("Já existe uma senha gravada. Deixe em branco para mantê-la, ou digite uma nova para substituir.")
-              : t("Ela é guardada cifrada e nunca volta a aparecer nesta tela.")}
+            {hasSavedPassword
+              ? t("A password is already saved. Leave it blank to keep it, or type a new one to replace it.")
+              : t("It's stored encrypted and never appears on this screen again.")}
           </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-from-email">{t("E-mail que aparece como remetente")}</Label>
+          <Label htmlFor="smtp-from-email">{t("Email that appears as the sender")}</Label>
           <Input
             id="smtp-from-email"
             data-testid="smtp-from-email"
@@ -213,20 +208,20 @@ export function FormularioDeSmtp({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="smtp-from-name">{t("Nome que aparece como remetente")}</Label>
+          <Label htmlFor="smtp-from-name">{t("Name that appears as the sender")}</Label>
           <Input
             id="smtp-from-name"
             data-testid="smtp-from-name"
             value={form.from_name}
             onChange={(e) => set("from_name", e.target.value)}
-            placeholder={t("Nome da sua empresa")}
+            placeholder={t("Your company's name")}
           />
         </div>
 
         {/*
-          A precedência fica VISÍVEL. Sem isto, quem preencheu as `SMTP_*` no
-          arquivo do servidor abre a tela com os campos já cheios, salva, e não
-          tem como saber qual das duas fontes passou a valer.
+          Precedence stays VISIBLE. Without this, whoever filled in the `SMTP_*` in
+          the server file opens the screen with the fields already filled, saves, and
+          has no way to know which of the two sources started to apply.
         */}
         {origem === "environment" ? (
           <p
@@ -234,62 +229,62 @@ export function FormularioDeSmtp({
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
           >
             {t(
-              "Estes valores vieram do arquivo de configuração do servidor. O que você salvar aqui passa a valer no lugar dele; apagar o que está aqui faz o sistema voltar a usar o arquivo.",
+              "These values came from the server's configuration file. What you save here takes effect in its place; deleting what's here makes the system go back to using the file.",
             )}
           </p>
         ) : null}
 
         <div className="flex items-center justify-between gap-3">
           <span data-testid="smtp-estado" className="text-xs text-muted-foreground">
-            {transporte === "smtp"
-              ? t("Em uso: o e-mail está saindo por este servidor.")
-              : transporte === "resend"
-                ? t("O e-mail desta instalação já sai por um serviço externo. Preencher esta tela passa a entrega para o seu servidor.")
-                : t("Nenhum caminho de e-mail configurado: os convites aparecem como link para copiar, em vez de chegar na caixa de entrada.")}
+            {transport === "smtp"
+              ? t("In use: email is going out through this server.")
+              : transport === "resend"
+                ? t("Email for this installation already goes out through an external service. Filling in this screen switches delivery to your server.")
+                : t("No email path configured: invites appear as a link to copy, instead of arriving in the inbox.")}
           </span>
           <div className="flex gap-2">
             <Button
               type="button"
               variant="outline"
               data-testid="smtp-testar"
-              disabled={ocupado}
-              onClick={testar}
+              disabled={busy}
+              onClick={testConnection}
             >
-              {t("Testar conexão")}
+              {t("Test connection")}
             </Button>
-            <Button type="button" data-testid="smtp-salvar" disabled={ocupado} onClick={salvar}>
-              {ocupado ? t("Salvando…") : t("Salvar")}
+            <Button type="button" data-testid="smtp-salvar" disabled={busy} onClick={save}>
+              {busy ? t("Saving…") : t("Save")}
             </Button>
           </div>
         </div>
       </Card>
 
       {/*
-        O SERVIÇO EXTERNO, na mesma tela e depois do servidor próprio.
+        THE EXTERNAL SERVICE, on the same screen and after the own server.
 
-        A ordem não é estética: preencher o servidor próprio é a alternativa a
-        contratar um serviço, e é o que o produto recomenda a quem instala numa
-        VPS. Quem já usa um serviço externo encontra a chave dele aqui embaixo,
-        em vez de procurá-la em outra tela — que era o defeito que o DEC-009
-        nomeia.
+        The order is not aesthetic: filling in the own server is the alternative to
+        hiring a service, and it is what the product recommends to whoever installs on
+        a VPS. Whoever already uses an external service finds its key down here,
+        instead of looking for it on another screen — which was the defect DEC-009
+        names.
 
-        Os campos são o MESMO componente da tela de Credenciais, lendo a mesma
-        linha do banco pela mesma ação de servidor. Uma segunda cópia do
-        formulário é como as duas telas começariam a divergir.
+        The fields are the SAME component as the Credentials screen, reading the same
+        database row through the same server action. A second copy of the
+        form is how the two screens would start to diverge.
       */}
-      {servicoExterno.length > 0 ? (
+      {externalService.length > 0 ? (
         <Card className="flex flex-col gap-2 p-4" data-testid="email-servico-externo">
           <div>
-            <h2 className="text-base font-semibold">{t("Serviço externo de envio")}</h2>
+            <h2 className="text-base font-semibold">{t("External sending service")}</h2>
             <p className="text-sm text-muted-foreground">
               {t(
-                "A alternativa ao servidor próprio: um serviço que entrega o e-mail por você. Se as duas coisas estiverem configuradas, o servidor próprio tem preferência.",
+                "The alternative to your own server: a service that delivers the email for you. If both are configured, your own server takes priority.",
               )}
             </p>
           </div>
           <div>
-            {servicoExterno.map((linha) => (
-              <CampoEditavel key={linha.definicao.chave} linha={linha} idioma={idioma} />
+            {externalService.map((row) => (
+              <EditableField key={row.definicao.chave} linha={row} idioma={idioma} />
             ))}
           </div>
         </Card>

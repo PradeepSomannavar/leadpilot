@@ -1,8 +1,8 @@
-# Casos no celular — evidência sintética
+# Mobile phone cases — synthetic evidence
 
-Capturas com tema Padrão, organização e contato fictícios, sem mensagens ou decisões enviadas.
+Captures with a fictitious Standard theme, organization and contact, with no messages or decisions sent.
 
-- `padrao-390.jpg`: detalhe em390×844, com volta à lista e conteúdo longo.
-- `padrao-320-campo.jpg`: campo de resposta alcançável em320×740; o rascunho não foi enviado.
+- `padrao-390.jpg`: detail in 390×844, with return to list and long content.
+- `padrao-320-field.jpg`: response field reachable in 320×740; the draft was not sent.
 
-As imagens vêm do app compilado da instalação de validação com o mesmo delta de layout. Não representam um build integral desta branch pública. A portabilidade para a main oficial tem testes dirigidos e verificação nativa de tipos próprios; os checks do PR são relatados separadamente. Não foi simulada entrega, avaliação de IA ou permissão nova. A redução adicional de viewport usada na validação apenas simulou espaço de teclado; não houve teclado físico.
+The images come from the compiled app from the validation installation with the same layout delta. They do not represent a full build of this public branch. Portability to the official main has guided tests and native checking of its own types; PR checks are reported separately. There was no simulated delivery, AI assessment or new permission. The additional viewport reduction used in validation only simulated keyboard space; there was no physical keyboard.

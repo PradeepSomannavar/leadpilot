@@ -1,25 +1,19 @@
-/**
- * O defeito: duplicar um mcp_agent pela lista devolvia um agente em branco —
- * a cópia rasa levava só a linha de `ai_agents`, e tudo que define o agente
- * (prompt, ferramentas, credencial, canal, handoff, budgets, follow-up) mora em
- * `ai_agent_versions`.
- */
 import { describe, it, expect, vi } from "vitest";
 
 import { duplicateAgentWithVersion } from "./duplicate";
 import { agentMcpCreateSchema } from "./validation";
 
-// O módulo `login_codex` DESLIGADO em todo o arquivo, salvo onde um caso o liga:
-// os casos com `anthropic` provam que a régua do #2458 não toca os outros.
-const modulo = vi.hoisted(() => ({ loginCodex: false }));
-vi.mock("@/lib/instalacao/modulos", () => ({
-  moduloLigado: vi.fn(async () => modulo.loginCodex),
+
+
+const moduleValue = vi.hoisted(() => ({ loginCodex: false }));
+vi.mock("@/lib/installation/modules", () => ({
+  isModuleEnabled: vi.fn(async () => moduleValue.loginCodex),
 }));
 
 const ORG = "org-1";
 const ACTOR = "user-1";
 
-const AGENTE_MCP = {
+const MCP_AGENT = {
   id: "agent-1",
   organization_id: ORG,
   name: "Suporte",
@@ -33,7 +27,7 @@ const AGENTE_MCP = {
   active_kb_version_id: null,
 };
 
-const VERSAO_PUBLICADA = {
+const PUBLISHED_VERSION = {
   id: "version-1",
   organization_id: ORG,
   agent_id: "agent-1",
@@ -50,7 +44,7 @@ const VERSAO_PUBLICADA = {
   cost_budget_cents: 80,
   history_message_window: 30,
   history_token_window: 10000,
-  handoff_keywords: ["falar com humano", "atendente"],
+  handoff_keywords: ["talk to a human", "atendente"],
   handoff_tool_enabled: true,
   cases_enabled: true,
   split_messages: true,
@@ -63,28 +57,22 @@ const VERSAO_PUBLICADA = {
   created_by: "someone",
 };
 
-/**
- * Fake mínimo do supabase-js: guarda os inserts para inspeção e IMITA o índice
- * `ai_agents_name_unique`. Sem isso o teste de duplicar duas vezes passaria no
- * fake e bateria no banco de verdade: a colisão é do par (organização, nome), e
- * é ele que este fake recusa com o 23505 que o banco devolve.
- */
 function makeDb(opts: {
   agent: unknown;
   draft?: unknown;
   published?: unknown;
-  /** Estado inicial do índice: nomes já gravados, por organização. */
+
   nomes?: Record<string, string[]>;
 }) {
   const inserts: Array<{ table: string; row: Record<string, unknown> }> = [];
-  const nomes = opts.nomes ?? {};
+  const names = opts.nomes ?? {};
 
   function builder(table: string) {
     const state: Record<string, unknown> = {};
-    let soNomes = false;
+    let namesOnly = false;
     const api: Record<string, unknown> = {
       select: (cols?: string) => {
-        soNomes = cols === "name";
+        namesOnly = cols === "name";
         return api;
       },
       eq: (col: string, val: unknown) => {
@@ -97,10 +85,10 @@ function makeDb(opts: {
       insert: (row: Record<string, unknown>) => {
         inserts.push({ table, row });
         if (table === "ai_agents") {
-          const daOrg = (nomes[String(row.organization_id)] ??= []);
-          const nome = String(row.name);
+          const fromOrg = (names[String(row.organization_id)] ??= []);
+          const name = String(row.name);
           // `unique (organization_id, name)`, simulado.
-          if (daOrg.includes(nome)) {
+          if (fromOrg.includes(name)) {
             return {
               select: () => ({
                 single: async () => ({
@@ -114,7 +102,7 @@ function makeDb(opts: {
               }),
             };
           }
-          daOrg.push(nome);
+          fromOrg.push(name);
         }
         const id = table === "ai_agents" ? "novo-agente" : "nova-versao";
         return {
@@ -127,16 +115,13 @@ function makeDb(opts: {
         if (state.status === "published") return { data: opts.published ?? null, error: null };
         return { data: null, error: null };
       },
-      // A consulta de nomes é a única que NÃO termina em `single`/`maybeSingle`.
+
       then: (resolve: (v: unknown) => unknown) =>
         resolve({
-          // Sem o filtro de organização, a leitura devolve os nomes de TODAS —
-          // como o service role faria. É o que torna o caso "outra organização"
-          // capaz de reprovar a consulta que esquece o `.eq`.
-          data: soNomes
+          data: namesOnly
             ? (state.organization_id === undefined
-                ? Object.values(nomes).flat()
-                : (nomes[String(state.organization_id)] ?? [])
+                ? Object.values(names).flat()
+                : (names[String(state.organization_id)] ?? [])
               ).map((name) => ({ name }))
             : [],
           error: null,
@@ -149,8 +134,8 @@ function makeDb(opts: {
 }
 
 describe("duplicateAgentWithVersion", () => {
-  it("mcp_agent: copia a versão inteira, não só a casca", async () => {
-    const { db, inserts } = makeDb({ agent: AGENTE_MCP, published: VERSAO_PUBLICADA });
+  it("mcp_agent: copies the whole version, not just the shell", async () => {
+    const { db, inserts } = makeDb({ agent: MCP_AGENT, published: PUBLISHED_VERSION });
 
     const res = await duplicateAgentWithVersion(db, {
       orgId: ORG,
@@ -160,27 +145,24 @@ describe("duplicateAgentWithVersion", () => {
     });
 
     expect(res.ok).toBe(true);
-    const versao = inserts.find((i) => i.table === "ai_agent_versions");
-    expect(versao, "a versão precisa ser inserida — sem ela a cópia é uma casca").toBeDefined();
+    const version = inserts.find((i) => i.table === "ai_agent_versions");
+    expect(version, "a versão precisa ser inserida — sem ela a cópia é uma casca").toBeDefined();
 
-    // O que o usuário perdia na cópia rasa:
-    expect(versao!.row.tool_ids).toEqual(VERSAO_PUBLICADA.tool_ids);
-    expect(versao!.row.handoff_keywords).toEqual(VERSAO_PUBLICADA.handoff_keywords);
-    expect(versao!.row.cases_enabled).toBe(true);
-    // Flags por-agente que a tela edita: o teste de drift vigia o SELECT, mas
-    // quem escreve a linha nova é `versionPayloadFrom`. Coluna presente no SELECT
-    // e ausente do INSERT faz a cópia nascer com o default — o toggle "some".
-    expect(versao!.row.split_messages).toBe(true);
-    expect(versao!.row.split_max_chars).toBe(240);
-    expect(versao!.row.followup).toEqual(VERSAO_PUBLICADA.followup);
-    expect((versao!.row.followup as { callback_enabled: boolean }).callback_enabled).toBe(false);
-    expect(versao!.row.credential_id).toBe("cred-1");
-    expect(versao!.row.channel_session_id).toBe("chan-1");
-    expect(versao!.row.system_prompt).toBe("prompt da versao");
+
+    expect(version!.row.tool_ids).toEqual(PUBLISHED_VERSION.tool_ids);
+    expect(version!.row.handoff_keywords).toEqual(PUBLISHED_VERSION.handoff_keywords);
+    expect(version!.row.cases_enabled).toBe(true);
+    expect(version!.row.split_messages).toBe(true);
+    expect(version!.row.split_max_chars).toBe(240);
+    expect(version!.row.followup).toEqual(PUBLISHED_VERSION.followup);
+    expect((version!.row.followup as { callback_enabled: boolean }).callback_enabled).toBe(false);
+    expect(version!.row.credential_id).toBe("cred-1");
+    expect(version!.row.channel_session_id).toBe("chan-1");
+    expect(version!.row.system_prompt).toBe("prompt da versao");
   });
 
-  it("a cópia nasce como draft v1 e fora do ar", async () => {
-    const { db, inserts } = makeDb({ agent: AGENTE_MCP, published: VERSAO_PUBLICADA });
+  it("the copy starts as draft v1 and offline", async () => {
+    const { db, inserts } = makeDb({ agent: MCP_AGENT, published: PUBLISHED_VERSION });
     await duplicateAgentWithVersion(db, {
       orgId: ORG,
       agentId: "agent-1",
@@ -188,27 +170,27 @@ describe("duplicateAgentWithVersion", () => {
       requireVersion: false,
     });
 
-    const versao = inserts.find((i) => i.table === "ai_agent_versions")!;
-    expect(versao.row.status).toBe("draft");
-    expect(versao.row.version_number).toBe(1);
+    const version = inserts.find((i) => i.table === "ai_agent_versions")!;
+    expect(version.row.status).toBe("draft");
+    expect(version.row.version_number).toBe(1);
     // published_at/superseded_at da origem não podem vazar para a cópia
-    expect(versao.row.published_at).toBeUndefined();
-    expect(versao.row.superseded_at).toBeUndefined();
+    expect(version.row.published_at).toBeUndefined();
+    expect(version.row.superseded_at).toBeUndefined();
 
-    const agente = inserts.find((i) => i.table === "ai_agents")!;
-    expect(agente.row.published_version_id).toBeUndefined();
-    expect(agente.row.is_default).toBe(false);
-    expect(agente.row.name).toBe("Suporte (cópia)");
+    const agent = inserts.find((i) => i.table === "ai_agents")!;
+    expect(agent.row.published_version_id).toBeUndefined();
+    expect(agent.row.is_default).toBe(false);
+    expect(agent.row.name).toBe("Suporte (copy)");
   });
 
-  it("prefere a draft mais recente à published", async () => {
+  it("prefers the latest draft over published", async () => {
     const draft = {
-      ...VERSAO_PUBLICADA,
+      ...PUBLISHED_VERSION,
       id: "version-2",
       status: "draft",
       system_prompt: "rascunho novo",
     };
-    const { db, inserts } = makeDb({ agent: AGENTE_MCP, draft, published: VERSAO_PUBLICADA });
+    const { db, inserts } = makeDb({ agent: MCP_AGENT, draft, published: PUBLISHED_VERSION });
 
     await duplicateAgentWithVersion(db, {
       orgId: ORG,
@@ -217,12 +199,12 @@ describe("duplicateAgentWithVersion", () => {
       requireVersion: false,
     });
 
-    const versao = inserts.find((i) => i.table === "ai_agent_versions")!;
-    expect(versao.row.system_prompt).toBe("rascunho novo");
+    const version = inserts.find((i) => i.table === "ai_agent_versions")!;
+    expect(version.row.system_prompt).toBe("rascunho novo");
   });
 
-  it("rag_bot legado sem versão nasce mcp_agent + v1 draft, não casca", async () => {
-    const ragBot = { ...AGENTE_MCP, kind: "rag_bot" };
+  it("a legacy unversioned rag_bot becomes mcp_agent + v1 draft, not a shell", async () => {
+    const ragBot = { ...MCP_AGENT, kind: "rag_bot" };
     const { db, inserts } = makeDb({ agent: ragBot });
 
     const res = await duplicateAgentWithVersion(db, {
@@ -234,35 +216,32 @@ describe("duplicateAgentWithVersion", () => {
 
     expect(res.ok).toBe(true);
 
-    // Antes (#1357): `kind: "rag_bot"` e NENHUMA linha em `ai_agent_versions` —
-    // um clone que os dois runtimes resolvem por `published_version_id` não
-    // enxergam. Duplicar clonava um mudo.
-    const agente = inserts.find((i) => i.table === "ai_agents")!;
-    expect(agente.row.kind).toBe("mcp_agent");
+    const agent = inserts.find((i) => i.table === "ai_agents")!;
+    expect(agent.row.kind).toBe("mcp_agent");
 
-    const versao = inserts.find((i) => i.table === "ai_agent_versions");
+    const version = inserts.find((i) => i.table === "ai_agent_versions");
     expect(
-      versao,
+      version,
       "sem a v1 a cópia é a casca que este módulo existe para não produzir",
     ).toBeDefined();
-    expect(versao!.row.status).toBe("draft");
-    expect(versao!.row.version_number).toBe(1);
-    // A ponte do formato legado: `model` vira provider/modelo e os dois nulos
-    // que o corpo legado nunca teve.
-    expect(versao!.row.provider).toBe("anthropic");
-    expect(versao!.row.model).toBe("claude-sonnet-4-6");
-    expect(versao!.row.credential_id).toBeNull();
-    expect(versao!.row.channel_session_id).toBeNull();
-    expect(versao!.row.system_prompt).toBe("prompt do agente");
-    // Não é cópia de versão nenhuma — a origem não tinha.
+    expect(version!.row.status).toBe("draft");
+    expect(version!.row.version_number).toBe(1);
+
+
+    expect(version!.row.provider).toBe("anthropic");
+    expect(version!.row.model).toBe("claude-sonnet-4-6");
+    expect(version!.row.credential_id).toBeNull();
+    expect(version!.row.channel_session_id).toBeNull();
+    expect(version!.row.system_prompt).toBe("prompt do agente");
+
     if (!res.ok) throw new Error(`duplicacao falhou: ${res.message ?? res.error}`);
     expect(res.sourceVersionId).toBeNull();
   });
 
-  it("rag_bot legado com prompt que a v1 recusa: recusa sem gravar, não lança", async () => {
-    // Prompt abaixo do mínimo da versão (10) só existe escrito direto no banco;
-    // `mcpAgentDraftRecords` usa `parse`, e sem a guarda a ZodError escapava.
-    const ragBot = { ...AGENTE_MCP, kind: "rag_bot", system_prompt: "curto" };
+  it("a legacy rag_bot with a prompt rejected by v1 is rejected without writing or throwing", async () => {
+
+
+    const ragBot = { ...MCP_AGENT, kind: "rag_bot", system_prompt: "curto" };
     const { db, inserts } = makeDb({ agent: ragBot });
 
     const res = await duplicateAgentWithVersion(db, {
@@ -276,8 +255,8 @@ describe("duplicateAgentWithVersion", () => {
     expect(inserts).toHaveLength(0);
   });
 
-  it("rota da API: mcp_agent sem versão é conflito, não casca", async () => {
-    const { db } = makeDb({ agent: AGENTE_MCP });
+  it("API route: an unversioned mcp_agent is a conflict, not a shell", async () => {
+    const { db } = makeDb({ agent: MCP_AGENT });
 
     const res = await duplicateAgentWithVersion(db, {
       orgId: ORG,
@@ -290,159 +269,152 @@ describe("duplicateAgentWithVersion", () => {
   });
 });
 
-describe("duplicar com a assinatura do ChatGPT na origem (#2458)", () => {
-  const ORIGEM_ASSINATURA = {
-    ...VERSAO_PUBLICADA,
+describe("duplicating with a ChatGPT subscription as the origin (#2458)", () => {
+  const SUBSCRIPTION_ORIGIN = {
+    ...PUBLISHED_VERSION,
     provider: "openai-assinatura",
     model: "gpt-5.5",
   };
-  const pedido = { orgId: ORG, agentId: "agent-1", actorUserId: ACTOR, requireVersion: true };
+  const request = { orgId: ORG, agentId: "agent-1", actorUserId: ACTOR, requireVersion: true };
 
-  it("módulo desligado: recusa com a frase do módulo e não grava nem o agente", async () => {
-    modulo.loginCodex = false;
-    const { db, inserts } = makeDb({ agent: AGENTE_MCP, published: ORIGEM_ASSINATURA });
-    const res = await duplicateAgentWithVersion(db, pedido);
+  it("module off: refuses with the module message and does not even write the agent", async () => {
+    moduleValue.loginCodex = false;
+    const { db, inserts } = makeDb({ agent: MCP_AGENT, published: SUBSCRIPTION_ORIGIN });
+    const res = await duplicateAgentWithVersion(db, request);
     expect(res).toEqual({
       ok: false,
       error: "provedor_desligado",
-      message: expect.stringMatching(/assinatura do ChatGPT está desligada/),
+      message: expect.stringMatching(/the ChatGPT subscription is turned off/),
     });
     expect(inserts).toEqual([]);
   });
 
-  it("módulo ligado: copia a assinatura como copia qualquer provedor", async () => {
-    modulo.loginCodex = true;
-    const { db, inserts } = makeDb({ agent: AGENTE_MCP, published: ORIGEM_ASSINATURA });
-    const res = await duplicateAgentWithVersion(db, pedido);
+  it("module on: copies the subscription like any other provider", async () => {
+    moduleValue.loginCodex = true;
+    const { db, inserts } = makeDb({ agent: MCP_AGENT, published: SUBSCRIPTION_ORIGIN });
+    const res = await duplicateAgentWithVersion(db, request);
     expect(res.ok).toBe(true);
     expect(inserts.find((i) => i.table === "ai_agent_versions")!.row.provider).toBe(
       "openai-assinatura",
     );
-    modulo.loginCodex = false;
+    moduleValue.loginCodex = false;
   });
 });
 
-/**
- * Duplicar o MESMO agente duas vezes (#3978). O nome da cópia era literalmente
- * `${name} (cópia)`: a segunda tentativa gravava o mesmo nome da primeira,
- * batia em `ai_agents_name_unique` e a rota devolvia 500. Aqui o índice é
- * simulado (não há banco de pé no teste) — a segunda duplicação devolve
- * `agent_insert_failed` mesmo código 23505 do banco → 500 na rota.
- */
-describe("duplicar o mesmo agente mais de uma vez (#3978)", () => {
-  const pedido = { orgId: ORG, agentId: "agent-1", actorUserId: ACTOR, requireVersion: true };
+describe("duplicating the same agent more than once (#3978)", () => {
+  const request = { orgId: ORG, agentId: "agent-1", actorUserId: ACTOR, requireVersion: true };
 
-  function nomeInserido(inserts: Array<{ table: string; row: Record<string, unknown> }>): string {
-    const agente = inserts.filter((i) => i.table === "ai_agents").at(-1);
-    if (!agente) throw new Error("nenhum insert em ai_agents");
-    return String(agente.row.name);
+  function insertedName(inserts: Array<{ table: string; row: Record<string, unknown> }>): string {
+    const agent = inserts.filter((i) => i.table === "ai_agents").at(-1);
+    if (!agent) throw new Error("nenhum insert em ai_agents");
+    return String(agent.row.name);
   }
 
-  it("(cópia), (cópia 2), (cópia 3) — e o nome do original nunca volta", async () => {
+  it("(copy), (copy 2), (copy 3) — the original name never returns", async () => {
     const { db, inserts } = makeDb({
-      agent: AGENTE_MCP,
-      published: VERSAO_PUBLICADA,
-      // Estado do índice: o original já está gravado.
+      agent: MCP_AGENT,
+      published: PUBLISHED_VERSION,
+
       nomes: { [ORG]: ["Suporte"] },
     });
 
-    const nomes: string[] = [];
+    const names: string[] = [];
     for (let i = 1; i <= 3; i++) {
-      const res = await duplicateAgentWithVersion(db, pedido);
+      const res = await duplicateAgentWithVersion(db, request);
       expect(res.ok, `duplicação ${i} recusada: ${res.ok ? "" : (res.message ?? res.error)}`).toBe(
         true,
       );
-      nomes.push(nomeInserido(inserts));
+      names.push(insertedName(inserts));
     }
 
-    expect(nomes).toEqual(["Suporte (cópia)", "Suporte (cópia 2)", "Suporte (cópia 3)"]);
-    expect(nomes).not.toContain("Suporte");
+    expect(names).toEqual(["Suporte (copy)", "Suporte (copy 2)", "Suporte (copy 3)"]);
+    expect(names).not.toContain("Suporte");
   });
 
-  it("não pula número: (cópia) livre com (cópia 2) ocupada dá (cópia)", async () => {
+  it("does not skip a number: available (copy) with occupied (copy 2) yields (copy)", async () => {
     const { db, inserts } = makeDb({
-      agent: AGENTE_MCP,
-      published: VERSAO_PUBLICADA,
+      agent: MCP_AGENT,
+      published: PUBLISHED_VERSION,
       nomes: { [ORG]: ["Suporte", "Suporte (cópia 2)"] },
     });
 
-    const res = await duplicateAgentWithVersion(db, pedido);
+    const res = await duplicateAgentWithVersion(db, request);
     expect(res.ok).toBe(true);
-    expect(nomeInserido(inserts)).toBe("Suporte (cópia)");
+    expect(insertedName(inserts)).toBe("Suporte (copy)");
   });
 
-  it("nome que já é cópia continua a linhagem: (cópia) vira (cópia 2), não (cópia) (cópia)", async () => {
-    const copia = { ...AGENTE_MCP, name: "Suporte (cópia)" };
+  it("an existing copy continues the lineage: (copy) becomes (copy 2), not (copy) (copy)", async () => {
+    const copy = { ...MCP_AGENT, name: "Suporte (cópia)" };
     const { db, inserts } = makeDb({
-      agent: copia,
-      published: VERSAO_PUBLICADA,
+      agent: copy,
+      published: PUBLISHED_VERSION,
       nomes: { [ORG]: ["Suporte", "Suporte (cópia)"] },
     });
 
-    const res = await duplicateAgentWithVersion(db, pedido);
+    const res = await duplicateAgentWithVersion(db, request);
     expect(res.ok).toBe(true);
-    expect(nomeInserido(inserts)).toBe("Suporte (cópia 2)");
+    expect(insertedName(inserts)).toBe("Suporte (copy 2)");
   });
 
-  it("teto de 120 do schema: o sufixo come o fim do nome e o resultado continua válido", async () => {
-    const longo = "z".repeat(120);
+  it("schema cap of 120: the suffix consumes the end of the name while keeping it valid", async () => {
+    const long = "z".repeat(120);
     const { db, inserts } = makeDb({
-      agent: { ...AGENTE_MCP, name: longo },
-      published: VERSAO_PUBLICADA,
-      nomes: { [ORG]: [longo] },
+      agent: { ...MCP_AGENT, name: long },
+      published: PUBLISHED_VERSION,
+      nomes: { [ORG]: [long] },
     });
 
-    const primeira = await duplicateAgentWithVersion(db, pedido);
-    expect(primeira.ok).toBe(true);
-    const nome1 = nomeInserido(inserts);
-    expect(nome1.length).toBe(120);
-    expect(nome1.endsWith(" (cópia)")).toBe(true);
-    // A MESMA régua com que a tela cria um agente: `agentMcpCreateSchema.name`.
-    expect(agentMcpCreateSchema.shape.name.safeParse(nome1).success).toBe(true);
+    const first = await duplicateAgentWithVersion(db, request);
+    expect(first.ok).toBe(true);
+    const name1 = insertedName(inserts);
+    expect(name1.length).toBe(120);
+    expect(name1.endsWith(" (copy)")).toBe(true);
 
-    const segunda = await duplicateAgentWithVersion(db, pedido);
-    expect(segunda.ok).toBe(true);
-    const nome2 = nomeInserido(inserts);
-    expect(nome2).not.toBe(nome1);
-    expect(nome2.endsWith(" (cópia 2)")).toBe(true);
-    expect(nome2.length).toBeLessThanOrEqual(120);
-    expect(agentMcpCreateSchema.shape.name.safeParse(nome2).success).toBe(true);
+    expect(agentMcpCreateSchema.shape.name.safeParse(name1).success).toBe(true);
+
+    const second = await duplicateAgentWithVersion(db, request);
+    expect(second.ok).toBe(true);
+    const name2 = insertedName(inserts);
+    expect(name2).not.toBe(name1);
+    expect(name2.endsWith(" (copy 2)")).toBe(true);
+    expect(name2.length).toBeLessThanOrEqual(120);
+    expect(agentMcpCreateSchema.shape.name.safeParse(name2).success).toBe(true);
   });
 
-  it("duas duplicações SIMULTÂNEAS: a que perde a corrida tenta o próximo nome, não 500", async () => {
+  it("two SIMULTANEOUS duplications: the race loser tries the next name, not a 500", async () => {
     const { db, inserts } = makeDb({
-      agent: AGENTE_MCP,
-      published: VERSAO_PUBLICADA,
+      agent: MCP_AGENT,
+      published: PUBLISHED_VERSION,
       nomes: { [ORG]: ["Suporte"] },
     });
 
-    // As duas leem a lista antes de qualquer uma gravar: escolhem o mesmo nome.
+
     const [a, b] = await Promise.all([
-      duplicateAgentWithVersion(db, pedido),
-      duplicateAgentWithVersion(db, pedido),
+      duplicateAgentWithVersion(db, request),
+      duplicateAgentWithVersion(db, request),
     ]);
 
     expect(a.ok && b.ok, `${a.ok ? "" : a.message} ${b.ok ? "" : b.message}`).toBe(true);
-    const gravados = inserts.filter((i) => i.table === "ai_agents").map((i) => String(i.row.name));
-    // A colisão aconteceu (3 tentativas para 2 cópias) e foi resolvida.
-    expect(gravados).toEqual(["Suporte (cópia)", "Suporte (cópia)", "Suporte (cópia 2)"]);
+    const storedValues = inserts.filter((i) => i.table === "ai_agents").map((i) => String(i.row.name));
+
+    expect(storedValues).toEqual(["Suporte (copy)", "Suporte (copy)", "Suporte (copy 2)"]);
   });
 
-  it("outra organização com o mesmo nome não ocupa o nome desta", async () => {
-    const OUTRA = "org-2";
+  it("another organization with the same name does not occupy this organization name", async () => {
+    const OTHER = "org-2";
     const { db, inserts } = makeDb({
-      agent: AGENTE_MCP,
-      published: VERSAO_PUBLICADA,
+      agent: MCP_AGENT,
+      published: PUBLISHED_VERSION,
       nomes: {
-        // A outra organização já tem as três primeiras cópias; esta, nenhuma.
-        [OUTRA]: ["Suporte", "Suporte (cópia)", "Suporte (cópia 2)"],
+
+        [OTHER]: ["Suporte", "Suporte (cópia)", "Suporte (cópia 2)"],
         [ORG]: ["Suporte"],
       },
     });
 
-    const res = await duplicateAgentWithVersion(db, pedido);
+    const res = await duplicateAgentWithVersion(db, request);
     expect(res.ok).toBe(true);
-    // Se a lista de nomes vazasse entre organizações, sairia "(cópia 3)".
-    expect(nomeInserido(inserts)).toBe("Suporte (cópia)");
+
+    expect(insertedName(inserts)).toBe("Suporte (copy)");
   });
 });

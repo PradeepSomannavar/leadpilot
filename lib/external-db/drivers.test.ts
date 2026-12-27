@@ -1,36 +1,36 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { obterPoolMock, testarPg, fecharPg, fecharTodosPg } = vi.hoisted(() => ({
+const { obterPoolMock: getPoolMock, testarPg: checkPg, fecharPg: closePg, fecharTodosPg: closeAllPg } = vi.hoisted(() => ({
   obterPoolMock: vi.fn(() => ({ marca: "pool" })),
   testarPg: vi.fn(async () => ({ ok: true as const })),
   fecharPg: vi.fn(async () => undefined),
   fecharTodosPg: vi.fn(async () => undefined),
 }));
 
-vi.mock("./conexao", () => ({
-  obterPool: obterPoolMock,
-  testarConexao: testarPg,
-  fecharPool: fecharPg,
-  fecharTodosOsPools: fecharTodosPg,
+vi.mock("./connection", () => ({
+  getPool: getPoolMock,
+  testConnection: checkPg,
+  closePool: closePg,
+  closeAllPools: closeAllPg,
 }));
 
-const { criarDialetoMysqlMock, testarMysql, fecharMysql, fecharTodosMysql } = vi.hoisted(() => ({
+const { criarDialetoMysqlMock: createDialectMysqlMock, testarMysql: checkMysql, fecharMysql: closeMysql, fecharTodosMysql: closeAllMysql } = vi.hoisted(() => ({
   criarDialetoMysqlMock: vi.fn(() => ({ marca: "dialeto-mysql" })),
   testarMysql: vi.fn(async () => ({ ok: true as const, aviso: "cuidado" })),
   fecharMysql: vi.fn(async () => undefined),
   fecharTodosMysql: vi.fn(async () => undefined),
 }));
-vi.mock("./dialetos/mysql/dialeto", () => ({ criarDialetoMysql: criarDialetoMysqlMock }));
-vi.mock("./dialetos/mysql/conexao", () => ({
-  testarConexaoMysql: testarMysql,
-  fecharPoolMysql: fecharMysql,
-  fecharTodosOsPoolsMysql: fecharTodosMysql,
+vi.mock("./dialects/mysql/dialect", () => ({ createMysqlDialect: createDialectMysqlMock }));
+vi.mock("./dialects/mysql/connection", () => ({
+  testMysqlConnection: checkMysql,
+  closeMysqlPool: closeMysql,
+  closeAllMysqlPools: closeAllMysql,
 }));
 
-import { abrirDialeto, driverDe, fecharPool, fecharTodosOsPools, testarConexao } from "./drivers";
-import type { ConexaoExterna } from "./types";
+import { openDialect, driverDe, closePool, closeAllPools, testConnection } from "./drivers";
+import type { ExternalConnection } from "./types";
 
-const CONEXAO: ConexaoExterna = {
+const CONNECTION: ExternalConnection = {
   id: "conn-1",
   organizationId: "org-1",
   dbType: "postgres",
@@ -51,73 +51,73 @@ const CONEXAO: ConexaoExterna = {
 };
 
 beforeEach(() => {
-  obterPoolMock.mockClear();
-  testarPg.mockClear();
-  fecharPg.mockClear();
-  fecharTodosPg.mockClear();
-  criarDialetoMysqlMock.mockClear();
-  testarMysql.mockClear();
-  fecharMysql.mockClear();
-  fecharTodosMysql.mockClear();
+  getPoolMock.mockClear();
+  checkPg.mockClear();
+  closePg.mockClear();
+  closeAllPg.mockClear();
+  createDialectMysqlMock.mockClear();
+  checkMysql.mockClear();
+  closeMysql.mockClear();
+  closeAllMysql.mockClear();
 });
 
-describe("registro de drivers", () => {
-  it("abrirDialeto (postgres) devolve o dialeto de leitura ligado ao pool da conexão", () => {
-    const dialeto = abrirDialeto(CONEXAO);
-    expect(obterPoolMock).toHaveBeenCalledTimes(1);
-    expect(obterPoolMock).toHaveBeenCalledWith(CONEXAO);
-    for (const metodo of ["listarTabelas", "colunasDaTabela", "lerTabela", "catalogoCompleto"] as const) {
-      expect(typeof dialeto[metodo]).toBe("function");
+describe("driver registry", () => {
+  it("PostgreSQL abrirDialeto returns read dialect bound to connection pool", () => {
+    const dialect = openDialect(CONNECTION);
+    expect(getPoolMock).toHaveBeenCalledTimes(1);
+    expect(getPoolMock).toHaveBeenCalledWith(CONNECTION);
+    for (const method of ["listarTabelas", "colunasDaTabela", "lerTabela", "catalogoCompleto"] as const) {
+      expect(typeof dialect[method]).toBe("function");
     }
   });
 
-  it("a regra de fontes vem da conexão: em modo lista, fonte fora da lista nem chega ao banco", async () => {
-    const dialeto = abrirDialeto({ ...CONEXAO, sourceMode: "list", fontes: [] });
-    // O pool de mentira não tem `connect`: se o dialeto consultasse o banco, isto lançaria TypeError.
-    await expect(dialeto.colunasDaTabela("public", "pedidos")).resolves.toBeNull();
+  it("source rules come from connection; list mode excludes unlisted sources before database", async () => {
+    const dialectLocal = openDialect({ ...CONNECTION, sourceMode: "list", fontes: [] });
+
+    await expect(dialectLocal.colunasDaTabela("public", "pedidos")).resolves.toBeNull();
   });
 
-  it("testarConexao delega ao driver da conexão", async () => {
-    await expect(testarConexao(CONEXAO)).resolves.toEqual({ ok: true });
-    expect(testarPg).toHaveBeenCalledWith(CONEXAO);
+  it("testarConexao delegates to connection driver", async () => {
+    await expect(testConnection(CONNECTION)).resolves.toEqual({ ok: true });
+    expect(checkPg).toHaveBeenCalledWith(CONNECTION);
   });
 
-  it("fecharPool delega ao driver instalado", async () => {
-    await fecharPool("conn-1");
-    expect(fecharPg).toHaveBeenCalledWith("conn-1");
+  it("fecharPool delegates to installed driver", async () => {
+    await closePool("conn-1");
+    expect(closePg).toHaveBeenCalledWith("conn-1");
   });
 
-  it("fecharTodosOsPools delega ao driver instalado", async () => {
-    await fecharTodosOsPools();
-    expect(fecharTodosPg).toHaveBeenCalledTimes(1);
+  it("fecharTodosOsPools delegates to installed driver", async () => {
+    await closeAllPools();
+    expect(closeAllPg).toHaveBeenCalledTimes(1);
   });
 
-  it("abrirDialeto de uma conexão mysql chama criarDialetoMysql com a conexão e a regra, sem tocar no pool do PostgreSQL", () => {
-    const dialeto = abrirDialeto({ ...CONEXAO, dbType: "mysql" });
-    expect(dialeto).toEqual({ marca: "dialeto-mysql" });
-    expect(criarDialetoMysqlMock).toHaveBeenCalledWith({ ...CONEXAO, dbType: "mysql" }, { modo: "all", fontes: [] });
-    expect(obterPoolMock).not.toHaveBeenCalled();
+  it("MySQL abrirDialeto calls criarDialetoMysql with connection and rules without PostgreSQL pool", () => {
+    const dialectLocal2 = openDialect({ ...CONNECTION, dbType: "mysql" });
+    expect(dialectLocal2).toEqual({ marca: "dialeto-mysql" });
+    expect(createDialectMysqlMock).toHaveBeenCalledWith({ ...CONNECTION, dbType: "mysql" }, { modo: "all", fontes: [] });
+    expect(getPoolMock).not.toHaveBeenCalled();
   });
 
-  it("testarConexao de uma conexão mysql devolve o que o driver devolveu, com aviso, sem chamar o teste do PostgreSQL", async () => {
-    await expect(testarConexao({ ...CONEXAO, dbType: "mysql" })).resolves.toEqual({ ok: true, aviso: "cuidado" });
-    expect(testarMysql).toHaveBeenCalledWith({ ...CONEXAO, dbType: "mysql" });
-    expect(testarPg).not.toHaveBeenCalled();
+  it("MySQL testarConexao forwards driver result and warning without PostgreSQL test", async () => {
+    await expect(testConnection({ ...CONNECTION, dbType: "mysql" })).resolves.toEqual({ ok: true, aviso: "cuidado" });
+    expect(checkMysql).toHaveBeenCalledWith({ ...CONNECTION, dbType: "mysql" });
+    expect(checkPg).not.toHaveBeenCalled();
   });
 
-  it("fecharPool chama o fechamento dos DOIS motores", async () => {
-    await fecharPool("conn-1");
-    expect(fecharPg).toHaveBeenCalledWith("conn-1");
-    expect(fecharMysql).toHaveBeenCalledWith("conn-1");
+  it("fecharPool closes BOTH engines", async () => {
+    await closePool("conn-1");
+    expect(closePg).toHaveBeenCalledWith("conn-1");
+    expect(closeMysql).toHaveBeenCalledWith("conn-1");
   });
 
-  it("fecharTodosOsPools chama o fechamento dos DOIS motores", async () => {
-    await fecharTodosOsPools();
-    expect(fecharTodosPg).toHaveBeenCalledTimes(1);
-    expect(fecharTodosMysql).toHaveBeenCalledTimes(1);
+  it("fecharTodosOsPools closes BOTH engines", async () => {
+    await closeAllPools();
+    expect(closeAllPg).toHaveBeenCalledTimes(1);
+    expect(closeAllMysql).toHaveBeenCalledTimes(1);
   });
 
-  it("driverDe('mysql') NÃO lança (o driver está instalado)", () => {
+  it("driverDe('mysql') does NOT throw; driver is installed", () => {
     expect(() => driverDe("mysql")).not.toThrow();
   });
 });

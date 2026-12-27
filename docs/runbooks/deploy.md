@@ -1,8 +1,8 @@
-# Runbook — Deploy em produção (VPS)
+# Runbook — Deploy in production (VPS)
 
-O caminho normal de deploy **não constrói nada na VPS**: o CI publica a imagem no
-GHCR e a VPS só puxa. Construir localmente é exceção de emergência, e tem custo —
-está documentado no fim.
+The normal deployment path **does not build anything on the VPS**: CI publishes the image to
+GHCR and VPS just pull. Building locally is an emergency exception, and has a cost —
+It is documented at the end.
 
 ---
 
@@ -13,37 +13,37 @@ cd /var/www/crm
 docker compose -f docker-compose.prod.yml -f docker-compose.traefik.yml --env-file .env up -d app
 ```
 
-### Os DOIS `-f` são obrigatórios. Sempre.
+### Both `-f` are mandatory. Always.
 
-Esta é a pegadinha que já derrubou o site inteiro em produção (2026-08-05).
+This is the prank that already took the entire site down in production (2026-08-05).
 
-A VPS (Hostinger) vem com um **Traefik próprio** ocupando as portas 80/443.
-`docker-compose.traefik.yml` é o ÚNICO lugar que:
+The VPS (Hostinger) comes with its own **Traefik** occupying ports 80/443.
+`docker-compose.traefik.yml` is the ONLY place that:
 
-- coloca no contêiner `app` as labels de roteamento
+- places the routing labels in the container `app`
   (`traefik.http.routers.deskcomm.rule=Host(...)`);
-- associa o contêiner à rede que o Traefik enxerga (`TRAEFIK_DOCKER_NETWORK`);
-- desliga o `caddy` do compose base por profile (senão dois processos brigam
-  pela mesma porta).
+- associates the container with the network that Traefik sees (`TRAEFIK_DOCKER_NETWORK`);
+- turns off `caddy` from compose base per profile (otherwise two processes fight
+through the same port).
 
-Rodar só com `-f docker-compose.prod.yml` recria o contêiner **sem labels
-nenhuma**. O Traefik deixa de enxergá-lo e o domínio inteiro passa a responder
-`404 page not found` — não é erro do Next, é o 404 genérico do Traefik. A app
-está no ar, saudável, e inalcançável.
+Running with just `-f docker-compose.prod.yml` recreates the container **without labels
+none**. Traefik stops seeing it and the entire domain starts responding
+`404 page not found` — it's not a Next error, it's Traefik's generic 404. The app
+it is in the air, healthy, and unreachable.
 
-**Atrás do proxy do Coolify o mesmo defeito tem outra cara:** no `https` o domínio
-responde **`503`** com o corpo `no available server` (é a rota "catchall" do
-Coolify), e no `http`, `404`. Medido em 07/10/2026
-([`evidence/2026-10-07-coolify-consumo/`](../../evidence/2026-10-07-coolify-consumo/README.md),
-`21b-coolify-503-catchall.txt` traz os códigos, `47-g3-remocao.txt` o corpo); quem procura só o `404` conclui que o roteamento
-está bom.
+**Behind the Coolify proxy, the same defect has another face:** on `https` the domain
+responds **`503`** with the body `no available server` (it's the "catchall" route of
+Coolify), and `http`, `404`. Measured on 10/07/2026
+([`evidence/2026-10-07-coolify-usage/`](../../evidence/2026-10-07-coolify-usage/README.md),
+`21b-coolify-503-catchall.txt` brings the codes, `47-g3-remocao.txt` the body); whoever looks only for `404` concludes that the routing
+it is good.
 
 ---
 
-## 2. Verificação pós-deploy (não pule)
+## 2. Post-deploy verification (don't skip)
 
-`healthy` no `docker ps` **não prova que o site está acessível** — o healthcheck
-é um probe TCP interno e passa mesmo com o roteamento quebrado. Verifique as
+`healthy` on `docker ps` **does not prove that the site is accessible** — healthcheck
+It is an internal TCP probe and passes even with broken routing. Check the
 duas coisas:
 
 ```bash
@@ -68,38 +68,38 @@ curl -s -o /dev/null -w '%{http_code}\n' https://<DOMAIN>/app
 
 ---
 
-## 3. Fluxo completo (do código à produção)
+## 3. Complete flow (from code to production)
 
 ```
 commit → push → PR → merge na main → CI publica imagem → VPS puxa
 ```
 
-1. **Commit + push** numa branch de feature. Trabalho que fica só no disco da
-   VPS não existe: o CI não o vê, some se a VPS for reconstruída, e é invisível
-   pra qualquer outra pessoa.
-2. **PR e merge na `main`.** `publish-image.yml` dispara em push na `main` (ou
-   tag `v*`) e publica **quatro** imagens — `deskcommcrm`, `deskcomm-worker`,
-   `deskcomm-scheduler` e `deskcomm-voice-agent` — sempre na mesma versão. O build pesado roda nos
-   runners do GitHub, nunca na VPS do usuário.
-3. **Deploy na VPS.** Numa instalação real isto é `bash hostgator-setup-kit/update.sh`,
-   não um `up -d` na mão: ele puxa a tag publicada, re-aplica o `baseline.sql`,
-   faz backup antes e grava as quatro imagens no `.env`.
+1. **Commit + push** to a feature branch. Work that remains only on the disk
+VPS does not exist: the CI does not see it, it disappears if the VPS is rebuilt, and it is invisible
+for anyone else.
+2. **PR and merges at `main`.** `publish-image.yml` triggers a push at `main` (or
+tag `v*`) and publishes **four** images — `deskcommcrm`, `deskcomm-worker`,
+`deskcomm-scheduler` and `deskcomm-voice-agent` — always in the same version. The heavy build runs on
+GitHub runners, never on the user's VPS.
+3. **Deploy on VPS.** In a real installation this is `bash hostgator-setup-kit/update.sh`,
+not a `up -d` in hand: he pulls the published tag, re-applies the `baseline.sql`,
+make a backup beforehand and save the four images to `.env`.
 
-Para uma instalação nova em Oracle Ampere A1/Ubuntu (`linux/arm64`), siga
-[`oracle-arm64.md`](oracle-arm64.md). O workflow publica os índices AMD64/ARM64;
-numa VPS ARM64 o `install.sh` e o `update.sh` conferem a plataforma da release
-numérica e a WAHA efetiva **antes** dos efeitos persistentes (em AMD64 o caminho
-segue o de antes). O modo single-server também
-verifica cada imagem da ref fixada do Supabase. Push na branch ou atualização
-do GitHub **não atualiza a VPS automaticamente**: a atualização é explícita.
+For a fresh installation on Oracle Ampere A1/Ubuntu (`linux/arm64`), follow
+[`oracle-arm64.md`](oracle-arm64.md). The workflow publishes the indexes AMD64/ARM64;
+on a VPS ARM64 `install.sh` and `update.sh` check the release platform
+numeric and the effective WAHA **before** persistent effects (at AMD64 the path
+follow as before). Single-server mode also
+checks each image from Supabase's pinned ref. Push to branch or update
+from GitHub **does not update the VPS automatically**: the update is explicit.
 
-### Primeiro upgrade de uma instalação com kit antigo (ARM64)
+### First upgrade of an installation with old kit (ARM64)
 
-Um `update.sh` antigo pode sincronizar o Supabase e gravar cron **antes** de
-baixar o kit novo. Para a primeira transição, faça a sonda somente-leitura a
-partir de um clone separado da **mesma origem/fork** e da **mesma versão
-numérica** que será instalada. Substitua `vX.Y.Z` pela release publicada e
-`/var/www/crm` pela pasta real da instalação; não use `stable` ou `latest`:
+An old `update.sh` can sync Supabase and write cron **before**
+download the new kit. For the first transition, make the probe read-only
+from a separate clone of the **same origin/fork** and the **same version
+numeric** that will be installed. Replace `vX.Y.Z` with the published release and
+`/var/www/crm` for the actual installation folder; do not use `stable` or `latest`:
 
 ```bash
 CHECK_DIR="$(mktemp -d)"
@@ -110,26 +110,26 @@ cd /var/www/crm
 bash hostgator-setup-kit/update.sh --to vX.Y.Z
 ```
 
-Se a sonda falhar, **não rode** o updater antigo. Ela confere as quatro imagens
-do CRM e a `WAHA_IMAGE` efetiva para a arquitetura da VPS sem alterar `.env`,
-volumes, contêineres ou banco. Uma WAHA personalizada/Plus incompatível precisa
-de uma imagem apropriada escolhida pelo operador; o kit não a substitui. Depois
-da primeira transição, o `update.sh` novo faz esse pré-voo antes de backup,
-checkout e da atualização do Supabase (o cron do agente e o modo de cadastro do
-GoTrue seguem antes da decisão de versão, como sempre). O backup do updater continua necessário;
-uma sonda verde não equivale a backup nem garante rollback automático do banco.
+If the probe fails, **do not run** the old updater. She checks the four images
+of CRM and the effective `WAHA_IMAGE` for the VPS architecture without changing `.env`,
+volumes, containers or database. An incompatible custom/Plus WAHA needs
+of an appropriate image chosen by the operator; the kit does not replace it. After
+of the first transition, the new `update.sh` does this pre-flight before backup,
+checkout and Supabase update (the agent's cron and the agent's registration mode
+GoTrue follow before the version decision, as always). The updater backup is still necessary;
+a green probe does not equate to a backup nor does it guarantee automatic rollback of the database.
 
-> **`latest` não é a última release.** Ele é publicado a partir da branch default, então
-> segue o **topo da `main`** — código ainda não lançado. Quem quer a última release usa
-> `stable`; quem opera um cliente usa o número da versão. Ver
+> **`latest` is not the latest release.** It is published from the default branch, so
+> follows the **top of `main`** — code not yet released. Anyone who wants the latest release uses
+> `stable`; Whoever operates a client uses the version number. See
 > [`../doctrine/packaging.md`](../doctrine/packaging.md).
 
 ---
 
-## 4. Exceção: imagem construída na VPS
+## 4. Exception: image built on VPS
 
-Só quando é preciso validar algo em produção **antes** de a imagem oficial
-existir (ex.: CI ainda rodando e um bug bloqueando o usuário).
+Only when it is necessary to validate something in production **before** the official image
+exist (e.g. CI still running and a bug blocking the user).
 
 ```bash
 APP_IMAGE=deskcomm-app:local docker compose \
@@ -139,102 +139,102 @@ APP_IMAGE=deskcomm-app:local APP_PULL_POLICY=never docker compose \
   -f docker-compose.prod.yml -f docker-compose.traefik.yml --env-file .env up -d app
 ```
 
-O `docker-compose.build.yml` também cobre `worker` e `scheduler` — troque
-`app` pelo serviço que você precisa construir. Eles têm `build:` no próprio
-compose de produção (é o escape que faz a instalação sobreviver a um registry
-fora do ar), mas é o override que traz o `pull_policy: never`; sem ele o
+`docker-compose.build.yml` also covers `worker` and `scheduler` — switch
+`app` for the service you need to build. They have `build:` on their own
+production compose (it is the escape that makes the installation survive a registry
+out of the air), but it is the override that brings the `pull_policy: never`; without him the
 `up -d` volta a buscar a imagem publicada.
 
-**Isto é dívida, não um caminho paralelo.** A imagem existe só no disco daquela
-VPS: não está no registry, não está no git, e qualquer `docker compose up -d`
-sem `APP_PULL_POLICY=never` a substitui pela do GHCR — silenciosamente, sem erro
-nenhum, revertendo o que você acabou de subir.
+**This is debt, not a parallel path.** The image exists only on the disk of that
+VPS: is not in the registry, is not in git, and any `docker compose up -d`
+without `APP_PULL_POLICY=never` replaces it with the GHCR one — silently, without error
+none, reversing what you just climbed.
 
-Requisitos: >= 4 GB de RAM **ou** swap (medido: ~4min num VPS de 3.8 GB com 4 GB
-de swap) — e isto é o requisito **deste caminho de exceção**, não da operação
-normal. A régua de operação é outra, e não mudou. Ela tem três parcelas, e **duas
-são medidas e uma é herdada** — a distinção importa porque a herdada é a que
-costuma ser citada como se fosse nossa:
+Requisitos: >= 4 GB RAM **or** swap (measured: ~4min on a 3.8 GB VPS with 4 GB
+swap) — and this is the requirement **of this exception path**, not of the operation
+normal. The operating rule is different, and has not changed. It has three installments, and **two
+are measured and one is inherited** — the distinction matters because the inherited one is the one that
+is often cited as if it were our own:
 
-| parcela                                                      | estado                                                   | como conferir                                                          |
+| installment | status | how to check |
 | ------------------------------------------------------------ | -------------------------------------------------------- | ---------------------------------------------------------------------- |
-| 7 contêineres                                                | **medido**                                               | `docker compose -f docker-compose.prod.yml config --services \| wc -l` |
+| 7 containers | **measured** | `docker compose -f docker-compose.prod.yml config --services \| wc -l` |
 | `mem_limit` somando 2560m (app 768 + worker 512 + waha 1280) | **medido**                                               | `grep -n 'mem_limit' docker-compose.prod.yml`                          |
-| ~150 MB por número de WhatsApp                               | **herdado do upstream WAHA**, nunca medido neste projeto | `docker stats --no-stream` na sua VPS                                  |
+| ~150 MB per number of WhatsApp | **inherited from upstream WAHA**, never measured in this project | `docker stats --no-stream` on your VPS |
 
-O terceiro número vem de `docs/research/reference-synthesis.md` (síntese do curso
-WAHA, 2026-05), não de uma medição nossa — e circula em sete documentos que se
-citam entre si. Uma medição pontual na produção do projeto (2026-08-14, **uma**
-sessão pareada, VPS compartilhada com outras stacks) deu **304,5 MiB no contêiner
-`waha` inteiro**, contra o `mem_limit` de 1280 MiB. Um ponto não decompõe baseline
-e sessão: para isso seriam necessários dois números pareados, e não é ensaio que
-se faça numa instalação viva.
+The third number comes from `docs/research/reference-synthesis.md` (course summary
+WAHA, 2026-05), not from our measurement — and circulates in seven documents that
+quote each other. A point measurement in project production (2026-08-14, **one**
+paired session, VPS shared with other stacks) gave **304.5 MiB in the container
+`waha` integer**, against `mem_limit` of 1280 MiB. A point does not decompose baseline
+and session: for this two paired numbers would be necessary, and it is not a rehearsal that
+be carried out in a live installation.
 
-**Nada disso mexe no tier recomendado.** A régua que sustenta os 4 GB é a soma da
-stack em operação, não o WAHA isolado — e a folga existe justamente porque a
-parcela por sessão não é conhecida com precisão.
+**None of this affects the recommended tier.** The ruler that supports the 4 GB is the sum of
+stack in operation, not the isolated WAHA — and the slack exists precisely because the
+portion per session is not precisely known.
 
-Ao terminar, feche o ciclo — merge na `main` e volte a VPS pra imagem oficial.
+When finished, close the cycle — merge into `main` and return the VPS to the official image.
 
 ---
 
-## 5. Atrás de NAT — Cloudflare Tunnel
+## 5. Behind NAT — Cloudflare Tunnel
 
-Quando a VPS está atrás de NAT (ou de CGNAT, ou numa rede que proíbe entrada), **nada
-publica 80/443** e o Caddy nunca obtém certificado Let's Encrypt. A saída é o Cloudflare
-Tunnel: o contêiner `cloudflared` abre uma conexão de saída para a borda da Cloudflare, e
-é ela que atende o domínio. Nenhuma porta de entrada é necessária.
+When the VPS is behind NAT (or CGNAT, or on a network that prohibits entry), **nothing
+publishes 80/443** and Caddy never obtains Let's Encrypt certificate. The output is Cloudflare
+Tunnel: the container `cloudflared` opens an outgoing connection to the edge of Cloudflare, and
+it is the one that serves the domain. No gateway is required.
 
-O comando leva o override do túnel (o Caddy fica desligado por profile):
+The command overrides the tunnel (Caddy is turned off per profile):
 
 ```bash
 docker compose -f docker-compose.prod.yml -f docker-compose.cloudflared.yml --env-file .env up -d
 ```
 
-O kit faz isso sozinho quando o `.env` diz `REVERSE_PROXY=cloudflared` — inclusive no
-`update.sh`. A configuração do túnel **não mora no repo**: é administrada no painel
-(Zero Trust > Networks > Tunnels). O `.env` guarda só o token:
+The kit does this on its own when `.env` says `REVERSE_PROXY=cloudflared` — even in the
+`update.sh`. The tunnel configuration **does not live in the repo**: it is managed in the dashboard
+(Zero Trust > Networks > Tunnels). `.env` only stores the token:
 
 ```env
 REVERSE_PROXY=cloudflared
 CLOUDFLARE_TUNNEL_TOKEN=<token do túnel>
 ```
 
-Passos no painel:
+Steps on the dashboard:
 
-1. crie o túnel e copie o token para `CLOUDFLARE_TUNNEL_TOKEN`;
-2. em **Public Hostnames**, aponte o domínio para o serviço `http://app:3000` (nome
-   `app`, **não** `https` e **não** o IP do host — o TLS termina na Cloudflare);
-3. aponte `DOMAIN`, `NEXT_PUBLIC_APP_URL` e `NEXT_PUBLIC_ADMIN_URL` para esse mesmo
-   hostname (`https://…`) e liste-o nos redirects do Supabase Auth;
-4. (opcional) bloqueie `/api/v1/webhooks/waha` também no WAF (`Security > WAF > Custom
-rules`). Neste modo o 403 que o Caddy dava não existe; quem recusa o que chega pela borda
-   é o próprio app — ver `docs/threat-model.md` §1.1.
+1. create the tunnel and copy the token to `CLOUDFLARE_TUNNEL_TOKEN`;
+2. in **Public Hostnames**, point the domain to the service `http://app:3000` (name
+`app`, **not** `https` and **not** the host IP — TLS ends at Cloudflare);
+3. point `DOMAIN`, `NEXT_PUBLIC_APP_URL` and `NEXT_PUBLIC_ADMIN_URL` to the same
+hostname (`https://…`) and list it in the Supabase Auth redirects;
+4. (optional) block `/api/v1/webhooks/waha` also in WAF (`Security > WAF > Custom
+rules`). In this mode the 403 that the Caddy gave does not exist; who refuses what comes over the edge
+it's the app itself — see `docs/threat-model.md` §1.1.
 
 Notas:
 
-- **Single-server (Supabase self-hosted) não é suportado.** O instalador recusa
-  `REVERSE_PROXY=cloudflared` nesse modo: as APIs do Supabase dependem do Caddy.
-- A borda da Cloudflare corta HTTP acima de ~100s (504/524). O webhook do WAHA é interno e
-  não passa pelo túnel.
-- Verificação: `docker compose -f docker-compose.prod.yml -f docker-compose.cloudflared.yml
---env-file .env config --services` deve listar `cloudflared` e **não** listar `caddy`.
+- **Single-server (Supabase self-hosted) is not supported.** Installer refuses
+`REVERSE_PROXY=cloudflared` in this mode: the APIs of Supabase depend on the Caddy.
+- The Cloudflare edge cuts off HTTP above ~100s (504/524). The WAHA webhook is internal and
+does not go through the tunnel.
+- Check: `docker compose -f docker-compose.prod.yml -f docker-compose.cloudflared.yml
+--env-file .env config --services` must list `cloudflared` and **not** list `caddy`.
 
-## Recuperar uma tentativa pela tela
+## Recall an attempt via the screen
 
-O botão de força só é oferecido depois de uma falha quando o agente em execução
-anuncia suporte e confirma uma instalação oficial recente. Ele registra um pedido
-restrito, não um comando do navegador. A intenção chega ao próximo heartbeat e
-faz o kit reaplicar a versão derivada da tentativa, inclusive quando a tag já está
-no disco, com backup e conferências preservados.
+The power button is only offered after a failure when the running agent
+announces support and confirms a recent official installation. He registers an order
+restricted, not a browser command. The intention arrives at the next heartbeat and
+makes the kit reapply the version derived from the attempt, even when the tag is already
+on disk, with backup and conferences preserved.
 
-A confirmação de versão não equivale a uma chamada de voz comprovada. O
-healthcheck da voz mede apenas o listener AudioSocket interno. Contêiner antigo
-sem essa definição precisa receber a imagem publicada nova pelo caminho normal
-de atualização; ele não ganha saúde por mudar apenas o monitor. Quem já usa voz
-preserva o perfil `telefonia`; instalações sem voz não o ativam para satisfazer a
-confirmação. Ausência, divergência ou personalização mantêm a explicação e pedem
-conferência, sem prometer uma execução que o host vai recusar.
+Version confirmation is not equivalent to a verified voice call. THE
+voice healthcheck measures only the internal AudioSocket listener. Old container
+Without this definition, you need to receive the new published image via the normal path
+update; he doesn't gain health by just changing the monitor. Who already uses voice
+preserves profile `telefonia`; voiceless installations do not activate it to satisfy the
+confirmation. Absence, divergence or personalization maintain the explanation and ask for
+conference, without promising an execution that the host will refuse.
 
-O fluxo e os limites de prova estão em
-[`forca-atualizacao-host.md`](../testing/forca-atualizacao-host.md).
+The flow and limits of proof are in
+[`forca-atualizacao-host.md`](../testing/force-update-host.md).

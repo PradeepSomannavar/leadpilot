@@ -112,7 +112,7 @@ services:
     # qualquer host: em arm64 o contêiner roda por emulação (Docker Desktop traz
     # Rosetta/qemu; numa VM arm64, o qemu-user estático registrado no binfmt).
     # É a mesma escolha que o `docker-compose.yml` da raiz já faz para a mesma
-    # imagem, e o teste `tests/unit/plataforma-do-canal-no-compose-local.test.ts`
+    # imagem, e o teste `tests/unit/platform-of-channel-in-compose-local.test.ts`
     # guarda que ela não suma.
     #
     # O `docker-compose.prod.yml` NÃO fixa plataforma de propósito: lá a imagem

@@ -6,7 +6,7 @@
 --
 -- `lead.updated` nasce de `updateLeadHandler` (PATCH /api/v1/leads/[id]) com
 -- `p_payload = { fields }`, onde `fields` são os NOMES das colunas que a edição
--- realmente mudou (`lib/leads/campos-alterados.ts`) — nunca os valores (§9:
+-- realmente mudou (`lib/leads/fields-changed.ts`) — nunca os valores (§9:
 -- nenhuma PII nova em log, evento ou webhook). O evento existe desde a wave 6.
 --
 -- O que faltava era consumidor: a 0239 colocou o tipo na lista de REGISTRO, e o
@@ -23,9 +23,9 @@
 --   toda instalação existente, e reescrever migration aplicada é proibido).
 --
 -- Nada mais muda: a lista continua idêntica à da 9212, com este tipo só.
--- `tests/unit/evento-de-fato-nao-fica-pendente.test.ts` é quem cobra o par
+-- `tests/unit/event-of-fact-not-stays-pending.test.ts` é quem cobra o par
 -- (tipo com consumidor NÃO pode estar na lista) e a igualdade com o baseline;
--- `tests/invariants/lead-updated-dispara-automacao.test.ts` prova o caminho
+-- `tests/invariants/lead-updated-triggers-automation.test.ts` prova o caminho
 -- inteiro contra Postgres: a edição emite, a linha NASCE `pending`, o dreno a
 -- consome e a regra dispara — e que a alteração de OUTRO campo não dispara.
 --

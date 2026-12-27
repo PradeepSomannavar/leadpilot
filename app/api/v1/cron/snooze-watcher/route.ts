@@ -1,21 +1,4 @@
-/**
- * GET/POST /api/v1/cron/snooze-watcher — Onda 5.3 (snooze por conversa).
- *
- * Varre conversas com `snooze_until` vencido (<= now). Para cada uma, limpa
- * o snooze SEMPRE (evita reprocessar no próximo tick). Se o lead NÃO
- * respondeu desde que o snooze foi criado (last_inbound_at <= snoozed_at, ou
- * nunca respondeu) e a conversa não está closed/archived, reabre
- * (status='open') e cria um aviso interno `snooze_expired` — nada é enviado
- * ao cliente.
- *
- * Auth: mesmo contrato dos demais crons (Bearer INTERNAL_CRON_SECRET|
- * INTERNAL_SECRET, fail-closed).
- *
- * NOTA DE DEPLOY: não há `vercel.json` neste repo (self-host). O kit
- * self-host precisa agendar esta rota (ex.: a cada 5 min) no container
- * `scheduler` com o Bearer secret configurado — sem isso o snooze nunca
- * expira sozinho.
- */
+/** GET/POST /api/v1/cron/snooze-watcher — Wave 5.3 (per-conversation snooze). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -23,12 +6,12 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/floor-idle";
 
 export const dynamic = "force-dynamic";
 
-/** Max conversas processadas por invocação (safety cap). */
+/** Maximum conversations processed per invocation (safety cap). */
 const SCAN_LIMIT = 200;
 
 interface DueConversation {
@@ -39,15 +22,7 @@ interface DueConversation {
   status: string;
 }
 
-/**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo.
- *
- * O portão abaixo é saída antecipada da ROTA INTEIRA: em instalação ociosa a
- * rota sai antes de tudo isto. `tests/unit/cron-passa-pelo-portao.test.ts` lê o
- * AST deste arquivo e reprova quando o que está de fato abaixo do portão diverge
- * desta lista — passo novo que não roda na instalação parada não pode nascer
- * sem alguém ver.
- */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const nowIso",
@@ -64,15 +39,12 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): Uma conversa com soneca vencida é o único trabalho desta rodada.
-  // A saída vem antes de qualquer consulta da rodada, e o portão responde de um
-  // retrato em memória (`lib/cron/piso-ocioso.ts`): esta rota ia ao PostgREST a
-  // cada batida só para descobrir que a fila está vazia.
-  if (await recursoOcioso("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  // THE IDLE FLOOR (#3731): a conversation with an expired snooze is the only work of this run.
+  if (await idleResource("fila_de_soneca")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
   const nowIso = new Date().toISOString();
@@ -93,9 +65,8 @@ async function handle(req: NextRequest): Promise<Response> {
   let reopened = 0;
 
   for (const c of conversations) {
-    // Comparar como Date, não string: dois timestamptz ISO com formatos sutilmente
-    // diferentes (Z vs +00:00, frações de precisão distinta) quebrariam a ordem
-    // lexicográfica — e esta comparação decide se a conversa reabre.
+    // Compare as Date, not string: two ISO timestamptz with subtly
+    // different formats (Z vs +00:00, distinct precision fractions) would break the order …
     const leadReplied = !!(
       c.last_inbound_at &&
       c.snoozed_at &&
@@ -105,10 +76,8 @@ async function handle(req: NextRequest): Promise<Response> {
     const willReopen = !leadReplied && c.status !== "closed" && c.status !== "archived";
     const fields = willReopen ? { ...clear, status: "open", last_message_at: nowIso } : clear;
 
-    // O clear É o claim atômico: `.not("snooze_until","is",null)` garante que só
-    // quem ainda vê o snooze não-nulo processa a row. Se dois ticks concorrentes
-    // (double-schedule / curl manual durante o cron) leem a mesma row, só o
-    // primeiro atualiza — o segundo recebe 0 linhas e pula, sem aviso duplicado.
+    // The clear is the atomic claim: `.not("snooze_until","is",null)` guarantees that only
+    // whoever still sees the non-null snooze processes the row.
     const { data: claimed } = await admin
       .from("conversations")
       .update(fields)
@@ -116,14 +85,14 @@ async function handle(req: NextRequest): Promise<Response> {
       .not("snooze_until", "is", null)
       .select("id")
       .maybeSingle();
-    if (!claimed) continue; // outro tick já processou esta conversa
+    if (!claimed) continue; // another tick already processed this conversation
 
     if (willReopen) {
       await admin.from("agent_inbox_items").insert({
         organization_id: c.organization_id,
         kind: "snooze_expired",
         severity: "warn",
-        title: "Lead não respondeu no prazo",
+        title: "Lead didn't reply in time",
         ref_kind: "conversation",
         ref_id: c.id,
       });
@@ -131,8 +100,8 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  // Ver comentário em followup-flow-worker: varredura que não reabriu nada não
-  // é mutação, e não tem por que ocupar linha na auditoria.
+  // See the comment in followup-flow-worker: a sweep that reopened nothing isn't
+  // a mutation, and there's no reason to take a line in the audit.
   if (reopened > 0) {
     void audit({
       action: "conversation.snooze_watcher_run",

@@ -12,42 +12,42 @@ describe("ResetPasswordForm", () => {
   it("confirma a nova senha e permite visualizar cada campo separadamente", () => {
     render(<ResetPasswordForm />);
 
-    const password = screen.getByLabelText("Nova senha");
-    const confirmation = screen.getByLabelText("Confirmar nova senha");
+    const password = screen.getByLabelText("New password");
+    const confirmation = screen.getByLabelText("Confirm new password");
 
     expect(password).toHaveAttribute("type", "password");
     expect(confirmation).toHaveAttribute("type", "password");
     expect(password).toHaveAttribute("autocomplete", "new-password");
     expect(confirmation).toHaveAttribute("autocomplete", "new-password");
 
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar nova senha" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show new password" }));
     expect(password).toHaveAttribute("type", "text");
     expect(confirmation).toHaveAttribute("type", "password");
-    expect(screen.getByRole("button", { name: "Ocultar nova senha" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Hide new password" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar confirmação da senha" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show password confirmation" }));
     expect(confirmation).toHaveAttribute("type", "text");
     expect(
-      screen.getByRole("button", { name: "Ocultar confirmação da senha" }),
+      screen.getByRole("button", { name: "Hide password confirmation" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
 
   it("mostra a força da senha e os requisitos conforme a pessoa digita", () => {
     render(<ResetPasswordForm />);
 
-    const password = screen.getByLabelText("Nova senha");
-    const meter = screen.getByRole("meter", { name: "Força da senha" });
+    const password = screen.getByLabelText("New password");
+    const meter = screen.getByRole("meter", { name: "Password strength" });
 
     expect(meter).toHaveAttribute("aria-valuenow", "0");
-    expect(screen.getByTestId("password-strength-label")).toHaveTextContent("Muito fraca");
+    expect(screen.getByTestId("password-strength-label")).toHaveTextContent("Very weak");
 
     fireEvent.change(password, { target: { value: "Senha123!" } });
 
     expect(meter).toHaveAttribute("aria-valuenow", "4");
-    expect(meter).toHaveAttribute("aria-valuetext", "Forte");
-    expect(screen.getByTestId("password-strength-label")).toHaveTextContent("Forte");
+    expect(meter).toHaveAttribute("aria-valuetext", "Strong");
+    expect(screen.getByTestId("password-strength-label")).toHaveTextContent("Strong");
   });
 });

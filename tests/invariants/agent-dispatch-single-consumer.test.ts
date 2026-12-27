@@ -4,17 +4,6 @@ import pg from "pg";
 import { drainTick } from "@/lib/agent-engine/edge/crm/drain";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 
-/**
- * Fase 4A-1 — consumidor ÚNICO de ai_agent.dispatch_requested.
- *
- * Roda contra o Postgres efêmero do test-db.sh (baseline aplicado — inclui o
- * harness 0050) usando o CÓDIGO REAL do drain do engine. Congela:
- *   1. 1 evento → exatamente 1 job (nem zero, nem dois);
- *   2. re-drenar não duplica (evento done + dedup por source_event_id);
- *   3. o claim CAS do consumidor nativo (dispatchAgents) NÃO consegue pegar um
- *      evento que o engine já consumiu (status != pending) — mecanicamente.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -39,7 +28,7 @@ const DRAIN_KNOBS = {
   batchSize: 20,
   intervalMs: 100,
   idleIntervalMs: 100,
-  debounceMs: 0, // sem debounce: o job nasce imediatamente drenável no teste
+  debounceMs: 0,
   reapTimeoutMs: 300_000,
 };
 
@@ -73,11 +62,6 @@ beforeAll(async () => {
     [MSG, ORG, CONV, SESSION, CONTACT],
   );
 
-  // Agente PUBLICADO para a sessão — premissa que este teste sempre teve
-  // implícita e que o drain agora cobra: sem ninguém que possa atender, ele
-  // pula o turno de propósito, para não pagar LLM com o agente desligado.
-  // Sem esta linha o teste mediria a guarda de custo, não a unicidade do
-  // consumidor, que é o que ele existe para congelar.
   await pool.query(
     `insert into ai_agents (id, organization_id, name, system_prompt)
      values ($1, $2, 'Agente Prova', 'você é um atendente') on conflict (id) do nothing`,
@@ -111,8 +95,8 @@ async function insertDispatchEvent(): Promise<string> {
   return rows[0]!.id;
 }
 
-describe("4A-1 — dispatch_requested tem consumidor ÚNICO", () => {
-  it("1 evento → o drain do engine gera EXATAMENTE 1 job", async () => {
+describe("4A-1 — dispatch_requested has SINGLE consumer", () => {
+  it("1 event → the engine drain generates EXACTLY 1 job", async () => {
     const eventId = await insertDispatchEvent();
 
     await drainTick(pool, DRAIN_KNOBS, log);
@@ -131,7 +115,7 @@ describe("4A-1 — dispatch_requested tem consumidor ÚNICO", () => {
     expect(ev[0]!.status).toBe("done");
     expect(ev[0]!.consumed_by).toContain("agent-engine");
 
-    // re-drenar N vezes NÃO duplica: o evento saiu de 'pending'.
+
     await drainTick(pool, DRAIN_KNOBS, log);
     await drainTick(pool, DRAIN_KNOBS, log);
     const { rows: jobsAfter } = await pool.query(
@@ -141,12 +125,12 @@ describe("4A-1 — dispatch_requested tem consumidor ÚNICO", () => {
     expect(jobsAfter[0]!.n).toBe(1);
   });
 
-  it("o claim CAS do consumidor NATIVO não pega evento já consumido pelo engine", async () => {
+  it("the CAS claim of the NATIVO consumer does not pick up an event already consumed by the engine", async () => {
     const eventId = await insertDispatchEvent();
-    await drainTick(pool, DRAIN_KNOBS, log); // engine consome
+    await drainTick(pool, DRAIN_KNOBS, log);
 
-    // Réplica exata do claim do dispatchAgents (lib/ai/dispatcher/index.ts):
-    // UPDATE ... WHERE id = $1 AND status = 'pending'. Consumido ⇒ 0 linhas.
+
+
     const { rowCount } = await pool.query(
       `update event_log set status = 'processing', updated_at = now()
        where id = $1 and status = 'pending'`,
@@ -155,12 +139,12 @@ describe("4A-1 — dispatch_requested tem consumidor ÚNICO", () => {
     expect(rowCount).toBe(0);
   });
 
-  it("dedup por unique: enqueue repetido do MESMO source_event_id não cria 2º job", async () => {
+  it("dedup by unique: repeated enqueue of the SAME source_event_id does not create 2nd job", async () => {
     const eventId = await insertDispatchEvent();
     await drainTick(pool, DRAIN_KNOBS, log);
 
-    // corrida residual: outro processo tentando inserir job para o mesmo evento
-    // esbarra na unique (organization_id, source_event_id).
+
+
     await expect(
       pool.query(
         `insert into job_queue (organization_id, contact_id, kind, source_event_id, payload)

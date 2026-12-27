@@ -1,15 +1,15 @@
-# Como subir o seu DeskcommCRM na HostGator (passo a passo, sem enrolação)
+# How to upgrade your DeskcommCRM to HostGator (step by step, no messing around)
 
-Este guia leva você do zero — sem servidor, sem nada — até o seu CRM no ar, com
-WhatsApp conectado e IA respondendo. **Não precisa saber programar.** Se travar em
-algum passo, o assistente do Claude Code faz por você (veja o [Caminho fácil](#caminho-fácil-o-claude-code-faz-por-você)).
+This guide takes you from scratch — without a server, without anything — to having your CRM live, with
+WhatsApp connected and AI responding. **You don't need to know how to program.** If you get stuck
+Some step, Claude Code's assistant does it for you (see [Easy way](#caminho-fácil-o-claude-code-faz-por-você)).
 
-> ⏱️ Tempo estimado: **20 a 40 minutos**, a maior parte esperando o domínio "propagar".
-> 💰 Custo: o software é **grátis**. Você paga só a hospedagem (VPS) e, se quiser, a IA por uso.
+> ⏱️ Estimated time: **20 to 40 minutes**, most of it waiting for the domain to "propagate".
+> 💰 Cost: the software is **free**. You only pay for hosting (VPS) and, if you want, AI per use.
 
 ---
 
-## Visão geral (o que vamos montar)
+## Overview (what we are going to assemble)
 
 ```
 Seu domínio  →  Servidor VPS (HostGator)  →  DeskcommCRM rodando
@@ -22,143 +22,143 @@ Banco de dados: Supabase (grátis)   ·   IA: Anthropic (paga por uso)
 
 ---
 
-## Antes de começar, você vai precisar de 3 contas
+## Before you start, you will need 3 accounts
 
-| O quê | Onde | Custo |
+| What | Where | Cost |
 |---|---|---|
 | **Servidor VPS** | HostGator (links abaixo) | pago (mensal) |
-| **Banco de dados** | [supabase.com](https://supabase.com) | grátis |
-| **IA** | [console.anthropic.com](https://console.anthropic.com) | pago por uso |
+| **Database** | [supabase.com](https://supabase.com) | free |
+| **AI** | [console.anthropic.com](https://console.anthropic.com) | pay per use |
 
-Crie a conta do Supabase e da Anthropic agora (leva 2 min cada). O VPS a gente
-contrata no passo 1.
-
----
-
-## Passo 1 — Contrate o servidor (VPS) na HostGator
-
-O DeskcommCRM roda num **VPS com Docker**. A opção mais fácil é um VPS que **já vem
-com Docker instalado**:
-
-- 👉 **[VPS com GatorClaw](https://www.hostgator.com.br/52708-142-3-53.html)** — recomendado, Docker pronto
-- 👉 **[VPS com OpenClaw](https://www.hostgator.com.br/52708-141-3-52.html)** — Docker pronto
-- 👉 **[VPS com n8n](https://www.hostgator.com.br/52708-137-3-46.html)** — Docker pronto
-- 👉 **[VPS padrão](https://www.hostgator.com.br/52708-13-3-12.html)** — funciona também (a gente instala o Docker)
-- 👉 **[Servidor Dedicado](https://www.hostgator.com.br/52708-2-3-11.html)** — só se você atende MUITO volume
-
-**Plano recomendado: VPS NVMe 4** (2 vCPU / 4 GB / 100 GB NVMe) — é exatamente o mínimo
-que o runbook de produção declara. A stack sobe num NVMe 2, mas opera no limite.
-(Não precisa dos planos
-grandes — o CRM vem "pré-montado", o servidor não fica compilando nada).
-
-Ao contratar, a HostGator te envia por e-mail o **IP do servidor**, um **usuário**
-(geralmente `root`) e uma **senha**. Guarde isso.
-
-> Não tem domínio ainda? Você pode registrar um junto com a HostGator na contratação.
+Create Supabase and Anthropic accounts now (takes 2 minutes each). VPS us
+hire in step 1.
 
 ---
 
-## Passo 2 — Entre no servidor
+## Step 1 — Rent the server (VPS) from HostGator
 
-No seu computador, abra o **Terminal** (no Windows: "PowerShell"; no Mac: "Terminal")
-e digite, trocando pelo IP que a HostGator te mandou:
+DeskcommCRM runs on a **VPS with Docker**. The easiest option is a VPS that **already comes with
+with Docker installed**:
+
+- 👉 **[VPS with GatorClaw](https://www.hostgator.com.br/52708-142-3-53.html)** — recommended, Docker ready
+- 👉 **[VPS with OpenClaw](https://www.hostgator.com.br/52708-141-3-52.html)** — Docker ready
+- 👉 **[VPS with n8n](https://www.hostgator.com.br/52708-137-3-46.html)** — Docker ready
+- 👉 **[standard VPS](https://www.hostgator.com.br/52708-13-3-12.html)** — works too (we install Docker)
+- 👉 **[Dedicated Server](https://www.hostgator.com.br/52708-2-3-11.html)** — only if you handle a LOT of volume
+
+**Recommended plan: VPS NVMe 4** (2 vCPU / 4 GB / 100 GB NVMe) — exactly the minimum
+that the production runbook declares. The stack goes up by NVMe 2, but operates at the limit.
+(No need for plans
+large — the CRM comes "pre-assembled", the server is not compiling anything).
+
+When hiring, HostGator sends you the **server IP**, a **user** by email
+(usually `root`) and a **password**. Keep that.
+
+> Don't have a domain yet? You can register one with HostGator upon hiring.
+
+---
+
+## Step 2 — Join the server
+
+On your computer, open **Terminal** (on Windows: "PowerShell"; on Mac: "Terminal")
+and type, changing it to the IP that HostGator sent you:
 
 ```bash
 ssh -p 22022 root@SEU-IP-AQUI
 ```
 
-O `-p 22022` é a porta: o SSH da VPS da HostGator escuta na **22022**, não na 22 padrão —
-sem ele a conexão dá "porta fechada" ou fica parada até desistir.
+`-p 22022` is the port: HostGator's VPS SSH listens on **22022**, not the default 22 —
+without it, the connection is "closed" or stops until it gives up.
 
-Ele vai pedir a senha (ao digitar, não aparece nada na tela — é normal). Deu certo?
-Você está "dentro" do servidor.
+It will ask for the password (when typing, nothing appears on the screen — this is normal). It worked out?
+You are "inside" the server.
 
-> Se aparecer "Docker não encontrado" mais pra frente, instale com:
+> If "Docker not found" appears later on, install with:
 > `curl -fsSL https://get.docker.com | sh`
 
-**Agora libere as portas do site** (sem isso o cadeado de segurança/SSL não funciona).
+**Now release the website ports** (without this the security/SSL padlock will not work).
 
-⚠️ **O firewall precisa liberar a porta por onde você entrou por SSH**, senão ele te
-**tranca pra fora do servidor**. O comando abaixo já libera a **22022** da HostGator (e a
-22 padrão). Se você entrou por outra porta (ex.: `2222`), acrescente ela na lista.
+⚠️ **The firewall needs to release the port through which you entered via SSH**, otherwise it will
+**locks out of the server**. The command below already releases **22022** from HostGator (and the
+22 standard). If you entered through another door (e.g. `2222`), add it to the list.
 
 ```bash
 ufw allow 22,22022,80,443/tcp && ufw --force enable
 ```
 
-> Se a HostGator tiver um **firewall no painel** dela, libere as portas **80** e **443**
-> lá também. Este é o motivo nº 1 de o site não abrir depois de instalar.
+> If HostGator has a **firewall on her panel**, release ports **80** and **443**
+> there too. This is the #1 reason your website won't open after installing.
 
 ---
 
-## Passo 3 — Crie o banco de dados (Supabase, grátis)
+## Step 3 — Create the database (Supabase, free)
 
-1. Entre em [supabase.com](https://supabase.com) → **New project**.
-2. Escolha a região **mais próxima da VPS onde o CRM roda**: com a VPS no Brasil (a da HostGator), é **South America (São Paulo)**; se a sua VPS está nos EUA ou na Europa, escolha a região do Supabase mais perto dela (`us-east-1`, `eu-central-1`) — **não** São Paulo. Cada tela, cada mensagem e cada turno do agente fazem várias consultas ao banco, e cada ida e volta atravessa a distância entre os dois: banco num continente e app em outro somam dezenas de milissegundos por consulta. **A região não se troca depois de criado o projeto** — mudar exige criar outro projeto e migrar os dados. Defina também uma senha forte para o banco (guarde).
-   - Instalando pelo kit com o token do Supabase exportado antes (`export SUPABASE_ACCESS_TOKEN=sbp_...`), o instalador cria o banco e a região vira uma variável: `SUPABASE_REGION=us-east-1 bash hostgator-setup-kit/install.sh`. Para criar só o banco, o segundo argumento do script faz o mesmo: `bash hostgator-setup-kit/supabase-provision.sh "Nome do Projeto" us-east-1` (sem ele, o padrão é `sa-east-1`).
+1. Enter [supabase.com](https://supabase.com) → **New project**.
+2. Choose the region **closest to the VPS where the CRM runs**: with the VPS in Brazil (that of HostGator), it is **South America (São Paulo)**; If your VPS is in the USA or Europe, choose the Supabase region closest to it (`us-east-1`, `eu-central-1`) — **not** São Paulo. Each screen, each message and each agent's turn makes several queries to the database, and each round trip crosses the distance between the two: database on one continent and app on another add up to tens of milliseconds per query. **The region is not changed after the project is created** — changing requires creating another project and migrating the data. Also set a strong password for the database (keep it).
+   - Installing using the kit with the Supabase token exported before (`export SUPABASE_ACCESS_TOKEN=sbp_...`), the installer creates the database and the region becomes a variable: `SUPABASE_REGION=us-east-1 bash hostgator-setup-kit/install.sh`. To create just the database, the script's second argument does the same: `bash hostgator-setup-kit/supabase-provision.sh "Nome do Projeto" us-east-1` (without it, the default is `sa-east-1`).
 3. Espere o projeto ficar pronto (~2 min).
-4. No menu **Settings → API**, copie e guarde 3 coisas:
+4. In the **Settings → API** menu, copy and save 3 things:
    - **Project URL** (algo como `https://xxxx.supabase.co`)
    - **anon public** key
    - **service_role** key (secreta!)
-5. Em **Settings → Database**, na seção **Connection string**, clique em **Session pooler**
-   (⚠️ **NÃO** use a "Direct connection") e copie a URL no modo **URI**.
+5. In **Settings → Database**, in the **Connection string** section, click **Session pooler**
+(⚠️ **DO NOT** use "Direct connection") and copy the URL in **URI** mode.
 
-> **Por que Session pooler, e não a conexão direta?** A conexão "direct" do Supabase é
-> **só IPv6** — e quase todo VPS (incluindo os da HostGator) tem só IPv4, então ela
-> **não conecta** e a instalação trava. O **Session pooler** aceita IPv4 e é **grátis**
-> (você **não** precisa do add-on pago "IPv4 dedicado"). A URL correta se parece com:
+> **Why Session pooler, and not direct connection?** Supabase's "direct" connection is
+> **only IPv6** — and almost every VPS (including those from HostGator) only has IPv4, so it
+> **does not connect** and the installation hangs. **Session pooler** accepts IPv4 and is **free**
+> (you **do not** need the dedicated "IPv4 paid add-on"). The correct URL looks like:
 > `postgresql://postgres.SEUPROJETO:SUASENHA@aws-1-<região>.pooler.supabase.com:5432/postgres`
 >
-> Se a senha do banco tiver caracteres especiais (`@`, `#`, etc.), o Supabase mostra um
-> aviso pra "percent-encode" — o instalador já lida com isso; copie a URL como o painel mostra.
+> If the database password has special characters (`@`, `#`, etc.), Supabase shows a
+> warning for "percent-encode" — the installer already handles this; copy the URL as the panel shows.
 
-Pronto — você tem as 4 informações do banco.
+That's it — you have the 4 database information.
 
 ---
 
-## Passo 4 — Aponte seu domínio para o servidor
+## Step 4 — Point your domain to the server
 
-> ⏳ **Faça este passo primeiro, de preferência 1 dia antes.** O domínio leva de
-> minutos a horas pra "propagar", e o SSL só é emitido depois que ele apontar pra cá.
-> Deixar isso pra última hora é o que mais atrasa a instalação.
+> ⏳ **Do this step first, preferably 1 day in advance.** The domain takes
+> minutes to hours to "propagate", and the SSL is only issued after it points here.
+> Leaving this until the last minute is what delays the installation the most.
 
-No painel onde você comprou o domínio (HostGator ou outro), crie um registro **A**:
+In the panel where you purchased the domain (HostGator or other), create an **A** record:
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
-| Tipo | A |
-| Nome/Host | `crm` (ou `@` pra usar o domínio raiz) |
-| Aponta para | o **IP do servidor** (passo 1) |
+| Type | A |
+| Name/Host | `crm` (or `@` to use the root domain) |
+| Points to | o **Server IP** (step 1) |
 
-Isso faz `crm.seudominio.com.br` levar ao seu servidor. Pode levar de alguns minutos
-a algumas horas pra "valer" (propagar) — o instalador confere isso e te avisa.
+This makes `crm.seudominio.com.br` lead to your server. It may take a few minutes
+a few hours to "realize" (propagate) — the installer checks this and lets you know.
 
 ---
 
-## Passo 5 — Instale o CRM
+## Step 5 — Install the CRM
 
-Agora escolha um dos dois caminhos:
+Now choose one of two paths:
 
-### Caminho fácil: o Claude Code faz por você
+### Easy way: Claude Code does it for you
 
-1. Conecte no servidor por SSH e **abra o Claude Code lá dentro** (na VPS, não no seu PC).
-2. Escreva pra ele exatamente isto:
+1. Connect to the server via SSH and **open Claude Code inside** (on the VPS, not on your PC).
+2. Write him exactly this:
 
-   > *"Clone https://github.com/melgarafael/DeskcommCRM e me instale o DeskcommCRM
-   > seguindo o `hostgator-setup-kit/install.sh`. Me pergunte as chaves uma por uma e
-   > resolva os erros você mesmo."*
+   > *"Clone https://github.com/melgarafael/DeskcommCRM and install DeskcommCRM for me
+   > following `hostgator-setup-kit/install.sh`. Ask me the keys one by one and
+   > resolve the errors yourself."*
 
-3. Ele **baixa o projeto sozinho**, lê as instruções de instalação e conduz tudo —
-   pedindo o domínio, as chaves do Supabase e da Anthropic, e o e-mail/senha do admin
-   **uma de cada vez**, e resolvendo qualquer tropeço.
+3. He **downloads the project alone**, reads the installation instructions and walks through everything —
+asking for the domain, the Supabase and Anthropic keys, and the admin email/password
+**one at a time**, and resolving any stumbles.
 
-> Não precisa baixar nem enviar nenhum arquivo `.zip`: o projeto é público e o Claude
-> Code baixa direto do GitHub, sempre na versão mais recente.
+> No need to download or send any files `.zip`: the project is public and Claude
+> Code downloads directly from GitHub, always in the latest version.
 
-### Caminho manual: um comando
+### Manual path: one command
 
-No servidor, baixe o projeto e rode o instalador:
+On the server, download the project and run the installer:
 
 ```bash
 git clone https://github.com/melgarafael/DeskcommCRM.git
@@ -166,87 +166,87 @@ cd DeskcommCRM
 bash hostgator-setup-kit/install.sh
 ```
 
-O instalador pergunta o que precisa e monta tudo: gera as senhas técnicas, cria o
-banco, cria o seu usuário admin, sobe o CRM e confere se ficou no ar.
+The installer asks what it needs and assembles everything: generates the technical passwords, creates the
+database, create your admin user, upload the CRM and check if it is live.
 
 ---
 
-## Passo 6 — Primeiro acesso
+## Step 6 — First access
 
-1. Abra **`https://crm.seudominio.com.br`** no navegador. O **cadeado de segurança**
-   (SSL) leva cerca de 1 minuto pra aparecer no primeiro acesso — se der erro de
-   segurança, espere um pouco e recarregue.
-2. Entre com o **e-mail e senha** que você definiu na instalação.
-3. **Pronto — você já está dentro.** Não há mais nenhum passo obrigatório antes de usar
-   o sistema.
+1. Open **`https://crm.seudominio.com.br`** in your browser. The **security padlock**
+(SSL) takes about 1 minute to appear on the first access — if there is an error
+safety, wait a while and reload.
+2. Enter the **email and password** you defined during installation.
+3. **Done — you're in.** There are no other required steps before use
+the system.
 
-> **Segurança em 2 etapas (opcional, e recomendada).** O CRM **não** pede isso no primeiro
-> login — você liga quando quiser, em **Configurações › Segurança**. Vai precisar de um app
-> como **Google Authenticator** ou **Authy** no celular: escaneia o QR e digita o código de
-> 6 dígitos. Depois de ligado, o código passa a ser pedido em todo login.
+> **2-step security (optional, and recommended).** CRM **doesn't** ask for this at first
+> login — you can log in whenever you want, in **Settings › Security**. You will need an app
+> like **Google Authenticator** or **Authy** on your cell phone: scan the QR and enter the code
+> 6 digits. Once connected, the code will be requested at every login.
 >
-> Este guia já disse que o CRM pedia isso logo no primeiro acesso. Não pede — e quem
-> esperasse a tela aparecer concluiria que a instalação deu errado. **O QR que você vai
-> ver a seguir é outro:** é o do WhatsApp, no Passo 7.
+> This guide already said that the CRM asked for this on first access. Don't ask - and who
+> If you waited for the screen to appear, you would conclude that the installation went wrong. **The QR you will
+> see below is another:** is the one from WhatsApp, in Step 7.
 
 ---
 
-## Passo 7 — Conecte o WhatsApp
+## Step 7 — Connect WhatsApp
 
-No onboarding, o CRM mostra um **QR code**. No celular:
+During onboarding, the CRM shows a **QR code**. On mobile:
 
 1. Abra o WhatsApp → **Aparelhos conectados** → **Conectar um aparelho**.
-2. Aponte a câmera pro QR na tela.
+2. Point the camera at the QR on the screen.
 
-Pronto — as mensagens do seu número começam a cair no CRM.
+That's it — messages from your number start arriving in the CRM.
 
-> Use o número que você quer atender pelo CRM. Recomendamos um número dedicado ao
-> atendimento (não o seu pessoal).
-
----
-
-## Passo 8 — Coloque a IA pra trabalhar (opcional)
-
-Na área de **Agentes de IA**, cole a sua **chave da Anthropic** e configure o robô
-(nome, tom de voz, base de conhecimento). A IA passa a sugerir e responder dentro das
-regras que você definir.
+> Use the number you want to answer through the CRM. We recommend a number dedicated to
+> service (not your staff).
 
 ---
 
-## Deu tudo certo? Cuide do seu CRM
+## Step 8 — Put AI to work (optional)
 
-| Quero... | Comando (no servidor, dentro da pasta do projeto) |
+In the **AI Agents** area, paste your **Anthropic** key and configure the robot
+(name, tone of voice, knowledge base). The AI starts to suggest and respond within the
+rules you define.
+
+---
+
+## Did everything go ok? Take care of your CRM
+
+| I want... | Command (on the server, inside the project folder) |
 |---|---|
-| Ver se está tudo no ar | `bash hostgator-setup-kit/healthcheck.sh` |
-| Atualizar pra versão nova | `bash hostgator-setup-kit/update.sh` |
-| Fazer backup (faça sempre!) | `bash hostgator-setup-kit/backup.sh` |
-| Esqueci a senha | `bash hostgator-setup-kit/reset-password.sh seu@email.com` |
-| Perdi o app do autenticador | `bash hostgator-setup-kit/reset-mfa.sh seu@email.com` |
+| See if everything is up in the air | `bash hostgator-setup-kit/healthcheck.sh` |
+| Update to new version | `bash hostgator-setup-kit/update.sh` |
+| Make a backup (always do it!) | `bash hostgator-setup-kit/backup.sh` |
+| Forgot password | `bash hostgator-setup-kit/reset-password.sh seu@email.com` |
+| I lost the authenticator app | `bash hostgator-setup-kit/reset-mfa.sh seu@email.com` |
 
-> **Backup é sério:** o plano grátis do Supabase **não faz backup sozinho**. Rode o
-> `backup.sh` de vez em quando (ou agende no servidor pra rodar todo dia).
+> **Backup is serious:** Supabase's free plan **doesn't do backups on its own**. Rotate the
+> `backup.sh` every now and then (or schedule it on the server to run every day).
 
 ---
 
-## Travou? Problemas comuns
+## Changed? Common Problems
 
-| Sintoma | O que fazer |
+| Symptom | What to do |
 |---|---|
-| Site não abre / erro de segurança | O domínio ainda não apontou pro servidor, ou faltou liberar as portas. Rode `ufw allow 22,22022,80,443/tcp` e espere o domínio propagar. |
-| A página fica recarregando/erro | Faltou alguma chave. Rode `docker compose -f docker-compose.prod.yml logs app` e procure a linha que diz qual variável falta. |
-| WhatsApp não conecta | Veja `docker compose -f docker-compose.prod.yml logs waha`. Confirme que o número não está conectado em outro computador. |
+| Website won't open / security error | The domain has not yet pointed to the server, or the ports have yet to be released. Run `ufw allow 22,22022,80,443/tcp` and wait for the domain to propagate. |
+| The page keeps reloading/error | Some key was missing. Run `docker compose -f docker-compose.prod.yml logs app` and look for the line that says which variable is missing. |
+| WhatsApp does not connect | See `docker compose -f docker-compose.prod.yml logs waha`. Confirm that the number is not logged into another computer. |
 
-Em qualquer travamento, você pode voltar ao **Claude Code** e pedir ajuda — ele lê os
-erros do servidor e resolve.
+In any crash, you can go back to **Claude Code** and ask for help — it reads the
+server errors and resolves.
 
 ---
 
-## Por que HostGator?
+## Why HostGator?
 
-O DeskcommCRM foi desenhado pra rodar redondo na infraestrutura da HostGator. Além do
-VPS, você pode centralizar aí:
+DeskcommCRM was designed to run on the HostGator infrastructure. In addition to
+VPS, you can centralize there:
 
-- **[Registro de domínio](https://www.hostgator.com.br/52708-77-3-32.html)** para o seu CRM;
-- **[Servidor Dedicado](https://www.hostgator.com.br/52708-2-3-11.html)** quando o volume crescer.
+- **[Domain registration](https://www.hostgator.com.br/52708-77-3-32.html)** for your CRM;
+- **[Dedicated Server](https://www.hostgator.com.br/52708-2-3-11.html)** as volume grows.
 
-Todos os links deste guia são oficiais da HostGator.
+All links in this guide are official HostGator.

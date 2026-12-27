@@ -2,18 +2,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 import { SecurityClient } from "./_client";
-
-/**
- * As três ações desta tela (regenerar códigos, sair de todos os dispositivos,
- * desligar o MFA) usavam `window.confirm()` — bloqueado em iframe, ignora o
- * tema e não passa por `t()` (docs/doctrine, comentário original em
- * `app/app/tasks/_components/ListaDeTarefas.tsx`). Trocadas pelo `AlertDialog`
- * (mesmo padrão de `docs/doctrine/destrutivo-pede-confirmacao.md`): o clique
- * só ABRE o diálogo, a ação real só dispara no clique de DENTRO dele.
- */
 
 const regenerar = vi.hoisted(() => vi.fn());
 const sair = vi.hoisted(() => vi.fn());
@@ -25,18 +16,18 @@ vi.mock("@/app/actions/settings/regenerateRecoveryCodes", () => ({
 vi.mock("@/app/actions/settings/signOutEverywhere", () => ({
   signOutEverywhere: sair,
 }));
-vi.mock("@/app/actions/settings/esquecerDispositivosConfiaveis", () => ({
-  esquecerDispositivosConfiaveis: vi.fn(),
+vi.mock("@/app/actions/settings/forgetDevicesTrusted", () => ({
+  forgetTrustedDevices: vi.fn(),
 }));
-vi.mock("@/app/actions/auth/politicaDeMfa", () => ({
-  definirExigenciaDeMfa: vi.fn(),
-  desativarMfaDaConta: desligarMfa,
+vi.mock("@/app/actions/auth/mfaPolicy", () => ({
+  setMfaRequirement: vi.fn(),
+  disableAccountMfa: desligarMfa,
 }));
-vi.mock("@/lib/auth/ir-ao-desafio-de-mfa", () => ({ irAoDesafioDeMfa: vi.fn() }));
+vi.mock("@/lib/auth/go-to-mfa-challenge", () => ({ goToMfaChallenge: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/components/auth/RecoveryCodesPanel", () => ({ RecoveryCodesPanel: () => null }));
 vi.mock("@/components/auth/MfaEnrollModal", () => ({ MfaEnrollModal: () => null }));
-vi.mock("@/components/voice/PainelDeChamadaDeVoz", () => ({ PainelDeChamadaDeVoz: () => null }));
+vi.mock("@/components/voice/VoiceCallDashboard", () => ({ VoiceCallPanel: () => null }));
 
 const semReload = vi.fn();
 
@@ -67,98 +58,98 @@ function renderTela(props: Partial<React.ComponentProps<typeof SecurityClient>> 
   );
 }
 
-describe("Configurações › Segurança — confirmação por AlertDialog", () => {
-  it("desligar o MFA pede confirmação nomeada e só desliga no clique de dentro", async () => {
+describe("Configurações › Segurança — confirmation through AlertDialog", () => {
+  it("disabling MFA requests named confirmation and only disables on the inner click", async () => {
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Desligar" }));
+    await user.click(screen.getByRole("button", { name: "Turn off" }));
 
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Desligar a verificação em duas etapas?")).toBeTruthy();
+    expect(within(dialogo).getByText("Turn off two-step verification?")).toBeTruthy();
     expect(desligarMfa).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(desligarMfa).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole("button", { name: "Desligar" }));
+    await user.click(screen.getByRole("button", { name: "Turn off" }));
     const dialogo2 = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo2).getByRole("button", { name: "Desligar" }));
+    await user.click(within(dialogo2).getByRole("button", { name: "Turn off" }));
 
     await waitFor(() => expect(desligarMfa).toHaveBeenCalledTimes(1));
   });
 
-  it("regenerar códigos só invalida os atuais depois de confirmar dentro do diálogo", async () => {
+  it("regenerating codes invalidates current codes only after confirmation inside the dialog", async () => {
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Regenerar códigos de recuperação" }));
+    await user.click(screen.getByRole("button", { name: "Regenerate recovery codes" }));
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Gerar novos códigos de recuperação?")).toBeTruthy();
+    expect(within(dialogo).getByText("Generate new recovery codes?")).toBeTruthy();
     expect(regenerar).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(regenerar).toHaveBeenCalledTimes(1));
   });
 
-  it("sair de todos os dispositivos só acontece depois de confirmar dentro do diálogo", async () => {
+  it("signing out of all devices happens only after confirmation inside the dialog", async () => {
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Sair de todos os dispositivos" }));
+    await user.click(screen.getByRole("button", { name: "Sign out of all devices" }));
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText("Sair de todos os dispositivos?")).toBeTruthy();
+    expect(within(dialogo).getByText("Sign out of all devices?")).toBeTruthy();
     expect(sair).not.toHaveBeenCalled();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
     await waitFor(() => expect(sair).toHaveBeenCalledTimes(1));
   });
 });
 
-describe("Configurações › Segurança — regenerar sem o código desta sessão leva ao desafio", () => {
-  it("mfa_required ao regenerar leva ao código (o dispositivo confiável não emite códigos novos)", async () => {
-    vi.mocked(irAoDesafioDeMfa).mockReset();
+describe("Configurações › Segurança — regenerating without this session's code leads to the challenge", () => {
+  it("mfa_required when regenerating leads to the code (a trusted device does not issue new codes)", async () => {
+    vi.mocked(goToMfaChallenge).mockReset();
     regenerar.mockResolvedValue({ ok: false, error: "mfa_required" });
     const user = userEvent.setup();
     renderTela();
 
-    await user.click(screen.getByRole("button", { name: "Regenerar códigos de recuperação" }));
+    await user.click(screen.getByRole("button", { name: "Regenerate recovery codes" }));
     const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
 
-    await waitFor(() => expect(irAoDesafioDeMfa).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(goToMfaChallenge).toHaveBeenCalledTimes(1));
   });
 });
 
-describe("Configurações › Segurança — Exigir da equipe no celular (ADR-0006, F4)", () => {
-  it("Nível mínimo e Dias de carência têm 44px de altura abaixo de md", () => {
+describe("Configurações › Segurança — Exigir da equipe on mobile (ADR-0006, F4)", () => {
+  it("Nível mínimo and Dias de carência are 44px tall below md", () => {
     // Contrato de classe: o jsdom não aplica media query, e nenhuma spec mede esta tela.
     renderTela({ podeExigirDaEquipe: true });
-    expect(screen.getByLabelText("Nível mínimo")).toHaveClass("max-md:min-h-11");
-    expect(screen.getByLabelText("Dias de carência")).toHaveClass("max-md:min-h-11");
+    expect(screen.getByLabelText("Minimum level")).toHaveClass("max-md:min-h-11");
+    expect(screen.getByLabelText("Grace days")).toHaveClass("max-md:min-h-11");
   });
 });
 
-describe("Configurações › Segurança — sem códigos de recuperação válidos (doc 195)", () => {
-  const AVISO = /Você está sem códigos de recuperação válidos/;
+describe("Configurações › Segurança — no valid recovery codes (doc 195)", () => {
+  const AVISO = /You have no valid recovery codes:/;
 
-  it("com a verificação ligada e zero códigos, a tela pede para gerar novos, e o aviso sai depois de gerar", async () => {
+  it("with verification enabled and zero codes, the screen requests new codes and the warning disappears after generation", async () => {
     const user = userEvent.setup();
     renderTela({ semCodigos: true });
 
     expect(screen.getByText(AVISO)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Regenerar códigos de recuperação" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Regenerate recovery codes" })).toBeNull();
 
-    await user.click(screen.getByRole("button", { name: "Gere novos códigos de recuperação" }));
+    await user.click(screen.getByRole("button", { name: "Generate new recovery codes" }));
     const dialogo = await screen.findByRole("alertdialog");
-    await user.click(within(dialogo).getByRole("button", { name: "Confirmar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Confirm" }));
 
     await waitFor(() => expect(regenerar).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.queryByText(AVISO)).toBeNull());
   });
 
-  it("quem tem códigos, ou não tem a verificação ligada, não vê o aviso", () => {
+  it("users with codes or without verification enabled see no warning", () => {
     const { unmount } = renderTela({ semCodigos: false });
     expect(screen.queryByText(AVISO)).toBeNull();
     unmount();

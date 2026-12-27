@@ -1,38 +1,4 @@
-/**
- * contact-phones — descobre o telefone por trás da identidade opaca.
- *
- * ─── O problema ────────────────────────────────────────────────────────────
- *
- * O WhatsApp passou a identificar quem escreve por um id opaco em vez do
- * número. Medido numa instalação real: 52 de 54 contatos sem telefone. O
- * atendente abre a conversa e não sabe para quem está falando — e ligar, mandar
- * boleto ou conferir cadastro deixa de ser possível a partir do CRM.
- *
- * Escrever CONTINUA funcionando sem o número (o canal endereça pelo id opaco),
- * e é por isso que o defeito passa despercebido: nada quebra, só falta.
- *
- * ─── Por que um cron, e não na entrada ─────────────────────────────────────
- *
- * A tabela de tradução do canal é povoada por ATIVIDADE: nasce vazia e enche
- * conforme as conversas acontecem. Perguntar no webhook responderia "não sei"
- * para quase todo mundo, uma vez só, e nunca mais. Aqui a pergunta se repete —
- * e a resposta chega quando o canal aprender.
- *
- * ─── Duas regras herdadas do cron de fotos, e não por simetria ─────────────
- *
- * 1. `is_anonymized = false` é OBRIGATÓRIO, não filtro de eficiência. Sem ele,
- *    um contato anonimizado por pedido LGPD voltaria a ser varrido e o cron
- *    REESCREVERIA o telefone dele — reintroduzindo sozinho, periodicamente, o
- *    dado pessoal que acabara de ser apagado. Aparece também no UPDATE, e ali
- *    fecha uma corrida: entre selecionar o lote e gravar há I/O de rede por
- *    contato, e a anonimização em escopo de tenant percorre centenas enquanto
- *    isto roda.
- *
- * 2. Carimba MESMO sem resposta. Sem isso os mesmos primeiros N voltariam em
- *    toda rodada, para sempre, e os do fim da fila nunca seriam perguntados.
- *
- * Auth: Bearer INTERNAL_SECRET (fail-closed), igual aos demais crons.
- */
+/** contact-phones — finds the phone number behind the opaque identity. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -48,21 +14,14 @@ import {
 import { logger } from "@/lib/logger";
 import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emitirTelefoneGanho } from "@/lib/contacts/telefone-ganho";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { emitPhoneAcquired } from "@/lib/contacts/phone-win";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Contatos por invocação. Cada um é uma chamada de rede ao canal. */
+/** Contacts per invocation. Each one is a network call to the channel. */
 const SCAN_LIMIT = 40;
-/**
- * Revisita quem já foi perguntado a cada 3 dias.
- *
- * Não é "toda hora": a tabela do canal enche devagar, e insistir de minuto em
- * minuto gastaria chamada para receber o mesmo `null`. Também não é "nunca
- * mais": a resposta MUDA com o tempo, e um contato perguntado no dia em que a
- * tabela estava vazia merece nova chance.
- */
+/** Revisits whoever was already asked every 3 days. */
 const RETRY_AFTER_DAYS = 3;
 
 interface ContactRow {
@@ -74,22 +33,22 @@ interface ContactRow {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   const admin = createAdminClient();
   const cutoff = new Date(Date.now() - RETRY_AFTER_DAYS * 86_400_000).toISOString();
 
-  const { data: contatos, error: queryError } = await admin
+  const { data: contacts, error: queryError } = await admin
     .from("contacts")
     .select("id, organization_id, wa_identity")
     .is("phone_number", null)
     .not("wa_identity", "is", null)
     .eq("is_anonymized", false)
     .or(`phone_lookup_at.is.null,phone_lookup_at.lt.${cutoff}`)
-    // Quem nunca foi perguntado entra antes de quem só está desatualizado — o
-    // contato que nunca teve número incomoda mais que o que já foi tentado.
+    // Never-queried contacts come before merely stale ones — a contact
+    // that never had a number is more disruptive than one already attempted.
     .order("phone_lookup_at", { ascending: true, nullsFirst: true })
     .limit(SCAN_LIMIT);
 
@@ -98,14 +57,14 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", queryError.message, 500, { requestId });
   }
 
-  const rows = (contatos ?? []) as ContactRow[];
-  let resolvidos = 0;
-  let semResposta = 0;
-  let semCanal = 0;
+  const rows = (contacts ?? []) as ContactRow[];
+  let resolved = 0;
+  let noAnswer = 0;
+  let noChannel = 0;
 
   for (const c of rows) {
-    const carimbar = async (phone: string | null): Promise<boolean> => {
-      const { data: afetadas } = await admin
+    const stampLookup = async (phone: string | null): Promise<boolean> => {
+      const { data: affected } = await admin
         .from("contacts")
         .update({
           ...(phone ? { phone_number: canonicalPhoneBR(phone) } : {}),
@@ -114,27 +73,17 @@ async function handle(req: NextRequest): Promise<Response> {
         .eq("id", c.id)
         .eq("organization_id", c.organization_id)
         .eq("is_anonymized", false)
-        // Só preenche o que está VAZIO: entre a seleção e esta gravação o
-        // contato pode ter ganhado número por outra via (webhook do canal
-        // oficial, edição na tela), e sobrescrever apagaria o dado mais fresco
-        // por um que já era velho quando o lote foi montado.
+      // Fill only EMPTY fields: between selection and this write,
+      // a contact may have received a number through another path (official-channel
+      // webhook, UI edit), and overwriting would replace fresher data
+      // with a value already stale when the batch was assembled.
         .is("phone_number", null)
         .select("id");
-      return (afetadas ?? []).length > 0;
+      return (affected ?? []).length > 0;
     };
 
-    // A sessão DESTE contato — pela conversa dele, não uma qualquer da org.
-    //
-    // Medido em produção: com dois canais ligados, pegar "a primeira sessão
-    // WORKING da organização" escolheu a errada e os 40 contatos do lote caíram
-    // em "sem canal". Eles são de um canal; a sessão sorteada era do outro, que
-    // nem sabe traduzir identidade opaca. O vínculo certo está na conversa.
-    //
-    // As COLUNAS do ref vêm do seam, não escritas aqui: cada canal guarda o seu
-    // identificador numa coluna própria, e nomeá-la faria este cron saber com
-    // quem fala — o que o invariante 1 da doutrina proíbe, e o `lint:channels`
-    // reprovou na primeira versão deste arquivo.
-    const { data: conversa } = await admin
+    // THIS contact's session — through their conversation, not any one of the org's.
+    const { data: conversation } = await admin
       .from("conversations")
       .select(`channel_sessions:channel_session_id (${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at)`)
       .eq("organization_id", c.organization_id)
@@ -143,29 +92,29 @@ async function handle(req: NextRequest): Promise<Response> {
       .limit(1)
       .maybeSingle();
 
-    const sessaoDaConversa = (conversa as { channel_sessions?: unknown } | null)?.channel_sessions as
+    const conversationSession = (conversation as { channel_sessions?: unknown } | null)?.channel_sessions as
       | (ChannelSessionRef & { status: string | null; archived_at: string | null })
       | null
       | undefined;
 
-    // Canal arquivado ou fora do ar não responde — carimba e tenta depois.
+    // An archived or offline channel doesn't answer — stamp it and try later.
     const s =
-      sessaoDaConversa && !sessaoDaConversa.archived_at && sessaoDaConversa.status === "WORKING"
-        ? (sessaoDaConversa as ChannelSessionRef)
+      conversationSession && !conversationSession.archived_at && conversationSession.status === "WORKING"
+        ? (conversationSession as ChannelSessionRef)
         : null;
     const sessionRef = s ? resolveSessionRef(s) : null;
     if (!s || !sessionRef) {
-      await carimbar(null);
-      semCanal++;
+      await stampLookup(null);
+      noChannel++;
       continue;
     }
 
-    // Pergunta ao CANAL, não ao provider: quem sabe traduzir implementa o
-    // método; quem não sabe simplesmente não o tem, e o cron segue adiante.
+    // Ask the CHANNEL, not the provider: whoever can translate implements the
+    // method; whoever can't simply doesn't have it, and the cron moves on.
     const adapter = getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider);
     if (!adapter.resolvePhoneForIdentity || !c.wa_identity) {
-      await carimbar(null);
-      semCanal++;
+      await stampLookup(null);
+      noChannel++;
       continue;
     }
 
@@ -177,8 +126,8 @@ async function handle(req: NextRequest): Promise<Response> {
         identity: c.wa_identity,
       });
     } catch (err) {
-      // Falha de rede não é "não existe": carimba e tenta de novo no ciclo
-      // seguinte, sem derrubar o lote inteiro por um contato.
+      // A network failure isn't "doesn't exist": stamp it and try again on the next
+      // cycle, without taking down the whole batch for one contact.
       logger.warn("[contact-phones] lookup falhou", {
         contactId: c.id,
         detail: err instanceof Error ? err.message : "erro",
@@ -186,27 +135,24 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
 
-    const gravou = await carimbar(phone);
-    if (phone && gravou) {
-      resolvidos++;
-      // (#3315) O cron acabou de tirar a ficha do vazio: `gravou` é o UPDATE ter
-      // casado UMA linha com `.is("phone_number", null)` no filtro — o MESMO
-      // critério dos outros caminhos. Emitir sem ele dispararia a regra do
-      // gatilho para quem já tinha número (e o `carimbar(null)` dos desfechos
-      // sem resposta não emite, porque não há telefone nenhum).
-      await emitirTelefoneGanho(admin, {
+    const wrote = await stampLookup(phone);
+    if (phone && wrote) {
+      resolved++;
+      // (#3315) The cron just pulled the record out of the void: `gravou` is the UPDATE having
+      // matched ONE row with `.is("phone_number", null)` in the filter — the SAME …
+      await emitPhoneAcquired(admin, {
         organizationId: c.organization_id,
         contactId: c.id,
         telefone: canonicalPhoneBR(phone),
         origem: "cron.contact-phones",
       });
     } else {
-      semResposta++;
+      noAnswer++;
     }
   }
 
   return ok(
-    { varridos: rows.length, resolvidos, sem_resposta: semResposta, sem_canal: semCanal },
+    { varridos: rows.length, resolvidos: resolved, sem_resposta: noAnswer, sem_canal: noChannel },
     { requestId },
   );
 }

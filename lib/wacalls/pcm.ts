@@ -1,6 +1,4 @@
-/**
- * Converte Float32Array (áudio capturado do microfone) para PCM 16-bit Little Endian ArrayBuffer.
- */
+/** Converte Float32Array (áudio capturado do microfone) para PCM 16-bit Little Endian ArrayBuffer. */
 export function float32ToInt16LE(pcm: Float32Array): ArrayBuffer {
   const view = new DataView(new ArrayBuffer(pcm.length * 2));
   for (let i = 0; i < pcm.length; i += 1) {
@@ -13,9 +11,7 @@ export function float32ToInt16LE(pcm: Float32Array): ArrayBuffer {
   return view.buffer;
 }
 
-/**
- * Converte PCM 16-bit Little Endian ArrayBuffer recebido do DataChannel para Float32Array (playback).
- */
+/** Converte PCM 16-bit Little Endian ArrayBuffer recebido do DataChannel para Float32Array (playback). */
 export function int16LEToFloat32(buf: ArrayBuffer): Float32Array {
   const view = new DataView(buf);
   const n = Math.floor(buf.byteLength / 2);

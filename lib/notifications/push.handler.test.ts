@@ -1,72 +1,52 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PushPayload } from "./push_payload";
 
-// `state.vapidPronto` é mutável de propósito: os testes de grupo abaixo
-// precisam de VAPID "pronto" (senão o handler nem chega na ramificação), e o
-// teste original precisa dele "ausente" — um só `vi.mock` por módulo por
-// arquivo, então a alternância é por flag, não por uma segunda chamada.
 const state = { vapidPronto: false };
 vi.mock("@/lib/notifications/vapid", () => ({
-  vapidPronto: () => state.vapidPronto,
+  isVapidReady: () => state.vapidPronto,
 }));
 
-const enviarPushDaOrgMock = vi.fn(async (_organizationId: string, _payload: PushPayload) => ({ sent: 1, gone: 0 }));
-const enviarPushAoUsuarioMock = vi.fn(
+const sendPushOfOrgMock = vi.fn(async (_organizationId: string, _payload: PushPayload) => ({ sent: 1, gone: 0 }));
+const sendPushOnUserMock = vi.fn(
   async (_organizationId: string, _userId: string | null, _payload: PushPayload) => ({ sent: 0, gone: 0 }),
 );
-const enviarPushAQuemVeAConversaMock = vi.fn(
+const sendPushAWhoSeesAConversationMock = vi.fn(
   async (
     _organizationId: string,
     _conversationId: string,
     _payload: PushPayload,
-    _soUsuarios?: ReadonlyArray<string>,
+    _onlyUsers?: ReadonlyArray<string>,
   ) => ({ sent: 1, gone: 0 }),
 );
-// A decisão de destinatários tem suíte própria (`destinatarios-da-mensagem.test.ts`);
-// aqui só interessa que o handler OBEDEÇA ao que ela decidir.
-const carregarDestinatariosMock = vi.fn(
+
+
+const loadRecipientsMock = vi.fn(
   async (
     ..._args: unknown[]
   ): Promise<{ tipo: "todos" } | { tipo: "restrito"; userIds: string[] } | { tipo: "ninguem" } | null> => ({
     tipo: "todos",
   }),
 );
-vi.mock("./destinatarios-da-mensagem", () => ({
-  carregarDestinatariosDaMensagem: (...args: unknown[]) => carregarDestinatariosMock(...args),
+vi.mock("./message-recipients", () => ({
+  loadMessageRecipients: (...args: unknown[]) => loadRecipientsMock(...args),
 }));
-vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: async () => ({ nome: "Marca" }),
+vi.mock("@/lib/branding/exit", () => ({
+  outputBranding: async () => ({ nome: "Branding" }),
 }));
 vi.mock("./web_push", () => ({
-  // Referências indiretas de propósito: o factory do `vi.mock` é hoisted
-  // acima das declarações `const` deste arquivo, então gravar o mock
-  // diretamente como valor (`enviarPushDaOrg: enviarPushDaOrgMock`) estoura
-  // "Cannot access before initialization". Fechos lazy (chamados só quando o
-  // handler de fato invoca) resolvem — mesmo padrão de
-  // `tests/unit/media-persist-worker.test.ts`.
-  enviarPushDaOrg: (organizationId: string, payload: PushPayload) => enviarPushDaOrgMock(organizationId, payload),
-  enviarPushAoUsuario: (organizationId: string, userId: string | null, payload: PushPayload) =>
-    enviarPushAoUsuarioMock(organizationId, userId, payload),
-  enviarPushAQuemVeAConversa: (
+  sendOrgPush: (organizationId: string, payload: PushPayload) => sendPushOfOrgMock(organizationId, payload),
+  sendPushToUser: (organizationId: string, userId: string | null, payload: PushPayload) =>
+    sendPushOnUserMock(organizationId, userId, payload),
+  sendPushToConversationViewers: (
     organizationId: string,
     conversationId: string,
     payload: PushPayload,
-    soUsuarios?: ReadonlyArray<string>,
-  ) => enviarPushAQuemVeAConversaMock(organizationId, conversationId, payload, soUsuarios),
+    onlyUsers?: ReadonlyArray<string>,
+  ) => sendPushAWhoSeesAConversationMock(organizationId, conversationId, payload, onlyUsers),
 }));
 
-// A rota 1:1 (`handleInbound`) usa o admin client para buscar nome/avatar em
-// `contacts`. A rota de grupo NUNCA deveria — é exatamente o que os testes
-// abaixo travam. O client em si a rota de grupo pede (a régua do canal
-// desativado, #2329, lê `channel_sessions`), então a trava é `from("contacts")`,
-// não `createAdminClient`.
 const fromMock = vi.fn();
-/**
- * Leitura sem linha, para qualquer tabela. O handler lê `organizations` (o
- * idioma e o fuso dos títulos) antes de montar o push: sem locale, o título
- * sai no padrão (pt-BR). Cada teste que precisa de uma linha troca isto.
- */
-function semLinha() {
+function withoutRow() {
   const q: Record<string, unknown> = {};
   Object.assign(q, {
     select: () => q,
@@ -82,7 +62,7 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 import { webPushInboundHandler } from "./push.handler";
 
-function grupoRow(payload: Record<string, unknown> = {}) {
+function groupRow(payload: Record<string, unknown> = {}) {
   return {
     id: "e-grupo",
     organization_id: "org1",
@@ -99,16 +79,16 @@ function grupoRow(payload: Record<string, unknown> = {}) {
 describe("webPushInboundHandler", () => {
   beforeEach(() => {
     state.vapidPronto = false;
-    enviarPushDaOrgMock.mockClear();
-    enviarPushAoUsuarioMock.mockClear();
-    enviarPushAQuemVeAConversaMock.mockClear();
-    carregarDestinatariosMock.mockClear();
+    sendPushOfOrgMock.mockClear();
+    sendPushOnUserMock.mockClear();
+    sendPushAWhoSeesAConversationMock.mockClear();
+    loadRecipientsMock.mockClear();
     createAdminClientMock.mockClear();
     fromMock.mockReset();
-    fromMock.mockImplementation(semLinha);
+    fromMock.mockImplementation(withoutRow);
   });
 
-  it("pula quando VAPID não está configurado", async () => {
+  it("pula when VAPID nãthe está configurado", async () => {
     const result = await webPushInboundHandler.handle({
       id: "e1",
       organization_id: "org",
@@ -124,7 +104,7 @@ describe("webPushInboundHandler", () => {
     expect(result.detail).toBe("vapid_ausente");
   });
 
-  describe("mensagem recebida (message.received) — só a quem pode ver a conversa", () => {
+  describe("message recebida (message.received) — só the quem pode ver the conversation", () => {
     beforeEach(() => {
       state.vapidPronto = true;
     });
@@ -143,65 +123,65 @@ describe("webPushInboundHandler", () => {
       };
     }
 
-    it("envia pelas inscrições que veem a conversa, nunca pela organização inteira", async () => {
+    it("envia pelas inscrições that veem the conversation, NEVER by the organizaçãthe inteira", async () => {
       const result = await webPushInboundHandler.handle(inboundRow());
 
       expect(result.status).toBe("ok");
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).toHaveBeenCalledTimes(1);
-      const [orgId, conversationId] = enviarPushAQuemVeAConversaMock.mock.calls[0]!;
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).toHaveBeenCalledTimes(1);
+      const [orgId, conversationId] = sendPushAWhoSeesAConversationMock.mock.calls[0]!;
       expect(orgId).toBe("org1");
       expect(conversationId).toBe("conv-de-a");
     });
 
-    it("sem conversation_id não envia a ninguém", async () => {
+    it("without conversation_id nãthe envia the ninguém", async () => {
       const result = await webPushInboundHandler.handle(inboundRow({ conversation_id: undefined }));
 
       expect(result).toMatchObject({ status: "skipped", detail: "sem_conversa" });
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).not.toHaveBeenCalled();
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).not.toHaveBeenCalled();
     });
   });
 
-  describe("grupo (message.group_received) — nunca a cópia do 1:1", () => {
+  describe("grupo (message.group_received) — NEVER the cópia of the 1:1", () => {
     beforeEach(() => {
       state.vapidPronto = true;
     });
 
-    it("título é a cópia de grupo, href aponta pra conversa, envia só a quem vê a conversa", async () => {
-      const result = await webPushInboundHandler.handle(grupoRow());
+    it("título é the cópia of grupo, href aponta pra conversation, envia só the quem vê the conversation", async () => {
+      const result = await webPushInboundHandler.handle(groupRow());
 
       expect(result.status).toBe("ok");
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).toHaveBeenCalledTimes(1);
-      const [orgId, conversationId, payload, soUsuarios] = enviarPushAQuemVeAConversaMock.mock.calls[0]!;
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).toHaveBeenCalledTimes(1);
+      const [orgId, conversationId, payload, onlyUsers] = sendPushAWhoSeesAConversationMock.mock.calls[0]!;
       expect(orgId).toBe("org1");
       expect(conversationId).toBe("conv-1");
-      // Grupo não tem regra própria de destinatário: o recorte é só a visibilidade.
-      expect(soUsuarios).toBeUndefined();
+
+      expect(onlyUsers).toBeUndefined();
       expect(payload).toMatchObject({
-        title: "Nova mensagem no grupo",
+        title: "New message in the group",
         href: "/app/inbox?id=conv-1",
       });
       // Nunca o desfecho do 1:1 ("Nova mensagem" quando não há nome de contato).
-      expect(payload.title).not.toBe("Nova mensagem");
-      expect(enviarPushAoUsuarioMock).not.toHaveBeenCalled();
+      expect(payload.title).not.toBe("New message");
+      expect(sendPushOnUserMock).not.toHaveBeenCalled();
     });
 
-    it("não busca nome/avatar do contato — `contacts` nunca é lido", async () => {
-      await webPushInboundHandler.handle(grupoRow());
+    it("nãthe busca name/avatar of the contact — `contacts` NEVER é lido", async () => {
+      await webPushInboundHandler.handle(groupRow());
       expect(fromMock).not.toHaveBeenCalledWith("contacts");
     });
 
-    it("sem conversation_id não envia a ninguém (mesma régua do 1:1)", async () => {
-      const result = await webPushInboundHandler.handle(grupoRow({ conversation_id: undefined }));
+    it("without conversation_id nãthe envia the ninguém (mesma régua of the 1:1)", async () => {
+      const result = await webPushInboundHandler.handle(groupRow({ conversation_id: undefined }));
       expect(result).toMatchObject({ status: "skipped", detail: "sem_conversa" });
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).not.toHaveBeenCalled();
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).not.toHaveBeenCalled();
     });
   });
-  describe("mensagem recebida (message.received) — responsável + admins, ou todos", () => {
-    // Sem `contact_id` o handler não busca nome/avatar: o foco aqui é o destino.
+  describe("message recebida (message.received) — responsável + admins, or all", () => {
+
     function inboundRow(payload: Record<string, unknown> = {}) {
       return {
         id: "e-in",
@@ -220,81 +200,78 @@ describe("webPushInboundHandler", () => {
       state.vapidPronto = true;
     });
 
-    it("conversa sem responsável → todos os que podem ver a conversa", async () => {
-      carregarDestinatariosMock.mockResolvedValueOnce({ tipo: "todos" });
+    it("conversation without responsável → all the that podem ver the conversation", async () => {
+      loadRecipientsMock.mockResolvedValueOnce({ tipo: "todos" });
       const result = await webPushInboundHandler.handle(inboundRow());
       expect(result.status).toBe("ok");
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).toHaveBeenCalledTimes(1);
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![3]).toBeUndefined();
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).toHaveBeenCalledTimes(1);
+      expect(sendPushAWhoSeesAConversationMock.mock.calls[0]![3]).toBeUndefined();
     });
 
-    it("conversa com responsável → push SÓ para a lista decidida (responsável + admins)", async () => {
-      carregarDestinatariosMock.mockResolvedValueOnce({ tipo: "restrito", userIds: ["u-ana", "u-admin"] });
+    it("conversation with responsável → push SÓ for the lista decidida (responsável + admins)", async () => {
+      loadRecipientsMock.mockResolvedValueOnce({ tipo: "restrito", userIds: ["u-ana", "u-admin"] });
       const result = await webPushInboundHandler.handle(inboundRow());
       expect(result.status).toBe("ok");
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).toHaveBeenCalledTimes(1);
-      const [orgId, conversationId, payload, userIds] = enviarPushAQuemVeAConversaMock.mock.calls[0]!;
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).toHaveBeenCalledTimes(1);
+      const [orgId, conversationId, payload, userIds] = sendPushAWhoSeesAConversationMock.mock.calls[0]!;
       expect(orgId).toBe("org1");
       expect(conversationId).toBe("conv-1");
       expect(userIds).toEqual(["u-ana", "u-admin"]);
       expect(payload).toMatchObject({ body: "oi" });
-      // A decisão é pedida para a conversa e a org DO EVENTO.
-      expect(carregarDestinatariosMock.mock.calls[0]!.slice(1)).toEqual(["org1", "conv-1", null]);
+
+      expect(loadRecipientsMock.mock.calls[0]!.slice(1)).toEqual(["org1", "conv-1", null]);
     });
 
-    it("falha ao decidir → cai para todos os que podem ver (aviso a mais incomoda; a menos perde cliente)", async () => {
-      carregarDestinatariosMock.mockRejectedValueOnce(new Error("banco fora"));
+    it("failure to the decidir → cai for all the that podem ver (aviso the more incomoda; the less perde cliente)", async () => {
+      loadRecipientsMock.mockRejectedValueOnce(new Error("banco fora"));
       const result = await webPushInboundHandler.handle(inboundRow());
       expect(result.status).toBe("ok");
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![3]).toBeUndefined();
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock.mock.calls[0]![3]).toBeUndefined();
     });
 
-    it("conversa não encontrada (null) → todos os que podem ver; evento sem conversa → ninguém", async () => {
-      carregarDestinatariosMock.mockResolvedValueOnce(null);
+    it("conversation nãthe encontrada (null) → all the that podem ver; evento without conversation → ninguém", async () => {
+      loadRecipientsMock.mockResolvedValueOnce(null);
       await webPushInboundHandler.handle(inboundRow());
       await webPushInboundHandler.handle(inboundRow({ conversation_id: undefined }));
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).toHaveBeenCalledTimes(1);
-      // Sem conversa nem há o que perguntar.
-      expect(carregarDestinatariosMock).toHaveBeenCalledTimes(1);
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).toHaveBeenCalledTimes(1);
+
+      expect(loadRecipientsMock).toHaveBeenCalledTimes(1);
     });
 
-    it("a IA conduz ('ninguem') → nenhum push, sem ler o contato", async () => {
-      carregarDestinatariosMock.mockResolvedValueOnce({ tipo: "ninguem" });
+    it("the IA conduz ('ninguem') → none push, without read the contact", async () => {
+      loadRecipientsMock.mockResolvedValueOnce({ tipo: "ninguem" });
       const result = await webPushInboundHandler.handle(inboundRow({ contact_id: "ct-1" }));
       expect(result).toMatchObject({ status: "skipped", detail: "ia_conduz" });
-      expect(enviarPushAQuemVeAConversaMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).not.toHaveBeenCalled();
       expect(fromMock).not.toHaveBeenCalledWith("contacts");
     });
 
-    it("grupo NÃO passa pela regra de responsável — só pela de visibilidade", async () => {
-      await webPushInboundHandler.handle(grupoRow());
-      expect(carregarDestinatariosMock).not.toHaveBeenCalled();
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![3]).toBeUndefined();
+    it("grupo NÃthe passes by the regra of responsável — só by the of visibilidade", async () => {
+      await webPushInboundHandler.handle(groupRow());
+      expect(loadRecipientsMock).not.toHaveBeenCalled();
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock.mock.calls[0]![3]).toBeUndefined();
     });
   });
 
-  // A régua de quem vê é `fn_push_inscricoes_que_veem_a_conversa` (invariante
-  // `push-so-a-quem-ve-a-conversa`: em 'own', o agent não vê a conversa sem dono).
-  // Aqui o mock responde por ela: só QUEM_VE tem inscrição que vê a conversa.
-  describe("menção (user.mentioned) — só se o mencionado pode ver a conversa", () => {
-    const QUEM_VE = "user-que-ve";
+  describe("mençãthe (user.mentioned) — só if the mencionado pode ver the conversation", () => {
+    const WHO_SEES = "user-que-ve";
     beforeEach(() => {
       state.vapidPronto = true;
-      enviarPushAQuemVeAConversaMock.mockImplementation(async (_org, _conv, _payload, soUsuarios) => ({
-        sent: (soUsuarios ?? []).filter((u) => u === QUEM_VE).length,
+      sendPushAWhoSeesAConversationMock.mockImplementation(async (_org, _conv, _payload, onlyUsers) => ({
+        sent: (onlyUsers ?? []).filter((u) => u === WHO_SEES).length,
         gone: 0,
       }));
     });
     afterEach(() => {
-      enviarPushAQuemVeAConversaMock.mockImplementation(async () => ({ sent: 1, gone: 0 }));
+      sendPushAWhoSeesAConversationMock.mockImplementation(async () => ({ sent: 1, gone: 0 }));
     });
 
-    function mencaoRow(payload: Record<string, unknown> = {}) {
+    function mentionRow(payload: Record<string, unknown> = {}) {
       return {
         id: "e-mencao",
         organization_id: "org1",
@@ -308,32 +285,32 @@ describe("webPushInboundHandler", () => {
       };
     }
 
-    it("mencionado que NÃO vê a conversa: nenhum aviso, nem sem prévia", async () => {
-      const result = await webPushInboundHandler.handle(mencaoRow({ to_user_id: "user-que-nao-ve" }));
+    it("mencionado that NÃthe vê the conversation: none aviso, nem without prévia", async () => {
+      const result = await webPushInboundHandler.handle(mentionRow({ to_user_id: "user-que-nao-ve" }));
       expect(result.detail).toBe("sent:0");
-      expect(enviarPushAoUsuarioMock).not.toHaveBeenCalled();
-      expect(enviarPushDaOrgMock).not.toHaveBeenCalled();
-      const [org, conv, , soUsuarios] = enviarPushAQuemVeAConversaMock.mock.calls[0]!;
-      expect([org, conv, soUsuarios]).toEqual(["org1", "conv-1", ["user-que-nao-ve"]]);
+      expect(sendPushOnUserMock).not.toHaveBeenCalled();
+      expect(sendPushOfOrgMock).not.toHaveBeenCalled();
+      const [org, conv, , onlyUsers] = sendPushAWhoSeesAConversationMock.mock.calls[0]!;
+      expect([org, conv, onlyUsers]).toEqual(["org1", "conv-1", ["user-que-nao-ve"]]);
     });
 
-    it("mencionado que vê a conversa: recebe o aviso com a prévia", async () => {
-      const result = await webPushInboundHandler.handle(mencaoRow({ to_user_id: QUEM_VE }));
+    it("mencionado that vê the conversation: recebe the aviso with the prévia", async () => {
+      const result = await webPushInboundHandler.handle(mentionRow({ to_user_id: WHO_SEES }));
       expect(result.detail).toBe("sent:1");
-      const payload = enviarPushAQuemVeAConversaMock.mock.calls[0]![2];
-      expect(payload.title).toBe("Você foi mencionado");
+      const payload = sendPushAWhoSeesAConversationMock.mock.calls[0]![2];
+      expect(payload.title).toBe("You were mentioned");
       expect(payload.body).toBe("dados do cliente");
     });
 
-    it("sem conversa não há como conferir: ninguém recebe", async () => {
-      const result = await webPushInboundHandler.handle(mencaoRow({ to_user_id: QUEM_VE, conversation_id: undefined }));
+    it("without conversation nãthe há how conferir: ninguém recebe", async () => {
+      const result = await webPushInboundHandler.handle(mentionRow({ to_user_id: WHO_SEES, conversation_id: undefined }));
       expect(result.status).toBe("skipped");
-      expect(enviarPushAoUsuarioMock).not.toHaveBeenCalled();
-      expect(enviarPushAQuemVeAConversaMock).not.toHaveBeenCalled();
+      expect(sendPushOnUserMock).not.toHaveBeenCalled();
+      expect(sendPushAWhoSeesAConversationMock).not.toHaveBeenCalled();
     });
   });
 
-  describe("o que cada produtor declara para a tela bloqueada", () => {
+  describe("what each produtor declara for the tela bloqueada", () => {
     beforeEach(() => {
       state.vapidPronto = true;
     });
@@ -352,37 +329,37 @@ describe("webPushInboundHandler", () => {
       };
     }
 
-    it("áudio diz 'Áudio' (nunca 'Mídia') no corpo e no corpo sem prévia", async () => {
+    it("áudio diz 'Áudio' (NEVER 'Míday') in the corpo and in the corpo without prévia", async () => {
       await webPushInboundHandler.handle(inbound({ type: "audio", body_preview: "legenda" }));
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).toMatchObject({ body: "Áudio", corpoSemPrevia: "Áudio" });
+      expect(sendPushAWhoSeesAConversationMock.mock.calls[0]![2]).toMatchObject({ body: "Audio", corpoSemPrevia: "Audio" });
     });
 
-    it("texto: a prévia no corpo e 'Nova mensagem' sem prévia", async () => {
+    it("texto: the prévia in the corpo and 'Nova message' without prévia", async () => {
       await webPushInboundHandler.handle(inbound({ type: "text", body_preview: "oi, tudo bem?" }));
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).toMatchObject({
+      expect(sendPushAWhoSeesAConversationMock.mock.calls[0]![2]).toMatchObject({
         body: "oi, tudo bem?",
-        corpoSemPrevia: "Nova mensagem",
+        corpoSemPrevia: "New message",
       });
     });
 
-    it("grupo: título fixo e o mesmo corpo sem prévia", async () => {
-      await webPushInboundHandler.handle(grupoRow({ type: "image" }));
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).toMatchObject({
-        title: "Nova mensagem no grupo",
-        body: "Imagem",
-        corpoSemPrevia: "Imagem",
+    it("grupo: título fixo and the same corpo without prévia", async () => {
+      await webPushInboundHandler.handle(groupRow({ type: "image" }));
+      expect(sendPushAWhoSeesAConversationMock.mock.calls[0]![2]).toMatchObject({
+        title: "New message in the group",
+        body: "Image",
+        corpoSemPrevia: "Image",
       });
     });
 
-    it("menção: o texto da nota é conteúdo, então não declara corpo sem prévia", async () => {
+    it("mençãthe: the texto of the nota é conteúof the, entãthe nãthe declara corpo without prévia", async () => {
       await webPushInboundHandler.handle({
         ...inbound({ to_user_id: "u-1", body_preview: "nota" }),
         event_type: "user.mentioned",
       });
-      expect(enviarPushAQuemVeAConversaMock.mock.calls[0]![2]).not.toHaveProperty("corpoSemPrevia");
+      expect(sendPushAWhoSeesAConversationMock.mock.calls[0]![2]).not.toHaveProperty("corpoSemPrevia");
     });
 
-    it.each(["lead.assigned", "lead.won", "lead.lost"])("%s: o título do negócio é quem, e pode aparecer", async (tipo) => {
+    it.each(["lead.assigned", "lead.won", "lead.lost"])("%s: o título do negócio é quem, e pode aparecer", async (type) => {
       fromMock.mockImplementation(() => {
         const q = {
           select: () => q,
@@ -391,8 +368,8 @@ describe("webPushInboundHandler", () => {
         };
         return q;
       });
-      await webPushInboundHandler.handle({ ...inbound({ lead_id: "l1", to_user_id: "u-dono" }), event_type: tipo });
-      expect(enviarPushAoUsuarioMock.mock.calls[0]![2]).toMatchObject({
+      await webPushInboundHandler.handle({ ...inbound({ lead_id: "l1", to_user_id: "u-dono" }), event_type: type });
+      expect(sendPushOnUserMock.mock.calls[0]![2]).toMatchObject({
         body: "Pedido da Ana",
         corpoSemPrevia: "Pedido da Ana",
       });

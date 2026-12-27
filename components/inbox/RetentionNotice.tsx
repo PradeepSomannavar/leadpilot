@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { formatDistanceToNowStrict } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowsClockwise, Scales, ShieldCheck, UsersThree } from "@/lib/ui/icons";
@@ -12,8 +12,6 @@ const KIND_ICON: Record<RetentionKind, typeof ShieldCheck> = {
   protection: ShieldCheck,
   compliance: Scales,
   quality: ArrowsClockwise,
-  // #3310: a conversa está com a EQUIPE — ícone de gente, não de trava. Nada
-  // aqui é conformidade nem correção, e o desenho não pode dizer o contrário.
   handoff: UsersThree,
 };
 
@@ -24,13 +22,8 @@ const KIND_CLASS: Record<RetentionKind, string> = {
   handoff: "border-border bg-muted/40 text-muted-foreground",
 };
 
-/**
- * Aviso de transparência do anti-ban (Operação Visível F2-i): quando a cadeia
- * before_send reteve a resposta do assistente nas últimas 24h, mostra o MOTIVO
- * traduzido em pt-br leigo acima do composer. Sem veto recente → não renderiza.
- */
 export function RetentionNotice({ conversationId }: { conversationId: string }) {
-  const localeDaData = useLocaleDeData();
+  const localeOfData = useDateLocale();
   const t = useT();
   const { data } = useRetention(conversationId);
   const latest = data?.retentions[0];
@@ -40,7 +33,7 @@ export function RetentionNotice({ conversationId }: { conversationId: string }) 
   const Icon = KIND_ICON[copy.kind];
   const when = formatDistanceToNowStrict(new Date(latest.created_at), {
     addSuffix: true,
-    locale: localeDaData,
+    locale: localeOfData,
   });
 
   return (

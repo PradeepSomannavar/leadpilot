@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# O pedido restrito de força chega ao argv do updater, inclusive na mesma tag.
-# Executa o agent.sh inteiro em sandbox. Só o updater é substituído por um
-# recibo de argumentos; Docker, rede, Git remoto e instalação não são usados.
+# The restricted force request arrives in the updater's argv, including in the
+# same tag. Runs the entire agent.sh in sandbox. Only the updater is replaced by
+# an argument receipt; Docker, networking, remote Git and installation are not used.
 set -uo pipefail
 
 RAIZ="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -13,9 +13,9 @@ FALHAS=0
 ok() { printf '  ✓ %s\n' "$1"; }
 falha() { printf '  ✗ %s\n' "$1"; FALHAS=$((FALHAS + 1)); }
 
-# Contraprova de origem: representa o agente sem o anúncio novo, lendo um
-# helper que alega suporte por conta própria. O que importa é o BODY emitido,
-# não a presença da palavra "supports" num arquivo do disco.
+# Counterproof of origin: represents the agent without the new ad,
+# reading a helper that claims support on its own. What matters is the
+# BODY issued, not the presence of the word "supports" in a file on the disk.
 node - "$WORK/agent-real.sh" "$WORK/agent-sem-anuncio.sh" <<'NODE'
 const fs = require('node:fs');
 const [origem, destino] = process.argv.slice(2);
@@ -23,16 +23,16 @@ const codigo = fs.readFileSync(origem, 'utf8');
 fs.writeFileSync(destino, codigo.replace(/,\\"supports_forced_update\\":\s*true/g, ''));
 NODE
 
-rodar() { # nome, força JSON (vazio = ausente), atual, alvo, ancestral, pedido, variante, helper, runtime, origem
+rodar() { # name, force JSON (empty = missing), current, target, ancestor, order, variant, helper, runtime, source
   local nome="$1" forca="$2" atual="$3" alvo="$4" ancestral="$5"
   local pedido="$6" variante="${7:-real}" helper="${8:-false}" caso="$WORK/$1"
   local runtime="${9:-presente}" origem="${10:-}"
   mkdir -p "$caso/hostgator-setup-kit"
-  # A versão de onde a última ida para frente saiu, como o update.sh a grava.
+  # The version where the last forward came from, as update.sh records it.
   [ -z "$origem" ] || printf '%s\n' "$origem" > "$caso/.update-de-onde-vim"
   cp "$WORK/agent-${variante}.sh" "$caso/hostgator-setup-kit/agent.sh"
   : > "$caso/.senha-trocada"
-  # Este .env é uma fixture criada aqui, sem credenciais nem leitura do .env real.
+  # This .env is a fixture created here, without credentials or reading the actual .env.
   printf 'WORKER_IMAGE=fixture/worker:1.89.0\nSCHEDULER_IMAGE=fixture/scheduler:1.89.0\n' > "$caso/.env"
   cat > "$caso/hostgator-setup-kit/_common.sh" <<'COMMON'
 set -e -o pipefail
@@ -74,8 +74,8 @@ curl() {
   esac
 }
 COMMON
-  # O helper controla apenas a observação sintética. Não anuncia capacidade
-  # de topo e não participa da montagem do argv do agente em execução.
+  # The helper only controls the synthetic observation. It does not advertise top
+  # capability and does not participate in assembling the argv of the running agent.
   if [ "$runtime" != ausente ]; then
     cat > "$caso/hostgator-setup-kit/_runtime.sh" <<'RUNTIME'
 collect_runtime_confirmation() {

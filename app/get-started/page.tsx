@@ -2,25 +2,18 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { RecoverOrganizationForm } from "@/components/auth/RecoverOrganizationForm";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { estadoDoPedido } from "@/lib/auth/registration-requests";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { lerCadastroNaTela, planoInicialDoSeletor } from "@/lib/cobranca/cadastro";
+import { signupMode } from "@/lib/auth/registration-policy";
+import { requestState } from "@/lib/auth/registration-requests";
+import { translate } from "@/lib/i18n/dicionario";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { readSignupView, initialSelectorPlan } from "@/lib/billing/registration";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * A saída do beco: quem confirmou o e-mail e ficou sem organização termina o
- * primeiro acesso aqui. Ver `app/actions/auth/recoverOrganization.ts` para o
- * defeito inteiro.
- *
- * FORA de `app/app/**`, como `/login` e `/team/accept-invite` — por isso não
- * entra em `lib/navigation/registry.ts` nem na allowlist de
- * `tests/unit/navegacao-completude.test.ts`, cujo escopo é a navegação do
- * tenant. As portas são os três desvios que levam até aqui: os dois de
- * `app/onboarding/` e o estado vazio do Inbox.
+ * primeiro acesso aqui.
  */
 export const dynamic = "force-dynamic";
 
@@ -32,10 +25,7 @@ export default async function GetStartedPage() {
   if (activeOrg) redirect("/app/inbox");
 
   // O nome da empresa que a pessoa digitou no cadastro mora no `user_metadata`,
-  // que `AuthUser` não carrega — e alargar `AuthUser` por causa de uma tela de
-  // exceção sairia mais caro que esta leitura, que só acontece aqui. Vale para
-  // quem chega pelo cadastro com confirmação de e-mail desligada: o campo já
-  // vem preenchido em vez de pedir de novo o que ela acabou de informar.
+  // que `AuthUser` não carrega — e alargar `AuthUser` por causa de uma tela de …
   const supabase = await createClient();
   const {
     data: { user: authUser },
@@ -44,28 +34,26 @@ export default async function GetStartedPage() {
 
   // Fora da árvore de `app/app/layout.tsx`, como as telas públicas: o idioma
   // vem do próprio usuário, e o formulário precisa do provider para o `useT()`.
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (texto: string) => translate(texto, user.idioma);
 
   // COM APROVAÇÃO (migration 0383): a mesma tela vira o pedido. A tabela só é
-  // lida nesse modo — com a chave desligada, esta tela faz exatamente o que
-  // fazia antes.
-  const comAprovacao = (await modoDeCadastro()) === "com_aprovacao";
-  const pedido = comAprovacao ? await estadoDoPedido(user.id) : null;
+  // lida nesse modo — com a chave desligada, esta tela faz exatamente o que …
+  const comAprovacao = (await signupMode()) === "com_aprovacao";
+  const pedido = comAprovacao ? await requestState(user.id) : null;
   const aguardando = pedido === "pending" || pedido === "rejected";
 
   // O nome em texto vem do resolvedor do BANCO (`marcaDaSaida`), não do
   // `branding()` — o banco vence e o `.env` é o piso.
-  const marca = await marcaDaSaida(null);
+  const marca = await outputBranding(null);
 
   // Os planos do cadastro (#2846): quem chega aqui sem plano escolhido (conta
-  // nova pelo Google, ou cadastro anterior à cobrança) escolhe agora. Vem
-  // marcado o que a pessoa escolheu no cadastro, se ainda é oferecido; senão o padrão.
-  const cadastro = aguardando ? null : await lerCadastroNaTela(createAdminClient());
+  // nova pelo Google, ou cadastro anterior à cobrança) escolhe agora.
+  const cadastro = aguardando ? null : await readSignupView(createAdminClient());
   const planos = cadastro?.oferecidos ?? [];
   const escolhido = authUser?.user_metadata?.cobranca_plan_id;
   const planoInicial = planos.some((p) => p.id === escolhido)
     ? (escolhido as string)
-    : planoInicialDoSeletor(planos, cadastro?.padraoId ?? null);
+    : initialSelectorPlan(planos, cadastro?.padraoId ?? null);
 
   return (
     <IdiomaProvider locale={user.idioma}>
@@ -77,26 +65,26 @@ export default async function GetStartedPage() {
             </p>
             <h1 className="text-2xl font-semibold tracking-tight">
               {pedido === "pending"
-                ? t("Pedido enviado")
+                ? t("Request sent")
                 : pedido === "rejected"
-                  ? t("Pedido não aprovado")
-                  : t("Configure sua organização")}
+                  ? t("Request not approved")
+                  : t("Set up your organization")}
             </h1>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {pedido === "pending"
                 ? t(
-                    "Seu pedido para abrir a empresa está com quem administra esta instalação. Quando ele for aprovado, é só entrar de novo.",
+                    "Your request to open the company is with whoever administers this installation. Once it's approved, just log in again.",
                   )
                 : pedido === "rejected"
                   ? t(
-                      "Quem administra esta instalação não aprovou o pedido. Se você recebeu um convite, use o link que chegou no seu e-mail.",
+                      "Whoever administers this installation didn't approve the request. If you received an invite, use the link that arrived in your email.",
                     )
                   : comAprovacao
                     ? t(
-                        "Sua conta foi confirmada. Nesta instalação, a empresa só é criada depois da aprovação de quem administra. Confira o nome da empresa e envie o pedido.",
+                        "Your account has been confirmed. On this installation, the company is only created after approval from whoever administers it. Check the company name and send the request.",
                       )
                     : t(
-                        "Sua conta foi confirmada, mas a organização inicial ainda não foi criada. Informe o nome da sua empresa para concluir o primeiro acesso e abrir o onboarding do CRM.",
+                        "Your account is confirmed, but the initial organization hasn't been created yet. Enter your company's name to complete your first login and start the CRM onboarding.",
                       )}
             </p>
           </div>
@@ -105,7 +93,7 @@ export default async function GetStartedPage() {
           )}
           <p className="text-xs leading-relaxed text-muted-foreground">
             {t(
-              "Se você recebeu um convite, não crie uma organização nova. Use o link do convite ou peça ao administrador para reenviá-lo.",
+              "If you received an invite, don't create a new organization. Use the invite link or ask your admin to resend it.",
             )}
           </p>
         </div>

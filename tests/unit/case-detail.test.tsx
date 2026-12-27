@@ -9,13 +9,6 @@ vi.mock("@/hooks/ai/useCases", async () => {
   return { ...actual, useCase: (...args: unknown[]) => useCaseMock(...args) };
 });
 
-/**
- * O chat do caso é mocado no NÍVEL DO HOOK, e o painel é renderizado de VERDADE.
- *
- * Mocar o componente esconderia a peça do único teste que monta esta árvore — e
- * é justamente aqui que mora a prova da ORDEM no DOM (abaixo). Mocar só os
- * hooks evita o `fetch` no jsdom sem apagar o que se quer medir.
- */
 vi.mock("@/hooks/ai/useCaseChat", () => ({
   useCaseChat: () => ({
     data: {
@@ -76,28 +69,24 @@ const BASE_CASE = {
 };
 
 describe("CaseDetail", () => {
-  it("estado vazio quando nenhum caso selecionado", () => {
+  it("empty state when no case selected", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: undefined });
     render(wrap(<CaseDetail caseId={null} />));
-    expect(screen.getByText("Selecione um caso à esquerda")).toBeInTheDocument();
+    expect(screen.getByText("Select a case on the left")).toBeInTheDocument();
   });
 
-  it("linka para a conversa completa no inbox", () => {
+  it("link to the full conversation in inbox", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     render(wrap(<CaseDetail caseId="case-1" />));
 
-    expect(screen.getByRole("link", { name: "Ver conversa" })).toHaveAttribute("href", "/app/inbox/conv-1");
+    expect(screen.getByRole("link", { name: "View conversation" })).toHaveAttribute("href", "/app/inbox/conv-1");
   });
 
-  it("o link da conversa declara a área de toque de 44px (16px + 2×14px); a geometria é da spec", () => {
+  it("the conversation link declares the touch area to be 44px (16px + 2×14px); the geometry is from spec", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     render(wrap(<CaseDetail caseId="case-1" />));
-    const classes = screen.getByRole("link", { name: "Ver conversa" }).className.split(/\s+/);
+    const classes = screen.getByRole("link", { name: "View conversation" }).className.split(/\s+/);
 
-    // `inline-block` dá ao link a caixa da linha (16px do text-xs), que é de onde
-    // o `::before` absoluto mede; num `inline` a caixa é a da fonte, menor.
-    // Isto confere só a CLASSE escrita; o toque a 21px (e o controle a 24px) é
-    // medido em `tests/e2e/ia-no-celular.spec.ts`, passo 8.
     expect(classes).toEqual(
       expect.arrayContaining([
         "relative",
@@ -108,24 +97,24 @@ describe("CaseDetail", () => {
     );
   });
 
-  it("mostra summary/blocker rotulados e traduz pelo menos 2 kinds da timeline pra pt-br", () => {
+  it("shows labeled summary/blocker and translates at least 2 types of the timeline to pt-br", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     render(wrap(<CaseDetail caseId="case-1" />));
 
-    expect(screen.getByText("O que o cliente precisa")).toBeInTheDocument();
+    expect(screen.getByText("What the customer needs")).toBeInTheDocument();
     expect(screen.getByText(BASE_CASE.summary)).toBeInTheDocument();
-    expect(screen.getByText("Por que a IA travou")).toBeInTheDocument();
+    expect(screen.getByText("Why the AI got stuck")).toBeInTheDocument();
     expect(screen.getByText(BASE_CASE.blocker)).toBeInTheDocument();
 
-    // 'opened' traduzido — nunca o enum cru.
-    expect(screen.getByText("A IA abriu o caso")).toBeInTheDocument();
-    // 'lead_asked' traduzido.
-    expect(screen.getByText("A IA perguntou ao cliente")).toBeInTheDocument();
+
+    expect(screen.getByText("The AI opened the case")).toBeInTheDocument();
+
+    expect(screen.getByText("The AI asked the customer")).toBeInTheDocument();
     expect(screen.queryByText("opened")).not.toBeInTheDocument();
     expect(screen.queryByText("lead_asked")).not.toBeInTheDocument();
   });
 
-  it("marca na linha do tempo a resposta do cliente fora do atendimento atual", () => {
+  it("Mark the customer's response outside of the current service on the timeline", () => {
     useCaseMock.mockReturnValue({
       isLoading: false,
       data: {
@@ -148,50 +137,38 @@ describe("CaseDetail", () => {
     render(wrap(<CaseDetail caseId="case-1" />));
 
     expect(
-      screen.getByText("O cliente respondeu fora do atendimento atual (sem aviso no WhatsApp)"),
+      screen.getByText("The customer replied outside the current service (no WhatsApp notice)"),
     ).toBeInTheDocument();
   });
 
-  it("sinaliza discretamente quando o caso veio do guardrail automático", () => {
+  it("discreetly signals when the case has come from the automatic guardrail", () => {
     useCaseMock.mockReturnValue({
       isLoading: false,
       data: { ...BASE_CASE, source: "guardrail_autofallback" as const },
     });
     render(wrap(<CaseDetail caseId="case-1" />));
-    expect(screen.getByText("Aberto automaticamente")).toBeInTheDocument();
+    expect(screen.getByText("Opened automatically")).toBeInTheDocument();
   });
 
-  it("monta o painel de conversar com a IA sobre o caso", () => {
-    // Sem esta asserção, o mock dos hooks acima viraria um esconderijo: o painel
-    // poderia ser removido do `CaseDetail` e todo o resto seguiria verde.
+  it("set up the panel to talk to the AI about the case", () => {
+
+
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     render(wrap(<CaseDetail caseId="case-1" />));
 
     expect(screen.getByTestId("case-chat")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Perguntar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ask" })).toBeInTheDocument();
   });
 
-  it("a ORDEM no DOM é contrato: a decisão vem antes da conversa com a IA", () => {
-    /**
-     * Dois e2e obrigatórios acham o painel de decisão por localizador frouxo:
-     * `page.locator("textarea").first()` (escalacao-ciclo.spec.ts:194) e
-     * `getByRole("button", { name: "Enviar", exact: true })`
-     * (encerramento-atendimento.spec.ts:226,249).
-     *
-     * Se o chat subir no DOM, o `.first()` passa a pegar o campo do chat e a
-     * decisão do atendente é digitada no lugar errado — com os dois e2e
-     * vermelhos por um sintoma que não aponta para cá. Este caso é a mesma
-     * regra, medida sem browser: primeiro textarea = o da decisão, e existe
-     * exatamente UM botão "Enviar" na árvore.
-     */
+  it("the ORDER in the DOM is a contract: the decision comes before the conversation with the AI", () => {
     useCaseMock.mockReturnValue({ isLoading: false, data: BASE_CASE });
     const { container } = render(wrap(<CaseDetail caseId="case-1" />));
 
-    const campos = container.querySelectorAll("textarea");
-    expect(campos.length).toBeGreaterThanOrEqual(2);
-    expect(campos[0]).toHaveAttribute("placeholder", "Escreva sua resposta para a IA...");
-    expect(campos[1]).toHaveAttribute("placeholder", "Pergunte à IA sobre este caso…");
+    const fields = container.querySelectorAll("textarea");
+    expect(fields.length).toBeGreaterThanOrEqual(2);
+    expect(fields[0]).toHaveAttribute("placeholder", "Write your response for the AI...");
+    expect(fields[1]).toHaveAttribute("placeholder", "Ask the AI about this case…");
 
-    expect(screen.getAllByRole("button", { name: "Enviar" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Send" })).toHaveLength(1);
   });
 });

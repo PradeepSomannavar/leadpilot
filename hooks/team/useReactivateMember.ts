@@ -9,23 +9,6 @@ import type { TeamMember } from "@/hooks/team/useTeamMembers";
 
 const MEMBERS_KEY = ["team", "members"] as const;
 
-/**
- * Devolve o acesso de um membro revogado — o inverso de `useRevokeMember`.
- *
- * ─── Por que OTIMISTA, e não só invalidar ───────────────────────────────────
- *
- * Achado pela tela em 2026-09-10: só invalidar deixava a linha parada até
- * alguém recarregar a página. Quem clicava não via nada acontecer e clicava de
- * novo.
- *
- * Antes desta mudança o defeito era invisível: o revogado SUMIA da lista (a
- * rota o filtrava fora), então qualquer atraso de atualização parecia efeito.
- * Agora que a linha fica e só o estado muda, a atualização tem de ser imediata
- * — senão a tela mente sobre o que acabou de acontecer.
- *
- * Mesmo desenho de `useChangeRole`: pinta na hora, desfaz se o servidor
- * recusar, e reconcilia no fim.
- */
 export function useReactivateMember() {
   const qc = useQueryClient();
   const t = useT();
@@ -50,16 +33,11 @@ export function useReactivateMember() {
       return { previous };
     },
     onError: (err, _userId, context) => {
-      // Desfaz: sem isto a tela ficaria dizendo "ativo" para alguém que o
-      // servidor recusou reativar — pior que não ter atualizado.
       if (context?.previous) qc.setQueryData(MEMBERS_KEY, context.previous);
       showApiError(err);
     },
     onSuccess: () => {
-      // Revogar avisa; devolver nao avisava. Achado pela tela: quem clicava
-      // ficava sem confirmacao de que o clique valeu — e a acao e justamente
-      // a que a pessoa faz com receio de ter errado.
-      toast.success(t("Acesso devolvido."));
+      toast.success(t("Access restored."));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["team"] });

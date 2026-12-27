@@ -1,9 +1,3 @@
-/**
- * Códigos de recuperação novos desligam o fator pela porta da recuperação
- * (`useRecoveryCode` remove os fatores). Por isso emiti-los exige o código
- * provado NESTA sessão (`aal2`): uma sessão só com a senha, ou de um
- * dispositivo confiável (#3200), recebe `mfa_required` e nada é gravado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({ aal: "aal1" as "aal1" | "aal2", escritas: 0 }));
@@ -20,7 +14,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 vi.mock("@/lib/supabase/admin", () => {
-  const tabela = () => ({
+  const table = () => ({
     delete: () => ({
       eq: async () => {
         h.escritas++;
@@ -32,7 +26,7 @@ vi.mock("@/lib/supabase/admin", () => {
       return { error: null };
     },
   });
-  return { createAdminClient: () => ({ from: tabela }) };
+  return { createAdminClient: () => ({ from: table }) };
 });
 
 import { regenerateRecoveryCodes } from "./regenerateRecoveryCodes";
@@ -42,14 +36,14 @@ beforeEach(() => {
   h.escritas = 0;
 });
 
-describe("regenerar códigos de recuperação exige o código desta sessão", () => {
-  it("sessão aal1 (senha ou dispositivo confiável): mfa_required e nada é gravado", async () => {
+describe("regenerating recovery codes requires this session's code", () => {
+  it("aal1 session (password or trusted device): mfa_required and nothing is written", async () => {
     h.aal = "aal1";
     await expect(regenerateRecoveryCodes()).resolves.toEqual({ ok: false, error: "mfa_required" });
     expect(h.escritas).toBe(0);
   });
 
-  it("CONTROLE: com o código provado (aal2), emite 10 códigos", async () => {
+  it("CONTROL: with the proven code (aal2), issues 10 codes", async () => {
     h.aal = "aal2";
     const r = await regenerateRecoveryCodes();
     expect(r.ok && r.recovery_codes.length).toBe(10);

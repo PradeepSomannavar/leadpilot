@@ -1,11 +1,3 @@
-/**
- * O diálogo chamava `create.mutate` só com `onSuccess`. Quando o POST falhava,
- * a tela não dizia nada: o botão voltava do "Criando…", o diálogo continuava
- * aberto e o usuário clicava de novo achando que o clique não pegou.
- *
- * O teste guarda o COMPORTAMENTO — o erro aparece e o que foi digitado
- * sobrevive —, não a existência de um `onError`.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,29 +5,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NewFlowDialog } from "./NewFlowDialog";
 
-const criar = vi.fn();
+const create = vi.fn();
 vi.mock("@/hooks/followup/useFollowupFlows", () => ({
-  useCreateFollowupFlow: () => ({ mutate: criar, isPending: false }),
+  useCreateFollowupFlow: () => ({ mutate: create, isPending: false }),
 }));
 
-interface OpcoesDeMutacao {
+interface MutationOptions {
   onSuccess?: () => void;
-  onError?: (erro: unknown) => void;
+  onError?: (error: unknown) => void;
 }
 
-/**
- * Lê o 2º argumento sem destruturar. Destruturando, uma chamada sem opções
- * derruba o teste com `Cannot read properties of undefined` — um TypeError que
- * se parece com defeito do componente e não é.
- */
-function respondeCom(resposta: (opts: OpcoesDeMutacao) => void): void {
-  criar.mockImplementation((...args: unknown[]) => {
-    const opts = args[1] as OpcoesDeMutacao | undefined;
-    if (opts) resposta(opts);
+function respondsWith(response: (opts: MutationOptions) => void): void {
+  create.mockImplementation((...args: unknown[]) => {
+    const opts = args[1] as MutationOptions | undefined;
+    if (opts) response(opts);
   });
 }
 
-function montar() {
+function renderForm() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -44,40 +31,40 @@ function montar() {
   );
 }
 
-async function preencheEEnvia(nome: string): Promise<HTMLElement> {
+async function fillAndSubmit(name: string): Promise<HTMLElement> {
   const user = userEvent.setup({ delay: null });
-  montar();
-  const campo = screen.getByLabelText("Nome");
-  await user.type(campo, nome);
-  await user.click(screen.getByRole("button", { name: "Criar fluxo" }));
-  return campo;
+  renderForm();
+  const field = screen.getByLabelText("Name");
+  await user.type(field, name);
+  await user.click(screen.getByRole("button", { name: "Create flow" }));
+  return field;
 }
 
-describe("NewFlowDialog — o POST que falha não pode sumir", () => {
-  beforeEach(() => criar.mockReset());
+describe("NewFlowDialog — failed POST must be visible", () => {
+  beforeEach(() => create.mockReset());
 
-  it("mostra a mensagem do servidor e mantém o nome digitado", async () => {
-    respondeCom((opts) => opts.onError?.(new Error("Já existe um fluxo com esse nome.")));
+  it("shows the server message and keeps the entered name", async () => {
+    respondsWith((opts) => opts.onError?.(new Error("Já existe um fluxo com esse nome.")));
 
-    const campo = await preencheEEnvia("Recuperação de carrinho");
+    const field = await fillAndSubmit("Recuperação de carrinho");
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Já existe um fluxo com esse nome.");
-    // Fechar ou limpar aqui obrigaria a redigitar — o erro é do servidor, não do texto.
-    expect(campo).toHaveValue("Recuperação de carrinho");
+    // Closing or clearing here would force retyping — the error is from the server, not the text.
+    expect(field).toHaveValue("Recuperação de carrinho");
   });
 
-  it("erro sem mensagem ainda vira frase de gente, nunca silêncio", async () => {
-    respondeCom((opts) => opts.onError?.(new Error("")));
+  it("shows a human-readable message even when the error has no message", async () => {
+    respondsWith((opts) => opts.onError?.(new Error("")));
 
-    await preencheEEnvia("Qualquer coisa");
+    await fillAndSubmit("Qualquer coisa");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não consegui criar o fluxo. Tente de novo.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't create the flow. Try again.");
   });
 
-  it("sucesso não deixa alerta na tela", async () => {
-    respondeCom((opts) => opts.onSuccess?.());
+  it("does not leave an alert on screen after success", async () => {
+    respondsWith((opts) => opts.onSuccess?.());
 
-    await preencheEEnvia("Fluxo bom");
+    await fillAndSubmit("Fluxo bom");
 
     expect(screen.queryByRole("alert")).toBeNull();
   });

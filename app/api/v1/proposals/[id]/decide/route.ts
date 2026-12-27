@@ -7,11 +7,11 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { cancelaRetornoNoCrm } from "@/lib/followup/retorno-crm";
+import { cancelCallbackInCrm } from "@/lib/followup/return-crm";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { translate } from "@/lib/i18n/dicionario";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({
@@ -27,16 +27,16 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const supabase = await createClient();
-  const { data: proposta, error } = await supabase
+  const { data: proposal, error } = await supabase
     .from("crm_proposals")
     .update({
       status: parsed.data.decisao,
@@ -49,49 +49,43 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("status", "enviada")
     .select("id, lead_id, contact_id, retorno_id")
     .maybeSingle();
-  if (error) return fail("internal_error", t("Falha ao registrar a decisão."), 500, { requestId });
-  if (!proposta) {
-    return fail("proposal_context_stale", t("Só é possível decidir sobre uma proposta enviada."), 409, { requestId });
+  if (error) return fail("internal_error", t("Failed to record the decision."), 500, { requestId });
+  if (!proposal) {
+    return fail("proposal_context_stale", t("You can only decide on a sent proposal."), 409, { requestId });
   }
 
-  // value_cents do lead NÃO muda aqui (spec §16.2 — negócio perdido guarda
-  // quanto valia; zerar apagaria o histórico de quanto se deixou na mesa).
-  // D10: proposta órfã (negócio apagado, `lead_id` nulo) decide normalmente —
-  // só não há negócio para registrar atividade nele.
-  if (proposta.lead_id) {
+  // The lead's value_cents does NOT change here (spec §16.2 — lost deals
+  // retain their value).
+  if (proposal.lead_id) {
     await emitLeadActivity(supabase, {
       organizationId: authz.org.orgId,
-      leadId: proposta.lead_id,
-      contactId: proposta.contact_id,
+      leadId: proposal.lead_id,
+      contactId: proposal.contact_id,
       type: parsed.data.decisao === "aceita" ? "proposal_accepted" : "proposal_declined",
       sourceModule: "proposals",
       sourceId: id,
       actor: { type: "user", id: authz.user.id },
       reason:
         parsed.data.decisao === "aceita"
-          ? "Proposta aceita pelo cliente"
-          : `Proposta recusada${parsed.data.motivo ? `: ${parsed.data.motivo}` : ""}`,
+          ? "Proposal accepted by the customer"
+          : `Proposal declined${parsed.data.motivo ? `: ${parsed.data.motivo}` : ""}`,
     });
   }
 
-  // N2 — a decisão resolve a proposta: o retorno automático agendado no envio
-  // não é mais necessário. Best-effort de verdade (achado Importante da
-  // revisão final da C3b+E1): a decisão JÁ foi gravada no UPDATE acima — um erro
-  // de banco aqui (instabilidade ao cancelar) não pode virar 500 nem comer a
-  // auditoria abaixo, senão a tela mostra erro para uma decisão que já vale,
-  // e um retry recebe 409 (status já não é mais 'enviada').
-  if ((proposta as { retorno_id: string | null }).retorno_id) {
+  // N2 — deciding resolves the proposal, so the automatic follow-up scheduled
+  // when it was sent is no longer needed.
+  if ((proposal as { retorno_id: string | null }).retorno_id) {
     try {
-      await cancelaRetornoNoCrm(
+      await cancelCallbackInCrm(
         { admin: supabase, orgId: authz.org.orgId, actor: { type: "user", id: authz.user.id } },
-        (proposta as { retorno_id: string }).retorno_id,
-        { motivo: `Proposta ${parsed.data.decisao} — retorno automático não é mais necessário` },
+        (proposal as { retorno_id: string }).retorno_id,
+        { motivo: `Proposal ${parsed.data.decisao} — automatic follow-up is no longer needed` },
       );
-    } catch (erro) {
+    } catch (error) {
       logger.warn("proposal.decide: cancelamento do retorno automático falhou sem bloquear a decisão", {
         propostaId: id,
         organizationId: authz.org.orgId,
-        erro: erro instanceof Error ? erro.message : String(erro),
+        erro: error instanceof Error ? error.message : String(error),
       });
     }
   }

@@ -1,6 +1,6 @@
 /**
- * Épico Operação Visível (F1) — GET: conteúdo de uma versão específica da
- * memória da org, para o Dialog de histórico da UI (Task 6).
+ * Visible Operation Epic (F1) — GET: content of a specific org memory version,
+ * for the UI's history Dialog (Task 6).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -8,7 +8,7 @@ import { type NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -20,12 +20,12 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("agent", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
@@ -36,10 +36,10 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (error) {
-    return fail("internal_error", t("Erro ao carregar a versão da memória."), 500, { requestId });
+    return fail("internal_error", t("Error loading the memory version."), 500, { requestId });
   }
   if (!data) {
-    return fail("not_found", t("Versão não encontrada nesta organização."), 404, { requestId });
+    return fail("not_found", t("Version not found in this organization."), 404, { requestId });
   }
 
   return ok(data, { requestId });

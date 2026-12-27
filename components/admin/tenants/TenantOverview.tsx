@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { Badge } from "@/components/ui/badge";
 import { Warning } from "@/lib/ui/icons";
 import type {
@@ -10,9 +10,7 @@ import type {
 } from "@/hooks/useTenantDetail";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function formatDate(iso: string | null, idioma: string): string {
   if (!iso) return "—";
@@ -26,22 +24,15 @@ function formatDate(iso: string | null, idioma: string): string {
 }
 
 // Vocabulário real de `tenant_integrations.status` (CHECK no schema). A tela
-// comparava com "active", que não existe nele: a integração saudável escrita
-// pelo callback do OAuth ('healthy') caía no ramo final e a tela imprimia a
-// string crua do banco.
-//
-// Exportados para o teste conferir a COBERTURA contra o CHECK do
-// `supabase/baseline.sql` (TenantOverview.test.tsx): status novo que uma
-// migration acrescente ao banco sem entrar nestes mapas volta a vazar cru para
-// a tela, e é isso que o teste reprova.
+// comparava com "active", que não existe nele:
 export const NUVEMSHOP_LABEL: Record<string, string> = {
-  connecting: "Conectando",
-  healthy: "Conectado",
-  token_expired: "Token expirado",
-  scope_missing: "Permissão faltando",
-  disconnected: "Desconectado",
-  rate_limited: "Limitado (rate limit)",
-  error: "Com erro",
+  connecting: "Connecting",
+  healthy: "Connected",
+  token_expired: "Token expired",
+  scope_missing: "Missing permission",
+  disconnected: "Disconnected",
+  rate_limited: "Limited (rate limit)",
+  error: "With error",
 };
 
 export const NUVEMSHOP_VARIANT: Record<string, "success" | "warning" | "error" | "neutral"> = {
@@ -73,15 +64,13 @@ function StatCard({ label, value, warning }: { label: string; value: number; war
       <span className="text-2xl font-bold tabular-nums">{value.toLocaleString("pt-BR")}</span>
       <span className="text-xs text-muted-foreground leading-tight">{label}</span>
       {warning && value > 0 && (
-        <Warning size={14} weight="fill" className="text-amber-500 mt-0.5" aria-label={t("Atenção")} />
+        <Warning size={14} weight="fill" className="text-amber-500 mt-0.5" aria-label={t("Warning")} />
       )}
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantOverviewProps {
   organization: TenantOrganization;
@@ -91,12 +80,10 @@ interface TenantOverviewProps {
   cobrancaLigada?: boolean;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function TenantOverview({ organization, counts, integrations, cobrancaLigada = false }: TenantOverviewProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const plan = (organization.settings as { plan?: string } | null)?.plan ?? "—";
 
@@ -105,7 +92,7 @@ export function TenantOverview({ organization, counts, integrations, cobrancaLig
   // esconder um estado que a tela não sabe nomear é pior que mostrá-lo.
   const nuvemshopLabel = nuvemshopStatus
     ? t(NUVEMSHOP_LABEL[nuvemshopStatus] ?? nuvemshopStatus)
-    : t("Não integrado");
+    : t("Not integrated");
   const nuvemshopVariant = nuvemshopStatus
     ? (NUVEMSHOP_VARIANT[nuvemshopStatus] ?? "warning")
     : "neutral";
@@ -115,18 +102,18 @@ export function TenantOverview({ organization, counts, integrations, cobrancaLig
       {/* Info card */}
       <div className="rounded-lg border bg-card p-5">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-          {t("Informações")}
+          {t("Information")}
         </h2>
         <div>
           {!cobrancaLigada && (
-            <InfoRow label={t("Plano")} value={<Badge variant="neutral" className="capitalize">{plan}</Badge>} />
+            <InfoRow label={t("Plan")} value={<Badge variant="neutral" className="capitalize">{plan}</Badge>} />
           )}
-          <InfoRow label={t("Razão social")} value={organization.legal_name} />
+          <InfoRow label={t("Legal name")} value={organization.legal_name} />
           <InfoRow label="CNPJ" value={organization.cnpj} />
-          <InfoRow label={t("Onboarding concluído")} value={formatDate(organization.onboarded_at, tagDoIdioma)} />
-          <InfoRow label={t("Criado em")} value={formatDate(organization.created_at, tagDoIdioma)} />
+          <InfoRow label={t("Onboarding completed")} value={formatDate(organization.onboarded_at, tagDoIdioma)} />
+          <InfoRow label={t("Created on")} value={formatDate(organization.created_at, tagDoIdioma)} />
           {organization.suspended_at && (
-            <InfoRow label={t("Suspenso em")} value={formatDate(organization.suspended_at, tagDoIdioma)} />
+            <InfoRow label={t("Suspended on")} value={formatDate(organization.suspended_at, tagDoIdioma)} />
           )}
         </div>
       </div>
@@ -137,11 +124,11 @@ export function TenantOverview({ organization, counts, integrations, cobrancaLig
           {t("Volumes")}
         </h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          <StatCard label={t("Usuários")} value={counts.user_count} />
-          <StatCard label={t("Conversas")} value={counts.conversations_count} />
-          <StatCard label={t("Mensagens")} value={counts.messages_count} />
+          <StatCard label={t("Users")} value={counts.user_count} />
+          <StatCard label={t("Conversations")} value={counts.conversations_count} />
+          <StatCard label={t("Messages")} value={counts.messages_count} />
           <StatCard label={t("Leads")} value={counts.leads_count} />
-          <StatCard label={t("Pedidos")} value={counts.orders_count} />
+          <StatCard label={t("Orders")} value={counts.orders_count} />
         </div>
       </div>
 
@@ -149,7 +136,7 @@ export function TenantOverview({ organization, counts, integrations, cobrancaLig
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="rounded-lg border bg-card p-5">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            {t("Integrações")}
+            {t("Integrations")}
           </h2>
           <div>
             <InfoRow
@@ -160,7 +147,7 @@ export function TenantOverview({ organization, counts, integrations, cobrancaLig
             />
             {integrations.nuvemshop_connected_at && (
               <InfoRow
-                label={t("Conectado em")}
+                label={t("Connected on")}
                 value={formatDate(integrations.nuvemshop_connected_at, tagDoIdioma)}
               />
             )}
@@ -171,23 +158,23 @@ export function TenantOverview({ organization, counts, integrations, cobrancaLig
         {/* LGPD + AI */}
         <div className="rounded-lg border bg-card p-5">
           <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">
-            {t("Compliance & IA")}
+            {t("Compliance & AI")}
           </h2>
           <div>
             <InfoRow
-              label={t("Solicitações LGPD pendentes")}
+              label={t("Pending LGPD requests")}
               value={
                 <span className="flex items-center gap-1.5">
                   <span className={counts.lgpd_requests_pending > 0 ? "text-amber-600 font-semibold" : ""}>
                     {counts.lgpd_requests_pending}
                   </span>
                   {counts.lgpd_requests_pending > 0 && (
-                    <Warning size={14} weight="fill" className="text-amber-500" aria-label={t("Pendências LGPD")} />
+                    <Warning size={14} weight="fill" className="text-amber-500" aria-label={t("LGPD pending items")} />
                   )}
                 </span>
               }
             />
-            <InfoRow label={t("Invocações IA (30d)")} value={counts.ai_invocations_30d.toLocaleString("pt-BR")} />
+            <InfoRow label={t("AI invocations (30d)")} value={counts.ai_invocations_30d.toLocaleString("pt-BR")} />
           </div>
         </div>
       </div>

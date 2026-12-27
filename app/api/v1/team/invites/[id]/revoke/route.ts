@@ -1,12 +1,4 @@
-/**
- * POST /api/v1/team/invites/[id]/revoke — cancela um convite pendente.
- *
- * admin-only. O token continua com assinatura e validade boas, mas o aceite
- * (`app/actions/team/acceptInvite.ts`) checa esta linha e recusa. É o único
- * jeito de cancelar um convite stateless.
- *
- * Idempotente: revogar de novo devolve 200 com `already_revoked: true`.
- */
+/** POST /api/v1/team/invites/[id]/revoke — cancels a pending invite. */
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { NextRequest } from "next/server";
@@ -16,7 +8,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -32,11 +24,11 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("invalid_request", t("Convite inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid invite."), 400, { requestId });
   }
 
   const supabase = await createClient();
@@ -47,9 +39,9 @@ export async function POST(
     .eq("id", id)
     .maybeSingle();
   if (readErr) return fail("internal_error", readErr.message, 500, { requestId });
-  if (!row) return fail("not_found", t("Convite não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Invite not found."), 404, { requestId });
   if (row.accepted_at) {
-    return fail("state_conflict", t("Este convite já foi aceito."), 409, { requestId });
+    return fail("state_conflict", t("This invite has already been accepted."), 409, { requestId });
   }
   if (row.revoked_at) {
     return ok({ id, already_revoked: true }, { requestId });

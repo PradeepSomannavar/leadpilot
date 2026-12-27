@@ -10,17 +10,10 @@ interface CreateTeamUserResult {
     email: string;
     role: string;
     deve_trocar_senha: boolean;
-    /** Gerada pelo servidor; esta resposta é a única vez em que ela aparece. */
     senha_provisoria: string;
   };
 }
 
-/**
- * POST /api/v1/team/users — a pessoa criada sem convite (#3876).
- *
- * Invalida `team` como o convite faz: a lista de membros e a de pendentes
- * passam a mostrar a pessoa na hora, sem recarregar a página.
- */
 export function useCreateTeamUser() {
   const qc = useQueryClient();
   return useMutation({

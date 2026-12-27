@@ -1,18 +1,4 @@
-/**
- * GET/POST /api/v1/cron/proposta-travada — D3.
- *
- * Proposta entra em `enviando` ao ter o número alocado (send/route.ts). Se o
- * processo morrer entre a alocação e a resposta do WhatsApp, a linha fica
- * `enviando` para sempre — o mesmo defeito que `recover-stuck-messages`
- * (issue #129) resolveu para mensagem, aqui para proposta.
- *
- *   - volta `rascunho` toda proposta `enviando` mais velha que 5 min,
- *     RETENDO numero/ano (o número já foi reservado; devolver o abriria
- *     buraco na sequência) e gravando `ultima_falha_envio`;
- *   - abre UM aviso por organização por rodada (`agent_inbox_items`, kind
- *     `proposta_travada`, migration 0401);
- *   - não reenvia nada — mesma doutrina do `recover-stuck-messages`.
- */
+/** GET/POST /api/v1/cron/proposta-travada — D3. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -20,31 +6,31 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/floor-idle";
 
 export const dynamic = "force-dynamic";
 
 export const STUCK_AFTER_MS = 5 * 60 * 1000;
 const SCAN_LIMIT = 500;
 
-interface PropostaTravada {
+interface StuckProposal {
   id: string;
   organization_id: string;
   message_id: string | null;
 }
 
-export interface RecuperarResult {
+export interface RecoverStuckProposalsResult {
   scanned: number;
   revertidas: number;
   organizations: number;
 }
 
-export async function recuperarPropostasTravadas(
+export async function recoverStuckProposals(
   admin: ReturnType<typeof createAdminClient>,
   now: Date,
   requestId: string,
-): Promise<RecuperarResult> {
+): Promise<RecoverStuckProposalsResult> {
   const cutoff = new Date(now.getTime() - STUCK_AFTER_MS).toISOString();
 
   const { data, error } = await admin
@@ -55,98 +41,83 @@ export async function recuperarPropostasTravadas(
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`query_failed: ${error.message}`);
 
-  const travadas = (data ?? []) as PropostaTravada[];
-  if (travadas.length === 0) return { scanned: 0, revertidas: 0, organizations: 0 };
+  const stuck = (data ?? []) as StuckProposal[];
+  if (stuck.length === 0) return { scanned: 0, revertidas: 0, organizations: 0 };
 
-  // `queued` (canal sem credencial; o agent-engine reagenda por
-  // SEND_QUEUED_RETRY_MS) NÃO é presa de verdade — a mensagem ainda vai sair
-  // sozinha. Reverter aqui derrubaria um envio que só está demorando, e o
-  // próximo clique em "Enviar" mandaria a mesma proposta duas vezes (I1).
-  // Sem `message_id`: o processo morreu antes de sequer tentar — essa É a
-  // presa de verdade, revertida sem checar mensagem nenhuma.
-  const idsDeMensagem = travadas.map((p) => p.message_id).filter((id): id is string => id !== null);
-  const statusPorMensagem = new Map<string, string>();
-  if (idsDeMensagem.length > 0) {
-    const { data: mensagens, error: msgErr } = await admin.from("messages").select("id, status").in("id", idsDeMensagem);
-    if (msgErr) throw new Error(`query_messages_failed: ${msgErr.message}`);
-    for (const m of (mensagens ?? []) as Array<{ id: string; status: string }>) statusPorMensagem.set(m.id, m.status);
+  // `queued` (channel with no credential; the agent-engine reschedules through
+  // SEND_QUEUED_RETRY_MS) is NOT really stuck — the message is still going out …
+  const messageIds = stuck.map((p) => p.message_id).filter((id): id is string => id !== null);
+  const statusByMessage = new Map<string, string>();
+  if (messageIds.length > 0) {
+    const { data: messages, error: messagesError } = await admin.from("messages").select("id, status").in("id", messageIds);
+    if (messagesError) throw new Error(`query_messages_failed: ${messagesError.message}`);
+    for (const m of (messages ?? []) as Array<{ id: string; status: string }>) statusByMessage.set(m.id, m.status);
   }
-  const elegiveis = travadas.filter((p) => statusPorMensagem.get(p.message_id ?? "") !== "queued");
+  const eligible = stuck.filter((p) => statusByMessage.get(p.message_id ?? "") !== "queued");
 
-  const porOrg = new Map<string, PropostaTravada[]>();
-  for (const p of elegiveis) porOrg.set(p.organization_id, [...(porOrg.get(p.organization_id) ?? []), p]);
+  const byOrg = new Map<string, StuckProposal[]>();
+  for (const p of eligible) byOrg.set(p.organization_id, [...(byOrg.get(p.organization_id) ?? []), p]);
 
   let revertidas = 0;
-  let organizacoesComAviso = 0;
+  let orgsNotified = 0;
 
-  for (const [orgId, props] of porOrg) {
-    // `.eq("status", "enviando")` no UPDATE é o claim atômico: se a mensagem
-    // confirmou entre o SELECT e o UPDATE, a linha já não está `enviando` e
-    // não é tocada — sem isso, o cron reverteria um envio que na verdade
-    // chegou ao cliente.
-    const { data: updated, error: updErr } = await admin
+  for (const [orgId, orgProposals] of byOrg) {
+    // `.eq("status", "enviando")` on the UPDATE is the atomic claim: if the message
+    // confirmed between the SELECT and the UPDATE, the row is no longer `enviando` and …
+    const { data: updated, error: updateError } = await admin
       .from("crm_proposals")
       .update({
         status: "rascunho",
-        ultima_falha_envio: `Envio não confirmado em ${STUCK_AFTER_MS / 60000} min — devolvida a rascunho por proposta-travada.`,
+        ultima_falha_envio: `Sending not confirmed within ${STUCK_AFTER_MS / 60000} min — returned to draft by proposta-travada.`,
       })
-      .in("id", props.map((p) => p.id))
+      .in("id", orgProposals.map((p) => p.id))
       .eq("status", "enviando")
       .select("id");
 
-    if (updErr) {
-      logger.error("[proposta-travada] update falhou", { error: updErr.message, organization_id: orgId, requestId });
+    if (updateError) {
+      logger.error("[proposta-travada] update falhou", { error: updateError.message, organization_id: orgId, requestId });
       continue;
     }
     const n = (updated ?? []).length;
     if (n === 0) continue;
     revertidas += n;
-    organizacoesComAviso += 1;
+    orgsNotified += 1;
 
     const { error: inboxErr } = await admin.from("agent_inbox_items").insert({
       organization_id: orgId,
       kind: "proposta_travada",
       severity: "critical",
-      title: n === 1 ? "Uma proposta não confirmou o envio" : `${n} propostas não confirmaram o envio`,
+      title: n === 1 ? "A proposal didn't confirm it was sent" : `${n} proposals didn't confirm they were sent`,
       body:
-        `Ficaram mais de ${STUCK_AFTER_MS / 60000} minutos em envio e voltaram a rascunho, com o número mantido. ` +
-        `Verifique a conexão do WhatsApp e reenvie manualmente — nada foi reenviado sozinho.`,
-      // "proposal" é a chave de `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destino.ts)
-      // — não o nome da tabela. Errar aqui faz o botão "Abrir proposta" nunca
-      // aparecer (falha fechada, sem erro visível).
+        `They stayed more than ${STUCK_AFTER_MS / 60000} minutes in sending and went back to draft, with the number kept. Check the WhatsApp connection and resend manually — nothing was resent automatically.`,
+      // "proposal" is the key of `REFERENCIAS_DE_AVISO` (lib/ai/inbox-destination.ts)
+      // — not the table name.
       ref_kind: "proposal",
-      ref_id: props[0]?.id ?? null,
+      ref_id: orgProposals[0]?.id ?? null,
     });
     if (inboxErr) {
       logger.error("[proposta-travada] aviso na Central falhou", { error: inboxErr.message, organization_id: orgId, requestId });
     }
   }
 
-  return { scanned: travadas.length, revertidas, organizations: organizacoesComAviso };
+  return { scanned: stuck.length, revertidas, organizations: orgsNotified };
 }
 
-/**
- * Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo.
- * `tests/unit/cron-passa-pelo-portao.test.ts` lê o AST e reprova se divergir:
- * passo novo aqui embaixo NÃO roda numa instalação sem proposta em `enviando`.
- */
+/** The steps that run AFTER the idle-floor gate, in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = ["let result", "try", "if (result.revertidas > 0)", "return"] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
+  if (!authorizeCron(req)) return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
 
-  // #3694 (crédito: @webtecnica): instalação sem NENHUMA proposta em `enviando`
-  // saía vazia 117 de 117 vezes. O sinal do piso ocioso é a mesma condição da
-  // consulta abaixo (`status = 'enviando'`) — o corte de 5 min continua sendo da
-  // rodada real, porque o sinal sem ele é mais largo. Esperar o TTL de 30 s aqui
-  // não custa nada: a proposta só é "presa" depois de 5 min.
-  if (await recursoOcioso("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  // #3694 (credit: @webtecnica): an installation with NO proposal in `enviando`
+  // came out empty 117 times out of 117.
+  if (await idleResource("propostas")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let result: RecuperarResult;
+  let result: RecoverStuckProposalsResult;
   try {
-    result = await recuperarPropostasTravadas(createAdminClient(), new Date(), requestId);
+    result = await recoverStuckProposals(createAdminClient(), new Date(), requestId);
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.error("[proposta-travada] falhou", { error: detail, requestId });

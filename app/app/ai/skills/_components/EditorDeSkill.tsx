@@ -16,87 +16,86 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useT } from "@/hooks/i18n/useT";
-import { useSkill, useSalvarSkill, useSkillVersions, useRestaurarSkill } from "@/hooks/ai/useSkills";
+import { useSkill, useSaveSkill, useSkillVersions, useRestoreSkill } from "@/hooks/ai/useSkills";
 
-/** Mesmo teto do backend (`MAX_SKILL_BODY_LINES` em lib/agent-engine/agent/skills.ts). */
-const MAX_LINHAS = 200;
+/** Same limit as the backend (`MAX_SKILL_BODY_LINES` in lib/agent-engine/agent/skills.ts). */
+const MAX_ROWS = 200;
 
 interface Props {
   nome: string;
   aberto: boolean;
-  aoMudarAberto: (aberto: boolean) => void;
+  aoMudarAberto: (isOpen: boolean) => void;
 }
 
-/** Conta linhas como o backend (última linha vazia por trailing newline não conta). */
-function contarLinhas(texto: string): number {
-  const partes = texto.split("\n");
-  return partes[partes.length - 1] === "" ? partes.length - 1 : partes.length;
+/** Count lines as the backend does (a trailing newline does not add an empty line). */
+function countRows(text: string): number {
+  const parts = text.split("\n");
+  return parts[parts.length - 1] === "" ? parts.length - 1 : parts.length;
 }
 
-/** Vírgulas/quebras separam palavras-chave; normaliza e remove vazias. */
-function parseKeywords(texto: string): string[] {
-  return texto
+/** Commas and line breaks separate keywords; normalize and drop empty entries. */
+function parseKeywords(text: string): string[] {
+  return text
     .split(/[,\n]/)
     .map((k) => k.trim())
     .filter((k) => k !== "");
 }
 
-export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
+export function SkillEditor({ nome: displayName, aberto: isOpen, aoMudarAberto: onDialogOpenChange }: Props) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
-  const skill = useSkill(aberto ? nome : null);
-  const salvar = useSalvarSkill();
-  const versoes = useSkillVersions(aberto ? nome : null);
-  const restaurar = useRestaurarSkill();
+  const languageTag = useLanguageTag();
+  const skill = useSkill(isOpen ? displayName : null);
+  const save = useSaveSkill();
+  const versions = useSkillVersions(isOpen ? displayName : null);
+  const restore = useRestoreSkill();
 
-  const [descricao, setDescricao] = useState("");
+  const [draftDescription, setDescription] = useState("");
   const [keywords, setKeywords] = useState("");
-  const [etiquetas, setEtiquetas] = useState("");
-  const [corpo, setCorpo] = useState("");
+  const [tagList, setTagList] = useState("");
+  const [requestBody, setBody] = useState("");
   const [probe, setProbe] = useState<string[] | undefined>(undefined);
 
   useEffect(() => {
     const s = skill.data;
-    if (!aberto || !s) return;
-    setDescricao(s.description);
+    if (!isOpen || !s) return;
+    setDescription(s.description);
     setKeywords((s.matcher.any_keywords ?? []).join(", "));
-    setEtiquetas((s.matcher.any_tags ?? []).join(", "));
-    setCorpo(s.body);
+    setTagList((s.matcher.any_tags ?? []).join(", "));
+    setBody(s.body);
     setProbe(s.matcher.probe_keywords);
-  }, [aberto, skill.data]);
+  }, [isOpen, skill.data]);
 
-  const linhas = contarLinhas(corpo);
-  const excedeTeto = linhas > MAX_LINHAS;
-  const veioDePacote = skill.data?.tem_arquivos_do_pacote === true;
-  const arquivosDoPacote = skill.data?.arquivos_do_pacote ?? [];
+  const rows = countRows(requestBody);
+  const exceedsCap = rows > MAX_ROWS;
+  const fromPackage = skill.data?.tem_arquivos_do_pacote === true;
+  const packageFiles = skill.data?.arquivos_do_pacote ?? [];
 
-  function salvarSkill() {
+  function saveSkill() {
     const anyKeywords = parseKeywords(keywords);
-    const anyTags = parseKeywords(etiquetas);
-    if (descricao.trim() === "") {
-      toast.error(t("A descrição é obrigatória."));
+    const anyTags = parseKeywords(tagList);
+    if (draftDescription.trim() === "") {
+      toast.error(t("The description is required."));
       return;
     }
-    if (corpo.trim() === "") {
-      toast.error(t("O corpo da skill não pode ficar vazio."));
+    if (requestBody.trim() === "") {
+      toast.error(t("The skill's body can't be empty."));
       return;
     }
-    if (excedeTeto) {
-      toast.error(`${t("Linhas no corpo")}: ${linhas}/${MAX_LINHAS}.`);
+    if (exceedsCap) {
+      toast.error(`${t("Lines in the body")}: ${rows}/${MAX_ROWS}.`);
       return;
     }
-    salvar.mutate(
+    save.mutate(
       {
-        name: nome,
+        name: displayName,
         body: {
-          description: descricao.trim(),
-          body: corpo,
+          description: draftDescription.trim(),
+          body: requestBody,
           matcher: {
-            // Skill sem palavra-chave é legítima (#4458): matcher vazio = fora do roteamento
-            // automático, usada só quando o roteiro a puxa pelo nome. Lista vazia seria
-            // recusada pela API, então o campo simplesmente não vai.
+            // A skill without keywords is valid (#4458): an empty matcher excludes it from automatic
+            // routing; it is used only when the script invokes it by name.
             ...(anyKeywords.length > 0 ? { any_keywords: anyKeywords } : {}),
             ...(probe ? { probe_keywords: probe } : {}),
             ...(anyTags.length > 0 ? { any_tags: anyTags } : {}),
@@ -105,8 +104,8 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
       },
       {
         onSuccess: () => {
-          toast.success(`Skill "${nome}" ${t("atualizada — já vale para os agentes que usam esta skill.")}`);
-          aoMudarAberto(false);
+          toast.success(`Skill "${displayName}" ${t("updated — it already applies to the agents that use this skill.")}`);
+          onDialogOpenChange(false);
         },
         onError: (err) => showApiError(err),
       },
@@ -114,143 +113,143 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
   }
 
   return (
-    <Dialog open={aberto} onOpenChange={aoMudarAberto}>
+    <Dialog open={isOpen} onOpenChange={onDialogOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Editar skill")} “{nome}”</DialogTitle>
+          <DialogTitle>{t("Edit skill")} “{displayName}”</DialogTitle>
           <DialogDescription>
             {t(
-              "Salvar cria uma versão nova (a antiga fica no histórico). O corpo só entra na conversa quando uma das palavras-chave aparece na mensagem do cliente, ou quando a conversa ou o contato tem uma das etiquetas de ativação.",
+              "Saving creates a new version (the old one stays in the history). The body only enters the conversation when one of the keywords appears in the client's message, or when the conversation or the contact has one of the activation tags.",
             )}
           </DialogDescription>
         </DialogHeader>
 
-        {skill.isLoading && <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>}
+        {skill.isLoading && <p className="text-sm text-muted-foreground">{t("Loading…")}</p>}
         {skill.isError && (
-          <p className="text-sm text-destructive">{t("Não foi possível carregar a skill.")}</p>
+          <p className="text-sm text-destructive">{t("Could not load the skill.")}</p>
         )}
 
         {skill.isSuccess && (
           <div className="flex flex-col gap-4 py-2">
-            {veioDePacote && (
+            {fromPackage && (
               <div className="flex flex-col gap-2 rounded-md border border-border/60 p-3 text-sm">
                 <p className="text-muted-foreground">
                   {t(
-                    "Skill de pacote: descrição, palavras-chave e corpo são editáveis. Ao salvar, a versão nova herda os arquivos do pacote — nada se perde.",
+                    "Package skill: description, keywords and body are editable. When saving, the new version inherits the package files — nothing is lost.",
                   )}
                 </p>
                 <div className="flex flex-col gap-1">
                   <span className="text-xs font-medium">
-                    {t("Arquivos do pacote (somente leitura)")}
+                    {t("Package files (read-only)")}
                   </span>
                   <ul className="flex flex-col gap-0.5">
-                    {arquivosDoPacote.map((caminho) => (
-                      <li key={caminho} className="font-mono text-xs text-muted-foreground">
-                        {caminho}
+                    {packageFiles.map((path) => (
+                      <li key={path} className="font-mono text-xs text-muted-foreground">
+                        {path}
                       </li>
                     ))}
                   </ul>
                   <span className="text-xs text-muted-foreground">
                     {t(
-                      "Para adicionar, trocar ou remover um arquivo, monte o pacote de novo e envie o .zip — esta tela só grava texto.",
+                      "To add, replace or remove a file, build the package again and upload the .zip — this screen only saves text.",
                     )}
                   </span>
                 </div>
               </div>
             )}
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="skill-desc">{t("Descrição (aparece no índice do agente)")}</Label>
+              <Label htmlFor="skill-desc">{t("Description (appears in the agent's index)")}</Label>
               <Input
                 id="skill-desc"
-                value={descricao}
-                onChange={(e) => setDescricao(e.target.value)}
+                value={draftDescription}
+                onChange={(e) => setDescription(e.target.value)}
                 maxLength={500}
               />
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="skill-kw">{t("Palavras-chave de ativação (separe por vírgula)")}</Label>
+              <Label htmlFor="skill-kw">{t("Activation keywords (separate with a comma)")}</Label>
               <Input
                 id="skill-kw"
                 value={keywords}
                 onChange={(e) => setKeywords(e.target.value)}
-                placeholder={t("consulta, horário, preço")}
+                placeholder={t("consultation, hours, price")}
               />
               <p className="text-xs text-muted-foreground">
                 {parseKeywords(keywords).length === 0
                   ? t(
-                      "Sem palavras-chave, a skill não entra sozinha na conversa — ela só roda quando o roteiro de atendimento a puxa pelo nome.",
+                      "Without keywords, the skill never joins the conversation on its own — it only runs when the service script pulls it by name.",
                     )
-                  : t("A skill é carregada quando o cliente escreve uma destas palavras.")}
+                  : t("The skill loads when the client writes one of these words.")}
               </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="skill-tags">{t("Etiquetas que ativam (opcional)")}</Label>
+              <Label htmlFor="skill-tags">{t("Tags that activate it (optional)")}</Label>
               <Input
                 id="skill-tags"
-                value={etiquetas}
-                onChange={(e) => setEtiquetas(e.target.value)}
-                placeholder={t("odonto, clínica")}
+                value={tagList}
+                onChange={(e) => setTagList(e.target.value)}
+                placeholder={t("dental, clinic")}
               />
               <p className="text-xs text-muted-foreground">
                 {t(
-                  "Se a conversa ou o contato tiver uma destas etiquetas, a skill entra mesmo sem a palavra-chave.",
+                  "If the conversation or the contact has one of these tags, the skill is used even without the keyword.",
                 )}
               </p>
             </div>
 
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="skill-body">{t("Corpo (o procedimento que o agente segue)")}</Label>
-                <span className={excedeTeto ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
-                  {linhas}/{MAX_LINHAS} {t("linhas")}
+                <Label htmlFor="skill-body">{t("Body (the procedure the agent follows)")}</Label>
+                <span className={exceedsCap ? "text-xs text-destructive" : "text-xs text-muted-foreground"}>
+                  {rows}/{MAX_ROWS} {t("lines")}
                 </span>
               </div>
               <Textarea
                 id="skill-body"
-                value={corpo}
-                onChange={(e) => setCorpo(e.target.value)}
+                value={requestBody}
+                onChange={(e) => setBody(e.target.value)}
                 className="min-h-[320px] font-mono text-xs"
                 spellCheck={false}
               />
             </div>
 
             <div className="flex flex-col gap-2 rounded-md border border-border/60 p-3">
-              <Label>{t("Histórico de versões")}</Label>
-              {versoes.isLoading && (
-                <p className="text-xs text-muted-foreground">{t("Carregando…")}</p>
+              <Label>{t("Version history")}</Label>
+              {versions.isLoading && (
+                <p className="text-xs text-muted-foreground">{t("Loading…")}</p>
               )}
-              {versoes.data && versoes.data.length > 0 && (
+              {versions.data && versions.data.length > 0 && (
                 <ul className="flex flex-col gap-1">
-                  {versoes.data.map((v) => (
+                  {versions.data.map((v) => (
                     <li key={v.id} className="flex items-center justify-between gap-2 text-xs">
                       <span>
-                        {new Date(v.created_at).toLocaleString(tagDoIdioma, {
+                        {new Date(v.created_at).toLocaleString(languageTag, {
                           day: "2-digit",
                           month: "2-digit",
                           year: "numeric",
                           hour: "2-digit",
                           minute: "2-digit",
                         })}
-                        {v.atual ? ` — ${t("em uso")}` : ""}
+                        {v.atual ? ` — ${t("in use")}` : ""}
                       </span>
                       {!v.atual && (
                         <Button
                           variant="ghost"
                           size="sm"
-                          disabled={restaurar.isPending}
+                          disabled={restore.isPending}
                           onClick={() =>
-                            restaurar.mutate(
-                              { name: nome, versionId: v.id },
+                            restore.mutate(
+                              { name: displayName, versionId: v.id },
                               {
-                                onSuccess: () => toast.success(t("Versão restaurada.")),
+                                onSuccess: () => toast.success(t("Version restored.")),
                                 onError: (err) => showApiError(err),
                               },
                             )
                           }
                         >
-                          {t("Restaurar")}
+                          {t("Restore")}
                         </Button>
                       )}
                     </li>
@@ -262,18 +261,16 @@ export function EditorDeSkill({ nome, aberto, aoMudarAberto }: Props) {
         )}
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => aoMudarAberto(false)}>
-            {t("Cancelar")}
+          <Button variant="outline" onClick={() => onDialogOpenChange(false)}>
+            {t("Cancel")}
           </Button>
           <Button
-            onClick={salvarSkill}
-            // `veioDePacote` NÃO entra aqui: o texto de skill de pacote é
-            // editável e o PUT herda os arquivos na versão nova (#2047). O que
-            // continua bloqueado é a estrutura (arquivo), e a tela explica isso
-            // no aviso acima — o único veto do botão é o teto de linhas.
-            disabled={salvar.isPending || skill.isLoading || excedeTeto}
+            onClick={saveSkill}
+            // `veioDePacote` is NOT part of this: package skill text can be
+            // edited, and PUT carries the files forward into the new version (#2047).
+            disabled={save.isPending || skill.isLoading || exceedsCap}
           >
-            {salvar.isPending ? t("Salvando…") : t("Salvar")}
+            {save.isPending ? t("Saving…") : t("Save")}
           </Button>
         </DialogFooter>
       </DialogContent>

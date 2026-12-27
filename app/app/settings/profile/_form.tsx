@@ -15,22 +15,22 @@ import {
 } from "@/components/ui/select";
 import { updateProfile } from "@/app/actions/settings/updateProfile";
 import { useT } from "@/hooks/i18n/useT";
-import { IDIOMAS_VISIVEIS } from "@/lib/i18n/registro";
+import { VISIBLE_LANGUAGES } from "@/lib/i18n/record";
 import {
   profileSchema,
-  SEM_PREFERENCIA_DE_IDIOMA,
+  NO_LANGUAGE_PREFERENCE,
   type Locale,
 } from "@/lib/schemas/settings";
-import { FUSOS_OFERECIDOS } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES } from "@/lib/time/time-zones";
 
-// A mesma lista de toda tela de fuso — ver `lib/tempo/fusos.ts`.
-const TIMEZONES = FUSOS_OFERECIDOS.map((f) => f.codigo);
+// A mesma lista de toda tela de fuso — ver `lib/time/time-zones.ts`.
+const TIMEZONES = OFFERED_TIME_ZONES.map((f) => f.codigo);
 
 interface Props {
   email: string;
   initialFullName: string | null;
   initialAvatarUrl: string | null;
-  initialLocale: Locale | typeof SEM_PREFERENCIA_DE_IDIOMA;
+  initialLocale: Locale | typeof NO_LANGUAGE_PREFERENCE;
   initialTimezone: string;
 }
 
@@ -43,7 +43,7 @@ export function ProfileForm({
 }: Props) {
   const t = useT();
   const [fullName, setFullName] = useState(initialFullName ?? "");
-  const [locale, setLocale] = useState<Locale | typeof SEM_PREFERENCIA_DE_IDIOMA>(initialLocale);
+  const [locale, setLocale] = useState<Locale | typeof NO_LANGUAGE_PREFERENCE>(initialLocale);
   const [timezone, setTimezone] = useState(initialTimezone);
   const [avatarUrl, setAvatarUrl] = useState(initialAvatarUrl ?? "");
   const [isPending, startTransition] = useTransition();
@@ -57,13 +57,13 @@ export function ProfileForm({
       avatar_url: avatarUrl || null,
     });
     if (!parsed.success) {
-      toast.error(t("Dados inválidos."));
+      toast.error(t("Invalid data."));
       return;
     }
     startTransition(async () => {
       const r = await updateProfile(parsed.data);
-      if (r.ok) toast.success(t("Perfil atualizado."));
-      else toast.error(`${t("Erro")}: ${r.error}`);
+      if (r.ok) toast.success(t("Profile updated."));
+      else toast.error(`${t("Error")}: ${r.error}`);
     });
   }
 
@@ -74,11 +74,11 @@ export function ProfileForm({
           <Label htmlFor="email">{t("Email")}</Label>
           <Input id="email" value={email} disabled />
           <p className="text-xs text-muted-foreground">
-            {t("Trocar email — em breve.")}
+            {t("Change email — coming soon.")}
           </p>
         </div>
         <div className="space-y-2">
-          <Label htmlFor="full_name">{t("Nome completo")}</Label>
+          <Label htmlFor="full_name">{t("Full name")}</Label>
           <Input
             id="full_name"
             value={fullName}
@@ -87,30 +87,32 @@ export function ProfileForm({
           />
         </div>
         <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <Label htmlFor="locale">{t("Idioma")}</Label>
-            <Select value={locale} onValueChange={(v) => setLocale(v as Locale)}>
-              <SelectTrigger id="locale">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={SEM_PREFERENCIA_DE_IDIOMA}>
-                  {t("Seguir o idioma da empresa")}
-                </SelectItem>
-                {/* A lista vem do registro, e só com o que o nível deixa
-                    aparecer. Oferecer um idioma que não muda a tela é prometer
-                    o que ela não cumpre — `en-US` saiu por isso, e um idioma
-                    em construção fica fora pela mesma razão. */}
-                {IDIOMAS_VISIVEIS.map(({ codigo, nomeNativo }) => (
-                  <SelectItem key={codigo} value={codigo}>
-                    {nomeNativo}
+          {VISIBLE_LANGUAGES.length > 1 && (
+            <div className="space-y-2">
+              <Label htmlFor="locale">{t("Language")}</Label>
+              <Select value={locale} onValueChange={(v) => setLocale(v as Locale)}>
+                <SelectTrigger id="locale">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_LANGUAGE_PREFERENCE}>
+                    {t("Follow the company's language")}
                   </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+                  {/* A lista vem do registro, e só com o que o nível deixa
+                      aparecer. Oferecer um idioma que não muda a tela é prometer
+                      o que ela não cumpre — `en-US` saiu por isso, e um idioma
+                      em construção fica fora pela mesma razão. */}
+                  {VISIBLE_LANGUAGES.map(({ codigo, nomeNativo }) => (
+                    <SelectItem key={codigo} value={codigo}>
+                      {nomeNativo}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="space-y-2">
-            <Label htmlFor="timezone">{t("Fuso horário")}</Label>
+            <Label htmlFor="timezone">{t("Time zone")}</Label>
             <Select value={timezone} onValueChange={setTimezone}>
               <SelectTrigger id="timezone">
                 <SelectValue />
@@ -135,12 +137,12 @@ export function ProfileForm({
             onChange={(e) => setAvatarUrl(e.target.value)}
           />
           <p className="text-xs text-muted-foreground">
-            {t("Upload de arquivo — em breve. Cole uma URL pública.")}
+            {t("File upload coming soon. Paste a public URL.")}
           </p>
         </div>
         <div className="flex sm:justify-end">
           <Button type="submit" disabled={isPending} className="w-full sm:w-auto">
-            {isPending ? t("Salvando…") : t("Salvar")}
+            {isPending ? t("Saving…") : t("Save")}
           </Button>
         </div>
       </Card>

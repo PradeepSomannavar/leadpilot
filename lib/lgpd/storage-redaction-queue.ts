@@ -1,10 +1,6 @@
 /**
  * Storage redaction queue — drains `storage_redaction_queue` rows enqueued by
  * the cascade RPC and removes the underlying objects from Supabase Storage.
- *
- * Idempotent: rows are claimed by status transition pending → processing
- * (we set processed_at + attempts++) and finalized to deleted | failed |
- * skipped. Re-runs ignore terminal rows.
  */
 
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -29,12 +25,7 @@ interface QueueRow {
 const MAX_ATTEMPTS = 3;
 const DEFAULT_BATCH = 50;
 
-/**
- * Pull up to `limit` pending rows and process them sequentially.
- *
- * Caller responsibility: throttle invocation via cron. The function returns
- * after one batch — repeat invocation drains the rest.
- */
+/** Pull up to `limit` pending rows and process them sequentially. */
 export async function drainStorageRedactionQueue(
   opts: { limit?: number } = {},
 ): Promise<DrainStats> {
@@ -63,7 +54,7 @@ export async function drainStorageRedactionQueue(
     stats.attempted++;
     const nextAttempts = row.attempts + 1;
 
-    // Todo enfileiramento passa por aqui: a régua fica num ponto só.
+
     if (!isMediaPathInOrganization(row.object_path, row.organization_id)) {
       await admin
         .from("storage_redaction_queue")

@@ -1,18 +1,10 @@
 // app/app/campaigns/new/_client.test.tsx
-/**
- * O AVISO DO TETO NA PRÉVIA (#2402, #2404).
- *
- * `buscarCandidatos` devolve `truncado` quando o recorte bate o teto de 20.000
- * linhas de negócio; a tela é o ÚNICO lugar onde esse recibo vira informação
- * para o operador. Sem este teste o campo viaja do banco até aqui sem ninguém
- * conferir a última ponta — e a prévia volta a cortar calada.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { NovaCampanha } from "./_client";
+import { NewCampaign } from "./_client";
 
-const previa = vi.hoisted(() => ({
+const preview = vi.hoisted(() => ({
   isPending: false,
   mutate: vi.fn(),
   data: {
@@ -27,67 +19,61 @@ const previa = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
-vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (chave: string) => chave }));
-vi.mock("@/hooks/campanhas/useCampanhas", () => ({
-  useCriarCampanha: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  usePreviaDaAudiencia: () => previa,
-  // Número por QR: o formulário mostra o campo de texto, que é o caso deste teste.
-  useModelosDaCampanha: () => ({ data: { modo: "text", modelos: [] }, isLoading: false }),
+vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (key: string) => key }));
+vi.mock("@/hooks/campaigns/useCampaigns", () => ({
+  useCreateCampaign: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useAudiencePreview: () => preview,
+// QR-connected number: the form shows the text field, which is what this test exercises.
+  useCampaignTemplates: () => ({ data: { modo: "text", modelos: [] }, isLoading: false }),
 }));
 vi.mock("@/hooks/channels/useChannelSessions", () => ({
   useChannelSessions: () => ({ data: [], isLoading: false }),
-  channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Número sem nome",
+  channelLabel: (c: { display_name?: string | null }) => c.display_name ?? "Unnamed number",
 }));
-vi.mock("@/hooks/campanhas/useDestinoDaCampanha", () => ({
-  useFunis: () => ({ data: [], isLoading: false }),
-  useEtapas: () => ({ data: [], isLoading: false }),
-  useAgentesPublicados: () => ({ data: [], isLoading: false }),
+vi.mock("@/hooks/campaigns/useCampaignDestination", () => ({
+  usePipelines: () => ({ data: [], isLoading: false }),
+  useStages: () => ({ data: [], isLoading: false }),
+  usePublishedAgents: () => ({ data: [], isLoading: false }),
 }));
 
-const AVISO = /bateu o teto de 20\.000 negócios desta prévia/;
+const WARNING = /The selection hit this preview's 20,000-deal cap/;
 
-describe("prévia da nova campanha: o aviso do teto de 20.000", () => {
+describe("new campaign preview: the 20.000 limit warning", () => {
   beforeEach(() => {
-    previa.data.truncado = false;
-    previa.isPending = false;
+    preview.data.truncado = false;
+    preview.isPending = false;
   });
 
-  it("recorte truncado: o operador VÊ o aviso na prévia", () => {
-    previa.data.truncado = true;
-    render(<NovaCampanha />);
-    expect(screen.getByText(AVISO)).toBeInTheDocument();
+  it("truncated selection: the operator SEES the warning in the preview", () => {
+    preview.data.truncado = true;
+    render(<NewCampaign />);
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
   });
 
-  it("recorte inteiro: nenhum aviso — o campo não vira ruído", () => {
-    render(<NovaCampanha />);
-    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+  it("complete selection: no warning — the field does not become noise", () => {
+    render(<NewCampaign />);
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
   });
 });
 
-/**
- * Doc 305 (A): a opção "E-mail" segue o módulo `campanha_por_email`, desligado
- * de fábrica. A página lê a chave e a entrega em `emailLigado`; sem ela a tela
- * é a de antes, só WhatsApp. A recusa do servidor é medida em
- * `lib/campanhas/conteudo-do-canal.test.ts`.
- */
-describe("nova campanha: a opção E-mail segue o módulo campanha_por_email", () => {
-  it("desligado (o padrão): não há escolha de canal nem campo de assunto", () => {
-    render(<NovaCampanha />);
-    expect(screen.queryByRole("radio", { name: "E-mail" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Por onde a campanha fala")).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Assunto do e-mail")).not.toBeInTheDocument();
-    // O número continua onde sempre esteve.
-    expect(screen.getByLabelText("Enviar pelo número")).toBeInTheDocument();
+describe("new campaign: the E-mail option follows the campanha_por_email module", () => {
+  it("disabled (the default): no channel choice or subject field", () => {
+    render(<NewCampaign />);
+    expect(screen.queryByRole("radio", { name: "Email" })).not.toBeInTheDocument();
+    expect(screen.queryByText("How the campaign reaches people")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Email subject")).not.toBeInTheDocument();
+    // The number stays where it has always been.
+    expect(screen.getByLabelText("Send via the number")).toBeInTheDocument();
   });
 
-  it("ligado: a opção aparece, e escolhê-la troca o número pelo assunto", () => {
-    render(<NovaCampanha emailLigado />);
-    const radio = screen.getByRole("radio", { name: "E-mail" });
+  it("enabled: the option appears, and selecting it replaces the number with the subject", () => {
+    render(<NewCampaign emailLigado />);
+    const radio = screen.getByRole("radio", { name: "Email" });
     expect(radio).not.toBeChecked();
-    expect(screen.queryByLabelText("Assunto do e-mail")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Email subject")).not.toBeInTheDocument();
 
     fireEvent.click(radio);
-    expect(screen.getByLabelText("Assunto do e-mail")).toBeInTheDocument();
-    expect(screen.queryByLabelText("Enviar pelo número")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Email subject")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Send via the number")).not.toBeInTheDocument();
   });
 });

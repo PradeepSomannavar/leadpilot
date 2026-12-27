@@ -1,35 +1,6 @@
 /**
- * GET/POST /api/v1/cron/handoff-devolucao — devolve ao agente de IA a conversa
- * que ficou com uma pessoa e passou do prazo sem nenhum sinal dela.
- *
- * ## O que faz, e o que NÃO faz
- *
- * Para cada organização que ligou o prazo em Configurações › Distribuição de
- * atendimento (`settings.routing.handoff_return_after_minutes`), varre as
- * conversas que estão com humano de forma durável — handoff formal
- * (`bot_silenced_until = 'infinity'`), `assignee_kind = 'user'` ou
- * `assigned_to_user_id` preenchido — e devolve as que passaram do prazo
- * contado do ÚLTIMO sinal humano. A regra pura (quem vence, o que fica de
- * fora, e por quê) mora em `lib/escalacao/devolucao-automatica.ts`.
- *
- * NÃO tem regra própria de devolução: cada conversa vencida passa por
- * `devolverAtendimentoAoAgente`, a MESMA função do botão da tela e da tool do
- * agente — solta as três travas, grava checkpoint, emite `ai.handoff_resolved`
- * (que retoma o follow-up pausado) e a atividade na linha do tempo. Uma
- * segunda regra aqui seria o defeito que `retomada.ts` existe para consertar.
- *
- * Organização sem o prazo ligado: nada acontece — é a IA-06 de sempre.
- *
- * ## Por que 5 em 5 minutos
- *
- * O prazo mínimo é 5 min e o piso do crond é 1; rodar a cada minuto seria 60
- * varreduras/h em toda instalação para um prazo que a maioria vai deixar em
- * 30–60 min. Cinco minutos de atraso sobre o prazo escolhido não muda nada
- * para quem está esperando há uma hora.
- *
- * Auth: mesmo contrato dos demais crons (Bearer INTERNAL_CRON_SECRET|
- * INTERNAL_SECRET, fail-closed). Audita SÓ quando devolveu algo — varredura
- * vazia não é mutação (`tests/unit/cron-audita-so-quando-ha-efeito.test.ts`).
+  * GET/POST /api/v1/cron/handoff-devolucao — returns to the AI agent the conversation
+  * that stayed with a person and went past the deadline without any sign from them.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -38,106 +9,100 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  lerPrazoDeDevolucaoMinutos,
-  selecionarVencidas,
-  type ConversaEmHandoff,
-} from "@/lib/escalacao/devolucao-automatica";
-import { devolverAtendimentoAoAgente } from "@/lib/escalacao/retomada";
+  readReturnDeadlineMinutes,
+  selectOverdue,
+  type ConversationInHandoff,
+} from "@/lib/escalation/automatic-return";
+import { returnCustomerServiceToAgent } from "@/lib/escalation/resume";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/floor-idle";
 
 export const dynamic = "force-dynamic";
 
-/** Teto de conversas lidas por rodada; o que sobrar entra na próxima. */
+/** Cap of conversations read per run; whatever is left goes into the next one. */
 const SCAN_LIMIT = 500;
 
-/** Quem age é o produto, não uma pessoa — `emitLeadActivity` grava como sistema. */
-const ATOR_DO_CRON = { type: "webhook_source", id: "cron:handoff-devolucao" } as const;
+/** What acts is the product, not a person — `emitLeadActivity` writes as the system. */
+const CRON_ACTOR = { type: "webhook_source", id: "cron:handoff-devolucao" } as const;
 
-export interface DevolucaoResultado {
+export interface HandoffReturnResult {
   organizacoes: number;
   examinadas: number;
   devolvidas: number;
   falhas: number;
 }
 
-/**
- * As organizações com prazo ligado. O filtro é feito em memória de propósito:
- * a leitura de `settings` é defensiva (jsonb livre) e `lerPrazoDeDevolucaoMinutos`
- * já rejeita valor fora da faixa — um `->>` no PostgREST repetiria a regra.
- */
-async function prazosPorOrganizacao(admin: SupabaseClient): Promise<Map<string, number>> {
+/** The organizations with the deadline enabled. The filter is done in memory on purpose: */
+async function deadlinesByOrganization(admin: SupabaseClient): Promise<Map<string, number>> {
   const { data, error } = await admin
     .from("organizations")
     .select("id, settings")
     .not("settings->routing->handoff_return_after_minutes", "is", null);
   if (error) throw new Error(`organizations: ${error.message}`);
-  const prazos = new Map<string, number>();
+  const deadlines = new Map<string, number>();
   for (const row of (data ?? []) as Array<{ id: string; settings: unknown }>) {
-    const minutos = lerPrazoDeDevolucaoMinutos(row.settings);
-    if (minutos !== null) prazos.set(row.id, minutos);
+    const minutes = readReturnDeadlineMinutes(row.settings);
+    if (minutes !== null) deadlines.set(row.id, minutes);
   }
-  return prazos;
+  return deadlines;
 }
 
 /**
- * Sessões em que existe quem atenda: agente com versão publicada apontando
- * para a sessão, ou roteador ativo nela. Espelha o portão do drain
- * (`lib/agent-engine/edge/crm/drain.ts`) — devolver onde ninguém atende tira
- * a conversa da fila humana e a deixa muda.
+  * Sessions where there is someone to serve: an agent with a published version pointing
+  * at the session, or an active router on it.
  */
-async function sessoesComAgente(
+async function sessionsWithAgent(
   admin: SupabaseClient,
   orgIds: string[],
 ): Promise<Map<string, Set<string>>> {
   const out = new Map<string, Set<string>>();
-  const add = (org: string, sessao: string | null) => {
-    if (!sessao) return;
+  const add = (org: string, session: string | null) => {
+    if (!session) return;
     const s = out.get(org) ?? new Set<string>();
-    s.add(sessao);
+    s.add(session);
     out.set(org, s);
   };
 
-  const { data: agentes, error: erroAgentes } = await admin
+  const { data: agents, error: agentsError } = await admin
     .from("ai_agents")
     .select("organization_id, published_version_id, ai_agent_versions!ai_agents_published_version_id_fkey(channel_session_id, status)")
     .in("organization_id", orgIds)
     .is("archived_at", null)
     .not("published_version_id", "is", null);
-  if (erroAgentes) throw new Error(`ai_agents: ${erroAgentes.message}`);
-  type Versao = { channel_session_id: string | null; status: string };
-  // O embed por FK many-to-one volta como OBJETO em runtime, mas os tipos
-  // gerados o declaram como lista — o dispatcher normaliza do mesmo jeito.
-  for (const a of (agentes ?? []) as unknown as Array<{
+  if (agentsError) throw new Error(`ai_agents: ${agentsError.message}`);
+  type VersionRow = { channel_session_id: string | null; status: string };
+  // The many-to-one FK embed comes back as an OBJECT at runtime, but the generated
+  // types declare it as a list — the dispatcher normalizes it the same way.
+  for (const a of (agents ?? []) as unknown as Array<{
     organization_id: string;
-    ai_agent_versions: Versao | Versao[] | null;
+    ai_agent_versions: VersionRow | VersionRow[] | null;
   }>) {
     const v = Array.isArray(a.ai_agent_versions) ? (a.ai_agent_versions[0] ?? null) : a.ai_agent_versions;
     if (v && v.status === "published") add(a.organization_id, v.channel_session_id);
   }
 
-  const { data: roteadores, error: erroRoteadores } = await admin
+  const { data: routers, error: routersError } = await admin
     .from("ai_routers")
     .select("organization_id, channel_session_id")
     .in("organization_id", orgIds)
     .eq("is_active", true);
-  if (erroRoteadores) throw new Error(`ai_routers: ${erroRoteadores.message}`);
-  for (const r of (roteadores ?? []) as Array<{ organization_id: string; channel_session_id: string | null }>) {
+  if (routersError) throw new Error(`ai_routers: ${routersError.message}`);
+  for (const r of (routers ?? []) as Array<{ organization_id: string; channel_session_id: string | null }>) {
     add(r.organization_id, r.channel_session_id);
   }
   return out;
 }
 
-export async function devolverHandoffsVencidos(
+export async function returnExpiredHandoffs(
   admin: SupabaseClient,
   requestId: string,
-  agora: Date = new Date(),
-): Promise<DevolucaoResultado> {
-  const prazoPorOrg = await prazosPorOrganizacao(admin);
-  if (prazoPorOrg.size === 0) return { organizacoes: 0, examinadas: 0, devolvidas: 0, falhas: 0 };
-  const orgIds = [...prazoPorOrg.keys()];
+  now: Date = new Date(),
+): Promise<HandoffReturnResult> {
+  const deadlineByOrg = await deadlinesByOrganization(admin);
+  if (deadlineByOrg.size === 0) return { organizacoes: 0, examinadas: 0, devolvidas: 0, falhas: 0 };
+  const orgIds = [...deadlineByOrg.keys()];
 
   const { data, error } = await admin
     .from("conversations")
@@ -146,78 +111,58 @@ export async function devolverHandoffsVencidos(
     )
     .in("organization_id", orgIds)
     .in("status", ["open", "pending", "claimed", "ai_handling"])
-    // Grupo de WhatsApp é sempre de humano: o automático nunca o atende, então
-    // "devolver ao agente" tiraria o grupo da fila humana sem ninguém responder.
+      // A WhatsApp group always belongs to a human: automation never serves it, so
+      // returning it to an agent would remove it from the human queue without anyone replying.
     .eq("is_group", false)
     .or("bot_silenced_until.eq.infinity,assignee_kind.eq.user,assigned_to_user_id.not.is.null")
     .limit(SCAN_LIMIT);
   if (error) throw new Error(`conversations: ${error.message}`);
-  const conversas = (data ?? []) as ConversaEmHandoff[];
+  const conversations = (data ?? []) as ConversationInHandoff[];
 
-  const vencidas = selecionarVencidas(conversas, {
-    prazoPorOrg,
-    sessoesComAgente: await sessoesComAgente(admin, orgIds),
-    agoraMs: agora.getTime(),
+  const overdue = selectOverdue(conversations, {
+    prazoPorOrg: deadlineByOrg,
+    sessoesComAgente: await sessionsWithAgent(admin, orgIds),
+    agoraMs: now.getTime(),
   });
 
-  let devolvidas = 0;
-  let falhas = 0;
-  for (const { conversa, minutos } of vencidas) {
-    const r = await devolverAtendimentoAoAgente(
-      { supabase: admin, organizationId: conversa.organization_id, actor: ATOR_DO_CRON, requestId },
-      { conversationId: conversa.id, origem: { automatica: { minutos } } },
+  let returned = 0;
+  let failures = 0;
+  for (const { conversa: conversation, minutos: minutes } of overdue) {
+    const r = await returnCustomerServiceToAgent(
+      { supabase: admin, organizationId: conversation.organization_id, actor: CRON_ACTOR, requestId },
+      { conversationId: conversation.id, origem: { automatica: { minutos: minutes } } },
     );
     if (r.ok) {
-      devolvidas++;
+      returned++;
       continue;
     }
-    // `assignment_conflict` sai de QUATRO pontos de `devolverAtendimentoAoAgente`
-    // e só UM deles é corrida: o UPDATE que casou 0 linhas porque alguém assumiu
-    // entre a leitura e a escrita — a pessoa ganhou, e é o desfecho certo. Os
-    // outros três (release que falhou, erro no UPDATE, erro ao limpar
-    // `force_human`) carregam a mensagem do banco em `detalhe`; a corrida volta
-    // SEM ela. O discriminador é esse, e é o próprio `retomada.ts` que o produz.
-    //
-    // Engolir os quatro escondia defeito real com cara de disputa benigna: a
-    // rodada reportava `falhas: 0` sem auditar nada enquanto o banco recusava
-    // a devolução.
+    // `assignment_conflict` comes out of FOUR points of `devolverAtendimentoAoAgente`
+    // and only ONE of them is a race:
     if (r.erro === "assignment_conflict" && r.detalhe === undefined) continue;
-    // Recusa ESPERADA, não falha (issue 2379): o contato está marcado "sempre
-    // atendimento humano" (`contacts.ai_opt_out`) e é exatamente isto que a
-    // devolução automática não pode desfazer. Contar como `falhas` faria o
-    // cron reclamar a cada tick para sempre sobre um estado que a operação
-    // pediu; não registrar nada esconderia a recusa — então ela vira linha de
-    // log próprio e o shape do retorno fica igual.
+    // An EXPECTED refusal, not a failure (issue 2379): the contact is marked "always
+    // human service" (`contacts.ai_opt_out`) and that is exactly what the …
     if (r.erro === "contato_sempre_humano") {
       logger.info("[handoff-devolucao] devolução recusada: contato é sempre atendimento humano", {
-        conversation_id: conversa.id,
-        organization_id: conversa.organization_id,
+        conversation_id: conversation.id,
+        organization_id: conversation.organization_id,
         requestId,
       });
       continue;
     }
-    falhas++;
+    failures++;
     logger.error("[handoff-devolucao] devolução falhou", {
-      conversation_id: conversa.id,
-      organization_id: conversa.organization_id,
+      conversation_id: conversation.id,
+      organization_id: conversation.organization_id,
       erro: r.erro,
       detalhe: r.detalhe,
       requestId,
     });
   }
 
-  return { organizacoes: prazoPorOrg.size, examinadas: conversas.length, devolvidas, falhas };
+  return { organizacoes: deadlineByOrg.size, examinadas: conversations.length, devolvidas: returned, falhas: failures };
 }
 
-/**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo.
- *
- * O portão abaixo é saída antecipada da ROTA INTEIRA: em instalação ociosa a
- * rota sai antes de tudo isto. `tests/unit/cron-passa-pelo-portao.test.ts` lê o
- * AST deste arquivo e reprova quando o que está de fato abaixo do portão diverge
- * desta lista — passo novo que não roda na instalação parada não pode nascer
- * sem alguém ver.
- */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let resultado",
   "try",
@@ -229,19 +174,16 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // O PISO OCIOSO (#3731): Sem conversa em atendimento humano não há handoff para devolver.
-  // A saída vem antes de qualquer consulta da rodada, e o portão responde de um
-  // retrato em memória (`lib/cron/piso-ocioso.ts`): esta rota ia ao PostgREST a
-  // cada batida só para descobrir que a fila está vazia.
-  if (await recursoOcioso("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  // THE IDLE FLOOR (#3731): with no conversation in human service there is no handoff to return.
+  if (await idleResource("devolucao_de_handoff")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
-  let resultado: DevolucaoResultado;
+  let resultado: HandoffReturnResult;
   try {
-    resultado = await devolverHandoffsVencidos(createAdminClient(), requestId);
+    resultado = await returnExpiredHandoffs(createAdminClient(), requestId);
   } catch (err) {
     logger.error("[handoff-devolucao] varredura falhou", {
       error: err instanceof Error ? err.message : String(err),
@@ -250,9 +192,8 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to scan conversations.", 500, { requestId });
   }
 
-  // Cada devolução já audita por conversa (`ai.reactivated_by_agent`, dentro da
-  // função compartilhada). A linha da rodada existe para dizer que foi o prazo,
-  // e só quando houve rodada com efeito.
+  // Each return already audits per conversation (`ai.reactivated_by_agent`, inside the
+  // shared function).
   if (resultado.devolvidas > 0 || resultado.falhas > 0) {
     void audit({
       action: "conversation.handoff_auto_return_run",

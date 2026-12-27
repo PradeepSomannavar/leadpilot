@@ -1,13 +1,6 @@
-/**
- * Produção: o follow-up mandou o menu, o lead respondeu "1", e a mensagem
- * seguinte ficou presa. O `wait_started` ocupou `${nó}:${passo}` e o update
- * que incrementa `steps_taken` não pegou; o tick da resposta tenta
- * `node_advanced` com a mesma chave e era descartado. O `inbound_woke` ainda
- * regrava `updated_at`, então o piso do inbound escondia o "1".
- */
 import { describe, expect, it, vi } from "vitest";
 
-import { avancarEnrollmentAtivo, type AdminClient, type TickDeps } from "./engine";
+import { advanceActiveEnrollment, type AdminClient, type TickDeps } from "./engine";
 import type { EnrollmentEventRef, EnrollmentRow } from "./node-handlers";
 import type { FlowGraph } from "./graph-schema";
 
@@ -16,7 +9,7 @@ const PARK = "2026-09-20T17:02:31.053Z";
 const WAKE_AT = "2026-09-20T17:02:48.380Z";
 const REPLY_AT = "2026-09-20T17:02:45.000Z";
 
-const GRAFO = {
+const GRAPH = {
   nodes: [
     {
       id: "match_reply-1",
@@ -62,7 +55,7 @@ function enrollment(): EnrollmentRow {
   };
 }
 
-const EVENTOS: EnrollmentEventRef[] = [
+const EVENTS: EnrollmentEventRef[] = [
   {
     node_id: "match_reply-1",
     idempotency_key: "match_reply-1:3",
@@ -77,47 +70,44 @@ const EVENTOS: EnrollmentEventRef[] = [
   },
 ];
 
-describe("match_reply — resposta do lead após wait_started na mesma chave", () => {
-  it("avança para o ramo do '1' mesmo com steps_taken desalinhado e updated_at depois da mensagem", async () => {
-    const passos: Array<Record<string, unknown>> = [];
-    const chaves = new Set(EVENTOS.map((e) => e.idempotency_key).filter((k): k is string => !!k));
-    const inboundPorPiso: string[] = [];
+describe("match_reply — lead reply after wait_started on same key", () => {
+  it("advances branch 1 despite misaligned steps_taken and later updated_at", async () => {
+    const steps: Array<Record<string, unknown>> = [];
+    const keys = new Set(EVENTS.map((e) => e.idempotency_key).filter((k): k is string => !!k));
+    const inboundByFloor: string[] = [];
 
     const db = {
-      loadFlowGraph: vi.fn(async () => GRAFO),
+      loadFlowGraph: vi.fn(async () => GRAPH),
       loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
-      loadEnrollmentEvents: vi.fn(async () => EVENTOS),
-      loadLastInboundBody: vi.fn(async (_org: string, _c: string, _conv: string | null, naoAntesDe?: string | null) => {
-        inboundPorPiso.push(naoAntesDe ?? "");
-        if (!naoAntesDe || REPLY_AT >= naoAntesDe) return "1";
+      loadEnrollmentEvents: vi.fn(async () => EVENTS),
+      loadLastInboundBody: vi.fn(async (_org: string, _c: string, _conv: string | null, notBeforeOf?: string | null) => {
+        inboundByFloor.push(notBeforeOf ?? "");
+        if (!notBeforeOf || REPLY_AT >= notBeforeOf) return "1";
         return null;
       }),
       loadFlowPointerName: vi.fn(async () => null),
       insertEnrollmentEvent: vi.fn(async (event: { idempotency_key: string }) => {
-        if (chaves.has(event.idempotency_key)) return { inserted: false };
-        chaves.add(event.idempotency_key);
+        if (keys.has(event.idempotency_key)) return { inserted: false };
+        keys.add(event.idempotency_key);
         return { inserted: true };
       }),
       updateEnrollment: vi.fn(async (_id: string, _org: string, patch: Record<string, unknown>) => {
-        passos.push(patch);
+        steps.push(patch);
       }),
     } as unknown as AdminClient;
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, enrollment());
+    await advanceActiveEnrollment(deps, enrollment());
 
-    expect(inboundPorPiso[0]).toBe(PARK);
-    expect(passos.some((p) => p.current_node_id === "action-7")).toBe(true);
-    expect(passos.some((p) => p.current_node_id === "action-6")).toBe(false);
+    expect(inboundByFloor[0]).toBe(PARK);
+    expect(steps.some((p) => p.current_node_id === "action-7")).toBe(true);
+    expect(steps.some((p) => p.current_node_id === "action-6")).toBe(false);
   });
 
-  it("espera recém-estacionada + inbound_woke sem texto desta pergunta não dispara ALWAYS nem no_reply", async () => {
-    // Produção: o "." não casou 1/2/3, o ALWAYS reenviou o menu, o kick
-    // acordou a espera nova com a mesma mensagem, e occupancy+ALWAYS
-    // despejou três menus + o timeout no mesmo request.
-    const passos: Array<Record<string, unknown>> = [];
-    const chaves = new Set(["match_reply-1:6", "match_reply-1:6:wake"]);
-    const eventos: EnrollmentEventRef[] = [
+  it("newly parked waits with textless inbound_woke trigger neither ALWAYS nor no_reply", async () => {
+    const stepsLocal: Array<Record<string, unknown>> = [];
+    const keysLocal = new Set(["match_reply-1:6", "match_reply-1:6:wake"]);
+    const events: EnrollmentEventRef[] = [
       {
         node_id: "match_reply-1",
         idempotency_key: "match_reply-1:6",
@@ -133,33 +123,33 @@ describe("match_reply — resposta do lead após wait_started na mesma chave", (
     ];
 
     const db = {
-      loadFlowGraph: vi.fn(async () => GRAFO),
+      loadFlowGraph: vi.fn(async () => GRAPH),
       loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
-      loadEnrollmentEvents: vi.fn(async () => eventos),
+      loadEnrollmentEvents: vi.fn(async () => events),
       loadLastInboundBody: vi.fn(async () => null),
       loadFlowPointerName: vi.fn(async () => null),
       insertEnrollmentEvent: vi.fn(async (event: { idempotency_key: string }) => {
-        if (chaves.has(event.idempotency_key)) return { inserted: false };
-        chaves.add(event.idempotency_key);
+        if (keysLocal.has(event.idempotency_key)) return { inserted: false };
+        keysLocal.add(event.idempotency_key);
         return { inserted: true };
       }),
       updateEnrollment: vi.fn(async (_id: string, _org: string, patch: Record<string, unknown>) => {
-        passos.push(patch);
+        stepsLocal.push(patch);
       }),
     } as unknown as AdminClient;
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, { ...enrollment(), steps_taken: 6, next_eval_at: NOW.toISOString() });
+    await advanceActiveEnrollment(deps, { ...enrollment(), steps_taken: 6, next_eval_at: NOW.toISOString() });
 
-    expect(passos.some((p) => p.current_node_id === "action-6")).toBe(false);
-    expect(passos.some((p) => p.current_node_id === "action-7")).toBe(false);
-    expect(passos.some((p) => p.status === "waiting_reply")).toBe(true);
+    expect(stepsLocal.some((p) => p.current_node_id === "action-6")).toBe(false);
+    expect(stepsLocal.some((p) => p.current_node_id === "action-7")).toBe(false);
+    expect(stepsLocal.some((p) => p.status === "waiting_reply")).toBe(true);
   });
 
-  it("occupancy sem inbound e sem timeout não cai em no_reply", async () => {
-    const passos: Array<Record<string, unknown>> = [];
-    const chaves = new Set(["match_reply-1:3"]);
-    const eventos: EnrollmentEventRef[] = [
+  it("occupancy without inbound or timeout never becomes no_reply", async () => {
+    const stepsLocal2: Array<Record<string, unknown>> = [];
+    const keysLocal2 = new Set(["match_reply-1:3"]);
+    const eventsLocal: EnrollmentEventRef[] = [
       {
         node_id: "match_reply-1",
         idempotency_key: "match_reply-1:3",
@@ -169,25 +159,25 @@ describe("match_reply — resposta do lead após wait_started na mesma chave", (
     ];
 
     const db = {
-      loadFlowGraph: vi.fn(async () => GRAFO),
+      loadFlowGraph: vi.fn(async () => GRAPH),
       loadLeadFacts: vi.fn(async () => ({ lead_stage: null, tags: [] })),
-      loadEnrollmentEvents: vi.fn(async () => eventos),
+      loadEnrollmentEvents: vi.fn(async () => eventsLocal),
       loadLastInboundBody: vi.fn(async () => null),
       loadFlowPointerName: vi.fn(async () => null),
       insertEnrollmentEvent: vi.fn(async (event: { idempotency_key: string }) => {
-        if (chaves.has(event.idempotency_key)) return { inserted: false };
-        chaves.add(event.idempotency_key);
+        if (keysLocal2.has(event.idempotency_key)) return { inserted: false };
+        keysLocal2.add(event.idempotency_key);
         return { inserted: true };
       }),
       updateEnrollment: vi.fn(async (_id: string, _org: string, patch: Record<string, unknown>) => {
-        passos.push(patch);
+        stepsLocal2.push(patch);
       }),
     } as unknown as AdminClient;
 
     const deps: TickDeps = { db, clock: () => NOW, enqueueJob: async () => {} };
-    await avancarEnrollmentAtivo(deps, { ...enrollment(), steps_taken: 8 });
+    await advanceActiveEnrollment(deps, { ...enrollment(), steps_taken: 8 });
 
-    expect(passos.some((p) => p.current_node_id === "action-6")).toBe(false);
-    expect(passos.some((p) => p.status === "waiting_reply")).toBe(true);
+    expect(stepsLocal2.some((p) => p.current_node_id === "action-6")).toBe(false);
+    expect(stepsLocal2.some((p) => p.status === "waiting_reply")).toBe(true);
   });
 });

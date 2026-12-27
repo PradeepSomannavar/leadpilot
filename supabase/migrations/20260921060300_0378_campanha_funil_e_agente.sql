@@ -16,7 +16,7 @@
 -- ═══ `agent_id` — quem atende quem responde ═══
 --
 -- A dívida estava DECLARADA no repo desde antes desta entrega, em
--- `lib/ai/elegibilidade/campanha.ts`: "encaminhar por campanha exige levar o
+-- `lib/ai/eligibility/campaign.ts`: "encaminhar por campanha exige levar o
 -- agent_id (…) e o resolve-turn-agent respeitá-lo — não feito nesta entrega".
 -- O schema de lá já aceitava `agent_id` e o ignorava.
 --

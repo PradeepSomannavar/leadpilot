@@ -4,11 +4,10 @@ import { useT } from "@/hooks/i18n/useT";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useRealtimeChannel } from "@/hooks/realtime/useRealtimeChannel";
-import { lerInterface } from "@/lib/navigation/interface";
-import { mostrarAvisoOrgDivergente } from "@/lib/auth/aviso-org-divergente";
+import { readInterface } from "@/lib/navigation/interface";
+import { showOrganizationMismatchNotice } from "@/lib/auth/notice-org-mismatched";
 import type { ActiveOrg } from "@/lib/auth/types";
 const isDocumentHidden = () => document.visibilityState === "hidden";
-/** Invalidação apenas: refresh RSC preserva estado de formulários e URL aberta. */
 export function InterfaceRefresh({
   userId,
   org,
@@ -20,7 +19,7 @@ export function InterfaceRefresh({
 }) {
   const t = useT();
   const router = useRouter();
-  const expected = JSON.stringify(lerInterface(org?.interface_settings).settings);
+  const expected = JSON.stringify(readInterface(org?.interface_settings).settings);
   const epoch = useRef(0);
   const inFlight = useRef(false);
   const pending = useRef(false);
@@ -48,24 +47,15 @@ export function InterfaceRefresh({
           if (response.ok) {
             const result = await response.json();
             if (generation !== epoch.current) return;
-            // O cookie `active_org` é um por sessão do NAVEGADOR: vale para
-            // todas as abas. Se a sessão mudou em outra aba, o servidor já
-            // responde pela organização nova enquanto esta continua na antiga
-            // (props fixas durante a vida do documento). Recarregar aqui
-            // apagaria o formulário em edição — AVISA e deixa a decisão com
-            // quem está na tela (#2335, metade 1). O `else` importa: com a
-            // sessão em outra organização a assinatura da interface também
-            // seria lida errado, e um `router.refresh()` silencioso mandaria
-            // os dados da outra org para dentro desta tela.
             if (result.data?.organization_id !== org.orgId) {
-              mostrarAvisoOrgDivergente({
+              showOrganizationMismatchNotice({
                 daAba: org.name,
                 daSessao: result.data?.organization_name ?? result.data?.organization_id ?? null,
                 traduzir: t,
               });
             } else if (result.data.signature !== expected) {
               router.refresh();
-              toast.info(t("Sua navegação foi atualizada. Você pode continuar nesta tela."), {
+              toast.info(t("Your navigation was updated. You can stay on this screen."), {
                 id: "interface-updated",
               });
             }
@@ -73,8 +63,6 @@ export function InterfaceRefresh({
         } catch {
           /* Poll/foco/reconexão repetem leitura, sem trocar contexto por falha. */
         }
-        // Uma invalidação pode chegar depois do snapshot lido pela consulta em voo.
-        // Consome-a em nova leitura, sem esperar o polling ou aceitar payload como estado.
       } while (generation === epoch.current && pending.current && !isDocumentHidden());
     } finally {
       if (generation === epoch.current) {

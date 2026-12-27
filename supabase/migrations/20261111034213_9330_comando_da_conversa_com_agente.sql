@@ -1,4 +1,4 @@
--- manifest: **O comando da conversa passa a perguntar se a ORGANIZACAO tem atendimento automatico de pe (issue #4012).** `comando_da_conversa(c)` devolvia `automatico` para toda conversa sem dono e sem trava, sem perguntar se existe agente atendendo; o TypeScript ja perguntava (`comandoDaConversa` com `automaticoDaOrg === false` devolve `ninguem`, `lib/inbox/comando-da-conversa.ts:249`), e as funcoes do banco que decidem pelo comando — `fn_definir_carteira_do_cliente` (#3642), adocao e `fn_conversation_assign` — confiavam no SQL e pulavam a conversa. Entram `fn_org_tem_automatico(uuid)` (espelho linha a linha de `agenteAtende` em `lib/ai/agents/no-ar.ts`: arquivado, pausado e sem versao publicada nao atendem; `stable`, invoker, `EXECUTE` so para `service_role`) e o wrapper que rebaixa `automatico` para `ninguem`. O vocabulario do banco ganha `ninguem` (5 valores). A Fila passa a pedir `ninguem` sempre (`comandosDaFila`), mantendo `automatico` apenas pela janela entre este deploy e a migration aplicada. A parte 2 da issue (o comando responder pelo AGENTE e nao pelo numero da conversa) segue aberta. Idempotente: `create or replace`; apendice igual no fim do `baseline.sql`, antes da VARREDURA anon (0116).
+-- manifest: **O comando da conversa passa a perguntar se a ORGANIZACAO tem atendimento automatico de pe (issue #4012).** `comando_da_conversa(c)` devolvia `automatico` para toda conversa sem dono e sem trava, sem perguntar se existe agente atendendo; o TypeScript ja perguntava (`comandoDaConversa` com `automaticoDaOrg === false` devolve `ninguem`, `lib/inbox/command-of-the-conversation.ts:249`), e as funcoes do banco que decidem pelo comando — `fn_definir_carteira_do_cliente` (#3642), adocao e `fn_conversation_assign` — confiavam no SQL e pulavam a conversa. Entram `fn_org_tem_automatico(uuid)` (espelho linha a linha de `agenteAtende` em `lib/ai/agents/in-air.ts`: arquivado, pausado e sem versao publicada nao atendem; `stable`, invoker, `EXECUTE` so para `service_role`) e o wrapper que rebaixa `automatico` para `ninguem`. O vocabulario do banco ganha `ninguem` (5 valores). A Fila passa a pedir `ninguem` sempre (`comandosDaFila`), mantendo `automatico` apenas pela janela entre este deploy e a migration aplicada. A parte 2 da issue (o comando responder pelo AGENTE e nao pelo numero da conversa) segue aberta. Idempotente: `create or replace`; apendice igual no fim do `baseline.sql`, antes da VARREDURA anon (0116).
 
 -- ---- o comando da conversa sabe se a ORGANIZAÇÃO tem agente no ar (migration 9330, issue #4012) ----
 --
@@ -7,7 +7,7 @@
 -- `comando_da_conversa(c)` devolvia `automatico` para TODA conversa sem dono e
 -- sem trava, sem perguntar se a organização tem atendimento automático de pé. O
 -- TypeScript pergunta (`comandoDaConversa`, `automaticoDaOrg === false` →
--- `ninguem`, lib/inbox/comando-da-conversa.ts:249), e a Fila compensava no
+-- `ninguem`, lib/inbox/command-of-the-conversation.ts:249), e a Fila compensava no
 -- SERVIDOR (`comandosDaFila` pedia `aguardando` E `automatico`). As funções do
 -- BANCO que decidem pelo comando, não: `fn_definir_carteira_do_cliente` (#3642),
 -- `fn_conversa_que_continua` e a adoção de `fn_conversation_assign` filtram
@@ -18,7 +18,7 @@
 -- ─── Onde a régua passa a ser UMA ──────────────────────────────────────────
 --
 -- `fn_org_tem_automatico` é o espelho SQL de `agenteAtende`
--- (lib/ai/agents/no-ar.ts) — a MESMA função que `/api/v1/ai/automatico-ativo` e
+-- (lib/ai/agents/in-air.ts) — a MESMA função que `/api/v1/ai/automatico-ativo` e
 -- `orgTemAutomatico` usam para o fato org-wide — e o wrapper rebaixa `automatico`
 -- para `ninguem` quando ela diz que não. `ninguem` entra no vocabulário do banco
 -- (era renomeação só de TS justamente porque o SQL não sabia responder); o lado
@@ -39,7 +39,7 @@
 -- ─── LIMITE DECLARADO (a parte 2 da issue, NÃO fechada aqui) ────────────────
 --
 -- Isto responde pelo AGENTE na organização, não pelo NÚMERO da conversa. O
--- portão do dreno (`haQuemAtendaASessao`, lib/ai/agents/quem-atende-a-sessao.ts)
+-- portão do dreno (`haQuemAtendaASessao`, lib/ai/agents/who-serves-to-session.ts)
 -- também pergunta se a versão publicada é DA SESSÃO da conversa e se o canal está
 -- liberado no pré-go-live. Um agente publicado no número A com a conversa no
 -- número B ainda diz `automatico` aqui.
@@ -69,7 +69,7 @@ as $fn$
 $fn$;
 
 comment on function public.fn_org_tem_automatico(uuid)
-  is 'A organização tem atendimento automático de pé? Espelho SQL de agenteAtende() (lib/ai/agents/no-ar.ts): arquivado, pausado e agente sem versão publicada não atendem. Único lugar do BANCO que responde o fato org-wide do comando (issue #4012); casado por tests/invariants/comando-da-conversa-com-agente-no-ar.test.ts. Responde pelo AGENTE, não pelo número da conversa (a parte 2 da issue segue aberta).';
+  is 'A organização tem atendimento automático de pé? Espelho SQL de agenteAtende() (lib/ai/agents/in-air.ts): arquivado, pausado e agente sem versão publicada não atendem. Único lugar do BANCO que responde o fato org-wide do comando (issue #4012); casado por tests/invariants/comando-da-conversa-com-agente-no-ar.test.ts. Responde pelo AGENTE, não pelo número da conversa (a parte 2 da issue segue aberta).';
 
 -- O campo calculado: mesma assinatura, mesmo definer, parâmetro sem nome e o
 -- MESMO bit de trava do contato da 0645 — o que muda é só o rebaixamento de

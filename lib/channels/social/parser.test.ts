@@ -9,7 +9,7 @@ const event = {
     platform: "instagram",
     direction: "incoming",
     text: "Oi",
-    sender: { id: "123456789012345", name: "Pessoa" },
+    sender: { id: "123456789012345", name: "Person" },
   },
 };
 describe("native social identity", () => {

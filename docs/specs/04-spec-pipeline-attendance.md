@@ -1,57 +1,57 @@
 ---
-title: Spec Técnica 04 — Pipeline Kanban + Atendimento
+title: Technical Spec 04 — Kanban Pipeline + Service
 parent: 04-prd-pipeline-attendance.md
 depends_on: 01-spec-platform-base.md, 02-spec-customer-360.md, 03-spec-whatsapp-waha.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
 ---
 
-# Spec Técnica 04 — Pipeline Kanban + Atendimento
+# Technical Spec 04 — Kanban Pipeline + Service
 
-> Especificação de implementação frontend da camada operacional: Inbox 3 colunas, Kanban com drag-drop, hooks Realtime, claim atômico de conversation, supervisor read-only, notas internas, status do atendente, dashboard lite. Profundidade orientada a *staff engineer reading code* — types, props, hooks, fluxo de erro.
+> Operational layer frontend implementation specification: Inbox 3 columns, Kanban with drag-drop, Realtime hooks, atomic conversation claim, read-only supervisor, internal notes, attendant status, dashboard lite. Depth oriented to *staff engineer reading code* — types, props, hooks, error flow.
 
 ---
 
-## 1. Visão Geral
+## 1. Overview
 
-O sub-PRD 04 entrega a UI e o cliente-de-API de duas superfícies:
+Sub-PRD 04 delivers the UI and API-client from two surfaces:
 
-- **Inbox** — `/inbox` e `/inbox/[conversationId]`. Layout 3 colunas em desktop, 2 rotas em mobile. É onde >80% do tempo do atendente acontece.
-- **Kanban** — `/pipeline/[pipelineId]`. Visualização funil com drag-drop, filtros, bulk actions. É onde gerentes priorizam.
+- **Inbox** — `/inbox` and `/inbox/[conversationId]`. Layout 3 columns on desktop, 2 routes on mobile. This is where >80% of the agent's time happens.
+- **Kanban** — `/pipeline/[pipelineId]`. pipeline visualization with drag-drop, filters, bulk actions. This is where managers prioritize.
 
-Esta spec NÃO redefine schema (que vive nas Specs 02 e 03), NÃO redefine endpoints REST de mensageria (Spec 03) e NÃO trata de IA/handoff (Spec 05). Ela define:
+This spec DOES NOT redefine schema (which lives in Specs 02 and 03), DOES NOT redefine messaging REST endpoints (Spec 03) and DOES NOT deal with AI/handoff (Spec 05). It defines:
 
-1. Stack frontend exata e versões mínimas
-2. Estrutura de pastas do `app/`, `components/`, `lib/`, `hooks/`
-3. Hooks de Realtime (primitivo `useRealtimeChannel` + composições)
-4. Componentes da Inbox (`<ConversationList>`, `<ChatThread>`, `<CRMSidePanel>`) com props tipadas
-5. Componente Kanban (`<KanbanBoard>`, `<KanbanColumn>`, `<KanbanCard>`) com fluxo de drag-drop end-to-end
-6. Hook `useSendMessage` com optimistic UI e rollback
+1. Stack exact frontend and minimum versions
+2. Folder structure of `app/`, `components/`, `lib/`, `hooks/`
+3. Realtime Hooks (primitive `useRealtimeChannel` + comps)
+4. Inbox Components (`<ConversationList>`, `<ChatThread>`, `<CRMSidePanel>`) with typed props
+5. Kanban component (`<KanbanBoard>`, `<KanbanColumn>`, `<KanbanCard>`) with end-to-end drag-drop flow
+6. Hook `useSendMessage` with optimistic UI and rollback
 7. Status do atendente (toggle + heartbeat + auto-offline 15min — AT-08)
-8. Claim atômico "Eu cuido" (AT-02) com tratamento de race 409
-9. Supervisor read-only (AT-04) com audit `conversation.observed_by_supervisor`
+8. Atomic claim "I care" (AT-02) with race 409 treatment
+9. Read-only supervisor (AT-04) with audit `conversation.observed_by_supervisor`
 10. Pipeline vocabulary integrada via hook + linter custom (P-07)
-11. Notas internas (AT-05) com UI distintiva
-12. Dashboard lite (4 cards de métrica)
-13. Lista exaustiva de componentes shadcn/ui usados
-14. Estratégia de testes e performance
+11. Internal notes (AT-05) with a distinct UI
+12. Dashboard lite (4 metric cards)
+13. Exhaustive list of used shadcn/ui components
+14. Testing and performance strategy
 
-**Princípios de execução** (herdados do PRD-mestre):
-- Estado de servidor via TanStack Query; estado efêmero local via `useState`/`useReducer`; sem Redux/Zustand global no MVP — Context API resolve para `currentUser`, `pipelineVocabulary` e `realtimeStatus`.
-- Optimistic UI obrigatório em send, drag-drop, claim, status toggle, mark-as-read.
-- Acessibilidade não-negociável: WCAG AA, navegação teclado, ARIA roles em listas e drag-drop.
-- Mobile-first em CSS, mas layout 3 colunas é desktop-only — em mobile usamos rotas separadas.
+**Execution principles** (inherited from PRD-master):
+- Server status via TanStack Query; local ephemeral state via `useState`/`useReducer`; no global Redux/Zustand in MVP — Context API resolves to `currentUser`, `pipelineVocabulary` and `realtimeStatus`.
+- Optimistic UI required in send, drag-drop, claim, status toggle, mark-as-read.
+- Non-negotiable accessibility: WCAG AA, keyboard navigation, ARIA roles in lists and drag-drop.
+- Mobile-first in CSS, but 3-column layout is desktop-only — on mobile we use separate routes.
 
 ---
 
-## 2. Tech Stack do Frontend
+## 2. Frontend Tech Stack
 
-### 2.1 Versões mínimas (lock no `package.json`)
+### 2.1 Minimum versions (lock on `package.json`)
 
-| Pacote | Versão | Razão |
+| Package | Version | Reason |
 |---|---|---|
 | `next` | `^14.2.0` (App Router) | Server components, streaming, route groups |
 | `react` | `^18.3.0` | Concurrent features, `useTransition` |
@@ -60,14 +60,14 @@ Esta spec NÃO redefine schema (que vive nas Specs 02 e 03), NÃO redefine endpo
 | `@supabase/supabase-js` | `^2.45.0` | Realtime v2 client |
 | `@supabase/ssr` | `^0.5.0` | Cookie-based auth no App Router |
 | `@tanstack/react-query` | `^5.50.0` | Suspense queries, optimistic helpers |
-| `@hello-pangea/dnd` | `^16.6.0` | Fork mantido do `react-beautiful-dnd` |
-| `react-hook-form` | `^7.52.0` | Composer + forms de pipeline |
-| `zod` | `^3.23.0` | Validação de payload de API client |
+| `@hello-pangea/dnd` | `^16.6.0` | Maintained fork of `react-beautiful-dnd` |
+| `react-hook-form` | `^7.52.0` | Composer + pipeline forms |
+| `zod` | `^3.23.0` | API client payload validation |
 | `date-fns` | `^3.6.0` | `formatDistanceToNow`, locale `pt-BR` |
-| `lucide-react` | `^0.400.0` | Ícones (paperclip, send, etc.) |
+| `lucide-react` | `^0.400.0` | Icons (paperclip, send, etc.) |
 | `class-variance-authority` | `^0.7.0` | Variants em components shadcn |
-| `tailwind-merge` | `^2.4.0` | Merge de classes em `cn()` |
-| `clsx` | `^2.1.0` | Combinador de classes |
+| `tailwind-merge` | `^2.4.0` | Merge classes in `cn()` |
+| `clsx` | `^2.1.0` | Class combinator |
 | `sonner` | `^1.5.0` | Toasts (claim 409, send error, etc.) |
 
 ### 2.2 shadcn/ui — components instalados
@@ -76,21 +76,21 @@ Lista exaustiva (gerada via `npx shadcn-ui add <name>`):
 
 `avatar`, `badge`, `button`, `card`, `checkbox`, `command`, `dialog`, `drawer`, `dropdown-menu`, `form`, `input`, `label`, `popover`, `scroll-area`, `select`, `separator`, `sheet`, `skeleton`, `switch`, `tabs`, `textarea`, `toast` (sonner replace), `tooltip`.
 
-Adicionais (não-shadcn, custom):
+Additional (non-shadcn, custom):
 - `<EmojiPicker>` — wrapper sobre `emoji-mart` lazy-loaded
-- `<ChannelStatusBanner>` — banner amarelo de reconexão Realtime
-- `<MessageBubble>` — componente de bolha por tipo
+- `<ChannelStatusBanner>` — yellow Realtime reconnection banner
+- `<MessageBubble>` — bubble component by type
 
 ### 2.3 Tooling
 
-- **ESLint** com `eslint-plugin-react-hooks`, `@typescript-eslint`, e plugin custom `eslint-plugin-deskcomm` (item §11.3).
-- **Prettier** com `prettier-plugin-tailwindcss`.
-- **Vitest** + `@testing-library/react` + `@testing-library/user-event` para unit/integration de componentes.
-- **Playwright** para E2E (drag-drop, send, claim concorrente).
+- **ESLint** with `eslint-plugin-react-hooks`, `@typescript-eslint`, and custom plugin `eslint-plugin-deskcomm` (item §11.3).
+- **Prettier** with `prettier-plugin-tailwindcss`.
+- **Vitest** + `@testing-library/react` + `@testing-library/user-event` for component unit/integration tests.
+- **Playwright** for E2E (drag-drop, send, claim concurrent).
 
 ---
 
-## 3. Estrutura de Pastas
+## 3. Folder Structure
 
 ```
 app/
@@ -213,17 +213,17 @@ styles/
   globals.css
 ```
 
-**Convenções:**
-- 1 componente por arquivo, default export é o componente
-- Props sempre tipadas com `interface XxxProps`
-- `client components` marcados com `"use client"` no topo; default no App Router é server component
+**Conventions:**
+- 1 component per file, default export is the component
+- Props always typed with `interface XxxProps`
+- `client components` marked with `"use client"` at the top; default in App Router is server component
 - Imports absolutos via `@/components/...`, `@/hooks/...`, `@/lib/...` (configurar `tsconfig.paths`)
 
 ---
 
-## 4. Hooks de Realtime
+## 4. Realtime Hooks
 
-Toda assinatura de Supabase Realtime no app **passa por** `useRealtimeChannel` — primitivo único responsável por subscribe/unsubscribe, detecção de queda, dedup e handoff de eventos. Os hooks de domínio (`useConversationsRealtime`, etc.) são compositores acima dele.
+Every Supabase Realtime subscription in the app **goes through** `useRealtimeChannel` — single primitive responsible for subscribe/unsubscribe, drop detection, dedup and event handoff. Domain hooks (`useConversationsRealtime`, etc.) are composers above it.
 
 ### 4.1 `useRealtimeChannel` — primitivo
 
@@ -310,12 +310,12 @@ export function useRealtimeChannel<T extends Record<string, unknown>>(
 }
 ```
 
-**Pontos de design:**
-- Ref-pattern para callbacks: evita re-subscribe a cada render do consumidor.
-- `enabled` permite suspender (ex: aba em background, conversation deselecionada).
-- `status` exposto para o consumidor decidir UI (banner amarelo).
+**Design Points:**
+- Ref-pattern for callbacks: avoids re-subscribing with each consumer render.
+- `enabled` allows suspension (e.g. a background tab or a deselected conversation).
+- `status` exposed so the consumer can decide the UI (yellow banner).
 
-### 4.2 Hooks de domínio
+### 4.2 Domain hooks
 
 #### `useConversationsRealtime`
 
@@ -412,11 +412,11 @@ export function useMessagesRealtime(conversationId: string) {
 }
 ```
 
-**Decisão de dedup:** mensagens otimistas têm `client_message_id` (UUID gerado no cliente); ao chegar a INSERT real do servidor, comparamos por ele e substituímos. Isso resolve o problema clássico de "vejo duas bolhas".
+**dedup decision:** optimistic messages have `client_message_id` (client generated UUID); when the real INSERT from the server arrives, we compare it with it and replace it. This solves the classic "I see two bubbles" problem.
 
 #### `useChannelSession`
 
-Espelha o status da sessão WAHA do tenant (Spec 03). Renderiza o `<ChannelStatusBanner>`.
+Mirrors the status of tenant session WAHA (Spec 03). Renders `<ChannelStatusBanner>`.
 
 ```ts
 export function useChannelSession(orgId: string) {
@@ -434,9 +434,9 @@ export function useChannelSession(orgId: string) {
 }
 ```
 
-### 4.3 `useTypingIndicator` — broadcast (não postgres_changes)
+### 4.3 `useTypingIndicator` — broadcast (not postgres_changes)
 
-Eventos de "está digitando" são efêmeros — não vão pra DB. Usamos broadcast channel.
+"Is typing" events are ephemeral — they don't go to DB. We use broadcast channel.
 
 ```ts
 // hooks/realtime/useTypingIndicator.ts
@@ -493,7 +493,7 @@ export function useTypingIndicator(conversationId: string, userId: string) {
 }
 ```
 
-### 4.4 `useBoard` — Kanban com filtros
+### 4.4 `useBoard` — Kanban with filters
 
 ```ts
 // hooks/realtime/useBoard.ts
@@ -535,11 +535,11 @@ export function useBoard(pipelineId: string, filters: BoardFilters) {
 }
 ```
 
-**Decisão (PRD §6.6):** **patch in-place**, não refetch. UPDATE com mesma `(stage_id, position_in_stage)` que o cliente já tem é ignorado. UPDATE de lead em `dragging` set é ignorado para não causar "salto" durante o drag.
+**Decision (PRD §6.6):** **patch in-place**, do not refetch. UPDATE with the same `(stage_id, position_in_stage)` that the client already has is ignored. UPDATE of lead in `dragging` set is ignored to avoid causing "jump" during drag.
 
-### 4.5 Detecção de canal caído + UX de reconexão
+### 4.5 Dropped Channel Detection + Reconnect UX
 
-Provider raiz expõe `realtimeHealth` para qualquer componente.
+Root provider exposes `realtimeHealth` to any component.
 
 ```ts
 // app/(app)/layout.tsx (parcial)
@@ -585,9 +585,9 @@ export function RealtimeHealthProvider({ children }: PropsWithChildren) {
 }
 ```
 
-`<ChannelStatusBanner>`: barra amarela `bg-yellow-100 text-yellow-900`, ícone `AlertTriangle`, texto "Reconectando ao tempo real…", `role="status"` `aria-live="polite"`.
+`<ChannelStatusBanner>`: yellow bar `bg-yellow-100 text-yellow-900`, icon `AlertTriangle`, text "Reconnecting to realtime…", `role="status"` `aria-live="polite"`.
 
-Se a desconexão durar >30s, ao reconectar invalidamos as queries dos canais críticos:
+If the disconnection lasts >30s, when reconnecting we invalidate the queries for the critical channels:
 
 ```ts
 useEffect(() => {
@@ -602,11 +602,11 @@ useEffect(() => {
 
 ---
 
-## 5. Componentes de Inbox (3 colunas)
+## 5. Inbox components (3 columns)
 
 ### 5.1 `<ConversationList>`
 
-Coluna 1 (desktop ~340px). Search, filtros, lista virtualizada.
+Column 1 (desktop ~340px). Search, filters, virtualized list.
 
 ```ts
 // components/inbox/ConversationList.tsx
@@ -732,7 +732,7 @@ Render visual (textual mockup):
 
 ### 5.2 `<ChatThread>`
 
-Coluna 2. Header + scroll de mensagens + composer + typing indicator.
+Column 2. Header + message scroll + composer + typing indicator.
 
 ```ts
 export interface ChatThreadProps {
@@ -815,7 +815,7 @@ type MessageType =
 
 ### 5.3 `<CRMSidePanel>`
 
-Coluna 3 (~360px). 4 seções colapsáveis.
+Column 3 (~360px). 4 collapsible sections.
 
 ```ts
 export interface CRMSidePanelProps {
@@ -851,7 +851,7 @@ export function CRMSidePanel({ conversationId, currentUserRole }: CRMSidePanelPr
 }
 ```
 
-#### `<DealSection>` — abas se >1 lead
+#### `<DealSection>` — tabs if >1 lead
 
 ```tsx
 export function DealSection({
@@ -929,7 +929,7 @@ export function NotesSection({ conversationId }: { conversationId: string }) {
 }
 ```
 
-### 5.4 Mobile responsive — 2 rotas, 100dvh
+### 5.4 Mobile responsive — 2 routes, 100dvh
 
 ```tsx
 // app/(app)/inbox/page.tsx
@@ -974,11 +974,11 @@ export default function ConversationPage({ params }: ...) {
 }
 ```
 
-Pontos críticos mobile:
-- `h-[100dvh]` (Tailwind `dvh`) em vez de `100vh` — Safari iOS encolhe viewport com URL bar.
+Mobile hotspots:
+- `h-[100dvh]` (Tailwind `dvh`) instead of `100vh` — Safari iOS shrinks viewport with URL bar.
 - `pb-[env(safe-area-inset-bottom)]` no Composer.
 - `inputMode="text"`, `autoCorrect="off"` no Composer textarea pra evitar aria do iOS.
-- Tap targets mínimos 44×44px.
+- Tap targets minimum 44×44px.
 
 ---
 
@@ -1172,9 +1172,9 @@ export function KanbanCard({ card, index, selected, onToggleSelect }: KanbanCard
 }
 ```
 
-### 6.3 Drag-drop com `@hello-pangea/dnd`
+### 6.3 Drag-and-drop with `@hello-pangea/dnd`
 
-Fluxo exato `onDragEnd`:
+Exact flow `onDragEnd`:
 
 1. Calcular `midpoint(prev, next)` localmente — `lib/utils/fractional-index.ts`:
 
@@ -1187,7 +1187,7 @@ export function midpoint(prev: number | null, next: number | null): number {
 }
 ```
 
-2. Patch otimista no cache:
+2. Optimistic patch in cache:
 
 ```ts
 // hooks/data/useMoveCard.ts
@@ -1217,7 +1217,7 @@ export function useMoveCard(pipelineId: string) {
 }
 ```
 
-3. Em 409 (conflito), `onError` rollback + toast + refetch (handler no `onDragEnd`).
+3. In 409 (conflict), `onError` rollback + toast + refetch (handler in `onDragEnd`).
 
 ### 6.4 Filtros
 
@@ -1239,7 +1239,7 @@ export function KanbanFilters({ value, onChange }: KanbanFiltersProps) {
 }
 ```
 
-Filtros sincronizam com URL via `useSearchParams` (Next.js):
+Filters synchronize with the URL via `useSearchParams` (Next.js):
 
 ```ts
 useEffect(() => {
@@ -1276,7 +1276,7 @@ export function useBulkAction(pipelineId: string) {
 }
 ```
 
-`<BulkActionBar>` aparece flutuante no topo quando `selected.size > 0`:
+`<BulkActionBar>` appears floating at the top when `selected.size > 0`:
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -1287,11 +1287,11 @@ export function useBulkAction(pipelineId: string) {
 
 ### 6.6 Refetch vs patch in-place
 
-**Decisão:** patch in-place. Após drop bem-sucedido, NÃO invalidamos `["board", ...]` no `onSettled` — confiamos no Realtime para confirmar (e ele virá com `(stage_id, position_in_stage)` igual ao otimista, então o merge é no-op).
+**Decision:** patch in-place. After successful drop, we DO NOT invalidate `["board", ...]` in `onSettled` — we rely on Realtime to confirm (and it will come with `(stage_id, position_in_stage)` the same as optimistic, so the merge is no-op).
 
-UPDATE de Realtime que chega para card em `dragging` é silenciado (§4.4) — protege contra "salto" enquanto o usuário ainda segura o card.
+Realtime UPDATE arriving for card at `dragging` is silenced (§4.4) — protects against "jumping" while the user is still holding the card.
 
-UPDATE com a mesma `(stage_id, position_in_stage)` que já está no cache é detectado e ignorado em `mergeLead`:
+UPDATE with the same `(stage_id, position_in_stage)` that is already in the cache is detected and ignored in `mergeLead`:
 
 ```ts
 function mergeLead(board: BoardData, payload: PostgresChange<LeadRow>): BoardData {
@@ -1389,7 +1389,7 @@ export function useSendMessage(conversationId: string) {
 }
 ```
 
-Bolha em `status='sending'` mostra ícone de relógio; em `status='failed'`, ícone de alerta vermelho com `onClick={retry}`.
+Bubble at `status='sending'` shows clock icon; at `status='failed'`, red alert icon with `onClick={retry}`.
 
 ### 7.2 `<Composer>`
 
@@ -1492,7 +1492,7 @@ function interpolate(
 }
 ```
 
-`<QuickReplyMenu>` abre via `/`, renderiza `<Command>` (cmdk) com fuzzy search:
+`<QuickReplyMenu>` opens via `/`, renders `<Command>` (cmdk) with fuzzy search:
 
 ```tsx
 <Command>
@@ -1520,7 +1520,7 @@ function interpolate(
 
 ---
 
-## 8. Atendimento — Status do Atendente
+## 8. Service - Attendant Status
 
 ### 8.1 `<AttendantStatusToggle>`
 
@@ -1609,11 +1609,11 @@ export function useInactivityDetector() {
 }
 ```
 
-Worker server-side complementar (Spec 01): se servidor não recebe heartbeat por 90s, marca atendente como `offline` (defesa contra fechar aba sem `beforeunload`).
+Complementary server-side worker (Spec 01): if server does not receive heartbeat for 90s, marks attendant as `offline` (defense against closing tab without `beforeunload`).
 
 ### 8.3 Auto-assignment hook
 
-UI side é apenas exibir "fila Sem responsável" quando `assigned_to_user_id IS NULL`. Lógica de round-robin (AT-03) é worker server-side. Frontend apenas:
+UI side is just displaying "No Responsible Queue" when `assigned_to_user_id IS NULL`. Round-robin logic (AT-03) is worker server-side. Frontend only:
 
 ```tsx
 function UnassignedQueueAlert() {
@@ -1635,9 +1635,9 @@ function UnassignedQueueAlert() {
 
 ---
 
-## 9. "Eu cuido" Flow — claim atômico (AT-02)
+## 9. "I care" Flow — atomic claim (AT-02)
 
-### 9.1 Modal de confirmação
+### 9.1 Confirmation mode
 
 ```tsx
 export function ClaimButton({ conversationId, status, assigned_to }: ClaimButtonProps) {
@@ -1683,7 +1683,7 @@ export function ClaimButton({ conversationId, status, assigned_to }: ClaimButton
 
 ### 9.2 API atomic UPDATE
 
-Server-side (resumo — Spec 01 detalha):
+Server-side (summary — details in Spec 01):
 
 ```sql
 UPDATE conversations
@@ -1692,9 +1692,9 @@ WHERE id = $conv AND assigned_to_user_id IS NULL
 RETURNING *;
 ```
 
-Se 0 rows retornadas, API responde 409 com `{ code: "conversation_already_claimed", details: { assigned_to_user_id } }`.
+If 0 rows are returned, the API responds 409 with `{ code: "conversation_already_claimed", details: { assigned_to_user_id } }`.
 
-### 9.3 Tratamento de 409
+### 9.3 409 Handling
 
 ```ts
 export function useClaimConversation(conversationId: string) {
@@ -1724,7 +1724,7 @@ export function useClaimConversation(conversationId: string) {
 
 ## 10. Supervisor Read-Only Mode (AT-04)
 
-### 10.1 Detecção
+### 10.1 Detection
 
 ```ts
 export function useSupervisorView(conversationId: string): boolean {
@@ -1739,7 +1739,7 @@ export function useSupervisorView(conversationId: string): boolean {
 
 ### 10.2 UI desabilita composer
 
-`<ChatThread>` recebe `isSupervisorView`; `<SupervisorBanner>` renderiza acima do scroll:
+`<ChatThread>` receives `isSupervisorView`; `<SupervisorBanner>` renders above the scroll:
 
 ```tsx
 export function SupervisorBanner() {
@@ -1755,11 +1755,11 @@ export function SupervisorBanner() {
 }
 ```
 
-Composer recebe `disabled={isSupervisorView}` (§5.2). API server-side também valida (camada de defesa) — se um atendente tentar `POST /messages` sem ser owner, recebe 403.
+Composer gets `disabled={isSupervisorView}` (§5.2). Server-side API also validates (defense layer) — if a server tries `POST /messages` without being the owner, they receive 403.
 
 ### 10.3 Audit log
 
-Ao montar `<ChatThread>` em modo supervisor, dispara endpoint de audit (fire-and-forget):
+When mounting `<ChatThread>` in supervisor mode, triggers audit endpoint (fire-and-forget):
 
 ```ts
 useEffect(() => {
@@ -1821,7 +1821,7 @@ const DEFAULT_VOCAB: PipelineVocabulary = {
 
 ### 11.2 Cache + invalidation
 
-Quando `manager+` edita vocabulary em `/pipeline/[id]/settings`:
+When `manager+` edits vocabulary in `/pipeline/[id]/settings`:
 
 ```ts
 export function useUpdateVocabulary(pipelineId: string) {
@@ -1838,11 +1838,11 @@ export function useUpdateVocabulary(pipelineId: string) {
 }
 ```
 
-Realtime: vocabulary é parte de `crm_pipelines.settings`. Subscribe em `pipelines` filter `id=eq.${pipelineId}` propaga mudança a outros admins logados.
+Realtime: vocabulary is part of `crm_pipelines.settings`. Subscribe to `pipelines` filter `id=eq.${pipelineId}` propagates changes to other logged in admins.
 
 ### 11.3 Linter custom contra strings hardcoded em PT
 
-Plugin `eslint-plugin-deskcomm` com regra `no-hardcoded-vocabulary`. Bloqueia em `.tsx` strings literais que parecem vocabulary:
+Plugin `eslint-plugin-deskcomm` with rule `no-hardcoded-vocabulary`. Blocks on `.tsx` literal strings that look like vocabulary:
 
 ```js
 // eslint-plugin-deskcomm/rules/no-hardcoded-vocabulary.js
@@ -1879,22 +1879,22 @@ module.exports = {
 };
 ```
 
-Whitelist via `// deskcomm-allow-vocab: <razão>`. CI roda `eslint --max-warnings 0` no diff dos PRs.
+Whitelist via `// deskcomm-allow-vocab: <razão>`. CI runs `eslint --max-warnings 0` in the diff of PRs.
 
 ---
 
 ## 12. Notas Internas (AT-05)
 
-### 12.1 Toggle "interno" no composer
+### 12.1 Toggle "internal" in composer
 
-Já mostrado em §7.2. Switch `internal` muda:
-- `body` aparece com background `bg-amber-50`
-- placeholder vira "Nota interna…"
+Already shown in §7.2. Switch `internal` changes:
+- `body` appears with background `bg-amber-50`
+- placeholder becomes "Internal note…"
 - send dispara `type='note'` `internal=true`
 
-### 12.2 Activity tipo `note`
+### 12.2 Activity type `note`
 
-Server-side (worker outbound) **NÃO consome** `activity.type='note'` — garantia AT-05. Cliente apenas envia metadata correta.
+Server-side (worker outbound) **DOES NOT consume** `activity.type='note'` — AT-05 guarantee. Client just sends correct metadata.
 
 ### 12.3 UI distintiva
 
@@ -1923,7 +1923,7 @@ export function NoteBubble({ message }: { message: MessageRow }) {
 }
 ```
 
-Centralizada na thread (não align-left/right) para diferenciar visualmente de qualquer mensagem outbound humana ou IA.
+Centered on the thread (not align-left/right) to visually differentiate from any human or AI outbound message.
 
 ---
 
@@ -1931,7 +1931,7 @@ Centralizada na thread (não align-left/right) para diferenciar visualmente de q
 
 Rota `/dashboard/atendimento`. Grid 2×2 de cards.
 
-### 13.1 Conversas abertas por atendente
+### 13.1 Conversations opened by attendant
 
 ```tsx
 export function OpenConversationsCard() {
@@ -1960,7 +1960,7 @@ export function OpenConversationsCard() {
 }
 ```
 
-### 13.2 Tempo médio de primeira resposta (hoje)
+### 13.2 Average first response time (today)
 
 ```tsx
 <MetricCard
@@ -1990,7 +1990,7 @@ export function OpenConversationsCard() {
 </Card>
 ```
 
-### 13.4 Taxa de resolução por atendente
+### 13.4 Resolution rate per agent
 
 ```tsx
 <Card>
@@ -2012,38 +2012,38 @@ export function OpenConversationsCard() {
 </Card>
 ```
 
-`agent` vê apenas a própria linha; `manager+` vê todas (RLS aplica server-side).
+`agent` only sees the line itself; `manager+` sees them all (RLS applies server-side).
 
 ---
 
-## 14. Componentes shadcn/ui usados (lista exaustiva)
+## 14. shadcn/ui components used (exhaustive list)
 
 | Componente | Uso |
 |---|---|
 | `Avatar`, `AvatarImage`, `AvatarFallback` | ConversationItem, KanbanCard, NoteBubble, ResolutionRateCard |
-| `Badge` | unread, tag, "IA", "Atrasado", "Nota interna" |
-| `Button` | em todo lugar |
+| `Badge` | unread, tag, "IA", "Delayed", "Internal note" |
+| `Button` | everywhere |
 | `Card`, `CardHeader`, `CardTitle`, `CardContent` | Dashboard cards, KanbanCard |
 | `Checkbox` | bulk select kanban |
 | `Command`, `CommandInput`, `CommandList`, `CommandItem` | QuickReplyMenu |
-| `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogFooter` | ClaimButton, ReassignDialog, criar pipeline |
+| `Dialog`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogFooter` | ClaimButton, ReassignDialog, create pipeline |
 | `Drawer`, `DrawerContent`, `DrawerTrigger` | mobile CRMSidePanel |
-| `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuSeparator` | AttendantStatusToggle, ChatHeader "Mais", PipelineSwitcher |
-| `Form`, `FormField`, `FormLabel`, `FormControl`, `FormMessage` | settings de pipeline |
-| `Input` | search, filtros |
+| `DropdownMenu`, `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem`, `DropdownMenuCheckboxItem`, `DropdownMenuSeparator` | AttendantStatusToggle, ChatHeader "More", PipelineSwitcher |
+| `Form`, `FormField`, `FormLabel`, `FormControl`, `FormMessage` | pipeline settings |
+| `Input` | search, filters |
 | `Label` | composer toggle, settings |
 | `Popover`, `PopoverTrigger`, `PopoverContent` | EmojiPicker container, OwnerSelect filter |
 | `ScrollArea` | ConversationList, ChatThread, CRMSidePanel |
-| `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem` | DealSection inline stage, filtros |
-| `Separator` | divisores no SidePanel e em listas |
-| `Sheet`, `SheetTrigger`, `SheetContent` | settings drawer pra criar pipeline em desktop |
+| `Select`, `SelectTrigger`, `SelectValue`, `SelectContent`, `SelectItem` | DealSection inline stage, filters |
+| `Separator` | divisors in SidePanel and in lists |
+| `Sheet`, `SheetTrigger`, `SheetContent` | settings drawer to create pipeline on desktop |
 | `Skeleton` | loading states |
-| `Switch` | composer "interno", AttendantStatusToggle pinned |
+| `Switch` | composer "internal", AttendantStatusToggle pinned |
 | `Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` | DealSection multi-lead |
 | `Textarea` | Composer, NotesSection |
-| `Tooltip`, `TooltipTrigger`, `TooltipContent` | StatusDot label, ícones do composer |
+| `Tooltip`, `TooltipTrigger`, `TooltipContent` | StatusDot label, composer icons |
 
-Custom (não shadcn):
+Custom (not shadcn):
 - `<EmojiPicker>` (lazy-loaded `emoji-mart`)
 - `<MessageBubble>` family
 - `<KanbanCard>`, `<KanbanColumn>`, `<KanbanBoard>`
@@ -2056,67 +2056,67 @@ Custom (não shadcn):
 
 ## 15. Design tokens
 
-Herda Tailwind config de `01-spec-platform-base.md`. Resumo do que esta camada usa:
+Inherits Tailwind config from `01-spec-platform-base.md`. Summary of what this layer uses:
 
-**Cores (tokens semânticos via shadcn):**
-- `bg-background`, `bg-card`, `bg-muted` — superfícies
-- `bg-primary` (envio outbound humano), `text-primary-foreground`
-- `bg-violet-50` / `bg-violet-100` (IA, supervisor) — extensão custom
-- `bg-amber-50` / `border-amber-200` (notas internas) — extensão custom
-- `bg-yellow-100` (banner reconectando)
+**Colors (semantic tokens via shadcn):**
+- `bg-background`, `bg-card`, `bg-muted` — surfaces
+- `bg-primary` (human outbound sending), `text-primary-foreground`
+- `bg-violet-50` / `bg-violet-100` (IA, supervisor) — custom extension
+- `bg-amber-50` / `border-amber-200` (internal notes) — custom extension
+- `bg-yellow-100` (reconnecting banner)
 - `bg-green-500` / `bg-amber-500` / `bg-zinc-400` (status dots)
-- `bg-destructive` (badge "Atrasado", erros de send)
+- `bg-destructive` ("Delayed" badge, send errors)
 
-**Spacing:** `gap-2/3` em flex; padding interno de cards `p-3` desktop / `p-4` mobile; ConversationItem altura ~76px; KanbanCard largura 280px desktop.
+**Spacing:** `gap-2/3` in flex; internal card padding `p-3` desktop / `p-4` mobile; ConversationItem height ~76px; KanbanCard width 280px desktop.
 
-**Tipografia:**
-- `text-sm` (14px) — texto padrão
+**Typography:**
+- `text-sm` (14px) — default text
 - `text-xs` (12px) — metadata, timestamps
 - `text-[10px]` — preview, badge counters
-- `font-medium` — títulos de card, nome do contact
-- `font-semibold` — títulos de seção do dashboard
+- `font-medium` — card titles, contact name
+- `font-semibold` — dashboard section titles
 
-**Densidade:** Inbox e Kanban são "high density UI" — alvo é caber 8–10 conversations sem scroll em laptop 13" (768px de altura útil).
+**Density:** Inbox and Kanban are "high density UI" — target is to fit 8–10 conversations without scrolling on a 13" laptop (768px usable height).
 
 ---
 
-## 16. Testes
+## 16. Tests
 
 ### 16.1 Unit (Vitest + Testing Library)
 
-Cobertura mínima:
+Minimum coverage:
 
-| Componente / hook | Casos críticos |
+| Component / hook | Critical cases |
 |---|---|
-| `midpoint()` | prev/next null, valores intermediários, números muito grandes/pequenos |
-| `interpolate()` | variável presente, ausente (retorna `missing`), múltiplas, escapes |
-| `useSendMessage` (com `MutationCache` mock) | optimistic insert, rollback em erro, dedup ao receber server response |
-| `<MessageBubble>` (snapshot por tipo) | text, image, audio, document, location, note, IA |
-| `<KanbanCard>` | render com 0/3/5 tags (overflow), is_overdue, sem owner |
-| `<Composer>` | Cmd+Enter envia; "/" abre QuickReply; toggle internal muda placeholder |
+| `midpoint()` | prev/next null, intermediate values, very large/small numbers |
+| `interpolate()` | variable present, absent (returns `missing`), multiple, escapes |
+| `useSendMessage` (with `MutationCache` mock) | optimistic insert, rollback on error, dedup when receiving server response |
+| `<MessageBubble>` (snapshot by type) | text, image, audio, document, location, note, IA |
+| `<KanbanCard>` | render with 0/3/5 tags (overflow), is_overdue, without owner |
+| `<Composer>` | Cmd+Enter send; "/" opens QuickReply; toggle internal changes placeholder |
 | `<ConversationItem>` | unread badge, selected highlight, supervisor view badge |
-| `useSupervisorView` | retorna false se owner; true se manager + não owner |
+| `useSupervisorView` | returns false if owner; true if manager + not owner |
 
 ### 16.2 Integration
 
-| Cenário | Verifica |
+| Scenario | Check |
 |---|---|
-| Send + receive na mesma thread (mockando Realtime) | dedup por `client_message_id`, sem bolha duplicada |
-| Drag-drop via `userEvent.pointer()` | `onDragEnd` chamado com source/destination corretos; `useMoveCard` invocado com `midpoint` certo |
-| Claim concorrente | mock 409 → toast de erro + invalidação de cache |
-| Supervisor abre conversa de outro atendente | banner aparece; composer disabled; audit é chamado |
-| Quick reply com variável faltando | toast erro, body não é setado |
+| Send + receive in the same thread (realtime mocking) | dedup by `client_message_id`, no duplicate bubble |
+| Drag-drop via `userEvent.pointer()` | `onDragEnd` called with correct source/destination; `useMoveCard` invoked with `midpoint` right |
+| Claim competitor | mock 409 → error toast + cache invalidation |
+| Supervisor opens conversation with another attendant | banner appears; composer disabled; audit is called |
+| Quick reply with missing variable | toast error, body is not set |
 
 ### 16.3 E2E (Playwright)
 
-| Fluxo | Steps |
+| Flow | Steps |
 |---|---|
-| Drag-drop persistente | login agent, abrir kanban, mover card "Pago" → "Em separação", reload, validar persistência |
-| Send + Realtime cross-tab | abrir 2 abas mesma conversation, enviar de uma, validar bubble na outra em <2s |
-| Claim concorrente | 2 contextos Playwright, ambos clicam "Eu cuido" simultaneamente, 1 vence, outro vê toast |
+| Persistent drag-drop | login agent, open kanban, move card "Paid" → "In separation", reload, validate persistence |
+| Send + Realtime cross-tab | open 2 tabs in the same conversation, send from one, validate bubble in the other in <2s |
+| Claim competitor | 2 Playwright contexts, both click "I care" simultaneously, 1 wins, other sees toast |
 | Supervisor read-only | login manager, abrir conversa de outro agent, validar composer disabled |
 | Mobile inbox | viewport iPhone 14, navegar `/chat` → tap item → `/chat/[id]`, abrir drawer painel CRM |
-| Reconexão Realtime | usar Playwright `context.setOffline(true)` por 5s, validar banner; voltar online, validar recuperação sem duplicar |
+| Realtime Reconnection | use Playwright `context.setOffline(true)` for 5s, validate banner; return online, validate recovery without duplication |
 
 ---
 
@@ -2124,37 +2124,37 @@ Cobertura mínima:
 
 ### 17.1 Memoization
 
-- `KanbanColumn` envolvida em `React.memo` com comparação rasa em `(stage.id, cards.length, cards[0]?.id, cards[last]?.id, selected.size)` — drop em coluna não dispara re-render das outras.
-- `MessageBubble` em `React.memo` por `message.id, status, body`.
+- `KanbanColumn` wrapped in `React.memo` with shallow comparison in `(stage.id, cards.length, cards[0]?.id, cards[last]?.id, selected.size)` — drop in column does not trigger re-render of others.
+- `MessageBubble` in `React.memo` by `message.id, status, body`.
 - `ConversationItem` em `React.memo` por `conversation.id, last_message_at, unread_count, selected`.
-- Callbacks que descem props de muitos filhos via `useCallback`; estado de filtros lifted ao topo, não passado em cascata.
+- Callbacks that drop props from many children via `useCallback`; state of filters lifted to the top, not cascaded.
 
-### 17.2 Virtualização
+### 17.2 Virtualization
 
 - **Conversations list:** `@tanstack/react-virtual` quando `items.length > 50`. Altura fixa 76px facilita.
-- **Kanban column:** virtualização vertical quando uma coluna passa de **150 cards**. Threshold sai da literatura `react-window` (cards de altura variável exigem `VariableSizeList` ou medição). Decisão: **`@tanstack/react-virtual` com `estimateSize` 120px e `measureElement`**.
-- **Timeline:** virtualização ao passar de 100 entries.
+- **Kanban column:** vertical virtualization when a column exceeds **150 cards**. Threshold comes out of literature `react-window` (variable height cards require `VariableSizeList` or measurement). Decision: **`@tanstack/react-virtual` with `estimateSize` 120px and `measureElement`**.
+- **Timeline:** virtualization after 100 entries.
 
 ### 17.3 Code-splitting
 
 - `<EmojiPicker>` lazy via `next/dynamic` (`ssr: false`).
-- Kanban inteiro é client component em rota dedicada — sem bundling no `/inbox`.
-- Settings de pipeline são rota separada.
+- Kanban entire is client component on dedicated route — no bundling on `/inbox`.
+- Pipeline settings are separate route.
 
 ### 17.4 Network
 
 - TanStack Query `staleTime` defaults:
-  - `["conversations", ...]` — 0s (sempre fresco; Realtime mantém)
+  - `["conversations", ...]` — 0s (always fresh; Realtime maintains)
   - `["messages", ...]` — 0s
   - `["board", ...]` — 30s
   - `["pipeline-vocabulary", ...]` — 5min
   - `["dash", ...]` — 30s
-- Imagens via `next/image` com `loading="lazy"`.
-- Mídias de mensagem: thumbnail no preview, lazy-load quando entra no viewport.
+- Images via `next/image` with `loading="lazy"`.
+- Message media: thumbnail in preview, lazy-load when entering the viewport.
 
 ### 17.5 Realtime budget
 
-≤ 4 canais por aba (PRD §3.12). Assertion runtime em desenvolvimento:
+≤ 4 channels per flap (PRD §3.12). Assertion runtime under development:
 
 ```ts
 if (process.env.NODE_ENV === "development") {
@@ -2165,15 +2165,15 @@ if (process.env.NODE_ENV === "development") {
 }
 ```
 
-Estratégia de consolidação: 1 canal `org-{id}-conversations` agrega INSERT/UPDATE de todas as conversations do tenant; thread atual abre `conv-{id}-messages` apenas enquanto montada; kanban abre `pipeline-{id}-leads` apenas na rota.
+Consolidation strategy: 1 channel `org-{id}-conversations` aggregates INSERT/UPDATE of all tenant conversations; current thread opens `conv-{id}-messages` only while mounted; kanban opens `pipeline-{id}-leads` on route only.
 
 ---
 
 ## Anexos
 
-- `docs/prd/04-prd-pipeline-attendance.md` — sub-PRD origem
+- `docs/prd/04-prd-pipeline-attendance.md` — origin sub-PRD
 - `docs/business-rules/00-business-rules-catalog.md` — regras P-05, P-06, P-07, AT-01 a AT-08
 - `docs/research/reference-synthesis.md` — §5 Frontend/Realtime, §9 Anti-patterns
 - `docs/specs/01-spec-platform-base.md` — auth, audit, API conventions
 - `docs/specs/02-spec-customer-360.md` — schema crm_*, fractional indexing
-- `docs/specs/03-spec-whatsapp-waha.md` — conversations, messages, sessões
+- `docs/specs/03-spec-whatsapp-waha.md` — conversations, messages, sessions

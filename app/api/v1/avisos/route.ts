@@ -4,32 +4,24 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { seAvisosDesligado } from "@/lib/avisos/modulo";
+import { ifNoticesDisabled } from "@/lib/notices/module";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { enviarPushDaOrg } from "@/lib/notifications/web_push";
-import { truncar } from "@/lib/notifications/push_payload";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { sendOrgPush } from "@/lib/notifications/web_push";
+import { truncate } from "@/lib/notifications/push_payload";
+import { translate } from "@/lib/i18n/dicionario";
 
 /**
- * O aviso é publicado na hora em que é criado — não há cron/worker que o
- * publique depois. Um `publicar_em` no futuro, portanto, ficaria gravado e
- * NUNCA sairia; por isso ele é recusado nesta fatia (#1418) em vez de aceito
- * em silêncio. O agendamento de verdade entra junto com quem o dispara.
- *
- * A tolerância existe para o relógio do navegador que chega alguns segundos
- * adiantado ao do servidor (skew comum): um "publicar agora" com timestamp um
- * pouco à frente continua sendo "agora", e o valor gravado é achatado no
- * relógio desta rota — nenhuma linha nasce com `publicar_em > agora`. 60 s é
- * folgado para skew e curto demais para ser um agendamento intencional.
+ * An announcement is published when it is created — no cron/worker publishes it
+ * later.
  */
-const TOLERANCIA_DE_RELOGIO_MS = 60_000;
+const CLOCK_SKEW_TOLERANCE_MS = 60_000;
 
-const esquema = z
+const schema = z
   .object({
-    // Tetos de tamanho: o aviso vai para a tela de bloqueio de cada aparelho
-    // da empresa, e sem teto um corpo de megabytes seria gravado e empurrado.
+    // Size limits: the announcement appears on every company's device lock screen,
+    // and without a limit a multi-megabyte body could be stored and pushed.
     titulo: z.string().trim().min(1).max(120),
     corpo: z.string().max(2_000),
     publicar_em: z.string().datetime({ offset: true }).optional().nullable(),
@@ -37,116 +29,113 @@ const esquema = z
   })
   .strict();
 
-function normalizarData(valor: string | null | undefined): string | null {
-  if (!valor) return null;
-  return new Date(valor).toISOString();
+function normalizeDate(value: string | null | undefined): string | null {
+  if (!value) return null;
+  return new Date(value).toISOString();
 }
 
 export async function POST(req: NextRequest) {
   const requestId = randomUUID();
 
-  // Módulo desligado (o padrão): a rota não existe, antes de qualquer guarda.
-  const desligado = await seAvisosDesligado(requestId);
-  if (desligado) return desligado;
+  // Module disabled (the default): the route does not exist, before any guard.
+  const disabledResponse = await ifNoticesDisabled(requestId);
+  if (disabledResponse) return disabledResponse;
 
-  // Guarda de EFEITO do acompanhamento administrativo: em `support_readonly` o
-  // aviso sairia como push para a empresa inteira em nome do cliente. Ela não
-  // substitui o RBAC abaixo — soma.
-  const suporteNegado = await requireSupportWrite();
-  if (suporteNegado) return suporteNegado;
+  // EFFECT guard for administrative support: in `support_readonly`, the
+  // announcement would be pushed to the entire company on the customer's behalf.
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
 
   const auth = await requireRole("admin", { requestId });
   if (!auth.ok) return auth.response;
 
-  const t = (texto: string) => traduzir(texto, auth.user.idioma);
+  const t = (text: string) => translate(text, auth.user.idioma);
 
-  const corpo = esquema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_error", t("Aviso inválido."), 400, {
+  const parsedBody = schema.safeParse(await req.json().catch(() => null));
+  if (!parsedBody.success) {
+    return fail("validation_error", t("Invalid announcement."), 400, {
       requestId,
-      details: corpo.error.flatten(),
+      details: parsedBody.error.flatten(),
     });
   }
 
-  const titulo = corpo.data.titulo;
-  const texto = corpo.data.corpo;
-  if (!texto.trim()) {
-    return fail("validation_error", t("Título e corpo são obrigatórios."), 400, { requestId });
+  const title = parsedBody.data.titulo;
+  const text = parsedBody.data.corpo;
+  if (!text.trim()) {
+    return fail("validation_error", t("Title and body are required."), 400, { requestId });
   }
 
-  // UM relógio para a decisão, para o achatamento da tolerância e para o
-  // `devePublicar` abaixo — três `new Date()` diferentes deixariam a janela
-  // com frestas de milissegundos.
-  const agora = new Date();
-  const expiraEm = normalizarData(corpo.data.expira_em ?? null);
-  let publicarEm = normalizarData(corpo.data.publicar_em ?? null);
+  // ONE clock for the decision, tolerance adjustment, and the
+  // `shouldPublish` check below — three different `new Date()` calls would leave the window …
+  const now = new Date();
+  const expiresAt = normalizeDate(parsedBody.data.expira_em ?? null);
+  let publishAt = normalizeDate(parsedBody.data.publicar_em ?? null);
 
-  if (publicarEm) {
-    const pedidoEm = new Date(publicarEm).getTime();
-    if (pedidoEm > agora.getTime() + TOLERANCIA_DE_RELOGIO_MS) {
-      // Recusa ANTES do insert: o aviso agendado não tem quem o publique, e
-      // gravá-lo seria criar um recado que nunca chega. O corpo diz o que fazer.
+  if (publishAt) {
+    const requestedAt = new Date(publishAt).getTime();
+    if (requestedAt > now.getTime() + CLOCK_SKEW_TOLERANCE_MS) {
+      // Reject BEFORE insert: no process publishes a scheduled announcement,
+      // so storing it would create a notice that never arrives. The response explains what to do.
       return fail(
         "aviso_agendado_nao_suportado",
-        t("O agendamento de aviso ainda não está disponível. Publique agora ou envie sem data de publicação."),
+        t("Scheduling an announcement is not available yet. Publish it now or send it without a publication date."),
         400,
         { requestId },
       );
     }
-    if (pedidoEm > agora.getTime()) {
-      // Dentro da tolerância: é "agora" com o relógio do cliente adiantado.
-      publicarEm = agora.toISOString();
+    if (requestedAt > now.getTime()) {
+      // Within tolerance: treat it as "now" when the client's clock is ahead.
+      publishAt = now.toISOString();
     }
   }
 
   const admin = createAdminClient();
-  const { data: aviso, error } = await admin
+  const { data: announcement, error } = await admin
     .from("avisos")
     .insert({
       organization_id: auth.org.orgId,
       autor_id: auth.user.id,
-      titulo,
-      corpo: texto,
-      // Sem data, grava o relógio desta rota. `null` explícito NÃO aciona o
-      // `default now()` da coluna (que é `not null`): o PostgREST devolve 23502
-      // e o "publicar agora", o caminho principal, viraria 500.
-      publicar_em: publicarEm ?? agora.toISOString(),
-      expira_em: expiraEm,
+      titulo: title,
+      corpo: text,
+      // Without a date, store this route's clock. Explicit `null` does NOT trigger the
+      // column's `default now()` (which is `not null`):
+      publicar_em: publishAt ?? now.toISOString(),
+      expira_em: expiresAt,
     })
     .select("id, organization_id, autor_id, titulo, corpo, publicar_em, expira_em, created_at")
     .single();
 
-  if (error || !aviso) {
-    return fail("internal_error", "Não foi possível criar o aviso.", 500, {
+  if (error || !announcement) {
+    return fail("internal_error", "Couldn't create the announcement.", 500, {
       requestId,
       details: error?.message,
     });
   }
 
-  const inicio = publicarEm ? new Date(publicarEm) : agora;
-  const fim = expiraEm ? new Date(expiraEm) : null;
+  const start = publishAt ? new Date(publishAt) : now;
+  const end = expiresAt ? new Date(expiresAt) : null;
   void audit({
     action: "aviso.created",
     actorUserId: auth.user.id,
     organizationId: auth.org.orgId,
     resourceType: "avisos",
-    resourceId: aviso.id,
+    resourceId: announcement.id,
     requestId,
     bypassedRls: true,
-    // Só a janela: o texto do aviso não entra na trilha, que é append-only.
-    metadata: { publicar_em: aviso.publicar_em, expira_em: aviso.expira_em },
+    // Only the time window: announcement text is excluded from the append-only audit trail.
+    metadata: { publicar_em: announcement.publicar_em, expira_em: announcement.expira_em },
   });
 
-  const devePublicar = inicio <= agora && (!fim || fim > agora);
+  const shouldPublish = start <= now && (!end || end > now);
 
-  if (devePublicar) {
-    await enviarPushDaOrg(auth.org.orgId, {
-      title: titulo,
-      body: truncar(texto),
-      tag: `aviso:${aviso.id}`,
+  if (shouldPublish) {
+    await sendOrgPush(auth.org.orgId, {
+      title: title,
+      body: truncate(text),
+      tag: `aviso:${announcement.id}`,
       href: "/app/inbox",
     });
   }
 
-  return ok(aviso, { status: 201, requestId });
+  return ok(announcement, { status: 201, requestId });
 }

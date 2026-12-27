@@ -1,14 +1,14 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { MENSAGEM_DA_RECUSA_DE_ESCRITA, ehRecusaDeEscrita } from "@/lib/auth/recusa-de-escrita-de-admin";
+import { WRITE_REJECTION_MESSAGE, isWriteRejection } from "@/lib/auth/admin-write-rejection";
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
 import { updateGoogleOAuth } from "@/app/actions/settings/updateGoogleOAuth";
-import { clientSecretTemFormato } from "@/lib/agenda/google/oauth";
+import { hasValidClientSecretFormat } from "@/lib/calendar/google/oauth";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -17,72 +17,66 @@ import { Label } from "@/components/ui/label";
 interface Props {
   readonly clientIdSalvo: string | null;
   /**
-   * SE existe segredo gravado — nunca QUAL. Devolver o valor para preencher o
-   * campo o vazaria a cada render, para qualquer XSS, para o payload do RSC e
-   * para o cache do navegador. Mesma disciplina de `hasToken` em
-   * `app/api/v1/channels/official/route.ts`.
+   * WHETHER a secret is saved — never WHAT it is. Returning the value to populate
+   * the field would leak it on every render, to any XSS, to the RSC payload, and …
    */
   readonly temSegredoSalvo: boolean;
   readonly atualizadoEm: string | null;
-  /** O par está no `.env` desta instalação (o piso de rollback). */
+  /** The pair is in this installation's `.env` (the rollback baseline). */
   readonly temNoAmbiente: boolean;
   readonly enderecoDeRetorno: string;
 }
 
-export function FormularioDoGoogle({
-  clientIdSalvo,
-  temSegredoSalvo,
-  atualizadoEm,
-  temNoAmbiente,
-  enderecoDeRetorno,
+export function GoogleForm({
+  clientIdSalvo: savedClientId,
+  temSegredoSalvo: hasSavedSecret,
+  atualizadoEm: updatedAt,
+  temNoAmbiente: hasEnvValue,
+  enderecoDeRetorno: returnAddress,
 }: Props) {
   const t = useT();
   const router = useRouter();
-  const [clientId, setClientId] = useState(clientIdSalvo ?? "");
+  const [clientId, setClientId] = useState(savedClientId ?? "");
   const [clientSecret, setClientSecret] = useState("");
-  const [salvando, iniciar] = useTransition();
+  const [saving, startTransition] = useTransition();
 
-  // O secret digitado tem caractere que não existe numa chave do Google (aspa,
-  // vírgula, espaço — a marca da colagem errada do JSON de credenciais). Só vale
-  // quando há algo digitado: vazio significa "mantenha o que está gravado". A
-  // cerca é a MESMA do servidor (`clientSecretTemFormato`), para não divergir.
-  const secretComFormatoRuim = clientSecret.trim().length > 0 && !clientSecretTemFormato(clientSecret);
+  // The entered secret contains a character that does not occur in a Google key
+  // (quote, comma, space — a sign that credentials JSON was pasted incorrectly).
+  const secretHasBadFormat = clientSecret.trim().length > 0 && !hasValidClientSecretFormat(clientSecret);
 
-  const podeSalvar =
+  const canSave =
     clientId.trim().length >= 10 &&
-    !secretComFormatoRuim &&
-    // Sem segredo gravado, ele é OBRIGATÓRIO — salvar só o client id deixaria a
-    // instalação com meia credencial, que é indistinguível de nenhuma para o
-    // resolvedor e não diz isso a ninguém.
-    (temSegredoSalvo || clientSecret.trim().length >= 10);
+    !secretHasBadFormat &&
+    // Without a saved secret, it is REQUIRED — saving only the client ID would leave
+    // the installation with half a credential, indistinguishable from none to …
+    (hasSavedSecret || clientSecret.trim().length >= 10);
 
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Google Agenda desta instalação")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Google Calendar for this installation")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Com estas duas informações, quem atende consegue conectar a agenda pessoal do Google e ver os compromissos do CRM lá. Elas valem para a instalação inteira — cada pessoa conecta a conta dela depois, sozinha.")}
+          {t("With these two pieces of information, whoever handles support can connect their personal Google calendar and see the CRM's appointments there. They apply to the whole installation — each person connects their own account afterward, on their own.")}
         </p>
       </header>
 
       <Card className="flex flex-col gap-4 p-4">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="redirect">{t("Endereço de retorno")}</Label>
+          <Label htmlFor="redirect">{t("Redirect URL")}</Label>
           {/*
-            O valor que precisa estar registrado no console do Google, pronto
-            para copiar. Ele é comparado BYTE A BYTE pelo Google, então digitar à
-            mão é a origem clássica do `redirect_uri_mismatch` — um erro que
-            aponta para o Google e não para a divergência.
+            The value that has to be registered in the Google console, ready to
+            copy. Google compares it BYTE BY BYTE, so typing it by hand is the
+            classic source of `redirect_uri_mismatch` — an error that points at
+            Google and not at the divergence.
           */}
-          <Input id="redirect" readOnly value={enderecoDeRetorno} data-testid="google-redirect" />
+          <Input id="redirect" readOnly value={returnAddress} data-testid="google-redirect" />
           <p className="text-xs text-muted-foreground">
-            Cole exatamente isto em &ldquo;URIs de redirecionamento autorizados&rdquo;, na tela
-            de credenciais do Google Cloud.
+            Paste exactly this into &ldquo;Authorized redirect URIs&rdquo;, on the credentials screen in Google Cloud.
           </p>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="client-id">ID do cliente</Label>
+          <Label htmlFor="client-id">Client ID</Label>
           <Input
             id="client-id"
             data-testid="google-client-id"
@@ -93,82 +87,81 @@ export function FormularioDoGoogle({
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="client-secret">{t("Chave secreta do cliente")}</Label>
+          <Label htmlFor="client-secret">{t("Client secret key")}</Label>
           <Input
             id="client-secret"
             data-testid="google-client-secret"
             type="password"
             value={clientSecret}
             onChange={(e) => setClientSecret(e.target.value)}
-            placeholder={temSegredoSalvo ? "••••••••  (já cadastrada)" : "GOCSPX-…"}
+            placeholder={hasSavedSecret ? "••••••••  (already registered)" : "GOCSPX-…"}
           />
-          {secretComFormatoRuim ? (
+          {secretHasBadFormat ? (
             <p data-testid="google-secret-formato-ruim" className="text-xs text-warning">
-              {t("Essa chave tem aspas, vírgula ou espaço — sinal de que veio colada junto com o resto do arquivo. Copie só o valor que começa com GOCSPX-, sem nada colado depois.")}
+              {t("This key has quotes, commas or spaces — a sign it was pasted together with the rest of the file. Copy only the value that starts with GOCSPX-, with nothing pasted after it.")}
             </p>
           ) : (
             <p className="text-xs text-muted-foreground">
-              {temSegredoSalvo
-                ? t("Já existe uma chave cadastrada. Deixe em branco para mantê-la, ou digite uma nova para substituir.")
-                : t("Ela é guardada cifrada e nunca volta a aparecer nesta tela.")}
+              {hasSavedSecret
+                ? t("A key is already registered. Leave it blank to keep it, or enter a new one to replace it.")
+                : t("It's stored encrypted and never appears on this screen again.")}
             </p>
           )}
         </div>
 
         {/*
-          ONDE ESTÁ O QUE VALE. Sem isto, quem tem o par no `.env` abre a tela
-          vazia e conclui que não há nada configurado — e a precedência (banco
-          primeiro, `.env` como piso) fica invisível justamente para quem precisa
-          entendê-la ao salvar.
+          WHERE THE EFFECTIVE VALUE IS. Without this, whoever has the pair in the `.env`
+          opens the screen empty and concludes there is nothing configured — and the
+          precedence (database first, `.env` as baseline) stays invisible precisely for
+          whoever needs to understand it when saving.
         */}
-        {temNoAmbiente ? (
+        {hasEnvValue ? (
           <p
             data-testid="google-tem-no-ambiente"
             className="rounded-md border border-border bg-muted/30 p-3 text-xs text-muted-foreground"
           >
-            {t("Esta instalação já tem as credenciais no arquivo de configuração do servidor. O que você salvar aqui passa a valer no lugar delas; apagar o que está aqui faz o sistema voltar a usar as do arquivo.")}
+            {t("This installation already has credentials in the server's configuration file. What you save here takes their place; deleting what's here makes the system go back to using the ones from the file.")}
           </p>
         ) : null}
 
         <p className="rounded-md border border-warning/40 bg-warning-bg p-3 text-xs leading-4 text-text-muted">
           {/*
-            O efeito colateral que ninguém antecipa: trocar o client id ou a
-            chave invalida os refresh tokens que o Google já emitiu para esta
-            instalação. Toda conexão existente cai em `token_expired` no próximo
-            passe do cron e exige reconexão manual. É comportamento do Google, e
-            silencioso se a tela não avisar.
+            The side effect nobody anticipates: changing the client id or the
+            key invalidates the refresh tokens Google has already issued for this
+            installation. Every existing connection fails with `token_expired` on the next
+            cron pass and requires manual reconnection. It is Google's behavior, and
+            silent if the screen does not warn about it.
           */}
-          <strong className="font-semibold text-text">{t("Ao trocar uma credencial já em uso:")}</strong>{" "}
-          {t("quem já conectou a agenda vai precisar conectar de novo. O Google invalida as autorizações antigas quando o aplicativo muda — não há como evitar, e ninguém perde compromisso por isso.")}
+          <strong className="font-semibold text-text">{t("When changing a credential already in use:")}</strong>{" "}
+          {t("anyone who already connected their calendar will need to connect it again. Google invalidates old authorizations when the app changes — there's no way to avoid it, and nobody loses an appointment because of it.")}
         </p>
 
         <div className="flex items-center justify-between gap-3">
           <span className="text-xs text-muted-foreground">
-            {atualizadoEm ? `Última alteração em ${atualizadoEm}.` : t("Nunca configurado por aqui.")}
+            {updatedAt ? `Last changed on ${updatedAt}.` : t("Never configured here.")}
           </span>
           <Button
             data-testid="google-salvar"
-            disabled={!podeSalvar || salvando}
+            disabled={!canSave || saving}
             onClick={() =>
-              iniciar(async () => {
+              startTransition(async () => {
                 const r = await updateGoogleOAuth({
                   client_id: clientId.trim(),
-                  // Campo vazio = "mantenha o que está gravado". Mandar string
-                  // vazia faria o Zod recusar e a tela culpar quem só queria
-                  // corrigir o id.
+                  // Empty field = "keep the saved value". Sending an empty string
+                  // would fail Zod and blame someone who only wanted to …
                   ...(clientSecret.trim() ? { client_secret: clientSecret.trim() } : {}),
                 });
                 if (!r.ok) {
-                  toast.error(t(ehRecusaDeEscrita(r.error) ? MENSAGEM_DA_RECUSA_DE_ESCRITA[r.error] : r.error));
+                  toast.error(t(isWriteRejection(r.error) ? WRITE_REJECTION_MESSAGE[r.error] : r.error));
                   return;
                 }
-                toast.success(t("Credenciais do Google salvas."));
+                toast.success(t("Google credentials saved."));
                 setClientSecret("");
                 router.refresh();
               })
             }
           >
-            {salvando ? "Salvando…" : "Salvar"}
+            {saving ? "Saving…" : "Save"}
           </Button>
         </div>
       </Card>

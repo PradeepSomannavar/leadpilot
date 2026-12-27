@@ -1,9 +1,3 @@
-/**
- * Excluir só existe para o tenant suspenso — e não para o suspenso por
- * COBRANÇA: excluí-lo deixaria a assinatura cobrando no provedor. O servidor
- * recusa do mesmo jeito (409 `exclusao_com_cobranca_pendente`); a tela não
- * oferece o botão e diz por quê.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -39,23 +33,23 @@ const ORG: TenantOrganization = {
   privacy_policy_url: null,
 };
 const COUNTS = {} as TenantCounts;
-const EXPLICACAO = /não pode ser excluída enquanto houver cobrança pendente/;
+const EXPLICACAO = /can't be deleted while there's a pending charge/;
 
-describe("TenantActions — excluir", () => {
-  it("suspensão administrativa: o botão aparece", () => {
+describe("TenantActions — delete", () => {
+  it("administrative suspension: the button appears", () => {
     render(<TenantActions organization={ORG} counts={COUNTS} />);
-    expect(screen.getByRole("button", { name: "Excluir tenant" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete tenant" })).toBeInTheDocument();
     expect(screen.queryByText(EXPLICACAO)).toBeNull();
   });
 
-  it("suspensão sem tipo (nula) vale como administrativa", () => {
+  it("suspension without a type (null) counts as administrative", () => {
     render(<TenantActions organization={{ ...ORG, suspended_kind: null }} counts={COUNTS} />);
-    expect(screen.getByRole("button", { name: "Excluir tenant" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete tenant" })).toBeInTheDocument();
   });
 
-  it("suspensão por cobrança: sem botão, com a explicação", () => {
+  it("billing suspension: no button, with an explanation", () => {
     render(<TenantActions organization={{ ...ORG, suspended_kind: "cobranca" }} counts={COUNTS} />);
-    expect(screen.queryByRole("button", { name: "Excluir tenant" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Delete tenant" })).toBeNull();
     expect(screen.getByText(EXPLICACAO)).toBeInTheDocument();
   });
 });

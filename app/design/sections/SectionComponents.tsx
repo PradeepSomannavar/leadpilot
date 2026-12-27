@@ -44,7 +44,7 @@ export function SectionComponents() {
             disabled={loading}
           >
             {loading ? <span className="ds-spinner" /> : null}
-            {loading ? "Enviando…" : "Loading test"}
+            {loading ? "Sending…" : "Loading test"}
           </button>
         </Stack>
       </div>
@@ -193,7 +193,7 @@ export function SectionComponents() {
       <h3>Tabs</h3>
       <div className="ds-card">
         <div className="ds-tabs">
-          {([["inbox", "Inbox"], ["pedidos", "Pedidos"], ["clientes", "Clientes"], ["relatorios", "Relatórios"]] as const).map(([id, label]) => (
+          {([["inbox", "Inbox"], ["pedidos", "Orders"], ["clientes", "Clients"], ["relatorios", "Relatórios"]] as const).map(([id, label]) => (
             <button key={id} className="ds-tab" data-active={tab === id} onClick={() => setTab(id)}>
               {label}
             </button>

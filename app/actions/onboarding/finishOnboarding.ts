@@ -2,8 +2,7 @@
 
 /**
  * Server Action: finalize onboarding — stamps `onboarded_at`, audits, and
- * emits the `tenant.onboarded` domain event. Idempotent: only fires the
- * event the first time `onboarded_at` flips from NULL.
+ * emits the `tenant.onboarded` domain event. Idempotent:
  */
 import { redirect } from "next/navigation";
 
@@ -45,7 +44,7 @@ export async function finishOnboarding(): Promise<FinishOnboardingResult> {
     await admin.from("event_log").insert({
       organization_id: ctx.orgId,
       event_type: "tenant.onboarded",
-      // NOT NULL sem default — ver `tests/unit/evento-de-publicacao-tem-dono.test.ts`.
+      // NOT NULL without a default — see `tests/unit/publication-has-owner-event.test.ts`.
       entity_kind: "organization",
       payload: { completed_by: ctx.userId },
     });

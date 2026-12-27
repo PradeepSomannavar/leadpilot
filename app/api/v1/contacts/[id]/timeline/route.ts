@@ -1,33 +1,15 @@
-/**
- * GET /api/v1/contacts/[id]/timeline
- *
- * Returns polymorphic timeline (`crm_lead_activities`) for a contact, merging
- * direct `contact_id` activities with activities attached to leads owned by
- * this contact. Two RLS-scoped queries client-side (supabase-js does not
- * compose `.or` with subqueries cleanly), then merge → sort → cursor-paginate.
- *
- * Filters:
- *   - type: repeatable query param (?type=order_created&type=message_inbound)
- *   - cursor: opaque base64 of (performed_at, id)
- *   - limit: 1..100 (default 50)
- *
- * ESTA ROTA NÃO É O DOSSIÊ DO NEGÓCIO. Ela é a vida do CONTATO, e por isso
- * soma os negócios dele — o que no dossiê de UM negócio apareceria como
- * história do irmão. O dossiê usa `leads/[id]/timeline`, ancorada no lead;
- * as duas dividem as peças de `lib/leads/timeline-query.ts` e divergem só na
- * cláusula, que é justamente onde a diferença mora.
- */
+/** GET /api/v1/contacts/[id]/timeline */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 import type { TimelineItem } from "@/lib/types/contacts";
 import {
   TIMELINE_COLS,
-  comNomeDoAtor,
+  withActorName,
   decodeCursor,
   encodeCursor,
   type Cursor,
@@ -51,7 +33,7 @@ export async function GET(
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
 
   const url = new URL(req.url);
   const types = url.searchParams.getAll("type").filter(Boolean);
@@ -63,7 +45,7 @@ export async function GET(
   if (cursorRaw) {
     cursor = decodeCursor(cursorRaw);
     if (!cursor) {
-      return fail("invalid_cursor", t("Cursor inválido."), 400, { requestId });
+      return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     }
   }
 
@@ -74,7 +56,7 @@ export async function GET(
     .eq("id", contactId)
     .maybeSingle();
   if (cErr) return fail("internal_error", cErr.message, 500, { requestId });
-  if (!contactRow) return fail("not_found", t("Contato não encontrado."), 404, { requestId });
+  if (!contactRow) return fail("not_found", t("Contact not found."), 404, { requestId });
 
   // Resolve owned lead ids first.
   const { data: leadRows, error: lErr } = await supabase
@@ -96,20 +78,8 @@ export async function GET(
       .order("performed_at", { ascending: false })
       .order("id", { ascending: false })
       .limit(FETCH);
-    // #4324 — a EMPRESA dona, junto do eixo. `contact_id` e `lead_id` são
-    // únicos por instalação, então este filtro não muda o que uma instalação
-    // correta devolve; ele muda duas coisas que importam:
-    //
-    //  1. o PLANO — todos os índices de `crm_lead_activities` começam por
-    //     `organization_id` (`supabase/baseline.sql:2736`, `:2740`, `:2744`), e
-    //     uma consulta que não diz a empresa não desce por nenhum deles;
-    //  2. a linha ERRADA — um `crm_lead_activities.contact_id` que aponte para
-    //     contato de outra empresa (o gatilho da tabela confere a organização do
-    //     LEAD, não a do contato) voltaria como se fosse deste dossiê.
-    //
-    // Aqui NÃO precisa do `and(...)` que a rota do negócio usa: os filtros desta
-    // consulta são `.eq`/`.in`, e o PostgREST os conjunta com o `.or` do cursor.
-    // O `organization_id` vem da linha do contato, que veio pela RLS do chamador.
+  // #4324 — the owning ORGANIZATION, alongside the axis. `contact_id` and `lead_id`
+  // are unique per installation, so this filter does not change what an installation …
     q = q.eq("organization_id", contactRow.organization_id);
     if (Array.isArray(values)) q = q.in(column, values);
     else q = q.eq(column, values);
@@ -135,12 +105,7 @@ export async function GET(
     return fail("internal_error", leadRes.error.message, 500, { requestId });
   }
 
-  // Cast duplo porque a lista de colunas agora é montada com `join()`: o
-  // supabase-js infere o shape a partir da STRING LITERAL do select, e a
-  // string dinâmica apaga essa inferência (vira GenericStringError[]). A troca
-  // é deliberada — perde-se uma inferência que já não protegia contra o bug
-  // real (campo do tipo fora do SELECT compilava verde) e ganha-se o portão de
-  // exaustividade acima, que protege.
+  // Double cast because the column list is now assembled with `join()`:
   const merged = new Map<string, TimelineItem>();
   for (const row of (directRes.data ?? []) as unknown as TimelineItem[]) merged.set(row.id, row);
   for (const row of (leadRes.data ?? []) as unknown as TimelineItem[]) merged.set(row.id, row);
@@ -155,12 +120,9 @@ export async function GET(
   const hasMore = sorted.length > limit;
   const pageRows = hasMore ? sorted.slice(0, limit) : sorted;
 
-  // Quem agiu, com NOME — resolvido aqui, na borda, e não na tela. É a mesma
-  // decisão do dono agente no board: o dado de exibição viaja com a linha, em
-  // vez de a tela ter de descobrir sozinha (e mostrar "Agente" genérico quando
-  // não descobre). Sem filtro de is_active/archived: quem AGIU agiu, mesmo que
-  // o agente tenha sido desligado depois.
-  const page = await comNomeDoAtor(supabase, contactRow.organization_id, pageRows);
+  // Who acted, by NAME — resolved here at the edge, not in the UI. This is the same
+  // decision as the agent owner on the board:
+  const page = await withActorName(supabase, contactRow.organization_id, pageRows);
   const last = page[page.length - 1];
   const nextCursor =
     hasMore && last

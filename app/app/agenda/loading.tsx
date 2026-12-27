@@ -1,16 +1,14 @@
-import { AgendaCarregando } from "@/components/agenda/estados";
+import { CalendarLoadingView } from "@/components/calendar/states";
 
 /**
- * O esqueleto tem a FORMA da grade — sete colunas e a faixa de horas — e não
- * três barras genéricas. É o que o resto do produto faz (o do funil desenha 5
- * colunas × 3 cards), e a razão é de percepção: silhueta certa faz a espera
- * parecer continuação; retângulo genérico faz parecer que a página trocou.
+ * The loading skeleton matches the calendar grid, with seven columns and
+ * a time gutter rather than three generic bars.
  */
-export default function AgendaLoading() {
+export default function CalendarLoading() {
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <div className="h-14" />
-      <AgendaCarregando />
+      <CalendarLoadingView />
     </div>
   );
 }

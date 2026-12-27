@@ -34,24 +34,24 @@ function RenameForm({
 }) {
   const t = useT();
   const [name, setName] = useState(flowName);
-  const [erro, setErro] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const rename = useRenameFollowupFlow();
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErro(null);
+    setError(null);
     rename.mutate(
       { id: flowId, name: name.trim() },
       {
         onSuccess: () => {
-          setErro(null);
+          setError(null);
           onClose();
         },
         onError: (err: unknown) => {
-          setErro(
+          setError(
             err instanceof Error && err.message
               ? t(err.message)
-              : t("Não consegui renomear o fluxo. Tente de novo."),
+              : t("Couldn't rename the flow. Try again."),
           );
         },
       },
@@ -61,7 +61,7 @@ function RenameForm({
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="space-y-2">
-        <Label htmlFor="rename-flow-name">{t("Nome")}</Label>
+        <Label htmlFor="rename-flow-name">{t("Name")}</Label>
         <Input
           id="rename-flow-name"
           value={name}
@@ -71,20 +71,20 @@ function RenameForm({
           autoFocus
         />
       </div>
-      {erro && (
+      {error && (
         <p role="alert" data-testid="rename-flow-error" className="text-sm text-error-fg">
-          {erro}
+          {error}
         </p>
       )}
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onClose} disabled={rename.isPending}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
         <Button
           type="submit"
           disabled={rename.isPending || name.trim().length === 0 || name.trim() === flowName}
         >
-          {rename.isPending ? t("Salvando…") : t("Salvar")}
+          {rename.isPending ? t("Saving…") : t("Save")}
         </Button>
       </DialogFooter>
     </form>
@@ -98,9 +98,9 @@ export function RenameFollowupFlowDialog({ flowId, flowName, open, onOpenChange 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent onClick={(e) => e.stopPropagation()}>
         <DialogHeader>
-          <DialogTitle>{t("Renomear fluxo")}</DialogTitle>
+          <DialogTitle>{t("Rename flow")}</DialogTitle>
           <DialogDescription>
-            {t("Só o nome interno muda. Inscrições e a versão publicada continuam as mesmas.")}
+            {t("Only the internal name changes. Enrollments and the published version stay the same.")}
           </DialogDescription>
         </DialogHeader>
         {open ? (

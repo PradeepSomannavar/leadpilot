@@ -1,23 +1,4 @@
 // @vitest-environment node
-/**
- * AVISO DE NEGÓCIO ABERTO DUPLICADO NA CRIAÇÃO (issue #1751) — AVISA E NÃO BLOQUEIA.
- *
- * ─── A régua que este teste protege ──────────────────────────────────────────
- *
- * A migration 0256 decidiu que um cliente PODE ter dois negócios abertos: "a
- * regra 'um aberto por contato' é do INGEST, não do CRM — e prendê-la no schema
- * a imporia a todos os caminhos". Por isso o POST /api/v1/leads NÃO recusa o
- * segundo negócio. O que ele faz é devolver na resposta
- * `meta.avisos: ["negocio_aberto_existente"]`, para quem criou poder mostrar o
- * aviso na tela com link para o que já existe.
- *
- * Duplicidade é uma tríade, e não um par: MESMO contato, MESMO funil e negócio
- * ABERTO. Os três casos abaixo separam as três arestas — tirar qualquer filtro
- * da consulta reprova um deles.
- *
- * O que NÃO está aqui: fusão de negócios (item 2 da proposta) exige a coluna
- * `crm_leads.is_merged_into`, que não existe — migration nova, fora da fatia.
- */
 
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -28,8 +9,8 @@ vi.mock("@/lib/impersonate/support", () => ({
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// A criação em si é mockada: o que se prova aqui é o AVISO da resposta, não o
-// INSERT — e sem este mock o teste precisaria de um dublê para sete tabelas.
+// Creation itself is mocked: what we prove here is the response WARNING, not the
+// INSERT — without this mock, the test would need doubles for seven tables.
 vi.mock("./_handler", () => ({
   createLeadHandler: vi.fn(async () => ({ id: "lead-novo-0000" })),
 }));
@@ -42,14 +23,14 @@ import { createClient } from "@/lib/supabase/server";
 import { POST } from "./route";
 
 const ORG = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-const OUTRA_ORG = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+const OTHER_ORG = "ffffffff-ffff-4fff-8fff-ffffffffffff";
 const USER = "11111111-1111-4111-8111-111111111111";
-const FUNIL = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const FUNIL_OUTRO = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const ETAPA = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
+const PIPELINE = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const OTHER_PIPELINE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const STAGE = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
 
-type Negocio = {
+type Deal = {
   id: string;
   title: string;
   organization_id: string;
@@ -58,51 +39,45 @@ type Negocio = {
   status: string;
 };
 
-function negocio(sobrescreve: Partial<Negocio> = {}): Negocio {
+function deal(overrides: Partial<Deal> = {}): Deal {
   return {
     id: "lead-ja-aberto",
     title: "Michelle — contrato antigo",
     organization_id: ORG,
-    contact_id: CONTATO,
-    pipeline_id: FUNIL,
+    contact_id: CONTACT,
+    pipeline_id: PIPELINE,
     status: "open",
-    ...sobrescreve,
+    ...overrides,
   };
 }
 
-/**
- * Supabase de mentira que APENAS aplica os `.eq()` recebidos, como o
- * PostgREST: a linha volta só se casar com todos os filtros. É isto que faz do
- * teste um guard — apagar `.eq("pipeline_id", …)` do código muda o resultado da
- * consulta, e não só a leitura do código.
- */
-function supabaseCom(negocios: Negocio[]) {
-  const filtros: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
+function supabaseWith(deals: Deal[]) {
+  const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
 
-  const cliente = {
-    from(tabela: string) {
-      const meus: Array<{ coluna: string; valor: unknown }> = [];
+  const client = {
+    from(table: string) {
+      const mine: Array<{ coluna: string; valor: unknown }> = [];
       const q = {
         select: () => q,
-        eq: (coluna: string, valor: unknown) => {
-          meus.push({ coluna, valor });
-          filtros.push({ tabela, coluna, valor });
+        eq: (column: string, value: unknown) => {
+          mine.push({ coluna: column, valor: value });
+          filters.push({ tabela: table, coluna: column, valor: value });
           return q;
         },
         limit: () => q,
         maybeSingle: async () => {
-          const achado =
-            negocios.find((n) =>
-              meus.every((f) => (n as unknown as Record<string, unknown>)[f.coluna] === f.valor),
+          const found =
+            deals.find((n) =>
+              mine.every((f) => (n as unknown as Record<string, unknown>)[f.coluna] === f.valor),
             ) ?? null;
-          return { data: achado, error: null };
+          return { data: found, error: null };
         },
       };
       return q;
     },
   };
 
-  return { cliente: cliente as never, filtros };
+  return { cliente: client as never, filtros: filters };
 }
 
 function authOk() {
@@ -121,14 +96,14 @@ function req(body: Record<string, unknown>) {
   });
 }
 
-function criarBody(sobrescreve: Record<string, unknown> = {}) {
+function createBody(overrides: Record<string, unknown> = {}) {
   return {
-    pipeline_id: FUNIL,
-    stage_id: ETAPA,
+    pipeline_id: PIPELINE,
+    stage_id: STAGE,
     title: "Segundo negócio da Michelle",
-    contact_id: CONTATO,
+    contact_id: CONTACT,
     source: "manual",
-    ...sobrescreve,
+    ...overrides,
   };
 }
 
@@ -137,76 +112,76 @@ beforeEach(() => {
   authOk();
 });
 
-describe("POST /api/v1/leads — aviso de negócio aberto duplicado", () => {
-  it("mesmo contato E mesmo funil abertos → cria E devolve meta.avisos", async () => {
-    const { cliente, filtros } = supabaseCom([negocio()]);
-    vi.mocked(createClient).mockResolvedValue(cliente);
+describe("POST /api/v1/leads — warning about an open duplicate deal", () => {
+    it("same contact AND same open pipeline → creates AND returns meta.warnings", async () => {
+    const { cliente: client, filtros: filters } = supabaseWith([deal()]);
+    vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
-    // Criou mesmo assim — a 0256 proíbe o bloqueio.
+    // It created anyway — migration 0256 prohibits blocking.
     expect(res.status).toBe(201);
     expect(createLeadHandler).toHaveBeenCalledTimes(1);
     expect(body.data).toMatchObject({ id: "lead-novo-0000" });
 
-    // E avisou, com o negócio que já existe à mão (é ele que a tela linka).
+    // And warned, with the existing deal at hand (the screen links to it).
     expect(body.meta.avisos).toEqual(["negocio_aberto_existente"]);
     expect(body.meta.negocio_aberto_existente).toMatchObject({
       id: "lead-ja-aberto",
       title: "Michelle — contrato antigo",
     });
 
-    // A consulta é desta organização: sem o filtro, o aviso viria de dados de
-    // outra empresa.
-    expect(filtros).toContainEqual({ tabela: "crm_leads", coluna: "organization_id", valor: ORG });
+    // The query is scoped to this organization: without the filter, the warning would come from
+    // another company's data.
+    expect(filters).toContainEqual({ tabela: "crm_leads", coluna: "organization_id", valor: ORG });
   });
 
-  it("mesmo contato ABERTO em OUTRO funil → cria SEM aviso", async () => {
-    const { cliente } = supabaseCom([negocio({ pipeline_id: FUNIL_OUTRO })]);
-    vi.mocked(createClient).mockResolvedValue(cliente);
+    it("same OPEN contact in ANOTHER pipeline → creates WITHOUT warning", async () => {
+    const { cliente: client } = supabaseWith([deal({ pipeline_id: OTHER_PIPELINE })]);
+    vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
     expect(res.status).toBe(201);
     expect(createLeadHandler).toHaveBeenCalledTimes(1);
-    // Sem `meta.avisos` nenhum — não existe `meta` nesta resposta.
+    // No `meta.warnings` — there is no `meta` in this response.
     expect(body.meta?.avisos).toBeUndefined();
   });
 
-  it("mesmo contato E mesmo funil, mas ENCERRADO → cria sem aviso", async () => {
-    // Encerrado não é duplicidade: perder e tentar de novo é o fluxo normal
-    // (issue #1538), e avisar ali ensinaria o operador a ignorar o aviso.
-    const { cliente } = supabaseCom([negocio({ status: "lost" })]);
-    vi.mocked(createClient).mockResolvedValue(cliente);
+    it("same contact AND same pipeline, but CLOSED → creates without warning", async () => {
+    // Closed isn't a duplicate: losing and trying again is the normal flow
+    // (issue #1538), and warning here would teach the operator to ignore it.
+    const { cliente: client } = supabaseWith([deal({ status: "lost" })]);
+    vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
     expect(res.status).toBe(201);
     expect(body.meta?.avisos).toBeUndefined();
   });
 
-  it("negócio SEM contato → cria sem aviso (não há quem duplicar)", async () => {
-    const { cliente, filtros } = supabaseCom([negocio()]);
-    vi.mocked(createClient).mockResolvedValue(cliente);
+    it("deal WITHOUT a contact → creates without warning (there's nobody to duplicate)", async () => {
+    const { cliente: client, filtros: filters } = supabaseWith([deal()]);
+    vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody({ contact_id: undefined })));
+    const res = await POST(req(createBody({ contact_id: undefined })));
     const body = await res.json();
 
     expect(res.status).toBe(201);
     expect(body.meta?.avisos).toBeUndefined();
-    // Sem contato nem a consulta roda: nada que perguntar ao banco.
-    expect(filtros).toEqual([]);
+    // Without a contact, the query doesn't even run: nothing to ask the database.
+    expect(filters).toEqual([]);
   });
 
-  it("contato de OUTRA organização → o aviso nunca cruza tenant", async () => {
-    // A linha de outro tenant só casaria se `organization_id` não filtrasse.
-    const { cliente } = supabaseCom([negocio({ organization_id: OUTRA_ORG })]);
-    vi.mocked(createClient).mockResolvedValue(cliente);
+    it("contact from ANOTHER organization → the warning never crosses tenants", async () => {
+    // The other tenant's row would only match if `organization_id` weren't filtered.
+    const { cliente: client } = supabaseWith([deal({ organization_id: OTHER_ORG })]);
+    vi.mocked(createClient).mockResolvedValue(client);
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
     const body = await res.json();
 
     expect(res.status).toBe(201);
@@ -214,16 +189,10 @@ describe("POST /api/v1/leads — aviso de negócio aberto duplicado", () => {
   });
 });
 
-// ─── #2547: NO "SÓ OS SEUS", O QUE O ATENDENTE CRIA É DELE ───────────────────
-//
-// Decisão do mantenedor (opção A). O INSERT em si está mockado: a régua de
-// atribuição (`ownerPatchOrThrow`) e a policy do banco são medidas em
-// `tests/invariants/atendente-cria-negocio-no-modo-own.test.ts`. Aqui se prova
-// QUEM a rota manda como responsável, e quando.
-describe("POST /api/v1/leads — responsável padrão do Atendente no modo 'own' (#2547)", () => {
-  const COLEGA = "33333333-3333-4333-8333-333333333333";
+describe("POST /api/v1/leads — attendant default owner in 'own' mode (#2547)", () => {
+  const COLLEAGUE = "33333333-3333-4333-8333-333333333333";
 
-  function papel(role: string) {
+  function role(role: string) {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: { id: USER, idioma: "pt-BR" },
@@ -231,110 +200,106 @@ describe("POST /api/v1/leads — responsável padrão do Atendente no modo 'own'
     } as never);
   }
 
-  /** Org com o `settings` dado; registra os filtros para provar a fonte do modo. */
-  function orgCom(settings: Record<string, unknown> | null, erro: { message: string } | null = null) {
-    const filtros: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
+  /** Org with the given `settings`; records filters to prove where the mode comes from. */
+  function orgWith(settings: Record<string, unknown> | null, error: { message: string } | null = null) {
+    const filters: Array<{ tabela: string; coluna: string; valor: unknown }> = [];
     const admin = {
-      from(tabela: string) {
+      from(table: string) {
         const q = {
           select: () => q,
-          eq: (coluna: string, valor: unknown) => {
-            filtros.push({ tabela, coluna, valor });
+          eq: (column: string, value: unknown) => {
+            filters.push({ tabela: table, coluna: column, valor: value });
             return q;
           },
-          maybeSingle: async () => ({ data: erro ? null : { settings }, error: erro }),
+          maybeSingle: async () => ({ data: error ? null : { settings }, error: error }),
         };
         return q;
       },
     };
     vi.mocked(createAdminClient).mockReturnValue(admin as never);
-    return filtros;
+    return filters;
   }
 
-  function donoEnviado(): unknown {
-    const chamada = vi.mocked(createLeadHandler).mock.calls[0];
-    return (chamada?.[2] as { owner_user_id?: unknown }).owner_user_id;
+  function sentOwner(): unknown {
+    const call = vi.mocked(createLeadHandler).mock.calls[0];
+    return (call?.[2] as { owner_user_id?: unknown }).owner_user_id;
   }
 
   beforeEach(() => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom([]).cliente);
+    vi.mocked(createClient).mockResolvedValue(supabaseWith([]).cliente);
   });
 
-  it("Atendente em 'own' sem responsável → o responsável é ele mesmo, lido da org do cookie", async () => {
-    papel("agent");
-    const filtros = orgCom({ visibility_mode: "own" });
+    it("attendant in 'own' without an owner → self is assigned, read from the cookie's org", async () => {
+    role("agent");
+    const filters = orgWith({ visibility_mode: "own" });
 
-    const res = await POST(req(criarBody()));
+    const res = await POST(req(createBody()));
 
     expect(res.status).toBe(201);
-    expect(donoEnviado()).toBe(USER);
-    // A lista é o que o handler LEU, na ordem: o modo vem de `organizations`
-    // (é isto que este caso prova) e o #2591 acrescenta a leitura da carteira
-    // do contato — com os dois `.eq` de org junto, porque este client é
-    // service-role e não tem RLS atrás.
-    expect(filtros).toEqual([
+    expect(sentOwner()).toBe(USER);
+    expect(filters).toEqual([
       { tabela: "organizations", coluna: "id", valor: ORG },
-      { tabela: "contacts", coluna: "id", valor: CONTATO },
+      { tabela: "contacts", coluna: "id", valor: CONTACT },
       { tabela: "contacts", coluna: "organization_id", valor: ORG },
     ]);
   });
 
-  it("Atendente em 'own' pedindo um COLEGA de responsável → o pedido segue como veio (a regra recusa)", async () => {
-    papel("agent");
-    orgCom({ visibility_mode: "own" });
+    it("attendant in 'own' requesting a COLLEAGUE as owner → request is passed through (the rule refuses it)", async () => {
+    role("agent");
+    orgWith({ visibility_mode: "own" });
 
-    await POST(req(criarBody({ owner_user_id: COLEGA })));
+    await POST(req(createBody({ owner_user_id: COLLEAGUE })));
 
-    expect(donoEnviado()).toBe(COLEGA);
+    expect(sentOwner()).toBe(COLLEAGUE);
   });
 
-  it("Atendente em 'own' mandando responsável null explícito → segue null (não é omissão)", async () => {
-    papel("agent");
-    orgCom({ visibility_mode: "own" });
+    it("attendant in 'own' explicitly sending null owner → null passes through (not omission)", async () => {
+    role("agent");
+    orgWith({ visibility_mode: "own" });
 
-    await POST(req(criarBody({ owner_user_id: null })));
+    await POST(req(createBody({ owner_user_id: null })));
 
-    expect(donoEnviado()).toBeNull();
+    expect(sentOwner()).toBeNull();
   });
 
-  it("Atendente em 'own_and_unassigned' (o padrão) → cria sem responsável, como antes", async () => {
-    papel("agent");
-    orgCom({ visibility_mode: "own_and_unassigned" });
+    it("attendant in 'own_and_unassigned' (the default) → creates without an owner, as before", async () => {
+    role("agent");
+    orgWith({ visibility_mode: "own_and_unassigned" });
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
-    expect(donoEnviado()).toBeUndefined();
+    expect(sentOwner()).toBeUndefined();
   });
 
-  it("Atendente em org sem visibility_mode gravado → padrão, sem responsável", async () => {
-    papel("agent");
-    orgCom({});
+    it("attendant in an org with no stored visibility_mode → default, no owner", async () => {
+    role("agent");
+    orgWith({});
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
-    expect(donoEnviado()).toBeUndefined();
+    expect(sentOwner()).toBeUndefined();
   });
 
-  it("Gerente em 'own' → cria como hoje, sem responsável e sem ler a org", async () => {
-    papel("manager");
-    orgCom({ visibility_mode: "own" });
+    it("manager in 'own' → creates as today, without an owner and without reading the org", async () => {
+    role("manager");
+    orgWith({ visibility_mode: "own" });
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
-    expect(donoEnviado()).toBeUndefined();
+    expect(sentOwner()).toBeUndefined();
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("leitura da org falha → segue sem o padrão (a RLS decide) e registra no log", async () => {
-    papel("agent");
-    orgCom(null, { message: "boom" });
-    const erro = vi.spyOn(console, "error").mockImplementation(() => {});
+    it("org read fails → proceeds without the default (RLS decides) and logs it", async () => {
+    role("agent");
+    orgWith(null, { message: "boom" });
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
-    await POST(req(criarBody()));
+    await POST(req(createBody()));
 
     expect(createLeadHandler).toHaveBeenCalledTimes(1);
-    expect(donoEnviado()).toBeUndefined();
-    expect(erro.mock.calls.flat().join(" ")).toContain("leitura do modo de visibilidade falhou");
-    erro.mockRestore();
+    expect(sentOwner()).toBeUndefined();
+    expect(error.mock.calls.flat().join(" ")).toContain("leitura do modo de visibilidade falhou");
+    error.mockRestore();
   });
 });

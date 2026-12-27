@@ -2,121 +2,102 @@ import { notFound } from "next/navigation";
 
 import { loadAuthUser } from "@/lib/auth/server";
 import {
-  CATALOGO_DA_INSTALACAO,
-  type ChaveDaInstalacao,
-  type GrupoDaInstalacao,
-} from "@/lib/instalacao/catalogo";
-import { estadoParaTela, type EstadoParaTela } from "@/lib/instalacao/config";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+  INSTALLATION_CATALOG,
+  type InstallationKey,
+  type InstallationGroup,
+} from "@/lib/installation/catalog";
+import { screenState, type ScreenState } from "@/lib/installation/config";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
-import { PainelDeConfiguracao } from "./_form";
+import { SettingsDashboard } from "./_form";
 
-export const metadata = { title: "Configuração da instalação" };
+export const metadata = { title: "Installation configuration" };
 export const dynamic = "force-dynamic";
 
-/**
- * A ordem dos grupos é a ordem em que a instalação DÓI, não a alfabética.
- *
- * E-mail primeiro porque é o que falta em toda instalação nova — sem ele não sai
- * convite para a equipe nem recuperação de senha, e a pessoa descobre isso
- * quando já precisava. Depois o que ela pode querer conferir; por último o que
- * ela não troca aqui, que é referência e não tarefa.
- */
-const ORDEM: readonly {
-  grupo: GrupoDaInstalacao;
+/** Group order reflects how urgently the installation needs attention, not alphabetical order. */
+const GROUP_ORDER: readonly {
+  grupo: InstallationGroup;
   titulo: string;
   resumo: string;
   ponteiro?: { href: string; texto: string };
 }[] = [
   {
     grupo: "email",
-    titulo: "E-mail",
-    resumo: "Sem isto o sistema não envia convite para a equipe nem recuperação de senha.",
+    titulo: "Email",
+    resumo: "Without this the system won't send team invites or password recovery.",
     ponteiro: {
       href: "/admin/email",
-      texto: "O serviço de envio de e-mail — próprio ou externo — fica em E-mail →",
+      texto: "The email sending service — your own or external — is under Email →",
     },
   },
   {
     grupo: "seguranca",
-    titulo: "Segurança e privacidade",
-    resumo: "Contatos obrigatórios e as chaves que protegem o que está guardado.",
+    titulo: "Security and privacy",
+    resumo: "Required contacts and the keys that protect what's stored.",
   },
   {
     grupo: "whatsapp",
     titulo: "WhatsApp",
-    resumo: "As senhas que ligam o sistema ao programa que conecta o WhatsApp.",
+    resumo: "The passwords that link the system to the program that connects WhatsApp.",
   },
-  { grupo: "banco", titulo: "Banco de dados", resumo: "Onde ficam todos os seus dados." },
-  { grupo: "fila", titulo: "Fila de tarefas", resumo: "Controla o ritmo dos envios." },
+  { grupo: "banco", titulo: "Database", resumo: "Where all your data lives." },
+  { grupo: "fila", titulo: "Task queue", resumo: "Controls the pace of sending." },
   {
     grupo: "ia",
-    titulo: "Inteligência artificial",
-    resumo: "Como o atendimento automático opera.",
-    // A IA com que as empresas NOVAS nascem (migration 9096) é uma coluna de
-    // `platform_settings`, e quem a grava é Recursos opcionais — mas é aqui,
-    // na tela que se chama "Configuração da instalação", que quem procura
-    // "configurar a IA das empresas" chega primeiro. Mesmo motivo do ponteiro
-    // do e-mail, logo acima.
+    titulo: "Artificial intelligence",
+    resumo: "How automated support works.",
+    // The AI configuration NEW companies start with (migration 9096) is a
+    // `platform_settings` column, written by Optional features — but displayed here …
     ponteiro: {
       href: "/admin/sistema#molde-de-ia",
-      texto: "A IA com que as empresas novas nascem se escolhe em Recursos opcionais →",
+      texto: "The AI new companies start with is chosen in Optional features →",
     },
   },
 ];
 
-export interface LinhaDaTela {
-  readonly definicao: ChaveDaInstalacao;
-  readonly estado: EstadoParaTela;
+export interface DisplayRow {
+  readonly definicao: InstallationKey;
+  readonly estado: ScreenState;
 }
 
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  // Gate local redundante com o layout de `(protected)`, de propósito: um layout
-  // pode ser movido, e a única regra que não depende de vizinho é a que a
-  // própria página aplica. `notFound()` e não 403 — para quem não administra a
-  // instalação, esta tela não faz parte do produto.
-  if (!usuario?.is_platform_admin) notFound();
-  const idioma = normalizarIdioma(usuario.locale);
+  const user = await loadAuthUser();
+  // Local gate intentionally duplicates the `(protected)` layout:
+  if (!user?.is_platform_admin) notFound();
+  const idioma = normalizeLanguage(user.locale);
 
-  // Uma ida ao banco por chave, em paralelo. Sem cache de propósito — ver o
-  // cabeçalho de `lib/instalacao/config.ts`: com memo, a tela mostraria o valor
-  // velho depois de uma troca, atrás de um aviso de sucesso.
-  // ⚠️ SÓ O QUE MORA AQUI. A chave e o remetente do serviço externo de e-mail
-  // saíram desta tela para `/admin/email` (DEC-009, opção A): "como o meu
-  // servidor manda e-mail" é um assunto só, e estava dividido em duas telas.
-  // O filtro é o catálogo, não uma lista escrita aqui — assim não há como as
-  // duas telas mostrarem a mesma chave.
-  const daTela = CATALOGO_DA_INSTALACAO.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
+  // One database read per key, in parallel. Intentionally uncached — see the
+  // header of `lib/installation/config.ts`:
+  const forThisScreen = INSTALLATION_CATALOG.filter((d) => (d.telaDona ?? "credenciais") === "credenciais");
 
-  const linhas: LinhaDaTela[] = await Promise.all(
-    daTela.map(async (definicao) => ({
-      definicao,
-      estado: await estadoParaTela(definicao.chave, definicao.natureza === "segredo"),
+  const rows: DisplayRow[] = await Promise.all(
+    forThisScreen.map(async (definition) => ({
+      definicao: definition,
+      estado: await screenState(definition.chave, definition.natureza === "segredo"),
     })),
   );
 
-  const grupos = ORDEM.map((g) => ({
+  const groups = GROUP_ORDER.map((g) => ({
     ...g,
-    linhas: linhas.filter((l) => l.definicao.grupo === g.grupo),
+    linhas: rows.filter((l) => l.definicao.grupo === g.grupo),
   })).filter((g) => g.linhas.length > 0);
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">
-          {traduzir("Configuração da instalação", idioma)}
+          {translate("Installation configuration", idioma)}
         </h1>
         <p className="mt-1 max-w-2xl text-sm text-text-muted">
-          {traduzir(
-            "O que este servidor precisa saber para funcionar. O que dá para trocar aqui, você troca e vale na hora — sem mexer no servidor.",
+          {translate(
+            "What this server needs to know to work. What can be changed here, you change and it takes effect right away — without touching the server.",
             idioma,
           )}
         </p>
       </div>
 
-      <PainelDeConfiguracao grupos={grupos} idioma={idioma} />
+      <SettingsDashboard grupos={groups} idioma={idioma} />
     </div>
   );
 }

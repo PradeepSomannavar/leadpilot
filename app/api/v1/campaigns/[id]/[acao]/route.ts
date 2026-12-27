@@ -1,18 +1,6 @@
 /**
- * POST /api/v1/campaigns/:id/:acao — preparar, iniciar, agendar, pausar,
- * retomar, cancelar, duplicar e testar.
- *
- * ═══ Por que UMA rota e não oito ═══
- *
- * As oito fazem a mesma coisa em volta: conferir papel, carregar a campanha da
- * organização certa, pedir a transição à máquina de estados, auditar. Espalhado
- * em oito arquivos, esse "em volta" diverge — e o dia em que um deles esquecer de
- * conferir o estado é o dia em que uma campanha cancelada volta a enviar. As
- * ações em si moram em `lib/campanhas/acoes.ts`; aqui só há despacho.
- *
- * O caminho na URL continua sendo o da Spec 12 §16 (`/prepare`, `/start`, …, em
- * português): `acao` é validada contra um mapa fechado, então nenhuma URL
- * inventada chega ao banco.
+ * POST /api/v1/campaigns/:id/:action — prepare, start, schedule, pause,
+ * resume, cancel, duplicate, and test.
  */
 import { randomUUID } from "node:crypto";
 
@@ -23,25 +11,25 @@ import { audit } from "@/lib/audit";
 import type { AuditAction } from "@/lib/audit/actions";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  agendarAcao,
-  cancelarAcao,
-  carregarCampanha,
-  duplicarAcao,
-  iniciarAcao,
-  pausarAcao,
-  prepararAcao,
-  testarAcao,
-  type Desfecho,
-} from "@/lib/campanhas/acoes";
-import { agendarSchema, testarSchema } from "@/lib/campanhas/schemas";
-import { knobsDoCanal } from "@/lib/automation/janela-do-canal";
-import { traduzir } from "@/lib/i18n/dicionario";
+  scheduleAction,
+  cancelAction,
+  loadCampaign,
+  duplicateAction,
+  startAction,
+  pauseAction,
+  prepareAction,
+  testAction,
+  type Outcome,
+} from "@/lib/campaigns/actions";
+import { scheduleSchema, testSchema } from "@/lib/campaigns/schemas";
+import { channelKnobs } from "@/lib/automation/channel-window";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const ACOES = [
+const ACTIONS = [
   "preparar",
   "iniciar",
   "agendar",
@@ -52,140 +40,139 @@ const ACOES = [
   "testar",
 ] as const;
 
-type Acao = (typeof ACOES)[number];
+type Action = (typeof ACTIONS)[number];
 
-function ehAcao(valor: string): valor is Acao {
-  return (ACOES as readonly string[]).includes(valor);
+function isAction(value: string): value is Action {
+  return (ACTIONS as readonly string[]).includes(value);
 }
 
 export async function POST(
   req: NextRequest,
   ctx: { params: Promise<{ id: string; acao: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const denied = await requireSupportWrite();
+  if (denied) return denied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
-  const { id, acao } = await ctx.params;
+  const t = (text: string) => translate(text, authz.user.idioma);
+  const { id, acao: action } = await ctx.params;
 
-  if (!ehAcao(acao)) {
-    return fail("not_found", t("Ação de campanha desconhecida."), 404, { requestId });
+  if (!isAction(action)) {
+    return fail("not_found", t("Unknown campaign action."), 404, { requestId });
   }
 
-  // Admin client porque duas ações ENVIAM (teste e, por tabela, a preparação
-  // lê contatos de toda a organização). Toda consulta filtra `organization_id`
-  // à mão, resolvido do papel conferido acima — nunca do corpo.
+  // Admin client because two actions SEND (test and, by extension, preparation
+  // reads contacts across the whole organization).
   const admin = createAdminClient();
-  const carregada = await carregarCampanha(admin, authz.org.orgId, id);
-  if (!carregada.ok) {
-    return fail(carregada.codigo, t(carregada.mensagem), carregada.status, { requestId });
+  const loaded = await loadCampaign(admin, authz.org.orgId, id);
+  if (!loaded.ok) {
+    return fail(loaded.codigo, t(loaded.mensagem), loaded.status, { requestId });
   }
-  const campanha = carregada.campanha;
-  const agora = new Date();
+  const campaign = loaded.campanha;
+  const now = new Date();
 
-  let desfecho: Desfecho<Record<string, unknown>>;
-  let acaoAuditada: AuditAction | null = null;
+  let outcome: Outcome<Record<string, unknown>>;
+  let auditedAction: AuditAction | null = null;
   let extra: Record<string, unknown> = {};
 
-  switch (acao) {
+  switch (action) {
     case "preparar": {
-      desfecho = await prepararAcao(admin, campanha, agora);
-      acaoAuditada = "campaign.prepared";
+      outcome = await prepareAction(admin, campaign, now);
+      auditedAction = "campaign.prepared";
       break;
     }
     case "iniciar":
     case "retomar": {
-      const r = await iniciarAcao(admin, campanha, agora);
-      desfecho = r;
-      acaoAuditada = r.ok && r.retomada ? "campaign.resumed" : "campaign.started";
+      const r = await startAction(admin, campaign, now);
+      outcome = r;
+      auditedAction = r.ok && r.retomada ? "campaign.resumed" : "campaign.started";
       break;
     }
     case "agendar": {
-      const parsed = agendarSchema.safeParse(await req.json().catch(() => null));
+      const parsed = scheduleSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) {
-        return fail("validation_failed", t("Informe a data do agendamento."), 422, { requestId });
+        return fail("validation_failed", t("Enter the scheduled date."), 422, { requestId });
       }
-      desfecho = await agendarAcao(admin, campanha, new Date(parsed.data.scheduled_at), agora);
-      acaoAuditada = "campaign.scheduled";
+      outcome = await scheduleAction(admin, campaign, new Date(parsed.data.scheduled_at), now);
+      auditedAction = "campaign.scheduled";
       extra = { scheduled_at: parsed.data.scheduled_at };
       break;
     }
     case "pausar": {
-      desfecho = await pausarAcao(admin, campanha, agora);
-      acaoAuditada = "campaign.paused";
+      outcome = await pauseAction(admin, campaign, now);
+      auditedAction = "campaign.paused";
       break;
     }
     case "cancelar": {
-      desfecho = await cancelarAcao(admin, campanha, agora);
-      acaoAuditada = "campaign.cancelled";
+      outcome = await cancelAction(admin, campaign, now);
+      auditedAction = "campaign.cancelled";
       break;
     }
     case "duplicar": {
-      desfecho = await duplicarAcao(admin, campanha, authz.user.id);
-      acaoAuditada = "campaign.duplicated";
+      outcome = await duplicateAction(admin, campaign, authz.user.id);
+      auditedAction = "campaign.duplicated";
       break;
     }
     case "testar": {
-      if (campanha.channel_session_id === null) {
+      if (campaign.channel_session_id === null) {
         return fail(
           "campanha_conteudo_invalido",
-          t("Campanha de e-mail ainda não é enviada: esta entrega guarda o assunto, o corpo e o público. O envio entra na fatia seguinte."),
+          t("Email campaigns aren't sent yet: this delivery stores the subject, body and audience. Sending comes in the next slice."),
           422,
           { requestId },
         );
       }
-      const parsed = testarSchema.safeParse(await req.json().catch(() => null));
+      const parsed = testSchema.safeParse(await req.json().catch(() => null));
       if (!parsed.success) {
-        return fail("validation_failed", t("Escolha um contato para o teste."), 422, { requestId });
+        return fail("validation_failed", t("Choose a contact for the test."), 422, { requestId });
       }
-      // O fuso é o do NÚMERO (channel_knobs), que é o mesmo que a janela de
-      // envio usa — a saudação do teste tem de ser a que o destinatário veria.
-      const knobs = await knobsDoCanal(admin, authz.org.orgId, campanha.channel_session_id);
-      desfecho = await testarAcao(admin, campanha, parsed.data.contact_id, agora, knobs.timezone);
-      acaoAuditada = "campaign.test_sent";
+      // The time zone is the NUMBER's (`channel_knobs`), the same one used by the sending
+      // window — the test greeting must be what the recipient would see.
+      const knobs = await channelKnobs(admin, authz.org.orgId, campaign.channel_session_id);
+      outcome = await testAction(admin, campaign, parsed.data.contact_id, now, knobs.timezone);
+      auditedAction = "campaign.test_sent";
       break;
     }
   }
 
-  if (!desfecho.ok) {
-    // Falha depois de gravar (o cancelamento sem a fila fechada): o estado
-    // mudou, então a trilha registra o que ficou gravado — e a resposta, o erro.
-    if (acaoAuditada && desfecho.gravado) {
+  if (!outcome.ok) {
+    // Failure after saving (cancellation without the queue closed): the state
+    // changed, so the audit trail records what was saved — and the response, the error.
+    if (auditedAction && outcome.gravado) {
       void audit({
-        action: acaoAuditada,
+        action: auditedAction,
         actorUserId: authz.user.id,
         organizationId: authz.org.orgId,
         resourceType: "campaign",
-        resourceId: campanha.id,
+        resourceId: campaign.id,
         requestId,
-        metadata: { ...extra, ...desfecho.gravado },
+        metadata: { ...extra, ...outcome.gravado },
       });
     }
-    return fail(desfecho.codigo, t(desfecho.mensagem), desfecho.status, { requestId });
+    return fail(outcome.codigo, t(outcome.mensagem), outcome.status, { requestId });
   }
 
-  if (acaoAuditada) {
+  if (auditedAction) {
     void audit({
-      action: acaoAuditada,
+      action: auditedAction,
       actorUserId: authz.user.id,
       organizationId: authz.org.orgId,
       resourceType: "campaign",
-      resourceId: campanha.id,
+      resourceId: campaign.id,
       requestId,
-      // Sem telefone, sem texto: id e contagem bastam para responder "quem
-      // mandou isso, e quando?".
-      metadata: { ...extra, ...semOk(desfecho) },
+      // No phone number, no message text: an ID and count are enough to answer "who
+      // sent this, and when?".
+      metadata: { ...extra, ...withoutOk(outcome) },
     });
   }
 
-  return ok(semOk(desfecho), { requestId });
+  return ok(withoutOk(outcome), { requestId });
 }
 
-/** O corpo da resposta sem o `ok`, que é ruído para quem lê `{ data }`. */
-function semOk(d: { ok: true } & Record<string, unknown>): Record<string, unknown> {
-  const { ok: _ignorado, ...resto } = d;
-  return resto;
+/** The response body without `ok`, which is noise for anyone reading `{ data }`. */
+function withoutOk(d: { ok: true } & Record<string, unknown>): Record<string, unknown> {
+  const { ok: _ignored, ...rest } = d;
+  return rest;
 }

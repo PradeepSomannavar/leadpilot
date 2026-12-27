@@ -1,6 +1,4 @@
-/**
- * GET /api/v1/automation-rules/[id]/runs?limit=50 — histórico de execuções, desc.
- */
+/** GET /api/v1/automation-rules/[id]/runs?limit=50 — histórico de execuções, desc. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

@@ -1,15 +1,3 @@
-/**
- * GET /api/v1/metrics/serie — as guardas da borda (issue #3024, fatia 1).
- *
- * A conta mora em `lib/metrics/serie-temporal.test.ts`; aqui fica o que só a
- * rota pode furar: o piso de papel, a organização que vem do cookie e NUNCA da
- * query, a validação que recusa (422) em vez de adivinhar, o teto de leitura
- * que liga `truncado`, e o fuso da organização chegando à conta.
- *
- * O falso é o mesmo de `funil/route.test.ts`: aplica os filtros no dataset,
- * corta toda resposta em `max_rows = 1000` como o PostgREST e só devolve
- * `count` quando a rota pede `exact`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -22,49 +10,49 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const JANELA = "from=2026-10-01T03:00:00.000Z&to=2026-10-31T03:00:00.000Z";
+const WINDOW = "from=2026-10-01T03:00:00.000Z&to=2026-10-31T03:00:00.000Z";
 const MAX_ROWS = 1000;
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-function fakeSupabase(dados: Record<string, Linha[]>) {
-  const consultas: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
+function fakeSupabase(dataset: Record<string, Row[]>) {
+  const queries: Array<{ tabela: string; filtros: Array<[string, unknown]> }> = [];
   const client = {
-    from(tabela: string) {
-      const registro = { tabela, filtros: [] as Array<[string, unknown]> };
-      consultas.push(registro);
-      const filtros: Array<(l: Linha) => boolean> = [];
+    from(table: string) {
+      const record = { tabela: table, filtros: [] as Array<[string, unknown]> };
+      queries.push(record);
+      const filters: Array<(l: Row) => boolean> = [];
       let pediuCount = false;
-      const base = () => (dados[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
+      const base = () => (dataset[table] ?? []).filter((l) => filters.every((f) => f(l)));
 
       const builder: Record<string, unknown> = {};
-      builder.select = (_c: string, opcoes?: { count?: string }) => {
-        pediuCount = opcoes?.count === "exact";
+      builder.select = (_c: string, options?: { count?: string }) => {
+        pediuCount = options?.count === "exact";
         return builder;
       };
-      builder.eq = (coluna: string, valor: unknown) => {
-        registro.filtros.push([coluna, valor]);
-        filtros.push((l) => l[coluna] === valor);
+      builder.eq = (column: string, value: unknown) => {
+        record.filtros.push([column, value]);
+        filters.push((l) => l[column] === value);
         return builder;
       };
-      builder.gte = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} >=`, valor]);
-        filtros.push((l) => typeof l[coluna] === "string" && String(l[coluna]) >= String(valor));
+      builder.gte = (column: string, value: unknown) => {
+        record.filtros.push([`${column} >=`, value]);
+        filters.push((l) => typeof l[column] === "string" && String(l[column]) >= String(value));
         return builder;
       };
-      builder.lt = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} <`, valor]);
-        filtros.push((l) => typeof l[coluna] === "string" && String(l[coluna]) < String(valor));
+      builder.lt = (column: string, value: unknown) => {
+        record.filtros.push([`${column} <`, value]);
+        filters.push((l) => typeof l[column] === "string" && String(l[column]) < String(value));
         return builder;
       };
       builder.order = () => builder;
-      builder.range = (inicio: number, fim: number) => {
-        const todas = base();
+      builder.range = (start: number, end: number) => {
+        const all = base();
         return Promise.resolve({
-          data: todas.slice(inicio, fim + 1).slice(0, MAX_ROWS),
-          count: pediuCount ? todas.length : null,
+          data: all.slice(start, end + 1).slice(0, MAX_ROWS),
+          count: pediuCount ? all.length : null,
           error: null,
         });
       };
@@ -72,10 +60,10 @@ function fakeSupabase(dados: Record<string, Linha[]>) {
       return builder;
     },
   };
-  return { consultas, client };
+  return { consultas: queries, client };
 }
 
-function permitido(): void {
+function allowed(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: USER_ID, idioma: "pt-BR", organizations: [] } as unknown as AuthUser,
@@ -83,16 +71,16 @@ function permitido(): void {
   } as never);
 }
 
-function ganho(id: string, closedAt: string, organizationId = ORG_ID): Linha {
+function win(id: string, closedAt: string, organizationId = ORG_ID): Row {
   return { id, organization_id: organizationId, status: "won", closed_at: closedAt };
 }
 
-async function chamar(query: string): Promise<Response> {
+async function call(query: string): Promise<Response> {
   const { GET } = await import("./route");
   return GET(new NextRequest(`http://localhost/api/v1/metrics/serie?${query}`));
 }
 
-type Corpo = {
+type Payload = {
   baldes: Array<{ balde: string; ganhos: number }>;
   total: number;
   truncado: boolean;
@@ -103,93 +91,93 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/metrics/serie", () => {
-  it("recusa (403) quem está abaixo do piso, sem tocar no banco", async () => {
+  it("refuses (403) whoever is below the floor, without touching the database", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Papel insuficiente.", 403, {}),
     } as never);
 
-    const res = await chamar(JANELA);
+    const res = await call(WINDOW);
     expect(res.status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("a organização vem do cookie, mesmo com ?organization_id= forjado na query", async () => {
-    permitido();
-    const { consultas, client } = fakeSupabase({
+  it("the organization comes from the cookie, even with a forged ?organization_id= in the query", async () => {
+    allowed();
+    const { consultas: queries, client } = fakeSupabase({
       organizations: [{ id: ORG_ID, timezone: "UTC" }],
       crm_leads: [
-        ganho("meu", "2026-10-10T12:00:00.000Z"),
-        ganho("alheio", "2026-10-10T12:00:00.000Z", OUTRA_ORG),
+        win("meu", "2026-10-10T12:00:00.000Z"),
+        win("alheio", "2026-10-10T12:00:00.000Z", OTHER_ORG),
       ],
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(`${JANELA}&organization_id=${OUTRA_ORG}`);
+    const res = await call(`${WINDOW}&organization_id=${OTHER_ORG}`);
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Corpo }).data;
-    expect(corpo.total).toBe(1);
+    const body = ((await res.json()) as { data: Payload }).data;
+    expect(body.total).toBe(1);
 
-    const leituras = consultas.filter((c) => c.tabela === "crm_leads");
-    expect(leituras.length).toBeGreaterThan(0);
-    for (const c of leituras) expect(c.filtros).toContainEqual(["organization_id", ORG_ID]);
-    expect(consultas.find((c) => c.tabela === "organizations")?.filtros).toEqual([["id", ORG_ID]]);
+    const reads = queries.filter((c) => c.tabela === "crm_leads");
+    expect(reads.length).toBeGreaterThan(0);
+    for (const c of reads) expect(c.filtros).toContainEqual(["organization_id", ORG_ID]);
+    expect(queries.find((c) => c.tabela === "organizations")?.filtros).toEqual([["id", ORG_ID]]);
   });
 
-  it("granularidade fora da lista é recusada (422), nunca tratada como dia", async () => {
-    permitido();
-    const res = await chamar(`${JANELA}&granularidade=trimestre`);
+  it("granularity outside the list is refused (422), never treated as day", async () => {
+    allowed();
+    const res = await call(`${WINDOW}&granularidade=trimestre`);
     expect(res.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("janela com from >= to é recusada (422)", async () => {
-    permitido();
-    const res = await chamar("from=2026-10-10T00:00:00.000Z&to=2026-10-10T00:00:00.000Z");
+  it("a window with from >= to is refused (422)", async () => {
+    allowed();
+    const res = await call("from=2026-10-10T00:00:00.000Z&to=2026-10-10T00:00:00.000Z");
     expect(res.status).toBe(422);
     expect(createClient).not.toHaveBeenCalled();
   });
 
-  it("acima do teto de 5 páginas responde truncado: true", async () => {
-    permitido();
+  it("above the 5-page ceiling responds truncado: true", async () => {
+    allowed();
     const N = 5 * MAX_ROWS + 1;
     const { client } = fakeSupabase({
       organizations: [{ id: ORG_ID, timezone: "UTC" }],
-      crm_leads: Array.from({ length: N }, (_, i) => ganho(`g${i}`, "2026-10-10T12:00:00.000Z")),
+      crm_leads: Array.from({ length: N }, (_, i) => win(`g${i}`, "2026-10-10T12:00:00.000Z")),
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(JANELA);
-    const corpo = ((await res.json()) as { data: Corpo }).data;
-    expect(corpo.truncado).toBe(true);
-    expect(corpo.total).toBe(5 * MAX_ROWS);
+    const res = await call(WINDOW);
+    const body = ((await res.json()) as { data: Payload }).data;
+    expect(body.truncado).toBe(true);
+    expect(body.total).toBe(5 * MAX_ROWS);
   });
 
-  it("os baldes viram no fuso da organização: 23h30 de São Paulo fica no dia local", async () => {
-    permitido();
+  it("the buckets turn over in the organization's timezone: 23:30 in São Paulo stays on the local day", async () => {
+    allowed();
     const { client } = fakeSupabase({
       organizations: [{ id: ORG_ID, timezone: "America/Sao_Paulo" }],
-      // 2026-10-21 23h30 -03:00.
-      crm_leads: [ganho("noite", "2026-10-22T02:30:00.000Z")],
+      // 2026-10-21 23:30 -03:00.
+      crm_leads: [win("noite", "2026-10-22T02:30:00.000Z")],
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(`${JANELA}&granularidade=dia`);
-    const corpo = ((await res.json()) as { data: Corpo }).data;
-    expect(corpo.baldes.find((b) => b.ganhos === 1)?.balde).toBe("2026-10-21");
+    const res = await call(`${WINDOW}&granularidade=dia`);
+    const body = ((await res.json()) as { data: Payload }).data;
+    expect(body.baldes.find((b) => b.ganhos === 1)?.balde).toBe("2026-10-21");
   });
 
-  it("fuso que o Intl recusa cai no padrão do produto, sem derrubar a rota", async () => {
-    permitido();
+  it("a timezone Intl refuses falls back to the product default, without bringing the route down", async () => {
+    allowed();
     const { client } = fakeSupabase({
       organizations: [{ id: ORG_ID, timezone: "São Paulo" }],
-      crm_leads: [ganho("noite", "2026-10-22T02:30:00.000Z")],
+      crm_leads: [win("noite", "2026-10-22T02:30:00.000Z")],
     });
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar(JANELA);
+    const res = await call(WINDOW);
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Corpo }).data;
-    expect(corpo.baldes.find((b) => b.ganhos === 1)?.balde).toBe("2026-10-21");
+    const body = ((await res.json()) as { data: Payload }).data;
+    expect(body.baldes.find((b) => b.ganhos === 1)?.balde).toBe("2026-10-21");
   });
 });

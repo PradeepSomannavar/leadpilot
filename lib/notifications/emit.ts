@@ -33,13 +33,7 @@ function absUrl(path: string): string {
 
 /**
  * Com o service worker controlando a página, o aviso sai pelo registro dele —
- * o MESMO que mostra o push. Só aí a mesma tag substitui de um lado para o
- * outro: no Chrome do computador, `new Notification` e o aviso do SW vivem em
- * listas separadas, e o mesmo aviso apareceria duas vezes.
- *
- * Sem SW no controle, `new Notification()`; `silent: false` usa o som do SO
- * (AudioContext some com a aba oculta). Se o construtor falha (Android), cai
- * no `showNotification` do service worker.
+ * o MESMO que mostra o push.
  */
 export function emitNotification(input: EmitNotificationInput): void {
   if (typeof window === "undefined") return;
@@ -52,8 +46,8 @@ export function emitNotification(input: EmitNotificationInput): void {
   const sound = input.sound ?? spec.sound;
   const body = truncateNotifyBody(input.body);
   const tag = input.tag ? `${spec.tagPrefix}:${input.tag}` : `${spec.tagPrefix}:${Date.now()}`;
-  const marca = absUrl("/icon");
-  const icon = absUrl(input.icon || marca);
+  const brand = absUrl("/icon");
+  const icon = absUrl(input.icon || brand);
   const href = input.href ? absUrl(input.href) : "";
   const opts: NotificationOptions & { renotify?: boolean } = {
     body,
@@ -76,13 +70,13 @@ export function emitNotification(input: EmitNotificationInput): void {
   if (sw?.controller) {
     void sw.ready
       .then((reg) => reg.showNotification(input.title, opts))
-      .catch(() => mostrarPeloConstrutor(input.title, opts, href));
+      .catch(() => showByConstructor(input.title, opts, href));
     return;
   }
-  mostrarPeloConstrutor(input.title, opts, href);
+  showByConstructor(input.title, opts, href);
 }
 
-function mostrarPeloConstrutor(title: string, opts: NotificationOptions, href: string): void {
+function showByConstructor(title: string, opts: NotificationOptions, href: string): void {
   try {
     const n = new Notification(title, opts);
     n.onclick = () => {
@@ -91,20 +85,20 @@ function mostrarPeloConstrutor(title: string, opts: NotificationOptions, href: s
       n.close();
     };
   } catch {
-    void showInOsTray(title, opts);
+    void showInTray(title, opts);
   }
 }
 
-async function showInOsTray(title: string, opts: NotificationOptions): Promise<void> {
+async function showInTray(title: string, opts: NotificationOptions): Promise<void> {
   const reg = await ensureNotifyServiceWorker();
   const ready =
     typeof navigator !== "undefined" && navigator.serviceWorker
       ? await navigator.serviceWorker.ready.catch(() => null)
       : null;
-  const alvo = ready ?? reg;
-  if (!alvo) return;
+  const target = ready ?? reg;
+  if (!target) return;
   try {
-    await alvo.showNotification(title, opts);
+    await target.showNotification(title, opts);
   } catch {
     // SW indisponível
   }

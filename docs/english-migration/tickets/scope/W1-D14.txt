@@ -1,0 +1,22 @@
+# W1-D14 — exact files owned by this ticket (do not edit other files)
+# areas: docs/superpowers/plans/
+docs/superpowers/plans/2026-07-02-hostgator-frente-a-tecnica.md
+docs/superpowers/plans/2026-07-17-webhooks-backend.md
+docs/superpowers/plans/2026-07-17-webhooks-ui.md
+docs/superpowers/plans/2026-07-21-followup-system.md
+docs/superpowers/plans/2026-07-21-onda0-fundacao-midia.md
+docs/superpowers/plans/2026-07-21-onda1-midia-na-ui.md
+docs/superpowers/plans/2026-07-21-onda2-composer-whatsapp.md
+docs/superpowers/plans/2026-07-22-onda3-agente-multimodal.md
+docs/superpowers/plans/2026-07-22-onda4-split-mensagens.md
+docs/superpowers/plans/2026-07-22-onda5-templates-vendedor.md
+docs/superpowers/plans/2026-07-22-onda51-rascunho-ia.md
+docs/superpowers/plans/2026-07-22-onda53-snooze-lembrete.md
+docs/superpowers/plans/2026-07-23-casos-humanos.md
+docs/superpowers/plans/2026-07-23-harness-fase0-convergencia.md
+docs/superpowers/plans/2026-07-23-harness-fase1-memoria-org.md
+docs/superpowers/plans/2026-07-23-onda52-notas-internas.md
+docs/superpowers/plans/2026-07-24-harness-fase2-skills.md
+docs/superpowers/plans/2026-07-26-harness-fase3-intent-router.md
+docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md
+docs/superpowers/plans/2026-07-27-gerenciar-etapas-do-funil.md

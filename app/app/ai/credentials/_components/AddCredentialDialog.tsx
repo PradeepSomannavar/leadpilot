@@ -32,35 +32,32 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { credentialsListQueryKey, type CredentialRow, type ServiceProvider } from "@/hooks/ai/useCredentials";
 import {
-  IDS_COM_CHAVE,
-  PROVEDORES_COM_CHAVE,
-  PROVEDOR_POR_ASSINATURA,
-  type ProvedorComChave,
-} from "@/lib/ai/pontos/provedores";
-import { IDS_DE_SERVICO, PROVEDORES_DE_SERVICO } from "@/lib/ai/pontos/provedores-de-servico";
-import { descreverErroDeValidacao } from "@/lib/ai/credenciais/erro-de-validacao";
+  IDS_WITH_KEYS,
+  PROVIDERS_WITH_KEYS,
+  SUBSCRIPTION_PROVIDER,
+  type ProviderWithKey,
+} from "@/lib/ai/points/providers";
+import { SERVICE_IDS, SERVICE_PROVIDERS } from "@/lib/ai/points/service-providers";
+import { describeValidationError } from "@/lib/ai/credentials/validation-error";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
- * A frase da casa para o provedor da assinatura — a MESMA que a rota devolve
- * quando alguém tenta cadastrar a conta colando uma chave
- * (`MENSAGEM_ASSINATURA_SO_PELO_LOGIN`, em `lib/ai/credenciais/guardar.ts`).
- * Aqui ela vem antes do POST: a tela já sabe disso sem gastar a volta (#2952).
+ * The subscription provider message also returned by the route when someone
+ * tries to register the account by pasting an API key.
  */
-const MENSAGEM_DA_ASSINATURA =
-  "A conta do ChatGPT não se cadastra colando uma chave: ela se conecta pelo botão de login em IA › Credenciais.";
+const SUBSCRIPTION_MESSAGE =
+  "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";
 
 const formSchema = z.object({
-  // Derivado das listas (`lib/ai/pontos/provedores.ts` e `provedores-de-servico.ts`), como a rota.
-  provider: z.enum([...IDS_COM_CHAVE, ...IDS_DE_SERVICO]),
-  // Opcional: o leigo cola só a chave. Em branco, o nome vira o do provedor
-  // (ver `onSubmit`) — o banco exige um, e a pessoa não precisa inventá-lo.
+  // Derive from the same lists as the route (`lib/ai/points/providers.ts` and `provedores-de-servico.ts`).
+  provider: z.enum([...IDS_WITH_KEYS, ...SERVICE_IDS]),
+  // Let people paste only the key. If the name is blank, use the provider name
+  // (see `onSubmit`): the database requires one, but users need not invent one.
   label: z.string().trim().max(80),
-  // O mínimo de 8 caracteres é cobrado no `onSubmit`: a assinatura do ChatGPT
-  // é a única em que NÃO há chave a colar (#2952), então o schema não pode
-  // recusá-la antes de o formulário saber de quem se trata.
+  // Enforce the 8-character minimum in `onSubmit`: a ChatGPT subscription is
+  // the only provider with no key to paste (#2952), so the schema cannot require it.
   api_key: z.string().trim().max(2048),
-  /** Só o provedor personalizado (#1642) tem — vira campo quando ele é escolhido. */
+  /** Only the custom provider has this setting (#1642); show the field when selected. */
   base_url: z.string().trim().max(500),
 });
 
@@ -79,40 +76,40 @@ interface TestResponse {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** O cartão do Jev abre o diálogo já nele; a tela de Credenciais, na Anthropic. */
-  providerInicial?: ProvedorComChave;
-  /** Chamado depois de gravar, para quem abriu o diálogo fora de Credenciais reler o que mostra. */
+  /** The Jev card opens the dialog with Jev selected; Credentials defaults to Anthropic. */
+  providerInicial?: ProviderWithKey;
+  /** Runs after saving so callers outside Credentials can refresh their data. */
   aoSalvar?: () => void;
 }
 
-export function AddCredentialDialog({ open, onOpenChange, providerInicial = "anthropic", aoSalvar }: Props) {
+export function AddCredentialDialog({ open, onOpenChange, providerInicial: initialProvider = "anthropic", aoSalvar: onSaved }: Props) {
   const t = useT();
   const router = useRouter();
   const qc = useQueryClient();
-  const [provider, setProvider] = useState<ProvedorComChave | ServiceProvider>(providerInicial);
+  const [provider, setProvider] = useState<ProviderWithKey | ServiceProvider>(initialProvider);
   const [label, setLabel] = useState("");
   const [apiKey, setApiKey] = useState("");
-  /** O endereço da API compatível com a OpenAI — só o provedor personalizado tem. */
+  /** OpenAI-compatible API address, used only by the custom provider. */
   const [baseUrl, setBaseUrl] = useState("");
-  /** O resultado do teste de conectividade que roda ANTES de salvar. */
-  const [conexao, setConexao] = useState<{ ok: boolean; modelos: number; erro: string | null } | null>(
+  /** Result of the connectivity check that runs before saving. */
+  const [connection, setConnection] = useState<{ ok: boolean; modelos: number; erro: string | null } | null>(
     null,
   );
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Partial<Record<keyof FormValues, string>>>({});
-  const provedor =
-    PROVEDORES_COM_CHAVE.find((p) => p.id === provider) ??
-    PROVEDORES_DE_SERVICO.find((p) => p.id === provider) ??
-    PROVEDORES_COM_CHAVE[0];
-  /** A conta do ChatGPT se conecta pelo login, não por chave colada (#2952). */
-  const ehAssinatura = provider === PROVEDOR_POR_ASSINATURA;
+  const providerInfo =
+    PROVIDERS_WITH_KEYS.find((p) => p.id === provider) ??
+    SERVICE_PROVIDERS.find((p) => p.id === provider) ??
+    PROVIDERS_WITH_KEYS[0];
+  /** Connect the ChatGPT account by signing in, not by pasting a key (#2952). */
+  const isSubscription = provider === SUBSCRIPTION_PROVIDER;
 
   const reset = () => {
-    setProvider(providerInicial);
+    setProvider(initialProvider);
     setLabel("");
     setApiKey("");
     setBaseUrl("");
-    setConexao(null);
+    setConnection(null);
     setErrors({});
   };
 
@@ -120,16 +117,16 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
     e.preventDefault();
     setErrors({});
 
-    // A chave curta é cobrada aqui, e não no schema: é o único ponto que
-    // sabe se o provedor é o da assinatura, onde nada se cola (#2952).
-    if (!ehAssinatura && apiKey.trim().length < 8) {
-      setErrors({ api_key: t("Chave muito curta") });
+    // Check key length here, not in the schema: only this step knows whether
+    // the selected provider is the subscription, which has no key to paste (#2952).
+    if (!isSubscription && apiKey.trim().length < 8) {
+      setErrors({ api_key: t("Key too short") });
       return;
     }
 
     if (provider === "custom" && !/^https?:\/\/\S+$/.test(baseUrl.trim())) {
       setErrors({
-        base_url: t("Informe o endereço (base URL) começando com http:// ou https://."),
+        base_url: t("Enter the address (base URL) starting with http:// or https://."),
       });
       return;
     }
@@ -145,83 +142,77 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
       return;
     }
 
-    // A assinatura do ChatGPT não tem chave: a credencial nasce do login
-    // (PKCE) e a rota recusa a chave colada por desenho
-    // (`assinatura_so_pelo_login`). O formulário aceita o campo vazio aqui,
-    // mas não inventa um POST para receber a recusa que já está na tela: o
-    // caminho é o painel de login, e é ele que a frase diz (#2952).
-    if (ehAssinatura) {
-      toast.error(t(MENSAGEM_DA_ASSINATURA));
+    // A ChatGPT subscription has no API key. The credential comes from login
+    // (PKCE), and the route rejects pasted keys by design.
+    if (isSubscription) {
+      toast.error(t(SUBSCRIPTION_MESSAGE));
       return;
     }
 
-    // O provedor personalizado é o único em que o ENDEREÇO é escolha do
-    // operador, então há algo a provar antes de gravar: sem a rede falando,
-    // salvar seria prometer uma integração que ninguém viu funcionar. Os
-    // nativos passam por aqui sem nada — o deles é intrínseco e já é provado
-    // pela validação em segundo plano.
+    // Only for a custom provider does the operator supply the address,
+    // so verify it before saving.
     if (provider === "custom") {
-      setConexao(null);
-      const testando = toast.loading(t("Testando a conexão com o provedor…"));
+      setConnection(null);
+      const testingToast = toast.loading(t("Testing the connection with the provider…"));
       try {
         const teste = await apiClient.post<{ data: TestResponse }>("/api/v1/ai/credentials/test", {
           base_url: baseUrl.trim(),
           api_key: apiKey,
         });
-        toast.dismiss(testando);
+        toast.dismiss(testingToast);
         if (!teste.data.ok) {
-          // A tela fica ABERTA com a frase do código, e nada é gravado: o
-          // conserto é o campo que está ali, em cima do erro.
-          setConexao({ ok: false, modelos: 0, erro: teste.data.error });
-          toast.error(t("Não consegui falar com este endereço. Confira a base URL e a chave."));
+          // Keep the dialog open, show the message for the error code, and
+          // save nothing. The field to correct is right above the error.
+          setConnection({ ok: false, modelos: 0, erro: teste.data.error });
+          toast.error(t("Couldn't reach this address. Check the base URL and the key."));
           return;
         }
-        setConexao({ ok: true, modelos: teste.data.models.length, erro: null });
-        toast.success(t("Conexão confirmada com o provedor."));
+        setConnection({ ok: true, modelos: teste.data.models.length, erro: null });
+        toast.success(t("Connection confirmed with the provider."));
       } catch (err) {
-        toast.dismiss(testando);
+        toast.dismiss(testingToast);
         showApiError(err);
         return;
       }
     }
 
     setSubmitting(true);
-    const validatingToast = toast.loading(t("Credencial salva. Validando…"));
+    const validatingToast = toast.loading(t("Credential saved. Validating…"));
     try {
-      const { base_url, ...semEndereco } = parsed.data;
+      const { base_url, ...withoutAddress } = parsed.data;
       const res = await apiClient.post<CreateResponse>("/api/v1/ai/credentials", {
-        ...semEndereco,
-        label: parsed.data.label || provedor.rotulo,
-        // Só quando é do provedor personalizado: os nativos continuam mandando
-        // exatamente o corpo de antes.
+        ...withoutAddress,
+        label: parsed.data.label || providerInfo.rotulo,
+        // Include this only for the custom provider. Built-in providers
+        // continue to send exactly the same body as before.
         ...(base_url.trim() !== "" ? { base_url: base_url.trim() } : {}),
       });
       toast.dismiss(validatingToast);
-      toast.success(t("Credencial salva. Validação em segundo plano."));
+      toast.success(t("Credential saved. Validating in the background."));
       reset();
       onOpenChange(false);
-      aoSalvar?.();
+      onSaved?.();
 
-      // Poll uma vez após ~3s para refletir validated_at no card.
+      // Refetch once after ~3s so the card reflects `validated_at`.
       setTimeout(async () => {
         await qc.invalidateQueries({ queryKey: credentialsListQueryKey });
         const fresh = qc.getQueryData<CredentialRow[]>(credentialsListQueryKey);
         const justCreated = fresh?.find((c) => c.id === res.data.id);
         if (justCreated?.models_available != null) {
-          // "modelos" não descreve o catálogo de um serviço de voz — ali o que
-          // a chave devolve é a lista de vozes da conta, não modelo de chat.
-          const substantivo = PROVEDORES_DE_SERVICO.some((p) => p.id === justCreated.provider)
-            ? t("vozes disponíveis.")
-            : t("modelos disponíveis.");
+          // "Models" does not describe a voice provider's catalog. The key
+          // returns the account's voices, not chat models.
+          const substantivo = SERVICE_PROVIDERS.some((p) => p.id === justCreated.provider)
+            ? t("voices available.")
+            : t("models available.");
           toast.success(
-            `${t("Validada")} — ${justCreated.models_available.length} ${substantivo}`,
+            `${t("Validated")} — ${justCreated.models_available.length} ${substantivo}`,
           );
         } else if (justCreated?.validation_error) {
-          const erro = descreverErroDeValidacao(justCreated.validation_error, justCreated.provider);
+          const validationError = describeValidationError(justCreated.validation_error, justCreated.provider);
           toast.error(
-            erro.generico
-              ? `${t("Falha na validação")} (${justCreated.validation_error}).`
-              : t(erro.frase),
+            validationError.generico
+              ? `${t("Validation failed")} (${justCreated.validation_error}).`
+              : t(validationError.frase),
           );
         }
       }, 3000);
@@ -246,21 +237,21 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
     <Dialog open={open} onOpenChange={onOpenChangeWrapped}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Adicionar credencial")}</DialogTitle>
+          <DialogTitle>{t("Add credential")}</DialogTitle>
           <DialogDescription>
-            {t("A chave é guardada cifrada. Depois de salva, só os quatro últimos caracteres aparecem na tela.")}
+            {t("The key is stored encrypted. Once saved, only the last four characters appear on screen.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="cred-provider">{t("Provedor")}</Label>
-            <Select value={provider} onValueChange={(v) => setProvider(v as ProvedorComChave | ServiceProvider)}>
+            <Label htmlFor="cred-provider">{t("Provider")}</Label>
+            <Select value={provider} onValueChange={(v) => setProvider(v as ProviderWithKey | ServiceProvider)}>
               <SelectTrigger id="cred-provider">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
-                  {PROVEDORES_COM_CHAVE.map((p) => (
+                  {PROVIDERS_WITH_KEYS.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.rotulo}
                     </SelectItem>
@@ -268,8 +259,8 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
                 </SelectGroup>
                 <SelectSeparator />
                 <SelectGroup>
-                  <SelectLabel>{t("Serviços de voz")}</SelectLabel>
-                  {PROVEDORES_DE_SERVICO.map((p) => (
+                  <SelectLabel>{t("Voice services")}</SelectLabel>
+                  {SERVICE_PROVIDERS.map((p) => (
                     <SelectItem key={p.id} value={p.id}>
                       {p.rotulo}
                     </SelectItem>
@@ -277,7 +268,7 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
                 </SelectGroup>
               </SelectContent>
             </Select>
-            <p className="text-xs text-muted-foreground">{t(provedor.quandoUsar)}</p>
+            <p className="text-xs text-muted-foreground">{t(providerInfo.quandoUsar)}</p>
             {errors.provider && (
               <p className="text-xs text-destructive">{errors.provider}</p>
             )}
@@ -285,46 +276,46 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
 
           {provider === "custom" && (
             <div className="space-y-2">
-              <Label htmlFor="cred-base-url">{t("Endereço (base URL)")}</Label>
+              <Label htmlFor="cred-base-url">{t("Address (base URL)")}</Label>
               <Input
                 id="cred-base-url"
                 value={baseUrl}
                 onChange={(e) => {
                   setBaseUrl(e.target.value);
-                  setConexao(null);
+                  setConnection(null);
                 }}
-                placeholder={t("Obrigatório — ex.: https://seu-gateway.example/v1")}
+                placeholder={t("Required — e.g., https://your-gateway.example/v1")}
                 autoComplete="off"
                 required
               />
               {errors.base_url && <p className="text-xs text-destructive">{errors.base_url}</p>}
-              {conexao && !conexao.ok && (
+              {connection && !connection.ok && (
                 <p className="text-xs text-destructive">
-                  {conexao.erro === null
+                  {connection.erro === null
                     ? ""
                     : (() => {
-                        const descrito = descreverErroDeValidacao(conexao.erro, provider);
-                        return descrito.generico
-                          ? `${t("Falha na validação")} (${conexao.erro}).`
-                          : t(descrito.frase);
+                        const described = describeValidationError(connection.erro, provider);
+                        return described.generico
+                          ? `${t("Validation failed")} (${connection.erro}).`
+                          : t(described.frase);
                       })()}
                 </p>
               )}
-              {conexao?.ok && (
+              {connection?.ok && (
                 <p className="text-xs text-muted-foreground">
-                  {`${t("Conexão OK")} — ${conexao.modelos} ${t("modelos disponíveis.")}`}
+                  {`${t("Connection OK")} — ${connection.modelos} ${t("models available.")}`}
                 </p>
               )}
             </div>
           )}
 
           <div className="space-y-2">
-            <Label htmlFor="cred-label">{t("Nome")}</Label>
+            <Label htmlFor="cred-label">{t("Name")}</Label>
             <Input
               id="cred-label"
               value={label}
               onChange={(e) => setLabel(e.target.value)}
-              placeholder={t("Opcional — ex.: Chave da clínica")}
+              placeholder={t("Optional — e.g., Clinic key")}
               maxLength={80}
             />
             {errors.label && <p className="text-xs text-destructive">{errors.label}</p>}
@@ -332,18 +323,18 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
 
           <div className="space-y-2">
             <div className="flex items-baseline justify-between">
-              <Label htmlFor="cred-key">{t("Chave")}</Label>
-              {/* Provedor personalizado não tem portal de chave: quem emite é o
-                  gateway do próprio operador. O link sumiria com um endereço que
-                  não leva a lugar nenhum. */}
+              <Label htmlFor="cred-key">{t("Key")}</Label>
+              {/* The custom provider has no key portal: the operator's gateway
+                  issues the key. Do not render a link to an address that
+                  goes nowhere. */}
               {provider !== "custom" && (
                 <a
                   className="text-xs underline underline-offset-4"
-                  href={provedor.ondePegarAChave}
+                  href={providerInfo.ondePegarAChave}
                   target="_blank"
                   rel="noreferrer"
                 >
-                  {t("Onde pegar a chave")}
+                  {t("Where to get the key")}
                 </a>
               )}
             </div>
@@ -352,12 +343,12 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
               type="password"
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
-              placeholder={provedor.prefixoDaChave}
+              placeholder={providerInfo.prefixoDaChave}
               autoComplete="off"
-              required={!ehAssinatura}
+              required={!isSubscription}
             />
-            {ehAssinatura && (
-              <p className="text-xs text-muted-foreground">{t(MENSAGEM_DA_ASSINATURA)}</p>
+            {isSubscription && (
+              <p className="text-xs text-muted-foreground">{t(SUBSCRIPTION_MESSAGE)}</p>
             )}
             {errors.api_key && (
               <p className="text-xs text-destructive">{errors.api_key}</p>
@@ -371,10 +362,10 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial = "ant
               onClick={() => onOpenChangeWrapped(false)}
               disabled={submitting}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={submitting}>
-              {submitting ? t("Salvando…") : t("Salvar e validar")}
+              {submitting ? t("Saving…") : t("Save and validate")}
             </Button>
           </DialogFooter>
         </form>

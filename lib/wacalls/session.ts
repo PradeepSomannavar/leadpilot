@@ -1,9 +1,3 @@
-/**
- * Resolve a sessão WaCalls pareada de uma organização — helper compartilhado
- * pelas rotas `app/api/v1/voice/*`. Nunca aceita `channel_session_id`/
- * `wacalls_session_id` vindo do body: sempre relido do banco, escopado pela
- * org da sessão autenticada.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface WacallsSessionRow {

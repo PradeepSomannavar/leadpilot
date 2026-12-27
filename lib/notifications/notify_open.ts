@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 
-/** Clique na bandeja: o SW manda `notify-open` se `WindowClient.navigate` não existir. */
+
 export function useNotifyOpenFromServiceWorker(): void {
   useEffect(() => {
     if (typeof navigator === "undefined" || !navigator.serviceWorker) return;

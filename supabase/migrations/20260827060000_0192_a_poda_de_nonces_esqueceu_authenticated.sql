@@ -25,7 +25,7 @@
 -- Não é vazamento de dado, e é exatamente por isso que passou: quem revisa
 -- procura leitura indevida, e esta função só APAGA.
 --
--- Achado por `tests/invariants/hardening-definer-varredura.test.ts`, que varre
+-- Achado por `tests/invariants/hardening-definer-sweep.test.ts`, que varre
 -- TODA definer volátil de `public` — não uma lista fixa. Foi a varredura que
 -- pegou, não a leitura.
 --
@@ -42,7 +42,7 @@ grant  execute on function public.fn_expurgar_nonces_de_oauth(int, int) to servi
 -- `anon`/`authenticated`, e é o estado certo: quem escreve é o callback do
 -- OAuth com service role, e ninguém precisa LER isto pela API.
 --
--- Mas `tests/invariants/agenda-nenhuma-tabela-sem-rls.test.ts` cobra ao menos
+-- Mas `tests/invariants/calendar-no-table-without-rls.test.ts` cobra ao menos
 -- uma policy em tabela de agenda com `organization_id`, e ele está CERTO em
 -- cobrar: negação implícita e negação esquecida têm exatamente a mesma
 -- aparência no catálogo. A primeira tentativa de conserto foi declarar a tabela

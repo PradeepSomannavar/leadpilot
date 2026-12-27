@@ -1,0 +1,33 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export interface ClickRow {
+  id: string;
+  firstMessageId: string;
+  capturedAt: string;
+  status: string;
+  reason: string | null;
+  eventId: string;
+  attemptedAt: string | null;
+}
+
+export async function readClickHistory(
+  admin: SupabaseClient,
+  organizationId: string,
+): Promise<ClickRow[]> {
+  const { data, error } = await admin
+    .from("meta_ctwa_click_dispatches")
+    .select("id,first_message_id,captured_at,status,reason,event_id,attempted_at")
+    .eq("organization_id", organizationId)
+    .order("captured_at", { ascending: false })
+    .limit(20);
+  if (error) throw new Error("Couldn't read the click history.");
+  return (data ?? []).map((row) => ({
+    id: row.id,
+    firstMessageId: row.first_message_id,
+    capturedAt: row.captured_at,
+    status: row.status,
+    reason: row.reason,
+    eventId: row.event_id,
+    attemptedAt: row.attempted_at,
+  }));
+}

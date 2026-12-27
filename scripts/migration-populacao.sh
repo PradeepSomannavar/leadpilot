@@ -1,78 +1,78 @@
 #!/usr/bin/env bash
-# migration-populacao.sh — a POPULAÇÃO da pergunta "esse número de migration já
-# foi usado ou reservado?" (issue #1273).
+# migration-populacao.sh — the POPULATION of the question "esse
+# número de migration já foi usado ou reservado?" (issue #1273).
 #
-# ## Por que isto é uma biblioteca, e não mais uma cópia
+# ## Why is this a library, not just another copy
 #
-# Oito lugares do repo respondiam a essa pergunta, e cada um media um recorte
-# menor que o da pergunta (issue #1273): a main de um FORK em vez da main do
-# produto, só branches locais sem os PRs abertos, cabeças já buscadas de PRs
-# FECHADOS, o DISCO em vez da main atual, e uma cópia VELHA da cabeça de um PR.
-# Cada recorte era uma reimplementação da mesma função — e uma regra que diverge
-# oito vezes é a assinatura de que ela precisa de UM lugar só.
+# Eight places in the repo answered this question, and each one measured a
+# smaller section than the question (issue #1273): the main of a FORK instead of
+# the main of the product, only local branches without open PRs, heads already
+# fetched from PRs CLOSED, the DISK instead of the current main, and an OLD copy
+# of the head of a PR. Each cut was a reimplementation of the same function — and
+# a rule that diverges eight times is the signature that it needs only ONE place.
 #
-# A referência do padrão é `scripts/checar-colisao-de-migration.sh` (o #1269):
-# a mesma âncora de NNNN, a mesma lista de PRs ABERTOS (nunca o curinga
-# refs/pull/*, que persiste depois do fechamento), e o mesmo "NÃO MEDIDO"
-# declarado em vez de silêncio. Este arquivo é a parte que hooks locais e
-# pré-voo podem usar sem ir à rede; o script de CI, que pode ir, continua
-# medindo também as cabeças dos PRs abertos.
+# The pattern reference is `scripts/check-migration-collisions.sh` (the
+# #1269): the same anchor as NNNN, the same list of OPEN PRs (never the
+# wildcard refs/pull/*, which persists after closing), and the same "NÃO
+# MEDIDO" declared instead of silence. This file is the part that local
+# and pre-flight hooks can use without going to the network; the CI
+# script, which can continue, also continues measuring the heads of the open PRs.
 #
-# ## Uso
+# ## Usage
 #
 #   source scripts/migration-populacao.sh
-#   ref="$(pop_main_do_produto)"        # a main do PRODUTO, ou nada + rc 1
-#   pop_refs_de_outrem "$ref"           # a população local de refs
-#   pop_migrations "$ref" $(pop_refs_de_outrem "$ref")   # "<ref> <arquivo>"
-#   ... | pop_nnnn_de                   # só o NNNN, com a âncora certa
+#   ref="$(pop_main_do_produto)" # the PRODUCT main, or nothing + rc 1
+#   pop_refs_de_outrem "$ref" # the local population of refs
+#   pop_migrations "$ref" $(pop_refs_de_outrem "$ref") # "<ref> <arquivo>"
+#   ... | pop_nnnn_de # only NNNN, with the right anchor
 #
-# ## Ausência da biblioteca: degrada, não quebra
+# ## Absence of the library: degrades, does not break
 #
-# Quem chama (hooks de pre-commit, pré-voo) faz `source` com `|| true` e, sem
-# este arquivo, mantém a população antiga e DIZ que é a antiga. Um hook que
-# encolhe o universo sem dizer é o defeito que esta issue corrige; então a
-# ausência nunca é silenciosa, e nunca vira bloqueio novo: sem a biblioteca o
-# comportamento é byte-a-byte o de antes, mais uma linha declarando.
+# The caller (pre-commit hooks, pre-flight) does `source` with `|| true` and, without
+# This file keeps the old population and SAYS it is the old one. A hook that
+# shrinks the universe without saying it is the defect that this issue
+# fixes; so the absence is never silent, and never becomes a new blocking:
+# without the library the behavior is byte-by-byte as before, plus a line declaring.
 #
-# O `guard-hooks-atualizados.sh` (primeiro do dispatcher) compara `loop/hooks/`
-# com a `origin/main`; esta biblioteca mora fora dele porque ela não é um hook.
-# Isso é seguro pelo motivo declarado: hook e biblioteca viajam no MESMO
-# commit, então um checkout nunca tem o hook novo com a biblioteca velha — e
-# quando falta a biblioteca, o caminho de declaração é o de antes.
+# `guard-hooks-atualizados.sh` (dispatcher first) compares `loop/hooks/`
+# with `origin/main`; this library lives outside of it because it is not a
+# hook. This is safe for the stated reason: hook and library travel in the
+# SAME commit, so a checkout never has the new hook with the old library —
+# and when the library is missing, the declaration path is the same as before.
 #
-# ## O que aqui NÃO cabe, e por quê
+# ## What DOES NOT fit here, and why
 #
-# Os PRs ABERTOS não entram: hooks de pre-commit não vão à rede. O que este
-# arquivo faz é entregar a metade que é LOCAL e nomear o que ficou de fora,
-# com o comando que cobre o resto (`pnpm checar:colisao-de-migration`). Um hook
-# que trava commit por falta de rede troca um risco raro por um travamento
-# diário — o mesmo critério do `guard-hooks-atualizados.sh` (§"O que este
-# guard NÃO faz, declarado").
+# OPEN PRs do not enter: pre-commit hooks do not go to the network.
+# What this file does is deliver the half that is LOCAL and name what
+# was left out, with the command that covers the rest (`pnpm
+# checar:colisao-de-migration`). A hook that blocks commits due to lack
+# of network exchanges a rare risk for a daily crash — the same criteria
+# as `guard-hooks-atualizados.sh` (§"O que este guard NÃO faz, declarado").
 
 # ─────────────────────────────────────────────────────────────────────────────
-# pop_slug_de <url> — "dono/repo" em minúsculas, sem esquema/host e sem ".git".
-# A URL vem CRUA de `git config --get remote.<n>.url`: `git remote get-url` já
-# aplica o insteadOf, e o insteadOf é justamente o que faz um fork parecer o
-# principal. (ssh `git@github.com:dono/repo.git` e https caem nos dois mesmos.)
+# pop_slug_de <url> — lowercase "dono/repo", no schema/host and no ".git". The URL
+# comes RAW from `git config --get remote.<n>.url`: `git remote get-url` already
+# applies insteadOf, and insteadOf is precisely what makes a fork appear to be the
+# main one. (ssh `git@github.com:dono/repo.git` and https fall into the same two.)
 pop_slug_de() {
   printf '%s' "${1:-}" | tr 'A-Z' 'a-z' \
     | sed -E 's#^.*github\.com[:/]+##; s#\.git$##; s#/+$##'
 }
 
-# pop_main_do_produto — a ref que é a main do REPOSITÓRIO PRINCIPAL.
+# pop_main_do_produto — the ref that is the main of the MAIN REPOSITORY.
 #
-# A pergunta "este número já foi usado?" é sobre o PRODUTO, não sobre o seu
-# clone: num fork, a `origin/main` é a main do fork, que pode estar atrás da do
-# principal (medido no caso da #1273: fork parado em 0323, principal já em
-# 0324, e o hook dizia "livre" com exit 0).
+# The question "este número já foi usado?" is about the PRODUCT, not
+# about its clone: in a fork, `origin/main` is the main of the fork,
+# which may be behind the main one (measured in the case of #1273: fork
+# stopped at 0323, main already at 0324, and the hook said "livre" with exit 0).
 #
-# O remoto que aponta para o repositório principal vale com QUALQUER nome
-# (`origin`, `upstream`, `produto`) — é a URL que decide, não o nome.
+# The remote that points to the main repository has ANY name
+# (`origin`, `upstream`, `produto`) — it's the URL that decides, not the name.
 #
-# Sai 1 (e imprime nada) quando nenhum remoto é o principal. O chamador
-# ESCOLHE o que fazer: quem só tem remotos de fork declara NÃO MEDIDO; quem
-# está em fixture sem rede nenhuma (nenhum remoto de GitHub) continua medindo o
-# que já media.
+# It outputs 1 (and prints nothing) when no remote is the primary.
+# The caller CHOOSES what to do: anyone who only has fork remotes
+# declares NOT MEASURED; Whoever is in a fixture without any network
+# (no remote from GitHub) continues measuring what they already measured.
 # ─────────────────────────────────────────────────────────────────────────────
 pop_main_do_produto() {
   local r url slug
@@ -80,10 +80,10 @@ pop_main_do_produto() {
     url="$(git config --get "remote.$r.url" 2>/dev/null || true)"
     [ -n "$url" ] || continue
     slug="$(pop_slug_de "$url")"
-    # Os DOIS padrões: o slug exato, e o slug com algum caminho antes dele (uma
-    # URL com host/prefixo que o `sed` não tirou). Só o de `*/` NÃO casa o slug
-    # exato — `*/x` exige a barra — e isso devolvia vazio num clone cujo remoto
-    # do produto estava certinho.
+    # The TWO patterns: the exact slug, and the slug with some path before
+    # it (a URL with host/prefix that `sed` didn't take). Only the `*/` one
+    # DOES NOT match the exact slug — `*/x` requires the slash — and that
+    # returned an empty result in a clone whose product remote was correct.
     case "$slug" in
       melgarafael/deskcommcrm | */melgarafael/deskcommcrm)
         printf '%s/main\n' "$r"; return 0 ;;
@@ -92,8 +92,8 @@ pop_main_do_produto() {
   return 1
 }
 
-# pop_repo_do_produto — "dono/repo" do principal, para o `gh` (`--repo`).
-# As mesmas duas formas de slug do `pop_main_do_produto`, pelo mesmo motivo.
+# pop_repo_do_produto — "dono/repo" from main, to `gh` (`--repo`). The
+# same two slug shapes as `pop_main_do_produto`, for the same reason.
 pop_repo_do_produto() {
   local r url slug
   for r in $(git remote 2>/dev/null); do
@@ -108,9 +108,9 @@ pop_repo_do_produto() {
   return 1
 }
 
-# pop_tem_remoto_de_github — existe algum remoto de GitHub (mesmo de fork)?
-# Serve para distinguir "clone de fork sem o remoto do principal" (que precisa
-# declarar NÃO MEDIDO) de "fixture sem nenhum remoto" (que só tem o que tem).
+# pop_tem_remoto_de_github — is there any remote from GitHub (even from a fork)? It
+# serves to distinguish "clone de fork sem o remoto do principal" (which needs to
+# declare NOT MEASURED) from "fixture sem nenhum remoto" (which only has what it has).
 pop_tem_remoto_de_github() {
   local url
   for url in $(git remote 2>/dev/null); do
@@ -122,24 +122,24 @@ pop_tem_remoto_de_github() {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# pop_refs_de_outrem <base> — as refs cujas migrations entram na conta local.
+# pop_refs_de_outrem <base> — the refs whose migrations go into the local account.
 #
-#   * a BASE entra sempre que resolver: é a main do produto.
-#   * `refs/heads` e `refs/remotes` entram JUNTAS. Só as locais (o
-#     `git branch` de antes) deixava de fora a branch que só existe no remoto
-#     (a de outra máquina, a do fork de um colega).
-#   * as cópias de PR em `refs/remotes/[<remoto>/]pr/N` ficam DE FORA (as duas
-#     formas: a triagem busca em `refs/remotes/pr/N`, 1336 no clone do
-#     mantenedor em 27/09/2026). Por isso o 0269 do #965, que vivia só na
-#     cópia `refs/remotes/origin/pr/965`, NÃO entra aqui: elas são cópias
-#     de cabeças, não PRs abertos, e sobrevivem ao fechamento do PR (medido no
-#     clone do mantenedor em 19/09/2026: 965 cabeças contra 43 PRs abertos).
-#     Medi-las traria de volta, pela porta dos fundos, o número de um PR morto
-#     — o que é exatamente o defeito que o #1269 fechou no script de CI.
-#   * `refs/remotes/*/HEAD` é ponteiro de conveniência, nunca um dono.
-#   * a ref que resolve para o MESMO commit da base (já medida) ou do HEAD (o
-#     PR de quem roda) sai da conta, senão a varredura acusa o autor de colidir
-#     com a própria branch (armadilha da #1155).
+#   * BASE enters whenever it solves: it is the main of the product.
+#   * `refs/heads` and `refs/remotes` enter TOGETHER. Only local ones (the
+#     `git branch` from before) left out the branch that only exists on
+#     the remote (the one on another machine, the one on a colleague's fork).
+#   * PR copies in `refs/remotes/[<remoto>/]pr/N` are left OUT (both
+#     ways: triage searches in `refs/remotes/pr/N`, 1336 in the maintainer
+#     clone in 27/09/2026). That's why the 0269 of #965, which lived only in
+#     the `refs/remotes/origin/pr/965` copy, DOES NOT enter here: they are
+#     copies of heads, not open PRs, and survive the closing of the PR
+#     (measured in the maintainer's clone in 19/09/2026: 965 heads against open 43
+#     PRs). Measuring them would bring back, through the back door, the number of
+#     a dead PR — which is exactly the defect that #1269 closed in the CI script.
+#   * `refs/remotes/*/HEAD` is a pointer of convenience, never an owner.
+#   * the ref that resolves to the SAME commit as the base (already measured) or the HEAD (the
+#     PR of whoever runs it) leaves the account, otherwise the scan
+#     accuses the author of colliding with the branch itself (#1155 trap).
 # ─────────────────────────────────────────────────────────────────────────────
 pop_refs_de_outrem() {
   local base="${1:-}"
@@ -156,50 +156,50 @@ pop_refs_de_outrem() {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# pop_migrations <rev>... — "<rev> <nome do arquivo>", a lista INTEIRA de
-# supabase/migrations de cada rev, em três processos para quantas revs houver.
+# pop_migrations <rev>... — "<rev> <nome do arquivo>", the ENTIRE list of
+# supabase/migrations of each rev, in three processes for as many revs as there are.
 #
-# Por que não um `git ls-tree` por ref: no clone do mantenedor (188 heads + 337
-# remotes) são 525 processos, e o `git branch --format=… | while` do hook antigo
-# reescrevia a lista a cada volta. Aqui: `cat-file --batch-check` resolve as
-# árvores de supabase/migrations de TODAS as revs numa chamada; as árvores
-# ÚNICAS são listadas por um `diff-tree` contra a árvore vazia, em outra; e o
-# awk cola cada rev à sua árvore. Revs que são o MESMO commit (mesma árvore)
-# compartilham a listagem — que é o caso comum num clone com muitas branches.
+# Why not a `git ls-tree` per ref: in the maintainer's clone (188 heads +
+# 337 remotes) there are 525 processes, and the old hook's `git branch
+# --format=… | while` rewrote the list at each turn. Here: `cat-file
+# --batch-check` resolves the supabase/migrations trees of ALL revs in one call;
+# UNIQUE trees are listed by one `diff-tree` against the empty tree in another; and the
+# awk glues each rev to its tree. Revs that are the SAME commit (same tree)
+# share the listing — which is the common case in a clone with many branches.
 #
-# Como o git resolve QUALQUER revisão, `HEAD` e a base entram na mesma chamada,
-# sem caso especial.
+# Since git resolves ANY revision, `HEAD` and
+# base go into the same call, with no special case.
 #
-# Rev que não resolve, ou que não tem supabase/migrations, responde `missing` e
-# não aparece. Isso é "não há o que medir" (a árvore não existe), e não o NÃO
-# MEDIDO de uma cabeça de PR que não pôde ser buscada — esse caso é do script de
-# CI, que NOMEIA o PR em vez de pulá-lo calado.
+# Rev that does not resolve, or that does not have supabase/migrations, responds
+# `missing` and does not appear. This is "não há o que medir" (the tree does not
+# exist), not the UNMEASUREMENT of a PR head that could not be fetched — this
+# case is from the CI script, which NAMES the PR instead of silently skipping it.
 # ─────────────────────────────────────────────────────────────────────────────
 pop_migrations() {
   [ "$#" -gt 0 ] || return 0
   local tmp vazia
   tmp="$(mktemp 2>/dev/null)" || return 0
-  # "<rev>:supabase/migrations" → a ÁRVORE de cada rev, num processo só. O `paste`
-  # cola a lista de revs na resposta, que o `cat-file` não sabe fazer sozinho.
+  # "<rev>:supabase/migrations" → the TREE of each rev, in a single process. `paste`
+  # pastes the rev list into the answer, which `cat-file` doesn't know how to do on its own.
   printf '%s:supabase/migrations\n' "$@" \
     | git cat-file --batch-check='%(objectname) %(objecttype)' 2>/dev/null \
     | paste -d' ' <(printf '%s\n' "$@") - \
     | awk '$3 == "tree" { print $1, $2 }' > "$tmp" || true
   [ -s "$tmp" ] || { rm -f "$tmp"; return 0; }
-  # As árvores ÚNICAS contra a árvore VAZIA listam cada árvore inteira, e
-  # `diff-tree --stdin` faz isso num processo para quantas forem. Revs que são o
-  # MESMO commit compartilham a listagem — que é o caso comum num clone com
-  # muita branch. Este é o mesmo caminho do #1269 (`nomes_por_arvore`), que foi
-  # medido no clone do mantenedor (525 refs): um `ls-tree` por ref eram 525
-  # processos, e a lista era reescrita a cada volta do `while`.
+  # SINGLE trees versus EMPTY trees list each entire tree, and `diff-tree
+  # --stdin` does this in one process for as many as there are. Revs that are
+  # the SAME commit share the listing — which is the common case in a clone
+  # with a lot of branches. This is the same path as #1269 (`nomes_por_arvore`),
+  # which was measured on the maintainer's clone (525 refs): one `ls-tree` per
+  # ref were 525 processes, and the list was rewritten with each turn of `while`.
   vazia="$(git hash-object -t tree /dev/null)"
   cut -d' ' -f2 "$tmp" | sort -u | sed "s#^#$vazia #" \
     | git diff-tree -r --name-only --stdin 2>/dev/null \
     | awk -v v="$vazia" '$1 == v && NF == 2 { a = $2; next } { print a, $0 }' > "$tmp.nomes"
-  # "$tmp" = "<rev> <árvore>"; "$tmp.nomes" = "<árvore> <nome>", uma linha por
-  # arquivo. A junção é pela ÁRVORE (é o que o diff-tree devolveu) e a SAÍDA sai
-  # em DOIS campos "<rev> <nome>" — quem consome chega ao nome com
-  # `cut -d' ' -f2-`, e um terceiro campo viraria parte do nome dele.
+  # "$tmp" = "<rev> <árvore>"; "$tmp.nomes" = "<árvore> <nome>", one line per
+  # file. The join is via the TREE (that's what the diff-tree returned) and the
+  # OUTPUT comes out in TWO fields "<rev> <nome>" — whoever consumes reaches the
+  # name with `cut -d' ' -f2-`, and a third field would become part of their name.
   awk 'NR == FNR { arvores[$1] = arvores[$1] (arvores[$1] ? "\n" : "") $2; next }
        ($2 in arvores) { m = split(arvores[$2], l, "\n");
          for (i = 1; i <= m; i++) if (l[i] != "") print $1, l[i] }' \
@@ -209,48 +209,48 @@ pop_migrations() {
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
-# pop_nnnn_de — stdin com NOMES de migration (com ou sem pasta, e com ou sem o
-# "<rev> " na frente, como sai de `pop_migrations`), stdout só com os NNNN, na
-# posição certa do nome canônico. O `cut -f2-` é o que faz as duas formas
-# entrarem: com nome solto ele é identidade.
+# pop_nnnn_de — stdin with migration NAMES (with or without folder, and with
+# or without "<rev> " in front, as it comes from `pop_migrations`), stdout
+# with only NNNN, in the right position of the canonical name. `cut -f2-` is
+# what makes the two forms come together: with a loose name it is identity.
 #
-# A âncora `^[0-9]{14}_([0-9]{4})_` é a mesma do #1269 (`nnnn_das`) e o mesmo
-# motivo: `grep -oE '_[0-9]{4}_'` e `sed -E 's/.*_([0-9]{4})_.*/\1/'` pegam
-# qualquer grupo de 4 dígitos entre `_`, inclusive um que esteja no SLUG. Com
-# `…_0326_relatorio_2024_anual.sql` a extração solta dá teto 2024 e esconde
-# uma duplicata real de 0326; e o `s#.*/#` antes do `sed` é obrigatório porque
-# o caminho com pasta (`supabase/migrations/…`) não casa a âncora (medido: 0
-# linhas de saída).
+# The `^[0-9]{14}_([0-9]{4})_` anchor is the same as #1269 (`nnnn_das`)
+# and the same reason: `grep -oE '_[0-9]{4}_'` and `sed -E
+# 's/.*_([0-9]{4})_.*/\1/'` take any group of 4 digits between `_`,
+# including one that is in SLUG. With `…_0326_relatorio_2024_anual.sql` the
+# loose extraction gives ceiling 2024 and hides a real duplicate of 0326; and
+# the `s#.*/#` before the `sed` is mandatory because the path with folder
+# (`supabase/migrations/…`) does not match the anchor (measured: 0 output lines).
 # ─────────────────────────────────────────────────────────────────────────────
 pop_nnnn_de() { pop_campos | sed 's#.*/##' | sed -nE 's/^[0-9]{14}_([0-9]{4})_.*$/\1/p'; }
 
-# pop_campos — stdin no formato de `pop_migrations` ("<rev> <nome>"), stdout só
-# com os NOMES. Sem ele, todo teste de colisão teria de lembrar de tirar a
-# ref da frente, e um `^` de âncora casaria a linha errada em silêncio.
+# pop_campos — stdin in the format of `pop_migrations` ("<rev> <nome>"), stdout
+# with just the NAMES. Without it, every crash test would have to remember to take
+# the ref out of the front, and an anchor `^` would match the wrong line silently.
 pop_campos() { cut -d' ' -f2-; }
 
-# pop_teto_da_populacao — o MAIOR NNNN já usado na população que entrou.
+# pop_teto_da_populacao — the BIGGEST NNNN ever used on the incoming population.
 pop_teto_da_populacao() { pop_nnnn_de | sort -n | tail -1; }
 
-# pop_tem_nnnn <nnnn> — o NNNN já está em uso na população? Sai 0 se sim.
-# Entrada: a lista de `pop_migrations` ("<ref> <nome>"). O padrão casa o NNNN na
-# POSIÇÃO do nome canônico e não qualquer "_NNNN_": é a mesma âncora de
-# `pop_nnnn_de`, e é ela que impede 0400 de casar em `…_0400_` e também
-# `0400` de casar no meio de `_10400_`.
+# pop_tem_nnnn <nnnn> — is NNNN already in use in the population? Leave 0 if
+# yes. Input: the list of `pop_migrations` ("<ref> <nome>"). The pattern
+# matches the NNNN in the POSITION of the canonical name and not any "_NNNN_":
+# it is the same anchor as `pop_nnnn_de`, and it is what prevents 0400 from
+# matching in `…_0400_` and also `0400` from marrying in the middle of `_10400_`.
 pop_tem_nnnn() { pop_campos | grep -qE "[0-9]{14}_${1}_"; }
 
-# pop_ts_em_uso <timestamp> — o instantâneo já está em uso? Mesma posição, outro
-# campo: o Supabase usa o timestamp como identidade da migration.
+# pop_ts_em_uso <timestamp> — is the snapshot already in use? Same
+# position, different field: Supabase uses the timestamp as the migration identity.
 pop_ts_em_uso() { pop_campos | grep -qE "^${1}_[0-9]{4}_"; }
 
-# pop_dica_proximo_livre <nnnn> <base> <populacao> — a dica de renumeração.
+# pop_dica_proximo_livre <nnnn> <base> <population> — the renumbering tip.
 #
-# A dica anterior ("Próximo livre: … | tail -1") era DUAS coisas erradas de uma
-# vez: devolvia o MAIOR número já usado (não o próximo livre — 0335, que já
-# existia na main, era declarado "livre"), e media só a `origin/main` com um `sed`
-# guloso que pegava o número do slug. Agora devolve o MAIOR + 1, contado sobre a
-# MESMA população que o hook confere, e diz sobre qual população foi.
-pop_dica_proximo_livre() { # $1 = o NNNN em colisão, $2 = base, $3 = população
+# The previous tip ("Próximo livre: … | tail -1") was TWO things wrong at once: it
+# returned the BIGGEST number ever used (not the next free one — 0335, which
+# already existed in the main, was declared "livre"), and only measured `origin/main`
+# with a greedy `sed` that took the slug number. Now it returns the BIGGEST + 1,
+# told about the SAME population that the hook checks, and says which population it was.
+pop_dica_proximo_livre() { # $1 = the colliding NNNN, $2 = base, $3 = population
   local colidindo="$1" base="${2:-}" pop="${3:-}"
   local teto proximo
   teto="$(pop_nnnn_de <<<"$pop" | sort -n | tail -1)"
@@ -265,10 +265,10 @@ pop_dica_proximo_livre() { # $1 = o NNNN em colisão, $2 = base, $3 = populaçã
   pop_aviso_populacao "$base" | sed 's/^/  /'
 }
 
-# pop_aviso_populacao — a linha que DECLARA o que a conta não cobriu.
-# População sem escopo declarado é o defeito que a #1155 registrou: número sem
-# régua declarada é número que alguém renumera errado.
-pop_aviso_populacao() { # $1 = "base" ou vazio; $2 = nome da base
+# pop_aviso_populacao — the line that STATES what the bill did not cover.
+# Population without a declared scope is the defect that #1155 registered: a number
+# without a declared measurement criterion is a number that someone renumbers wrong.
+pop_aviso_populacao() { # $1 = "base" or empty; $2 = base name
   local base="${1:-}" nome="${2:-origin/main}"
   if [ -z "$base" ]; then
     printf 'NÃO MEDIDO: a main do PRODUTO (remoto que aponta para melgarafael/DeskcommCRM) não está neste clone.\n'

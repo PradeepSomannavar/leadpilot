@@ -76,7 +76,7 @@
 -- forward-fix da 0041), e as duas dentro desta mesma função. Não há segundo
 -- caminho de decifra para consertar — a guarda num lugar só cobre todo leitor
 -- (webhooks WAHA/Nuvemshop, credencial do Google, tokens da agenda, Zernio,
--- Meta, rag-indexer, call-webhook). `tests/unit/credencial-de-enfeite-nao-derruba-a-leitura.test.ts`
+-- Meta, rag-indexer, call-webhook). `tests/unit/credential-of-enfeite-not-takes-down-to-read.test.ts`
 -- cobra isso: toda chamada a `pgp_sym_decrypt` no baseline tem de viver dentro
 -- de uma definição de `fn_decrypt_oauth` — e a última delas (a que fica
 -- instalada) tem de ter as três guardas antes da chamada.

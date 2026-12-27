@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# pre-commit do contribuidor — dois guardas, e só os irreversíveis.
+# Armado por: bash .agents/skills/deskcomm-contribute/scripts/armar-hooks.sh
+set -euo pipefail
+aqui="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+"$aqui/check-migration-triple.sh"
+"$aqui/notify-identity.sh" || true   # aviso, nunca bloqueio

@@ -1,204 +1,181 @@
-/**
- * Montagem do SELECT do banco externo — UMA vez, para todos os motores.
- *
- * O `SELECT` é MONTADO NO SERVIDOR: os identificadores são quotados e validados
- * contra o catálogo (`permitidas`) e os valores viram parâmetros — nunca
- * concatenação. O filtro é um vocabulário FECHADO de operadores; não existe
- * caminho por onde texto do usuário vire SQL.
- *
- * O que muda por motor é só a SINTAXE (`SintaxeSql`): como quotar um nome, como
- * marcar um valor e como comparar texto sem diferenciar caixa nem espaço. O
- * vocabulário de operadores, a validação de coluna e os tetos de linhas são os
- * mesmos nos dois — e por isso moram aqui, em um lugar só.
- *
- * O limite tem DOIS níveis: o `max_rows` da conexão e o teto absoluto
- * `LIMITE_LINHAS.maximo`, que nem o admin ultrapassa.
- */
-import { LIMITE_LINHAS, LIMITE_PADRAO_DA_GRADE } from "./limites";
-import type { OperadorDeFiltro, PedidoDeLeitura } from "./types";
 
-export const LIMITE_PADRAO = LIMITE_PADRAO_DA_GRADE;
+import { ROW_LIMIT, DEFAULT_GRID_LIMIT } from "./limits";
+import type { FilterOperator, ReadRequest } from "./types";
 
-/** Acima disso, um valor de célula é truncado antes de virar JSON. */
-export const MAX_TEXTO = 20_000;
+export const DEFAULT_LIMIT = DEFAULT_GRID_LIMIT;
 
-export class LeituraInvalidaError extends Error {
-  constructor(motivo: string) {
-    super(motivo);
+
+export const MAX_TEXT_LENGTH = 20_000;
+
+export class InvalidReadError extends Error {
+  constructor(reason: string) {
+    super(reason);
     this.name = "LeituraInvalidaError";
   }
 }
 
-export interface SintaxeSql {
-  /** Quota um identificador (tabela, coluna, schema) sem deixá-lo fechar a aspa por conta própria. */
-  quotar(nome: string): string;
-  /** Registra o valor em `values` e devolve o marcador do motor (`$n` ou `?`). */
-  marcador(values: unknown[], valor: unknown): string;
-  /** Escapa `%`, `_` e o próprio caractere de escape para um `like`. */
-  escaparLike(valor: string): string;
-  /** `like` que ignora caixa e espaços; `marcadorDoPadrao` já é o marcador do valor. */
-  comparaTexto(colunaQuotada: string, marcadorDoPadrao: string): string;
+export interface SqlSyntax {
+
+  quotar(nameLocal: string): string;
+
+  marcador(values: unknown[], value: unknown): string;
+
+  escaparLike(valueLocal: string): string;
+
+  comparaTexto(columnQuoted: string, markerOfDefault: string): string;
 }
 
-export const SINTAXE_POSTGRES: SintaxeSql = {
-  quotar: (nome) => `"${nome.replace(/"/g, '""')}"`,
-  marcador: (values, valor) => {
-    values.push(valor);
+export const POSTGRES_SYNTAX: SqlSyntax = {
+  quotar: (nameLocal2) => `"${nameLocal2.replace(/"/g, '""')}"`,
+  marcador: (values, valueLocal2) => {
+    values.push(valueLocal2);
     return `$${values.length}`;
   },
-  escaparLike: (valor) => valor.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_"),
-  comparaTexto: (coluna, marcador) =>
-    `replace(lower(cast(${coluna} as text)), ' ', '') like ${marcador} escape '\\'`,
+  escaparLike: (valueLocal3) => valueLocal3.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_"),
+  comparaTexto: (coluna, marker) =>
+    `replace(lower(cast(${coluna} as text)), ' ', '') like ${marker} escape '\\'`,
 };
 
-export const SINTAXE_MYSQL: SintaxeSql = {
-  quotar: (nome) => `\`${nome.replace(/`/g, "``")}\``,
-  marcador: (values, valor) => {
-    values.push(valor);
+export const MYSQL_SYNTAX: SqlSyntax = {
+  quotar: (nameLocal3) => `\`${nameLocal3.replace(/`/g, "``")}\``,
+  marcador: (values, valueLocal4) => {
+    values.push(valueLocal4);
     return "?";
   },
-  // `!` no lugar da barra: a barra muda de sentido conforme o `sql_mode`
-  // (`NO_BACKSLASH_ESCAPES`) e o `'\'` vindo do JavaScript não é portável.
-  escaparLike: (valor) => valor.replace(/!/g, "!!").replace(/%/g, "!%").replace(/_/g, "!_"),
-  comparaTexto: (coluna, marcador) =>
-    `replace(lower(cast(${coluna} as char)), ' ', '') like ${marcador} escape '!'`,
+
+
+  escaparLike: (valueLocal5) => valueLocal5.replace(/!/g, "!!").replace(/%/g, "!%").replace(/_/g, "!_"),
+  comparaTexto: (coluna, markerLocal) =>
+    `replace(lower(cast(${coluna} as char)), ' ', '') like ${markerLocal} escape '!'`,
 };
 
-function exigirColuna(coluna: string, permitidas: ReadonlySet<string>): void {
-  if (!permitidas.has(coluna)) {
-    throw new LeituraInvalidaError(`coluna_inexistente:${coluna}`);
+function requireColumn(coluna: string, allowed: ReadonlySet<string>): void {
+  if (!allowed.has(coluna)) {
+    throw new InvalidReadError(`coluna_inexistente:${coluna}`);
   }
 }
 
-/** Traduz um filtro em cláusula + parâmetros. Reutiliza o vetor de values. */
-function clausulaDeFiltro(
-  sintaxe: SintaxeSql,
-  operador: OperadorDeFiltro,
-  colunaQuotada: string,
-  valor: unknown,
+
+function filterClause(
+  syntax: SqlSyntax,
+  operator: FilterOperator,
+  columnQuotedLocal: string,
+  valueLocal6: unknown,
   values: unknown[],
 ): string {
-  const placeholder = (v: unknown): string => sintaxe.marcador(values, v);
+  const placeholder = (v: unknown): string => syntax.marcador(values, v);
 
-  switch (operador) {
+  switch (operator) {
     case "eq":
-      return valor === null || valor === undefined
-        ? `${colunaQuotada} is null`
-        : `${colunaQuotada} = ${placeholder(valor)}`;
+      return valueLocal6 === null || valueLocal6 === undefined
+        ? `${columnQuotedLocal} is null`
+        : `${columnQuotedLocal} = ${placeholder(valueLocal6)}`;
     case "ne":
-      return valor === null || valor === undefined
-        ? `${colunaQuotada} is not null`
-        : `${colunaQuotada} <> ${placeholder(valor)}`;
+      return valueLocal6 === null || valueLocal6 === undefined
+        ? `${columnQuotedLocal} is not null`
+        : `${columnQuotedLocal} <> ${placeholder(valueLocal6)}`;
     case "gt":
-      return `${colunaQuotada} > ${placeholder(valor)}`;
+      return `${columnQuotedLocal} > ${placeholder(valueLocal6)}`;
     case "gte":
-      return `${colunaQuotada} >= ${placeholder(valor)}`;
+      return `${columnQuotedLocal} >= ${placeholder(valueLocal6)}`;
     case "lt":
-      return `${colunaQuotada} < ${placeholder(valor)}`;
+      return `${columnQuotedLocal} < ${placeholder(valueLocal6)}`;
     case "lte":
-      return `${colunaQuotada} <= ${placeholder(valor)}`;
+      return `${columnQuotedLocal} <= ${placeholder(valueLocal6)}`;
     case "contem": {
-      // C-008: match TOLERANTE A ESPAÇOS. O modelo manda "cb250"/"CB250" e a base
-      // tem "CB 250 F Twister" — o ILIKE simples devolvia ZERO linhas e a IA
-      // concluía "não temos" mesmo existindo. Comparamos ignorando espaços e
-      // caixa nos DOIS lados.
-      const alvo = sintaxe.escaparLike(String(valor).toLowerCase().replace(/\s+/g, ""));
-      return sintaxe.comparaTexto(colunaQuotada, placeholder(`%${alvo}%`));
+
+
+      const target = syntax.escaparLike(String(valueLocal6).toLowerCase().replace(/\s+/g, ""));
+      return syntax.comparaTexto(columnQuotedLocal, placeholder(`%${target}%`));
     }
     case "comeca_com": {
-      const alvo = sintaxe.escaparLike(String(valor).toLowerCase().replace(/\s+/g, ""));
-      return sintaxe.comparaTexto(colunaQuotada, placeholder(`${alvo}%`));
+      const targetLocal = syntax.escaparLike(String(valueLocal6).toLowerCase().replace(/\s+/g, ""));
+      return syntax.comparaTexto(columnQuotedLocal, placeholder(`${targetLocal}%`));
     }
     case "in": {
-      if (!Array.isArray(valor)) throw new LeituraInvalidaError("in_exige_array");
-      if (valor.length === 0) return "false";
-      const placeholders = valor.map((v) => placeholder(v));
-      return `${colunaQuotada} in (${placeholders.join(", ")})`;
+      if (!Array.isArray(valueLocal6)) throw new InvalidReadError("in_exige_array");
+      if (valueLocal6.length === 0) return "false";
+      const placeholders = valueLocal6.map((v) => placeholder(v));
+      return `${columnQuotedLocal} in (${placeholders.join(", ")})`;
     }
     case "nulo":
-      return `${colunaQuotada} is null`;
+      return `${columnQuotedLocal} is null`;
     case "nao_nulo":
-      return `${colunaQuotada} is not null`;
+      return `${columnQuotedLocal} is not null`;
     default: {
-      const exaustivo: never = operador;
-      throw new LeituraInvalidaError(`operador_desconhecido:${String(exaustivo)}`);
+      const exhaustive: never = operator;
+      throw new InvalidReadError(`operador_desconhecido:${String(exhaustive)}`);
     }
   }
 }
 
-export interface ConsultaMontada {
+export interface BuiltQuery {
   text: string;
   values: unknown[];
   limite: number;
   offset: number;
 }
 
-/**
- * Monta o SELECT. `permitidas` é o conjunto de colunas REAIS da tabela, lido do
- * catálogo — qualquer nome fora dele é recusado.
- */
-export function montarConsultaCom(
-  sintaxe: SintaxeSql,
-  pedido: PedidoDeLeitura,
-  permitidas: ReadonlySet<string>,
-  opcoes: { limiteMax?: number } = {},
-): ConsultaMontada {
-  if (!pedido.schema || !pedido.tabela) {
-    throw new LeituraInvalidaError("tabela_obrigatoria");
+
+export function buildQueryWith(
+  syntaxLocal: SqlSyntax,
+  request: ReadRequest,
+  allowedLocal: ReadonlySet<string>,
+  options: { limiteMax?: number } = {},
+): BuiltQuery {
+  if (!request.schema || !request.tabela) {
+    throw new InvalidReadError("tabela_obrigatoria");
   }
 
-  const colunas = [...new Set(pedido.colunas)];
-  for (const c of colunas) exigirColuna(c, permitidas);
+  const columns = [...new Set(request.colunas)];
+  for (const c of columns) requireColumn(c, allowedLocal);
 
   const values: unknown[] = [];
-  const clausulas: string[] = [];
-  for (const filtro of pedido.filtros) {
-    exigirColuna(filtro.coluna, permitidas);
-    clausulas.push(clausulaDeFiltro(sintaxe, filtro.operador, sintaxe.quotar(filtro.coluna), filtro.valor, values));
+  const clauses: string[] = [];
+  for (const filter of request.filtros) {
+    requireColumn(filter.coluna, allowedLocal);
+    clauses.push(filterClause(syntaxLocal, filter.operador, syntaxLocal.quotar(filter.coluna), filter.valor, values));
   }
 
-  let ordem = "";
-  if (pedido.ordem) {
-    exigirColuna(pedido.ordem.coluna, permitidas);
-    ordem = ` order by ${sintaxe.quotar(pedido.ordem.coluna)} ${pedido.ordem.desc ? "desc" : "asc"}`;
+  let order = "";
+  if (request.ordem) {
+    requireColumn(request.ordem.coluna, allowedLocal);
+    order = ` order by ${syntaxLocal.quotar(request.ordem.coluna)} ${request.ordem.desc ? "desc" : "asc"}`;
   }
 
-  // O teto efetivo é o da conexão, nunca acima do absoluto; um `limiteMax`
-  // inválido (NaN/negativo) cai no absoluto em vez de abrir a porteira.
-  const tetoDaConexao = Math.floor(opcoes.limiteMax ?? LIMITE_LINHAS.maximo);
-  const teto = Math.min(
-    LIMITE_LINHAS.maximo,
-    Number.isFinite(tetoDaConexao) && tetoDaConexao > 0 ? tetoDaConexao : LIMITE_LINHAS.maximo,
+
+
+  const capFromConnection = Math.floor(options.limiteMax ?? ROW_LIMIT.maximo);
+  const cap = Math.min(
+    ROW_LIMIT.maximo,
+    Number.isFinite(capFromConnection) && capFromConnection > 0 ? capFromConnection : ROW_LIMIT.maximo,
   );
-  const limite = Math.min(teto, Math.max(1, Math.floor(pedido.limite) || LIMITE_PADRAO));
-  const offset = Math.max(0, Math.floor(pedido.offset) || 0);
-  const projecao = colunas.length > 0 ? colunas.map((c) => sintaxe.quotar(c)).join(", ") : "*";
-  const onde = clausulas.length > 0 ? ` where ${clausulas.join(" and ")}` : "";
+  const limit = Math.min(cap, Math.max(1, Math.floor(request.limite) || DEFAULT_LIMIT));
+  const offset = Math.max(0, Math.floor(request.offset) || 0);
+  const projection = columns.length > 0 ? columns.map((c) => syntaxLocal.quotar(c)).join(", ") : "*";
+  const onde = clauses.length > 0 ? ` where ${clauses.join(" and ")}` : "";
 
   const text =
-    `select ${projecao} from ${sintaxe.quotar(pedido.schema)}.${sintaxe.quotar(pedido.tabela)}` +
-    `${onde}${ordem} limit ${limite} offset ${offset}`;
+    `select ${projection} from ${syntaxLocal.quotar(request.schema)}.${syntaxLocal.quotar(request.tabela)}` +
+    `${onde}${order} limit ${limit} offset ${offset}`;
 
-  return { text, values, limite, offset };
+  return { text, values, limite: limit, offset };
 }
 
-/**
- * Valor de célula pronto para virar JSON. `prefixoBinario` é do motor: o
- * PostgreSQL devolve bytea como `\x…`, o MySQL como `0x…`.
- */
-export function serializarValor(v: unknown, prefixoBinario: string): unknown {
+
+export function serializeValue(v: unknown, binaryPrefix: string): unknown {
   if (v === null || v === undefined) return null;
   if (typeof v === "bigint") return v.toString();
   if (v instanceof Date) return v.toISOString();
-  if (Buffer.isBuffer(v) || v instanceof Uint8Array) return `${prefixoBinario}${Buffer.from(v).toString("hex")}`;
-  if (typeof v === "string" && v.length > MAX_TEXTO) {
-    return `${v.slice(0, MAX_TEXTO)}…(truncado, ${v.length} chars)`;
+  if (Buffer.isBuffer(v) || v instanceof Uint8Array) return `${binaryPrefix}${Buffer.from(v).toString("hex")}`;
+  if (typeof v === "string" && v.length > MAX_TEXT_LENGTH) {
+    return `${v.slice(0, MAX_TEXT_LENGTH)}…(truncado, ${v.length} chars)`;
   }
   return v;
 }
 
-export function serializarLinha(linha: Record<string, unknown>, prefixoBinario: string): Record<string, unknown> {
-  const saida: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(linha)) saida[k] = serializarValor(v, prefixoBinario);
-  return saida;
+export function serializeRow(row: Record<string, unknown>, binaryPrefixLocal: string): Record<string, unknown> {
+  const output: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) output[k] = serializeValue(v, binaryPrefixLocal);
+  return output;
 }

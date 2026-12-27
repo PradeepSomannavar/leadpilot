@@ -35,7 +35,7 @@
 -- ou do sticky dele), nenhuma linha reescrita.
 
 -- IMPORTANTE — por que `= any (array[...])` e não `in (...)`:
--- a cerca `tests/unit/desfecho-da-captacao-um-vocabulario-so.test.ts` acha o
+-- a cerca `tests/unit/outcome-of-lead-capture-one-vocabulary-only.test.ts` acha o
 -- CHECK de `webhook_lead_captures.outcome` pela ÚLTIMA ocorrência, no
 -- `baseline.sql` inteiro, da grafia `outcome` + `in (...)`. Um apêndice novo, no fim do
 -- arquivo, com essa mesma grafia para OUTRA tabela cega a cerca (ela passa a

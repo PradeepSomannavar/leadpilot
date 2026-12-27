@@ -2,49 +2,37 @@ import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
-import { chaveDaRequisicao, comIdempotencia } from "@/lib/api/idempotency";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
+import { requestKey, withIdempotency } from "@/lib/api/idempotency";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO } from "@/lib/i18n/idiomas";
 import { validateRequest } from "@/lib/schemas";
 import {
-  criarRascunho,
-  JANELA_MAXIMA_HORAS,
-  JANELA_PADRAO_HORAS,
-  TEXTO_MAXIMO,
-} from "@/lib/inbox/rascunho-sugerido";
+  createDraft,
+  MAX_WINDOW_HOURS,
+  DEFAULT_WINDOW_HOURS,
+  MAX_TEXT_LENGTH,
+} from "@/lib/inbox/draft-suggested";
 
 export const dynamic = "force-dynamic";
 
-type Ctx = { params: Promise<{ id: string }> };
+type RouteContext = { params: Promise<{ id: string }> };
 
-/** O que a rota devolve — é também o que o recibo de idempotência guarda. */
-type Resposta = { draft_id: string; url: string };
+/** What the route returns, also stored in the idempotency receipt. */
+type DraftResponse = { draft_id: string; url: string };
 
-/** Tag do endpoint no recibo de idempotência. Muda de rota muda de recibo. */
+/** Endpoint tag in the idempotency receipt. A different route uses a different receipt. */
 const ENDPOINT = "/api/v1/conversations/[id]/drafts";
 
 /**
- * POST /api/v1/conversations/[id]/drafts — a porta de criação do rascunho
- * sugerido por integração (issue #1611).
- *
- * Devolve a URL; NUNCA envia mensagem. Quem recebe o link abre a conversa com o
- * texto no `Composer` e o aviso de origem, e só um clique de gente manda.
- *
- * Auth-dual (sessão OU Bearer `dsk_...` com escopo `mcp:write`) — a mesma
- * metade que `POST /api/v1/conversations/open-with-contact` já aceita, porque a
- * conversa pode nascer ali. O rate limit por token é o mesmo das outras portas
- * que aceitam Bearer (`tetoDeEscritaDoToken`): o que não é contado na rota não
- * é contado em lugar nenhum.
- *
- * Com `Idempotency-Key`, `comIdempotencia` reserva a chave ANTES do efeito: a
- * retentativa da integração recebe o recibo em vez de criar o segundo rascunho.
+ * POST /api/v1/conversations/[id]/drafts — creates a draft suggested by an
+ * integration (issue #1611).
  */
-export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -56,78 +44,77 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  // O ramo do token não traz idioma: cai no padrão do produto.
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? IDIOMA_PADRAO);
+  // The token branch has no language, so use the product default.
+  const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
 
-  const teto = await tetoDeEscritaDoToken(authz, "drafts", requestId);
-  if (teto) return teto;
+  const writeLimit = await tokenWriteLimit(authz, "drafts", requestId);
+  if (writeLimit) return writeLimit;
 
   const { id } = await ctx.params;
   if (!z.string().uuid().safeParse(id).success) {
-    return fail("validation_error", t("Conversa inválida."), 422, { requestId });
+    return fail("validation_error", t("Invalid conversation."), 422, { requestId });
   }
 
   let input;
   try {
     input = await validateRequest(
       z.object({
-        texto: z.string().min(1).max(TEXTO_MAXIMO),
+        texto: z.string().min(1).max(MAX_TEXT_LENGTH),
         origem: z.string().trim().min(1).max(64).default("integracao"),
         expira_em_horas: z
           .number()
           .int()
           .min(1)
-          .max(JANELA_MAXIMA_HORAS)
-          .default(JANELA_PADRAO_HORAS),
+          .max(MAX_WINDOW_HOURS)
+          .default(DEFAULT_WINDOW_HOURS),
       }),
       req,
     );
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
-  // Idempotency-Key, quando vem, tem de ser UUID — mesma régua de
-  // `message-templates` e do contrato (spec 01 §7.3).
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  // If present, Idempotency-Key must be a UUID, following `message-templates`
+  // and the contract (spec 01 §7.3).
+  const idempotencyKey = requestKey(req);
+  if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
-  // Em constantes antes do fechamento: `criar()` é declaração (hoisted), e o TS
-  // não leva para dentro dela o estreitamento de `authz.ok` nem o tipo do `let`.
+  // Capture values before the closure: `create()` is a hoisted declaration, and
+  // TypeScript does not carry the `authz.ok` narrowing or the `let` type into it.
   const { supabase, organizationId, actor, apiTokenId } = authz;
-  const dados = input;
+  const data = input;
 
   /**
-   * O efeito. Lança em falha de propósito: recibo de operação que falhou seria
-   * pior que não ter idempotência — o cliente retentaria e receberia o replay
-   * de uma criação que nunca existiu.
+   * The effect. Intentionally throws on failure: a receipt for a failed operation
+   * would be worse than no idempotency, since retries would replay the failure …
    */
-  async function criar(): Promise<Resposta> {
-    const resultado = await criarRascunho(supabase, {
+  async function create(): Promise<DraftResponse> {
+    const result = await createDraft(supabase, {
       organizationId,
       conversationId: id,
-      texto: dados.texto,
-      origem: dados.origem,
-      expiraEmHoras: dados.expira_em_horas,
+      texto: data.texto,
+      origem: data.origem,
+      expiraEmHoras: data.expira_em_horas,
       apiTokenId: apiTokenId ?? null,
     });
 
-    if (!resultado.ok) {
-      if (resultado.motivo === "conversa_nao_encontrada") {
-        throw new ApiError(404, "not_found", undefined, requestId, t("Conversa não encontrada."));
+    if (!result.ok) {
+      if (result.motivo === "conversa_nao_encontrada") {
+        throw new ApiError(404, "not_found", undefined, requestId, t("Conversation not found."));
       }
-      const mensagem =
-        resultado.motivo === "origem_invalida"
-          ? "Origem do rascunho inválida."
-          : "Texto do rascunho inválido.";
-      throw new ApiError(422, "validation_error", undefined, requestId, t(mensagem));
+      const message =
+        result.motivo === "origem_invalida"
+          ? "Invalid draft source."
+          : "Invalid draft text.";
+      throw new ApiError(422, "validation_error", undefined, requestId, t(message));
     }
 
     await audit({
@@ -138,50 +125,50 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       resourceType: "conversation",
       resourceId: id,
       requestId,
-      metadata: { draft_id: resultado.draftId, origem: dados.origem },
+      metadata: { draft_id: result.draftId, origem: data.origem },
     });
 
-    return { draft_id: resultado.draftId, url: resultado.url };
+    return { draft_id: result.draftId, url: result.url };
   }
 
   try {
-    // Sem a chave, o caminho é o de sempre: ela só existe quando quem chama
-    // quer retentativa segura.
-    const desfecho =
-      chave === null
-        ? ({ tipo: "executou", resposta: await criar(), status: 201 } as const)
-        : await comIdempotencia({
+    // Without a key, use the existing path. A key is provided only when the
+    // caller wants safe retries.
+    const outcome =
+      idempotencyKey === null
+        ? ({ tipo: "executou", resposta: await create(), status: 201 } as const)
+        : await withIdempotency({
             db: supabase,
             organizationId,
             endpoint: ENDPOINT,
-            chave,
-            // O caminho entra no corpo: a MESMA chave em OUTRA conversa é
-            // conflito, e não replay do rascunho da primeira.
-            corpo: { conversation_id: id, ...dados },
-            executar: async () => ({ resposta: await criar(), status: 201 }),
+            chave: idempotencyKey,
+            // The path is included in the body: the SAME key on ANOTHER
+            // conversation is a conflict, not a replay of the first draft.
+            corpo: { conversation_id: id, ...data },
+            executar: async () => ({ resposta: await create(), status: 201 }),
           });
 
-    if (desfecho.tipo === "conflito") {
+    if (outcome.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
-        t("Esta chave de idempotência já foi usada com outro conteúdo."),
+        t("This idempotency key has already been used with different content."),
         409,
         { requestId },
       );
     }
-    // `em_curso` não é conflito: aqui a chave está CERTA e retentar resolve.
-    if (desfecho.tipo === "em_curso") {
+    // `em_curso` is not a conflict: the key is CORRECT, and retrying will resolve it.
+    if (outcome.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
-        t("A mesma requisição ainda está em curso. Tente de novo em instantes."),
+        t("The same request is still in progress. Try again in a moment."),
         409,
         { requestId },
       );
     }
 
-    return ok(desfecho.resposta, { status: 201, requestId });
-  } catch (err) {
-    if (err instanceof ApiError) return fail(err.code, err.message, err.status, { requestId });
-    throw err;
+    return ok(outcome.resposta, { status: 201, requestId });
+  } catch (error) {
+    if (error instanceof ApiError) return fail(error.code, error.message, error.status, { requestId });
+    throw error;
   }
 }

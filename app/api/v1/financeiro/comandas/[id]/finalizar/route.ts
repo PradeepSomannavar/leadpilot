@@ -1,19 +1,4 @@
-/**
- * FINALIZAR a comanda — as seis coisas numa transação só.
- *
- * A rota não faz nenhuma delas: quem faz é `fn_finalizar_comanda`, e isso é o
- * desenho, não preguiça. Marcar a venda, gerar comissão por item, lançar a
- * entrada na conta da forma de pagamento, dar o ponto de fidelidade e concluir o
- * agendamento precisam acontecer juntos ou não acontecer — e "juntos" em
- * TypeScript, com seis chamadas ao PostgREST, é seis oportunidades de parar no
- * meio com metade do dinheiro registrado.
- *
- * A função também trava a linha (`for update`), o que a torna idempotente de
- * fato: dois toques no botão devolvem o mesmo desfecho, não dois lançamentos.
- *
- * ⚠️ Ela exige `auth.uid()` e papel `agent`. Chamar com o client admin levanta
- * `comanda_forbidden` — o client de sessão aqui não é preferência de estilo.
- */
+/** CLOSE the tab — the six things in a single transaction. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -21,9 +6,9 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { finalizarSchema } from "@/lib/financeiro/comanda";
+import { finalizeSchema } from "@/lib/finance/service-order";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,54 +16,46 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/**
- * O erro do banco vira resposta com nome.
- *
- * Cada um destes é uma recusa DELIBERADA da função, escrita no corpo dela. Sem
- * esta tradução, todos chegariam como 500 "internal_error" — e `forma_sem_conta`
- * viraria "erro no servidor" quando o que falta é alguém escolher a conta de
- * destino numa tela de configuração.
- */
-function traduzirErro(mensagem: string): { code: string; status: number; texto: string } | null {
-  if (mensagem.includes("comanda_forbidden")) {
-    return { code: "forbidden", status: 403, texto: "Sem permissão para finalizar comandas." };
+/** The database error becomes a named response. */
+function translateError(message: string): { code: string; status: number; texto: string } | null {
+  if (message.includes("comanda_forbidden")) {
+    return { code: "forbidden", status: 403, texto: "No permission to close tabs." };
   }
-  if (mensagem.includes("comanda_nao_encontrada")) {
-    return { code: "not_found", status: 404, texto: "Comanda não encontrada." };
+  if (message.includes("comanda_nao_encontrada")) {
+    return { code: "not_found", status: 404, texto: "Tab not found." };
   }
-  if (mensagem.includes("comanda_cancelada")) {
-    return { code: "conflict", status: 409, texto: "Comanda cancelada não pode ser finalizada." };
+  if (message.includes("comanda_cancelada")) {
+    return { code: "conflict", status: 409, texto: "A canceled tab can't be closed." };
   }
-  if (mensagem.includes("forma_sem_conta")) {
+  if (message.includes("forma_sem_conta")) {
     return {
       code: "validation_failed",
       status: 422,
       texto:
-        "Esta forma de pagamento ainda não tem conta de destino. Defina em Configurações › Financeiro.",
+        "This payment method doesn't have a destination account yet. Set it in Settings › Finance.",
     };
   }
-  if (mensagem.includes("forma_de_pagamento_invalida")) {
-    return { code: "validation_failed", status: 422, texto: "Forma de pagamento inválida." };
+  if (message.includes("forma_de_pagamento_invalida")) {
+    return { code: "validation_failed", status: 422, texto: "Invalid payment method." };
   }
   return null;
 }
 
 export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = finalizarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+  const parsed = finalizeSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -89,34 +66,34 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { data, error } = await supabase.rpc("fn_finalizar_comanda", {
     p_org: authz.org.orgId,
     p_sale: id,
-    p_payment_method: lido.data.payment_method_id,
-    p_loyalty_points: lido.data.loyalty_points,
+    p_payment_method: parsed.data.payment_method_id,
+    p_loyalty_points: parsed.data.loyalty_points,
   });
 
   if (error) {
-    const traduzido = traduzirErro(error.message);
-    if (traduzido) {
-      return fail(traduzido.code as never, traduzido.texto, traduzido.status as never, { requestId });
+    const translated = translateError(error.message);
+    if (translated) {
+      return fail(translated.code as never, translated.texto, translated.status as never, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
 
-  const desfecho = (data ?? {}) as { sale_id?: string; ja_finalizada?: boolean };
+  const outcome = (data ?? {}) as { sale_id?: string; ja_finalizada?: boolean };
 
-  // Auditar a chamada REPETIDA seria contar duas vezes o mesmo faturamento para
-  // quem for ler o audit depois. A função diz qual das duas aconteceu.
-  if (!desfecho.ja_finalizada) {
+  // Auditing the REPEATED call would count the same billing twice for
+  // whoever reads the audit later. The function says which of the two happened.
+  if (!outcome.ja_finalizada) {
     await audit({
       action: "comanda.finalizada",
       resourceType: "sale",
       resourceId: id,
       requestId,
       metadata: {
-        payment_method_id: lido.data.payment_method_id,
-        loyalty_points: lido.data.loyalty_points,
+        payment_method_id: parsed.data.payment_method_id,
+        loyalty_points: parsed.data.loyalty_points,
       },
     });
   }
 
-  return ok(desfecho, { requestId });
+  return ok(outcome, { requestId });
 }

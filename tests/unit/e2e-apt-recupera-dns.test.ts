@@ -1,14 +1,3 @@
-/**
- * RUNNER SEM DNS REPETE O PREPARO, EM VEZ DE REPROVAR NA PRIMEIRA TENTATIVA.
- *
- * Medido em 11/11/2026 (runs 43014074395, 43023280678, 43027136525): o apt
- * devolvia `Temporary failure resolving` e fechava com `W: Some index files
- * failed to download`, que `recuperar_apt_e2e` lia como download do browser
- * e recusava repetir. O log abaixo é o do run 43014074395, parte 1, encurtado.
- *
- * Chama a função direto, com `sudo` e `sleep` falsos no PATH hermético: nada
- * dorme de verdade e nenhum processo da máquina de teste é alcançado.
- */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,11 +5,11 @@ import path from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { binariosDoSistema } from "../helpers/path-hermetico-do-preparo";
+import { systemBinaries } from "../helpers/path-preparation-hermetico";
 
-const RAIZ = path.resolve(__dirname, "../..");
+const ROOT = path.resolve(__dirname, "../..");
 
-const SEM_DNS = `Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
+const WITHOUT_DNS = `Get:1 file:/etc/apt/apt-mirrors.txt Mirrorlist [144 B]
 Ign:2 http://azure.archive.ubuntu.com/ubuntu resolute InRelease
 Ign:2 https://archive.ubuntu.com/ubuntu resolute InRelease
 Err:2 https://security.ubuntu.com/ubuntu resolute InRelease
@@ -38,26 +27,26 @@ afterEach(() => {
   for (const dir of temporarios.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-function recuperar(log: string, tentativa = 1, ambiente = "github-hosted") {
-  const raiz = mkdtempSync(path.join(tmpdir(), "e2e-apt-dns-"));
-  temporarios.push(raiz);
-  const bin = path.join(raiz, "bin");
+function recover(log: string, attempt = 1, environment = "github-hosted") {
+  const root = mkdtempSync(path.join(tmpdir(), "e2e-apt-dns-"));
+  temporarios.push(root);
+  const bin = path.join(root, "bin");
   mkdirSync(bin);
-  const chamadas = path.join(raiz, "chamadas.log");
-  writeFileSync(chamadas, "");
-  writeFileSync(path.join(raiz, "apt.log"), log);
-  for (const nome of ["sudo", "sleep"]) {
-    writeFileSync(path.join(bin, nome), `#!/bin/sh\necho "${nome} $*" >> "$TEST_LOG"\n`);
-    chmodSync(path.join(bin, nome), 0o755);
+  const calls = path.join(root, "chamadas.log");
+  writeFileSync(calls, "");
+  writeFileSync(path.join(root, "apt.log"), log);
+  for (const name of ["sudo", "sleep"]) {
+    writeFileSync(path.join(bin, name), `#!/bin/sh\necho "${name} $*" >> "$TEST_LOG"\n`);
+    chmodSync(path.join(bin, name), 0o755);
   }
   const r = spawnSync(
     "bash",
-    ["-e", "-c", `source scripts/ci/apt-e2e-failover.sh; recuperar_apt_e2e 124 "${raiz}/apt.log" ${tentativa}`],
+    ["-e", "-c", `source scripts/ci/apt-e2e-failover.sh; recuperar_apt_e2e 124 "${root}/apt.log" ${attempt}`],
     {
-      cwd: RAIZ,
+      cwd: ROOT,
       env: {
-        ...process.env, PATH: `${bin}:${binariosDoSistema(path.join(raiz, "sistema"))}`,
-        GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: ambiente, TEST_LOG: chamadas,
+        ...process.env, PATH: `${bin}:${systemBinaries(path.join(root, "sistema"))}`,
+        GITHUB_ACTIONS: "true", RUNNER_ENVIRONMENT: environment, TEST_LOG: calls,
       },
       encoding: "utf-8",
       timeout: 10_000,
@@ -66,46 +55,46 @@ function recuperar(log: string, tentativa = 1, ambiente = "github-hosted") {
   return {
     status: r.status,
     saida: r.stdout + r.stderr,
-    chamadas: readFileSync(chamadas, "utf-8").split("\n").filter(Boolean),
+    chamadas: readFileSync(calls, "utf-8").split("\n").filter(Boolean),
   };
 }
 
-describe("preparo do E2E com o runner sem DNS", () => {
-  it("o log medido repete: limpa o apt, espera e não troca o espelho", () => {
-    const r = recuperar(SEM_DNS);
+describe("preparing E2E with the runner without DNS", () => {
+  it("the measured log repeats: cleans the apt, waits and does not change the mirror", () => {
+    const r = recover(WITHOUT_DNS);
     expect(r.status, r.saida).toBe(0);
     expect(r.saida).toContain("resolução de nome (DNS)");
     expect(r.chamadas).toEqual(["sudo pkill -KILL -x apt-get", "sudo dpkg --configure -a", "sleep 20"]);
   });
 
-  it("repete também quando o browser chegou a tentar o download, esperando mais na 2ª", () => {
-    const r = recuperar(SEM_DNS + BROWSER, 2);
+  it("also repeats when the browser tried to download, waiting longer on the 2nd", () => {
+    const r = recover(WITHOUT_DNS + BROWSER, 2);
     expect(r.status, r.saida).toBe(0);
     expect(r.chamadas).toEqual(["sudo pkill -KILL -x apt-get", "sudo dpkg --configure -a", "sleep 40"]);
   });
 
-  it("na 3ª tentativa devolve 0 sem trabalho novo: o erro final é do laço", () => {
-    const r = recuperar(SEM_DNS, 3);
+  it("on the 3rd attempt it returns 0 without new work: the final error is from the loop", () => {
+    const r = recover(WITHOUT_DNS, 3);
     expect(r.status, r.saida).toBe(0);
     expect(r.chamadas).toEqual([]);
   });
 
-  it("fora do runner descartável recusa antes de pkill, dpkg ou espera", () => {
-    const r = recuperar(SEM_DNS + BROWSER, 1, "self-hosted");
+  it("outside runner disposable refuses before pkill, dpkg or wait", () => {
+    const r = recover(WITHOUT_DNS + BROWSER, 1, "self-hosted");
     expect(r.status, r.saida).not.toBe(0);
     expect(r.saida).toContain("Recuperação APT recusada");
     expect(r.chamadas).toEqual([]);
   });
 
-  it("hash recusado continua fatal mesmo com falha de DNS no mesmo log", () => {
-    const r = recuperar(`${SEM_DNS}E: Hash Sum mismatch\n`);
+  it("refused hash remains fatal even with DNS failure in the same log", () => {
+    const r = recover(`${WITHOUT_DNS}E: Hash Sum mismatch\n`);
     expect(r.status, r.saida).not.toBe(0);
     expect(r.saida).toContain("Falha fatal no preparo APT");
     expect(r.chamadas).toEqual([]);
   });
 
-  it("falha de download sem erro de DNS continua fora do transporte APT", () => {
-    const r = recuperar(`Get:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease\n${BROWSER}Error: Failed to download Chromium\n`);
+  it("download failure without DNS error continues outside of APT transport", () => {
+    const r = recover(`Get:1 http://azure.archive.ubuntu.com/ubuntu resolute InRelease\n${BROWSER}Error: Failed to download Chromium\n`);
     expect(r.status, r.saida).not.toBe(0);
     expect(r.saida).toContain("Preparo falhou fora do transporte APT");
     expect(r.chamadas).toEqual([]);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -34,7 +34,7 @@ function EmptyChart() {
   const t = useT();
   return (
     <div className="flex h-40 items-center justify-center text-sm text-muted-foreground">
-      {t("Sem dados no período")}
+      {t("No data in this period")}
     </div>
   );
 }
@@ -54,7 +54,7 @@ function ChartCard({ title, children }: ChartCardProps) {
 }
 
 export function UsageCharts({ series }: UsageChartsProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const hasMessages = series.messages.some((p) => p.count > 0);
   const hasCost = series.ai_cost.some((p) => p.cents > 0);
@@ -63,7 +63,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
   return (
     <div className="grid gap-4 md:grid-cols-2">
       {/* Messages per day */}
-      <ChartCard title={t("Mensagens / dia")}>
+      <ChartCard title={t("Messages / day")}>
         {!hasMessages ? (
           <EmptyChart />
         ) : (
@@ -92,7 +92,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
                 width={45}
               />
               <Tooltip
-                formatter={(value) => [formatNumber(Number(value)), t("Mensagens")]}
+                formatter={(value) => [formatNumber(Number(value)), t("Messages")]}
                 labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
                 contentStyle={{
                   borderRadius: "8px",
@@ -114,7 +114,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
       </ChartCard>
 
       {/* AI Cost per day */}
-      <ChartCard title={t("Custo AI / dia (US$)")}>
+      <ChartCard title={t("AI cost / day (US$)")}>
         {!hasCost ? (
           <EmptyChart />
         ) : (
@@ -147,7 +147,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
                 width={70}
               />
               <Tooltip
-                formatter={(value) => [formatCurrency(Number(value)), t("Custo")]}
+                formatter={(value) => [formatCurrency(Number(value)), t("Cost")]}
                 labelFormatter={(label) => formatDateTick(String(label), tagDoIdioma)}
                 contentStyle={{
                   borderRadius: "8px",
@@ -170,7 +170,7 @@ export function UsageCharts({ series }: UsageChartsProps) {
 
       {/* AI Tokens per day — full width */}
       <div className="md:col-span-2">
-        <ChartCard title={t("AI Tokens / dia")}>
+        <ChartCard title={t("AI tokens / day")}>
           {!hasTokens ? (
             <EmptyChart />
           ) : (

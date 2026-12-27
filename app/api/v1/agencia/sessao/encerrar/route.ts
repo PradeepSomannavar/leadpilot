@@ -1,33 +1,32 @@
 import { randomUUID } from "node:crypto";
-import { seAgenciasDesligado } from "@/lib/agencias/modulo";
+import { ifAgenciesDisabled } from "@/lib/agencies/module";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarSessao, invalidarUsuario, sessaoDosCookies } from "@/lib/auth/cache-curto";
-/** Encerrar depende da posse da sessão, inclusive depois da revogação. */
+import { invalidateSession, invalidateUser, cookieSession } from "@/lib/auth/short-lived-cache";
+/** Ending the session requires owning it, even after revocation. */
 export async function POST() {
   const requestId = randomUUID();
-  const desligado = await seAgenciasDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await ifAgenciesDisabled(requestId);
+  if (disabled) return disabled;
   const db = await createClient();
   const {
     data: { user },
   } = await db.auth.getUser();
-  if (!user) return fail("unauthenticated", "Entre novamente.", 401, { requestId });
+  if (!user) return fail("unauthenticated", "Sign in again.", 401, { requestId });
   const { data, error } = await db.rpc("fn_agencia_encerrar_sessao");
   if (error)
-    return fail("upstream_unavailable", "Não foi possível encerrar o acesso ao cliente.", 503, {
+    return fail("upstream_unavailable", "Couldn't end access to the client.", 503, {
       requestId,
     });
   const store = await cookies();
-  // O contexto positivo também precisa cair antes da volta à agência. A
-  // invalidação por usuário atravessa os runtimes da rota e da página; a chave
-  // da sessão fecha a entrada específica quando ela estiver disponível.
-  invalidarUsuario(user.id);
-  const sessaoAtual = sessaoDosCookies(store.getAll());
-  if (sessaoAtual) invalidarSessao(sessaoAtual.chave);
+  // Invalidate the cached positive context before returning to the agency too.
+  // Per-user invalidation works across the route and page runtimes;
+  invalidateUser(user.id);
+  const currentSession = cookieSession(store.getAll());
+  if (currentSession) invalidateSession(currentSession.chave);
   if (data?.id) {
     store.set("active_org", data.agencia_id, {
       httpOnly: true,

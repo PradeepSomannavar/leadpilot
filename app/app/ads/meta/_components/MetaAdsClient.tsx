@@ -15,156 +15,131 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 import { useMetaAdAccounts, useMetaCampaigns } from "@/hooks/ads/useMetaAds";
 import { ApiError } from "@/lib/api/types";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-import { TabelaDeCampanhas } from "./TabelaDeCampanhas";
+import { CampaignsTable } from "./CampaignsTable";
 
-/**
- * O corpo da tela: escolher conta, escolher período, atualizar, ler.
- *
- * ─── Por que a falha aparece com FRASE, e não como "erro ao carregar" ───────
- *
- * Invariante 6 da doutrina de restrição de canal: caminho de falha visível. As
- * quatro causas reais desta tela pedem ações OPOSTAS de quem lê — colar um
- * token novo, refazer o token com outro escopo, esperar a cota voltar, ou
- * avisar quem mantém o sistema. Um texto genérico faria quem esbarrou na cota
- * ir gerar credencial nova (que não conserta e ainda gasta o tempo dele), e
- * quem está com o token expirado ficar recarregando a página.
- *
- * O `code` vem do `ApiError` do apiClient; as classes são as de
- * `lib/plataformas-de-anuncio/types.ts` e a tradução para HTTP está em
- * `app/api/v1/ads/meta/_falha.ts`.
- */
+/** Main screen: choose an account, choose a period, refresh, and read. */
 
-const MENSAGEM_POR_CODIGO: Record<string, string> = {
+const MESSAGE_BY_CODE: Record<string, string> = {
   ads_token_invalido:
-    "A plataforma recusou o token de acesso — ele expirou ou foi revogado. Gere um novo em Configurações › Meta Ads.",
+    "The platform rejected the access token — it expired or was revoked. Generate a new one in Settings › Meta Ads.",
   ads_permissao_insuficiente:
-    "O token não tem permissão de leitura de anúncios (ads_read), ou não alcança esta conta. Refaça o token no Meta for Developers marcando essa permissão.",
+    "The token doesn't have ad read permission (ads_read), or it can't reach this account. Regenerate the token on Meta for Developers with that permission checked.",
   ads_limite_de_chamadas:
-    "A plataforma limitou as chamadas por excesso de consultas. Espere alguns minutos antes de atualizar de novo.",
+    "The platform rate-limited the calls due to too many requests. Wait a few minutes before refreshing again.",
   ads_campo_invalido:
-    "A plataforma recusou um campo desta consulta. Isso é um problema do sistema, não da sua conta — avise quem mantém a instalação.",
-  ads_sem_conexao: "Nenhuma conta de anúncios conectada.",
+    "The platform rejected a field in this query. This is a system issue, not your account's — let whoever maintains the installation know.",
+  ads_sem_conexao: "No ad account connected.",
   ads_cifra_indisponivel:
-    "A chave de criptografia da instalação não está disponível, então o token guardado não pode ser lido. Isso é configuração do servidor.",
-  upstream_unavailable: "Não consegui falar com a plataforma agora. Tente atualizar em instantes.",
-  forbidden_role: "Seu papel não permite ver os dados de anúncios.",
+    "The installation's encryption key isn't available, so the saved token can't be read. This is a server configuration issue.",
+  upstream_unavailable: "I couldn't reach the platform right now. Try refreshing again shortly.",
+  forbidden_role: "Your role doesn't allow you to view ad data.",
 };
 
-/**
- * `account_status` da plataforma → português.
- *
- * Mostrado ao lado do nome no seletor porque uma conta com pendência devolve
- * tabela VAZIA, e sem esta etiqueta a tela pareceria quebrada. A conta "Astra
- * Mídia: Antigo" da instalação sondada está exatamente nesse estado.
- */
-const STATUS_DA_CONTA: Record<number, string> = {
+/** Platform `account_status` → Portuguese. */
+const ACCOUNT_STATUS: Record<number, string> = {
   1: "",
   2: "desativada",
-  3: "pendência de cobrança",
-  7: "em análise de risco",
-  8: "aguardando pagamento",
-  9: "em período de carência",
-  100: "encerramento pendente",
+  3: "billing issue",
+  7: "under risk review",
+  8: "awaiting payment",
+  9: "in grace period",
+  100: "closure pending",
   101: "encerrada",
 };
 
-function comoData(d: Date): string {
+function asDate(d: Date): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Ontem — nunca hoje. O dia corrente está incompleto e a plataforma ainda o reprocessa. */
-function ontem(): Date {
+/** Yesterday, never today. The current day is incomplete and the platform is still reprocessing it. */
+function yesterday(): Date {
   return new Date(Date.now() - 24 * 60 * 60 * 1000);
 }
 
-function haDias(dias: number): { de: string; ate: string } {
-  const fim = ontem();
-  const inicio = new Date(fim.getTime() - (dias - 1) * 24 * 60 * 60 * 1000);
-  return { de: comoData(inicio), ate: comoData(fim) };
+function daysAgo(days: number): { de: string; ate: string } {
+  const end = yesterday();
+  const start = new Date(end.getTime() - (days - 1) * 24 * 60 * 60 * 1000);
+  return { de: asDate(start), ate: asDate(end) };
 }
 
-const PERSONALIZADO = "personalizado";
+const CUSTOM = "personalizado";
 
 interface Props {
   contaPadrao: string | null;
   idioma: Idioma;
 }
 
-export function MetaAdsClient({ contaPadrao }: Props) {
+export function MetaAdsClient({ contaPadrao: defaultAccount }: Props) {
   const t = useT();
-  // O carimbo "lido em" é uma DATA, e data segue o idioma de quem lê — fixar
-  // "pt-BR" deixaria a tela em espanhol com a hora em português.
-  const tagDoIdioma = useTagDeIdioma();
+  // The "read at" timestamp is a DATE and follows the reader's locale. Hardcoding
+  // "pt-BR" would leave a Spanish screen with a Portuguese timestamp.
+  const languageTag = useLanguageTag();
 
-  const [conta, setConta] = useState<string | null>(contaPadrao);
+  const [account, setAccount] = useState<string | null>(defaultAccount);
   const [preset, setPreset] = useState<string>("7");
-  const [intervalo, setIntervalo] = useState(() => haDias(7));
+  const [interval, setInterval] = useState(() => daysAgo(7));
 
-  const contas = useMetaAdAccounts(true);
+  const accounts = useMetaAdAccounts(true);
 
-  // O `?? []` precisa de `useMemo` próprio: sem ele, cada render cria um array
-  // NOVO, a dependência do memo abaixo muda sempre e o memo deixa de memoizar —
-  // o que o `react-hooks/exhaustive-deps` aponta e que aqui teria efeito real,
-  // já que o cálculo abaixo varre a lista.
-  const listaDeContas = useMemo(() => contas.data?.data.contas ?? [], [contas.data]);
+  // `?? []` needs its own `useMemo`: each render would otherwise create a
+  // NEW array, changing the dependency below and defeating memoization …
+  const accountList = useMemo(() => accounts.data?.data.contas ?? [], [accounts.data]);
 
-  // A conta efetiva: a escolhida, a padrão gravada, ou a primeira ATIVA da
-  // lista. Cair na primeira ativa e não na primeira da lista evita abrir a tela
-  // numa conta com pendência de cobrança, que devolveria tabela vazia e passaria
-  // a impressão de integração quebrada.
-  const contaEfetiva = useMemo(() => {
-    if (conta) return conta;
-    if (contaPadrao) return contaPadrao;
-    const ativa = listaDeContas.find((c) => c.status === 1);
-    return ativa?.id ?? listaDeContas[0]?.id ?? null;
-  }, [conta, contaPadrao, listaDeContas]);
+  // The effective account: the selected account, the saved default, or the first ACTIVE
+  // account in the list.
+  const effectiveAccount = useMemo(() => {
+    if (account) return account;
+    if (defaultAccount) return defaultAccount;
+    const isActive = accountList.find((c) => c.status === 1);
+    return isActive?.id ?? accountList[0]?.id ?? null;
+  }, [account, defaultAccount, accountList]);
 
-  const moeda = listaDeContas.find((c) => c.id === contaEfetiva)?.moeda ?? "BRL";
+  const currency = accountList.find((c) => c.id === effectiveAccount)?.moeda ?? "BRL";
 
-  const campanhas = useMetaCampaigns({
-    contaId: contaEfetiva,
-    de: intervalo.de,
-    ate: intervalo.ate,
+  const campaigns = useMetaCampaigns({
+    contaId: effectiveAccount,
+    de: interval.de,
+    ate: interval.ate,
   });
 
-  function trocarPreset(valor: string) {
-    setPreset(valor);
-    if (valor !== PERSONALIZADO) setIntervalo(haDias(Number(valor)));
+  function changePreset(inputValue: string) {
+    setPreset(inputValue);
+    if (inputValue !== CUSTOM) setInterval(daysAgo(Number(inputValue)));
   }
 
-  function mensagemDeErro(erro: unknown): string {
-    if (erro instanceof ApiError) {
-      return t(MENSAGEM_POR_CODIGO[erro.code] ?? "Não consegui carregar os dados agora.");
+  function errorMessage(viewError: unknown): string {
+    if (viewError instanceof ApiError) {
+      return t(MESSAGE_BY_CODE[viewError.code] ?? "I couldn't load the data right now.");
     }
-    return t("Não consegui carregar os dados agora.");
+    return t("I couldn't load the data right now.");
   }
 
-  const erro = contas.error ?? campanhas.error;
-  const carregando = contas.isLoading || campanhas.isFetching;
+  const viewError = accounts.error ?? campaigns.error;
+  const loading = accounts.isLoading || campaigns.isFetching;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="conta">{t("Conta de anúncios")}</Label>
+          <Label htmlFor="conta">{t("Ad account")}</Label>
           <Select
-            value={contaEfetiva ?? ""}
-            onValueChange={setConta}
-            disabled={listaDeContas.length === 0}
+            value={effectiveAccount ?? ""}
+            onValueChange={setAccount}
+            disabled={accountList.length === 0}
           >
             <SelectTrigger id="conta" className="w-72">
-              <SelectValue placeholder={t("Carregando…")} />
+              <SelectValue placeholder={t("Loading…")} />
             </SelectTrigger>
             <SelectContent>
-              {listaDeContas.map((c) => {
-                const aviso = STATUS_DA_CONTA[c.status];
+              {accountList.map((c) => {
+                const notice = ACCOUNT_STATUS[c.status];
                 return (
                   <SelectItem key={c.id} value={c.id}>
                     {c.nome}
-                    {aviso ? ` — ${t(aviso)}` : ""}
+                    {notice ? ` — ${t(notice)}` : ""}
                   </SelectItem>
                 );
               })}
@@ -173,97 +148,97 @@ export function MetaAdsClient({ contaPadrao }: Props) {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="periodo">{t("Período")}</Label>
-          <Select value={preset} onValueChange={trocarPreset}>
+          <Label htmlFor="periodo">{t("Period")}</Label>
+          <Select value={preset} onValueChange={changePreset}>
             <SelectTrigger id="periodo" className="w-52">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="7">{t("Últimos 7 dias")}</SelectItem>
-              <SelectItem value="14">{t("Últimos 14 dias")}</SelectItem>
-              <SelectItem value="30">{t("Últimos 30 dias")}</SelectItem>
-              <SelectItem value="90">{t("Últimos 90 dias")}</SelectItem>
-              <SelectItem value={PERSONALIZADO}>{t("Personalizado")}</SelectItem>
+              <SelectItem value="7">{t("Last 7 days")}</SelectItem>
+              <SelectItem value="14">{t("Last 14 days")}</SelectItem>
+              <SelectItem value="30">{t("Last 30 days")}</SelectItem>
+              <SelectItem value="90">{t("Last 90 days")}</SelectItem>
+              <SelectItem value={CUSTOM}>{t("Custom")}</SelectItem>
             </SelectContent>
           </Select>
         </div>
 
-        {preset === PERSONALIZADO && (
+        {preset === CUSTOM && (
           <>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="de">{t("De")}</Label>
+              <Label htmlFor="de">{t("Of")}</Label>
               <Input
                 id="de"
                 type="date"
                 className="w-40"
-                value={intervalo.de}
-                max={intervalo.ate}
-                onChange={(e) => setIntervalo((i) => ({ ...i, de: e.target.value }))}
+                value={interval.de}
+                max={interval.ate}
+                onChange={(e) => setInterval((i) => ({ ...i, de: e.target.value }))}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ate">{t("Até")}</Label>
+              <Label htmlFor="ate">{t("Until")}</Label>
               <Input
                 id="ate"
                 type="date"
                 className="w-40"
-                value={intervalo.ate}
-                min={intervalo.de}
-                max={comoData(ontem())}
-                onChange={(e) => setIntervalo((i) => ({ ...i, ate: e.target.value }))}
+                value={interval.ate}
+                min={interval.de}
+                max={asDate(yesterday())}
+                onChange={(e) => setInterval((i) => ({ ...i, ate: e.target.value }))}
               />
             </div>
           </>
         )}
 
         {/*
-          `disabled` enquanto busca não é polimento: cada clique gasta 2 chamadas
-          na plataforma (campanhas + insights), e a conta sondada está em
-          `development_access`, cuja cota é justa. Um botão clicável durante a
-          busca convida ao clique repetido que provoca o próprio rate limit.
+          `disabled` while fetching is not cosmetic: each click costs 2 calls
+          to the platform (campaigns + insights), and the account being checked has
+          `development_access`, with a tight quota. Leaving the button enabled while
+          fetching invites repeated clicks that trigger rate limiting.
         */}
-        <Button onClick={() => campanhas.refetch()} disabled={carregando || !contaEfetiva}>
-          {carregando ? t("Atualizando…") : t("Atualizar")}
+        <Button onClick={() => campaigns.refetch()} disabled={loading || !effectiveAccount}>
+          {loading ? t("Refreshing…") : t("Refresh")}
         </Button>
       </div>
 
-      {erro && (
+      {viewError && (
         <div
           role="alert"
           className="rounded-md border border-red-500/40 bg-red-500/10 p-4 text-sm"
         >
-          <p className="font-medium">{mensagemDeErro(erro)}</p>
-          {erro instanceof ApiError && (
-            // O id da requisição vai junto: é o que liga esta tela ao log do
-            // servidor quando alguém precisar investigar.
+          <p className="font-medium">{errorMessage(viewError)}</p>
+          {viewError instanceof ApiError && (
+            // Include the request ID: it ties this screen to the server log
+            // when someone needs to investigate.
             <p className="mt-1 text-xs text-muted-foreground">
-              {t("Código")}: {erro.code} · {t("Requisição")}: {erro.requestId}
+              {t("Code")}: {viewError.code} · {t("Request")}: {viewError.requestId}
             </p>
           )}
         </div>
       )}
 
-      {campanhas.data && !erro && (
+      {campaigns.data && !viewError && (
         <>
-          <TabelaDeCampanhas
-            linhas={campanhas.data.data.campanhas}
-            moeda={moeda}
-            avisos={campanhas.data.data.avisos}
+          <CampaignsTable
+            linhas={campaigns.data.data.campanhas}
+            moeda={currency}
+            avisos={campaigns.data.data.avisos}
           />
           {/*
-            Sem carimbo, uma tabela que falhou ao atualizar é visualmente
-            idêntica a uma recém-atualizada — e a promessa desta tela é
-            justamente "número de agora".
+            Without a timestamp, a table that failed to refresh looks
+            identical to one that just refreshed, even though the screen
+            promises current numbers.
           */}
           <p className="text-xs text-muted-foreground">
-            {t("Período")}: {intervalo.de} {t("a")} {intervalo.ate} · {t("lido em")}{" "}
-            {new Date(campanhas.data.data.lido_em).toLocaleString(tagDoIdioma)}
+            {t("Period")}: {interval.de} {t("at")} {interval.ate} · {t("checked on")}{" "}
+            {new Date(campaigns.data.data.lido_em).toLocaleString(languageTag)}
           </p>
         </>
       )}
 
-      {campanhas.isLoading && !erro && (
-        <p className="text-sm text-muted-foreground">{t("Carregando campanhas…")}</p>
+      {campaigns.isLoading && !viewError && (
+        <p className="text-sm text-muted-foreground">{t("Loading campaigns…")}</p>
       )}
     </div>
   );

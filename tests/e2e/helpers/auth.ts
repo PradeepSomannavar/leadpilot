@@ -1,7 +1,3 @@
-/**
- * Helpers dos specs de auth E2E: leitura de e-mails reais no Mailpit do
- * Supabase local + parsing do link /auth/confirm dos templates.
- */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -32,10 +28,6 @@ interface MailpitSearchResult {
   messages: { ID: string; Subject: string }[];
 }
 
-/**
- * Aguarda um e-mail para `to` cujo assunto contenha `subjectPart` e devolve o
- * HTML da mensagem mais recente.
- */
 export async function waitForEmail(
   to: string,
   subjectPart: string,
@@ -60,15 +52,7 @@ export async function waitForEmail(
   throw new Error(`email para ${to} com assunto contendo "${subjectPart}" não chegou em ${timeoutMs}ms`);
 }
 
-/**
- * Extrai o link /auth/confirm do HTML do e-mail e reescreve a origin para a
- * baseURL sob teste (o SiteURL/RedirectTo do GoTrue pode apontar para outra
- * porta em dev — o token_hash é o que importa).
- */
 export function extractAuthConfirmLink(html: string, baseUrl: string): string {
-  // Se o redirect_to não está na allowlist do GoTrue, o link cai no site_url
-  // sem o path /auth/confirm — por isso ancoramos no token_hash e remontamos a
-  // URL contra a baseURL sob teste (o token é o que importa).
   const m = html.match(/href="([^"]*token_hash=[^"]*)"/);
   if (!m) throw new Error("link com token_hash não encontrado no e-mail");
   const href = m[1]!.replace(/&amp;/g, "&");
@@ -80,14 +64,8 @@ export function extractAuthConfirmLink(html: string, baseUrl: string): string {
   return url.toString();
 }
 
-/**
- * Segue um link de e-mail como a pessoa faz: abre, vê a tela de confirmação e
- * aperta "Continuar". Abrir o link sozinho não gasta mais o token (é o que
- * protege do verificador de links do Hotmail/Outlook) — ver
- * `app/auth/confirm/route.ts`.
- */
-export async function seguirLinkDeAcesso(page: Page, link: string): Promise<void> {
+export async function followAccessLink(page: Page, link: string): Promise<void> {
   await page.goto(link);
   await expect(page).toHaveURL(/\/login\/continuar/);
-  await page.getByRole("button", { name: "Continuar" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
 }

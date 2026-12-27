@@ -3,7 +3,7 @@ title: Sub-PRD 04 — Pipeline Kanban + Atendimento + Tickets + Roteamento
 parent: 00-prd-master.md
 depends_on: 01-prd-platform-base.md, 02-prd-customer-360.md, 03-prd-whatsapp-waha.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
@@ -11,410 +11,410 @@ referencia_arquitetural: docs/research/reference-synthesis.md
 
 # Sub-PRD 04 — Pipeline Kanban + Atendimento + Tickets + Roteamento
 
-> Onde atendente humano e IA encontram o cliente final. Define a UI operacional do dia-a-dia (Kanban + Inbox 3 colunas), as regras de transição de conversa, a infraestrutura multi-pipeline desde o schema, o modelo de tickets-como-leads e o roteamento simples entre atendentes.
+> Where human attendant and AI meet the end customer. Defines the day-to-day operational UI (Kanban + Inbox 3 columns), conversation transition rules, multi-pipeline infrastructure from schema, tickets-as-leads model and simple routing between agents.
 
 ---
 
-## 1. Contexto & Posicionamento
+## 1. Context & Positioning
 
-Plataforma Base (Sub-PRD 01) garante isolamento, auth e auditoria. Customer 360° (Sub-PRD 02) define quem é a pessoa e como a timeline acumula. Canal WhatsApp (Sub-PRD 03) traz e despacha mensagem. Falta a camada **operacional** — onde o atendente vê a fila, responde o cliente, move o pedido no funil, escala pra colega e mede produtividade.
+Base Platform (Sub-PRD 01) guarantees isolation, auth and auditing. Customer 360° (Sub-PRD 02) defines who the person is and how the timeline accumulates. Channel WhatsApp (Sub-PRD 03) brings and sends messages. The **operational** layer is missing — where the attendant sees the queue, responds to the customer, moves the order through the pipeline, escalates it to a colleague and measures productivity.
 
-Duas faces complementares: a **Inbox** (3 colunas) consome >80% do tempo do atendente; o **Kanban** (board com drag-drop e filtros) é onde gerentes inspecionam progresso e priorizam.
+Two complementary sides: **Inbox** (3 columns) consumes >80% of the attendant's time; **Kanban** (board with drag-drop and filters) is where managers inspect progress and prioritize.
 
-Decisões herdadas: multi-pipeline desde o schema; ticket reusa `crm_leads` em pipeline "Suporte"; fractional indexing vem do Sub-PRD 02 §3.2; realtime via Supabase Realtime; drag-drop via `@hello-pangea/dnd`. Meta MVP: **atendente novo opera em ≤30min sem treinamento estruturado**.
+Inherited decisions: multi-pipeline from the schema; ticket reuses `crm_leads` in "Support" pipeline; fractional indexing comes from Sub-PRD 02 §3.2; realtime via Supabase Realtime; drag-drop via `@hello-pangea/dnd`. Meta MVP: **new attendant operates in ≤30min without structured training**.
 
 ---
 
-## 2. Escopo
+## 2. Scope
 
-### Dentro do escopo
+### Within scope
 
 1. Pipeline Kanban (UI) — drag-drop, filtros, bulk actions, card visual
-2. Multi-pipeline desde o schema; pipeline default seedado no signup
-3. `Conversation status` (`open / pending / resolved`) com transições auditadas
-4. Tickets modelados como `crm_leads` em pipeline "Suporte"
+2. Multi-pipeline from the schema; default pipeline seeded in signup
+3. `Conversation status` (`open / pending / resolved`) with audited transitions
+4. Tickets modeled as `crm_leads` in "Support" pipeline
 5. Inbox 3 colunas (`<ConversationList>` / `<ChatThread>` / `<CRMSidePanel>`)
 6. Hooks principais (atendimento + kanban)
-7. Atendimento humano — presença, claim, supervisão read-only, notas internas, quick replies
+7. Human service — presence, claim, read-only supervision, internal notes, quick replies
 8. Roteamento simples (round-robin) entre atendentes online
-9. Mobile (3 colunas → 2 rotas), `100dvh`, touch ergonômico
-10. Conversation múltipla (N leads via `crm_lead_links`)
-11. Realtime + banner de reconexão
-12. Dashboard de atendimento lite
+9. Mobile (3 columns → 2 routes), `100dvh`, ergonomic touch
+10. Multiple Conversation (N leads via `crm_lead_links`)
+11. Realtime + reconnection banner
+12. Lite service dashboard
 
-### Fora do escopo deste sub-PRD
+### Outside the scope of this sub-PRD
 
-- Modelagem de timeline e activities → Sub-PRD 02
-- Captura/envio de mensagem WhatsApp → Sub-PRD 03
-- IA, sentiment, handoff IA→humano → Sub-PRD 05
-- Webhooks Nuvemshop que populam pipeline "Pedidos" → Sub-PRD 06
-- Skill-based routing, SLA timers complexos, balanceamento por carga → pós-MVP
-- Permissão por pipeline (`user_pipeline_access`) → herdado do Sub-PRD 01
+- Timeline and activities modeling → Sub-PRD 02
+- Capture/send message WhatsApp → Sub-PRD 03
+- AI, sentiment, AI→human handoff → Sub-PRD 05
+- Webhooks Nuvemshop that populate "Orders" pipeline → Sub-PRD 06
+- Skill-based routing, complex SLA timers, load balancing → post-MVP
+- Pipeline permission (`user_pipeline_access`) → inherited from Sub-PRD 01
 
 ---
 
 ## 3. Capacidades Funcionais
 
-### 3.1 Pipeline Kanban (UI)
+### 3.1 Kanban Pipeline (UI)
 
-**Princípios.**
-- Drag-drop com `@hello-pangea/dnd`; após drop, **patch otimista** + `PATCH /api/v1/leads/:id` com `{ stage_id, position_in_stage }`; rollback em erro
-- Realtime do mesmo lead durante drop **não pode causar "salto"** — estratégia: ignorar broadcast pro lead em estado `dragging` e reconciliar após `onDragEnd` (decisão final na Spec)
-- `position_in_stage` calculado localmente via `midpoint(prev, next)` antes do despacho (fractional indexing — Sub-PRD 02 §3.2)
-- Card mostra: `title` (com vocabulary do pipeline), `value_cents` formatado, avatar do `owner`, até 3 tags (resto vira "+N"), `last_activity_at` relativo, badge "atrasado" se `expected_close_date < today` e `status='open'`
-- Filtros: owner, status, tag, search por título; query params na URL; última visão persistida em `user_preferences`
-- Bulk actions (`move_stage`, `assign_owner`, `add_tag`, `remove_tag`) com **limite 50 cards** no MVP; acima disso 422
-- Virtualização ativa em colunas grandes (threshold na Spec)
+**Principles.**
+- Drag-drop with `@hello-pangea/dnd`; after drop, **optimistic patch** + `PATCH /api/v1/leads/:id` with `{ stage_id, position_in_stage }`; rollback in error
+- Realtime of the same lead during drop **cannot cause "jump"** — strategy: ignore broadcast for lead in state `dragging` and reconcile after `onDragEnd` (final decision in Spec)
+- `position_in_stage` calculated locally via `midpoint(prev, next)` before dispatch (fractional indexing — Sub-PRD 02 §3.2)
+- Card shows: `title` (with pipeline vocabulary), `value_cents` formatted, `owner` avatar, up to 3 tags (rest becomes "+N"), `last_activity_at` relative, "late" badge if `expected_close_date < today` and `status='open'`
+- Filters: owner, status, tag, search by title; query params in the URL; last view persisted at `user_preferences`
+- Bulk actions (`move_stage`, `assign_owner`, `add_tag`, `remove_tag`) with **limit 50 cards** in MVP; above that 422
+- Virtualization active in large columns (threshold in Spec)
 
-**ACs principais.**
-- Drag de "Pago" → "Em separação" move em <100ms; outros usuários veem em <2s via Realtime
-- Drag concorrente do mesmo card resolve com 1 vencedor; perdedor recebe 409 e refetch automático
-- Bulk com 51 cards retorna 422 `bulk_limit_exceeded`
-- Pipeline com 1000 leads renderiza com scroll fluido a 60fps
+**ACs main.**
+- Drag from "Paid" → "In Separation" moves in <100ms; other users see it in <2s via Realtime
+- Drag competitor from the same card resolves with 1 winner; loser receives 409 and automatic refetch
+- Bulk with 51 cards returns 422 `bulk_limit_exceeded`
+- Pipeline with 1000 leads renders with fluid scrolling at 60fps
 
-### 3.2 Multi-pipeline desde o schema
+### 3.2 Multi-pipeline from the schema
 
-**Princípios.**
-- 1 tenant pode ter N `crm_pipelines`; cada lead vive em UM (vide Sub-PRD 02 §3.2)
-- Mesma UI Kanban renderiza qualquer pipeline (parametrizado por `pipeline_id`)
-- Vocabulary e custom fields são por pipeline (Sub-PRD 02 §3.6, §3.7)
-- Mover lead **entre pipelines** não é suportado no MVP — abrir lead novo no destino e linkar ao mesmo `contact_id`
-- `manager`+ pode criar pipeline novo via UI (nome + vocabulary + stages + custom fields), com audit
+**Principles.**
+- 1 tenant can have N `crm_pipelines`; each lead lives in ONE (see Sub-PRD 02 §3.2)
+- Same Kanban UI renders any pipeline (parameterized by `pipeline_id`)
+- Vocabulary and custom fields are pipelined (Sub-PRD 02 §3.6, §3.7)
+- Moving lead **between pipelines** is not supported in MVP — open new lead in destination and link to it `contact_id`
+- `manager`+ can create new pipeline via UI (name + vocabulary + stages + custom fields), with audit
 
-**ACs principais.**
-- Tenant signup tem 1 pipeline ativo ("Pedidos") visível
-- Manager cria pipeline "Suporte" → aparece no `<PipelineSwitcher>` sem reload
-- Tentativa de mover lead pra stage de outro pipeline retorna 422 `stage_pipeline_mismatch`
+**ACs main.**
+- Tenant signup has 1 active pipeline ("Orders") visible
+- Manager creates "Support" pipeline → appears in `<PipelineSwitcher>` without reload
+- Attempt to move lead to another pipeline stage returns 422 `stage_pipeline_mismatch`
 
-### 3.3 Pipeline default e stages canônicas e-commerce
+### 3.3 Default pipeline and canonical stages e-commerce
 
-**Stages seedadas no pipeline "Pedidos":**
+**Stages seeded in the "Orders" pipeline:**
 
-| # | Nome | Flag |
+| # | Name | Flag |
 |---|---|---|
-| 1 | Carrinho abandonado | — |
-| 2 | Aguardando pagamento | — |
-| 3 | Pago | — |
-| 4 | Em separação | — |
-| 5 | Enviado | — |
-| 6 | Entregue | `is_won=true` |
-| 7 | Pós-venda | — |
-| — | Cancelado | `is_lost=true` (fora do fluxo linear) |
+| 1 | Abandoned cart | — |
+| 2 | Awaiting payment | — |
+| 3 | Paid | — |
+| 4 | In separation | — |
+| 5 | Sent | — |
+| 6 | Delivered | `is_won=true` |
+| 7 | After-sales | — |
+| — | Canceled | `is_lost=true` (outside linear flow) |
 
-**Princípios.**
-- `position` numérico mantém ordem visual; `manager`+ pode renomear stage mas **não remover** stage com leads dentro
+**Principles.**
+- `position` numeric maintains visual order; `manager`+ can rename stage but **not remove** stage with leads inside
 - Vocabulary default e-commerce (vide Sub-PRD 02 §3.7)
-- Lead criado por webhook Nuvemshop entra na stage correta por mapeamento (detalhes no Sub-PRD 06)
+- Lead created by webhook Nuvemshop enters the correct stage by mapping (details in Sub-PRD 06)
 
 **ACs principais.**
-- Mover pra "Entregue" muda `status='won'` automaticamente (regra do Sub-PRD 02 §3.8)
-- Remover stage com 12 leads dentro retorna 422 `stage_has_leads`
+- Moving to "Entregue" changes `status='won'` automatically (rule from Sub-PRD 02 §3.8)
+- Remove stage with 12 leads inside returns 422 `stage_has_leads`
 
-### 3.4 Conversation status & transições
+### 3.4 Conversation status & transitions
 
-O vocabulário operacional aceito é `open`, `pending`, `ai_handling`, `claimed`, `closed`, `resolved` e `archived`. A UI **Fechar** grava `closed` e audita `conversation.closed`; `closed`, `resolved` e `archived` são terminais compatíveis. Um status terminal encerra a fronteira operacional da conversa, mas não declara por si só o desfecho da demanda.
+The accepted operational vocabulary is `open`, `pending`, `ai_handling`, `claimed`, `closed`, `resolved`, and `archived`. The **Close** UI records `closed` and audits `conversation.closed`; `closed`, `resolved` and `archived` are compatible terminals. A terminal status closes the operational boundary of the conversation, but does not in itself declare the outcome of the demand.
 
-**Princípios.**
-- Fechar conversa preserva a demanda vinculada e invalida o trabalho ainda não aceito pelo transporte. O desfecho da demanda é um comando explícito e separado, protegido por revisão/CAS.
-- Mudança cujo estado anterior ou novo é terminal serializa pelo lock canônico de organização + contato e avança `service_revision`; transição entre dois estados não terminais não avança essa fronteira. Encerrar a demanda é outra operação CAS: avança `demandas.revision`, capturada na fronteira como `demanda_revision`.
-- Cliente respondendo em `pending` continua na fronteira corrente. Um inbound válido persistido depois de `closed`, `resolved` ou `archived` inicia nova fronteira e cria nova demanda, preservando a anterior como histórico; nunca escolhe outra demanda aberta do contato apenas por recência.
-- Jobs capturam `organization_id`, contato, conversa, `service_revision`, demanda e `demanda_revision`, e revalidam essa fronteira antes de ferramenta mutável e envio. Encerrar ou reabrir torna o trabalho antigo obsoleto; efeito já aceito pelo transporte não pode ser desfeito.
-- Notas duráveis permanecem no contato. O contexto operacional usa somente mensagens, checkpoint e próxima ação da fronteira vigente; histórico anterior pode expor desfecho e resumo rotulados, sem transportar tarefas pendentes.
+**Principles.**
+- Close conversation preserves the linked demand and invalidates work not yet accepted by the transport. The outcome of the demand is an explicit and separate command, protected by review/CAS.
+- Change whose previous or new state is terminal serializes by canonical organization lock + contact and advances `service_revision`; transition between two non-terminal states does not advance this boundary. Ending the demand is another CAS operation: advances `demandas.revision`, captured at the border as `demanda_revision`.
+- Client responding at `pending` continues on the current boundary. A valid inbound persisted after `closed`, `resolved` or `archived` starts a new frontier and creates new demand, preserving the previous one as history; never chooses another open demand from the contact just out of recency.
+- Jobs capture `organization_id`, contact, conversation, `service_revision`, demand, and `demanda_revision`, and revalidate this boundary before mutable tooling and submission. Closing or reopening makes old work obsolete; Effect already accepted by transport cannot be undone.
+- Durable notes remain in contact. The operational context uses only messages, checkpoint and next action of the current boundary; Previous history can expose labeled outcome and summary, without carrying pending tasks.
 
 **ACs principais.**
-- Botão "Fechar" grava `closed`, retira a conversa da fila corrente, audita `conversation.closed` e não inventa desfecho para a demanda.
-- Desfecho explícito usa a revisão capturada; conflito mantém a escolha para revisão humana e não renova silenciosamente a autoridade.
-- Um inbound posterior cria nova demanda e invalida jobs da fronteira anterior; os demais canais e vínculos históricos do contato permanecem intactos.
+- The "Close" button records `closed`, removes the conversation from the current queue, audits `conversation.closed` and does not invent an outcome for the demand.
+- Explicit outcome uses captured revision; Conflict holds choice for human review and does not silently renew authority.
+- A later inbound creates new demand and invalidates jobs from the previous frontier; the other channels and historical links of contact remain intact.
 
 ### 3.5 Tickets modelados como `crm_leads`
 
-**Princípios.**
-- Pipeline "Suporte" não ativado de fábrica, mas pré-modelado; `manager`+ ativa
+**Principles.**
+- Pipeline "Support" not activated at the factory, but pre-templated; `manager`+ activates
 - Vocabulary: `lead='Ticket'`, `won='Resolvido'`, `lost='Sem resposta'`
-- Stages sugeridas: `Aberto / Triagem / Em atendimento / Aguardando cliente / Resolvido`
+- Suggested stages: `Aberto / Triagem / Em atendimento / Aguardando cliente / Resolvido`
 - Custom fields default: `categoria` (select), `prioridade` (select), `pedido_relacionado_id` (link a lead em "Pedidos" via `crm_lead_links`)
-- 1 contact pode ter pedido + ticket simultâneos (vide §3.11)
-- Alarme visual em `prioridade='urgente'` aberto >2h (threshold na Spec)
+- 1 contact may have requested + ticket simultaneously (see §3.11)
+- Visual alarm at `prioridade='urgente'` open >2h (threshold on Spec)
 
 **ACs principais.**
-- Atendente clica "Abrir ticket" no painel CRM → lead novo em "Suporte" linkado ao mesmo contact e à mesma conversation
-- Filter `?pipeline=suporte&prioridade=urgente` retorna tickets correspondentes
+- Attendant clicks "Open ticket" on the CRM panel → new lead in "Support" linked to the same contact and the same conversation
+- Filter `?pipeline=suporte&prioridade=urgente` returns matching tickets
 
-### 3.6 Inbox de atendimento — layout 3 colunas
+### 3.6 Service inbox — 3-column layout
 
-**Coluna 1 — `<ConversationList>`.** Search (ILIKE no MVP), filtros pré-configurados (`Todas / Não lidas / Abertas / Pendentes / Resolvidas / Minhas / Sem responsável`). Item: avatar, nome/telefone, preview de 140 chars, timestamp, badge unread, ícone canal, tag do pipeline. Ordenação `last_message_at desc`. Scroll infinito cursor-based.
+**Column 1 — `<ConversationList>`.** Search (ILIKE in MVP), pre-configured filters (`Todas / Não lidas / Abertas / Pendentes / Resolvidas / Minhas / Sem responsável`). Item: avatar, name/phone, 140 character preview, timestamp, unread badge, channel icon, pipeline tag. Ordering `last_message_at desc`. Cursor-based infinite scroll.
 
-**Coluna 2 — `<ChatThread>`.** Header com nome + presença + botões `Resolver`, `Eu cuido`, `Mais` (`Reassign / Bloquear / Transferir pra IA / Abrir ticket`). Bubbles tipo `text/image/audio/video/document/location/reaction`; bot tem badge "IA". Composer: paperclip, textarea auto-resize, send, paste de imagem, atalho Cmd/Ctrl+Enter. Indicador "digitando..." (eventos do WAHA, Sub-PRD 03). Banner amarelo "Reconectando..." em queda de canal.
+**Column 2 — `<ChatThread>`.** Header with name + presence + buttons `Resolver`, `Eu cuido`, `Mais` (`Reassign / Bloquear / Transferir pra IA / Abrir ticket`). Bubbles like `text/image/audio/video/document/location/reaction`; bot has "AI" badge. Composer: paperclip, auto-resize textarea, send, image paste, Cmd/Ctrl+Enter shortcut. "Typing..." indicator (WAHA events, Sub-PRD 03). Yellow banner "Reconnecting..." on channel drop.
 
-**Coluna 3 — `<CRMSidePanel>`.**
-- `<ContactSection>`: avatar grande, dados do contact (CPF mascarado pra `agent`, visível pra `manager+`), tags, custom_fields do contact
-- `<DealSection>`: lead atual com seletor inline de stage; abas se houver >1 lead vinculado
-- `<NotesSection>`: notas internas — caixa + lista; salvas como `activity.type='note'` com `metadata.internal=true`; **não vão pro export LGPD do titular** (são dado operacional do tenant, não dado pessoal)
-- `<TimelineSection>`: timeline polimórfica (Sub-PRD 02 §3.5) com filtros por tipo
+**Column 3 — `<CRMSidePanel>`.**
+- `<ContactSection>`: large avatar, contact data (CPF masked to `agent`, visible to `manager+`), tags, contact custom_fields
+- `<DealSection>`: current lead with inline stage selector; tabs if there is >1 linked lead
+- `<NotesSection>`: internal notes — box + list; saved as `activity.type='note'` with `metadata.internal=true`; **they do not go to the owner's export LGPD** (they are the tenant's operational data, not personal data)
+- `<TimelineSection>`: polymorphic timeline (Sub-PRD 02 §3.5) with filters by type
 
-**Princípios.**
-- `100dvh` (não `100vh` — Safari iOS); divisor arrastável; lazy-load da timeline
-- Estado da conversa selecionada na URL (`/inbox/[conversationId]`) pra deep-link
-- Drag-drop **não** é usado na inbox; é exclusivo do Kanban
+**Principles.**
+- `100dvh` (not `100vh` — Safari iOS); draggable divider; timeline lazy-load
+- Status of the conversation selected in the URL (`/inbox/[conversationId]`) for deep-link
+- Drag-drop is **not** used in the inbox; is exclusive to Kanban
 
-**ACs principais.**
-- Selecionar conversation: thread em <300ms (cache), side panel em <500ms
-- Mensagem inbound via Realtime: bubble aparece + badge incrementa; auto-scroll **só** se atendente já estava no fim
-- Mudança de stage no `<DealSection>` gera atividade `stage_changed`
-- Nota interna salva sem disparar mensagem WhatsApp
+**ACs main.**
+- Select conversation: thread in <300ms (cache), side panel in <500ms
+- Inbound message via Realtime: bubble appears + badge increments; auto-scroll **only** if the attendant was already at the end
+- Change of stage on `<DealSection>` generates activity `stage_changed`
+- Internal note saved without triggering message WhatsApp
 
-### 3.7 Hooks principais (UI)
+### 3.7 Main hooks (UI)
 
-| Hook | Responsabilidade |
+| Hook | Responsibility |
 |---|---|
-| `useConversationsRealtime(filters)` | Lista realtime + filtros de fila |
-| `useMessagesRealtime(conversationId)` | Stream da thread + dedupe por `external_id` |
-| `useChannelSession(orgId)` | Estado da sessão WAHA + banner de reconexão |
-| `useSendMessage(conversationId)` | Envio com **otimistic update** (`status='sending'`) |
-| `useMarkAsRead(conversationId)` | Marcar lida, debounced |
-| `useTypingIndicator(conversationId)` | Lê + emite typing com throttle |
-| `useBoard(pipelineId, filters)` | Estado do Kanban com Realtime |
-| `useConversation(conversationId)` | Detalhe single (contact, lead, status) |
-| `usePipelineVocabulary(pipelineId)` | Vocabulary com cache local |
+| `useConversationsRealtime(filters)` | Realtime list + queue filters |
+| `useMessagesRealtime(conversationId)` | Thread stream + dedupe by `external_id` |
+| `useChannelSession(orgId)` | Session state WAHA + reconnection banner |
+| `useSendMessage(conversationId)` | Shipping with **optimistic update** (`status='sending'`) |
+| `useMarkAsRead(conversationId)` | Mark read, debounced |
+| `useTypingIndicator(conversationId)` | Read + emit typing with throttle |
+| `useBoard(pipelineId, filters)` | State of Kanban with Realtime |
+| `useConversation(conversationId)` | Single detail (contact, lead, status) |
+| `usePipelineVocabulary(pipelineId)` | Vocabulary with local cache |
 | `useAgentPresence()` | `online/busy/offline` manual + auto-detect |
 
-**Princípios.**
-- TanStack Query pra cache e mutations; subscribe/unsubscribe limpos no unmount
-- Otimistic com rollback automático em erro
-- Detalhe de assinaturas e payload → Spec
+**Principles.**
+- TanStack Query for cache and mutations; subscribe/unsubscribe cleared on unmount
+- Optimistic with automatic rollback on error
+- Signatures and payload details → Spec
 
-**ACs principais.**
-- Subscribe simultâneo de inbox + thread + board ≤4 canais Realtime por aba
-- `useSendMessage` mostra bubble em <50ms; em erro vira "falha — toque pra reenviar"
+**ACs main.**
+- Subscribe simultaneously from inbox + thread + board ≤4 Realtime channels per tab
+- `useSendMessage` shows bubble in <50ms; in error it becomes "failed - tap to resend"
 
-### 3.8 Atendimento humano
+### 3.8 Human service
 
-**Presença.** 3 estados: `online` (recebe roteamento), `busy` (mantém conversas abertas, não recebe novas), `offline`. Toggle manual + auto-detect inactivity (X min sem input → `busy`; threshold na Spec). Auto-offline ao fechar última aba.
+**Presence.** 3 states: `online` (receives routing), `busy` (keeps conversations open, does not receive new ones), `offline`. Toggle manual + auto-detect inactivity (X min without input → `busy`; threshold in Spec). Auto-offline when closing last tab.
 
-**Atribuição.**
-- **Claim manual ("Eu cuido")**: lock otimista; 2 cliques simultâneos → 1 ganha, outro recebe 409 `conversation_already_claimed`
-- **Round-robin** automático em conversation nova (vide §3.9)
-- **Reassign**: `manager`+ pra qualquer atendente; `agent` apenas pra si mesmo (não empurra carga pra colega — decisão default, ajustável na Spec)
+**Attribution.**
+- **Manual Claim ("I care")**: optimistic lock; 2 simultaneous clicks → 1 wins, another gets 409 `conversation_already_claimed`
+- **Round-robin** automatic in new conversation (see §3.9)
+- **Reassign**: `manager`+ for any attendant; `agent` only for yourself (does not push load to colleague — default decision, adjustable in Spec)
 
-**Supervisão (manager+).** Abre qualquer conversation em **modo somente-leitura** (badge "Modo Supervisor"); composer + botões críticos desabilitados. Toda visualização auditada (`conversation.viewed_as_supervisor`).
+**Supervision (manager+).** Opens any conversation in **read-only mode** ("Supervisor Mode" badge); composer + critical buttons disabled. Every view audited (`conversation.viewed_as_supervisor`).
 
-**Notas internas.** Texto livre no `<NotesSection>`; salvas como `activity.type='note'` com `metadata.internal=true`. Visíveis pra `agent`+; **não** entram em export LGPD do titular.
+**Internal notes.** Free text at `<NotesSection>`; saved as `activity.type='note'` with `metadata.internal=true`. Visible to `agent`+; **do not** enter the holder's export LGPD.
 
-**Quick replies / templates.** Lista plana por tenant (gerenciada por `manager`+). Cada template: `title`, `body` com variáveis `{nome}`, `{pedido_id}`, `{tracking_url}`. Atendente escolhe via menu (`/` ou botão); variáveis preenchidas do contexto antes do envio. Pre-flight check: variável obrigatória vazia bloqueia envio. Formato (jsonb vs tabela própria) **deferido pra Spec**.
+**Quick replies / templates.** Flat list per tenant (managed by `manager`+). Each template: `title`, `body` with variables `{nome}`, `{pedido_id}`, `{tracking_url}`. Attendant chooses via menu (`/` or button); variables populated from the context before sending. Pre-flight check: empty mandatory variable blocks sending. Format (jsonb vs own table) **deferred to Spec**.
 
-**Lidas/não lidas.** `unread_count_for_owner` denormalizado; badge na lista. Abrir thread marca como lida (debounced); "marcar como não lida" disponível.
+**Read/unread.** `unread_count_for_owner` denormalized; badge in the list. Open thread marks as read (debounced); "mark as unread" available.
 
-**ACs principais.**
-- Claim concorrente: 1 vencedor, outro recebe 409 + toast amigável
-- 6 min sem input → `busy` automático
-- Quick reply `Olá {nome},` preenche `Olá João,` se contact tem `name='João'`
-- Manager em modo supervisor não consegue enviar mensagem; audit gerada
+**ACs main.**
+- Claim competitor: 1 winner, another receives 409 + friendly toast
+- 6 min without input → `busy` automatic
+- Quick reply `Olá {nome},` fill in `Olá João,` if contact has `name='João'`
+- Manager in supervisor mode cannot send message; generated audit
 
-### 3.9 Roteamento simples (round-robin)
+### 3.9 Simple routing (round-robin)
 
-**Princípios.**
-- Algoritmo: round-robin cíclico entre `agent`+ com presença `online` (ponteiro circular por tenant)
-- Sem skill-based, sem balanceamento por carga no MVP
-- 0 atendentes online: conversation fica `owner_user_id=null`, vai pra fila "Sem responsável" com alarme no dashboard
-- `manager`+ pode forçar reassign a qualquer momento
-- Implementação (TS worker no `event_log` vs Postgres function vs `assignment_queue`) **deferida pra Spec**; preferência: TS worker com lock pessimista no ponteiro
+**Principles.**
+- Algorithm: cyclical round-robin between `agent`+ with presence `online` (circular pointer per tenant)
+- No skill-based, no load balancing in MVP
+- 0 online attendants: conversation remains `owner_user_id=null`, goes to the "No responsible" queue with alarm on the dashboard
+- `manager`+ can force reassign at any time
+- Implementation (TS worker in `event_log` vs Postgres function vs `assignment_queue`) **deferred to Spec**; preference: TS worker with pessimistic lock on the pointer
 
-**ACs principais.**
-- 3 atendentes online (A,B,C), 6 conversations novas → A,B,C,A,B,C
-- B fica `busy` no meio → próximas vão A,C,A,C
-- 0 online → "Sem responsável" + alarme visual
-- Reassign auditado com `who/from/to/reason?`
+**ACs main.**
+- 3 online agents (A,B,C), 6 new conversations → A,B,C,A,B,C
+- B is `busy` in the middle → next ones go A,C,A,C
+- 0 online → "No guardian" + visual alarm
+- Reassign audited with `who/from/to/reason?`
 
-### 3.10 Mobile (3 colunas → 2 rotas)
+### 3.10 Mobile (3 columns → 2 routes)
 
-**Princípios.**
-- <768px: `/chat` (lista em tela cheia) + `/chat/[id]` (thread + composer + drawer pro `<CRMSidePanel>`)
-- `100dvh` em vez de `100vh`; `safe-area-inset-bottom` pro composer; tap targets ≥44px
-- Drag-drop **não** suportado em mobile no MVP; board é read-only com tap-menu pra mover
-- Anexar mídia via input file nativo + `capture="environment"`
+**Principles.**
+- <768px: `/chat` (full screen list) + `/chat/[id]` (thread + composer + drawer pro `<CRMSidePanel>`)
+- `100dvh` instead of `100vh`; `safe-area-inset-bottom` pro composer; tap targets ≥44px
+- Drag-drop **not** supported on mobile in MVP; board is read-only with tap-menu to move
+- Attach media via native input file + `capture="environment"`
 
-**ACs principais.**
-- iPhone 14 Safari: `/chat` sem scroll horizontal; tap navega pra thread
-- Composer não é coberto pelo teclado virtual
-- Kanban mobile: swipe horizontal entre colunas; mover lead via tap → menu
+**ACs main.**
+- iPhone 14 Safari: `/chat` no horizontal scroll; tap navigate to thread
+- Composer is not covered by the virtual keyboard
+- Kanban mobile: horizontal swipe between columns; move lead via tap → menu
 
-### 3.11 Conversation múltipla — N leads por conversation
+### 3.11 Multiple Conversation — N leads per conversation
 
-**Princípios.**
-- Vínculo via `crm_lead_links` polimórfico (Sub-PRD 02): `(conversation_id, lead_id, link_type)`
-- `<DealSection>` mostra abas quando >1 lead vinculado
-- Mensagens aparecem na timeline de todos os leads vinculados via JOIN com `crm_lead_activities`
-- Botão "Abrir ticket" cria lead novo em "Suporte" linkado automaticamente
+**Principles.**
+- Link via polymorphic `crm_lead_links` (Sub-PRD 02): `(conversation_id, lead_id, link_type)`
+- `<DealSection>` shows tabs when >1 linked lead
+- Messages appear on the timeline of all leads linked via JOIN with `crm_lead_activities`
+- "Open ticket" button creates new lead in "Support" linked automatically
 
-**ACs principais.**
-- Cliente com pedido em "Pago" reclama de defeito → "Abrir ticket" cria lead em "Suporte" linkado à mesma conversation; painel mostra 2 abas
-- Mover stage do ticket não afeta o pedido e vice-versa
+**ACs main.**
+- Customer with an order in "Paid" complains about a defect → "Open ticket" creates a lead in "Support" linked to the same conversation; panel shows 2 tabs
+- Moving the ticket stage does not affect the order and vice versa
 
 ### 3.12 Realtime via Supabase Realtime
 
-**Princípios.**
-- RLS aplica nos canais (zero vazamento cross-tenant)
-- Banner amarelo "Reconectando..." em queda >3s; verde "Reconectado" temporário ao voltar (timeouts na Spec)
-- Canais consolidados por escopo (`org-{id}-conversations`, `org-{id}-leads`, `conv-{id}-messages`); ≤4 por aba
-- Eventos: `INSERT/UPDATE` em `conversations`, `messages`, `crm_leads`, `crm_lead_activities`; `BROADCAST` pra typing/presença
-- Queda sustentada >30s: refetch full ao reconectar (recovery > delta)
+**Principles.**
+- RLS applies to channels (zero cross-tenant leakage)
+- Yellow banner "Reconnecting..." falling >3s; green temporary "Reconnected" when returning (timeouts in Spec)
+- Consolidated channels by scope (`org-{id}-conversations`, `org-{id}-leads`, `conv-{id}-messages`); ≤4 per tab
+- Events: `INSERT/UPDATE` in `conversations`, `messages`, `crm_leads`, `crm_lead_activities`; `BROADCAST` for typing/presence
+- Sustained drop >30s: refetch full when reconnecting (recovery > delta)
 
-**ACs principais.**
-- Move card no Kanban → outros atendentes veem em <2s sem refresh
-- Canal cai (DevTools offline) → banner em <5s; ao voltar, sem duplicar bubble
+**ACs main.**
+- Move card in Kanban → other attendants see it in <2s without refresh
+- Canal drops (DevTools offline) → banner in <5s; when returning, without duplicating bubble
 
-### 3.13 Dashboard de atendimento (lite)
+### 3.13 Service dashboard (lite)
 
-**Métricas no MVP.**
-- Conversas abertas por atendente (contador atual + sparkline)
-- Tempo médio de primeira resposta (hoje) — diff entre inbound e próxima outbound
-- Conversas pendentes >10min sem resposta (threshold configurável na Spec)
-- Taxa de resolução por atendente (hoje/semana)
-- Conversas em "Sem responsável" — link pra fila
+**Metrics in MVP.**
+- Conversations opened by attendant (current counter + sparkline)
+- Average first response time (today) — diff between inbound and next outbound
+- Pending conversations >10min without response (configurable threshold in Spec)
+- Resolution rate per agent (today/week)
+- Conversations on "Without responsible" — link to queue
 
-**Princípios.**
-- Cálculo via SQL agregado on-demand; cache 60s; materialized view se virar gargalo
-- `manager`+ vê cross-atendentes; `agent` vê só as suas
-- Sem export pra CSV/PDF no MVP
+**Principles.**
+- Calculation via on-demand aggregated SQL; cache 60s; materialized view becomes a bottleneck
+- `manager`+ sees cross-attendants; `agent` check out yours
+- No export to CSV/PDF in MVP
 
-**ACs principais.**
-- `/dashboard/atendimento` carrega em <1s; refresh auto a cada 30s
-- Conversation pendente >10min sem resposta → badge vermelho
+**ACs main.**
+- `/dashboard/atendimento` loads in <1s; auto refresh every 30s
+- Conversation pending >10min no response → red badge
 
 ---
 
-## 4. Requisitos Não-Funcionais
+## 4. Non-Functional Requirements
 
 ### 4.1 Performance
-- p95 carregar inbox (lista + thread + side panel) cache frio: <1s
-- p95 drag-drop end-to-end: <300ms
-- p95 envio otimista (bubble visível): <50ms
+- p95 load inbox (list + thread + side panel) cold cache: <1s
+- p95 end-to-end drag-drop: <300ms
+- p95 optimistic send (bubble visible): <50ms
 - p95 Realtime delivery (DB → bubble): <2s
-- Kanban com 1000 leads: 60fps em laptop M1 com virtualização
-- Inbox com 200 conversations: scroll fluido com virtualização
+- Kanban with 1000 leads: 60fps on M1 laptop with virtualization
+- Inbox with 200 conversations: fluid scrolling with virtualization
 
-### 4.2 Disponibilidade & resiliência
-- Realtime degradado: UI continua funcional (read estático + polling de fallback opcional)
-- Drag-drop com falha de rede: rollback + retry com backoff
-- Composer offline: fila local com `status='queued'`; envia ao voltar (decisão na Spec)
+### 4.2 Availability & resilience
+- Degraded Realtime: UI remains functional (static read + optional fallback polling)
+- Drag-drop with network failure: rollback + retry with backoff
+- Composer offline: local queue with `status='queued'`; sends upon return (spec decision)
 
-### 4.3 Acessibilidade
-- Teclado-first: Tab/Shift+Tab funcional; atalhos canônicos (`j/k`, `e`, `r`, `n` — finalizar na Spec)
-- ARIA roles em listas/threads/drag-drop
-- Contraste WCAG AA (4.5:1)
-- Screen reader anuncia eventos críticos (nova msg, atribuição, resolved)
+### 4.3 Accessibility
+- Keyboard-first: Tab/Shift+Tab functional; canonical shortcuts (`j/k`, `e`, `r`, `n` — end in Spec)
+- ARIA roles in lists/threads/drag-drop
+- WCAG AA Contrast (4.5:1)
+- Screen reader announces critical events (new msg, assignment, resolved)
 
-### 4.4 Observabilidade
-- Métricas custom: `inbox.message_send_latency_ms`, `kanban.drag_drop_failure_rate`, `realtime.reconnect_count`, `routing.unassigned_queue_depth`
-- Sentry com `request_id` + contexto sanitizado
-- Audit cobre claim, reassign, resolve, stage_change, bulk_action, supervisor view
-
----
-
-## 5. Acceptance Criteria do sub-PRD
-
-Pipeline + Atendimento é considerado **MVP-completo** quando:
-
-1. ✅ Tenant novo tem pipeline "Pedidos" seedado com 7 stages + "Cancelado"; Kanban funcional
-2. ✅ Drag-drop entre colunas persiste e propaga via Realtime em <2s
-3. ✅ Inbox 3 colunas em desktop carrega em <1s p95
-4. ✅ Inbox em mobile (iPhone Safari) navega `/chat` ↔ `/chat/[id]` com `100dvh`
-5. ✅ Claim concorrente resolve com 1 vencedor (lock otimista, 409 pro perdedor)
-6. ✅ Manager em modo supervisor: composer desabilitado + audit gerada
-7. ✅ Round-robin distribui em ordem cíclica; 0 online → "Sem responsável" com alarme
-8. ✅ A UI fecha em `closed`; `closed`/`resolved`/`archived` são terminais compatíveis, fechamento não infere desfecho e inbound posterior cria nova fronteira e nova demanda
-9. ✅ Pipeline "Suporte" ativável; ticket linkado a pedido via `crm_lead_links`; abas no painel
-10. ✅ Quick reply `{nome}` interpolado antes do envio; variável obrigatória vazia bloqueia
-11. ✅ Bulk em 30 cards: `move_stage` em <3s; >50 retorna 422
-12. ✅ Dashboard mostra 5 métricas; `agent` vê só as suas
-13. ✅ Banner "Reconectando" aparece em queda Realtime e recupera sem duplicar mensagens
+### 4.4 Observability
+- Custom metrics: `inbox.message_send_latency_ms`, `kanban.drag_drop_failure_rate`, `realtime.reconnect_count`, `routing.unassigned_queue_depth`
+- Sentry with `request_id` + sanitized context
+- Audit covers claim, reassign, resolve, stage_change, bulk_action, supervisor view
 
 ---
 
-## 6. Dependências
+## 5. Sub-PRD Acceptance Criteria
 
-### Internas
-- **Sub-PRD 01** — auth, RLS, audit, RBAC, convenções de API
+Pipeline + Service is considered **MVP-complete** when:
+
+1. ✅ New Tenant has "Orders" pipeline seeded with 7 stages + "Cancelled"; Functional Kanban
+2. ✅ Drag-drop between columns persists and propagates via Realtime in <2s
+3. ✅ Inbox 3 columns on desktop loads in <1s p95
+4. ✅ Inbox on mobile (iPhone Safari) browse `/chat` ↔ `/chat/[id]` with `100dvh`
+5. ✅ Claim competitor resolves with 1 winner (optimistic lock, 409 for loser)
+6. ✅ Manager in supervisor mode: composer disabled + audit generated
+7. ✅ Round-robin distributes in cyclic order; 0 online → "No guardian" with alarm
+8. ✅ The UI closes at `closed`; `closed`/`resolved`/`archived` are compatible terminals, closure does not infer outcome and subsequent inbound creates new frontier and new demand
+9. ✅ Activable "Support" pipeline; ticket linked on request via `crm_lead_links`; tabs on the panel
+10. ✅ Quick reply `{nome}` interpolated before sending; empty mandatory variable blocks
+11. ✅ Bulk in 30 cards: `move_stage` in <3s; >50 returns 422
+12. ✅ Dashboard shows 5 metrics; `agent` just look at yours
+13. ✅ "Reconnecting" banner appears in Realtime drop and recovers without duplicating messages
+
+---
+
+## 6. Dependencies
+
+### Internal
+- **Sub-PRD 01** — auth, RLS, audit, RBAC, API conventions
 - **Sub-PRD 02** — `crm_pipelines`, `crm_stages`, `crm_leads`, `crm_lead_activities`, `crm_lead_links`, fractional indexing, vocabulary, custom fields
-- **Sub-PRD 03** — `conversations`, `messages`, status de sessão, eventos de typing, envio outbound
+- **Sub-PRD 03** — `conversations`, `messages`, session status, typing events, outbound sending
 
-### Externas
+### External
 - `@hello-pangea/dnd`, TanStack Query, Supabase Realtime, Tailwind + shadcn/ui, Lucide icons
 
-### Decisões deferidas pra Spec (não bloqueantes)
-- Estratégia de virtualização (react-window vs react-virtual) e threshold
-- Threshold inactivity `online → busy` (sugestão 5min)
-- Implementação do round-robin (TS worker / Postgres function / `assignment_queue`)
-- Formato dos quick replies (jsonb em settings vs tabela `message_templates`)
-- Threshold de "atrasado" no card; configurabilidade por pipeline
-- Política de auto-online/offline (heartbeat, timeouts, comportamento ao fechar última aba)
-- Layout mobile do `<CRMSidePanel>` (drawer vs bottom sheet vs tab)
-- Atalhos de teclado canônicos finais
-- Cache strategy do TanStack Query (staleTime, gcTime)
+### Decisions deferred to Spec (non-blocking)
+- Virtualization strategy (react-window vs react-virtual) and threshold
+- Threshold inactivity `online → busy` (5min suggestion)
+- Round-robin implementation (TS worker / Postgres function / `assignment_queue`)
+- Format of quick replies (jsonb in settings vs table `message_templates`)
+- Threshold for "delayed" on the card; pipeline configurability
+- Auto-online/offline policy (heartbeat, timeouts, behavior when closing last tab)
+- Mobile layout of `<CRMSidePanel>` (drawer vs bottom sheet vs tab)
+- Ultimate canonical keyboard shortcuts
+- Cache strategy of TanStack Query (staleTime, gcTime)
 
 ---
 
-## 7. Riscos Específicos do sub-PRD
+## 7. Sub-PRD Specific Risks
 
-| # | Risco | Mitigação |
+| # | Risk | Mitigation |
 |---|---|---|
-| K1 | **Inconsistência kanban-realtime** — broadcast causa "salto" após drop | Ignorar broadcast pro lead em `dragging`; reconciliar após `onDragEnd`; testar em 2 browsers paralelos |
-| K2 | **Performance em pipeline com 1000+ leads** | Virtualização por coluna; lazy-load fora do viewport; índice `(org, pipeline_id, stage_id, position_in_stage)` |
-| K3 | **Supervisão sem trilha adequada** | Toda abertura por `manager`+ que não é `owner` gera `audit.action='conversation.viewed_as_supervisor'`; revisão semanal |
-| K4 | **Atendente abusivo move card de outro** | RLS limita `agent` a editar leads onde `owner_user_id=self`; UI esconde drag handle em cards de outros pra `agent` |
-| K5 | **Confusão UX em mobile** | `100dvh`, `safe-area-inset-bottom`, testes manuais em iOS Safari + Chrome Android antes de release |
-| K6 | **Conflito drag-drop simultâneo** | Lock otimista no PATCH (`updated_at` no payload); 2º request retorna 409 com refetch automático |
-| K7 | **Falta contexto cross-canal pro atendente** | `crm_lead_links` polimórfico + `<DealSection>` com abas; teste com contact que tem pedido + ticket |
-| K8 | **Realtime hits channel limit** | Consolidar canais por escopo; monitorar contador por aba |
-| K9 | **Round-robin distribui pra atendente sobrecarregado** | Documentado como limitação MVP; manager faz reassign manual; balanceamento por carga é pós-MVP |
-| K10 | **Quick reply envia placeholder cru** ("Olá {nome}") | Pre-flight bloqueia se variável obrigatória vazia; opcionais viram string vazia silenciosamente |
+| K1 | **kanban-realtime inconsistency** — broadcast causes "jump" after drop | Ignore broadcast to lead at `dragging`; reconcile after `onDragEnd`; test in 2 parallel browsers |
+| K2 | **Pipeline performance with 1000+ leads** | Column virtualization; lazy-load outside the viewport; index `(org, pipeline_id, stage_id, position_in_stage)` |
+| K3 | **Supervision without adequate trail** | Every opening by `manager`+ that is not `owner` generates `audit.action='conversation.viewed_as_supervisor'`; weekly review |
+| K4 | **Abusive attendant moves someone else's card** | RLS limits `agent` to edit leads where `owner_user_id=self`; UI hides drag handle on other cards for `agent` |
+| K5 | **UX confusion on mobile** | `100dvh`, `safe-area-inset-bottom`, manual testing on iOS Safari + Chrome Android before release |
+| K6 | **Simultaneous drag-drop conflict** | Optimistic lock on PATCH (`updated_at` on payload); 2nd request returns 409 with automatic refetch |
+| K7 | **Lack of cross-channel context for the attendant** | `crm_lead_links` polymorphic + `<DealSection>` with tabs; test with contact who has requested + ticket |
+| K8 | **Realtime hits channel limit** | Consolidate channels by scope; monitor counter by tab |
+| K9 | **Round-robin distributes to overworked attendant** | Documented as MVP limitation; manager performs manual reassignment; load balancing is post-MVP |
+| K10 | **Quick reply sends raw placeholder** ("Hello {name}") | Pre-flight blocks if mandatory variable is empty; optionals become empty string silently |
 
 ---
 
-## 8. Fora de Escopo (deste sub-PRD)
+## 8. Out of Scope (of this sub-PRD)
 
-- Skill-based routing — pós-MVP
-- Balanceamento por carga no roteamento — pós-MVP
-- SLA timers complexos com escalation automática — pós-MVP
-- Permissão por pipeline (`user_pipeline_access`) — herdado do Sub-PRD 01
-- Mover lead entre pipelines — não suportado no MVP
-- Templates com categorias, analytics de uso, A/B — pós-MVP
-- Mensagem agendada / send later — pós-MVP
-- Drag-drop em mobile — pós-MVP
-- Co-edição em tempo real do mesmo card (estilo Figma) — fora-do-escopo permanente
-- Voice notes nativas no composer — pós-MVP (no MVP só upload)
-- Reactions emoji do atendente — pós-MVP
-- Threading dentro da conversation (estilo Slack) — não cabe no contexto WhatsApp
-- Export de transcrição da conversation em PDF — pós-MVP
+- Skill-based routing — post-MVP
+- Load balancing in routing — post-MVP
+- SLA complex timers with auto-scaling — post-MVP
+- Pipeline permission (`user_pipeline_access`) — inherited from Sub-PRD 01
+- Move lead between pipelines — not supported in MVP
+- Templates with categories, usage analytics, A/B — post-MVP
+- Scheduled message / send later — post-MVP
+- Drag-drop on mobile — post-MVP
+- Real-time co-editing of the same card (Figma style) — permanent out-of-scope
+- Voice notes native in composer — post-MVP (in MVP only upload)
+- Reactions attendant emoji — post-MVP
+- Threading within the conversation (Slack style) — does not fit in the context WhatsApp
+- Export conversation transcript to PDF — post-MVP
 
 ---
 
-## 9. Decisões deferidas pra Spec (Fase 3)
+## 9. Decisions granted for Spec (Phase 3)
 
-A serem decididas em `docs/specs/04-spec-pipeline-attendance.md`:
+To be decided at `docs/specs/04-spec-pipeline-attendance.md`:
 
-1. Payload exato de cada componente UI (props de `<ConversationList>`, `<ChatThread>`, `<MessageBubble>`, `<CRMSidePanel>`, `<KanbanBoard>`, `<KanbanCard>`, `<ComposerBar>`)
-2. Implementação do round-robin (TS worker no `event_log`, Postgres function, ou `assignment_queue`)
-3. Formato dos quick replies (jsonb em `pipelines.settings.quick_replies` vs tabela `message_templates`)
-4. Threshold de "atrasado" no card e configurabilidade por pipeline
-5. Política de auto-online/offline (heartbeat interval, transição `online→busy`, timeout pra `offline`)
-6. Estratégia de virtualização (biblioteca + threshold)
+1. Exact payload of each UI component (props of `<ConversationList>`, `<ChatThread>`, `<MessageBubble>`, `<CRMSidePanel>`, `<KanbanBoard>`, `<KanbanCard>`, `<ComposerBar>`)
+2. Round-robin implementation (TS worker in `event_log`, Postgres function, or `assignment_queue`)
+3. Format of quick replies (jsonb in `pipelines.settings.quick_replies` vs table `message_templates`)
+4. Threshold for "delayed" on the card and configurability via pipeline
+5. Auto-online/offline policy (heartbeat interval, transition `online→busy`, timeout to `offline`)
+6. Virtualization strategy (library + threshold)
 7. Layout mobile do `<CRMSidePanel>` (drawer / bottom sheet / tab)
-8. Atalhos de teclado canônicos finais
-9. UX de bulk action (shift-click + checkbox; comportamento em erro parcial)
-10. Catálogo final de `audit.action` desta camada (`conversation.claimed/reassigned/closed/reopened/viewed_as_supervisor`, `lead.bulk_*`, `quick_reply.sent`, `pipeline.created`, `stage.created/renamed/removed`)
-11. Nomes e contratos de eventos `event_log` emitidos
+8. Ultimate canonical keyboard shortcuts
+9. bulk action UX (shift-click + checkbox; partial error behavior)
+10. Final catalog of `audit.action` of this layer (`conversation.claimed/reassigned/closed/reopened/viewed_as_supervisor`, `lead.bulk_*`, `quick_reply.sent`, `pipeline.created`, `stage.created/renamed/removed`)
+11. Event names and contracts `event_log` issued
 12. Cache strategy do TanStack Query (staleTime, gcTime, refetchOnFocus)
-13. Limite de canais Realtime por aba e estratégia de consolidação
-14. Política de retry no `useSendMessage` em falha de rede
+13. Realtime channel limit per tab and consolidation strategy
+14. Retry policy on `useSendMessage` on network failure
 
 ---
 
 ## Anexos
 
 - `docs/research/reference-synthesis.md` (especialmente §3 Data model, §5 Frontend/Realtime, §7 RBAC, §9 Anti-patterns)
-- `docs/prd/00-prd-master.md` — visão geral
+- `docs/prd/00-prd-master.md` — overview
 - `docs/prd/01-prd-platform-base.md` — auth, RBAC, audit
 - `docs/prd/02-prd-customer-360.md` — leads, stages, vocabulary, timeline, custom fields
-- `docs/prd/03-prd-whatsapp-waha.md` — conversations, messages, sessões, typing
-- `tasks/todo.md` — workflow de construção
+- `docs/prd/03-prd-whatsapp-waha.md` — conversations, messages, sessions, typing
+- `tasks/todo.md` — build workflow

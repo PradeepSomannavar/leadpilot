@@ -63,14 +63,14 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
 const CONTAS = JSON.parse(
-  readFileSync(new URL("../tests/fixtures/resend-da-organizacao.json", import.meta.url), "utf8"),
+  readFileSync(new URL("../tests/fixtures/organization-resend.json", import.meta.url), "utf8"),
 );
 
 // ── Configuração ───────────────────────────────────────────────────────────
 
 /**
  * Porta 3997: vizinha de 3998 (Redis HTTP) e 3999 (WAHA), que o
- * `scripts/gerar-env-e2e.sh` já fixa. As três cabem na mesma régua.
+ * `scripts/generate-e2e-env.sh` já fixa. As três cabem na mesma régua.
  */
 const PORTA = Number(process.env.DUBLE_SAAS_PORTA ?? 3997);
 const HOST = process.env.DUBLE_SAAS_HOST ?? "127.0.0.1";

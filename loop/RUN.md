@@ -1,44 +1,44 @@
-# RUN.md — como disparar o gov-loop
+# RUN.md — how to trigger the gov-loop
 
-O loop é o mesmo em qualquer modo: uma sessão descartável executa `loop/LOOP.md`
-do zero, guiada só pelo estado em disco. O que muda é quem aperta o botão.
+The loop is the same in either mode: a throwaway session executes `loop/LOOP.md`
+from scratch, guided only by the state on disk. What changes is who presses the button.
 
-**Onde o loop RODA: no checkout principal — `/Users/rafaelmelgaco/DeskcommCRM`
-(`loop/loop.config.json → main_checkout`) — DEPOIS que a branch `gov/setup` for
-mergeada em `main`.** O worktree `DeskcommCRM-gov` existe só para montar a
-maquinaria sem tocar o checkout principal; ele não é a casa do loop.
+**Where the loop RUN: at the main checkout — `/Users/rafaelmelgaco/DeskcommCRM`
+(`loop/loop.config.json → main_checkout`) — AFTER branch `gov/setup` is
+merged into `main`.** The `DeskcommCRM-gov` worktree exists only to assemble the
+machinery without touching the main checkout; it is not the loop house.
 
-## Pré-requisitos (uma vez, no checkout principal pós-merge)
+## Prerequisites (once, at post-merge main checkout)
 
-- Repo com `main` já contendo `gov/setup`; `nvm use && pnpm install`; `jq`
-  instalado (os hooks e o placar dependem dele); Node ≥ 22.18 no PATH
-  (`node loop/update-feature.ts` usa type-stripping nativo); docker (a suíte
-  `tests/invariants` usa Postgres descartável).
-- **Hooks determinísticos** (a parte do protocolo que não é prosa):
+- Repo with `main` already containing `gov/setup`; `nvm use && pnpm install`; `jq`
+  installed (hooks and score depend on it); Node ≥ 22.18 in PATH
+  (`node loop/update-feature.ts` uses native type-stripping); docker (the suite
+  `tests/invariants` uses disposable Postgres).
+- **Deterministic hooks** (the part of the protocol that isn't prose):
   ```bash
   bash loop/setup-hooks.sh
   ```
-  Isso arma via `core.hooksPath`: `pre-commit` (imutabilidade do features.json —
-  só `passes`/`verification` mudam fora de sessão humana com
-  `DESKCOMM_GOV_PLAN_EDIT=1`; tripla de migration com NNNN validado contra todas
-  as branches locais; deleção de `tests/invariants/**`) e `pre-push` (push só com
-  `DESKCOMM_GOV_PHASE_MERGE=1`, exportada só pelo ritual de virada).
-- **Guard PreToolUse do Claude Code** (merge ADITIVO no `.claude/settings.json`
-  local — preserva hooks já existentes, ex.: do Lina Space):
+This arms via `core.hooksPath`: `pre-commit` (immutability of features.json —
+  only `passes`/`verification` change outside of human session with
+  `DESKCOMM_GOV_PLAN_EDIT=1`; migration triple with NNNN validated against all
+  the local branches; deletion of `tests/invariants/**`) and `pre-push` (push only with
+  `DESKCOMM_GOV_PHASE_MERGE=1`, exported only by the turning ritual).
+- **Guard PreToolUse from Claude Code** (merge ADDITIVE into `.claude/settings.json`
+  local — preserves existing hooks, e.g. from Lina Space):
   ```bash
   node loop/setup-claude-guard.mjs
   ```
-  Arma o bloqueio de Edit/Write em `plan/features.json` (mutação só via
-  `node loop/update-feature.ts`), de Edit/Write em invariante existente e de
-  comandos Bash que deletem testes.
-- **`.gitignore` do loop** (estado operacional fica fora do git — senão a resposta
-  do humano na inbox e a linha `started` do sessions.log sujariam o working tree e
-  a guarda de chão limpo as stasharia): o bloco já está no `.gitignore` do repo
+Sets the Edit/Write lock on `plan/features.json` (mutation only via
+  `node loop/update-feature.ts`), from Edit/Write in existing invariant and from
+  Bash commands that delete tests.
+- **`.gitignore` of the loop** (operational state is outside of git — otherwise the answer
+  of the human in the inbox and the `started` line of sessions.log would dirty the working tree and
+  the clean floor guard as stasharia): the block is already in `.gitignore` of the repo
   (`loop/inbox.items.md`, `loop/sessions.log`, `loop/logs/`, `loop/locks/`).
-  **`loop/checkpoints/evidence/` NÃO é ignorado** — screenshot de checkpoint é
-  evidência versionada.
-- `plan/features.json` populado (26 features G1-01..G6-04); `plan/progress.md`
-  existe; `loop/loop.config.json`:
+  **`loop/checkpoints/evidence/` is NOT ignored** — checkpoint screenshot is
+  versioned evidence.
+- `plan/features.json` populated (26 features G1-01..G6-04); `plan/progress.md`
+  exists; `loop/loop.config.json`:
   ```json
   {
     "max_sessions_per_day": 12,
@@ -47,32 +47,32 @@ maquinaria sem tocar o checkout principal; ele não é a casa do loop.
     "smoke": "pnpm typecheck && pnpm lint && pnpm test:unit"
   }
   ```
-  ("hoje" do teto diário é no fuso America/Sao_Paulo.)
+("today" of the daily ceiling is in the America/Sao_Paulo time zone.)
 - Slash command (modo interativo): `.claude/commands/deskcomm-gov-loop.md`.
-  **`/deskcomm-gov-loop`, não `/loop`** — `/loop` colide com a skill built-in
-  `loop` e com o plugin `ralph-loop` instalados na máquina do dono; disparar o
-  mecanismo errado é risco real.
-- **G1-06 é `human_input`** (as 5 decisões de produto do dono): a fase G1 pode
-  travar nela — a inbox vai te pedir. As demais features de G1 não dependem dela.
+**`/deskcomm-gov-loop`, not `/loop`** — `/loop` collides with the built-in skill
+`loop` and with the plugin `ralph-loop` installed on the owner's machine; fire the
+Wrong mechanism is a real risk.
+- **G1-06 is `human_input`** (the owner's 5 product decisions): phase G1 can
+lock on it — the inbox will ask you. The other features of G1 do not depend on it.
 
-## Modo interativo (você olhando)
+## Interactive mode (you looking)
 
 ```bash
 cd /Users/rafaelmelgaco/DeskcommCRM && claude
 > /deskcomm-gov-loop
 ```
-Uma sessão = uma feature. Quer outra feature, abra OUTRA sessão (`claude` de novo
-ou `/clear` antes de `/deskcomm-gov-loop`). Nunca encadeie duas features na mesma
-conversa — contexto acumulado é exatamente o estado-fora-do-disco que o loop proíbe.
+One session = one feature. Want another feature, open ANOTHER session (`claude` again
+or `/clear` before `/deskcomm-gov-loop`). Never chain two features together
+talk — accumulated context is exactly the off-disk state that the loop prohibits.
 
-Bom para: as primeiras ~5 sessões de cada fase (calibrar acceptance e briefings
-observando), sessões de resposta à inbox, destravamento pós-recusa de checkpoint
-(que é interativo por natureza) e depuração do próprio loop.
+Good for: the first ~5 sessions of each phase (calibrate acceptance and briefings
+observing), inbox response sessions, post-checkpoint refusal unlocking
+(which is interactive in nature) and debugging the loop itself.
 
-## Modo headless (agendado na máquina do dono)
+## Headless mode (scheduled on the owner's machine)
 
-Salve como `loop/run-session.sh` (não versionado por default — crie quando for
-agendar) e agende com cadência ≥2h:
+Save as `loop/run-session.sh` (unversioned by default — create as needed
+schedule) and schedule with a cadence of ≥2h:
 
 ```bash
 #!/usr/bin/env bash
@@ -102,59 +102,59 @@ claude -p "Leia loop/LOOP.md e execute o protocolo à risca." \
   >> "loop/logs/$(date +%Y%m%d-%H%M%S)-core.log" 2>&1
 ```
 
-**launchd (macOS — a máquina do dono)** — mesmo padrão do vendaval-loop:
-`~/Library/LaunchAgents/com.deskcomm.gov-loop.plist` com `ProgramArguments`
+**launchd (macOS — the owner's machine)** — same pattern as gale-loop:
+`~/Library/LaunchAgents/com.deskcomm.gov-loop.plist` with `ProgramArguments`
 `/bin/bash -lc '/Users/rafaelmelgaco/DeskcommCRM/loop/run-session.sh'` e
-`StartCalendarInterval` de 2 em 2 horas na janela 7h-23h. Em Linux/VPS, cron
+`StartCalendarInterval` every 2 hours in the 7am-11pm window. On Linux/VPS, cron
 (`CRON_TZ=America/Sao_Paulo` + `0 7-23/2 * * *`) ou systemd timer.
 
-Cadência ≥2h de propósito: o teto diário (`max_sessions_per_day: 12`) é o gasto
-máximo; o intervalo dá tempo de UMA sessão terminar antes da próxima (o lock de
-/tmp e o lock de lane no repo seguram sobreposição de qualquer forma — defesa em
+Cadence ≥2h on purpose: the daily ceiling (`max_sessions_per_day: 12`) is the expense
+maximum; the interval gives time for ONE session to end before the next (the lock
+/tmp and the lane lock in the repo hold overlap anyway — defense in
 profundidade).
 
-## Regras de segurança do loop (invioláveis — e ENFORÇADAS, não só escritas)
+## Loop safety rules (unbreakable — and ENFORCED, not just written)
 
-1. **Nunca `git push` sem checkpoint aprovado — enforcement físico**: o hook
-   `loop/hooks/pre-push` recusa qualquer push sem `DESKCOMM_GOV_PHASE_MERGE=1`, e
-   essa variável só é exportada pelo ritual de virada de fase (CHECKPOINT.md), que
-   só dispara com `.approved` do dono. Nada sai da máquina sem gate humano — por
-   construção, não por obediência. (Alternativa do dono: abrir PR — CHECKPOINT.md.)
-2. **Branch por fase** (`gov/G1`, `gov/G2`...): `main` só recebe merge de fase
-   aprovada — main é sempre o último estado abençoado pelo dono. Nunca namespace
+1. **Never `git push` without checkpoint approved — physical enforcement**: the hook
+`loop/hooks/pre-push` refuses any push without `DESKCOMM_GOV_PHASE_MERGE=1`, and
+this variable is only exported by the phase change ritual (CHECKPOINT.md), which
+it only fires with the owner's `.approved`. Nothing leaves the machine without a human gate — for
+construction, not by obedience. (Owner's alternative: open PR — CHECKPOINT.md.)
+2. **Branch per phase** (`gov/G1`, `gov/G2`...): `main` only receives phase merge
+approved — main is always the last state blessed by the owner. Never namespace
    `vendaval/*` nem `feat/EPIC-*`.
-3. **Teto de sessões/dia** (`max_sessions_per_day: 12`) checado pela própria sessão
-   via linhas `started` de hoje (America/Sao_Paulo) em `loop/sessions.log` — a
-   linha é escrita na ABERTURA, então sessão que morre no meio conta no orçamento.
-4. **Kill switch**: `touch loop/STOP` para o loop na próxima sessão (e o script nem
+3. **Session ceiling/day** (`max_sessions_per_day: 12`) checked by the session itself
+via today's `started` lines (America/Sao_Paulo) at `loop/sessions.log` — the
+line is written in the OPENING, so a session that dies in the middle counts in the budget.
+4. **Kill switch**: `touch loop/STOP` stops the loop in the next session (and the script doesn't even
    invoca o modelo). `rm loop/STOP` religa.
-5. **Imutabilidade do plano — enforcement físico**: o pre-commit
-   (`loop/hooks/validate-features.sh`) rejeita commit que altere qualquer campo de
-   `plan/features.json` além de `passes`/`verification` — a menos que
-   `DESKCOMM_GOV_PLAN_EDIT=1` (sessão humana). E a mutação legítima é SÓ via
+5. **Plan immutability — physical enforcement**: pre-commit
+(`loop/hooks/validate-features.sh`) rejects commit that changes any field
+`plan/features.json` in addition to `passes`/`verification` — unless
+`DESKCOMM_GOV_PLAN_EDIT=1` (human session). And the legitimate mutation is ONLY via
    `node loop/update-feature.ts` (o PreToolUse barra Edit/Write direto).
-6. **`tests/invariants/**` — deleção protegida, edição livre**: o congelamento do
-   eval do épico foi aposentado (o diretório é a suíte geral de invariantes do
-   projeto, 526 arquivos, atrás do check `invariants`). Pre-commit
-   (`guard-invariants.sh`) barra `D`/`R` de invariante que a `main` tem, sem
-   `DESKCOMM_GOV_INVARIANTS_EDIT=1`; PreToolUse barra o `rm` antes de virar
+6. **`tests/invariants/**` — protected deletion, free editing**: freezing the
+eval from epic has been retired (the directory is the general suite of invariants from
+project, 526 files, behind check `invariants`). Pre-commit
+(`guard-invariants.sh`) bar `D`/`R` of invariant that `main` has, without
+   `DESKCOMM_GOV_INVARIANTS_EDIT=1`; PreToolUse blocks `rm` before it becomes
    comando. `M` e `A` passam livres.
-7. **Migration em tripla — enforcement físico**: `check-migration-triple.sh` exige
-   baseline.sql + `-- manifest:` no .sql no mesmo commit da migration nova e NNNN inédito em
-   todas as branches locais (a cadeia `vendaval/F2-*` tem migrations não mergeadas).
-8. **Permissões mínimas no headless**: `--permission-mode acceptEdits` +
-   `--allowedTools` explícito (nada de `--dangerously-skip-permissions` numa
-   máquina com credenciais reais).
-9. **Sem segredo em artefato**: `.env*` fora do git; inbox/progress/report nunca
-   contêm chave ou PII (LGPD — feedbacks de usuários entraram no backlog já
-   abstraídos por tema, zero PII neste repo).
-10. **Verifier é inegociável em qualquer modo** — inclusive interativo "só uma
-    featurezinha". `passes:true` sem PASS registrado é corrupção do estado do loop.
-    E o veredito só vale com o hash-check do orquestrador conferido (LOOP.md §3).
+7. **Triple migration — physical enforcement**: `check-migration-triple.sh` requires
+baseline.sql + `-- manifest:` in .sql in the same commit as the new migration and unpublished NNNN in
+all local branches (the chain `vendaval/F2-*` has unmerged migrations).
+8. **Minimum headless permissions**: `--permission-mode acceptEdits` +
+`--allowedTools` explicit (no `--dangerously-skip-permissions` in a
+machine with real credentials).
+9. **No secret in artifact**: `.env*` outside git; inbox/progress/report never
+contain key or PII (LGPD — user feedback has already entered the backlog
+abstracted by theme, zero PII in this repo).
+10. **Verifier is non-negotiable in any mode** — including interactive "only one
+little feature". `passes:true` without PASS registered is corruption of the loop state.
+And the verdict is only valid with the orchestrator's hash-check checked (LOOP.md §3).
 
-## Observando o loop (sem interromper)
-- `tail -f loop/logs/<mais recente>` — a sessão corrente.
-- `git log --oneline gov/G1` — o que já entrou.
-- `plan/progress.md` — o diário. `loop/inbox.items.md` — o que precisa de você.
-- `loop/sessions.log` — aberturas e resultados (started sem par = sessão que morreu).
+## Observing the loop (without interrupting)
+- `tail -f loop/logs/<mais recente>` — the current session.
+- `git log --oneline gov/G1` — what has already entered.
+- `plan/progress.md` — the diary. `loop/inbox.items.md` — what needs you.
+- `loop/sessions.log` — openings and results (started without pair = session that died).
 - `jq '[.features[] | select(.passes)] | length' plan/features.json` — placar (de 26).

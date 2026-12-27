@@ -1,28 +1,20 @@
-/**
- * Wave 3 (CORE 2) — o emissor único do barramento.
- *
- * O que estes testes protegem: a regra de lastro do banco (0071) tem de ser
- * respeitada ANTES do INSERT. Se o emissor mandar `actor_kind='ai'` sem
- * run_id/trace_id, a constraint recusa e a atividade some — e some em silêncio,
- * porque emitir é fire-and-forget de propósito.
- */
 import { describe, it, expect, vi } from "vitest";
 
 import {
   emitLeadActivity,
-  actorParaAtividade,
+  actorForActivity,
   stageChangeReason,
 } from "./activity-emitter";
 import type { Actor } from "@/lib/api/handlers/types";
 
-/** Supabase client mínimo: guarda o que teria ido para o banco. */
-function supabaseFake(erro?: string) {
+
+function supabaseFake(error?: string) {
   const inserts: Record<string, unknown>[] = [];
   const client = {
     from: () => ({
       insert: (row: Record<string, unknown>) => {
         inserts.push(row);
-        return Promise.resolve({ error: erro ? { message: erro } : null });
+        return Promise.resolve({ error: error ? { message: error } : null });
       },
     }),
   };
@@ -35,46 +27,34 @@ const base = {
   leadId: "lead-1",
   type: "stage_changed" as const,
   sourceModule: "crm",
-  reason: "Movido de A para B",
+  reason: "Moved from A to B",
 };
 
 describe("actorParaAtividade", () => {
-  it("usuário vira 'user' com performed_by_user_id", () => {
-    expect(actorParaAtividade({ type: "user", id: "u-1" })).toEqual({
+  it("user becomes 'user' with performed_by_user_id", () => {
+    expect(actorForActivity({ type: "user", id: "u-1" })).toEqual({
       kind: "user",
       userId: "u-1",
       agentId: null,
     });
   });
 
-  it("agente vira 'ai' com actor_agent_id", () => {
-    expect(actorParaAtividade({ type: "ai_agent", id: "ag-1", agent_id: "ag-1", role: "agent" })).toEqual({
+  it("agent becomes 'ai' with actor_agent_id", () => {
+    expect(actorForActivity({ type: "ai_agent", id: "ag-1", agent_id: "ag-1", role: "agent" })).toEqual({
       kind: "ai",
       userId: null,
       agentId: "ag-1",
     });
   });
 
-  /**
-   * ⚠️ ESTE É O CASO QUE CUSTOU A ATIVIDADE INTEIRA.
-   *
-   * O runtime nativo põe o id do RUN em `actor.id` (é o que correlaciona a
-   * chamada de tool com o turno no audit), e `actor_agent_id` tem FK para
-   * `ai_agents`. Enquanto o emissor lia `id`, todo write tool chamado pelo agente
-   * configurado na tela derrubava o INSERT na FK: a mutação acontecia, a timeline
-   * não registrava, e a perda só aparecia em `event_log`.
-   *
-   * A polaridade certa é perder a AUTORIA, não a LINHA: sem `agent_id`, entra
-   * como sistema.
-   */
-  it("id de RUN em `id` NÃO vira actor_agent_id — perde a autoria, não a linha", () => {
+  it("RUN id in `id` does NOT become actor_agent_id: loses attribution, not row", () => {
     expect(
-      actorParaAtividade({ type: "ai_agent", id: "run-abc", role: "agent" }),
+      actorForActivity({ type: "ai_agent", id: "run-abc", role: "agent" }),
     ).toEqual({ kind: "ai", userId: null, agentId: null });
   });
 
-  it("webhook vira 'system' — o produto agiu, não uma pessoa", () => {
-    expect(actorParaAtividade({ type: "webhook_source", id: "wh-1" })).toEqual({
+  it("webhook becomes 'system': product acted, not a person", () => {
+    expect(actorForActivity({ type: "webhook_source", id: "wh-1" })).toEqual({
       kind: "system",
       userId: null,
       agentId: null,
@@ -83,18 +63,18 @@ describe("actorParaAtividade", () => {
 });
 
 describe("emitLeadActivity", () => {
-  it("grava o ator humano com o id de quem agiu", async () => {
+  it("stores human actor with acting user's id", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, { ...base, actor: { type: "user", id: "u-1" } });
     expect(inserts[0]).toMatchObject({
       actor_kind: "user",
       performed_by_user_id: "u-1",
       actor_agent_id: null,
-      reason: "Movido de A para B",
+      reason: "Moved from A to B",
     });
   });
 
-  it("agente COM lastro grava 'ai' e mantém a evidência", async () => {
+  it("agent WITH evidence stores 'ai' and retains evidence", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {
       ...base,
@@ -108,9 +88,9 @@ describe("emitLeadActivity", () => {
     });
   });
 
-  // O caso que a constraint recusaria: em vez de perder a linha ou inventar um
-  // run_id, degrada a AUTORIA e preserva o vínculo com o agente.
-  it("agente SEM lastro vira 'system', mas não perde o actor_agent_id", async () => {
+
+
+  it("agent WITHOUT evidence becomes 'system' without losing actor_agent_id", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {
       ...base,
@@ -123,7 +103,7 @@ describe("emitLeadActivity", () => {
     });
   });
 
-  it("lastro com arrays VAZIOS conta como sem lastro (é o furo da constraint)", async () => {
+  it("EMPTY evidence arrays count as no evidence (constraint gap)", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {
       ...base,
@@ -133,7 +113,7 @@ describe("emitLeadActivity", () => {
     expect(inserts[0]).toMatchObject({ actor_kind: "system", evidence: null });
   });
 
-  it("trace_ids sozinho já sustenta a autoria da IA", async () => {
+  it("trace_ids alone supports AI attribution", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {
       ...base,
@@ -143,11 +123,7 @@ describe("emitLeadActivity", () => {
     expect(inserts[0]).toMatchObject({ actor_kind: "ai" });
   });
 
-  // A ramificação que a PRODUÇÃO usa: depois da 0072, o turno do agente grava
-  // `llm_call_ids` (antes punha id de `llm_calls` dentro de `run_ids`, que
-  // apontava para a tabela errada). Era a única das três formas de lastro sem
-  // teste — justamente a que o único escritor real exercita.
-  it("llm_call_ids sozinho já sustenta a autoria da IA (o lastro do turno)", async () => {
+  it("llm_call_ids alone supports AI attribution (turn evidence)", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {
       ...base,
@@ -160,7 +136,7 @@ describe("emitLeadActivity", () => {
     });
   });
 
-  it("llm_call_ids VAZIO não sustenta — degrada para system, como as outras duas", async () => {
+  it("EMPTY llm_call_ids does not support attribution: degrades to system like other two", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {
       ...base,
@@ -170,7 +146,7 @@ describe("emitLeadActivity", () => {
     expect(inserts[0]).toMatchObject({ actor_kind: "system", evidence: null });
   });
 
-  it("falha do banco vira retorno, NÃO exceção — a timeline não derruba a operação", async () => {
+  it("database failure returns, does NOT throw: timeline does not break operation", async () => {
     const { client } = supabaseFake("boom");
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const r = await emitLeadActivity(client, { ...base, actor: { type: "user", id: "u-1" } });
@@ -178,7 +154,7 @@ describe("emitLeadActivity", () => {
     spy.mockRestore();
   });
 
-  it("source_id é ponteiro de ORIGEM e não se mistura com evidence", async () => {
+  it("source_id points to SOURCE and is not mixed with evidence", async () => {
     const { client, inserts } = supabaseFake();
     await emitLeadActivity(client, {
       ...base,
@@ -192,27 +168,27 @@ describe("emitLeadActivity", () => {
 });
 
 describe("stageChangeReason", () => {
-  it("com os dois nomes, diz de onde para onde", () => {
-    expect(stageChangeReason("Avaliação", "Proposta enviada")).toBe(
-      "Movido de Avaliação para Proposta enviada",
+  it("both names state from and to", () => {
+    expect(stageChangeReason("Avaliação", "Sent proposal")).toBe(
+      "Moved from Avaliação to Sent proposal",
     );
   });
 
-  it("sem o nome de origem, ainda diz para onde (nunca mostra UUID)", () => {
-    expect(stageChangeReason(null, "Negociação")).toBe("Movido para Negociação");
-    expect(stageChangeReason(null, null)).toBe("Mudou de estágio");
+  it("missing source name still states destination, never UUID", () => {
+    expect(stageChangeReason(null, "Negociação")).toBe("Moved to Negociação");
+    expect(stageChangeReason(null, null)).toBe("Changed stage");
   });
 });
 
-describe("tipos de ator aceitos", () => {
-  it("todo Actor da API mapeia para um actor_kind válido do banco", () => {
-    const atores: Actor[] = [
+describe("accepted actor types", () => {
+  it("every API Actor maps to a valid database actor_kind", () => {
+    const actors: Actor[] = [
       { type: "user", id: "u" },
       { type: "ai_agent", id: "a", role: "agent" },
       { type: "webhook_source", id: "w" },
     ];
-    for (const a of atores) {
-      expect(["user", "ai", "system", "rule", "contact"]).toContain(actorParaAtividade(a).kind);
+    for (const a of actors) {
+      expect(["user", "ai", "system", "rule", "contact"]).toContain(actorForActivity(a).kind);
     }
   });
 });

@@ -1,23 +1,5 @@
-import { beginServiceAtOrigin, assertServiceBoundarySupabase } from "@/lib/atendimento/origem";
-/**
- * MCP special tool — crm_request_human_handoff v2 (Spec 11 §3.3 + G6-01).
- *
- * Side effects (todos via `triggerHandoff` orchestrator + assignment best-effort):
- *   - conversations.status='pending', bot_silenced_until='infinity'
- *   - crm_lead_activities INSERT (type='handoff_triggered') quando há lead vinculado
- *   - event_log INSERT event_type='ai.handoff_triggered'
- *   - Realtime broadcast `org:<org>:queue` event=handoff_pending
- *   - api_audit_log action='ai.handoff_triggered' (+ mcp.tool_called no server core)
- *
- * v2 (G6-01 / INB-12): a ESCOLHA do destino usa o roteamento G5 — UM algoritmo:
- *   - `target_user_id` opcional: se passado E elegível agora (disponível ∧ horário
- *     ∧ folga), atribui a ele;
- *   - senão, rodízio real `selectRoundRobin` sobre os elegíveis (mesma lógica do
- *     worker de roteamento — o antigo pickRoundRobinAssignee random foi removido);
- *   - sem ninguém elegível → fila (fallback), retornando a posição.
- *   Retorno estruturado: { assigned_to } OU { queued: true, position }.
- *   Efeitos auditados (assignment event reason='handoff') preservados nos dois casos.
- */
+import { beginServiceAtOrigin, assertServiceBoundarySupabase } from "@/lib/customer-service/source";
+/** MCP special tool — crm_request_human_handoff v2 (Spec 11 §3.3 + G6-01). */
 import { z } from "zod";
 
 import {
@@ -25,54 +7,44 @@ import {
   type HandoffReason,
   type TriggerHandoffResult,
 } from "@/lib/ai/handoff/orchestrator";
-import { motivoCodigoDoTexto } from "@/lib/escalacao/passagem";
+import { reasonCodeFromText } from "@/lib/escalation/handoff";
 import { loadEligibleAttendants, InvalidRoutingSector } from "@/lib/routing/eligibles";
-import { selectRoundRobin } from "@/lib/routing/decide";
+import { selectRoundRobin } from "@/lib/routing/decides";
 import { getQueuePosition } from "@/lib/routing/queue";
 import { logger } from "@/lib/logger";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import type { McpToolDefinition } from "../types";
 
 const inputShape = {
   conversation_id: z.string().uuid(),
   /**
    * ⚠️ **SEM DEFAULT, e isto é o conserto (#3310).** Era
-   * `.default("requested_human")`, e um agente externo que passasse a conversa
-   * sem declarar o motivo — o caso comum de quem escala por não ter a
-   * informação, ou por regra do próprio prompt — fazia o cartão de quem assume
-   * afirmar "O cliente pediu para falar com uma pessoa" e o cliente receber a
-   * abertura de quem PEDIU um humano. Ausente agora é ausente: o texto é
-   * classificado por `motivoCodigoDoTexto`, que devolve o motivo honesto de
-   * "o assistente não resolveu sozinho" e nunca inventa um pedido do cliente.
-   * Quem ATENDE ao pedido continua mandando `"requested_human"` e recebendo a
-   * frase do pedido.
+   * `.default("requested_human")`, e um agente externo que passasse a conversa …
    */
   reason: z.string().min(1).max(500).optional().describe(
-    'código do motivo ou texto livre. Envie exatamente "requested_human" quando o cliente pedir uma pessoa; ' +
-      "sem isso a passagem fica registrada como low_confidence (o assistente não resolveu sozinho).",
+    "reason code or free text. Send exactly \"requested_human\" when the customer asks for a person; without it the handoff is recorded as low_confidence (the assistant didn't solve it on its own).",
   ),
   urgency: z.enum(["low", "normal", "high"]).default("normal"),
   /**
    * O contexto para quem vai assumir — o mesmo vocabulário da ferramenta nativa
-   * do agente (`request_human_handoff`). Sem eles, um agente externo passava a
-   * conversa e quem assumia recebia a palavra "requested_human" e mais nada.
+   * do agente (`request_human_handoff`).
    */
   o_que_tentei: z
     .array(
       z.object({
-        o_que: z.string().min(1).max(200).describe("o que você tentou"),
-        desfecho: z.string().min(1).max(200).optional().describe("no que deu"),
+        o_que: z.string().min(1).max(200).describe("what you tried"),
+        desfecho: z.string().min(1).max(200).optional().describe("how it turned out"),
       }),
     )
     .max(6)
     .optional()
-    .describe("o que você já tentou, na ordem — evita que a pessoa refaça o mesmo caminho"),
+    .describe("what you already tried, in order — keeps the person from redoing the same path"),
   cliente_quer: z
     .string()
     .min(1)
     .max(300)
     .optional()
-    .describe("o que a pessoa está pedindo, nas palavras dela"),
+    .describe("what the person is asking for, in their own words"),
   /** Atendente alvo opcional: só atribui se elegível agora; senão cai no rodízio G5. */
   target_user_id: z.string().uuid().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
@@ -81,11 +53,7 @@ const inputShape = {
 export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
   name: "crm_request_human_handoff",
   description:
-    "Aciona handoff bot→humano. Marca a conversa como pending, silencia o bot e escolhe o " +
-    "destino pelo roteamento G5: atende o target_user_id se elegível agora, senão rodízio " +
-    "entre os disponíveis; sem ninguém elegível vai para a fila. Registra activity + " +
-    "event_log + audit. Retorna assigned_to OU queued+position. Use quando o cliente pedir " +
-    "atendente humano ou o agente identificar limite da automação.",
+    "Triggers a bot→human handoff. Marks the conversation as pending, silences the bot and chooses the destination by G5 routing: serves the target_user_id if eligible now, otherwise round-robin among those available; with nobody eligible it goes to the queue. Records activity + event_log + audit. Returns assigned_to OR queued+position. Use it when the customer asks for a human agent or the agent identifies the limit of automation.",
   inputSchema: inputShape,
   category: "handoff",
   requiresRole: "agent",
@@ -120,14 +88,7 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       leadId = leadRow?.id ?? null;
     }
 
-    // O `reason` que o agente externo mandou é TEXTO LIVRE de fora. Ele passa a
-    // virar código quando corresponde a um do nosso vocabulário, e o texto vai
-    // para `content` na linha da passagem.
-    //
-    // ⚠️ `original_reason` SAIU do metadata, e a razão é de uma linha: o metadata
-    // vai para `api_audit_log`, tabela em que NENHUM papel tem GRANT de UPDATE
-    // ou DELETE — nem `service_role`. Texto livre de fora gravado ali é texto
-    // que a cascata de LGPD não consegue redigir. `content` é redigível.
+    // O `reason` que o agente externo mandou é TEXTO LIVRE de fora.
     const result = await triggerHandoff({
       serviceBoundary: boundary,
       conversationId: input.conversation_id,
@@ -136,8 +97,7 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       origem: "mcp_externo",
       motivoTexto: input.reason ?? null,
       // Só o que o agente DECLAROU. O contexto acumulado (checkpoint durável e
-      // as falas pendentes do cliente) quem lê é o orquestrador, para todos os
-      // seus chamadores — um lugar, uma montagem.
+      // as falas pendentes do cliente) quem lê é o orquestrador, para todos os …
       declarado: {
         ...(input.o_que_tentei !== undefined ? { tentativas: input.o_que_tentei } : {}),
         cliente_quer: input.cliente_quer ?? null,
@@ -158,11 +118,8 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
     if (result.triggered) {
       const now = new Date();
       // INB-12: mesmos elegíveis do worker de roteamento (G5) — um algoritmo só.
-      // (9062) Com fila na conversa, o escopo é a FILA: o handoff da IA não
-      // entrega a quem não atende o setor que a pessoa escolheu. Sem fila, o
-      // escopo é o de sempre (o número).
-      // Módulo `setores` desligado ⇒ a fila não manda (mesma regra do worker).
-      const sectorId = conv.sector_id && (await moduloLigado(ctx.supabase, "setores")) ? conv.sector_id : null;
+      // (9062) Com fila na conversa, o escopo é a FILA:
+      const sectorId = conv.sector_id && (await isModuleEnabled(ctx.supabase, "setores")) ? conv.sector_id : null;
       let eligibles: Awaited<ReturnType<typeof loadEligibleAttendants>>;
       try {
         eligibles = await loadEligibleAttendants(ctx.supabase, ctx.organizationId, now, sectorId
@@ -241,60 +198,32 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       assigned_to_user_id: assignedUserId,
       idempotent: !result.triggered && result.reason === "idempotent_5s",
       // ⚠️ MUDOU. A frase anterior mandava avisar o cliente DEPOIS de o
-      // orquestrador já ter avisado (ele manda a mensagem no passo 0), então o
-      // agente externo que obedecesse mandava a mesma coisa duas vezes. Agora a
-      // resposta declara o desfecho REAL do aviso — e quando ele não saiu, quem
-      // precisa saber disso é o time, que já foi alertado, não o agente.
-      next_action: proximoPasso(result),
+      // orquestrador já ter avisado (ele manda a mensagem no passo 0), então o …
+      next_action: nextStep(result),
     };
   },
 };
 
-/**
- * O que o agente externo faz A SEGUIR — derivado do desfecho real, nunca fixo.
- *
- * O aviso ao cliente é responsabilidade do orquestrador (passo 0 de
- * `triggerHandoff`), e ele acontece antes de esta função existir. Repetir a
- * instrução "avise o cliente" aqui era mandar mandar de novo.
- */
-function proximoPasso(result: TriggerHandoffResult): string {
+/** O que o agente externo faz A SEGUIR — derivado do desfecho real, nunca fixo. */
+function nextStep(result: TriggerHandoffResult): string {
   if (!result.triggered) {
-    return "A conversa não saiu do atendimento automático — encerre o turno e não prometa nada ao cliente.";
+    return "The conversation didn't leave automated support — end the turn and don't promise the customer anything.";
   }
   if (result.aviso?.avisado === true) {
-    return "O cliente já foi avisado de que uma pessoa vai assumir — encerre o turno.";
+    return "The customer was already told that a person will take over — end the turn.";
   }
   return (
-    "Não foi possível avisar o cliente (o canal não entregou a mensagem); a equipe foi alertada disso. " +
-    "Encerre o turno."
+    "Couldn't notify the customer (the channel didn't deliver the message); the team was alerted to this. End the turn."
   );
 }
 
-/**
- * O `reason` que o agente externo mandou, reduzido ao vocabulário DESTE motor.
- *
- * `motivoCodigoDoTexto` conhece os dez motivos do banco; `triggerHandoff` grava
- * `conversations.last_handoff_reason` e aceita os sete dele. Os três que ficam de
- * fora (`suspected_optout`, `caso_escalado` e `verificacao_manual`) nascem de
- * caminhos internos — um agente externo que os escrevesse estaria declarando um
- * fato que ele não observou (`verificacao_manual` é o motivo com que o runtime
- * grava a passagem quando um fluxo determinístico entrega o turno). O texto
- * inteiro não se perde: ele vai para `content`.
- *
- * ⚠️ **Estes três NÃO viram `requested_human` (#3310).** Viravam, e o efeito era
- * o defeito que a issue mediu: o agente externo escrevia o próprio motivo (ou
- * nenhum) e o cartão de quem assume dizia "O cliente pediu para falar com uma
- * pessoa". Código que o agente não pode declarar cai no mesmo lugar da ausência
- * — `low_confidence`, o motivo honesto de "o assistente não resolveu sozinho" —,
- * e o pedido real do cliente continua sendo `requested_human`, escrito com todas
- * as letras por quem o atendeu.
- */
-function motivoDoAgenteExterno(texto: string | null | undefined): HandoffReason {
-  const codigo = motivoCodigoDoTexto(texto);
-  return codigo === "suspected_optout" ||
-    codigo === "caso_escalado" ||
-    codigo === "verificacao_manual" ||
-    codigo === "restricao_comercial"
+/** O `reason` que o agente externo mandou, reduzido ao vocabulário DESTE motor. */
+function motivoDoAgenteExterno(text: string | null | undefined): HandoffReason {
+  const code = reasonCodeFromText(text);
+  return code === "suspected_optout" ||
+    code === "caso_escalado" ||
+    code === "verificacao_manual" ||
+    code === "restricao_comercial"
     ? "low_confidence"
-    : codigo;
+    : code;
 }

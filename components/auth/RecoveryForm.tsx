@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useRecoveryCode as submitRecoveryCode } from "@/app/actions/auth/useRecoveryCode";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
 
 interface RecoveryFormProps {
   next?: string;
@@ -18,18 +18,17 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    // Quem normaliza (espaços, hífen, minúsculas) é o servidor, com a mesma regra da gravação.
-    void enviar(() => submitRecoveryCode({ email, code }, next), (res) => {
+    void send(() => submitRecoveryCode({ email, code }, next), (res) => {
       if (!res) return; // server-side redirect on success
       if (res.error === "service_unavailable") {
-        setError(t("Serviço de recuperação indisponível. Contate o administrador."));
+        setError(t("Recovery service unavailable. Contact the administrator."));
       } else {
-        setError(t("Código inválido ou já utilizado."));
+        setError(t("Invalid or already used code."));
       }
     });
   };
@@ -49,7 +48,7 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="recovery-code">{t("Código de recuperação")}</Label>
+        <Label htmlFor="recovery-code">{t("Recovery code")}</Label>
         <Input
           id="recovery-code"
           inputMode="text"
@@ -62,7 +61,7 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
           onChange={(e) => setCode(e.target.value.toUpperCase())}
         />
         <p className="text-xs text-muted-foreground">
-          {t("Use um dos 10 códigos que você salvou ao configurar a verificação em duas etapas.")}
+          {t("Use one of the 10 codes you saved when setting up two-factor verification.")}
         </p>
       </div>
 
@@ -74,10 +73,10 @@ export function RecoveryForm({ next }: RecoveryFormProps) {
           {error}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
 
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? t("Validando…") : t("Recuperar acesso")}
+        {isPending ? t("Validating…") : t("Recover access")}
       </Button>
     </form>
   );

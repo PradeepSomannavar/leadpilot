@@ -11,30 +11,14 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * Eixo 6 — G3-02: assignee_kind ('user'|'ai') + guard de membership na
- * fn_conversation_assign (migration 0032, spec 13 §3.2; forward-fix INB-06a).
- *
- * Invariantes:
- *  - CHECK de coerência: kind='user' exige dono humano; kind='ai' exige sem dono;
- *  - fn_conversation_assign mantém assignee_kind ('user' no claim/handoff,
- *    null no release) e grava evento reason='handoff';
- *  - INB-06a: rpc direto NÃO atribui a viewer nem a usuário de outra org
- *    (raise assignee_not_eligible_member DENTRO da função — probe H8);
- *  - fn_member_role_in_org NEGA anon (revoke explícito de EXECUTE — o default
- *    privilege do Supabase concede EXECUTE a anon em toda função nova de
- *    public, e o JWT anon também tem auth.uid() null; sem o revoke, a anon
- *    key pública enumeraria membership/role cross-org via RPC do PostgREST).
- */
 
-// Fixture própria (namespace eeeeeeee) — não toca nas conversas dos outros arquivos.
 const AK_CONTACT = "eeeeeeee-3333-4000-8000-000000000001";
 const AK_CONV = "eeeeeeee-4444-4000-8000-000000000001";
-// Usuário de OUTRA org (org B) para a probe cross-org do INB-06a.
+
 const AK_ORG_B = "eeeeeeee-0000-4000-8000-000000000002";
 const AK_USER_ORG_B = "eeeeeeee-1111-4000-8000-000000000002";
 
-function assignAs(userId: string, args: string): number {
+function assign(userId: string, args: string): number {
   return countAs(
     userId,
     `select count(*) from public.fn_conversation_assign(
@@ -42,10 +26,10 @@ function assignAs(userId: string, args: string): number {
   );
 }
 
-/** Executa o assign esperando erro; devolve o stderr do psql (mensagem do raise). */
+
 function assignRejected(userId: string, args: string): string {
   try {
-    assignAs(userId, args);
+    assign(userId, args);
     return "";
   } catch (err) {
     return (err as { stderr?: string }).stderr ?? "";
@@ -83,7 +67,7 @@ beforeAll(() => {
 });
 
 describe("eixo 6 — G3-02: assignee_kind + guard INB-06a", () => {
-  it("CHECK de coerência: kind='user' sem dono e kind='ai' com dono são rejeitados", () => {
+  it("Coherence CHECK: kind='user' without owner and kind='ai' with owner are rejected", () => {
     let err = "";
     try {
       sql(
@@ -108,15 +92,15 @@ describe("eixo 6 — G3-02: assignee_kind + guard INB-06a", () => {
     expect(err).toContain("conversations_assignee_kind_coherence");
   });
 
-  it("handoff via fn: kind ai→'user' + evento reason='handoff' na mesma transação", () => {
-    // Garante o estado 'com a IA' (independe do teste anterior).
+  it("handoff via fn: kind ai→'user' + event reason='handoff' in the same transaction", () => {
+
     sql(
       `update public.conversations
           set assignee_kind = 'ai', assigned_to_user_id = null, status = 'ai_handling'
         where id = '${AK_CONV}';`,
     );
 
-    const rows = assignAs(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'handoff', null::uuid, false`);
+    const rows = assign(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'handoff', null::uuid, false`);
     expect(rows).toBe(1);
     expect(convState()).toBe(`user|${GOV_AGENT_A}`);
 
@@ -129,19 +113,19 @@ describe("eixo 6 — G3-02: assignee_kind + guard INB-06a", () => {
     expect(events).toBe(1);
   });
 
-  it("release via fn: kind volta a null junto com o dono", () => {
-    const rows = assignAs(GOV_AGENT_A, `null::uuid, 'release', '${GOV_AGENT_A}'::uuid, true`);
+  it("release via fn: kind returns to null together with the owner", () => {
+    const rows = assign(GOV_AGENT_A, `null::uuid, 'release', '${GOV_AGENT_A}'::uuid, true`);
     expect(rows).toBe(1);
     expect(convState()).toBe("null|null");
   });
 
-  it("INB-06a: rpc direto NÃO atribui a viewer (raise dentro da função)", () => {
+  it("INB-06a: direct rpc DOES NOT assign to viewer (raise within the function)", () => {
     const stderr = assignRejected(GOV_AGENT_A, `'${GOV_VIEWER}'::uuid, 'transfer', null::uuid, false`);
     expect(stderr).toContain("assignee_not_eligible_member");
-    expect(convState()).toBe("null|null"); // nada mudou
+    expect(convState()).toBe("null|null");
   });
 
-  it("INB-06a: rpc direto NÃO atribui a usuário de OUTRA org", () => {
+  it("INB-06a: direct rpc DOES NOT assign to user from ANOTHER org", () => {
     const stderr = assignRejected(
       GOV_AGENT_A,
       `'${AK_USER_ORG_B}'::uuid, 'transfer', null::uuid, false`,
@@ -150,10 +134,7 @@ describe("eixo 6 — G3-02: assignee_kind + guard INB-06a", () => {
     expect(convState()).toBe("null|null");
   });
 
-  it("fn_member_role_in_org NEGA anon (permission denied) e segue servindo o service_role", () => {
-    // Mesma simulação do PostgREST anônimo: role anon + JWT sem `sub`
-    // (auth.uid() null — igual ao path do service_role, por isso o EXECUTE
-    // precisa ser negado no grant, não no corpo da função).
+  it("fn_member_role_in_org DENIES anon (permission denied) and keeps serving service_role", () => {
     let stderr = "";
     try {
       sql(`
@@ -166,20 +147,20 @@ describe("eixo 6 — G3-02: assignee_kind + guard INB-06a", () => {
     }
     expect(stderr).toContain("permission denied");
 
-    // O path legítimo do sistema (worker via service_role, uid null) continua
-    // respondendo — é dele que o guard INB-06a depende no handoff.
-    const roleAsSystem = lastLine(
+
+
+    const roleSystem = lastLine(
       sql(`
         set role service_role;
         select set_config('request.jwt.claims', '{}', false);
         select public.fn_member_role_in_org('${GOV_AGENT_A}'::uuid, '${GOV_ORG}'::uuid);
       `),
     );
-    expect(roleAsSystem).toBe("agent");
+    expect(roleSystem).toBe("agent");
   });
 
-  it("claim via fn segue válido para membro agent+ e marca kind='user'", () => {
-    const rows = assignAs(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, true`);
+  it("claim via fn is still valid for agent+ members and brand kind='user'", () => {
+    const rows = assign(GOV_AGENT_A, `'${GOV_AGENT_A}'::uuid, 'claim', null::uuid, true`);
     expect(rows).toBe(1);
     expect(convState()).toBe(`user|${GOV_AGENT_A}`);
   });

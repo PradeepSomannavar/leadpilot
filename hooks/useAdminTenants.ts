@@ -2,9 +2,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export interface AdminTenantRow {
   id: string;
@@ -15,7 +13,6 @@ export interface AdminTenantRow {
   status: string;
   onboarded_at: string | null;
   suspended_at: string | null;
-  /** `administrativa` | `cobranca` — a de cobrança não sai pela rota /reactivate. */
   suspended_kind: string | null;
   created_at: string;
   user_count: Array<{ count: number }> | null;
@@ -32,9 +29,7 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminTenants(filters: AdminTenantsFilters = {}) {
   return useInfiniteQuery({

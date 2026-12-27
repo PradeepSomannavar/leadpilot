@@ -3,9 +3,9 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { DESFECHOS_DA_CAPTACAO } from "@/lib/schemas/lead-captures";
+import type { LEAD_CAPTURE_OUTCOMES } from "@/lib/schemas/lead-captures";
 
-export type DesfechoDaCaptacao = (typeof DESFECHOS_DA_CAPTACAO)[number];
+export type LeadCaptureOutcome = (typeof LEAD_CAPTURE_OUTCOMES)[number];
 
 export interface LeadCaptureRow {
   id: string;
@@ -14,14 +14,13 @@ export interface LeadCaptureRow {
   webhook_source_id: string | null;
   lead_id: string | null;
   contact_id: string | null;
-  outcome: DesfechoDaCaptacao;
+  outcome: LeadCaptureOutcome;
   reject_reason: string | null;
   captured_name: string | null;
   captured_phone: string | null;
   captured_email: string | null;
   fields: Record<string, unknown>;
   utm: Record<string, string>;
-  /** `null` quando não havia proxy à frente — ver lib/http/ip-do-cliente.ts. */
   remote_ip: string | null;
   user_agent: string | null;
   origin: string | null;
@@ -29,7 +28,7 @@ export interface LeadCaptureRow {
 
 export interface LeadCaptureFilters {
   source_id?: string;
-  outcome?: DesfechoDaCaptacao;
+  outcome?: LeadCaptureOutcome;
   q?: string;
   from?: string;
   to?: string;
@@ -40,7 +39,7 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-const POR_PAGINA = "30";
+const PER_PAGE = "30";
 
 export function useLeadCaptures(filters: LeadCaptureFilters) {
   return useInfiniteQuery({
@@ -54,7 +53,7 @@ export function useLeadCaptures(filters: LeadCaptureFilters) {
       if (filters.from) qs.set("from", filters.from);
       if (filters.to) qs.set("to", filters.to);
       if (pageParam) qs.set("cursor", pageParam);
-      qs.set("limit", POR_PAGINA);
+      qs.set("limit", PER_PAGE);
       try {
         return await apiClient.get<ListResponse>(`/api/v1/lead-captures?${qs.toString()}`);
       } catch (err) {

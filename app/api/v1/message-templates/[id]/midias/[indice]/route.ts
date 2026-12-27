@@ -1,33 +1,21 @@
 /**
- * GET /api/v1/message-templates/:id/midias/:indice — devolve OS BYTES de uma
- * imagem do template (#2526).
- *
- * Por que um proxy e não um redirect assinado (o que `messages/:id/media`
- * faz): aqui quem baixa é o COMPOSITOR, que precisa do `Blob` na hora de
- * montar o `File` que o envio de mídia consome. Um 302 para o domínio do
- * Storage cruzaria a origem e dependeria do CORS configurado no bucket — em
- * self-host, que é o chão deste produto, esse CORS é do operador e não nosso.
- * Devolver o corpo pela própria origem tira a dependência inteira.
- *
- * A leitura é pela sessão do usuário (`createClient`, RLS `select` do
- * template) e o objeto é aberto por service role SÓ DEPOIS de a linha estar
- * visível — e o caminho é conferido contra o prefixo do template, porque a
- * coluna é gravável pelo PostgREST.
+ * GET /api/v1/message-templates/:id/midias/:indice — returns THE BYTES of a
+ * template image (#2526).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
-  BUCKET_DAS_MIDIAS,
-  mimeDaMidia,
-  midiaPertenceAoTemplate,
-  type MidiaDeTemplate,
-} from "@/lib/templates/midias";
+  MEDIA_BUCKET,
+  mediaMime,
+  doesMediaBelongToTemplate,
+  type TemplateMedia,
+} from "@/lib/templates/media";
 
 export const dynamic = "force-dynamic";
 
@@ -39,49 +27,48 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
-  const { id, indice } = await params;
+  const { id, indice: index } = await params;
 
-  const posicao = Number(indice);
-  if (!Number.isInteger(posicao) || posicao < 0) {
-    return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
+  const position = Number(index);
+  if (!Number.isInteger(position) || position < 0) {
+    return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
   const supabase = await createClient();
-  const { data: linha, error: erroLeitura } = await supabase
+  const { data: row, error: readError } = await supabase
     .from("message_templates")
     .select("midias")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (erroLeitura) {
-    return fail("internal_error", "Erro ao ler a imagem.", 500, { requestId });
+  if (readError) {
+    return fail("internal_error", "Error reading the image.", 500, { requestId });
   }
-  if (!linha) return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
+  if (!row) return fail("not_found", t("Image not found."), 404, { requestId });
 
-  const midias = ((linha as { midias: MidiaDeTemplate[] | null }).midias ?? []) as MidiaDeTemplate[];
-  const midia = midias[posicao] as MidiaDeTemplate | undefined;
-  if (!midia || !midiaPertenceAoTemplate(midia.storage_path, org.orgId, id)) {
-    return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
-  }
-
-  const { data: objeto, error: erroBaixa } = await createAdminClient()
-    .storage.from(BUCKET_DAS_MIDIAS)
-    .download(midia.storage_path);
-  if (erroBaixa || !objeto) {
-    return fail("not_found", t("Imagem não encontrada."), 404, { requestId });
+  const mediaList = ((row as { midias: TemplateMedia[] | null }).midias ?? []) as TemplateMedia[];
+  const media = mediaList[position] as TemplateMedia | undefined;
+  if (!media || !doesMediaBelongToTemplate(media.storage_path, org.orgId, id)) {
+    return fail("not_found", t("Image not found."), 404, { requestId });
   }
 
-  const corpo = await objeto.arrayBuffer();
-  return comIdDaRequisicao(new Response(corpo, {
+  const { data: object, error: downloadError } = await createAdminClient()
+    .storage.from(MEDIA_BUCKET)
+    .download(media.storage_path);
+  if (downloadError || !object) {
+    return fail("not_found", t("Image not found."), 404, { requestId });
+  }
+
+  const body = await object.arrayBuffer();
+  return withRequestId(new Response(body, {
     status: 200,
     headers: {
-      "Content-Type": mimeDaMidia(midia.storage_path),
-      "Content-Length": String(corpo.byteLength),
-      // `no-store`: a URL é a POSIÇÃO na lista, e a posição muda de imagem
-      // quando o operador troca ou remove uma. Com cache, o navegador servia
-      // os bytes da imagem antiga sob a URL da nova (prova pela tela do #2704).
+      "Content-Type": mediaMime(media.storage_path),
+      "Content-Length": String(body.byteLength),
+      // `no-store`: the URL is the POSITION in the list, and the position changes from image
+      // to image when the operator swaps or removes one.
       "Cache-Control": "private, no-store",
     },
   }), requestId);

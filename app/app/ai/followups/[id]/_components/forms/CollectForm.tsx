@@ -16,24 +16,16 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   collectConfigSchema,
   type ContactFlowFieldType,
-  type DestinoDaResposta,
+  type ResponseDestination,
 } from "@/lib/followup/graph-schema";
-import { TIPOS_DE_CAMPO, opcoes } from "@/lib/followup/vocabulario";
+import { FIELD_TYPES, options as fieldTypeOptions } from "@/lib/followup/vocabulary";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";
 
 /**
- * Pergunta de um fluxo de ATENDIMENTO (nó `collect`). O nó não envia nada: ele
- * declara o CAMPO que precisa ser preenchido. Por padrão o valor entra em
- * `contacts.custom_fields` (chave = `key`) e, quando todos os obrigatórios estão
- * preenchidos, o fluxo conclui; com o destino no NEGÓCIO (#3363) ele entra em
- * `crm_leads.custom_fields` do card aberto — o que o card da tela e os campos
- * obrigatórios da etapa do funil leem — e cada negócio responde por si.
- *
- * Mesma regra dos demais formulários: o campo só grava no nó vivo quando o
- * candidato passa no schema — senão erro inline e o canvas mantém o último
- * válido.
+ * A question in a SERVICE flow (`collect` node). The node sends nothing: it
+ * declares the FIELD that needs to be filled in.
  */
 export function CollectForm({
   config,
@@ -47,11 +39,11 @@ export function CollectForm({
   const [key, setKey] = useState(config.key);
   const [type, setType] = useState<ContactFlowFieldType>(config.type);
   const [required, setRequired] = useState(config.required);
-  const [permiteCorrecao, setPermiteCorrecao] = useState(config.permite_correcao);
+  const [allowCorrection, setAllowCorrection] = useState(config.permite_correcao);
   const [question, setQuestion] = useState(config.question ?? "");
   const [options, setOptions] = useState((config.options ?? []).join(", "));
-  // Ausência da chave = `contato`, o default de todo grafo que já existe.
-  const [destino, setDestino] = useState<DestinoDaResposta>(config.destino ?? "contato");
+// Missing key = `contato`, the default for every existing graph.
+  const [destino, setDestino] = useState<ResponseDestination>(config.destino ?? "contato");
   const [error, setError] = useState<string | null>(null);
 
   const commit = (next: {
@@ -62,9 +54,9 @@ export function CollectForm({
     permiteCorrecao: boolean;
     question: string;
     options: string;
-    destino: DestinoDaResposta;
+    destino: ResponseDestination;
   }) => {
-    const listaDeOpcoes = next.options
+    const optionList = next.options
       .split(",")
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
@@ -75,14 +67,14 @@ export function CollectForm({
       required: next.required,
       permite_correcao: next.permiteCorrecao,
       ...(next.question.trim() ? { question: next.question } : {}),
-      ...(next.type === "select" ? { options: listaDeOpcoes } : {}),
-      // `contato` é a AUSÊNCIA da chave: gravar o default em cima do nó
-      // reescreveria o JSON de toda pergunta existente na primeira edição (#3363).
+      ...(next.type === "select" ? { options: optionList } : {}),
+// `contato` is represented by an ABSENT key: saving the default onto the node
+// would rewrite the JSON for every existing question on its first edit (#3363).
       ...(next.destino === "negocio" ? { destino: next.destino } : {}),
     };
     const parsed = collectConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -94,7 +86,7 @@ export function CollectForm({
     key,
     type,
     required,
-    permiteCorrecao,
+    permiteCorrecao: allowCorrection,
     question,
     options,
     destino,
@@ -103,7 +95,7 @@ export function CollectForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="collect-label">{t("Pergunta (o que a IA deve perguntar)")}</Label>
+        <Label htmlFor="collect-label">{t("Question (what the AI should ask)")}</Label>
         <Input
           id="collect-label"
           maxLength={80}
@@ -116,7 +108,7 @@ export function CollectForm({
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-key">{t("Chave do campo (onde a resposta é guardada)")}</Label>
+        <Label htmlFor="collect-key">{t("Field key (where the answer is stored)")}</Label>
         <Input
           id="collect-key"
           maxLength={60}
@@ -127,16 +119,16 @@ export function CollectForm({
           }}
         />
         <p className="text-xs text-text-muted">
-          {t("Minúsculas, sem espaço (ex.: cidade, cnh, moto_interesse).")}
+          {t("Lowercase, no spaces (e.g.: city, license, motorcycle_interest).")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-destino">{t("Onde a resposta é guardada")}</Label>
+        <Label htmlFor="collect-destino">{t("Where the answer is stored")}</Label>
         <Select
           value={destino}
           onValueChange={(v) => {
-            const next = v as DestinoDaResposta;
+            const next = v as ResponseDestination;
             setDestino(next);
             commit({ ...state, destino: next });
           }}
@@ -145,21 +137,21 @@ export function CollectForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="contato">{t("Ficha do contato")}</SelectItem>
+            <SelectItem value="contato">{t("Contact card")}</SelectItem>
             <SelectItem value="negocio">
-              {t("Card do negócio (cada negócio responde por si)")}
+              {t("Deal card (each deal answers for itself)")}
             </SelectItem>
           </SelectContent>
         </Select>
         <p className="text-xs text-text-muted">
           {t(
-            "No card, o valor é deste negócio: é o que a tela, os campos obrigatórios da etapa e as automações por data leem — e um negócio novo pergunta de novo.",
+            "On the card, the value belongs to this deal: it's what the screen, the stage's required fields and date-based automations read — and a new deal asks again.",
           )}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-type">{t("Tipo da resposta")}</Label>
+        <Label htmlFor="collect-type">{t("Answer type")}</Label>
         <Select
           value={type}
           onValueChange={(v) => {
@@ -172,9 +164,9 @@ export function CollectForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(TIPOS_DE_CAMPO).map(({ valor, rotulo }) => (
-              <SelectItem key={valor} value={valor}>
-                {t(rotulo)}
+            {fieldTypeOptions(FIELD_TYPES).map(({ valor: value, rotulo: label }) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -183,7 +175,7 @@ export function CollectForm({
 
       {type === "select" && (
         <div className="space-y-2">
-          <Label htmlFor="collect-options">{t("Opções (separe por vírgula)")}</Label>
+          <Label htmlFor="collect-options">{t("Options (separate with a comma)")}</Label>
           <Input
             id="collect-options"
             value={options}
@@ -196,7 +188,7 @@ export function CollectForm({
       )}
 
       <div className="flex items-center justify-between gap-3">
-        <Label htmlFor="collect-required">{t("Obrigatória")}</Label>
+        <Label htmlFor="collect-required">{t("Required")}</Label>
         <Switch
           id="collect-required"
           checked={required}
@@ -209,23 +201,23 @@ export function CollectForm({
 
       <div className="flex items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <Label htmlFor="collect-correcao">{t("Permitir correção")}</Label>
+          <Label htmlFor="collect-correcao">{t("Allow correction")}</Label>
           <p className="text-xs text-text-muted">
-            {t("Se o cliente mudar de ideia, a nova informação substitui a anterior.")}
+            {t("If the client changes their mind, the new information replaces the previous one.")}
           </p>
         </div>
         <Switch
           id="collect-correcao"
-          checked={permiteCorrecao}
+          checked={allowCorrection}
           onCheckedChange={(v) => {
-            setPermiteCorrecao(v);
+            setAllowCorrection(v);
             commit({ ...state, permiteCorrecao: v });
           }}
         />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="collect-question">{t("Texto sugerido (opcional)")}</Label>
+        <Label htmlFor="collect-question">{t("Suggested text (optional)")}</Label>
         <Textarea
           id="collect-question"
           maxLength={400}
@@ -236,7 +228,7 @@ export function CollectForm({
           }}
         />
         <p className="text-xs text-text-muted">
-          {t("A IA pode adaptar a pergunta ao tom da conversa.")}
+          {t("The AI may adapt the question to the tone of the conversation.")}
         </p>
       </div>
 

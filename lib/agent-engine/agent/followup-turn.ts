@@ -1,8 +1,8 @@
 import {claimOfJob,type JobClaim} from "../queue/claim";
-import {resultadoDoEnvioDoFollowup} from "../edge/crm/send-ledger";
-import { parseServiceBoundary } from "@/lib/atendimento/fronteira";
-import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import {followUpSendResult} from "../edge/crm/send-ledger";
+import { parseServiceBoundary } from "@/lib/customer-service/fronteira";
+import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
+import { InactiveOrgError } from "@/lib/organization/operante";
 /**
  * Handler do job `followup_turn` (F3-03; blueprint 1.3) — a peça BUILD da
  * continuidade. A F3-01 (cron persistente) dispara e a F3-02 (tool schedule_followup)
@@ -33,30 +33,30 @@ import { withFields } from '../obs/logger';
 import type { JobRow } from '../queue/queue';
 import {
   getLeadContext,
-  textoDoClienteNaUltimaMensagem,
+  customerTextInLastMessage,
   type LeadContext,
   type LeadContextMessage,
 } from '../edge/crm/get-lead-context';
 import { WahaChannelAdapter } from '../edge/channel/waha-adapter';
 import { applySendOutcome } from '../edge/crm/send-message';
 import { runBeforeSend } from '../guardrails/before-send';
-import { definicaoNaConexao } from '@/lib/channels/linha-do-espelho';
-import { estadoDaJanela } from '@/lib/channels/janela';
+import { connectionDefinition } from '@/lib/channels/espelho-row';
+import { windowState } from '@/lib/channels/window';
 import { renderTemplateBody } from '@/lib/channels/meta/render-template';
-import { contextoDoContato, renderizarTextoDeFollowup } from '@/lib/automation/texto-do-followup';
-import { classificarMidiaComLegenda, type TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import { contactContext, renderFollowupText } from '@/lib/automation/followup-text';
+import { classifyMediaWithCaption, type MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
 import { isStatusSendable } from '@/lib/channels/meta/template-binding';
 import { deriveTemplateContract } from '@/lib/channels/meta/template-contract';
 import {
-  resolverVariaveisDoModelo,
-  variaveisDoModeloSchema,
-  type VariaveisDoModelo,
-} from '@/lib/channels/meta/variaveis-do-fluxo';
-import { nomeDoContato } from '@/lib/contacts/rotulo-do-contato';
-import { camadaLigada, lerCamadasDaOrg } from '../guardrails/camadas-da-org';
+  resolveTemplateVariables,
+  templateVariablesSchema,
+  type TemplateVariables,
+} from '@/lib/channels/meta/flow-variables';
+import { contactName } from '@/lib/contacts/contact-label';
+import { isLayerEnabled, readOrganizationLayers } from '../guardrails/camadas-da-org';
 import { classifyPromise } from '../guardrails/promise/semantic';
 import { scheduleCronJob } from '../cron/scheduler';
-import { janelaDeEnvioAberta, proximaAberturaDaJanela } from '../pacing/engine';
+import { isSendWindowOpen, nextWindowOpening } from '../pacing/engine';
 import { loadChannelKnobs } from '../pacing/store';
 import {
   JobSettledError,
@@ -66,101 +66,74 @@ import {
   type LeadCheckpointRow,
 } from './inbound-turn';
 import { isLeadInHandoff } from './human-handoff';
-import { AgendaPuladoError, MOTIVO_DO_PULO, decidirNoEnvio } from '@/lib/agenda/escolha-no-envio';
-import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { protecaoAgendaPg } from '@/lib/agenda/protecao-followup';
-import { aplicarPessoaNoComandoAoTurno } from '@/lib/followup/pessoa-no-comando-no-turno';
-import { liberaEnvioComODono } from '@/lib/followup/envio-com-o-dono';
-import { fusoDaOrganizacao } from './fuso-da-org';
+import { CalendarSkipError, MOTIVO_DO_PULO, decideAtSend } from '@/lib/calendar/choice-in-send';
+import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
+import { calendarProtectionPg } from '@/lib/calendar/protection-followup';
+import { applyPersonInControlToTurn } from '@/lib/followup/person-in-command-in-turn';
+import { allowSendWithOwner } from '@/lib/followup/send-with-the-owner';
+import { organizationTimeZone } from './org-time-zone';
 import {
-  followupPublicadoDoEnrollment,
-  proximaAberturaDoFollowup,
-} from './janela-de-followup';
+  enrollmentPublishedFollowUp,
+  nextFollowUpOpening,
+} from './followup-window';
 import type { LeadStateRow } from './lead-state';
 import { loadReentryTemplate, pickReentryVariant } from './reentry-template';
 import {
   classifyFollowupReply,
   planFollowupTiming,
-  type EsperaParaPlanejar,
-  type PropostaDeEsperaBruta,
+  type WaitToPlan,
+  type RawWaitProposal,
 } from './followup-flow-classify';
-import { consultarJevNoFollowup } from '@/lib/ai/decisao/followup';
-import { enviarComSaidaConfiguravel } from "@/lib/prospecting/saida-configuravel";
-import { redacaoQuePassaNaJanela } from "@/lib/followup/variacoes-do-passo";
+import { consultJevInFollowup } from '@/lib/ai/decision/followup';
+import { sendWithConfigurableOptOut } from "@/lib/prospecting/exit-configurable";
+import { wordingAllowedInWindow } from "@/lib/followup/step-variations";
 import { loadRecentCopies, loadSpinningKnobs } from "../spinning/store";
-import { carregarBlocoDoNegocio } from './negocio-do-followup';
+import { loadDealBlock } from './followup-deal';
 
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
-/**
- * #4429 — QUANTO ESPERAR quando a janela de repetição recusa todas as redações
- * do passo, e QUANTAS VEZES insistir.
- *
- * Uma hora porque a janela é das últimas cópias do NÚMERO e só anda com envios:
- * em uma hora o número já mandou outras mensagens (outra inscrição, outro passo)
- * e a candidata que colidia pode passar. Não é o relógio que resolve — é o
- * tráfego do número. O passo continua DEVENDO o envio nesse meio-tempo.
- *
- * O TETO existe para não trocar um defeito por outro: sem ele, um passo de texto
- * único repetido para sempre ficaria re-agendando de hora em hora e a inscrição
- * nunca fecharia. Depois de três tentativas o passo encerra com o motivo — o
- * comportamento de antes, agora só depois de a janela ter tido chance de andar.
- */
-const ESPERA_POR_REPETICAO_MS = HOUR_MS;
-const MAX_ADIAMENTOS_POR_REPETICAO = 3;
 
-/**
- * Payload que o cron enfileira no disparo (F3-02 grava reason/promise/promised_at/
- * context_snapshot). Tolerante: um follow-up de origem futura (re-entrada iniciada
- * pelo sistema, sem promessa registrada) enfileira sem esses campos e ainda roda —
- * acc3 (variante mínima, sem promessa inventada).
- */
+const WAIT_BY_REPETITION_MS = HOUR_MS;
+const MAX_DEFERRALS_BY_REPETITION = 3;
+
+
 export const followupTurnPayloadSchema = z
   .object({
     reason: z.string().optional(),
     promise: z.string().optional(),
     promised_at: z.string().optional(),
     context_snapshot: z.string().nullable().optional(),
-    // F3-04: 'template' = re-entrada DETERMINÍSTICA — envia a variante versionada
-    // direto pela cadeia de guardrails, sem LLM (custo $0, blueprint). Ausente/'agent'
-    // = run normal do agente (comportamento F3-03 intocado).
+
+
+
     mode: z.enum(['agent', 'template']).optional(),
-    // Onda 5 (Task 5.1): turno DIRIGIDO POR FLUXO (lib/followup/engine.ts enfileira
-    // este payload, campo a campo IDÊNTICO ao FollowupJobRequest.payload de lá).
-    // Presente ⇒ ramo guardado em runFlowDrivenTurn; ausente ⇒ comportamento LEGADO
-    // (schedule_followup / F3-03 / F3-04) intocado — nem lido.
+
+
+
+
     followup_enrollment_id: z.string().uuid().optional(),
     node_id: z.string().min(1).optional(),
     purpose: z.enum(['send_message', 'classify', 'plan_timing']).optional(),
     prompt_hint: z.string().optional(),
-    /** action mode `text` — enviado pela cadeia de guardrails, sem LLM. */
+
     fixed_body: z.string().min(1).max(4000).optional(),
-    /**
-     * #4429 — AS OUTRAS REDAÇÕES DO MESMO PASSO, na ORDEM DA VEZ (a preferida
-     * primeiro, que é o `fixed_body`). O turno escolhe entre elas com a janela de
-     * repetição na mão, na hora do envio. Ausente = uma redação só: o job antigo,
-     * já enfileirado, e o passo sem variação seguem byte a byte como antes.
-     */
+
     fixed_variacoes: z.array(z.string().min(1).max(4000)).max(10).optional(),
-    /**
-     * #2734 — mídia OPCIONAL (imagem, vídeo, áudio ou documento, #2972) por URL
-     * do passo `action`/`text`; o `fixed_body` vira a LEGENDA. Opcional: payloads
-     * antigos seguem válidos.
-     */
+
     fixed_media_url: z.string().url().max(2000).optional(),
-    /** action mode `template` — `message_templates` (texto) ou `meta_templates` (modelo aprovado do canal). */
+
     template_id: z.string().uuid().optional(),
-    /** action mode `template` — de onde sai cada variável do modelo aprovado (nome do contato, campo do negócio). */
-    template_values: variaveisDoModeloSchema.optional(),
-    /** action mode `ai_message` — modelo aprovado que sai no lugar da IA com a janela de 24 h fechada. */
+
+    template_values: templateVariablesSchema.optional(),
+
     fallback_template_id: z.string().uuid().optional(),
     volta_index: z.number().int().optional(),
     volta_total: z.number().int().optional(),
     classes: z.array(z.string()).optional(),
     hint: z.string().optional(),
-    // purpose 'plan_timing': as esperas adaptativas do fluxo inteiro, na ordem.
+
     waits: z
       .array(
         z.object({
@@ -175,8 +148,7 @@ export const followupTurnPayloadSchema = z
   })
   .passthrough();
 
-/** Resultado de um turno dirigido por fluxo — espelha `TurnResult` de lib/followup/turn-bridge.ts
- *  (agent-engine não importa followup/* — regra dura de dependência numa direção só). */
+
 export type FollowupFlowTurnResult =
   | { kind: 'sent' }
   | { kind: 'skipped'; reason: string }
@@ -185,14 +157,9 @@ export type FollowupFlowTurnResult =
   | { kind: 'awaiting_reply' }
   /** O envio ficou estacionado até `until` (janela fechada) — nem saiu, nem foi recusado. */
   | { kind: 'deferred'; until: Date; reason: string }
-  | { kind: 'planned'; propostas: PropostaDeEsperaBruta[]; modelo: string };
+  | { kind: 'planned'; propostas: RawWaitProposal[]; modelo: string };
 
-/**
- * `InboundTurnDeps` + o callback que fecha o turno dirigido por fluxo de volta
- * no enrollment. Ausente (deps antigo, sem o campo) ⇒ o ramo de fluxo lança um
- * erro claro em vez de silenciosamente não persistir nada — falha alto e cedo,
- * nunca um turno "concluído" que a ponte nunca soube que aconteceu.
- */
+
 export interface FollowupTurnDeps extends InboundTurnDeps {
   completeFollowupTurn?: (
     pool: pg.Pool,
@@ -200,25 +167,20 @@ export interface FollowupTurnDeps extends InboundTurnDeps {
   ) => Promise<void>;
 }
 
-/** Duração humana pt-br do intervalo desde a última resposta — só ordem de grandeza. */
+
 function humanizeElapsed(ms: number): string {
   if (ms >= DAY_MS) {
     const days = Math.floor(ms / DAY_MS);
-    return days === 1 ? '1 dia' : `${days} dias`;
+    return days === 1 ? '1 day' : `${days} dias`;
   }
   if (ms >= HOUR_MS) {
     const hours = Math.floor(ms / HOUR_MS);
-    return hours === 1 ? '1 hora' : `${hours} horas`;
+    return hours === 1 ? '1 hour' : `${hours} horas`;
   }
-  return 'menos de uma hora';
+  return 'less than an hour';
 }
 
-/**
- * Bloco temporal de re-entrada. Com promessa → variante completa; sem promessa →
- * variante mínima coerente (acc3), nunca uma promessa inventada. O delta N dias é
- * medido do `now` (clock do run) até a última resposta do lead (última inbound do
- * contexto); sem inbound no contexto, cai numa abertura de retomada sem delta.
- */
+
 export function buildTemporalBlock(input: {
   now: Date;
   reason?: string | undefined;
@@ -232,97 +194,85 @@ export function buildTemporalBlock(input: {
     const elapsedMs = input.now.getTime() - Date.parse(input.lastInbound.sentAt);
     parts.push(
       Number.isNaN(elapsedMs)
-        ? 'Você está retomando o contato com o lead após o intervalo combinado.'
-        : `Passaram ${humanizeElapsed(Math.max(0, elapsedMs))} desde a última resposta do lead.`,
+        ? 'You\'re resuming contact with the lead after the agreed interval.'
+        : `${humanizeElapsed(Math.max(0, elapsedMs))} have passed since the lead's last reply.`,
     );
   } else {
-    parts.push('Você está retomando o contato com o lead; não há resposta recente registrada na conversa.');
+    parts.push('You\'re resuming contact with the lead; there\'s no recent reply recorded in the conversation.');
   }
 
   const promise = input.promise?.trim();
   if (promise) {
     parts.push(
-      input.promisedAt ? `Você prometeu: ${promise} (para ${input.promisedAt}).` : `Você prometeu: ${promise}.`,
+      input.promisedAt ? `You promised: ${promise} (for ${input.promisedAt}).` : `You promised: ${promise}.`,
     );
   }
 
   const reason = input.reason?.trim();
   if (reason) {
-    parts.push(`Motivo do follow-up: ${reason}.`);
+    parts.push(`Follow-up reason: ${reason}.`);
   }
 
   if (input.lastInbound !== null) {
-    parts.push(`A última coisa que o lead disse foi: "${input.lastInbound.body}".`);
+    parts.push(`The last thing the lead said was: "${input.lastInbound.body}".`);
   }
 
   return parts.join(' ');
 }
 
-/** Abertura do follow-up: bloco temporal no topo do sufixo + o ritual padrão. */
+
 function buildFollowupOpeningMessage(
   temporalBlock: string,
   previous: LeadCheckpointRow | null,
   leadState: LeadStateRow | null,
   context: LeadContext,
   notesIndexBlock: string,
-  projeta = false,
+  projects = false,
 ): string {
   return [
-    'Follow-up agendado: você havia combinado retornar a este lead — NÃO houve nova mensagem dele desde então.',
+    'Scheduled follow-up: you had agreed to get back to this lead — there has been NO new message from them since then.',
     '',
-    '## Contexto temporal do follow-up',
+    '## Follow-up timing context',
     temporalBlock,
     '',
-    ...ritualBlocks(previous, leadState, context, notesIndexBlock, projeta),
+    ...ritualBlocks(previous, leadState, context, notesIndexBlock, projects),
     '',
-    'Retome a conversa com naturalidade usando a tool send_message — NUNCA escreva a resposta como texto direto',
-    '(texto fora de tool é descartado pelo runtime). Use get_lead_context se precisar reler o contexto.',
-    'Houve avanço REAL no funil neste turno? Marque-o com update_lead_state (só o próximo estágio válido).',
-    'Aprendeu algo durável sobre o lead? Salve com save_lead_note (a headline entra no índice de memória).',
+    'Resume the conversation naturally using the send_message tool — NEVER write the reply as direct text',
+    '(text outside a tool is discarded by the runtime). Use get_lead_context if you need to reread the context.',
+    'Was there REAL progress in the pipeline this turn? Mark it with update_lead_state (only the next valid stage).',
+    'Did you learn something lasting about the lead? Save it with save_lead_note (the headline goes into the memory index).',
   ].join('\n');
 }
 
-/**
- * Abertura do passo de IA de um FLUXO de follow-up. PURA, exportada para teste.
- *
- * Não reusa o cabeçalho de `buildFollowupOpeningMessage` ("você havia combinado
- * retornar a este lead") porque, num fluxo, ele é FALSO na maioria dos casos: o
- * passo sai porque a EQUIPE armou o fluxo (card entrou numa etapa, silêncio,
- * acionamento manual), não por uma promessa do agente. Medido: num fluxo de
- * boas-vindas por etapa, com o contato sem conversa nenhuma, o modelo leu a
- * promessa inventada e escreveu "aquela obra que conversamos".
- *
- * A ordem: o ritual (histórico, estado), o NEGÓCIO e só então a orientação do
- * passo — a instrução do dono do fluxo é a última palavra.
- */
+
 export function buildFlowStepOpeningMessage(
   temporalBlock: string,
   ritual: string[],
-  negocioBlock: string,
+  dealBlock: string,
   promptHint: string | undefined,
 ): string {
-  const partes = [
-    'Passo de um fluxo de follow-up: a equipe configurou esta mensagem para sair agora. Não presuma',
-    'conversa nem combinado que não estejam no histórico abaixo — se o histórico está vazio, este é o primeiro contato.',
+  const partsLocal = [
+    'Step of a follow-up flow: the team set up this message to go out now. Don\'t assume',
+    'a conversation or agreement that isn\'t in the history below — if the history is empty, this is the first contact.',
     '',
-    '## Contexto temporal do follow-up',
+    '## Follow-up timing context',
     temporalBlock,
     '',
     ...ritual,
     '',
   ];
-  if (negocioBlock !== '') partes.push(negocioBlock, '');
-  partes.push(
-    'Escreva a mensagem usando a tool send_message — NUNCA escreva a resposta como texto direto',
-    '(texto fora de tool é descartado pelo runtime). Use get_lead_context se precisar reler o contexto.',
-    'Houve avanço REAL no funil neste turno? Marque-o com update_lead_state (só o próximo estágio válido).',
-    'Aprendeu algo durável sobre o lead? Salve com save_lead_note (a headline entra no índice de memória).',
+  if (dealBlock !== '') partsLocal.push(dealBlock, '');
+  partsLocal.push(
+    'Write the message using the send_message tool — NEVER write the reply as direct text',
+    '(text outside a tool is discarded by the runtime). Use get_lead_context if you need to reread the context.',
+    'Was there REAL progress in the pipeline this turn? Mark it with update_lead_state (only the next valid stage).',
+    'Did you learn something lasting about the lead? Save it with save_lead_note (the headline goes into the memory index).',
   );
-  if (promptHint) partes.push('', '## Orientação do passo do fluxo', promptHint);
-  return partes.join('\n');
+  if (promptHint) partsLocal.push('', '## Guidance for the flow step', promptHint);
+  return partsLocal.join('\n');
 }
 
-/** Última mensagem inbound do contexto (a "última coisa que o lead disse" — Z). */
+
 function lastInboundOf(context: LeadContext): { body: string; sentAt: string } | null {
   for (let i = context.messages.length - 1; i >= 0; i -= 1) {
     const m = context.messages[i]!;
@@ -333,11 +283,7 @@ function lastInboundOf(context: LeadContext): { body: string; sentAt: string } |
   return null;
 }
 
-/**
- * A última inbound, mas SÓ se veio depois da última outbound — "nada de novo
- * desde a última vez que falamos" vira `null` (onda 5: o classify SÓ tem algo
- * pra classificar quando o lead respondeu DEPOIS do nosso último envio).
- */
+
 function lastInboundSinceLastOutbound(context: LeadContext): LeadContextMessage | null {
   let lastOutboundAt: number | null = null;
   for (const m of context.messages) {
@@ -353,12 +299,8 @@ function lastInboundSinceLastOutbound(context: LeadContext): LeadContextMessage 
   return null;
 }
 
-/**
- * Quando o fluxo fechou o seu último envio (`action_sent`) — o marco a partir do
- * qual o que o lead escreve é RESPOSTA ao fluxo. `null` quando o fluxo ainda não
- * mandou nada (classificar logo depois do acionamento).
- */
-async function envioDoFluxoFechadoEm(pool: pg.Pool, orgId: string, enrollmentId: string): Promise<Date | null> {
+
+async function sendOfFlowClosedIn(pool: pg.Pool, orgId: string, enrollmentId: string): Promise<Date | null> {
   const { rows } = await pool.query<{ fechado_em: Date | null }>(
     `select max(created_at) as fechado_em from followup_enrollment_events
       where organization_id = $1 and enrollment_id = $2 and event_type = 'action_sent'`,
@@ -388,30 +330,22 @@ async function envioDoFluxoFechadoEm(pool: pg.Pool, orgId: string, enrollmentId:
  * vale o horário, no segundo — a resposta que chegou entre o envio e o
  * fechamento do passo fica de fora só nesse caso.
  */
-function respostaAoEnvioDoFluxo(context: LeadContext, envioFechadoEm: Date): LeadContextMessage | null {
-  const limite = envioFechadoEm.getTime();
-  const envio = context.messages.findLastIndex((m) => m.direction === 'outbound' && Date.parse(m.sent_at) <= limite);
-  const piso = Math.floor(limite / 1000) * 1000;
-  const resposta = context.messages
+function replyToSendOfFlow(context: LeadContext, sendClosedIn: Date): LeadContextMessage | null {
+  const limit = sendClosedIn.getTime();
+  const envio = context.messages.findLastIndex((m) => m.direction === 'outbound' && Date.parse(m.sent_at) <= limit);
+  const floorLocal = Math.floor(limit / 1000) * 1000;
+  const reply = context.messages
     .slice(envio + 1)
-    .findLast((m) => m.direction === 'inbound' && m.body.trim() !== '' && (envio >= 0 || Date.parse(m.sent_at) >= piso));
-  return resposta ?? null;
+    .findLast((m) => m.direction === 'inbound' && m.body.trim() !== '' && (envio >= 0 || Date.parse(m.sent_at) >= floorLocal));
+  return reply ?? null;
 }
 
-/**
- * O id, em `messages`, da resposta que o contexto escolheu — o contexto não o
- * carrega (ele vai inteiro ao modelo, e um id por mensagem seria ruído pago).
- * Pela conversa do contexto, pelo texto e pelo segundo em que chegou: o
- * `sent_at` do contexto vem truncado no segundo (`isoLocalComOffset`). Duas
- * respostas iguais no mesmo segundo são a mesma resposta para quem compara, e a
- * ordem é a do histórico (`sent_at desc, id desc`). `null` quando não acha — a
- * única mensagem que não cabe no orçamento sai do contexto cortada ao meio.
- */
-async function idDaResposta(
+
+async function idFromReply(
   pool: pg.Pool,
   orgId: string,
   conversationId: string | null,
-  resposta: LeadContextMessage,
+  replyLocal: LeadContextMessage,
 ): Promise<string | null> {
   if (conversationId === null) return null;
   const { rows } = await pool.query<{ id: string }>(
@@ -420,7 +354,7 @@ async function idDaResposta(
         and sent_at >= $4::timestamptz and sent_at < $4::timestamptz + interval '1 second'
       order by sent_at desc, id desc
       limit 1`,
-    [orgId, conversationId, resposta.body, resposta.sent_at],
+    [orgId, conversationId, replyLocal.body, replyLocal.sent_at],
   );
   return rows[0]?.id ?? null;
 }
@@ -435,7 +369,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     const tenantId = job.organization_id;
     const leadId = job.contact_id;
     if (leadId === null) {
-      throw new Error('job followup_turn sem contact_id — o CHECK da fila deveria impedir');
+      throw new Error('followup_turn job without contact_id — the queue\'s CHECK should prevent it');
     }
     const payload = followupTurnPayloadSchema.parse(job.payload);
 
@@ -446,22 +380,22 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
        join channel_sessions cs on cs.id=c.channel_session_id and cs.organization_id=c.organization_id
        where c.organization_id=$1 and c.id=$2 and c.contact_id=$3`,
       [tenantId, boundary!.conversation_id, leadId]);
-    if (!targetRows[0]) throw new Error('conversa de origem indisponível');
-    if (targetRows[0].archived_at) throw new Error('canal arquivado');
-    // Canal DESATIVADO (#2329): consumir SEM ERRO, em vez de `throw`.
+    if (!targetRows[0]) throw new Error('source conversation unavailable');
+    if (targetRows[0].archived_at) throw new Error('channel archived');
+
     //
-    // `throw` mandava o job para a fila de retentativa: 5 tentativas gastas para
-    // descartar uma mensagem que não pode sair, e no fim um `dead` com o aviso
-    // CRÍTICO "Job descartado" na Central — UM por follow-up, sem ninguém poder
-    // fazer nada (o canal continua desligado). O desfecho próprio é este: o job
-    // termina `done`, com o motivo no log, sem pagar o turno de modelo nem
-    // acender alerta.
+
+
+
+
+
+
     //
-    // `turn_discarded` NÃO é gravado aqui, ao contrário do descarte por
-    // organização parada (migration 0501): lá a reativação reenfileira porque o
-    // `claim` não entrega inscrição com a org parada; com o CANAL pausado não há
-    // essa barreira, e o evento enfileiraria um turno novo a cada recheck até o
-    // operador religar — justamente a reação que esta issue está barrando.
+
+
+
+
+
     if (targetRows[0].canal_desativado === 'true') {
       deps.log?.info('followup_turn: canal desativado — turno consumido sem rodar', {
         job_id: job.id,
@@ -479,7 +413,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     // pé, mas a checagem de atualidade só rodava no `complete` — DEPOIS do
     // envio. A mensagem de um fluxo apagado saía calada, e o job terminava
     // `done`. A MESMA régua do caminho inline (`enviarTextoFixoPendente`,
-    // `lib/followup/enviar-texto-fixo.ts`): inscrição existente, no MESMO nó, e
+    // `lib/followup/send-fixed-text.ts`): inscrição existente, no MESMO nó, e
     // em estado que anda (`active`/`waiting_reply`). Fora disso o turno termina
     // sem tocar a cadeia; o worker fecha o job como `done` no caminho normal.
     //
@@ -487,13 +421,13 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     // sem nó é defeito de programação e segue falhando alto em
     // `runFlowDrivenTurn`, como falhava.
     if (payload.followup_enrollment_id !== undefined && payload.node_id !== undefined) {
-      // PESSOA NO COMANDO: a política de handoff do fluxo vale também para a
-      // conversa assumida à mão, que não emite `ai.handoff_triggered`. Com
-      // `pause` o passo é ADIADO e confere de novo (o mesmo `deferred` da janela
-      // de envio, abaixo); cancelada, a inscrição cai no descarte logo abaixo.
+
+
+
+
       if (payload.purpose === 'send_message') {
         const agora = (deps.clock ?? ((): Date => new Date()))();
-        const pessoa = await aplicarPessoaNoComandoAoTurno(
+        const person = await applyPersonInControlToTurn(
           pool,
           {
             organizationId: tenantId,
@@ -504,81 +438,81 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           },
           agora,
         );
-        if (pessoa !== null) {
+        if (person !== null) {
           withFields(deps.log, {
             job_id: job.id,
             tenant_id: tenantId,
             lead_id: leadId,
             enrollment_id: payload.followup_enrollment_id,
           }).info('turno de fluxo não fala por cima de quem assumiu a conversa', {
-            inscricao: pessoa.kind,
-            ...(pessoa.kind === 'adiada' ? { next_run_at: pessoa.ate.toISOString() } : {}),
+            inscricao: person.kind,
+            ...(person.kind === 'adiada' ? { next_run_at: person.ate.toISOString() } : {}),
           });
         }
-        if (pessoa?.kind === 'adiada') {
+        if (person?.kind === 'adiada') {
           const complete = deps.completeFollowupTurn;
           if (!complete) {
             throw new Error(
-              'passo adiado por pessoa no comando sem completeFollowupTurn — o enrollment não saberia do adiamento',
+              'step postponed by a person in control without completeFollowupTurn — the enrollment wouldn\'t know about the postponement',
             );
           }
-          await rescheduleReentry(pool, { tenantId, leadId, jobId: job.id, at: pessoa.ate, payload: job.payload });
+          await rescheduleReentry(pool, { tenantId, leadId, jobId: job.id, at: person.ate, payload: job.payload });
           await complete(pool, {
             jobId: job.id,
             jobClaim: claimOfJob(job),
             organizationId: tenantId,
             enrollmentId: payload.followup_enrollment_id,
             nodeId: payload.node_id,
-            result: { kind: 'deferred', until: pessoa.ate, reason: 'pessoa_no_comando' },
+            result: { kind: 'deferred', until: person.ate, reason: 'pessoa_no_comando' },
           });
           return;
         }
       }
-      const { rows: inscricaoRows } = await pool.query<{ current_node_id: string; status: string }>(
+      const { rows: enrollmentRows } = await pool.query<{ current_node_id: string; status: string }>(
         `select current_node_id, status from followup_enrollments where organization_id = $1 and id = $2 limit 1`,
         [tenantId, payload.followup_enrollment_id],
       );
-      const inscricao = inscricaoRows[0];
-      const viva =
-        inscricao !== undefined &&
-        inscricao.current_node_id === payload.node_id &&
-        (inscricao.status === 'active' || inscricao.status === 'waiting_reply');
-      if (!viva) {
+      const enrollment = enrollmentRows[0];
+      const live =
+        enrollment !== undefined &&
+        enrollment.current_node_id === payload.node_id &&
+        (enrollment.status === 'active' || enrollment.status === 'waiting_reply');
+      if (!live) {
         withFields(deps.log, {
           job_id: job.id,
           tenant_id: tenantId,
           lead_id: leadId,
           enrollment_id: payload.followup_enrollment_id,
         }).info('turno de fluxo descartado — a inscrição não está mais viva', {
-          motivo: inscricao === undefined ? 'inscricao_ausente' : 'fora_do_no_ou_encerrada',
-          status: inscricao?.status ?? null,
+          motivo: enrollment === undefined ? 'inscricao_ausente' : 'fora_do_no_ou_encerrada',
+          status: enrollment?.status ?? null,
           no_do_payload: payload.node_id,
-          no_atual: inscricao?.current_node_id ?? null,
+          no_atual: enrollment?.current_node_id ?? null,
         });
-        // #2262 — O DESCARTE DURANTE A PAUSA NÃO PODE SER SILÉNCIO.
+
         //
-        // Apagada, encerrada ou em outro nó: não há nada a reenfileirar, e o
-        // silêncio acima está certo. PAUSADA é o caso oposto — a inscrição
-        // continua viva no MESMO nó (`paused_handoff` do handoff humano,
-        // `paused_manual` da intervenção), com um consumidor de retomada em
-        // `lib/followup/reactivity.ts` / `lib/followup/intervencao.ts`. Sem
-        // rastro, o último evento da estadia continua sendo o `turn_enqueued`
-        // deste job: na retomada o motor lê `actionEnqueued = waitElapsed &&
-        // !turnoDaAcaoDescartado(...)` como "turno em voo", não enfileira nada
-        // (só recheca) e a sequência fica parada no nó até o dead-man marcá-la
-        // `dead` com `action_turn_never_completed` — motivo falso, porque quem
-        // descartou foi a pausa.
+
+
+
+
+
+
+
+
+
+
+
         //
-        // `turn_discarded` é o rastro que JÁ existe para isto (migration 0501,
-        // mesma chave `…:descartado` que não conta como passo em
-        // `fn_followup_job_current`): o motor enfileira um turno novo no
-        // primeiro tick depois da retomada. Escrito aqui pelo worker — sem
+
+
+
+
         // `auth.uid()`, o gatilho `fn_followup_generation_write` deixa o
-        // servidor gravar; pela sessão, um manager continuaria recusado.
+
         if (
-          inscricao !== undefined &&
-          inscricao.current_node_id === payload.node_id &&
-          (inscricao.status === 'paused_handoff' || inscricao.status === 'paused_manual') &&
+          enrollment !== undefined &&
+          enrollment.current_node_id === payload.node_id &&
+          (enrollment.status === 'paused_handoff' || enrollment.status === 'paused_manual') &&
           payload.purpose === 'send_message'
         ) {
           await pool.query(
@@ -603,13 +537,13 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
 
     const clock = deps.clock ?? ((): Date => new Date());
 
-    // #490 — a janela PRÓPRIA vale só para envio proativo dirigido por fluxo.
-    // `classify` e `plan_timing` não falam com o cliente e podem rodar a qualquer
-    // hora. Retornos prometidos via `schedule_followup` continuam fora deste
-    // recorte: eles não têm enrollment/agent pinado, e a issue deixou essa regra
-    // explicitamente em aberto para uma decisão separada.
+
+
+
+
+
     if (payload.followup_enrollment_id !== undefined && payload.purpose === 'send_message') {
-      const followup = await followupPublicadoDoEnrollment(
+      const followup = await enrollmentPublishedFollowUp(
         pool,
         tenantId,
         payload.followup_enrollment_id,
@@ -626,24 +560,24 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           enrollment_id: payload.followup_enrollment_id,
         });
         const agora = clock();
-        const fuso = await fusoDaOrganizacao(pool, tenantId, runLog);
-        const proximaAbertura = proximaAberturaDoFollowup(followup, fuso, agora);
-        if (proximaAbertura !== null) {
+        const fuso = await organizationTimeZone(pool, tenantId, runLog);
+        const nextOpening = nextFollowUpOpening(followup, fuso, agora);
+        if (nextOpening !== null) {
           const complete = deps.completeFollowupTurn;
           if (!complete || payload.node_id === undefined) {
             throw new Error(
-              'follow-up adiado pela janela própria sem completeFollowupTurn/node_id — o enrollment não saberia do adiamento',
+              'follow-up postponed by its own window without completeFollowupTurn/node_id — the enrollment wouldn\'t know about the postponement',
             );
           }
           await rescheduleReentry(pool, {
             tenantId,
             leadId,
             jobId: job.id,
-            at: proximaAbertura,
+            at: nextOpening,
             payload: job.payload,
           });
           runLog.info('follow-up adiado pela janela própria do agente', {
-            next_run_at: proximaAbertura.toISOString(),
+            next_run_at: nextOpening.toISOString(),
             timezone: fuso,
           });
           // O adiamento VOLTA para o enrollment, como o da janela anti-ban em
@@ -657,15 +591,15 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
             organizationId: tenantId,
             enrollmentId: payload.followup_enrollment_id,
             nodeId: payload.node_id,
-            result: { kind: 'deferred', until: proximaAbertura, reason: 'followup_send_window' },
+            result: { kind: 'deferred', until: nextOpening, reason: 'followup_send_window' },
           });
           return;
         }
       }
     }
 
-    // Onda 5 (Task 5.1): turno DIRIGIDO POR FLUXO — guard exclusivo, nunca cai nos
-    // caminhos legados abaixo (F3-03/F3-04 seguem intocados quando o campo falta).
+
+
     if (payload.followup_enrollment_id !== undefined) {
       try {
         await runFlowDrivenTurn(deps, job, pool, ctx, clock, target, {
@@ -686,12 +620,12 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           waits: payload.waits,
         });
       } catch (err) {
-        // A organização parou com este turno JÁ rodando: a suspensão só descarta o
-        // `pending`, e o envio foi barrado aqui. O erro segue para a fila cancelar o
-        // job (`terminal`), mas antes o motor precisa saber que o turno saiu sem
-        // enviar — senão a reativação lê o cancelamento como worker morto e o
-        // dead-man mata a inscrição com `action_turn_never_completed`.
-        if (err instanceof OrgNaoOperanteError && payload.purpose === 'send_message') {
+
+
+
+
+
+        if (err instanceof InactiveOrgError && payload.purpose === 'send_message') {
           await pool.query('select public.fn_followup_turno_descartado($1, $2)', [tenantId, job.id]);
         }
         throw err;
@@ -699,9 +633,9 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
       return;
     }
 
-    // F3-04: caminho determinístico ($0) — envia o template versionado direto pela
-    // cadeia de guardrails, sem chamar o modelo. É um CAMINHO ADICIONAL: o run do
-    // agente (abaixo) segue intocado quando o modo não é 'template'.
+
+
+
     if (payload.mode === 'template') {
       await runDeterministicReentry(deps, job, pool, ctx, clock, {
         tenantId,
@@ -715,7 +649,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     await runAgentTurn(deps, job, pool, ctx, {
       channelSessionId: target.channelSessionId,
       conversationId: target.conversationId,
-      buildOpening: ({ previous, leadState, context, notesIndexBlock, projeta }) => {
+      buildOpening: ({ previous, leadState, context, notesIndexBlock, projeta: projectsLocal }) => {
         const temporalBlock = buildTemporalBlock({
           now: clock(),
           reason: payload.reason,
@@ -723,17 +657,13 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
           promisedAt: payload.promised_at,
           lastInbound: lastInboundOf(context),
         });
-        return buildFollowupOpeningMessage(temporalBlock, previous, leadState, context, notesIndexBlock, projeta);
+        return buildFollowupOpeningMessage(temporalBlock, previous, leadState, context, notesIndexBlock, projectsLocal);
       },
     });
   };
 }
 
-/**
- * O que aconteceu com um envio sem LLM. `deferred` carrega o INSTANTE porque
- * quem recebe precisa dele: sem a data, "adiado" e "some" são a mesma coisa
- * para o enrollment.
- */
+
 type EnvioFixoDesfecho =
   | { kind: "sent" }
   | { kind: "deferred"; until: Date; reason: string }
@@ -746,13 +676,7 @@ interface ReentrySendTarget {
   conversationId: string;
 }
 
-/**
- * Onda 5 (Task 5.1) — turno dirigido por fluxo (`payload.followup_enrollment_id`
- * presente). Roteia pelos 3 `purpose` que `lib/followup/node-handlers.ts` pode
- * pedir; ao terminar, chama `deps.completeFollowupTurn` (injetado — a ponte de
- * verdade vive em `lib/followup/turn-bridge.ts`, que este arquivo NUNCA importa:
- * agent-engine não conhece followup/*, só o callback).
- */
+
 async function runFlowDrivenTurn(
   deps: FollowupTurnDeps,
   job: JobRow,
@@ -766,60 +690,60 @@ async function runFlowDrivenTurn(
     purpose: 'send_message' | 'classify' | 'plan_timing' | undefined;
     promptHint: string | undefined;
     fixedBody: string | undefined;
-    /** #4429 — as redações do MESMO passo, na ordem da vez (a preferida primeiro). */
+
     fixedVariacoes: string[] | undefined;
-    /** #2734 — mídia opcional (imagem, vídeo, áudio ou documento) do passo `action`/`text`. */
+
     fixedMediaUrl: string | undefined;
     templateId: string | undefined;
-    templateValues: VariaveisDoModelo | undefined;
+    templateValues: TemplateVariables | undefined;
     fallbackTemplateId: string | undefined;
     voltaIndex: number | undefined;
     voltaTotal: number | undefined;
     classes: string[] | undefined;
     hint: string | undefined;
-    waits: EsperaParaPlanejar[] | undefined;
+    waits: WaitToPlan[] | undefined;
   },
 ): Promise<void> {
   if (input.nodeId === undefined || input.purpose === undefined) {
-    throw new Error('followup_turn dirigido por fluxo sem node_id/purpose no payload — payload do engine incompleto');
+    throw new Error('flow-driven followup_turn without node_id/purpose in the payload — incomplete engine payload');
   }
   const complete = deps.completeFollowupTurn;
   if (!complete) {
     throw new Error(
-      'followup_turn dirigido por fluxo sem completeFollowupTurn nos deps do handler — a ponte não foi injetada na wiring (workers/agent-worker/main.ts)',
+      'flow-driven followup_turn without completeFollowupTurn in the handler\'s deps — the bridge wasn\'t injected in the wiring (workers/agent-worker/main.ts)',
     );
   }
   const { enrollmentId, nodeId } = input;
   const runLog = withFields(deps.log, { job_id: job.id, tenant_id: target.tenantId, lead_id: target.leadId, enrollment_id: enrollmentId });
 
   if (input.purpose === 'send_message') {
-    // #3813 — O PULO PELA AGENDA ACONTECE ANTES DE QUALQUER GASTO, E TEM NOME.
+
     //
-    // A escolha do FLUXO (`quando_ha_compromisso` na configuração publicada do
-    // follow-up) vale aqui como vale no caminho inline (`enviar-texto-fixo.ts`).
-    // Sem esta leitura o worker `pg` seguia no padrão `adiar` e um fluxo em
-    // `nao_enviar` nunca pulava — e, quando pulasse pela guarda do envio, o
-    // `AgendaPuladoError` subia como falha do run (o passo não tem desfecho).
+
+
+
+
+
     //
-    // A leitura da proteção só é paga pela escolha que pode pular: em `adiar`
-    // (padrão) e em `enviar` esta decisão NUNCA é `pular`, então o caminho de
-    // hoje — inclusive o adiamento, que continua acontecendo na guarda do envio
-    // e re-agendando o job — não muda nem custa uma consulta a mais.
-    const escolhaDaAgenda = await escolhaDoFluxoPg(pool, target.tenantId, enrollmentId);
-    if (escolhaDaAgenda === 'nao_enviar') {
-      const decisaoDaAgenda = decidirNoEnvio(
-        await protecaoAgendaPg(pool, target.tenantId, target.leadId, clock()),
-        escolhaDaAgenda,
+
+
+
+
+    const selectionFromCalendar = await flowChoicePg(pool, target.tenantId, enrollmentId);
+    if (selectionFromCalendar === 'nao_enviar') {
+      const decisionFromCalendar = decideAtSend(
+        await calendarProtectionPg(pool, target.tenantId, target.leadId, clock()),
+        selectionFromCalendar,
       );
-      if (decisaoDaAgenda.acao === 'pular') {
+      if (decisionFromCalendar.acao === 'pular') {
         runLog.info('passo do fluxo pulado — o contato tem horário marcado', {
           motivo: MOTIVO_DO_PULO,
-          appointment_id: decisaoDaAgenda.appointment_id,
+          appointment_id: decisionFromCalendar.appointment_id,
           node_id: nodeId,
         });
-        // O desfecho NOMEADO do pulo: o mesmo canal dos outros pulos deste
-        // arquivo (mídia recusada, modelo que não pode sair) — um `skipped`
-        // com o motivo, nunca um envio que não aconteceu em silêncio.
+
+
+
         await complete(pool, {
           jobId: job.id,
           jobClaim: claimOfJob(job),
@@ -831,37 +755,37 @@ async function runFlowDrivenTurn(
         return;
       }
     }
-    let passo = await resolveFlowSendBody(pool, target.tenantId, target.channelSessionId, target.leadId, input);
-    // O PLANO B DA MENSAGEM POR IA. Com a janela de 24 h fechada, o canal recusa
-    // qualquer texto livre — o da IA inclusive —, e o passo terminava sem mandar
-    // nada. A tela prometia "se a IA não conseguir escrever, mandar este modelo"
-    // e o campo era gravado, validado e nunca lido. Só vale para modelo APROVADO
-    // do canal: um texto de `message_templates` seria recusado pela mesma janela,
-    // então nesse caso o turno segue para a IA como sempre seguiu.
+    let step = await resolveFlowSendBody(pool, target.tenantId, target.channelSessionId, target.leadId, input);
+
+
+
+
+
+
     if (
-      passo === null &&
+      step === null &&
       input.fallbackTemplateId !== undefined &&
-      (await janelaFechada(pool, target, clock()))
+      (await windowClosed(pool, target, clock()))
     ) {
-      // O plano B não tem mapa de variáveis: modelo com `{{1}}` segue recusado aqui.
-      passo = await resolveModeloAprovado(pool, target.tenantId, target.channelSessionId, input.fallbackTemplateId, {
+
+      step = await resolveModelApproved(pool, target.tenantId, target.channelSessionId, input.fallbackTemplateId, {
         contactId: target.leadId,
         variaveis: undefined,
       });
     }
-    if (passo !== null && passo.tipo === 'recusado') {
-      runLog.info('passo do fluxo pulado — o modelo não pode sair', { motivo: passo.motivo });
-      await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'skipped', reason: passo.motivo } });
+    if (step !== null && step.tipo === 'recusado') {
+      runLog.info('passo do fluxo pulado — o modelo não pode sair', { motivo: step.motivo });
+      await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'skipped', reason: step.motivo } });
       return;
     }
-    if (passo !== null) {
-      // #2734 — CANAL OFICIAL, JANELA FECHADA: mídia com legenda é mensagem LIVRE e
-      // não sai fora da janela de 24 h, e o texto NÃO sai sozinho no lugar dela — o
-      // cliente receberia a legenda de uma imagem que não veio. `janelaFechada` é a
-      // MESMA régua que o plano B por modelo aprovado consulta logo acima. Só o passo
-      // COM mídia passa por aqui: o texto puro segue com o contrato de antes.
-      if (passo.tipo === 'texto' && passo.midia !== undefined && (await janelaFechada(pool, target, clock()))) {
-        runLog.info('passo do fluxo pulado — mídia fora da janela de 24 h', { media_url: passo.midia.url });
+    if (step !== null) {
+
+
+
+
+
+      if (step.tipo === 'texto' && step.midia !== undefined && (await windowClosed(pool, target, clock()))) {
+        runLog.info('passo do fluxo pulado — mídia fora da janela de 24 h', { media_url: step.midia.url });
         await complete(pool, {
           jobId: job.id,
           jobClaim: claimOfJob(job),
@@ -870,28 +794,28 @@ async function runFlowDrivenTurn(
           nodeId,
           result: {
             kind: 'skipped',
-            reason: 'A janela de 24 horas deste canal está fechada: fora dela só um modelo aprovado pode sair, e mídia com legenda é mensagem livre. A mídia não foi enviada, e o texto não saiu sozinho.',
+            reason: 'This channel\'s 24-hour window is closed: outside it only an approved template can go out, and media with a caption is a free-form message. The media wasn\'t sent, and the text didn\'t go out on its own.',
           },
         });
         return;
       }
-      // Texto do operador: sem camada semântica (ver o cabeçalho de sendFixedOutbound).
-      let desfecho: EnvioFixoDesfecho;
+
+      let outcomeLocal: EnvioFixoDesfecho;
       try {
-        desfecho = await sendFixedOutbound(
-          deps, job, pool, ctx, clock, target, passo.body, false,
-          passo.tipo === 'modelo_aprovado' ? passo.modelo : undefined,
-          passo.tipo === 'texto' ? passo.midia : undefined,
-          // #4429, segunda metade — as OUTRAS redações do passo. `undefined` no
-          // passo de uma redação só: o envio segue sem escolha, como antes.
-          passo.tipo === 'texto' ? passo.variacoes : undefined,
+        outcomeLocal = await sendFixedOutbound(
+          deps, job, pool, ctx, clock, target, step.body, false,
+          step.tipo === 'modelo_aprovado' ? step.modelo : undefined,
+          step.tipo === 'texto' ? step.midia : undefined,
+
+
+          step.tipo === 'texto' ? step.variacoes : undefined,
         );
       } catch (err) {
-        // #3813 — CORRIDA: o compromisso nasceu entre a leitura acima e o
-        // envio, e a guarda do envio (`sendTurnMessage`) pulou por `nao_enviar`.
-        // O desfecho continua sendo o PULO NOMEADO — o erro do pulo não vira
-        // falha de job (o dead-man leria worker morto onde houve decisão).
-        if (!(err instanceof AgendaPuladoError)) throw err;
+
+
+
+
+        if (!(err instanceof CalendarSkipError)) throw err;
         runLog.info('passo do fluxo pulado na guarda do envio — o contato tem horário marcado', {
           motivo: MOTIVO_DO_PULO,
           appointment_id: err.protection.appointment_id,
@@ -907,19 +831,19 @@ async function runFlowDrivenTurn(
         });
         return;
       }
-      // TODO OS TRÊS DESFECHOS VOLTAM PARA O ENROLLMENT. O adiado era o que não
-      // voltava, e o silêncio dele custava o enrollment inteiro: o motor ficava
-      // rechecando um turno que ninguém ia fechar e, esgotado o orçamento do
-      // dead-man (~11h), marcava `dead` com `action_turn_never_completed` — um
-      // motivo falso, porque o worker estava vivo e o envio só esperava a
-      // janela abrir. Uma noite de sábado com domingo fechado (33h) já passava
-      // do orçamento na `main`; a faixa de envio por agente chega a 159h.
-      if (desfecho.kind === 'sent') {
+
+
+
+
+
+
+
+      if (outcomeLocal.kind === 'sent') {
         await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'sent' } });
-      } else if (desfecho.kind === 'skipped') {
-        await complete(pool,{jobId:job.id,jobClaim:claimOfJob(job),organizationId:target.tenantId,enrollmentId,nodeId,result:{kind:'skipped',reason:'O envio foi recusado pelas regras do atendimento.'}});
+      } else if (outcomeLocal.kind === 'skipped') {
+        await complete(pool,{jobId:job.id,jobClaim:claimOfJob(job),organizationId:target.tenantId,enrollmentId,nodeId,result:{kind:'skipped',reason:'The sending was refused by the service rules.'}});
       } else {
-        await complete(pool,{jobId:job.id,jobClaim:claimOfJob(job),organizationId:target.tenantId,enrollmentId,nodeId,result:{kind:'deferred',until:desfecho.until,reason:desfecho.reason}});
+        await complete(pool,{jobId:job.id,jobClaim:claimOfJob(job),organizationId:target.tenantId,enrollmentId,nodeId,result:{kind:'deferred',until:outcomeLocal.until,reason:outcomeLocal.reason}});
       }
       return;
     }
@@ -930,17 +854,17 @@ async function runFlowDrivenTurn(
     // `action_turn_never_completed` antes da abertura. Medido em produção:
     // passo de IA enfileirado 21h com janela 9h–18h morria às 8h30. O adiamento
     // volta para o enrollment como o do texto fixo acima e o da janela própria.
-    const aberturaAntiBan = await aberturaDaJanelaDeDisparo(pool, target, clock(), runLog);
-    if (aberturaAntiBan !== null) {
+    const openingAntiBan = await openingFromWindowOfTrigger(pool, target, clock(), runLog);
+    if (openingAntiBan !== null) {
       await rescheduleReentry(pool, {
         tenantId: target.tenantId,
         leadId: target.leadId,
         jobId: job.id,
-        at: aberturaAntiBan,
+        at: openingAntiBan,
         payload: job.payload,
       });
       runLog.info('passo de IA do fluxo adiado pela janela anti-ban de envio', {
-        next_run_at: aberturaAntiBan.toISOString(),
+        next_run_at: openingAntiBan.toISOString(),
       });
       await complete(pool, {
         jobId: job.id,
@@ -948,78 +872,78 @@ async function runFlowDrivenTurn(
         organizationId: target.tenantId,
         enrollmentId,
         nodeId,
-        result: { kind: 'deferred', until: aberturaAntiBan, reason: 'outside_window' },
+        result: { kind: 'deferred', until: openingAntiBan, reason: 'outside_window' },
       });
       return;
     }
-    // O card do negócio entra no turno (ver `negocio-do-followup.ts`). Lido
-    // ANTES do turno porque `buildOpening` é síncrono; falha vira bloco vazio.
-    const negocioBlock = await carregarBlocoDoNegocio(pool, target.tenantId, target.leadId, runLog);
+
+
+    const dealBlockLocal = await loadDealBlock(pool, target.tenantId, target.leadId, runLog);
     await runAgentTurn(deps, job, pool, ctx, {
       channelSessionId: target.channelSessionId,
       conversationId: target.conversationId,
-      buildOpening: ({ previous, leadState, context, notesIndexBlock, projeta }) => {
+      buildOpening: ({ previous, leadState, context, notesIndexBlock, projeta: projectsLocal2 }) => {
         const temporalBlock = buildTemporalBlock({ now: clock(), lastInbound: lastInboundOf(context) });
         return buildFlowStepOpeningMessage(
           temporalBlock,
-          ritualBlocks(previous, leadState, context, notesIndexBlock, projeta),
-          negocioBlock,
+          ritualBlocks(previous, leadState, context, notesIndexBlock, projectsLocal2),
+          dealBlockLocal,
           input.promptHint,
         );
       },
     });
-    const result = await resultadoDoEnvioDoFollowup(pool,job.organization_id,job.id);
+    const result = await followUpSendResult(pool,job.organization_id,job.id);
     await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result });
     return;
   }
 
   if (input.purpose === 'classify') {
     const classes = input.classes ?? [];
-    const fuso = await fusoDaOrganizacao(pool, target.tenantId, runLog);
+    const fuso = await organizationTimeZone(pool, target.tenantId, runLog);
     const context = await getLeadContext(pool, deps.crmCfg, { tenantId: target.tenantId, leadId: target.leadId, fuso }, {
       historyLimit: deps.knobs.historyLimit,
       maxTokens: deps.knobs.maxContextTokens,
     });
     if (!context.ok) {
-      throw new Error(`turno de classificação do fluxo falhou em get_lead_context (${context.error.code})`);
+      throw new Error(`flow classification turn failed in get_lead_context (${context.error.code})`);
     }
-    const envioFechadoEm = await envioDoFluxoFechadoEm(pool, target.tenantId, enrollmentId);
-    // Sem envio do fluxo antes deste nó, vale a regra de antes: a última inbound
-    // que ninguém respondeu ainda.
-    const resposta =
-      envioFechadoEm === null
+    const sendClosedInLocal = await sendOfFlowClosedIn(pool, target.tenantId, enrollmentId);
+
+
+    const replyLocal2 =
+      sendClosedInLocal === null
         ? lastInboundSinceLastOutbound(context.context)
-        : respostaAoEnvioDoFluxo(context.context, envioFechadoEm);
-    if (resposta === null) {
-      // O lead ainda não respondeu ao envio do fluxo: não há o que classificar
-      // AGORA, e isso não é "sem resposta". O turno não conclui o passo — o
-      // enrollment segue em `waiting_reply` com a carência inteira; só deixa o
-      // rastro da espera no dossiê. Quem decide daqui é o motor: a resposta que
-      // chegar acorda o nó (reactivity → novo turno de classify) e a carência
-      // vencida roteia `no_reply` sem LLM (`case "ai_classify"` em
-      // lib/followup/node-handlers.ts). Concluir aqui com `no_reply` avançava o
-      // fluxo segundos depois do envio.
+        : replyToSendOfFlow(context.context, sendClosedInLocal);
+    if (replyLocal2 === null) {
+
+
+
+
+
+
+
+
       runLog.info('classificação adiada — o lead ainda não respondeu; o nó segue esperando a resposta ou a carência', {
         node_id: nodeId,
       });
       await complete(pool, { jobId: job.id, jobClaim: claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'awaiting_reply' } });
       return;
     }
-    // O Jev lê a MESMA resposta, ao mesmo tempo, e só observa: a saída que move
-    // o fluxo é sempre a da IA de sempre, e ninguém espera por ele. Vai só o que
-    // o cliente digitou — resposta em mídia (transcrição, texto lido) não sai.
-    const conversaDaResposta = context.context.conversation_id;
-    const jev = consultarJevNoFollowup(
+
+
+
+    const conversationFromReply = context.context.conversation_id;
+    const jev = consultJevInFollowup(
       pool,
       {
         organizationId: target.tenantId,
         contactId: target.leadId,
         jobId: job.id,
-        conversationId: conversaDaResposta,
-        mensagem: textoDoClienteNaUltimaMensagem([resposta]),
+        conversationId: conversationFromReply,
+        mensagem: customerTextInLastMessage([replyLocal2]),
         classes,
         ...(input.hint !== undefined ? { dica: input.hint } : {}),
-        idDaMensagem: () => idDaResposta(pool, target.tenantId, conversaDaResposta, resposta),
+        idDaMensagem: () => idFromReply(pool, target.tenantId, conversationFromReply, replyLocal2),
       },
       deps.jev,
     );
@@ -1028,54 +952,54 @@ async function runFlowDrivenTurn(
       deps.llmCfg,
       { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id },
       {
-        candidateText: resposta.body,
+        candidateText: replyLocal2.body,
         classes,
         ...(input.hint !== undefined ? { hint: input.hint } : {}),
         ...(deps.knobs.followupAi?.model !== undefined ? { model: deps.knobs.followupAi.model } : {}),
       },
       { ...(deps.registry !== undefined ? { registry: deps.registry } : {}), log: runLog },
-    ).catch((erro: unknown) => {
-      // Sem a saída dela o job vai ser repetido: o Jev fica sem par agora, e a
-      // repetição completa o par (`registrarFollowupDoJev`).
+    ).catch((errorLocal: unknown) => {
+
+
       jev.observar(null);
-      throw erro;
+      throw errorLocal;
     });
     // O par só leva a saída DEPOIS de ela concluir o passo: se a conclusão cair,
     // o retry classifica de novo — e pode escolher outra —, e o par tem de ser
     // com a saída que moveu o fluxo, não com a desta tentativa.
     // ponytail: a conclusão que o motor descarta calada (o nó já andou por
     // outro job) ainda observa; o par que fica é o de quem gravou primeiro.
-    await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'classified', class: cls } }).catch((erro: unknown) => {
+    await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'classified', class: cls } }).catch((errorLocal2: unknown) => {
       jev.observar(null);
-      throw erro;
+      throw errorLocal2;
     });
     jev.observar(cls);
     return;
   }
 
-  // 'plan_timing' — o acionamento do fluxo: planeja TODAS as esperas adaptativas
-  // de uma vez. Sem esperas no payload não há o que planejar, e chamar o modelo
-  // para devolver um plano vazio seria pagar por nada.
-  const esperas = input.waits ?? [];
-  if (esperas.length === 0) {
-    throw new Error('turno de planejamento de tempo sem esperas no payload — o engine só o enfileira quando há espera adaptativa');
+
+
+
+  const waitsLocal = input.waits ?? [];
+  if (waitsLocal.length === 0) {
+    throw new Error('timing planning turn without waits in the payload — the engine only enqueues it when there\'s an adaptive wait');
   }
   const context = await getLeadContext(
     pool,
     deps.crmCfg,
-    { tenantId: target.tenantId, leadId: target.leadId, fuso: await fusoDaOrganizacao(pool, target.tenantId, runLog) },
+    { tenantId: target.tenantId, leadId: target.leadId, fuso: await organizationTimeZone(pool, target.tenantId, runLog) },
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
-    throw new Error(`turno de planejamento de tempo do fluxo falhou em get_lead_context (${context.error.code})`);
+    throw new Error(`flow timing planning turn failed in get_lead_context (${context.error.code})`);
   }
-  const plano = await planFollowupTiming(
+  const plan = await planFollowupTiming(
     pool,
     deps.llmCfg,
     { tenantId: target.tenantId, leadId: target.leadId, jobId: job.id },
     {
       context: context.context,
-      esperas,
+      esperas: waitsLocal,
       ...(deps.knobs.followupAi?.model !== undefined ? { model: deps.knobs.followupAi.model } : {}),
     },
     { ...(deps.registry !== undefined ? { registry: deps.registry } : {}), log: runLog, clock },
@@ -1085,7 +1009,7 @@ async function runFlowDrivenTurn(
     organizationId: target.tenantId,
     enrollmentId,
     nodeId,
-    result: { kind: 'planned', propostas: plano.propostas, modelo: plano.modelo },
+    result: { kind: 'planned', propostas: plan.propostas, modelo: plan.modelo },
   });
 }
 
@@ -1106,9 +1030,9 @@ async function runDeterministicReentry(
 ): Promise<void> {
   const template = await loadReentryTemplate(pool, target.tenantId);
   if (template === null) {
-    throw new Error('re-entrada determinística sem template apontado para o tenant — publique um template e mova o ponteiro');
+    throw new Error('deterministic re-entry with no template pointed for the tenant — publish a template and move the pointer');
   }
-  // Re-entrada por template: honra a camada da organização, como na main.
+
   await sendFixedOutbound(
     deps,
     job,
@@ -1121,46 +1045,27 @@ async function runDeterministicReentry(
   );
 }
 
-/**
- * `{{volta}}`/`{{voltas}}` PRIMEIRO e, com o contexto do contato e do negócio
- * (#2528), o resto pelo MESMO renderizador das automações: `{{nome}}`,
- * `{{primeiro_nome}}`, `{{contact.*}}` e `{{lead.*}}` saem preenchidos, e
- * marcação sem valor sai da frase junto com o espaço vizinho — nunca `{{...}}`
- * cru ao cliente. Sem contexto (chamador que não leu) o comportamento é o de
- * antes: só a volta.
- */
-function interpolarVoltaDoPayload(
-  texto: string,
+
+function interpolateReturnOfPayload(
+  text: string,
   index: number | undefined,
   total: number | undefined,
-  contexto?: Record<string, unknown> | null,
+  contextLocal?: Record<string, unknown> | null,
 ): string {
-  const comVolta =
+  const withReturn =
     index === undefined || total === undefined
-      ? texto
-      : texto.replaceAll('{{volta}}', String(index)).replaceAll('{{voltas}}', String(total));
-  return contexto ? renderizarTextoDeFollowup(comVolta, contexto) : comVolta;
+      ? text
+      : text.replaceAll('{{volta}}', String(index)).replaceAll('{{voltas}}', String(total));
+  return contextLocal ? renderFollowupText(withReturn, contextLocal) : withReturn;
 }
 
-/**
- * O que um passo de envio sem IA manda.
- *
- * `modelo_aprovado` carrega, além do corpo RENDERIZADO (é ele que os gates de
- * conteúdo avaliam), o nome e o idioma que o canal precisa para disparar o modelo.
- * `recusado` é configuração que não pode sair — o passo é pulado com o motivo, em
- * vez de a fila re-tentar até matar a inscrição por algo que tempo não conserta.
- */
+
 type PassoSemIa =
   | {
       tipo: 'texto';
       body: string;
-      midia?: MidiaComLegenda;
-      /**
-       * #4429 — as redações do MESMO passo na ordem da vez (a primeira é o
-       * `body`). Presente só quando o passo tem mais de uma; ausente no passo de
-       * uma redação e no job antigo, e aí a escolha do envio não tem por onde
-       * desviar.
-       */
+      midia?: CaptionedMedia;
+
       variacoes?: string[];
     }
   | {
@@ -1170,64 +1075,59 @@ type PassoSemIa =
     }
   | { tipo: 'recusado'; motivo: string };
 
-/** #2734 — mídia do passo: imagem, vídeo, áudio ou documento, por URL, com o `body` como LEGENDA. */
-export type MidiaComLegenda = { url: string; type: TipoDeMidiaComLegenda; mime: string };
+
+export type CaptionedMedia = { url: string; type: MediaTypeWithCaption; mime: string };
 
 async function resolveFlowSendBody(
   pool: pg.Pool,
   tenantId: string,
   channelSessionId: string,
-  /** `job.contact_id` — de quem é este texto (#2528). */
+
   contactId: string,
   input: {
     fixedBody: string | undefined;
-    /** #4429 — as redações do MESMO passo, na ordem da vez (a preferida primeiro). */
+
     fixedVariacoes: string[] | undefined;
-    /** #2734 — mídia opcional do passo (`media_url` do nó de ação). */
+
     fixedMediaUrl: string | undefined;
     templateId: string | undefined;
-    templateValues: VariaveisDoModelo | undefined;
+    templateValues: TemplateVariables | undefined;
     voltaIndex: number | undefined;
     voltaTotal: number | undefined;
   },
 ): Promise<PassoSemIa | null> {
-  // O `fixed_body` já chega renderizado do enfileiramento (`lib/followup/engine.ts`),
-  // ou é a confirmação, que é dado do contato. Renderizar de novo leria o que veio
-  // do cadastro como modelo — por isso aqui ele só ganha a volta, nunca o contexto.
+
+
+
   if (input.fixedBody !== undefined) {
-    const body = interpolarVoltaDoPayload(input.fixedBody, input.voltaIndex, input.voltaTotal);
-    /**
-     * #4429 — AS OUTRAS REDAÇÕES, JÁ RENDERIZADAS no enfileiramento
-     * (`lib/followup/engine.ts`), aqui só com a volta — a mesma passada do
-     * `fixed_body`, e nada de contexto: o que veio do cadastro não é modelo.
-     * Duplicata some para a janela não contar duas vezes a mesma candidata.
-     */
-    const redacoesDoPayload = input.fixedVariacoes === undefined
+    const body = interpolateReturnOfPayload(input.fixedBody, input.voltaIndex, input.voltaTotal);
+
+    const wordingsOfPayload = input.fixedVariacoes === undefined
       ? undefined
       : input.fixedVariacoes
-          .map((redacao) => interpolarVoltaDoPayload(redacao, input.voltaIndex, input.voltaTotal))
-          .filter((redacao, indice, todas) => todas.indexOf(redacao) === indice);
-    // Uma redação só não é escolha: ausente mantém o passo de hoje e o job antigo
-    // no caminho sem desvio (e a janela nem é lida).
-    const variacoes = redacoesDoPayload !== undefined && redacoesDoPayload.length > 1 ? redacoesDoPayload : undefined;
-    // #2734 — MÍDIA DO PASSO. O que não é um arquivo identificável é recusa de
-    // CONFIGURAÇÃO: o passo é pulado com o motivo (mesmo desfecho do modelo que
-    // não pode sair) em vez de a fila re-tentar algo que tempo não conserta — e
-    // em vez de mandar o texto solto, que era o comportamento equivalente a
-    // prometer uma imagem que não vem.
+          .map((wording) => interpolateReturnOfPayload(wording, input.voltaIndex, input.voltaTotal))
+          .filter((wordingLocal, indexLocal, allLocal) => allLocal.indexOf(wordingLocal) === indexLocal);
+
+
+    const variations = wordingsOfPayload !== undefined && wordingsOfPayload.length > 1 ? wordingsOfPayload : undefined;
+
+
+
+
+
     if (input.fixedMediaUrl !== undefined) {
       const url = input.fixedMediaUrl.trim();
-      if (url.length === 0) return { tipo: 'texto', body, ...(variacoes ? { variacoes } : {}) };
-      const classificada = classificarMidiaComLegenda(url);
-      if (!classificada.ok) return { tipo: 'recusado', motivo: classificada.motivo };
+      if (url.length === 0) return { tipo: 'texto', body, ...(variations ? { variacoes: variations } : {}) };
+      const classified = classifyMediaWithCaption(url);
+      if (!classified.ok) return { tipo: 'recusado', motivo: classified.motivo };
       return {
         tipo: 'texto',
         body,
-        midia: { url, type: classificada.type, mime: classificada.mime },
-        ...(variacoes ? { variacoes } : {}),
+        midia: { url, type: classified.type, mime: classified.mime },
+        ...(variations ? { variacoes: variations } : {}),
       };
     }
-    return { tipo: 'texto', body, ...(variacoes ? { variacoes } : {}) };
+    return { tipo: 'texto', body, ...(variations ? { variacoes: variations } : {}) };
   }
   if (input.templateId === undefined) return null;
   const { rows } = await pool.query<{ body: string }>(
@@ -1236,103 +1136,85 @@ async function resolveFlowSendBody(
   );
   const body = rows[0]?.body;
   if (body !== undefined && body.length > 0) {
-    // #2528 — o corpo de `message_templates` só existe aqui: esta é a passada única dele.
-    const contexto = await contextoDoContato(pool, tenantId, contactId);
-    return { tipo: 'texto', body: interpolarVoltaDoPayload(body, input.voltaIndex, input.voltaTotal, contexto) };
+
+    const contextLocal2 = await contactContext(pool, tenantId, contactId);
+    return { tipo: 'texto', body: interpolateReturnOfPayload(body, input.voltaIndex, input.voltaTotal, contextLocal2) };
   }
-  // Não é texto pronto: pode ser um modelo APROVADO do canal. Até aqui o passo só
-  // lia `message_templates`, e um fluxo apontado para um modelo aprovado — o único
-  // envio que passa com a janela de 24 h fechada — morria neste `throw` no primeiro
-  // disparo, depois de o editor ter aceitado e publicado o grafo.
-  const aprovado = await resolveModeloAprovado(pool, tenantId, channelSessionId, input.templateId, {
+
+
+
+
+  const approved = await resolveModelApproved(pool, tenantId, channelSessionId, input.templateId, {
     contactId,
     variaveis: input.templateValues,
   });
-  if (aprovado === null) {
-    throw new Error('followup_turn sem modelo de mensagem — o template_id do passo não existe nesta organização');
+  if (approved === null) {
+    throw new Error('followup_turn without a message template — the step\'s template_id doesn\'t exist in this organization');
   }
-  return aprovado;
+  return approved;
 }
 
-/**
- * Um modelo aprovado do canal (`meta_templates.id`), pronto para sair NESTA
- * conexão. `null` = o id não é de modelo do canal nesta organização.
- *
- * O id aponta uma linha, mas quem vale é a definição da conexão da conversa
- * (`definicaoNaConexao`, a mesma regra do `send_template` do agente): dois números
- * podem espelhar o mesmo nome, e disparar a linha de outra conta é recusa certa.
- *
- * VARIÁVEIS (`{{1}}`, `{{2}}`…) saem do mapa do passo (`variaveis`): nome do
- * contato ou campo do negócio, lidos AGORA — um passo que sai horas depois usa o
- * dado de agora (`lib/channels/meta/variaveis-do-fluxo.ts`). Variável sem origem
- * ou vazia neste contato recusa o passo com o motivo: mandar o marcador cru ou
- * um parâmetro em branco ao cliente seria pior. E a recusa é AQUI, e não no
- * envio: lá ela viraria envio falho e re-tentativa por algo que tempo não conserta.
- */
-async function resolveModeloAprovado(
+
+async function resolveModelApproved(
   pool: pg.Pool,
   tenantId: string,
   channelSessionId: string,
   metaTemplateId: string,
-  alvoDasVariaveis: { contactId: string; variaveis: VariaveisDoModelo | undefined },
+  targetOfVariables: { contactId: string; variaveis: TemplateVariables | undefined },
 ): Promise<PassoSemIa | null> {
   const { rows } = await pool.query<{ name: string; language: string }>(
     `select name, language from meta_templates where organization_id = $1 and id = $2 limit 1`,
     [tenantId, metaTemplateId],
   );
-  const alvo = rows[0];
-  if (alvo === undefined) return null;
-  const linha = await definicaoNaConexao<{ components: unknown; parameter_format: string; status: string }>(
+  const targetLocal = rows[0];
+  if (targetLocal === undefined) return null;
+  const row = await connectionDefinition<{ components: unknown; parameter_format: string; status: string }>(
     pool,
     ['components', 'parameter_format', 'status'],
-    { organizationId: tenantId, name: alvo.name, language: alvo.language, channelSessionId },
+    { organizationId: tenantId, name: targetLocal.name, language: targetLocal.language, channelSessionId },
   );
-  if (linha === null) {
-    return { tipo: 'recusado', motivo: `O modelo "${alvo.name}" não existe no número desta conversa.` };
+  if (row === null) {
+    return { tipo: 'recusado', motivo: `The template "${targetLocal.name}" doesn't exist on this conversation's number.` };
   }
-  if (!isStatusSendable(linha.status)) {
+  if (!isStatusSendable(row.status)) {
     return {
       tipo: 'recusado',
-      motivo: `O modelo "${alvo.name}" está ${linha.status} na plataforma — só modelo aprovado pode ser enviado.`,
+      motivo: `The template "${targetLocal.name}" is ${row.status} on the platform — only an approved template can be sent.`,
     };
   }
-  const meta = { name: alvo.name, language: alvo.language, parameterFormat: linha.parameter_format };
-  const contrato = deriveTemplateContract({
-    name: alvo.name,
-    language: alvo.language,
-    parameter_format: linha.parameter_format,
-    components: linha.components as never,
+  const meta = { name: targetLocal.name, language: targetLocal.language, parameterFormat: row.parameter_format };
+  const contract = deriveTemplateContract({
+    name: targetLocal.name,
+    language: targetLocal.language,
+    parameter_format: row.parameter_format,
+    components: row.components as never,
   });
   let values: Record<string, string> = {};
-  if (contrato.slots.length > 0) {
-    const dados = await dadosParaVariaveis(pool, tenantId, alvoDasVariaveis.contactId);
-    const resolucao = resolverVariaveisDoModelo(contrato, alvoDasVariaveis.variaveis, dados);
-    if (!resolucao.ok) {
+  if (contract.slots.length > 0) {
+    const data = await dataForVariables(pool, tenantId, targetOfVariables.contactId);
+    const resolution = resolveTemplateVariables(contract, targetOfVariables.variaveis, data);
+    if (!resolution.ok) {
       return {
         tipo: 'recusado',
-        motivo: `O modelo "${alvo.name}" não pode sair: ${resolucao.problemas.join('; ')}.`,
+        motivo: `The template "${targetLocal.name}" can't go out: ${resolution.problemas.join('; ')}.`,
       };
     }
-    values = resolucao.values;
+    values = resolution.values;
   }
   return {
     tipo: 'modelo_aprovado',
-    body: renderTemplateBody(linha.components, values, meta),
-    modelo: { name: alvo.name, language: alvo.language, values },
+    body: renderTemplateBody(row.components, values, meta),
+    modelo: { name: targetLocal.name, language: targetLocal.language, values },
   };
 }
 
-/**
- * O nome do contato e os campos do negócio MAIS RECENTE dele — o mesmo negócio
- * que o motor do fluxo lê para as condições (`loadLeadFacts`, em
- * `lib/followup/turn-bridge.ts`). Só roda quando o modelo tem variável.
- */
-async function dadosParaVariaveis(
+
+async function dataForVariables(
   pool: pg.Pool,
   tenantId: string,
   contactId: string,
 ): Promise<{ nomeDoContato: string | null; camposDoNegocio: Record<string, unknown> }> {
-  const [contatos, negocios] = await Promise.all([
+  const [contacts, deals] = await Promise.all([
     pool.query<{ name: string | null; display_name: string | null }>(
       `select name, display_name from contacts where organization_id = $1 and id = $2`,
       [tenantId, contactId],
@@ -1344,18 +1226,13 @@ async function dadosParaVariaveis(
     ),
   ]);
   return {
-    nomeDoContato: nomeDoContato(contatos.rows[0] ?? null),
-    camposDoNegocio: negocios.rows[0]?.custom_fields ?? {},
+    nomeDoContato: contactName(contacts.rows[0] ?? null),
+    camposDoNegocio: deals.rows[0]?.custom_fields ?? {},
   };
 }
 
-/**
- * A janela de 24 h desta conversa está fechada? Mesmo insumo do gate da cadeia
- * (`readLastInboundAt` em before-send.ts: a conversa do contato NESTE número) e a
- * mesma conta (`estadoDaJanela`) — decidir aqui com outra régua faria o plano B
- * sair quando a cadeia deixaria a IA passar, ou o contrário.
- */
-async function janelaFechada(pool: pg.Pool, target: ReentrySendTarget, agora: Date): Promise<boolean> {
+
+async function windowClosed(pool: pg.Pool, target: ReentrySendTarget, agora: Date): Promise<boolean> {
   const { rows } = await pool.query<{ provider: string | null; last_inbound_at: Date | null }>(
     `select s.provider,
             (select c.last_inbound_at from conversations c
@@ -1367,10 +1244,10 @@ async function janelaFechada(pool: pg.Pool, target: ReentrySendTarget, agora: Da
       where s.organization_id = $1 and s.id = $2`,
     [target.tenantId, target.channelSessionId, target.leadId],
   );
-  const linha = rows[0];
-  if (linha === undefined) return false;
-  const ultimo = linha.last_inbound_at === null ? null : new Date(linha.last_inbound_at).toISOString();
-  return estadoDaJanela(linha.provider, ultimo, agora).tipo === 'fechada';
+  const rowLocal = rows[0];
+  if (rowLocal === undefined) return false;
+  const last = rowLocal.last_inbound_at === null ? null : new Date(rowLocal.last_inbound_at).toISOString();
+  return windowState(rowLocal.provider, last, agora).tipo === 'fechada';
 }
 
 /**
@@ -1394,7 +1271,7 @@ async function janelaFechada(pool: pg.Pool, target: ReentrySendTarget, agora: Da
  *
  * Ao unificar os dois chamadores numa função só, a razão do primeiro passou a
  * valer para o segundo em silêncio — e a escolha que a organização faz na tela
- * virava dado gravado e ignorado pelo motor. `tests/unit/camada-lida-no-motor.test.ts`
+ * virava dado gravado e ignorado pelo motor. `tests/unit/layer-read-in-engine.test.ts`
  * existe exatamente para isso, e o cabeçalho dele conta que uma sabotagem desta
  * linha deixou 13 testes verdes.
  *
@@ -1408,28 +1285,18 @@ async function sendFixedOutbound(
   clock: () => Date,
   target: ReentrySendTarget,
   body: string,
-  /** `true` só na re-entrada por template — ver o cabeçalho. */
-  comCamadaSemantica: boolean,
+
+  withLayerSemantic: boolean,
   /**
    * Presente = `body` é um modelo APROVADO do canal, já renderizado. A cadeia inteira
    * continua valendo (stop, LGPD, horário); só o gate da janela de 24 h o deixa
    * passar, que é o que um modelo aprovado é — como no `send_template` do agente.
    */
   modelo?: { name: string; language: string; values: Record<string, string> },
-  /**
-   * #2734 — presente = o envio sai como MÍDIA (imagem, vídeo, áudio ou documento,
-   * #2972) e o `body` é a LEGENDA.
-   * O caminho é o de sempre: `channel.send` → `sendTurnMessage` → `sendMessageHandler`,
-   * o MESMO que o Inbox e as campanhas usam. `storagePath` (foto de produto) e `url`
-   * (mídia do passo) convivem no mesmo campo — ver `ChannelSendInput`.
-   */
-  midia?: MidiaComLegenda,
-  /**
-   * #4429 — as redações do MESMO passo, na ORDEM DA VEZ (a primeira é o
-   * `body`). Presente = há escolha a fazer com a janela de repetição na mão;
-   * ausente = passo de uma redação só e job antigo, byte a byte como antes.
-   */
-  variacoes?: readonly string[],
+
+  mediaLocal?: CaptionedMedia,
+
+  variationsLocal?: readonly string[],
 ): Promise<EnvioFixoDesfecho> {
   const { tenantId, leadId, channelSessionId, conversationId } = target;
   const runLog = withFields(deps.log, { job_id: job.id, tenant_id: tenantId, lead_id: leadId });
@@ -1444,7 +1311,7 @@ async function sendFixedOutbound(
     // contato bloqueado e as janelas continuam valendo (os três primeiros pelo
     // próprio `isLeadInHandoff` + `liberaEnvioComODono`, os demais na cadeia).
     // O veto da IA não é tocado aqui — este caminho só envia texto de operador.
-    const liberado = await liberaEnvioComODono(pool, {
+    const released = await allowSendWithOwner(pool, {
       organizationId: tenantId,
       contactId: leadId,
       enrollmentId:
@@ -1452,7 +1319,7 @@ async function sendFixedOutbound(
           ? job.payload.followup_enrollment_id
           : null,
     });
-    if (!liberado) {
+    if (!released) {
       // Três causas no MESMO veto (#2353): handoff humano (`force_human`), a marca
       // permanente "sempre atendimento humano" (`ai_opt_out`) e a etiqueta de
       // contato interno. O texto nomeia as três — dizer só "opt-out" atribuía a
@@ -1481,55 +1348,40 @@ async function sendFixedOutbound(
   const context = await getLeadContext(
     pool,
     deps.crmCfg,
-    { tenantId, leadId, fuso: await fusoDaOrganizacao(pool, tenantId, runLog) },
+    { tenantId, leadId, fuso: await organizationTimeZone(pool, tenantId, runLog) },
     { historyLimit: deps.knobs.historyLimit, maxTokens: deps.knobs.maxContextTokens },
   );
   if (!context.ok) {
-    throw new Error(`envio fixo do follow-up falhou em get_lead_context (${context.error.code})`);
+    throw new Error(`fixed follow-up sending failed in get_lead_context (${context.error.code})`);
   }
   const optedOutThisTurn = context.context.contact.is_blocked;
 
   const channel = (deps.channel ?? ((p: pg.Pool) => new WahaChannelAdapter(p, deps.crmCfg)))(pool);
 
-  // A escolha da ORGANIZAÇÃO, e não só o knob do `.env` do worker. Lida aqui, e
-  // não no chamador, para que o único caminho até `runBeforeSend` seja também o
-  // único lugar onde a preferência é consultada. Consulta só quando vale —
-  // texto de fluxo não usa, e não deve pagar um round-trip por isso.
-  const camadasDaOrg = comCamadaSemantica ? await lerCamadasDaOrg(pool, tenantId) : null;
-  const camadaSemanticaLigada =
-    camadasDaOrg !== null &&
-    camadaLigada(camadasDaOrg.promessa_semantica, deps.knobs.promiseSemantic?.enabled === true);
 
-  /**
-   * ═══ A ESCOLHA DA REDAÇÃO OLHA A JANELA DE REPETIÇÃO (#4429, 2ª metade) ═══
-   *
-   * A rotação que escolheu o `body` no enfileiramento é CEGA à janela de
-   * `outbound_copies` — e a janela é do NÚMERO, não da inscrição: cruza leads. Ela
-   * só está fresca AQUI, imediatamente antes do gate que a mede. Então a escolha
-   * acontece aqui: entre as redações do passo (ordem da vez, a preferida
-   * primeiro), vence a de MENOR colisão, e o empate fica com a preferida — com a
-   * janela limpa sai exatamente o `body` de sempre.
-   *
-   * NENHUMA passa ⇒ o passo é ADIADO, e não pulado. É o mesmo desfecho do caso
-   * vizinho (`outside_window` logo abaixo): `skipped` na ponte CANCELA a inscrição,
-   * e o lead ficaria sem a mensagem e sem o fluxo. O adiamento é limitado
-   * (`MAX_ADIAMENTOS_POR_REPETICAO`), para nenhuma inscrição perseguir para sempre
-   * uma janela que só anda com outros envios.
-   */
+
+
+
+  const layersFromOrg = withLayerSemantic ? await readOrganizationLayers(pool, tenantId) : null;
+  const layerSemanticEnabled =
+    layersFromOrg !== null &&
+    isLayerEnabled(layersFromOrg.promessa_semantica, deps.knobs.promiseSemantic?.enabled === true);
+
+
   let corpo = body;
-  if (variacoes !== undefined) {
-    const knobsDoNumero = await loadSpinningKnobs(pool, tenantId, channelSessionId, runLog);
-    const janela = await loadRecentCopies(pool, tenantId, channelSessionId, knobsDoNumero.windowSize);
-    const escolhida = redacaoQuePassaNaJanela(variacoes, janela, knobsDoNumero);
-    if (escolhida === null) {
-      return adiarPorRepeticao(pool, job, target, runLog, clock, 'mass_identical');
+  if (variationsLocal !== undefined) {
+    const knobsOfNumber = await loadSpinningKnobs(pool, tenantId, channelSessionId, runLog);
+    const janela = await loadRecentCopies(pool, tenantId, channelSessionId, knobsOfNumber.windowSize);
+    const selected = wordingAllowedInWindow(variationsLocal, janela, knobsOfNumber);
+    if (selected === null) {
+      return deferByRepetition(pool, job, target, runLog, clock, 'mass_identical');
     }
-    if (escolhida !== body) {
+    if (selected !== body) {
       runLog.info('redação do passo trocada pela janela de repetição', {
-        redacoes: variacoes.length,
+        redacoes: variationsLocal.length,
         janela: janela.length,
       });
-      corpo = escolhida;
+      corpo = selected;
     }
   }
 
@@ -1548,7 +1400,7 @@ async function sendFixedOutbound(
     lgpd: context.lgpd,
     ...(modelo !== undefined ? { isTemplate: true } : {}),
     ...(deps.knobs.disclosureMode !== undefined ? { disclosureMode: deps.knobs.disclosureMode } : {}),
-    ...(camadaSemanticaLigada
+    ...(layerSemanticEnabled
       ? {
           classifyPromiseSemantic: (candidate: string) =>
             classifyPromise(
@@ -1561,16 +1413,16 @@ async function sendFixedOutbound(
         }
       : {}),
     send: (finalBody) =>
-      // SAÍDA CONFIGURÁVEL: template (modelo) não conta nem leva — o corpo aprovado pelo canal não se altera.
-      enviarComSaidaConfiguravel(
+
+      sendWithConfigurableOptOut(
         {
           db: pool,
           organizationId: tenantId,
-          // template (modelo) não conta nem leva: o corpo aprovado pelo canal não se altera.
+
           conversationId: modelo === undefined ? conversationId : null,
           via: "followup",
-          // A mesma intenção do `channel.send` abaixo: o `queued` lança no `switch`
-          // mais abaixo e o retry genérico da fila re-roda este job (gasta tentativa).
+
+
           mensagem: { jobId: job.id, seq: 1 },
           avisar: (m, c) => runLog.warn(m, c),
         },
@@ -1579,8 +1431,8 @@ async function sendFixedOutbound(
           channel.send({
             tenantId, leadId, jobId: job.id, jobClaim: claimOfJob(job), seq: 1, conversationId, body: finalBody,
             ...(modelo !== undefined ? { template: modelo } : {}),
-            // #2734 — mídia do passo: o `body` acima é a LEGENDA dela.
-            ...(midia !== undefined ? { media: { url: midia.url, mime: midia.mime, type: midia.type } } : {}),
+
+            ...(mediaLocal !== undefined ? { media: { url: mediaLocal.url, mime: mediaLocal.mime, type: mediaLocal.type } } : {}),
           }),
       ),
   });
@@ -1600,15 +1452,9 @@ async function sendFixedOutbound(
       });
       return { kind: "deferred", until: chain.nextAllowedAt, reason: chain.code };
     }
-    /**
-     * #4429 — A COLISÃO DE REPETIÇÃO ADIA, COMO A JANELA. O veto pode chegar por
-     * aqui mesmo com a escolha acima: a janela lida há um instante pode ter
-     * mudado (outro worker do mesmo número mandou), e o passo de UMA redação só
-     * não tem escolha nenhuma a fazer — é este caminho que ele pega. Antes,
-     * `skipped` cancelava a inscrição inteira.
-     */
+
     if (chain.code === 'mass_identical') {
-      return adiarPorRepeticao(pool, job, target, runLog, clock, chain.code);
+      return deferByRepetition(pool, job, target, runLog, clock, chain.code);
     }
     runLog.info('envio fixo vetado pela cadeia — não re-agendado', { code: chain.code });
     return { kind: "skipped" };
@@ -1621,53 +1467,44 @@ async function sendFixedOutbound(
       runLog.info('envio fixo concluído', { kind: outcome.kind });
       return { kind: "sent" };
     case 'queued':
-      throw new Error('envio fixo: mensagem aguardando o canal — não conclui o passo');
+      throw new Error('fixed sending: message waiting for the channel — doesn\'t complete the step');
     case 'blocked':
       await applySendOutcome(pool, outcome, { jobId: job.id, workerId: ctx.workerId, tenantId, leadId, jobClaim:claimOfJob(job) }, {
         queuedRetryDelayMs: deps.knobs.queuedRetryDelayMs,
       });
-      throw new JobSettledError('envio fixo vetado pelo sink (is_blocked) — job cancelado em definitivo');
+      throw new JobSettledError('fixed sending vetoed by the sink (is_blocked) — job canceled for good');
     case 'failed':
-      throw new Error('envio fixo: CRM marcou o envio como failed — run re-tentado pela fila');
+      throw new Error('fixed sending: the CRM marked the sending as failed — run retried by the queue');
     case 'unavailable':
-      throw new Error(`envio fixo: canal indisponível (${outcome.reason}) — run re-tentado pela fila`);
+      throw new Error(`fixed sending: channel unavailable (${outcome.reason}) — run retried by the queue`);
   }
 }
 
-/**
- * ADIA o passo em que a janela de repetição recusou TODAS as redações — e devolve
- * `skipped` quando o teto já foi usado.
- *
- * `skipped` na ponte CANCELA a inscrição (é o desfecho de hoje), então chegar
- * nele só depois de a janela ter tido chance de andar. O que se conta é quantos
- * adiamentos POR REPETIÇÃO este passo já teve (`action_deferred` com
- * `reason: mass_identical` nos eventos da inscrição): os adiamentos por janela
- * (`outside_window`) e por ritmo são outra coisa e não gastam este teto.
- */
-async function adiarPorRepeticao(
+
+async function deferByRepetition(
   pool: pg.Pool,
   job: JobRow,
   target: ReentrySendTarget,
   runLog: ReturnType<typeof withFields>,
   clock: () => Date,
-  motivo: string,
+  reasonLocal: string,
 ): Promise<EnvioFixoDesfecho> {
   const enrollmentId = typeof job.payload.followup_enrollment_id === 'string' ? job.payload.followup_enrollment_id : null;
   const nodeId = typeof job.payload.node_id === 'string' ? job.payload.node_id : null;
-  const adiamentos =
+  const deferrals =
     enrollmentId !== null && nodeId !== null
-      ? await contarAdiamentosPorRepeticao(pool, target.tenantId, enrollmentId, nodeId)
+      ? await countDeferralsByRepetition(pool, target.tenantId, enrollmentId, nodeId)
       : 0;
 
-  if (adiamentos >= MAX_ADIAMENTOS_POR_REPETICAO) {
+  if (deferrals >= MAX_DEFERRALS_BY_REPETITION) {
     runLog.info('envio fixo vetado pela janela de repetição — o teto de adiamentos acabou, o passo encerra', {
-      motivo,
-      adiamentos,
+      motivo: reasonLocal,
+      adiamentos: deferrals,
     });
     return { kind: 'skipped' };
   }
 
-  const until = new Date(clock().getTime() + ESPERA_POR_REPETICAO_MS);
+  const until = new Date(clock().getTime() + WAIT_BY_REPETITION_MS);
   await rescheduleReentry(pool, {
     tenantId: target.tenantId,
     leadId: target.leadId,
@@ -1676,16 +1513,16 @@ async function adiarPorRepeticao(
     payload: job.payload,
   });
   runLog.info('envio fixo adiado pela janela de repetição — o passo continua devendo o envio', {
-    motivo,
+    motivo: reasonLocal,
     next_run_at: until.toISOString(),
-    adiamento: adiamentos + 1,
-    teto: MAX_ADIAMENTOS_POR_REPETICAO,
+    adiamento: deferrals + 1,
+    teto: MAX_DEFERRALS_BY_REPETITION,
   });
-  return { kind: 'deferred', until, reason: motivo };
+  return { kind: 'deferred', until, reason: reasonLocal };
 }
 
-/** Quantos adiamentos POR REPETIÇÃO este passo já teve — o teto de `adiarPorRepeticao`. */
-async function contarAdiamentosPorRepeticao(
+
+async function countDeferralsByRepetition(
   pool: pg.Pool,
   tenantId: string,
   enrollmentId: string,
@@ -1710,15 +1547,15 @@ async function contarAdiamentosPorRepeticao(
  * retomada (`janelaDeEnvioAberta(agora, knobs, false)`), lida antes do turno
  * para que o adiamento volte ao enrollment (#3103).
  */
-async function aberturaDaJanelaDeDisparo(
+async function openingFromWindowOfTrigger(
   pool: pg.Pool,
   target: ReentrySendTarget,
   agora: Date,
   log: Parameters<typeof loadChannelKnobs>[3],
 ): Promise<Date | null> {
   const { knobs } = await loadChannelKnobs(pool, target.tenantId, target.channelSessionId, log);
-  if (janelaDeEnvioAberta(agora, knobs, false)) return null;
-  return proximaAberturaDaJanela(agora, knobs, false);
+  if (isSendWindowOpen(agora, knobs, false)) return null;
+  return nextWindowOpening(agora, knobs, false);
 }
 
 /**

@@ -1,12 +1,3 @@
-/**
- * Criar roteiro de atendimento (`surface: "atendimento"`) só existe com o módulo
- * `fluxos_atendimento` ligado na instalação (doc 64). Desligado, a porta não
- * existe: 404, sem tocar no banco da organização — a mesma resposta do banco
- * externo desligado. O follow-up comum não consulta a chave.
- *
- * Também prova a dualidade de auth (sessão OU Bearer dsk_, issue #1875): no ramo
- * do token a org sai da LINHA DO TOKEN e nunca do body/query.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -26,7 +17,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support 
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.client }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/mcp/auth", async () => {
   const actual = await vi.importActual<typeof import("@/lib/mcp/auth")>("@/lib/mcp/auth");
   return { ...actual, validateBearerToken: deps.validateBearerToken };
@@ -39,11 +30,11 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_DO_TOKEN = "99999999-9999-4999-8999-999999999999";
 
 function clientFake() {
-  const capturado: { payload?: Record<string, unknown> } = {};
+  const captured: { payload?: Record<string, unknown> } = {};
   const client = {
     from: () => ({
       insert: (payload: Record<string, unknown>) => {
-        capturado.payload = payload;
+        captured.payload = payload;
         return {
           select: () => ({
             single: async () => ({ data: { id: "novo", status: "draft", ...payload }, error: null }),
@@ -52,19 +43,19 @@ function clientFake() {
       },
     }),
   };
-  return { capturado, client };
+  return { capturado: captured, client };
 }
 
-/** Client de LISTAGEM (GET) — decorre `from(...).select().eq().neq().order()`. */
-function clientDaLista() {
-  const filtros: Array<[string, string, unknown]> = [];
-  const cadeia = {
-    select: () => cadeia,
-    eq: (c: string, v: unknown) => (filtros.push(["eq", c, v]), cadeia),
-    neq: (c: string, v: unknown) => (filtros.push(["neq", c, v]), cadeia),
+/** LISTING client (GET) — follows `from(...).select().eq().neq().order()`. */
+function listClient() {
+  const filters: Array<[string, string, unknown]> = [];
+  const chain = {
+    select: () => chain,
+    eq: (c: string, v: unknown) => (filters.push(["eq", c, v]), chain),
+    neq: (c: string, v: unknown) => (filters.push(["neq", c, v]), chain),
     order: async () => ({ data: [], error: null }),
   };
-  return { filtros, client: { from: () => cadeia } };
+  return { filtros: filters, client: { from: () => chain } };
 }
 
 function req(body: unknown) {
@@ -109,59 +100,59 @@ beforeEach(() => {
   deps.checkRateLimit.mockResolvedValue({ allowed: true });
 });
 
-describe("POST /api/v1/ai/followup-flows — roteiro de atendimento", () => {
-  it("módulo desligado: 404 e nada é gravado", async () => {
-    const { capturado, client } = clientFake();
+describe("POST /api/v1/ai/followup-flows — service script", () => {
+  it("module off: 404 and nothing is written", async () => {
+    const { capturado: captured, client } = clientFake();
     deps.client.mockResolvedValue(client);
     deps.modulo.mockResolvedValue(false);
 
-    const res = await POST(req({ name: "Cadastro", surface: "atendimento" }));
+    const res = await POST(req({ name: "Sign-up", surface: "atendimento" }));
     expect(res.status).toBe(404);
-    expect(capturado.payload).toBeUndefined();
+    expect(captured.payload).toBeUndefined();
     expect(deps.modulo).toHaveBeenCalledWith(expect.anything(), "fluxos_atendimento");
   });
 
-  it("módulo ligado: cria o roteiro com a superfície gravada", async () => {
-    const { capturado, client } = clientFake();
+  it("module on: creates the script with the surface stored", async () => {
+    const { capturado: captured, client } = clientFake();
     deps.client.mockResolvedValue(client);
     deps.modulo.mockResolvedValue(true);
 
-    const res = await POST(req({ name: "Cadastro", surface: "atendimento" }));
+    const res = await POST(req({ name: "Sign-up", surface: "atendimento" }));
     expect(res.status).toBe(201);
-    expect(capturado.payload).toMatchObject({ organization_id: ORG, surface: "atendimento" });
+    expect(captured.payload).toMatchObject({ organization_id: ORG, surface: "atendimento" });
   });
 
-  it("follow-up comum não consulta a chave nem grava superfície", async () => {
-    const { capturado, client } = clientFake();
+  it("a regular follow-up doesn't check the key nor store a surface", async () => {
+    const { capturado: captured, client } = clientFake();
     deps.client.mockResolvedValue(client);
 
     const res = await POST(req({ name: "Retomada" }));
     expect(res.status).toBe(201);
     expect(deps.modulo).not.toHaveBeenCalled();
-    expect(capturado.payload).not.toHaveProperty("surface");
+    expect(captured.payload).not.toHaveProperty("surface");
   });
 });
 
-describe("GET /api/v1/ai/followup-flows — roteiros fora da lista de follow-ups", () => {
-  it("sem parâmetro: só fluxos do relógio (a prova achou roteiros na tela de Follow-ups)", async () => {
-    const { filtros, client } = clientDaLista();
+describe("GET /api/v1/ai/followup-flows — service scripts outside the follow-up list", () => {
+  it("without the parameter: only clock flows (the proof found service scripts on the Follow-ups screen)", async () => {
+    const { filtros: filters, client } = listClient();
     deps.client.mockResolvedValue(client);
     const res = await GET(new NextRequest("http://localhost/api/v1/ai/followup-flows"));
     expect(res.status).toBe(200);
-    expect(filtros).toContainEqual(["neq", "surface", "atendimento"]);
+    expect(filters).toContainEqual(["neq", "surface", "atendimento"]);
   });
 
-  it("?surface=atendimento: só os roteiros", async () => {
-    const { filtros, client } = clientDaLista();
+  it("?surface=atendimento: only the service scripts", async () => {
+    const { filtros: filters, client } = listClient();
     deps.client.mockResolvedValue(client);
     await GET(new NextRequest("http://localhost/api/v1/ai/followup-flows?surface=atendimento"));
-    expect(filtros).toContainEqual(["eq", "surface", "atendimento"]);
-    expect(filtros).not.toContainEqual(["neq", "surface", "atendimento"]);
+    expect(filters).toContainEqual(["eq", "surface", "atendimento"]);
+    expect(filters).not.toContainEqual(["neq", "surface", "atendimento"]);
   });
 
-  it("GET: com Bearer mcp:read, requireRole (sessão) não é consultado — org vem do token", async () => {
-    const { filtros, client } = clientDaLista();
-    // Ramo do token usa createAdminClient() (não a sessão de navegador).
+  it("GET: with an mcp:read Bearer, requireRole (session) isn't consulted — the org comes from the token", async () => {
+    const { filtros: filters, client } = listClient();
+    // The token branch uses createAdminClient() (not the browser session).
     deps.admin.mockReturnValue(client);
     deps.validateBearerToken.mockResolvedValue({
       organizationId: ORG_DO_TOKEN,
@@ -180,25 +171,25 @@ describe("GET /api/v1/ai/followup-flows — roteiros fora da lista de follow-ups
     expect(deps.role).not.toHaveBeenCalled();
     expect(deps.client).not.toHaveBeenCalled();
     expect(deps.admin).toHaveBeenCalled();
-    // O client do token é o admin (sem RLS): o filtro de org é a ÚNICA cerca.
-    expect(filtros).toContainEqual(["eq", "organization_id", ORG_DO_TOKEN]);
+    // The token's client is the admin one (no RLS): the org filter is the ONLY fence.
+    expect(filters).toContainEqual(["eq", "organization_id", ORG_DO_TOKEN]);
   });
 });
 
-describe("auth-dual (issue #1875) — Bearer token nas portas de follow-up", () => {
-  it("POST: admin com mcp:write cria — requireRole (sessão) não é consultado", async () => {
-    const { capturado, client } = clientFake();
-    deps.admin.mockReturnValue(client); // o insert do token cai no admin client
+describe("auth-dual (issue #1875) — Bearer token on the follow-up routes", () => {
+  it("POST: admin with mcp:write creates — requireRole (session) isn't consulted", async () => {
+    const { capturado: captured, client } = clientFake();
+    deps.admin.mockReturnValue(client); // the token-path insert uses the admin client
     const { request, token } = tokenReq({ name: "Via API" }, ["mcp:read", "mcp:write"]);
     deps.validateBearerToken.mockResolvedValue(token as never);
 
     const res = await POST(request);
     expect(res.status).toBe(201);
-    expect(capturado.payload).toMatchObject({ organization_id: ORG_DO_TOKEN, name: "Via API" });
+    expect(captured.payload).toMatchObject({ organization_id: ORG_DO_TOKEN, name: "Via API" });
     expect(deps.role).not.toHaveBeenCalled();
   });
 
-  it("token de leitura (só mcp:read) numa escrita manager é recusado com 403", async () => {
+  it("a read token (mcp:read only) on a manager write is refused with 403", async () => {
     deps.admin.mockReturnValue(clientFake().client);
     const { request, token } = tokenReq({ name: "Via API" }, ["mcp:read"]);
     deps.validateBearerToken.mockResolvedValue(token as never);
@@ -208,7 +199,7 @@ describe("auth-dual (issue #1875) — Bearer token nas portas de follow-up", () 
     expect(deps.role).not.toHaveBeenCalled();
   });
 
-  it("token com papel abaixo de manager é recusado com 403, mesmo com mcp:write", async () => {
+  it("a token with a role below manager is refused with 403, even with mcp:write", async () => {
     deps.admin.mockReturnValue(clientFake().client);
     const { request, token } = tokenReq({ name: "Via API" }, ["mcp:read", "mcp:write"], "agent");
     deps.validateBearerToken.mockResolvedValue(token as never);
@@ -217,7 +208,7 @@ describe("auth-dual (issue #1875) — Bearer token nas portas de follow-up", () 
     expect(res.status).toBe(403);
   });
 
-  it("sem sessão nem Bearer → requireRole (sessão) responde 401 antes do efeito", async () => {
+  it("no session and no Bearer → requireRole (session) responds 401 before the effect", async () => {
     deps.role.mockResolvedValue({ ok: false, response: new Response(null, { status: 401 }) });
     const res = await POST(req({ name: "Sessão vencida" }));
     expect(res.status).toBe(401);

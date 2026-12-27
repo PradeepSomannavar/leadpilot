@@ -1,26 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import pg from "pg";
 
-/**
- * Fase 4B (robustez BYOK) — turno SEM credencial nenhuma (nem env, nem BYOK).
- *
- * Roda o HANDLER REAL do turno (createInboundTurnHandler) contra o PG efêmero,
- * pelo MESMO contrato de execução do worker (runJob de main.ts: handler → catch
- * → failJob). Congela:
- *   1. o turno falha com erro CLARO e instrutivo (LlmNotConfiguredError);
- *   2. a falha é ISOLADA: job → dead (max_attempts=1) SEM propagar — o loop
- *      sobrevive e a fila segue operável;
- *   3. trilha humana: agent_inbox_items kind='job_dead' severity='critical';
- *   4. NENHUMA mensagem é enviada (nem vazia) — zero linhas outbound.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
 }
 
-// Placeholders ANTES dos imports dinâmicos do engine (módulos da borda leem env
-// de app no uso; nada disso é chamado antes do erro de credencial).
+
+
 process.env.NEXT_PUBLIC_SUPABASE_URL ??= "https://placeholder.supabase.co";
 process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ??= "placeholder-anon";
 process.env.SUPABASE_SERVICE_ROLE_KEY ??= "placeholder-service";
@@ -82,7 +69,7 @@ beforeAll(async () => {
      on conflict (id) do nothing`,
     [MSG, ORG, CONV, SESSION, CONTACT],
   );
-  // playbook platform obrigatório (o ritual de abertura o exige)
+
   await pool.query(
     `with v as (
        insert into playbook_versions (organization_id, layer, content)
@@ -98,15 +85,15 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("4B — turno sem credencial NENHUMA (nem env, nem BYOK)", () => {
-  it("falha EXPLÍCITA e ISOLADA: dead + inbox critical + fila viva + zero envio", async () => {
+describe("4B — shift without ANY credentials (neither env nor BYOK)", () => {
+  it("EXPLICIT and ISOLATED failure: dead + inbox critical + live queue + zero sending", async () => {
     const log = m.createLogger();
     const handler = m.createInboundTurnHandler({
       crmCfg: m.crmEdgeConfigFromEnv({
         SUPABASE_URL: "https://placeholder.supabase.co",
         SUPABASE_SERVICE_ROLE_KEY: "placeholder-service",
       }),
-      llmCfg: {}, // SEM anthropicApiKey — e o banco não tem BYOK para a org
+      llmCfg: {},
       knobs: {
         historyLimit: 10,
         maxContextTokens: 1000,
@@ -122,21 +109,12 @@ describe("4B — turno sem credencial NENHUMA (nem env, nem BYOK)", () => {
           noProgressBlock: 5,
         },
       },
-      // Terça, 15h BRT: dentro da janela anti-ban (7h-22h). Sem fixar o
-      // relógio, este teste mede o motivo ERRADO quando a suíte roda fora da
-      // janela — a guarda de horário vem ANTES da checagem de credencial no
-      // fluxo, então o turno é adiado e nunca chega ao `credencial LLM` que a
-      // asserção procura. Medido: rodando às 22:20 BRT, a mensagem vinha
-      // `fora da janela anti-ban — job reagendado`. Os arquivos irmãos
-      // (`limite-de-envios-por-turno`, `agent-send-template-turn`) já faziam
-      // isso; este ficou de fora, e a suíte de invariantes reprovava das 22h
-      // às 7h por causa do relógio de parede.
       clock: () => new Date("2026-07-28T18:00:00Z"),
       log,
     });
 
-    // O PG efêmero é compartilhado com as outras suítes: neutraliza jobs
-    // pendentes alheios para o claim (FIFO global) pegar o DESTE teste.
+
+
     await pool.query("update job_queue set status = 'done' where status = 'pending'");
 
     const { job } = await m.queue.enqueueJob(pool, ORG, {
@@ -156,8 +134,8 @@ describe("4B — turno sem credencial NENHUMA (nem env, nem BYOK)", () => {
     const [claimed] = await m.queue.claimJobs(pool, { workerId, maxConcurrency: 1 });
     expect(claimed?.id).toBe(job.id);
 
-    // O CONTRATO DO WORKER (main.ts runJob): handler lança → catch → failJob.
-    // A exceção NÃO pode escapar deste bloco — isso É o isolamento.
+
+
     let turnError: Error | null = null;
     try {
       await handler(claimed!, pool, { workerId });
@@ -166,20 +144,20 @@ describe("4B — turno sem credencial NENHUMA (nem env, nem BYOK)", () => {
       await m.queue.failJob(pool, claimed!.id, workerId, err);
     }
 
-    // 1. erro CLARO e instrutivo (nunca stack críptico)
+
     expect(turnError).not.toBeNull();
-    expect(turnError!.message).toMatch(/credencial LLM/);
+    expect(turnError!.message).toMatch(/LLM credential/);
     expect(turnError!.message).toMatch(/ai_provider_credentials|ANTHROPIC_API_KEY/);
 
-    // 2. job dead (max_attempts=1), com o erro gravado
+
     const { rows: jobs } = await pool.query(
       "select status, left(last_error, 200) as last_error from job_queue where id = $1",
       [job.id],
     );
     expect(jobs[0]!.status).toBe("dead");
-    expect(jobs[0]!.last_error).toMatch(/credencial LLM/);
+    expect(jobs[0]!.last_error).toMatch(/LLM credential/);
 
-    // 3. trilha humana: inbox item crítico
+
     const { rows: inbox } = await pool.query(
       `select kind, severity from agent_inbox_items
        where organization_id = $1 order by created_at desc limit 1`,
@@ -187,14 +165,14 @@ describe("4B — turno sem credencial NENHUMA (nem env, nem BYOK)", () => {
     );
     expect(inbox[0]).toMatchObject({ kind: "job_dead", severity: "critical" });
 
-    // 4. NENHUMA mensagem enviada (nem vazia)
+
     const { rows: outbound } = await pool.query(
       "select count(*)::int as n from messages where conversation_id = $1 and direction = 'outbound'",
       [CONV],
     );
     expect(outbound[0]!.n).toBe(0);
 
-    // 5. a fila SOBREVIVE: claim seguinte funciona sem erro (worker operável)
+
     const nextClaims = await m.queue.claimJobs(pool, { workerId, maxConcurrency: 1 });
     expect(Array.isArray(nextClaims)).toBe(true);
   });

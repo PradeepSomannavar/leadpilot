@@ -5,12 +5,6 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Épico Operação Visível (F1, review T4) — GET /api/v1/ai/memory/versions/[id]:
- *  - filtra por organization_id (não só id — service role bypassa RLS);
- *  - versão não encontrada nesta org → 404 not_found.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 
@@ -53,7 +47,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "agent" }],
   };
   vi.mocked(requireRole).mockResolvedValue({

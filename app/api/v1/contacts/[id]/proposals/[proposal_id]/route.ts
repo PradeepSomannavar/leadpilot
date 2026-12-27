@@ -1,27 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/contacts/[id]/proposals/[proposal_id]
- *
- * O humano decide sobre o dado que a IA ouviu: `accept` grava no cadastro,
- * `dismiss` recusa. **Os DOIS são auditados** — recusa é sinal, não ausência
- * dele. "Vi e decidi não gravar" é o que diz onde a IA erra (invariante 7 do
- * sistema vivo), e sem registro isso fica idêntico a "ninguém olhou".
- *
- * ⚠️ A TRAVA É O `eq("status","pending")` DENTRO DO UPDATE.
- *
- * Entre a tela renderizar e alguém clicar, a proposta pode ter vencido, sido
- * decidida por um colega, ou apagada porque o contato foi anonimizado. Ler e
- * depois escrever deixaria a janela aberta; o UPDATE condicional fecha a corrida
- * no banco, e quem perde recebe 409 com a razão — em vez de aplicar, em nome de
- * quem clicou, uma decisão que o sistema já tinha encerrado.
- *
- * ⚠️ A GRAVAÇÃO PASSA PELO HANDLER DE CONTATOS, não por um UPDATE direto.
- *
- * `patchContactHandler` já barra contato anonimizado com 403
- * (`lgpd_anonymization_irreversible`), já faz o merge de consentimento por
- * finalidade e já emite o audit com `old_`/`new_`. Escrever direto aqui
- * duplicaria as três regras — e a cópia é que fica para trás.
- */
+/** POST /api/v1/contacts/[id]/proposals/[proposal_id] */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -32,7 +10,7 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -42,11 +20,11 @@ interface RouteCtx {
 
 const Body = z.object({
   decision: z.enum(["accept", "dismiss"]),
-  /** Por que recusou. É o laço de retorno — sem ele, o sinal é só um número. */
+  /** Why it was dismissed. This closes the feedback loop — without it, the signal is just a number. */
   motivo: z.string().max(300).optional(),
 });
 
-interface PropostaDecidida {
+interface DecidedProposal {
   id: string;
   campo: string;
   valor_proposto: string;
@@ -60,23 +38,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: contactId, proposal_id } = await ctx.params;
 
-  // `agent`: paridade com o PATCH do próprio contato. Confirmar um dado é
-  // editar a ficha, e editar ficha é trabalho de quem atende.
+  // `agent`: parity with the contact's own PATCH. Confirming data means
+  // editing the record, which is the responsibility of the person serving the customer.
   const guard = await requireRole("agent", { requestId });
   if (!guard.ok) return guard.response;
-  const t = (texto: string) => traduzir(texto, guard.user.idioma);
+  const t = (text: string) => translate(text, guard.user.idioma);
   const orgId = guard.org.orgId;
   const userId = guard.user.id;
 
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("decision é obrigatório (accept | dismiss)."), 400, { requestId });
+    return fail("invalid_body", t("decision is required (accept | dismiss)."), 400, { requestId });
   }
   const { decision, motivo } = parsed.data;
 
   const supabase = await createClient();
 
-  const { data: decidida, error } = await supabase
+  const { data: decidedProposal, error } = await supabase
     .from("contact_field_proposals")
     .update({
       status: decision === "accept" ? "accepted" : "dismissed",
@@ -93,29 +71,29 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  if (!decidida) {
-    // Distinguir "já decidida" de "não existe" AJUDA e não expõe nada: sem
-    // isso a pessoa clica de novo achando que falhou.
-    const { data: existe } = await supabase
+  if (!decidedProposal) {
+    // Distinguishing "already decided" from "does not exist" HELPS and reveals nothing: otherwise,
+    // the person may click again thinking the first attempt failed.
+    const { data: existingProposal } = await supabase
       .from("contact_field_proposals")
       .select("status")
       .eq("id", proposal_id)
       .eq("contact_id", contactId)
       .eq("organization_id", orgId)
       .maybeSingle();
-    if (existe) {
-      const st = (existe as { status: string }).status;
+    if (existingProposal) {
+      const status = (existingProposal as { status: string }).status;
       return fail(
         "proposal_not_pending",
-        st === "expired" ? t("Esta sugestão venceu pelo prazo.") : t("Esta sugestão já foi decidida."),
+        status === "expired" ? t("This suggestion expired due to its deadline.") : t("This suggestion has already been decided."),
         409,
         { requestId },
       );
     }
-    return fail("not_found", t("Sugestão não encontrada."), 404, { requestId });
+    return fail("not_found", t("Suggestion not found."), 404, { requestId });
   }
 
-  const p = decidida as PropostaDecidida;
+  const proposal = decidedProposal as DecidedProposal;
 
   if (decision === "dismiss") {
     await audit({
@@ -126,53 +104,42 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       resourceId: contactId,
       requestId,
       metadata: {
-        proposal_id: p.id,
-        campo: p.campo,
-        // O valor recusado entra no audit porque é o que permite entender o
-        // padrão de erro da IA depois — e ele já estava no banco de qualquer
-        // forma, na linha da proposta.
-        valor_recusado: p.valor_proposto,
+        proposal_id: proposal.id,
+        campo: proposal.campo,
+        // The rejected value is included in the audit so the AI's error pattern can be
+        // understood later — and it was already in the database anyway …
+        valor_recusado: proposal.valor_proposto,
         motivo: motivo ?? null,
       },
     });
-    return ok({ decision: "dismissed", campo: p.campo }, { requestId });
+    return ok({ decision: "dismissed", campo: proposal.campo }, { requestId });
   }
 
-  // ---- accept: agora sim escreve, e pelo caminho que já tem as regras ----
+  // ---- accept: now it writes, through the path that already enforces the rules ----
   try {
     await patchContactHandler(
       supabase,
       { organization_id: orgId, actor: { type: "user", id: userId }, requestId },
       contactId,
       {
-        [p.campo]: p.valor_proposto,
-        // A BASE LEGAL, gravada no mesmo ato (spec 17 §4b).
-        //
-        // Escopo `transactional` por L-05, cuja exceção já cobre comunicação
-        // transacional originada pelo próprio cliente: um dado que a pessoa
-        // digitou espontaneamente num atendimento que ELA iniciou é esse caso.
-        //
-        // O formato é o que `lib/lgpd/export-collector.ts` já LÊ — o leitor
-        // existia e o escritor nunca tinha sido escrito.
+        [proposal.campo]: proposal.valor_proposto,
+        // The LEGAL BASIS, recorded in the same operation (spec 17 §4b).
         consent: {
           transactional: {
             granted: true,
             granted_at: new Date().toISOString(),
-            source: `informado pelo titular em atendimento; confirmado por usuário ${userId}`,
+            source: `provided by the data subject in a conversation; confirmed by user ${userId}`,
           },
         },
       } as never,
     );
   } catch (err: unknown) {
     if (err instanceof ApiError) {
-      // 403 de contato anonimizado chega aqui. A proposta já foi marcada
-      // `accepted` pelo UPDATE acima — e fica assim de propósito: houve uma
-      // decisão humana, e ela é fato mesmo que a escrita tenha sido barrada.
-      // Reverter para `pending` reapresentaria o botão e convidaria ao mesmo
-      // clique, sem que nada tivesse mudado.
-      return fail(err.code, err.message ?? t("Não foi possível gravar."), err.status, { requestId });
+      // A 403 for an anonymized contact arrives here. The proposal was already marked
+      // `accepted` by the UPDATE above — intentionally so:
+      return fail(err.code, err.message ?? t("Couldn't save."), err.status, { requestId });
     }
-    return fail("internal_error", t("Não foi possível gravar o dado."), 500, { requestId });
+    return fail("internal_error", t("It wasn't possible to save the data."), 500, { requestId });
   }
 
   await audit({
@@ -183,16 +150,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceId: contactId,
     requestId,
     metadata: {
-      proposal_id: p.id,
-      campo: p.campo,
-      // O par que a L-06 exige, tirado da PROPOSTA: `valor_anterior` foi
-      // capturado quando ela nasceu, então existe mesmo que o campo tenha
-      // mudado no meio do caminho.
-      old_value: p.valor_anterior,
-      new_value: p.valor_proposto,
-      legal_basis: "L-05 transactional (dado informado pelo titular em atendimento iniciado por ele)",
+      proposal_id: proposal.id,
+      campo: proposal.campo,
+      // The pair required by L-06 comes from the PROPOSAL: `valor_anterior` was
+      // captured when it was created, so it exists even if the field has …
+      old_value: proposal.valor_anterior,
+      new_value: proposal.valor_proposto,
+      legal_basis: "L-05 transactional (data provided by the data subject in a conversation they started)",
     },
   });
 
-  return ok({ decision: "accepted", campo: p.campo }, { requestId });
+  return ok({ decision: "accepted", campo: proposal.campo }, { requestId });
 }

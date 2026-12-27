@@ -1,11 +1,4 @@
-/**
- * GET/POST /api/v1/phone-numbers — números/DID de voz da org ativa.
- *
- * Espelha app/api/v1/calls/route.ts: `manager`+, RLS-scoped (createClient,
- * não admin), audit no create. `trunk_endpoint` nunca vem do body — é infra
- * compartilhada (mesmo Asterisk pra toda a plataforma hoje), não escolha da
- * organização; grava o valor de VOIP_TRUNK_ENDPOINT.
- */
+/** GET/POST /api/v1/phone-numbers — voice numbers/DIDs for the active organization. */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -20,11 +13,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-// COLUMNS carrega o embed (join) pra LISTAGEM. Numa insert().select() o
-// supabase-js não infere bem o tipo do embed junto da mutação -- MUTATION_COLUMNS
-// devolve só as colunas próprias; o front reconsulta a lista via
-// invalidateQueries de qualquer forma, então o `agent` populado chega no
-// próximo GET, não precisa vir na resposta da mutação.
+// COLUMNS loads the embed (join) for LISTING. With insert().select(),
+// supabase-js does not infer the embed type well alongside the mutation -- MUTATION_COLUMNS …
 const COLUMNS =
   "id, number, label, routing_mode, default_ai_agent_id, is_active, created_at, " +
   "agent:ai_agents(id, name)";
@@ -49,13 +39,10 @@ export async function GET(): Promise<Response> {
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
-  // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role: quem está só ACOMPANHANDO a organização de outra
-  // pessoa não escreve por ela. Sem esta linha, um acompanhamento somente
-  // leitura originava ligação, cadastrava número e trocava a credencial do
-  // tronco — em nome do cliente, com a trilha apontando para ele.
-  const acompanhamentoNegado = await requireSupportWrite();
-  if (acompanhamentoNegado) return acompanhamentoNegado;
+  // Guard the administrative support side EFFECT BEFORE RBAC and the service
+  // role client:
+  const supportWriteDenied = await requireSupportWrite();
+  if (supportWriteDenied) return supportWriteDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "phone_numbers" });
@@ -77,7 +64,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const trunkEndpoint = process.env.VOIP_TRUNK_ENDPOINT;
   if (!trunkEndpoint) {
-    return fail("voip_nao_configurado", "Troncal de voz não configurado no servidor.", 500, { requestId });
+    return fail("voip_nao_configurado", "Voice trunk not set up on the server.", 500, { requestId });
   }
 
   const supabase = await createClient();
@@ -96,10 +83,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (error) {
-    // uniq em `number` é GLOBAL (uma linha do trunk único, não por org) — 23505
-    // aqui quase sempre é "esse DID já pertence a outra organização".
+    // `number` is GLOBALLY unique (one row on the shared trunk, not per org) — 23505
+    // here almost always means "this DID already belongs to another organization".
     if (error.code === "23505") {
-      return fail("numero_ja_cadastrado", "Esse número já está cadastrado.", 409, { requestId });
+      return fail("numero_ja_cadastrado", "That number is already registered.", 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }

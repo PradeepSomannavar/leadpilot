@@ -25,7 +25,7 @@ import { DotsThree, PencilSimple, Copy, Pause, Play, Archive } from "@/lib/ui/ic
 import { useT } from "@/hooks/i18n/useT";
 import { deriveAgentStatus } from "./AgentStatusBadge";
 import type { AgentRow } from "@/hooks/ai/useAgent";
-import { useRecarregarListaDeAgentes } from "@/hooks/ai/useAgents";
+import { useReloadAgentList } from "@/hooks/ai/useAgents";
 import {
   archiveAgentAction,
   duplicateAgentAction,
@@ -40,7 +40,7 @@ interface Props {
 
 export function AgentRowMenu({ agent }: Props) {
   const t = useT();
-  const recarregarLista = useRecarregarListaDeAgentes();
+  const reloadList = useReloadAgentList();
   const [isPending, startTransition] = useTransition();
   const [renameOpen, setRenameOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -56,16 +56,16 @@ export function AgentRowMenu({ agent }: Props) {
         const res = await action();
         if (res.ok) {
           toast.success(label);
-          await recarregarLista();
+          await reloadList();
         } else {
           const message =
             res.error === "cannot_archive_default"
-              ? t("O agente padrão da organização não pode ser arquivado.")
-              : res.message ?? `${t("Falha")}: ${res.error ?? "unknown"}`;
+              ? t("The organization's default agent can't be archived.")
+              : res.message ?? `${t("Error")}: ${res.error ?? "unknown"}`;
           toast.error(message);
         }
       } catch {
-        toast.error(t("Erro ao executar ação."));
+        toast.error(t("Error running action."));
       }
     });
   };
@@ -77,7 +77,7 @@ export function AgentRowMenu({ agent }: Props) {
           <Button
             variant="ghost"
             size="icon"
-            aria-label={t("Menu de ações")}
+            aria-label={t("Actions menu")}
             disabled={isPending}
             className="md:size-8"
           >
@@ -87,14 +87,14 @@ export function AgentRowMenu({ agent }: Props) {
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem asChild>
             <Link href={`/app/ai/agents/${agent.id}`} className="flex items-center gap-2">
-              <PencilSimple size={14} aria-hidden /> {t("Editar")}
+              <PencilSimple size={14} aria-hidden /> {t("Edit")}
             </Link>
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={isArchived}
-            onSelect={() => run(t("Agente duplicado."), () => duplicateAgentAction(agent.id))}
+            onSelect={() => run(t("Agent duplicated."), () => duplicateAgentAction(agent.id))}
           >
-            <Copy size={14} aria-hidden className="mr-2" /> {t("Duplicar")}
+            <Copy size={14} aria-hidden className="mr-2" /> {t("Duplicate")}
           </DropdownMenuItem>
           <DropdownMenuItem
             disabled={isArchived}
@@ -103,21 +103,21 @@ export function AgentRowMenu({ agent }: Props) {
               setRenameOpen(true);
             }}
           >
-            <PencilSimple size={14} aria-hidden className="mr-2" /> {t("Renomear")}
+            <PencilSimple size={14} aria-hidden className="mr-2" /> {t("Rename")}
           </DropdownMenuItem>
           {isPaused ? (
             <DropdownMenuItem
               disabled={isArchived}
-              onSelect={() => run(t("Agente reativado."), () => unpauseAgentAction(agent.id))}
+              onSelect={() => run(t("Agent resumed."), () => unpauseAgentAction(agent.id))}
             >
-              <Play size={14} aria-hidden className="mr-2" /> {t("Despausar")}
+              <Play size={14} aria-hidden className="mr-2" /> {t("Resume")}
             </DropdownMenuItem>
           ) : (
             <DropdownMenuItem
               disabled={isArchived}
-              onSelect={() => run(t("Agente pausado."), () => pauseAgentAction(agent.id))}
+              onSelect={() => run(t("Agent paused."), () => pauseAgentAction(agent.id))}
             >
-              <Pause size={14} aria-hidden className="mr-2" /> {t("Pausar")}
+              <Pause size={14} aria-hidden className="mr-2" /> {t("Pause")}
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
@@ -125,19 +125,18 @@ export function AgentRowMenu({ agent }: Props) {
             disabled={isArchived || isDefault}
             title={
               isDefault
-                ? t("O agente padrão da organização não pode ser arquivado.")
+                ? t("The organization's default agent can't be archived.")
                 : undefined
             }
             onSelect={(e) => {
               e.preventDefault();
               setArchiveOpen(true);
             }}
-            // O item desabilitado herda `pointer-events-none`, e sem hover o
-            // `title` acima nunca aparece. O Radix já recusa selecionar item
-            // desabilitado, então devolver o ponteiro não reabre o clique.
+// The disabled item inherits `pointer-events-none`, and without hover the
+// The `title` above is never shown.
             className="text-destructive focus:text-destructive data-[disabled]:pointer-events-auto"
           >
-            <Archive size={14} aria-hidden className="mr-2" /> {t("Arquivar")}
+            <Archive size={14} aria-hidden className="mr-2" /> {t("Archive")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -152,22 +151,22 @@ export function AgentRowMenu({ agent }: Props) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Arquivar")} &ldquo;{agent.name}&rdquo;?
+              {t("Archive")} &ldquo;{agent.name}&rdquo;?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "O agente deixa de responder gatilhos e some das listas ativas. Versões publicadas são preservadas para auditoria. Não é possível desarquivar pela UI nesta versão.",
+                "The agent stops responding to triggers and disappears from active lists. Published versions are kept for audits. You can't unarchive it from the UI in this version.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() =>
-                run(t("Agente arquivado."), () => archiveAgentAction(agent.id))
+                run(t("Agent archived."), () => archiveAgentAction(agent.id))
               }
             >
-              {t("Arquivar")}
+              {t("Archive")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

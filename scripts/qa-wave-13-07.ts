@@ -1,17 +1,14 @@
 /* eslint-disable no-console */
 /**
  * Wave 7 (EPIC-13) QA — agent-dispatcher cron worker.
- * Backend-only feature (no UI). Tests endpoint auth + summary shape +
- * audit emission + idempotent re-run.
- *
- * Run: npx tsx scripts/qa-wave-13-07.ts
+ * Backend-only feature (no UI).
  */
 import * as fs from "fs";
 import * as path from "path";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-// `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
-carregarEnvLocal();
+// `process.env` vence o `.env.local` (scripts/lib/test-env.ts).
+loadEnvLocal();
 
 const BASE_URL = process.env.QA_BASE_URL ?? "http://localhost:3001";
 const CRON_PATH = "/api/v1/cron/agent-dispatcher";

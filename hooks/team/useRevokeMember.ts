@@ -7,14 +7,6 @@ import type { TeamMember } from "@/hooks/team/useTeamMembers";
 
 const MEMBERS_KEY = ["team", "members"] as const;
 
-/**
- * Revoga o acesso de um membro.
- *
- * OTIMISTA pelo mesmo motivo de `useReactivateMember`: desde que o revogado
- * passou a FICAR na lista (antes ele era filtrado fora pela rota), só invalidar
- * deixava a linha parada até alguém recarregar a página — e quem clicava não
- * via nada acontecer. Medido pela tela em 2026-09-10.
- */
 export function useRevokeMember() {
   const qc = useQueryClient();
   return useMutation({

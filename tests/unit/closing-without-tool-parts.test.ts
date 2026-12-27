@@ -1,0 +1,53 @@
+import type { ModelMessage } from "ai";
+import { describe, expect, it } from "vitest";
+
+import { toolPartsAsText } from "@/lib/agent-engine/agent/prune-tool-results";
+
+const fita: ModelMessage[] = [
+  {
+    role: "assistant",
+    content: [
+      { type: "text", text: "Vou reservar." },
+      {
+        type: "tool-call",
+        toolCallId: "c1",
+        toolName: "crm_book_appointment",
+        input: { starts_at: "2030-07-03T20:00:00Z" },
+      },
+    ],
+  },
+  {
+    role: "tool",
+    content: [
+      {
+        type: "tool-result",
+        toolCallId: "c1",
+        toolName: "crm_book_appointment",
+        output: { type: "json", value: { id: "a1", quando: "quarta, 03/07 às 17:00", nota: "x".repeat(5000) } },
+      },
+    ],
+  },
+  { role: "assistant", content: "Pronto, ficou para quarta às 17h." },
+];
+
+describe("closing receives shift tools as text", () => {
+  const achatada = toolPartsAsText(fita, 200);
+  const serializada = JSON.stringify(achatada);
+
+  it("no tool-call/tool-result part and no tool message", () => {
+    expect(achatada.filter((m) => m.role === "tool")).toEqual([]);
+    expect(serializada).not.toMatch(/"type":"tool-(call|result)"/);
+  });
+
+  it("the reservation made remains visible, with the assistant text intact", () => {
+    expect(serializada).toContain("Vou reservar.");
+    expect(serializada).toContain("[tool crm_book_appointment called with");
+    expect(serializada).toContain("quarta, 03/07 às 17:00");
+    expect(achatada.at(-1)).toEqual({ role: "assistant", content: "Pronto, ficou para quarta às 17h." });
+  });
+
+  it("each result has a ceiling (the MIN_RESULT_TOKENS knob in pruning)", () => {
+
+    expect(serializada.length).toBeLessThan(1200);
+  });
+});

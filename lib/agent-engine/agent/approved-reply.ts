@@ -6,10 +6,10 @@ import { createRuntimeSendChannel, type RuntimeSendChannel } from "@/lib/channel
 import { runBeforeSend } from "../guardrails/before-send";
 import { deriveLgpdFromContact, type LgpdContactFields } from "../guardrails/lgpd/legal-basis";
 import { assertApprovedReplyPg, assertApprovedReplyReceiptPg } from "@/lib/ai/replies/delivery";
-import { registrarEnvioDaRespostaAprovada } from "@/lib/ai/decisao/afirmacao-de-fato";
+import { recordApprovedReplySent } from "@/lib/ai/decision/fact-claim";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
+import { StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
 import type { InboundTurnDeps } from "./inbound-turn";
 export function createApprovedReplyHandler(
   deps: Pick<InboundTurnDeps, "crmCfg" | "log" | "sleep"> & {
@@ -21,28 +21,12 @@ export function createApprovedReplyHandler(
     if (!claim || job.kind !== "approved_reply" || !job.contact_id)
       throw new StaleServiceBoundaryError();
     const context = { organizationId: job.organization_id, jobId: job.id, jobClaim: claim };
-    /**
-     * #2923 — A RESPOSTA APROVADA REGISTRA A OBSERVAÇÃO DA CONFERÊNCIA DE FATO.
-     *
-     * NÃO confere de novo. O texto já foi revisado por uma pessoa — vetá-lo
-     * devolveria ao modelo um texto que não é dele (o mesmo raciocínio que deixa
-     * o `send_template` desarmado em `inbound-turn.ts`) —, e a evidência
-     * consultada no turno da prévia não existe mais aqui. A conferência já rodou
-     * na PRÉVIA: é ela que grava o rótulo do Jev em `jev_observacoes`, com as
-     * evidências daquele turno. O que falta — e é o que se faz aqui, só quando a
-     * resposta SAI — é o outro lado do par: o `rotulo_atual` de quem chegou ao
-     * cliente. É este fechamento que faz a concordância do cartão do Jev contar o
-     * modo assistido.
-     *
-     * Best-effort e idempotente: nunca segura nem derruba o envio (a função não
-     * lança; o `try` cobre o client de admin), e um retry do MESMO job não
-     * reescreve nada.
-     */
-    const registrarConferenciaDeFato = async (): Promise<void> => {
+
+    const recordCheckOfFact = async (): Promise<void> => {
       const draftId = typeof job.payload.draft_id === "string" ? job.payload.draft_id : null;
       if (draftId === null) return;
       try {
-        await registrarEnvioDaRespostaAprovada(createAdminClient(), {
+        await recordApprovedReplySent(createAdminClient(), {
           organizationId: job.organization_id,
           runId: draftId,
         });
@@ -70,9 +54,9 @@ export function createApprovedReplyHandler(
         await reconcileAcceptedSend(pool, { tenantId: job.organization_id, jobId: job.id, seq: 1 })
       ) {
         accepted = true;
-        // #2923: a resposta já chegou ao cliente (aceita antes) — o par da
-        // conferência de fato fecha aqui também, sem conferir de novo.
-        await registrarConferenciaDeFato();
+
+
+        await recordCheckOfFact();
         await settle("sent");
         return;
       }
@@ -101,10 +85,8 @@ export function createApprovedReplyHandler(
           optedOutThisTurn: false,
           crmDailyLimit: rows[0].daily_message_limit,
           now: new Date(),
-          // A RESPOSTA aprovada responde a uma mensagem recebida — é um turno de
-          // resposta (#1984): a janela que vale é a de `resposta_*`, não a de
-          // disparo. Sem isto, a resposta aprovada seria vetada pelo
-          // `outside_window` da janela de disparo em vez da de resposta.
+
+
           resposta: true,
           lgpd: deriveLgpdFromContact(rows[0], false),
           sleep: deps.sleep,
@@ -137,7 +119,7 @@ export function createApprovedReplyHandler(
             })
           ) {
             accepted = true;
-            await registrarConferenciaDeFato();
+            await recordCheckOfFact();
             await settle("sent");
             return;
           }
@@ -146,7 +128,7 @@ export function createApprovedReplyHandler(
           case "sent":
           case "already_sent":
             accepted = true;
-            await registrarConferenciaDeFato();
+            await recordCheckOfFact();
             await settle("sent");
             break;
           case "queued":
@@ -166,7 +148,7 @@ export function createApprovedReplyHandler(
       if (
         await reconcileAcceptedSend(pool, { tenantId: job.organization_id, jobId: job.id, seq: 1 })
       ) {
-        await registrarConferenciaDeFato();
+        await recordCheckOfFact();
         await settle("sent");
         return;
       }

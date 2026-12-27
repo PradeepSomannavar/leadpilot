@@ -1,7 +1,7 @@
 import { expect, it, vi, beforeEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MessageBubble, colunasDoSeletorDeReacao } from "./MessageBubble";
+import { MessageBubble, reactionPickerColumns } from "./MessageBubble";
 import type { Message } from "@/lib/types/messaging";
 
 vi.mock("@emoji-mart/react", () => ({
@@ -17,46 +17,43 @@ const message = {
 
 beforeEach(() => localStorage.clear());
 
-it("mostra os cinco mais usados antes do modal e atualiza após reagir", async () => {
+it("Shows the five most used before the modal and updates after reacting", async () => {
   const user = userEvent.setup();
-  const onReagir = vi.fn(async () => undefined);
-  const { unmount } = render(<MessageBubble message={message} onReagir={onReagir} />);
-  await user.click(screen.getByRole("button", { name: "Opções da mensagem" }));
-  expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(5);
-  await user.click(screen.getByRole("menuitem", { name: "Mais emojis" }));
+  const onReact = vi.fn(async () => undefined);
+  const { unmount } = render(<MessageBubble message={message} onReagir={onReact} />);
+  await user.click(screen.getByRole("button", { name: "Message options" }));
+  expect(screen.getAllByRole("menuitem", { name: /^React with / })).toHaveLength(5);
+  await user.click(screen.getByRole("menuitem", { name: "More emojis" }));
   await user.click(await screen.findByRole("button", { name: "Escolher 🤩" }));
   unmount();
-  render(<MessageBubble message={message} onReagir={onReagir} />);
-  await user.click(screen.getByRole("button", { name: "Opções da mensagem" }));
-  expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })[0]).toHaveAccessibleName("Reagir com 🤩");
+  render(<MessageBubble message={message} onReagir={onReact} />);
+  await user.click(screen.getByRole("button", { name: "Message options" }));
+  expect(screen.getAllByRole("menuitem", { name: /^React with / })[0]).toHaveAccessibleName("React with 🤩");
 });
 
-it("abre seletor completo e só exibe emoji após confirmação do servidor", async () => {
+it("Opens the full selector and displays emoji only after server confirmation", async () => {
   const user = userEvent.setup();
-  let confirmar!: () => void;
-  const onReagir = vi.fn(() => new Promise<void>((resolve) => { confirmar = resolve; }));
-  const { rerender } = render(<MessageBubble message={message} onReagir={onReagir} />);
-  await user.click(screen.getByRole("button", { name: "Opções da mensagem" }));
-  expect(screen.getAllByRole("menuitem", { name: /^Reagir com / })).toHaveLength(5);
-  await user.click(screen.getByRole("menuitem", { name: "Mais emojis" }));
-  expect(screen.getByRole("dialog", { name: "Escolha uma reação" })).toBeInTheDocument();
+  let confirm!: () => void;
+  const onReactLocal = vi.fn(() => new Promise<void>((resolve) => { confirm = resolve; }));
+  const { rerender } = render(<MessageBubble message={message} onReagir={onReactLocal} />);
+  await user.click(screen.getByRole("button", { name: "Message options" }));
+  expect(screen.getAllByRole("menuitem", { name: /^React with / })).toHaveLength(5);
+  await user.click(screen.getByRole("menuitem", { name: "More emojis" }));
+  expect(screen.getByRole("dialog", { name: "Choose a reaction" })).toBeInTheDocument();
   await user.click(await screen.findByRole("button", { name: "Escolher 🤩" }));
-  expect(onReagir).toHaveBeenCalledWith("🤩");
-  expect(screen.queryByRole("dialog", { name: "Escolha uma reação" })).not.toBeInTheDocument();
+  expect(onReactLocal).toHaveBeenCalledWith("🤩");
+  expect(screen.queryByRole("dialog", { name: "Choose a reaction" })).not.toBeInTheDocument();
   expect(screen.queryByTestId("message-reactions")).not.toBeInTheDocument();
-  await act(async () => { confirmar(); });
-  rerender(<MessageBubble message={message} onReagir={onReagir} reacoes={[{ emoji: "🤩", direction: "outbound" }]} />);
+  await act(async () => { confirm(); });
+  rerender(<MessageBubble message={message} onReagir={onReactLocal} reacoes={[{ emoji: "🤩", direction: "outbound" }]} />);
   expect(screen.getByTestId("message-reactions")).toHaveTextContent("🤩");
 });
 
-// Medido na prova pela tela do #4194: a 375px o seletor de 9 colunas (352px) vazava
-// 22px pela borda do modal. Largura do emoji-mart = colunas × 36 + 28; área útil do
-// modal = janela − 58.
-it("o seletor de reações cabe no modal em telas estreitas e tem 9 colunas nas largas", () => {
-  for (const janela of [320, 360, 375, 390, 414, 640, 1280]) {
-    const colunas = colunasDoSeletorDeReacao(janela);
-    expect(colunas * 36 + 28, `janela ${janela}px`).toBeLessThanOrEqual(janela - 58);
+it("The reaction selector fits the modal on narrow screens and has 9 columns on wide screens", () => {
+  for (const window of [320, 360, 375, 390, 414, 640, 1280]) {
+    const columns = reactionPickerColumns(window);
+    expect(columns * 36 + 28, `janela ${window}px`).toBeLessThanOrEqual(window - 58);
   }
-  expect(colunasDoSeletorDeReacao(375)).toBe(8);
-  expect(colunasDoSeletorDeReacao(1280)).toBe(9);
+  expect(reactionPickerColumns(375)).toBe(8);
+  expect(reactionPickerColumns(1280)).toBe(9);
 });

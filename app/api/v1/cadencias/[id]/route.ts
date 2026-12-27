@@ -1,44 +1,35 @@
-/**
- * GET    /api/v1/cadencias/:id — a cadência, com passos e configuração.
- * PATCH  /api/v1/cadencias/:id — edita nome/configuração/passos, OU muda o
- *        status (rascunho → ativa → pausada → ativa...). As duas coisas nunca
- *        vêm juntas: mudar passos enquanto ativa faria o worker (quando
- *        existir) ler uma árvore diferente da que a inscrição em andamento
- *        viu — por isso conteúdo só edita fora de `ativa` (a tela já avisa:
- *        "pause primeiro").
- * DELETE /api/v1/cadencias/:id — só fora de `ativa`, mesmo motivo.
- */
-import { problemasParaAtivar } from "@/lib/cadencias/ativacao";
-import type { Cadencia } from "@/lib/cadencias/tipos";
+/** GET /api/v1/cadencias/:id — the sequence, including steps and configuration. */
+import { activationIssues } from "@/lib/cadences/activation";
+import type { Cadence } from "@/lib/cadences/types";
 import { randomUUID } from "node:crypto";
-import { cadenciasLigadas } from "@/lib/cadencias/modulo";
+import { cadencesOn } from "@/lib/cadences/module";
 
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { validarPassos } from "@/lib/cadencias/arvore";
-import { editarCadenciaSchema, mudarStatusDaCadenciaSchema } from "@/lib/cadencias/schemas";
-import type { Passo } from "@/lib/cadencias/tipos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { validateSteps } from "@/lib/cadences/tree";
+import { editCadenceSchema, changeCadenceStatusSchema } from "@/lib/cadences/schemas";
+import type { Step } from "@/lib/cadences/types";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS =
+const COLUMNS =
   "id, name, status, configuracao, passos, versao, created_at, updated_at, created_by, updated_by";
 
-async function carregar(supabase: ReturnType<typeof createAdminClient>, orgId: string, id: string) {
+async function loadCadence(supabase: ReturnType<typeof createAdminClient>, orgId: string, id: string) {
   const { data } = await supabase
     .from("email_cadences")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", orgId)
     .eq("id", id)
     .maybeSingle();
-  return data as { id: string; status: "rascunho" | "ativa" | "pausada"; versao: number; passos: Passo[]; configuracao: Cadencia["configuracao"] } | null;
+  return data as { id: string; status: "rascunho" | "ativa" | "pausada"; versao: number; passos: Step[]; configuracao: Cadence["configuracao"] } | null;
 }
 
 export async function GET(
@@ -48,18 +39,18 @@ export async function GET(
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("email_cadences")
-    .select(COLUNAS)
+    .select(COLUMNS)
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!data) return fail("cadencia_nao_encontrada", t("Cadência não encontrada."), 404, { requestId });
+  if (!data) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
 
   return ok(data, { requestId });
 }
@@ -68,56 +59,56 @@ export async function PATCH(
   req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await ctx.params;
 
-  const corpo = await req.json().catch(() => null);
-  const ehStatus = corpo && typeof corpo === "object" && "status" in corpo;
+  const requestBody = await req.json().catch(() => null);
+  const isStatusUpdate = requestBody && typeof requestBody === "object" && "status" in requestBody;
 
   const supabase = createAdminClient();
-  const atual = await carregar(supabase, org.orgId, id);
-  if (!atual) return fail("cadencia_nao_encontrada", t("Cadência não encontrada."), 404, { requestId });
+  const current = await loadCadence(supabase, org.orgId, id);
+  if (!current) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
 
-  if (ehStatus) {
-    const parsed = mudarStatusDaCadenciaSchema.safeParse(corpo);
+  if (isStatusUpdate) {
+    const parsed = changeCadenceStatusSchema.safeParse(requestBody);
     if (!parsed.success) {
-      return fail("validation_failed", t("Dados inválidos."), 422, { requestId, details: parsed.error.flatten() });
+      return fail("validation_failed", t("Invalid data."), 422, { requestId, details: parsed.error.flatten() });
     }
-    const novoStatus = parsed.data.status;
+    const nextStatus = parsed.data.status;
 
-    const transicoesValidas: Record<string, string[]> = {
+    const validTransitions: Record<string, string[]> = {
       rascunho: ["ativa"],
       ativa: ["pausada"],
       pausada: ["ativa", "rascunho"],
     };
-    if (!transicoesValidas[atual.status]?.includes(novoStatus)) {
+    if (!validTransitions[current.status]?.includes(nextStatus)) {
       return fail(
         "cadencia_estado_invalido",
-        t("Não é possível mudar de {{de}} para {{para}}.")
-          .replace("{{de}}", atual.status)
-          .replace("{{para}}", novoStatus),
+        t("Can't change from {{de}} to {{para}}.")
+          .replace("{{de}}", current.status)
+          .replace("{{para}}", nextStatus),
         409,
         { requestId },
       );
     }
 
-    if (novoStatus === "ativa") {
-      const passos = atual.passos;
-      if (passos.length === 0) {
-        return fail("cadencia_sem_passos", t("A cadência precisa de pelo menos um e-mail."), 422, { requestId });
+    if (nextStatus === "ativa") {
+      const steps = current.passos;
+      if (steps.length === 0) {
+        return fail("cadencia_sem_passos", t("The sequence needs at least one email."), 422, { requestId });
       }
-      const problemas = problemasParaAtivar({ passos, configuracao: atual.configuracao }, t);
-      if (problemas.length > 0) return fail("validation_failed", problemas[0]!, 422, { requestId });
-      if (validarPassos(passos).size > 0) {
-        return fail("cadencia_sem_passos", t("Há passos com problema — eles estão marcados em vermelho."), 422, {
+      const issues = activationIssues({ passos: steps, configuracao: current.configuracao }, t);
+      if (issues.length > 0) return fail("validation_failed", issues[0]!, 422, { requestId });
+      if (validateSteps(steps).size > 0) {
+        return fail("cadencia_sem_passos", t("Some steps have problems — they are marked in red."), 422, {
           requestId,
         });
       }
@@ -125,20 +116,20 @@ export async function PATCH(
 
     const { data, error } = await supabase
       .from("email_cadences")
-      .update({ status: novoStatus, updated_by: user.id, versao: atual.versao + 1, updated_at: new Date().toISOString() })
+      .update({ status: nextStatus, updated_by: user.id, versao: current.versao + 1, updated_at: new Date().toISOString() })
       .eq("organization_id", org.orgId)
       .eq("id", id)
-      .eq("status", atual.status).eq("versao", atual.versao)
-      .select(COLUNAS)
+      .eq("status", current.status).eq("versao", current.versao)
+      .select(COLUMNS)
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
     if (!data) {
-      return fail("cadencia_estado_invalido", t("O estado da cadência mudou. Recarregue a tela."), 409, { requestId });
+      return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
     }
 
-    if (novoStatus === "ativa" || novoStatus === "pausada") {
+    if (nextStatus === "ativa" || nextStatus === "pausada") {
       void audit({
-        action: novoStatus === "ativa" ? "cadencia.activated" : "cadencia.paused",
+        action: nextStatus === "ativa" ? "cadencia.activated" : "cadencia.paused",
         actorUserId: user.id,
         organizationId: org.orgId,
         resourceType: "email_cadence",
@@ -150,48 +141,48 @@ export async function PATCH(
     return ok(data, { requestId });
   }
 
-  // ═══ Edição de conteúdo (nome/configuração/passos) ═══
-  if (atual.status === "ativa") {
+  // ═══ Content editing (name/configuration/steps) ═══
+  if (current.status === "ativa") {
     return fail(
       "cadencia_nao_editavel",
-      t("A cadência está no ar. Para editar os passos ou as configurações, pause primeiro."),
+      t("The sequence is live. To edit the steps or settings, pause it first."),
       409,
       { requestId },
     );
   }
 
-  const parsed = editarCadenciaSchema.safeParse(corpo);
+  const parsed = editCadenceSchema.safeParse(requestBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const entrada = parsed.data;
+  const input = parsed.data;
 
-  const mudanca: Record<string, unknown> = { updated_by: user.id, versao: atual.versao + 1, updated_at: new Date().toISOString() };
-  if (entrada.name !== undefined) mudanca.name = entrada.name;
-  if (entrada.configuracao !== undefined) mudanca.configuracao = entrada.configuracao;
-  if (entrada.passos !== undefined) {
-    const { data: emCurso, error: erroFila } = await supabase.from("email_cadence_enrollments").select("id").eq("organization_id", org.orgId).eq("cadence_id", id).eq("status", "ativa").limit(1);
-    if (erroFila) return fail("internal_error", t("Não foi possível carregar as inscrições."), 500, { requestId });
-    if (emCurso?.length) return fail("cadencia_nao_editavel", t("Termine ou retire as inscrições ativas antes de mudar os passos."), 409, { requestId });
-    mudanca.passos = entrada.passos;
-    // A revisão já sobe para toda edição; a escrita compara a leitura original.
+  const changes: Record<string, unknown> = { updated_by: user.id, versao: current.versao + 1, updated_at: new Date().toISOString() };
+  if (input.name !== undefined) changes.name = input.name;
+  if (input.configuracao !== undefined) changes.configuracao = input.configuracao;
+  if (input.passos !== undefined) {
+    const { data: activeEnrollments, error: enrollmentsError } = await supabase.from("email_cadence_enrollments").select("id").eq("organization_id", org.orgId).eq("cadence_id", id).eq("status", "ativa").limit(1);
+    if (enrollmentsError) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
+    if (activeEnrollments?.length) return fail("cadencia_nao_editavel", t("Finish or remove the active enrollments before changing the steps."), 409, { requestId });
+    changes.passos = input.passos;
+    // Every edit already increments the revision; writing compares against the original read.
   }
 
   const { data, error } = await supabase
     .from("email_cadences")
-    .update(mudanca)
+    .update(changes)
     .eq("organization_id", org.orgId)
-    .eq("id", id).eq("status", atual.status).eq("versao", atual.versao)
-    .select(COLUNAS)
+    .eq("id", id).eq("status", current.status).eq("versao", current.versao)
+    .select(COLUMNS)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("cadencia_estado_invalido", t("O estado da cadência mudou. Recarregue a tela."), 409, { requestId });
+  if (!data) return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
 
-  // Editar rascunho/pausada NÃO audita — nada saiu dela, mesmo critério de
-  // `campaign.*` (edição de rascunho não audita).
+  // Editing a draft/paused sequence is NOT audited — nothing has been sent,
+  // following the same rule as `campaign.*` (draft edits are not audited).
   return ok(data, { requestId });
 }
 
@@ -199,36 +190,36 @@ export async function DELETE(
   _req: NextRequest,
   ctx: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "cadencias" });
   if (!authz.ok) return authz.response;
-  if (!(await cadenciasLigadas(createAdminClient(), authz.org.orgId))) return fail("not_found", "Módulo indisponível.", 404, { requestId });
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  if (!(await cadencesOn(createAdminClient(), authz.org.orgId))) return fail("not_found", "Module unavailable.", 404, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await ctx.params;
 
   const supabase = createAdminClient();
-  const atual = await carregar(supabase, org.orgId, id);
-  if (!atual) return fail("cadencia_nao_encontrada", t("Cadência não encontrada."), 404, { requestId });
-  if (atual.status === "ativa") {
-    return fail("cadencia_nao_editavel", t("A cadência está no ar. Pause antes de excluir."), 409, { requestId });
+  const current = await loadCadence(supabase, org.orgId, id);
+  if (!current) return fail("cadencia_nao_encontrada", t("Sequence not found."), 404, { requestId });
+  if (current.status === "ativa") {
+    return fail("cadencia_nao_editavel", t("The cadence is live. Pause it before deleting."), 409, { requestId });
   }
 
-  const { data: historico, error: erroHistorico } = await supabase.from("email_cadence_enrollments")
+  const { data: enrollmentHistory, error: enrollmentHistoryError } = await supabase.from("email_cadence_enrollments")
     .select("id").eq("organization_id", org.orgId).eq("cadence_id", id).limit(1);
-  if (erroHistorico) return fail("internal_error", t("Não foi possível carregar as inscrições."), 500, { requestId });
-  if (historico?.length) return fail("cadencia_nao_editavel", t("Esta cadência tem inscrições. Pause para preservar o histórico e os descadastros."), 409, { requestId });
+  if (enrollmentHistoryError) return fail("internal_error", t("We couldn't load the enrollments."), 500, { requestId });
+  if (enrollmentHistory?.length) return fail("cadencia_nao_editavel", t("This sequence has enrollments. Pause it to keep the history and the unsubscribes."), 409, { requestId });
 
-  const { data: excluida, error } = await supabase
+  const { data: deletedCadence, error } = await supabase
     .from("email_cadences")
     .delete()
     .eq("organization_id", org.orgId)
-    .eq("id", id).eq("status", atual.status).eq("versao", atual.versao).select("id").maybeSingle();
+    .eq("id", id).eq("status", current.status).eq("versao", current.versao).select("id").maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!excluida) return fail("cadencia_estado_invalido", t("O estado da cadência mudou. Recarregue a tela."), 409, { requestId });
+  if (!deletedCadence) return fail("cadencia_estado_invalido", t("The cadence's status changed. Reload the screen."), 409, { requestId });
 
   void audit({
     action: "cadencia.deleted",

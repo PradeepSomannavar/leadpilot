@@ -19,7 +19,7 @@ export function SkipToEnd() {
         });
       }}
     >
-      {t("Pular tudo (DEV)")}
+      {t("Skip everything (DEV)")}
     </Button>
   );
 }

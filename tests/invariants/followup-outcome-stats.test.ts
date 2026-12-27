@@ -3,23 +3,6 @@ import pg from "pg";
 
 import { aggregateFollowupOutcomes } from "@/lib/followup/outcome-stats";
 
-/**
- * Task 8.2 — agregação de outcomes de follow-up por fluxo (pointer+version),
- * contra Postgres real. DESKCOMM_GOV_INVARIANTS_EDIT=1 — arquivo NOVO desta
- * sessão (tests/invariants/** congelado só pra arquivos existentes).
- *
- * Congela: (1) contadores por outcome + in_flight corretos com mix real de
- * status/outcome (incluindo cancelamento manual sem outcome e `dead`, que
- * NÃO conta como terminal — ver header de outcome-stats.ts); (2) mesmo
- * pointer com 2 versions vira 2 linhas separadas (GROUP BY pointer_id,
- * version_id); (3) conversion_rate = converted/terminal, `null` quando
- * terminal = 0 (nenhum enrollment terminou ainda); (4) isolamento cross-org —
- * a query já filtra `organization_id` no WHERE, então cada teste usa um org
- * id próprio (`nextOrgId`) em vez de `beforeEach` de limpeza global (a
- * classe de flake documentada nas Tasks 5.2/8.1 é de funções que escaneiam
- * SEM filtro de org — não é o caso aqui).
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -35,7 +18,7 @@ afterAll(async () => {
   await pool.end();
 });
 
-// ---- seed helpers ----
+
 
 let orgSeq = 0;
 function nextOrgId(): string {
@@ -76,10 +59,6 @@ async function seedVersion(org: string): Promise<string> {
   return rows[0]!.id;
 }
 
-// `idx_followup_enrollments_one_live` (pointer_id, contact_id) só permite 1
-// enrollment VIVO (active/waiting_reply/paused_handoff) por par pointer+contato —
-// então cada linha ganha o SEU PRÓPRIO contato (barato, sem custar realismo do
-// teste: o agregador nem olha contact_id).
 async function seedEnrollment(params: {
   org: string;
   pointerId: string;
@@ -98,51 +77,48 @@ async function seedEnrollment(params: {
 }
 
 describe("aggregateFollowupOutcomes", () => {
-  it("aggrega contadores + conversion_rate por pointer/version, isolando org e excluindo dead do terminal", async () => {
-    const orgA = nextOrgId();
+  it("aggregates counters + conversion_rate by pointer/version, isolating org and excluding dead from the terminal", async () => {
+    const orgLocal = nextOrgId();
     const orgB = nextOrgId();
-    await seedOrg(orgA);
+    await seedOrg(orgLocal);
     await seedOrg(orgB);
 
-    // pointer1/v1 (Flow A): mix completo — 2 converted, 1 replied, 1 exhausted,
-    // 1 opted_out, 1 handoff, 2 in_flight (active+waiting_reply), 1 cancelamento
-    // manual (outcome null), 1 dead. total=10, terminal=7 (3 completed + 4 cancelled).
-    const v1 = await seedVersion(orgA);
-    const pointer1 = await seedPointer(orgA, "Flow A", v1);
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "completed", outcome: "converted" });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "completed", outcome: "converted" });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: "replied" });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "completed", outcome: "exhausted" });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: "opted_out" });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: "handoff" });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "active", outcome: null });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "waiting_reply", outcome: null });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: null }); // cancelamento manual
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v1, status: "dead", outcome: null });
+    const v1 = await seedVersion(orgLocal);
+    const pointer1 = await seedPointer(orgLocal, "Flow A", v1);
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "completed", outcome: "converted" });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "completed", outcome: "converted" });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: "replied" });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "completed", outcome: "exhausted" });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: "opted_out" });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: "handoff" });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "active", outcome: null });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "waiting_reply", outcome: null });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "cancelled", outcome: null });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v1, status: "dead", outcome: null });
 
-    // MESMO pointer, v2 (republicação): 1 converted, 1 dead. terminal=1, conv_rate=1.
-    const v2 = await seedVersion(orgA);
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v2, status: "completed", outcome: "converted" });
-    await seedEnrollment({ org: orgA, pointerId: pointer1, versionId: v2, status: "dead", outcome: null });
 
-    // pointer2/v3 (Flow B): tudo in_flight, zero terminal → conversion_rate null.
-    const v3 = await seedVersion(orgA);
-    const pointer2 = await seedPointer(orgA, "Flow B", v3);
-    await seedEnrollment({ org: orgA, pointerId: pointer2, versionId: v3, status: "active", outcome: null });
-    await seedEnrollment({ org: orgA, pointerId: pointer2, versionId: v3, status: "active", outcome: null });
-    await seedEnrollment({ org: orgA, pointerId: pointer2, versionId: v3, status: "waiting_reply", outcome: null });
+    const v2 = await seedVersion(orgLocal);
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v2, status: "completed", outcome: "converted" });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer1, versionId: v2, status: "dead", outcome: null });
 
-    // org B: pointer3/v4 — 5 converted, terminal=5, conversion_rate=1. Prova de isolamento.
+
+    const v3 = await seedVersion(orgLocal);
+    const pointer2 = await seedPointer(orgLocal, "Flow B", v3);
+    await seedEnrollment({ org: orgLocal, pointerId: pointer2, versionId: v3, status: "active", outcome: null });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer2, versionId: v3, status: "active", outcome: null });
+    await seedEnrollment({ org: orgLocal, pointerId: pointer2, versionId: v3, status: "waiting_reply", outcome: null });
+
+
     const v4 = await seedVersion(orgB);
     const pointer3 = await seedPointer(orgB, "Flow C", v4);
     for (let i = 0; i < 5; i++) {
       await seedEnrollment({ org: orgB, pointerId: pointer3, versionId: v4, status: "completed", outcome: "converted" });
     }
 
-    const statsA = await aggregateFollowupOutcomes(pool, orgA);
-    expect(statsA).toHaveLength(3);
+    const statsLocal = await aggregateFollowupOutcomes(pool, orgLocal);
+    expect(statsLocal).toHaveLength(3);
 
-    const flowAv1 = statsA.find((s) => s.pointer_id === pointer1 && s.version_id === v1);
+    const flowAv1 = statsLocal.find((s) => s.pointer_id === pointer1 && s.version_id === v1);
     expect(flowAv1).toBeDefined();
     expect(flowAv1!.flow_name).toBe("Flow A");
     expect(flowAv1!.counts).toEqual({
@@ -156,21 +132,21 @@ describe("aggregateFollowupOutcomes", () => {
     expect(flowAv1!.total).toBe(10);
     expect(flowAv1!.conversion_rate).toBeCloseTo(2 / 7);
 
-    const flowAv2 = statsA.find((s) => s.pointer_id === pointer1 && s.version_id === v2);
+    const flowAv2 = statsLocal.find((s) => s.pointer_id === pointer1 && s.version_id === v2);
     expect(flowAv2).toBeDefined();
     expect(flowAv2!.counts.converted).toBe(1);
     expect(flowAv2!.total).toBe(2);
     expect(flowAv2!.conversion_rate).toBe(1);
 
-    const flowB = statsA.find((s) => s.pointer_id === pointer2 && s.version_id === v3);
+    const flowB = statsLocal.find((s) => s.pointer_id === pointer2 && s.version_id === v3);
     expect(flowB).toBeDefined();
     expect(flowB!.flow_name).toBe("Flow B");
     expect(flowB!.counts.in_flight).toBe(3);
     expect(flowB!.total).toBe(3);
-    expect(flowB!.conversion_rate).toBeNull(); // divisão por zero — zero terminal
+    expect(flowB!.conversion_rate).toBeNull();
 
-    // isolamento: org A nunca vê o fluxo de org B, e vice-versa.
-    expect(statsA.some((s) => s.pointer_id === pointer3)).toBe(false);
+
+    expect(statsLocal.some((s) => s.pointer_id === pointer3)).toBe(false);
 
     const statsB = await aggregateFollowupOutcomes(pool, orgB);
     expect(statsB).toHaveLength(1);
@@ -182,7 +158,7 @@ describe("aggregateFollowupOutcomes", () => {
     expect(statsB.some((s) => s.pointer_id === pointer1 || s.pointer_id === pointer2)).toBe(false);
   });
 
-  it("retorna array vazio pra org sem nenhum enrollment de follow-up", async () => {
+  it("returns empty array for org without any follow-up enrollment", async () => {
     const org = nextOrgId();
     await seedOrg(org);
     const stats = await aggregateFollowupOutcomes(pool, org);

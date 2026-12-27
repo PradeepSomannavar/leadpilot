@@ -11,17 +11,12 @@ import {
 import { CaretDown, X } from "@/lib/ui/icons";
 import type { AdminAuditFilters } from "@/hooks/useAdminAuditLog";
 // A lista vem do vocabulário canônico, não de uma cópia local. Havia uma
-// (`./action-codes.ts`), mantida à mão, e ela tinha ficado 120 códigos atrás do
-// que o produto emite — filtro que não oferece a opção lê-se como "isso não
-// acontece". `lib/audit/actions.ts` não importa nada, de propósito: é o que
-// mantém este import de cliente barato. Ver o cabeçalho de lá.
+// (`./action-codes.ts`), mantida à mão, e ela tinha ficado 120 códigos atrás do …
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
-import { filtrarOpcoes } from "@/lib/audit/filtrar-opcoes";
+import { filterOptions } from "@/lib/audit/filter-options";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 interface TenantOption {
   id: string;
@@ -35,9 +30,7 @@ interface AuditFiltersAdminProps {
   tenants: TenantOption[];
 }
 
-// ---------------------------------------------------------------------------
 // Multi-select helpers
-// ---------------------------------------------------------------------------
 
 function MultiSelectPopover({
   label,
@@ -56,7 +49,7 @@ function MultiSelectPopover({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
 
-  const filtered = filtrarOpcoes(options, search);
+  const filtered = filterOptions(options, search);
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -79,7 +72,7 @@ function MultiSelectPopover({
       <PopoverContent className="w-64 p-2" align="start">
         <div className="space-y-1">
           <Input
-            placeholder={t("Buscar...")}
+            placeholder={t("Search...")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-8 text-sm"
@@ -89,13 +82,13 @@ function MultiSelectPopover({
               onClick={() => { onClear(); setSearch(""); }}
               className="w-full rounded-md px-2 py-1 text-left text-xs text-muted-foreground hover:bg-accent"
             >
-              {t("Limpar seleção")} ({selected.length})
+              {t("Clear selection")} ({selected.length})
             </button>
           )}
           <div className="max-h-52 overflow-y-auto space-y-0.5">
             {filtered.length === 0 && (
               <p className="px-2 py-4 text-center text-xs text-muted-foreground">
-                {t("Nenhum resultado")}
+                {t("No results")}
               </p>
             )}
             {filtered.map((o) => (
@@ -118,9 +111,7 @@ function MultiSelectPopover({
   );
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function AuditFiltersAdmin({
   filters,
@@ -137,11 +128,7 @@ export function AuditFiltersAdmin({
   }));
 
   // Rótulo = o próprio código, e é decisão, não preguiça: a busca do popover
-  // filtra por `label`, então digitar `lgpd.` recorta a família inteira — que é
-  // como um auditor procura. Inventar 209 rótulos em PT-BR recriaria, com outra
-  // roupa, a segunda lista à mão que este componente acabou de matar.
-  // `useMemo` porque a lista é constante e tem 209 itens: sem ele, cada tecla
-  // digitada no campo "Actor" remonta o array inteiro.
+  // filtra por `label`, então digitar `lgpd.` recorta a família inteira — que é …
   const actionOptions = useMemo(
     () => AUDIT_ACTIONS.map((a) => ({ value: a, label: a })),
     [],
@@ -228,30 +215,30 @@ export function AuditFiltersAdmin({
         value={actorInput}
         onChange={(e) => handleActorChange(e.target.value)}
         className="h-9 w-60 text-sm"
-        aria-label={t("Filtrar por actor user ID")}
+        aria-label={t("Filter by actor user ID")}
       />
       <div className="flex items-center gap-1">
         <label className="text-xs text-muted-foreground sr-only" htmlFor="audit-from">
-          {t("De")}
+          {t("Of")}
         </label>
         <Input
           id="audit-from"
           type="datetime-local"
           className="h-9 w-48 text-sm"
           onChange={(e) => handleFromChange(e.target.value)}
-          aria-label={t("Data de início")}
+          aria-label={t("Start date")}
         />
       </div>
       <div className="flex items-center gap-1">
         <label className="text-xs text-muted-foreground sr-only" htmlFor="audit-to">
-          {t("Até")}
+          {t("Until")}
         </label>
         <Input
           id="audit-to"
           type="datetime-local"
           className="h-9 w-48 text-sm"
           onChange={(e) => handleToChange(e.target.value)}
-          aria-label={t("Data de fim")}
+          aria-label={t("End date")}
         />
       </div>
       {hasAnyFilter && (
@@ -262,7 +249,7 @@ export function AuditFiltersAdmin({
           onClick={clearAll}
         >
           <X size={14} aria-hidden />
-          {t("Limpar")}
+          {t("Clear")}
         </Button>
       )}
     </div>

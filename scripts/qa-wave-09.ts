@@ -7,10 +7,10 @@ import { chromium, type BrowserContext, type APIRequestContext } from "@playwrig
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
 import * as path from "path";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-// `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
-carregarEnvLocal();
+// `process.env` vence o `.env.local` (scripts/lib/test-env.ts).
+loadEnvLocal();
 
 const BASE_URL = "http://localhost:3000";
 const ARTIFACTS_DIR = path.resolve(process.cwd(), "test-results/wave-09");
@@ -74,8 +74,6 @@ async function main() {
     .limit(1)
     .maybeSingle();
   // NOTE: last_index_status check constraint allows only NULL/'failed'/'partial'.
-  // status (separate column added in 0013) is what the spec used "ready" for.
-  // Seed with both to satisfy the route + give the badge logic something to render.
   if (existingFaq) {
     faqSourceId = existingFaq.id;
     await sb
@@ -203,7 +201,7 @@ async function main() {
     const hasReadyBadge = /Pronto/.test(pageText);
     const reindexBtnCount = await mgrPage.getByRole("button", { name: /Re-indexar/i }).count();
     const hasReindex = reindexBtnCount >= 1;
-    // Relative date markers we render: "agora há pouco", "há N min/h/d", or pt-BR locale date
+
     const hasDate = /(agora há pouco|há \d+\s?(min|h|d)|\d{2}\/\d{2}\/\d{4})/.test(pageText);
     const pass = hasChunks && hasReadyBadge && hasReindex && hasDate;
     record(
@@ -215,7 +213,7 @@ async function main() {
     record("AC2 (FAQ card metrics)", false, `error: ${(e as Error).message}`);
   }
 
-  // AC4 — empty CTA: "Configurar Catálogo" or "Configurar Conversas opt-in"
+
   try {
     const pageText = await mgrPage.locator("body").innerText();
     const hasCTA = /Configurar (Catálogo|Conversas opt-in)/.test(pageText);
@@ -276,7 +274,7 @@ async function main() {
     record("AC3 (reindex 200 single-wrap)", false, `error: ${(e as Error).message}`);
   }
 
-  // AC9 — DB row: last_index_error cleared; last_index_status untouched (NULL legítimo).
+
   try {
     const { data: row, error } = await sb
       .from("ai_knowledge_sources")

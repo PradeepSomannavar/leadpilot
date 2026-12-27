@@ -1,13 +1,4 @@
-/**
- * GET /api/v1/metrics/attendants — métricas por responsável (spec 13 §6).
- *
- * Escopo = a PRÓPRIA RLS: a agregação (`fn_attendant_metrics`, SECURITY INVOKER)
- * roda com o client user-scoped (cookie session), então crm_leads (0036) e
- * conversations (0035) já filtram por atendente. agent ⇒ vê só as próprias
- * (own-scope G1-06a; a lista "por atendente" colapsa a 1 linha, a dele);
- * manager+ ⇒ org-wide + filtro opcional `owner_user_id`. Piso de rota = agent.
- * org da org ativa (cookie validado), NUNCA do body/query. Read-only ⇒ sem audit.
- */
+/** GET /api/v1/metrics/attendants — metrics per owner (spec 13 §6). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -17,9 +8,9 @@ import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarEtiqueta } from "@/lib/metrics/mediana-e-recorte-por-etiqueta";
-import { membrosDaOrganizacao } from "@/lib/users/nome-do-atendente";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeTag } from "@/lib/metrics/median-and-slice-by-tag";
+import { organizationMembers } from "@/lib/users/attendant-name";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +20,8 @@ const querySchema = z.object({
   from: z.string().datetime({ offset: true }).optional(),
   to: z.string().datetime({ offset: true }).optional(),
   owner_user_id: z.string().uuid().optional(),
-  // #3212: etiqueta do contato cujas conversas saem da conta. Teto de 120
-  // caracteres é o da etiqueta digitável; o que passa disso é 422, não recorte
-  // silencioso. `""`/só-espaço não é etiqueta (ver `normalizarEtiqueta`).
+  // #3212: contact tag whose conversations are left out of the count. The 120-
+  // character ceiling is that of a typeable tag;
   excluir_etiqueta: z.string().max(120).optional(),
 });
 
@@ -41,26 +31,26 @@ interface AttendantRow {
   lost: number;
   conversations_handled: number;
   avg_first_response_seconds: number | null;
-  /** #3212: a mediana entra AO LADO da média; `null` = não medida, nunca 0. */
+  /** #3212: the median sits ALONGSIDE the average; `null` = not measured, never 0. */
   median_first_response_seconds: number | null;
 }
 
 interface MetricsPayload {
   funnel: { stage_id: string; stage_name: string; position: number; count: number }[];
   attendants: AttendantRow[];
-  /** #3212: a etiqueta usada no recorte (`null` = sem recorte). */
+  /** #3212: the tag used in the split (`null` = no split). */
   excluded_tag?: string | null;
-  /** #3212: conversas da janela que a etiqueta tirou da conta. */
+  /** #3212: conversations in the window that the tag left out of the count. */
   excluded_conversations?: number;
 }
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // spec 13 §6.1: piso agent (vê as próprias); RLS gate a comparação manager+.
+  // spec 13 §6.1: agent floor (sees their own); RLS gates the manager+ comparison.
   const authz = await requireRole("agent", { requestId, resource: "metrics" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -71,7 +61,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     excluir_etiqueta: url.searchParams.get("excluir_etiqueta") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -82,42 +72,38 @@ export async function GET(req: NextRequest): Promise<Response> {
     ? new Date(parsed.data.from)
     : new Date(to.getTime() - THIRTY_DAYS_MS);
   if (from.getTime() >= to.getTime()) {
-    return fail("validation_failed", t("Janela inválida: 'from' deve ser anterior a 'to'."), 422, {
+    return fail("validation_failed", t("Invalid window: 'from' must be before 'to'."), 422, {
       requestId,
     });
   }
 
   const supabase = await createClient();
-  // #3212: a etiqueta do recorte passa pela MESMA normalização do banco
-  // (`normalizarEtiqueta` = `btrim` da RPC): `""`/só-espaço viram `null`, e
-  // `null` desliga o recorte em vez de excluir todo contato sem etiqueta.
-  const excluirEtiqueta = normalizarEtiqueta(parsed.data.excluir_etiqueta);
+  // #3212: the split tag goes through the SAME normalization as the database
+  // (`normalizarEtiqueta` = the RPC's `btrim`):
+  const excludeTag = normalizeTag(parsed.data.excluir_etiqueta);
   const { data, error } = await supabase.rpc("fn_attendant_metrics", {
     p_org: activeOrg.orgId,
     p_from: from.toISOString(),
     p_to: to.toISOString(),
     p_owner: parsed.data.owner_user_id,
-    p_excluir_etiqueta: excluirEtiqueta,
+    p_excluir_etiqueta: excludeTag,
   });
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   const metrics = (data ?? { funnel: [], attendants: [] }) as unknown as MetricsPayload;
 
-  // Enriquece cada atendente com nome/email (mesmo padrão de /api/v1/team).
-  // Degrada com name=null quando o service role não está configurado (dev).
-  // Só quem tem ou teve vínculo com a org ativa é enriquecido: o admin client
-  // lê qualquer usuário da instalação (regra de `nome-do-atendente.ts`).
+  // Enriches each attendant with name/email (same pattern as /api/v1/team).
   const names = new Map<string, { name: string | null; email: string | null }>();
   if (isServiceRoleConfigured() && metrics.attendants.length > 0) {
     const admin = createAdminClient();
-    const membros = await membrosDaOrganizacao(
+    const members = await organizationMembers(
       admin,
       activeOrg.orgId,
       metrics.attendants.map((a) => a.user_id),
     );
     await Promise.all(
       metrics.attendants
-        .filter((a) => membros.has(a.user_id))
+        .filter((a) => members.has(a.user_id))
         .map(async (a) => {
           const { data: userRes } = await admin.auth.admin.getUserById(a.user_id);
           const u = userRes?.user;
@@ -131,8 +117,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const attendants = metrics.attendants.map((a) => ({
     ...a,
-    // #3212: `?? null` é deliberado — linha sem o campo (banco anterior à 0754)
-    // vira "não medida", nunca `undefined` que some do JSON nem `0` que mente.
+    // #3212: `?? null` is deliberate — a row without the field (database before 0754)
+    // becomes "not measured", never `undefined` that vanishes from the JSON nor `0` that lies.
     median_first_response_seconds: a.median_first_response_seconds ?? null,
     name: names.get(a.user_id)?.name ?? null,
     email: names.get(a.user_id)?.email ?? null,
@@ -142,8 +128,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     {
       window: { from: from.toISOString(), to: to.toISOString() },
       owner_user_id: parsed.data.owner_user_id ?? null,
-      // #3212: o recorte é DECLARADO na resposta — qual etiqueta e quantas
-      // conversas da janela ela tirou da conta (0 quando não houve recorte).
+      // #3212: the split is DECLARED in the response — which tag and how many
+      // conversations in the window it left out of the count (0 when there was no split).
       excluded_tag: metrics.excluded_tag ?? null,
       excluded_conversations: metrics.excluded_conversations ?? 0,
       funnel: metrics.funnel,

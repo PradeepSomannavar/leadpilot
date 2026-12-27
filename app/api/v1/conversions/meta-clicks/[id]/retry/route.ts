@@ -6,11 +6,11 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/** Reprocessa uma oportunidade CTWA sem exigir ou fabricar card CRM. */
+/** Reprocesses a CTWA opportunity without requiring or creating a CRM card. */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const requestId = randomUUID();
   const parsed = z.object({ id: z.uuid() }).safeParse(await ctx.params);
-  if (!parsed.success) return fail("validation_failed", "Clique inválido.", 400, { requestId });
+  if (!parsed.success) return fail("validation_failed", "Invalid click.", 400, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("admin", { requestId, resource: "meta_ctwa_click_dispatches" });
@@ -21,7 +21,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     p_click: parsed.data.id,
   });
   if (error)
-    return fail("internal_error", "Não foi possível agendar o reprocessamento.", 500, {
+    return fail("internal_error", "Couldn't schedule the reprocessing.", 500, {
       requestId,
     });
   if (data)

@@ -14,33 +14,19 @@ import {
 import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
 import { useT } from "@/hooks/i18n/useT";
 import { internalTaskConfigSchema } from "@/lib/followup/graph-schema";
-import { PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/types";
 
 import type { ConfigOf } from "./shared";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
-const ROTULO_DA_PRIORIDADE: Record<(typeof PRIORIDADES_DA_TAREFA)[number], string> = {
-  low: "Baixa",
-  medium: "Média",
-  high: "Alta",
-  urgent: "Urgente",
+const PRIORITY_LABEL: Record<(typeof TASK_PRIORITIES)[number], string> = {
+  low: "Low",
+  medium: "Medium",
+  high: "High",
+  urgent: "Urgent",
 };
 
-/**
- * O nó `internal_task` (#1540) — o formulário que faltava no construtor.
- *
- * A paleta oferece a caixa (`NOS_DA_SUPERFICIE`), o schema aceita o nó, o
- * motor executa (`node-handlers.ts` → `criarTarefaInterna`) — e a tela não
- * deixava configurar título, prazo, atribuição nem prioridade: quem arrastava
- * ficava com o `defaultConfig` para sempre. Os campos são os MESMOS da ação
- * `create_task` (`ActionConfigForm`) e do schema do nó, de propósito — as
- * duas portas criam a mesma tarefa e duas telas diferentes ensinariam duas
- * verdades.
- *
- * A regra do painel vale aqui: o candidato só vira nó vivo quando passa no
- * `internalTaskConfigSchema` (`título` vazio, prazo fora de 0…365) — senão,
- * erro inline e o canvas guarda a última configuração válida.
- */
+/** The `internal_task` node (#1540) — the missing builder form. */
 export function InternalTaskForm({
   config,
   onChange,
@@ -50,93 +36,93 @@ export function InternalTaskForm({
 }) {
   const t = useT();
   const { data: members } = useAssignableMembers(true);
-  const [erro, setErro] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const gravar = (candidato: ConfigOf<"internal_task">) => {
-    const parsed = internalTaskConfigSchema.safeParse(candidato);
+  const save = (candidate: ConfigOf<"internal_task">) => {
+    const parsed = internalTaskConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setErro(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
-    setErro(null);
+    setError(null);
     onChange(parsed.data);
   };
 
-  const atribuido =
+  const assigned =
     typeof config.atribuir_a === "object" ? config.atribuir_a.usuario_id : "dono_do_lead";
 
   return (
     <div className="grid gap-2 sm:grid-cols-2" data-testid="internal-task-form">
       <div className="space-y-1 sm:col-span-2">
         <p className="text-xs text-text-muted">
-          {t("Este nó cria uma tarefa para a equipe — nenhuma mensagem sai para o cliente.")}
+          {t("This node creates a task for the team — no message goes out to the client.")}
         </p>
       </div>
       <div className="space-y-1 sm:col-span-2">
-        <Label htmlFor="internal-task-titulo">{t("Título da tarefa")}</Label>
+        <Label htmlFor="internal-task-titulo">{t("Task title")}</Label>
         <Input
           id="internal-task-titulo"
           value={config.titulo}
-          onChange={(e) => gravar({ ...config, titulo: e.target.value })}
-          placeholder={t("Ligar para {{contact.name}} sobre {{lead.title}}")}
+          onChange={(e) => save({ ...config, titulo: e.target.value })}
+          placeholder={t("Call {{contact.name}} about {{lead.title}}")}
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="internal-task-prazo">{t("Vence em (dias)")}</Label>
+        <Label htmlFor="internal-task-prazo">{t("Due in (days)")}</Label>
         <Input
           id="internal-task-prazo"
           type="number"
           min={0}
           max={365}
           value={config.vence_em_dias}
-          onChange={(e) => gravar({ ...config, vence_em_dias: Number(e.target.value) })}
+          onChange={(e) => save({ ...config, vence_em_dias: Number(e.target.value) })}
         />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="internal-task-prioridade">{t("Prioridade")}</Label>
+        <Label htmlFor="internal-task-prioridade">{t("Priority")}</Label>
         <Select
           value={config.prioridade}
-          onValueChange={(v) => gravar({ ...config, prioridade: v as PrioridadeDaTarefa })}
+          onValueChange={(v) => save({ ...config, prioridade: v as TaskPriority })}
         >
           <SelectTrigger id="internal-task-prioridade">
-            <SelectValue placeholder={t("Prioridade")} />
+            <SelectValue placeholder={t("Priority")} />
           </SelectTrigger>
           <SelectContent>
-            {PRIORIDADES_DA_TAREFA.map((valor) => (
-              <SelectItem key={valor} value={valor}>
-                {t(ROTULO_DA_PRIORIDADE[valor])}
+            {TASK_PRIORITIES.map((value) => (
+              <SelectItem key={value} value={value}>
+                {t(PRIORITY_LABEL[value])}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
       <div className="space-y-1 sm:col-span-2">
-        <Label htmlFor="internal-task-atribuir">{t("Atribuir a")}</Label>
+        <Label htmlFor="internal-task-atribuir">{t("Assign to")}</Label>
         <Select
-          value={atribuido}
+          value={assigned}
           onValueChange={(v) =>
-            gravar({
+            save({
               ...config,
               atribuir_a: v === "dono_do_lead" ? "dono_do_lead" : { usuario_id: v },
             })
           }
         >
           <SelectTrigger id="internal-task-atribuir">
-            <SelectValue placeholder={t("Dono do negócio")} />
+            <SelectValue placeholder={t("Deal owner")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="dono_do_lead">{t("Dono do negócio")}</SelectItem>
+            <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
             {(members ?? []).map((m) => (
               <SelectItem key={m.user_id} value={m.user_id}>
-                {rotuloDoMembro(m, t)}
+                {memberLabel(m, t)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
       </div>
-      {erro && (
+      {error && (
         <p className="text-xs text-error-fg sm:col-span-2" role="alert">
-          {erro}
+          {error}
         </p>
       )}
     </div>

@@ -1,11 +1,6 @@
-/**
- * "Sair de todos os dispositivos" apaga, no servidor, todas as inscrições de
- * push da pessoa (todas as organizações) antes de encerrar as sessões, e
- * audita em cada organização afetada. Falha nesse passo não impede a saída.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const ordem: string[] = [];
+const order: string[] = [];
 const m = vi.hoisted(() => ({
   audit: vi.fn(),
   auditForOrganizations: vi.fn(),
@@ -21,7 +16,7 @@ vi.mock("next/navigation", () => ({ redirect: m.redirect }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-request-id": "req-1" }) }));
 vi.mock("@/lib/audit", () => ({ audit: m.audit, auditForOrganizations: m.auditForOrganizations }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: m.warn } }));
-vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ esquecerDispositivosConfiaveis: m.esquecer }));
+vi.mock("@/lib/auth/device-trusted", () => ({ forgetTrustedDevices: m.esquecer }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
@@ -32,8 +27,8 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
-      m.filtros.push(["tabela", tabela]);
+    from: (table: string) => {
+      m.filtros.push(["tabela", table]);
       const q = {
         delete: () => q,
         eq: (c: string, v: unknown) => {
@@ -41,7 +36,7 @@ vi.mock("@/lib/supabase/admin", () => ({
           return q;
         },
         select: async () => {
-          ordem.push("apagou");
+          order.push("apagou");
           return m.resposta;
         },
       };
@@ -53,27 +48,27 @@ vi.mock("@/lib/supabase/admin", () => ({
 import { signOutEverywhere } from "./signOutEverywhere";
 
 beforeEach(() => {
-  ordem.length = 0;
+  order.length = 0;
   m.filtros.length = 0;
   vi.clearAllMocks();
   m.signOut.mockImplementation(async () => {
-    ordem.push("signOut");
+    order.push("signOut");
     return { error: null };
   });
   m.resposta = { data: [], error: null };
   m.esquecer.mockImplementation(async () => {
-    ordem.push("esqueceu");
+    order.push("esqueceu");
   });
 });
 
 describe("signOutEverywhere", () => {
-  it("apaga as inscrições da pessoa ANTES de encerrar as sessões e audita por organização", async () => {
+  it("deletes the person's subscriptions BEFORE ending sessions and audits per organization", async () => {
     m.resposta = {
       data: [{ organization_id: "org-a" }, { organization_id: "org-b" }, { organization_id: "org-a" }],
       error: null,
     };
     await signOutEverywhere();
-    expect(ordem).toEqual(["apagou", "esqueceu", "signOut"]);
+    expect(order).toEqual(["apagou", "esqueceu", "signOut"]);
     expect(m.esquecer).toHaveBeenCalledWith("u-ana");
     expect(m.filtros).toEqual([
       ["tabela", "push_subscriptions"],
@@ -91,13 +86,13 @@ describe("signOutEverywhere", () => {
     );
   });
 
-  it("nada a apagar → sem auditoria de push", async () => {
+  it("nothing to delete → no push audit", async () => {
     await signOutEverywhere();
     expect(m.auditForOrganizations).not.toHaveBeenCalled();
     expect(m.signOut).toHaveBeenCalledTimes(1);
   });
 
-  it("falha ao apagar → registra e sai do mesmo jeito", async () => {
+  it("delete failure → logs it and still signs out", async () => {
     m.resposta = { data: null, error: { message: "fora" } };
     await signOutEverywhere();
     expect(m.warn).toHaveBeenCalledWith("push_subscriptions_signout_global_failed", expect.anything());
@@ -106,7 +101,7 @@ describe("signOutEverywhere", () => {
     expect(m.redirect).toHaveBeenCalledWith("/login");
   });
 
-  it("falha ao esquecer os dispositivos confiáveis → registra e sai do mesmo jeito", async () => {
+  it("failure forgetting trusted devices → logs it and still signs out", async () => {
     m.esquecer.mockRejectedValue(new Error("fora"));
     await signOutEverywhere();
     expect(m.warn).toHaveBeenCalledWith("dispositivos_confiaveis_signout_global_failed", expect.anything());

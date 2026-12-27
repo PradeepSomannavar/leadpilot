@@ -9,21 +9,14 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Eixo 3 — Transferência (spec 13 §1; fase que fecha: G3).
- * docs/specs/13-spec-governanca-atendimento.md — dor: "assumir/transferir com
- * erro, sem auditoria". Claim atômico já especificado na spec 04 §9; auditoria
- * de mudança de dono é a tabela conversation_assignment_events (spec 13 §3).
- */
-
 beforeAll(() => {
   seedGov();
 });
 
-describe("eixo 3 — transferência", () => {
-  it("claim atômico: UPDATE condicional atribui 1x; segundo claim concorrente perde (0 rows)", () => {
-    // Spec 04 §9: claim = UPDATE ... where assigned_to_user_id is null (o
-    // perdedor recebe 0 rows e a rota devolve 409).
+describe("axis 3 — transfer", () => {
+  it("atomic claim: conditional UPDATE assigns 1x; second competitor claim loses (0 rows)", () => {
+
+
     const first = writeCountAs(
       GOV_AGENT_A,
       `update public.conversations
@@ -41,11 +34,7 @@ describe("eixo 3 — transferência", () => {
     expect(second).toBe(0);
   });
 
-  // Fechado em G3-01 (migration 0031): conversation_assignment_events
-  // (spec 13 §3: org_id, conversation_id, from/to, changed_by, reason
-  // claim|transfer|release|routing|handoff) + fn_conversation_assign.
-  // Comportamento detalhado em gov-3-assignment-events.test.ts.
-  it("transferência é auditada: tabela conversation_assignment_events existe (spec 13 §3)", () => {
+  it("transfer is audited: conversation_assignment_events table exists (spec 13 §3)", () => {
     expect(tableExists("conversation_assignment_events")).toBe(true);
   });
 });

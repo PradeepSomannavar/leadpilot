@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   papel: vi.fn(),
@@ -9,19 +9,19 @@ const h = vi.hoisted(() => ({
   sincronizar: vi.fn(),
   linha: { estado: "ativa", assinaturas_vivas: 1 } as Record<string, unknown> | null,
   status: "active",
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.papel }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: async () => ({ allowed: h.permitido }) }));
-vi.mock("@/lib/cobranca/sincronizar", () => ({ sincronizar: h.sincronizar }));
+vi.mock("@/lib/billing/sync", () => ({ synchronize: h.sincronizar }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.banco.cliente }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
 
 import { POST } from "./route";
 
 const ORG = "12121212-0000-4000-8000-000000000001";
-const responder = (c: Cadeia): Resposta => (c.tabela === "organizations" ? { data: { status: h.status } } : { data: h.linha });
+const responder = (c: Chain): Answer => (c.tabela === "organizations" ? { data: { status: h.status } } : { data: h.linha });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -29,7 +29,7 @@ beforeEach(() => {
   h.permitido = true;
   h.linha = { estado: "ativa", assinaturas_vivas: 1 };
   h.status = "active";
-  h.banco = bancoFalso(responder);
+  h.banco = fakeDb(responder);
   h.papel.mockResolvedValue({ ok: true, user: { id: "admin-1" }, org: { orgId: ORG } });
   h.sincronizar.mockResolvedValue({ tipo: "aplicada", estado: "ativa", mudou: true, acao: "reativar" });
 });
@@ -75,7 +75,7 @@ describe("sincronizar pela tela", () => {
     expect(res.status).toBe(502);
     const e = (await res.json()).error as { code: string; message: string };
     expect(e.code).toBe("provedor_recusou");
-    expect(e.message).toMatch(/administra/);
+    expect(e.message).toMatch(/Talk to whoever administers the system\./);
     expect(e.message).not.toMatch(/tente de novo/i);
   });
 });

@@ -10,19 +10,18 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { PROVEDORES, PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { ehVarianteEmLote } from "@/lib/ai/catalogo/variante-em-lote";
-import { formatarDolaresPorMilhao } from "@/lib/ai/catalogo/preco-do-modelo";
+import { CONVERSATION_PROVIDERS, SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
+import { isBatchVariant } from "@/lib/ai/catalog/variante-bulk";
+import { formatDollarsPerMillion } from "@/lib/ai/catalog/template-price";
 import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
 
 /**
- * Derivado de `lib/ai/pontos/provedores.ts` — a mesma lista única da tela de
- * Credenciais e da rota. Como literal aqui, o seletor de modelo do agente não
- * conseguia representar um agente publicado em OpenRouter.
+ * Derived from `lib/ai/points/providers.ts` — the same single list used by the
+ * Credentials screen and the route.
  */
-export type Provider = (typeof PROVEDORES)[number]["id"];
+export type Provider = (typeof CONVERSATION_PROVIDERS)[number]["id"];
 
 export interface ModelOption {
   provider: Provider;
@@ -30,7 +29,7 @@ export interface ModelOption {
   display_name: string;
   context_window: number | null;
   is_default_for_provider: boolean;
-  /** Centavos de dólar por milhão de tokens. `null` = desconhecido, não grátis. */
+/** US cents per million tokens. `null` = unknown, not free. */
   input_price_per_million_cents?: number | null;
   output_price_per_million_cents?: number | null;
 }
@@ -42,9 +41,8 @@ interface Props {
   disabled?: boolean;
   id?: string;
   /**
-   * Texto do estado "nada escolhido". Existe porque nem todo uso deste seletor
-   * trata vazio como erro: no papel Operador, vazio SIGNIFICA "usa o mesmo
-   * modelo que conversa", e chamar isso de "Selecione um modelo" mentiria.
+   * Text for the "nothing selected" state. This exists because not every use of
+   * this selector treats an empty value as an error:
    */
   placeholder?: string;
 }
@@ -54,68 +52,66 @@ interface ApiResponse {
 }
 
 /**
- * A falha da listagem aparece na tela (#2602). Antes o erro era ignorado e o
- * seletor caía calado no campo livre: o 409 "conecte a assinatura" e o 502 com
- * o motivo só existiam na aba de rede.
+ * A listing failure is shown on screen (#2602). Previously the error was ignored and the
+ * selector silently fell back to the free-text field:
  */
-function avisoDaFalha(
+function failureNotice(
   provider: Provider,
-  erro: unknown,
-  t: (texto: string) => string,
+  error: unknown,
+  t: (text: string) => string,
 ): string | null {
-  if (!erro) return null;
-  if (provider === PROVEDOR_POR_ASSINATURA && erro instanceof ApiError) {
-    if (erro.status === 409) {
-      return t("Conecte a assinatura do ChatGPT em IA › Credenciais para listar os modelos.");
+  if (!error) return null;
+  if (provider === SUBSCRIPTION_PROVIDER && error instanceof ApiError) {
+    if (error.status === 409) {
+      return t("Connect the ChatGPT subscription in AI › Credentials to list the models.");
     }
-    if (erro.status === 502) {
-      const motivo = erro.details?.motivo;
+    if (error.status === 502) {
+      const motivo = error.details?.motivo;
       const frase = t(
-        "Não consegui listar os modelos da assinatura do ChatGPT. A conta continua conectada; tente de novo ou reconecte-a em IA › Credenciais.",
+        "Couldn't list the ChatGPT subscription models. The account is still connected; try again or reconnect it in AI › Credentials.",
       );
       return typeof motivo === "string" ? `${frase} (${motivo})` : frase;
     }
   }
-  return t("Não consegui carregar a lista de modelos. Digite o identificador abaixo.");
+  return t("Couldn't load the model list. Enter the identifier below.");
 }
 
-/** Sem acento e sem caixa: "gpt" acha "GPT-6", "opus" acha "Ópus". */
-function normalizar(texto: string): string {
-  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Accent- and case-insensitive: "gpt" finds "GPT-6", "opus" finds "Opus". */
+function normalize(text: string): string {
+  return text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 }
 
-function filtrarModelos(models: ModelOption[], busca: string): ModelOption[] {
-  const termos = normalizar(busca).split(/\s+/).filter(Boolean);
+function filterModels(models: ModelOption[], busca: string): ModelOption[] {
+  const termos = normalize(busca).split(/\s+/).filter(Boolean);
   if (termos.length === 0) return models;
   return models.filter((m) => {
-    const alvo = normalizar(`${m.display_name} ${m.model_id}`);
-    return termos.every((termo) => alvo.includes(termo));
+    const target = normalize(`${m.display_name} ${m.model_id}`);
+    return termos.every((term) => target.includes(term));
   });
 }
 
 /**
- * O custo do modelo, em dólares por milhão de tokens. Preço desconhecido
- * (`null`) diz "não informado" — nunca "grátis": quem escolhe pelo preço
- * confiaria num zero que ninguém mediu.
+ * Model cost in dollars per million tokens. An unknown price (`null`) means
+ * "not provided" — never "free":
  */
-function PrecoDoModelo({ modelo }: { modelo: ModelOption }) {
+function ModelPrice({ modelo: model }: { modelo: ModelOption }) {
   const t = useT();
   const idioma = useIdioma();
 
-  const rotulo = (centavos: number | null | undefined): string => {
-    if (centavos === 0) return t("Grátis");
-    return formatarDolaresPorMilhao(centavos, idioma) ?? t("Preço não informado");
+  const label = (cents: number | null | undefined): string => {
+    if (cents === 0) return t("Free");
+    return formatDollarsPerMillion(cents, idioma) ?? t("Price not provided");
   };
-  const entrada = rotulo(modelo.input_price_per_million_cents);
-  const saida = rotulo(modelo.output_price_per_million_cents);
-  const titulo = t("Preço por 1 milhão de tokens");
+  const entrada = label(model.input_price_per_million_cents);
+  const saida = label(model.output_price_per_million_cents);
+  const titulo = t("Price per 1 million tokens");
 
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span
           role="img"
-          aria-label={`${titulo}: ${t("Entrada")} ${entrada}, ${t("Saída")} ${saida}`}
+          aria-label={`${titulo}: ${t("Income")} ${entrada}, ${t("Expense")} ${saida}`}
           data-testid="preco-do-modelo"
           className="inline-flex size-5 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
         >
@@ -125,10 +121,10 @@ function PrecoDoModelo({ modelo }: { modelo: ModelOption }) {
       <TooltipContent side="left">
         <p className="font-medium">{titulo}</p>
         <p>
-          {t("Entrada")}: {entrada}
+          {t("Income")}: {entrada}
         </p>
         <p>
-          {t("Saída")}: {saida}
+          {t("Expense")}: {saida}
         </p>
       </TooltipContent>
     </Tooltip>
@@ -137,9 +133,9 @@ function PrecoDoModelo({ modelo }: { modelo: ModelOption }) {
 
 export function ModelPicker({ provider, value, onChange, disabled, id, placeholder }: Props) {
   const t = useT();
-  const [aberto, setAberto] = React.useState(false);
+  const [open, setOpen] = React.useState(false);
   const [busca, setBusca] = React.useState("");
-  const listaRef = React.useRef<HTMLDivElement>(null);
+  const listRef = React.useRef<HTMLDivElement>(null);
   const query = useQuery({
     queryKey: ["ai", "providers", provider, "models"],
     queryFn: async () => {
@@ -150,38 +146,35 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
   });
 
   const models = React.useMemo(() => query.data ?? [], [query.data]);
-  const aviso = avisoDaFalha(provider, query.error, t);
-  const visiveis = React.useMemo(() => filtrarModelos(models, busca), [models, busca]);
-  const escolhido = models.find((m) => m.model_id === value);
-  // O agente pode já ter salvo um id que a lista não oferece mais (a variante
-  // `:batch`, ou um id digitado à mão): o gatilho mostra o que está salvo em vez
-  // de ficar em branco, e a variante em lote ganha o aviso do porquê não serve.
-  // Enquanto a lista carrega, o id cru não vira rótulo: o gatilho diz "Carregando…"
-  // e só depois troca pelo nome de exibição (ou, se a lista não o conhece, pelo id).
-  const nomeDoEscolhido = escolhido ? escolhido.display_name : null;
-  const rotuloDoGatilho = nomeDoEscolhido ?? (query.isLoading ? null : value || null);
+  const notice = failureNotice(provider, query.error, t);
+  const visibleItems = React.useMemo(() => filterModels(models, busca), [models, busca]);
+  const selectedItem = models.find((m) => m.model_id === value);
+  // The agent may already have a saved ID that the list no longer offers (the
+  // `:batch` variant, or an ID entered manually):
+  const selectedName = selectedItem ? selectedItem.display_name : null;
+  const triggerLabel = selectedName ?? (query.isLoading ? null : value || null);
 
-  function escolher(m: ModelOption) {
+  function choose(m: ModelOption) {
     onChange(m.model_id, { contextWindow: m.context_window ?? null });
-    setAberto(false);
+    setOpen(false);
     setBusca("");
   }
 
-  function opcoes(): HTMLElement[] {
-    return Array.from(listaRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
+  function options(): HTMLElement[] {
+    return Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
   }
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{t("Modelo")}</Label>
-      {aviso ? (
+      <Label htmlFor={id}>{t("Model")}</Label>
+      {notice ? (
         <p role="alert" className="text-sm text-destructive">
-          {aviso}
+          {notice}
         </p>
       ) : null}
-      {ehVarianteEmLote(value) ? (
+      {isBatchVariant(value) ? (
         <p role="alert" className="text-sm text-destructive">
-          {t("Este modelo é a variante de lote e não responde no chat. Escolha outro da lista.")}
+          {t("This model is the batch variant and doesn't reply in chat. Choose another one from the list.")}
         </p>
       ) : null}
       {models.length === 0 && !query.isLoading ? (
@@ -189,15 +182,15 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
           id={id}
           value={value}
           onChange={(e) => onChange(e.target.value, { contextWindow: null })}
-          placeholder={t("Digite o identificador do modelo")}
+          placeholder={t("Enter the model identifier")}
           disabled={disabled}
         />
       ) : (
         <Popover
-          open={aberto}
-          onOpenChange={(proximo) => {
-            setAberto(proximo);
-            if (!proximo) setBusca("");
+          open={open}
+          onOpenChange={(nextItems) => {
+            setOpen(nextItems);
+            if (!nextItems) setBusca("");
           }}
         >
           <PopoverTrigger asChild>
@@ -205,15 +198,15 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
               type="button"
               id={id}
               role="combobox"
-              aria-expanded={aberto}
+              aria-expanded={open}
               aria-haspopup="listbox"
               disabled={disabled || query.isLoading}
-              data-placeholder={rotuloDoGatilho ? undefined : ""}
+              data-placeholder={triggerLabel ? undefined : ""}
               className="flex h-9 min-h-11 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm whitespace-nowrap shadow-sm ring-offset-background focus:ring-1 focus:ring-ring focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-50 data-[placeholder]:text-muted-foreground lg:min-h-0"
             >
               <span className="line-clamp-1 text-left">
-                {rotuloDoGatilho ??
-                  (query.isLoading ? t("Carregando…") : (placeholder ?? t("Selecione um modelo")))}
+                {triggerLabel ??
+                  (query.isLoading ? t("Loading…") : (placeholder ?? t("Select a model")))}
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
             </button>
@@ -227,74 +220,74 @@ export function ModelPicker({ provider, value, onChange, disabled, id, placehold
                 <Input
                   value={busca}
                   onChange={(e) => setBusca(e.target.value)}
-                  placeholder={t("Buscar modelo")}
-                  aria-label={t("Buscar modelo")}
+                  placeholder={t("Search model")}
+                  aria-label={t("Search model")}
                   autoComplete="off"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault();
-                      if (visiveis[0]) escolher(visiveis[0]);
+                      if (visibleItems[0]) choose(visibleItems[0]);
                     } else if (e.key === "ArrowDown") {
                       e.preventDefault();
-                      opcoes()[0]?.focus();
+                      options()[0]?.focus();
                     }
                   }}
                 />
               </div>
               <div
-                ref={listaRef}
+                ref={listRef}
                 role="listbox"
-                aria-label={t("Modelo")}
+                aria-label={t("Model")}
                 className="max-h-64 overflow-y-auto p-1"
               >
-                {visiveis.length === 0 ? (
+                {visibleItems.length === 0 ? (
                   <p className="px-2 py-3 text-center text-sm text-muted-foreground">
-                    {t("Nenhum modelo encontrado")}
+                    {t("No model found")}
                   </p>
                 ) : (
-                  visiveis.map((m) => {
-                    const selecionado = m.model_id === value;
+                  visibleItems.map((m) => {
+                    const selected = m.model_id === value;
                     return (
                       <div
                         key={m.model_id}
                         role="option"
-                        aria-selected={selecionado}
+                        aria-selected={selected}
                         tabIndex={-1}
-                        onClick={() => escolher(m)}
+                        onClick={() => choose(m)}
                         onKeyDown={(e) => {
-                          const lista = opcoes();
-                          const i = lista.indexOf(e.currentTarget);
+                          const list = options();
+                          const i = list.indexOf(e.currentTarget);
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
-                            escolher(m);
+                            choose(m);
                           } else if (e.key === "ArrowDown") {
                             e.preventDefault();
-                            lista[i + 1]?.focus();
+                            list[i + 1]?.focus();
                           } else if (e.key === "ArrowUp") {
                             e.preventDefault();
                             if (i <= 0) {
-                              (listaRef.current?.parentElement?.querySelector("input") as
+                              (listRef.current?.parentElement?.querySelector("input") as
                                 | HTMLInputElement
                                 | null)?.focus();
                             } else {
-                              lista[i - 1]?.focus();
+                              list[i - 1]?.focus();
                             }
                           }
                         }}
                         className={cn(
                           "flex cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-hidden hover:bg-accent focus:bg-accent",
-                          selecionado && "font-medium",
+                          selected && "font-medium",
                         )}
                       >
                         <Check
-                          className={cn("size-4 shrink-0", selecionado ? "opacity-100" : "opacity-0")}
+                          className={cn("size-4 shrink-0", selected ? "opacity-100" : "opacity-0")}
                           aria-hidden="true"
                         />
                         <span className="min-w-0 flex-1 truncate">
                           {m.display_name}
                           {m.is_default_for_provider ? ` · ${t("default")}` : ""}
                         </span>
-                        <PrecoDoModelo modelo={m} />
+                        <ModelPrice modelo={m} />
                       </div>
                     );
                   })

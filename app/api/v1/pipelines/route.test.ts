@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
-import { ORG_ID, OUTRA_ORG, PIPE, authOk, funilRow, makeDb } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, OTHER_ORG, PIPE, authOk, pipelineRow, makeDb } from "@/tests/helpers/stages-db-double";
 
 function reqPost(body: unknown) {
   return new NextRequest("http://localhost/api/v1/pipelines", {
@@ -19,51 +19,51 @@ function reqPost(body: unknown) {
   });
 }
 
-const umFunil = () => [funilRow({ id: PIPE, name: "Pedidos", slug: "pedidos", is_default: true })];
+const onePipeline = () => [pipelineRow({ id: PIPE, name: "Orders", slug: "pedidos", is_default: true })];
 
 beforeEach(() => {
   vi.clearAllMocks();
 });
 
 describe("POST /api/v1/pipelines", () => {
-  it("sem auth → repassa a resposta do requireRole, sem escrever", async () => {
+  it("without auth → forwards the requireRole response without writing", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
     });
-    const db = makeDb({ pipelines: umFunil() });
+    const db = makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "Clínica" }));
     expect(res.status).toBe(401);
     expect(db.escritas).toEqual([]);
   });
 
-  /** O teste de 401 passaria igual se a rota pedisse `viewer`. Quem prova o papel é este. */
-  it("exige manager", async () => {
+  /** The 401 test would also pass if the route required `viewer`. This test verifies the role. */
+  it("requires manager", async () => {
     authOk();
-    makeDb({ pipelines: umFunil() });
+    makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     await POST(reqPost({ name: "Clínica" }));
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("nome já usado → 422 com a mensagem da regra, e NENHUMA escrita", async () => {
+  it("duplicate name → 422 with the rule's message and NO writes", async () => {
     authOk();
-    const db = makeDb({ pipelines: umFunil() });
+    const db = makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
-    const res = await POST(reqPost({ name: "pedidos" }));
+    const res = await POST(reqPost({ name: "orders" }));
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { message: string } };
-    expect(body.error.message).toBe("Já existe um funil chamado «Pedidos». Escolha outro nome.");
+    expect(body.error.message).toBe("A pipeline named «Orders» already exists. Choose another name.");
     expect(db.escritas).toEqual([]);
   });
 
-  it("cria o funil COM as quatro etapas, na mesma requisição", async () => {
-    // ⚠️ Funil sem etapa é quadro morto: o board abre sem coluna nenhuma e não
-    // recebe negócio. As etapas não são cortesia — são parte da criação.
+  it("creates the pipeline WITH all four stages in the same request", async () => {
+    // ⚠️ A pipeline without stages is a dead board: the board opens with no columns and
+    // receives no deals. Stages are not optional — they are part of creation.
     authOk();
-    const db = makeDb({ pipelines: umFunil() });
+    const db = makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "Clínica" }));
 
@@ -77,25 +77,25 @@ describe("POST /api/v1/pipelines", () => {
     });
 
     const stagesInsert = db.escritas.find((e) => e.table === "crm_stages");
-    const etapas = stagesInsert?.patch as Record<string, unknown>[];
-    expect(etapas).toHaveLength(4);
-    expect(etapas.map((e) => e.name)).toEqual(["Novo", "Em andamento", "Ganho", "Perdido"]);
-    expect(etapas.filter((e) => e.is_won)).toHaveLength(1);
-    expect(etapas.every((e) => e.organization_id === ORG_ID)).toBe(true);
+    const stages = stagesInsert?.patch as Record<string, unknown>[];
+    expect(stages).toHaveLength(4);
+    expect(stages.map((e) => e.name)).toEqual(["New", "In progress", "Won", "Lost"]);
+    expect(stages.filter((e) => e.is_won)).toHaveLength(1);
+    expect(stages.every((e) => e.organization_id === ORG_ID)).toBe(true);
   });
 
-  it("as etapas entram DEPOIS do funil — antes não haveria pipeline_id para elas", async () => {
+  it("stages are inserted AFTER the pipeline — they need its pipeline_id", async () => {
     authOk();
-    const db = makeDb({ pipelines: umFunil() });
+    const db = makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     await POST(reqPost({ name: "Clínica" }));
-    const ordem = db.escritas.map((e) => e.table);
-    expect(ordem.indexOf("crm_pipelines")).toBeLessThan(ordem.indexOf("crm_stages"));
+    const order = db.escritas.map((e) => e.table);
+    expect(order.indexOf("crm_pipelines")).toBeLessThan(order.indexOf("crm_stages"));
   });
 
-  it("o PRIMEIRO funil da organização nasce padrão", async () => {
-    // Instalação onde o gatilho de seed não rodou: sem isto a org fica sem
-    // funil padrão e todo lead criado sem funil escolhido some.
+  it("the organization's FIRST pipeline is created as the default", async () => {
+    // If the seed trigger did not run during installation, the organization has no
+    // default pipeline and every lead created without a selected pipeline disappears.
     authOk();
     const db = makeDb({ pipelines: [] });
     const { POST } = await import("./route");
@@ -103,20 +103,20 @@ describe("POST /api/v1/pipelines", () => {
     expect(db.escritas[0]?.patch).toMatchObject({ is_default: true });
   });
 
-  it("o segundo funil NÃO rouba o padrão de quem já é", async () => {
+  it("the second pipeline does NOT take the default from the existing one", async () => {
     authOk();
-    const db = makeDb({ pipelines: umFunil() });
+    const db = makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     await POST(reqPost({ name: "Clínica" }));
     expect(db.escritas[0]?.patch).toMatchObject({ is_default: false });
   });
 
-  it("slug não colide com o de funil ARQUIVADO — o índice único não é parcial", async () => {
+  it("slug does not collide with an ARCHIVED pipeline — the unique index is not partial", async () => {
     authOk();
     const db = makeDb({
       pipelines: [
-        ...umFunil(),
-        funilRow({ id: "f-velho", name: "Antiga clínica", slug: "clinica", is_archived: true }),
+        ...onePipeline(),
+        pipelineRow({ id: "f-velho", name: "Antiga clínica", slug: "clinica", is_archived: true }),
       ],
     });
     const { POST } = await import("./route");
@@ -124,9 +124,9 @@ describe("POST /api/v1/pipelines", () => {
     expect((db.escritas[0]?.patch as Record<string, unknown>).slug).not.toBe("clinica");
   });
 
-  it("emite audit pipeline.created", async () => {
+  it("emits audit pipeline.created", async () => {
     authOk();
-    makeDb({ pipelines: umFunil() });
+    makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     await POST(reqPost({ name: "Clínica" }));
     expect(audit).toHaveBeenCalledWith(
@@ -134,15 +134,10 @@ describe("POST /api/v1/pipelines", () => {
     );
   });
 
-  /**
-   * ⭐ A COMPENSAÇÃO. São duas escritas sem transação: se as etapas falharem, o
-   * funil não pode ficar de pé vazio — seria um quadro sem coluna, e o usuário
-   * não teria como saber que aquilo nasceu quebrado.
-   */
-  it("etapas falham → o funil recém-criado é APAGADO e a resposta é de erro", async () => {
+  it("stage creation fails → the newly created pipeline is DELETED and the response is an error", async () => {
     authOk();
     const db = makeDb({
-      pipelines: umFunil(),
+      pipelines: onePipeline(),
       writeError: (_n, table) =>
         table === "crm_stages" ? { code: "XX000", message: "boom" } : null,
     });
@@ -150,24 +145,24 @@ describe("POST /api/v1/pipelines", () => {
     const res = await POST(reqPost({ name: "Clínica" }));
 
     expect(res.status).toBe(500);
-    const compensacao = db.escritas.find((e) => e.tipo === "delete");
-    expect(compensacao?.table).toBe("crm_pipelines");
-    expect(compensacao?.filtros).toContainEqual(["organization_id", ORG_ID]);
+    const compensation = db.escritas.find((e) => e.tipo === "delete");
+    expect(compensation?.table).toBe("crm_pipelines");
+    expect(compensation?.filtros).toContainEqual(["organization_id", ORG_ID]);
     expect(audit).not.toHaveBeenCalledWith(expect.objectContaining({ action: "pipeline.created" }));
   });
 
-  it("nome em branco → 422, e nenhuma escrita", async () => {
+  it("blank name → 422 and no writes", async () => {
     authOk();
-    const db = makeDb({ pipelines: umFunil() });
+    const db = makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     const res = await POST(reqPost({ name: "   " }));
     expect(res.status).toBe(422);
     expect(db.escritas).toEqual([]);
   });
 
-  it("corpo que não é JSON → 400", async () => {
+  it("non-JSON body → 400", async () => {
     authOk();
-    makeDb({ pipelines: umFunil() });
+    makeDb({ pipelines: onePipeline() });
     const { POST } = await import("./route");
     const req = new NextRequest("http://localhost/api/v1/pipelines", {
       method: "POST",
@@ -178,26 +173,13 @@ describe("POST /api/v1/pipelines", () => {
   });
 });
 
-/**
- * ⭐ ISOLAMENTO ENTRE ORGANIZAÇÕES NA LISTAGEM DE FUNIS.
- *
- * Achado em QA de tela, não por leitura: o manager da `e2e-test-org`, com ela
- * ativa, abriu a lista e recebeu como PRIMEIRO item um funil da segunda
- * organização de que ele também é membro. A RLS autoriza as duas (ele é membro
- * das duas); quem devia recortar para a org ATIVA era a rota, e o
- * `ctx.organization_id` chegava ao handler sem ser usado.
- *
- * O caso só existe para quem tem mais de uma organização — por isso passou: os
- * testes anteriores usavam um usuário de uma org só, e a RLS mascarava a falta
- * do filtro. É o cenário do produto multi-tenant, não um canto.
- */
-describe("GET /api/v1/pipelines — org ativa", () => {
-  it("não devolve funil de OUTRA organização do mesmo usuário", async () => {
+  describe("GET /api/v1/pipelines — active organization", () => {
+  it("does not return a pipeline from another organization of the same user", async () => {
     authOk();
     const db = makeDb({
       pipelines: [
-        funilRow({ id: "p-minha", name: "Pedidos" }),
-        funilRow({ id: "p-alheia", name: "Funil da outra empresa", organization_id: OUTRA_ORG }),
+        pipelineRow({ id: "p-minha", name: "Orders" }),
+        pipelineRow({ id: "p-alheia", name: "Funil da outra empresa", organization_id: OTHER_ORG }),
       ],
     });
     const { GET } = await import("./route");
@@ -206,14 +188,14 @@ describe("GET /api/v1/pipelines — org ativa", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Array<{ id: string; organization_id: string }> };
     expect(body.data.map((p) => p.id)).toEqual(["p-minha"]);
-    // A asserção acima passaria com a lista vazia; esta separa "filtrou certo"
-    // de "não devolveu nada".
+    // The assertion above would pass with an empty list; this distinguishes "filtered correctly"
+    // from "returned nothing".
     expect(body.data).toHaveLength(1);
     expect(db.escritas).toEqual([]);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authorization is covered by its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

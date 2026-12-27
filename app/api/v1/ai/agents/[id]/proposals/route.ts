@@ -1,6 +1,6 @@
 /**
- * Épico Operação Visível (F3) — GET: propostas do flywheel da org para a tela
- * do agente (pendentes e aplicadas; a UI mostra o diff e o botão de aplicar).
+ * Visible Operations epic (F3) — GET: organization flywheel proposals for the agent
+ * screen (pending and applied; the UI shows the diff and the apply button).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -9,7 +9,7 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -25,19 +25,19 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("agent", { requestId, resource: "flywheel_proposals" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const parsed = querySchema.safeParse(
     Object.fromEntries(new URL(req.url).searchParams.entries()),
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -45,7 +45,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { status, limit } = parsed.data;
 
   const admin = createAdminClient();
-  // O agente existe nesta org? (as propostas são org-scoped; a tela é por agente)
+  // Does the agent exist in this organization? (proposals are org-scoped; the screen is per agent)
   const { data: agent } = await admin
     .from("ai_agents")
     .select("id")
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", org.orgId)
     .maybeSingle();
   if (!agent) {
-    return fail("not_found", t("Agente não encontrado nesta organização."), 404, { requestId });
+    return fail("not_found", t("Agent not found in this organization."), 404, { requestId });
   }
 
   let query = admin
@@ -69,7 +69,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const { data, error } = await query;
   if (error) {
-    return fail("internal_error", t("Falha ao carregar as propostas."), 500, { requestId });
+    return fail("internal_error", t("Failed to load the proposals."), 500, { requestId });
   }
   return ok({ items: data ?? [] }, { requestId });
 }

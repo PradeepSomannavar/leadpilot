@@ -1,0 +1,307 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { useUser } from "@/hooks/auth/AuthProvider";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
+import { useT } from "@/hooks/i18n/useT";
+import { useAssignableMembers } from "@/hooks/inbox/useAssignableMembers";
+import type { Sector } from "@/hooks/team/useSectors";
+import { PRIORITY_COLOR, URGENCY_STYLE } from "./priority-style";
+import {
+  groupByDueDate,
+  calculateDueDateUrgency,
+  isClosed,
+  type DueDateBucket,
+  type TaskPriority,
+  type Task,
+} from "@/lib/tasks/types";
+import { Check, Kanban, PencilSimple, Trash, UserCircle } from "@/lib/ui/icons";
+import { cn } from "@/lib/utils";
+
+const SEM_SETOR: ReadonlyMap<string, Sector> = new Map();
+
+interface Props {
+  tarefas: Task[];
+  podeEditar: boolean;
+  aoAlternarConcluida: (tarefa: Task) => Promise<unknown>;
+  aoEditar: (tarefa: Task) => void;
+  aoApagar: (tarefa: Task) => Promise<unknown>;
+  /**
+   * Mostrar de qual negócio é cada tarefa, com o atalho para ele. A tela de
+   * Tarefas mostra;
+   */
+  mostrarNegocio?: boolean;
+  /**
+   * O setor de cada responsável, para o chip da tarefa. Quem monta é a tela de
+   * Tarefas, que já busca setores e equipe — e só com o módulo opcional ligado …
+   */
+  setorDoResponsavel?: ReadonlyMap<string, Sector>;
+}
+
+function Linha({
+  tarefa,
+  podeEditar,
+  aoAlternarConcluida,
+  aoEditar,
+  aoApagar,
+  mostrarNegocio,
+  nomeDoResponsavel,
+  setor,
+}: {
+  tarefa: Task;
+  podeEditar: boolean;
+  aoAlternarConcluida: (t: Task) => Promise<unknown>;
+  aoEditar: (t: Task) => void;
+  aoApagar: (t: Task) => Promise<unknown>;
+  mostrarNegocio: boolean;
+  /** Já resolvido por quem monta a lista; `null` = sem responsável conhecido. */
+  nomeDoResponsavel: string | null;
+  setor?: Sector | null;
+}) {
+  const t = useT();
+  const tag = useLanguageTag();
+  const [ocupada, setOcupada] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
+
+  const encerrada = isClosed(tarefa);
+  const urgencia = calculateDueDateUrgency(tarefa);
+  const estiloUrgencia = URGENCY_STYLE[urgencia];
+
+  const rotuloDaPrioridade: Record<TaskPriority, string> = {
+    low: t("Low"),
+    medium: t("Medium"),
+    high: t("High"),
+    urgent: t("Urgent"),
+  };
+
+  async function comBloqueio(acao: () => Promise<unknown>) {
+    setOcupada(true);
+    try {
+      await acao();
+    } finally {
+      setOcupada(false);
+    }
+  }
+
+  return (
+    <div
+      className={cn(
+        "group flex items-start gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/40",
+        encerrada && "opacity-60",
+      )}
+    >
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={encerrada}
+        aria-label={encerrada ? t("Reopen the task") : t("Mark as complete")}
+        disabled={ocupada || !podeEditar}
+        onClick={() => comBloqueio(() => aoAlternarConcluida(tarefa))}
+        className={cn(
+          // O `before` estende a área de toque a 44px sem crescer o desenho de 16px.
+          "relative mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5 pointer-coarse:before:content-['']",
+          encerrada
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-muted-foreground/40 hover:border-primary",
+        )}
+      >
+        {encerrada ? <Check size={12} weight="bold" aria-hidden /> : null}
+      </button>
+
+      <div className="min-w-0 flex-1">
+        <p
+          className={cn(
+            "text-sm font-medium",
+            encerrada && "text-muted-foreground line-through",
+          )}
+        >
+          {tarefa.title}
+        </p>
+        {tarefa.description ? (
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{tarefa.description}</p>
+        ) : null}
+
+        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+          <span
+            className={cn(
+              "rounded-full px-2 py-0.5 font-medium",
+              PRIORITY_COLOR[tarefa.priority],
+            )}
+          >
+            {rotuloDaPrioridade[tarefa.priority]}
+          </span>
+          <span
+            className={cn(
+              "flex items-center gap-1",
+              estiloUrgencia.textoPrazo,
+            )}
+          >
+            {estiloUrgencia.icone ? (
+              <span aria-hidden>{estiloUrgencia.icone}</span>
+            ) : null}
+            {tarefa.due_date
+              ? new Date(tarefa.due_date).toLocaleString(tag, {
+                  day: "2-digit",
+                  month: "2-digit",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : t("No deadline")}
+          </span>
+          {nomeDoResponsavel ? (
+            <span className="flex items-center gap-1 text-muted-foreground">
+              <UserCircle size={12} aria-hidden />
+              {nomeDoResponsavel}
+            </span>
+          ) : null}
+          {setor ? (
+            <span
+              className="inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-medium border"
+              style={{
+                backgroundColor: setor.color ? `${setor.color}18` : undefined,
+                color: setor.color ?? undefined,
+                borderColor: setor.color ? `${setor.color}35` : undefined,
+              }}
+            >
+              {setor.name}
+            </span>
+          ) : null}
+          {mostrarNegocio && tarefa.lead ? (
+            <Link
+              href={`/app/leads/${tarefa.lead.id}`}
+              className="flex min-w-0 max-w-[16rem] items-center gap-1 text-muted-foreground hover:text-foreground hover:underline"
+              title={tarefa.lead.title}
+            >
+              <Kanban size={12} aria-hidden className="shrink-0" />
+              <span className="truncate">{tarefa.lead.title}</span>
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      {podeEditar ? (
+        // Escondidas até o hover SÓ onde existe hover: no toque elas ficavam
+        // invisíveis. Mesma regra de `components/kanban/KanbanCardActions.tsx`.
+        <div className="flex shrink-0 items-center gap-1 transition-opacity focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:h-7 md:w-7"
+            aria-label={t("Edit the task")}
+            onClick={() => aoEditar(tarefa)}
+          >
+            <PencilSimple size={14} aria-hidden />
+          </Button>
+          {/*
+            Confirmação em DOIS TOQUES no lugar de `confirm()`, que era o do
+            original: `window.confirm` é bloqueado em iframe, ignora o tema e
+            não passa por `t()` — o texto sai no idioma do navegador, não no da
+            organização.
+          */}
+          {confirmando ? (
+            <Button
+              variant="destructive"
+              size="sm"
+              className="px-2 text-[11px] md:h-7"
+              disabled={ocupada}
+              onClick={() => comBloqueio(() => aoApagar(tarefa))}
+            >
+              {t("Confirm")}
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="md:h-7 md:w-7"
+              aria-label={t("Delete the task")}
+              onClick={() => setConfirmando(true)}
+              onBlur={() => setConfirmando(false)}
+            >
+              <Trash size={14} aria-hidden />
+            </Button>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+export function TaskList({
+  tarefas,
+  podeEditar,
+  aoAlternarConcluida,
+  aoEditar,
+  aoApagar,
+  mostrarNegocio = true,
+  setorDoResponsavel = SEM_SETOR,
+}: Props) {
+  const t = useT();
+  const usuario = useUser();
+  const grupos = groupByDueDate(tarefas);
+  // Os nomes vêm da lista de responsáveis, que é `agent`+ na rota: para quem só
+  // lê, a consulta nem sai e a linha fica sem o nome — nunca com um id cru.
+  const membros = useAssignableMembers(podeEditar);
+  const nomes = new Map((membros.data ?? []).map((m) => [m.user_id, m.full_name]));
+
+
+  function nomeDoResponsavel(tarefa: Task): string | null {
+    if (!tarefa.assigned_to) return null;
+    if (tarefa.assigned_to === usuario.id) return t("Me");
+    return nomes.get(tarefa.assigned_to) ?? null;
+  }
+
+  const rotuloDaFaixa: Record<DueDateBucket, string> = {
+    atrasada: t("Overdue"),
+    hoje: t("Today"),
+    esta_semana: t("This week"),
+    mais_tarde: t("Later"),
+    sem_prazo: t("No deadline"),
+    encerrada: t("Closed"),
+  };
+
+  if (grupos.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed p-10 text-center">
+        <p className="text-sm font-medium">{t("No tasks here")}</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {t("While this is empty, what was agreed on lives only in someone's memory.")}
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {grupos.map((grupo) => (
+        <section key={grupo.faixa}>
+          <h2
+            className={cn(
+              "mb-1 px-3 text-xs font-semibold uppercase tracking-wider",
+              grupo.faixa === "atrasada" ? "text-destructive" : "text-muted-foreground",
+            )}
+          >
+            {rotuloDaFaixa[grupo.faixa]}
+          </h2>
+          <div className="rounded-xl border bg-card py-1">
+            {grupo.tarefas.map((tarefa) => (
+              <Linha
+                key={tarefa.id}
+                tarefa={tarefa}
+                podeEditar={podeEditar}
+                aoAlternarConcluida={aoAlternarConcluida}
+                aoEditar={aoEditar}
+                aoApagar={aoApagar}
+                mostrarNegocio={mostrarNegocio}
+                nomeDoResponsavel={nomeDoResponsavel(tarefa)}
+                setor={tarefa.assigned_to ? setorDoResponsavel.get(tarefa.assigned_to) : null}
+              />
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}

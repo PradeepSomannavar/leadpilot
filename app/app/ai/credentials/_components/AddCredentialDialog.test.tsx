@@ -1,15 +1,11 @@
-/**
- * O diálogo pedia "Provider / Label / API key" e nada mais. Quem nunca abriu
- * conta num provedor não sabia qual escolher nem onde a chave mora.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AddCredentialDialog } from "./AddCredentialDialog";
-import type { ProvedorComChave } from "@/lib/ai/pontos/provedores";
+import type { ProviderWithKey } from "@/lib/ai/points/providers";
 
 const api = vi.hoisted(() => ({ post: vi.fn() }));
-/** O `toast` é lido nas asserções: o aviso do provedor da assinatura sai por ele (#2952). */
+/** Assert against `toast`, which displays the subscription provider notice (#2952). */
 const toast = vi.hoisted(() => ({
   success: vi.fn(),
   error: vi.fn(),
@@ -21,37 +17,37 @@ vi.mock("../_actions", () => ({ refreshCredentialsView: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("sonner", () => ({ toast }));
 
-function montar(providerInicial?: ProvedorComChave) {
+function mount(initialProvider?: ProviderWithKey) {
   const client = new QueryClient();
   return render(
     <QueryClientProvider client={client}>
-      <AddCredentialDialog open onOpenChange={() => {}} providerInicial={providerInicial} />
+      <AddCredentialDialog open onOpenChange={() => {}} providerInicial={initialProvider} />
     </QueryClientProvider>,
   );
 }
 
-describe("AddCredentialDialog — ajuda ao escolher", () => {
-  it("mostra quando usar o provedor selecionado (Anthropic por padrão)", () => {
-    montar();
-    expect(screen.getByText(/padrão recomendado para conversar com o cliente/)).toBeInTheDocument();
+describe("AddCredentialDialog — provider guidance", () => {
+  it("explains when to use the selected provider, defaulting to Anthropic", () => {
+    mount();
+    expect(screen.getByText(/The recommended default for talking with the customer:/)).toBeInTheDocument();
   });
 
-  it("linka para onde pegar a chave do provedor selecionado", () => {
-    montar();
-    expect(screen.getByRole("link", { name: "Onde pegar a chave" })).toHaveAttribute(
+  it("links to where the selected provider issues keys", () => {
+    mount();
+    expect(screen.getByRole("link", { name: "Where to get the key" })).toHaveAttribute(
       "href",
       "https://console.anthropic.com/settings/keys",
     );
   });
 
-  it("o nome é opcional: só a chave salva, com o nome do provedor", async () => {
-    // Medido em campo: o leigo colava só a chave e era barrado num "Nome"
-    // obrigatório que não entendia.
+  it("saves with just a key and uses the provider name if no name is entered", async () => {
+    // Observed in use: people pasted just the key and got stuck on a required
+    // "Name" field they did not understand.
     api.post.mockResolvedValue({ data: { id: "c1" } });
-    montar("typesafe");
-    expect(screen.getByLabelText("Nome")).not.toBeRequired();
-    fireEvent.change(screen.getByLabelText("Chave"), { target: { value: "apikey_0123456789abcdef" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    mount("typesafe");
+    expect(screen.getByLabelText("Name")).not.toBeRequired();
+    fireEvent.change(screen.getByLabelText("Key"), { target: { value: "apikey_0123456789abcdef" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
     expect(api.post).toHaveBeenCalledWith("/api/v1/ai/credentials", {
       provider: "typesafe",
@@ -60,31 +56,31 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
     });
   });
 
-  it("placeholder da chave é o prefixo do provedor, não 'sk-...' genérico", () => {
-    montar();
-    expect(screen.getByLabelText("Chave")).toHaveAttribute("placeholder", "sk-ant-…");
+  it("uses the provider's key prefix instead of a generic 'sk-...' placeholder", () => {
+    mount();
+    expect(screen.getByLabelText("Key")).toHaveAttribute("placeholder", "sk-ant-…");
   });
 
-  it("provedor personalizado: pede a base URL e SÓ grava depois do teste passar", async () => {
-    // Medido: o endereço é escolha do operador, então há algo a provar ANTES
-    // de gravar. O teste falha aqui — e a criação nem chega a ser chamada.
+  it("asks for the custom provider's base URL and saves only after a successful test", async () => {
+    // The operator chooses the address, so validate it first. Here the
+    // connectivity test fails and creation is never called.
     api.post.mockClear();
     api.post.mockImplementation((url: string) =>
       url.endsWith("/credentials/test")
         ? Promise.resolve({ data: { ok: false, models: [], error: "provider_status_404" } })
         : Promise.resolve({ data: { id: "c1" } }),
     );
-    montar("custom");
+    mount("custom");
 
-    expect(screen.getByLabelText("Endereço (base URL)")).toBeInTheDocument();
+    expect(screen.getByLabelText("Address (base URL)")).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText("Chave"), {
+    fireEvent.change(screen.getByLabelText("Key"), {
       target: { value: "sk-gateway-0123456789" },
     });
-    fireEvent.change(screen.getByLabelText("Endereço (base URL)"), {
+    fireEvent.change(screen.getByLabelText("Address (base URL)"), {
       target: { value: "https://gw.exemplo/v1" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/api/v1/ai/credentials/test", {
@@ -93,34 +89,34 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
       }),
     );
 
-    // Nada gravado: com o teste reprovado, a criação não acontece.
+    // The failed connectivity test prevents creation.
     expect(api.post).not.toHaveBeenCalledWith("/api/v1/ai/credentials", expect.anything());
 
-    // E a tela diz o que deu errado, no campo que a pessoa acabou de preencher.
-    expect(await screen.findByText(/não respondeu em \/models/)).toBeInTheDocument();
+    // Explain the failure on the field the person just filled in.
+    expect(await screen.findByText(/didn't respond at \/models/)).toBeInTheDocument();
   });
 
-  it("provedor personalizado: teste aprovado, aí sim a credencial é criada", async () => {
+  it("creates the custom provider credential after the connectivity test succeeds", async () => {
     api.post.mockClear();
     api.post.mockImplementation((url: string) =>
       url.endsWith("/credentials/test")
         ? Promise.resolve({ data: { ok: true, models: ["gpt-x"], error: null } })
         : Promise.resolve({ data: { id: "c2" } }),
     );
-    montar("custom");
+    mount("custom");
 
-    fireEvent.change(screen.getByLabelText("Chave"), {
+    fireEvent.change(screen.getByLabelText("Key"), {
       target: { value: "sk-gateway-0123456789" },
     });
-    fireEvent.change(screen.getByLabelText("Endereço (base URL)"), {
+    fireEvent.change(screen.getByLabelText("Address (base URL)"), {
       target: { value: "https://gw.exemplo/v1" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
     await waitFor(() =>
       expect(api.post).toHaveBeenCalledWith("/api/v1/ai/credentials", {
         provider: "custom",
-        label: "Provedor personalizado (compatível com OpenAI)",
+        label: "Custom provider (OpenAI-compatible)",
         api_key: "sk-gateway-0123456789",
         base_url: "https://gw.exemplo/v1",
       }),
@@ -128,46 +124,40 @@ describe("AddCredentialDialog — ajuda ao escolher", () => {
   });
 });
 
-/**
- * (#2952) Com a credencial da assinatura validada, o formulário ainda exigia
- * uma chave que NÃO existe para esse provedor — a conta se conecta pelo login
- * (PKCE). O vazio passa a ser aceito SÓ ali; nos demais provedores a chave
- * continua sendo cobrada com o mesmo rigor de antes.
- */
-describe("AddCredentialDialog — a chave no provedor da assinatura (#2952)", () => {
-  const MENSAGEM_DA_ASSINATURA =
-    "A conta do ChatGPT não se cadastra colando uma chave: ela se conecta pelo botão de login em IA › Credenciais.";
+describe("AddCredentialDialog — subscription provider credentials (#2952)", () => {
+  const SUBSCRIPTION_MESSAGE =
+    "The ChatGPT account isn't registered by pasting a key: it connects through the login button in AI › Credentials.";
 
-  it("aceita salvar sem chave e diz onde a conta se conecta", async () => {
+  it("accepts a blank key and explains where to connect the account", async () => {
     api.post.mockClear();
     toast.error.mockClear();
-    montar("openai-assinatura");
+    mount("openai-assinatura");
 
-    // Sem chave a colar: o campo deixa de ser obrigatório e a tela explica o caminho.
-    expect(screen.getByLabelText("Chave")).not.toBeRequired();
-    expect(screen.getByText(MENSAGEM_DA_ASSINATURA)).toBeInTheDocument();
+    // There is no key to paste, so the field is optional and the screen explains where to connect.
+    expect(screen.getByLabelText("Key")).not.toBeRequired();
+    expect(screen.getByText(SUBSCRIPTION_MESSAGE)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
-    // O vazio é aceito (nenhum erro de campo) — e nada é enviado: um POST com
-    // chave vazia só gastaria a volta para a rota devolver esta mesma frase.
+    // A blank key causes no field error and sends no request. Posting an
+    // empty key would only make the route return the same message.
     await waitFor(() =>
-      expect(toast.error).toHaveBeenCalledWith(MENSAGEM_DA_ASSINATURA),
+      expect(toast.error).toHaveBeenCalledWith(SUBSCRIPTION_MESSAGE),
     );
-    expect(screen.queryByText("Chave muito curta")).not.toBeInTheDocument();
+    expect(screen.queryByText("Key too short")).not.toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 
-  it("nos outros provedores a chave continua obrigatória e com o mesmo mínimo", async () => {
+  it("still requires a key with the same minimum length for other providers", async () => {
     api.post.mockClear();
-    montar("anthropic");
+    mount("anthropic");
 
-    expect(screen.getByLabelText("Chave")).toBeRequired();
+    expect(screen.getByLabelText("Key")).toBeRequired();
 
-    fireEvent.change(screen.getByLabelText("Chave"), { target: { value: "curta" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar e validar" }));
+    fireEvent.change(screen.getByLabelText("Key"), { target: { value: "curta" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save and validate" }));
 
-    expect(await screen.findByText("Chave muito curta")).toBeInTheDocument();
+    expect(await screen.findByText("Key too short")).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
 });

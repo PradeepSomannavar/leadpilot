@@ -1,40 +1,29 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/admin/tenants/[id]/suspend (S-11.08)
- *
- * Suspensão ADMINISTRATIVA pela função definer `fn_suspender_organizacao`, numa
- * transação só: status + tipo, jobs `pending` → `failed`, mensagens `queued` →
- * `failed` e `event_log tenant.suspended`. Antes era leitura, UPDATE e um
- * `event_log` solto sem await — não atômico.
- *
- * Body `{reason}` (10–500). O tipo NÃO vem do body: pela sessão é sempre
- * 'administrativa'. Exige `requirePlatformAdminEscrita()` (scope full + MFA).
- * Resposta: o jsonb da função, `{changed, motivo?}`.
- */
+/** POST /api/v1/admin/tenants/[id]/suspend (S-11.08) */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import type { SuspensionType } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 
 const bodySchema = z.object({
   reason: z
     .string()
-    .min(10, "Motivo deve ter ao menos 10 caracteres")
-    .max(500, "Motivo deve ter no máximo 500 caracteres"),
+    .min(10, "The reason must have at least 10 characters")
+    .max(500, "The reason must have at most 500 characters"),
 });
-const resultadoSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
-const MENSAGEM_DE_RETENTAR = "Outra operação está em andamento para esta empresa. Tente de novo em instantes.";
-const KIND: TipoDeSuspensao = "administrativa";
+const resultSchema = z.object({ changed: z.boolean(), motivo: z.string().optional() });
+const RETRY_MESSAGE = "Another operation is in progress for this company. Try again in a moment.";
+const KIND: SuspensionType = "administrativa";
 
 export async function POST(
   req: NextRequest,
@@ -48,9 +37,9 @@ export async function POST(
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   let body: z.infer<typeof bodySchema>;
@@ -61,7 +50,7 @@ export async function POST(
   }
 
   const admin = createAdminClient();
-  // Só para o 404 e o slug do audit; a decisão e a escrita são da função.
+  // Only for the 404 and the audit slug; the function decides and writes.
   const { data: org, error: orgError } = await admin
     .from("organizations")
     .select("id, slug")
@@ -77,18 +66,17 @@ export async function POST(
     p_motivo: body.reason,
     p_ator: adminCtx.user.id,
   });
-  // 40001 = `appointment_notice_busy`: o descarte da fila avisa o Meet com
-  // trava SEM espera (esperar ali, com a linha da org em `for update`, arrisca
-  // deadlock). A transação inteira voltou; quem tenta de novo passa.
+  // 40001 = `appointment_notice_busy`: clearing the queue notifies Meet with
+  // a NO-WAIT lock; waiting there while holding the org row `for update` is risky.
   if (error?.code === "40001") {
-    return fail("retry_later", MENSAGEM_DE_RETENTAR, 409, { requestId });
+    return fail("retry_later", RETRY_MESSAGE, 409, { requestId });
   }
-  const resultado = resultadoSchema.safeParse(data);
-  if (error || !resultado.success) {
+  const result = resultSchema.safeParse(data);
+  if (error || !result.success) {
     return fail("internal_error", "Failed to suspend tenant", 500, { requestId });
   }
 
-  if (resultado.data.changed) {
+  if (result.data.changed) {
     void audit({
       action: "tenant.suspended",
       actorUserId: adminCtx.user.id,
@@ -102,10 +90,8 @@ export async function POST(
     });
   }
 
-  // #3696: `org_status` vai dentro do snapshot de permissões de cada membro;
-  // com a etiqueta da organização, a suspensão derruba o de todos eles de uma
-  // vez — sem isto, a empresa suspensa seguiria "operante" por até 30 s.
-  invalidarOrg(tenantId);
+  // #3696: `org_status` is part of each member's permission snapshot;
+  invalidateOrganization(tenantId);
 
-  return ok(resultado.data, { requestId });
+  return ok(result.data, { requestId });
 }

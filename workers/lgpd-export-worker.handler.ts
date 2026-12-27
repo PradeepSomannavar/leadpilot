@@ -1,9 +1,4 @@
-/**
- * Handler adapter exposing lgpd-export-worker to the event_log dispatcher.
- *
- * Consumed key: `lgpd-export-worker.v1` — recorded in
- * `event_log.consumed_by[]` so retries skip already-completed runs.
- */
+/** Handler adapter exposing lgpd-export-worker to the event_log dispatcher. */
 
 import type { EventHandler } from "@/lib/event-log/dispatcher";
 import { processLgpdExport } from "@/workers/lgpd-export-worker";

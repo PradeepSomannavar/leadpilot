@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useT } from "@/hooks/i18n/useT";
 
-import { PROVEDORES } from "@/lib/ai/pontos/provedores";
+import { CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 
 interface Props {
@@ -25,23 +25,15 @@ interface Props {
   isPending: boolean;
 }
 
-function diffArr(prev: string[], next: string[]) {
+function compareArrays(prev: string[], next: string[]) {
   const added = next.filter((x) => !prev.includes(x));
   const removed = prev.filter((x) => !next.includes(x));
   return { added, removed };
 }
 
-/**
- * `openai` → "OpenAI (GPT)".
- *
- * A caixa mostrava o id cru (`Provider: openai`) — inglês de manual, e um nome
- * que o dono da clínica não reconhece. O rótulo é o MESMO da lista que ele já
- * viu na tela de Credenciais; quem não estiver nessa lista (id semeado por
- * migration antiga, provedor renomeado) cai no próprio id, que é melhor do que
- * sumir com a informação.
- */
-function rotuloDoProvedor(id: string): string {
-  return PROVEDORES.find((p) => p.id === id)?.rotulo ?? id;
+/** `openai` → "OpenAI (GPT)". */
+function providerLabel(id: string): string {
+  return CONVERSATION_PROVIDERS.find((p) => p.id === id)?.rotulo ?? id;
 }
 
 export function PublishConfirmDialog({
@@ -53,7 +45,7 @@ export function PublishConfirmDialog({
   isPending,
 }: Props) {
   const t = useT();
-  const toolsDiff = diffArr(published?.tool_ids ?? [], draft.tool_ids);
+  const toolDifferences = compareArrays(published?.tool_ids ?? [], draft.tool_ids);
   const promptDeltaChars =
     draft.system_prompt.length - (published?.system_prompt.length ?? 0);
   const modelChanged = !published || draft.model !== published.model;
@@ -64,18 +56,18 @@ export function PublishConfirmDialog({
       <AlertDialogContent className="max-w-lg">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {t("Publicar v")}
+            {t("Publish v")}
             {draft.version_number}?
           </AlertDialogTitle>
           <AlertDialogDescription>
             {published ? (
               <>
-                {t("Esta versão se tornará a ativa no atendimento. A versão atual (")}
+                {t("This version will become the active one in conversations. The current version (")}
                 {`v${published.version_number}`}
-                {t(") continua guardada no histórico, mas deixa de atender.")}
+                {t(") stays saved in the history, but stops handling conversations.")}
               </>
             ) : (
-              t("Esta versão se tornará a ativa no atendimento. É a primeira publicação deste agente.")
+              t("This version will become the active one in conversations. It's the first publication of this agent.")
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -83,42 +75,42 @@ export function PublishConfirmDialog({
         <div className="space-y-2 rounded-md border border-border/60 p-3 text-xs">
           {providerChanged ? (
             <p>
-              <strong>{t("Empresa:")}</strong>{" "}
+              <strong>{t("Company:")}</strong>{" "}
               {published
-                ? `${rotuloDoProvedor(published.provider)} → ${rotuloDoProvedor(draft.provider)}`
-                : rotuloDoProvedor(draft.provider)}
+                ? `${providerLabel(published.provider)} → ${providerLabel(draft.provider)}`
+                : providerLabel(draft.provider)}
             </p>
           ) : null}
           {modelChanged ? (
             <p>
-              <strong>{t("Modelo:")}</strong>{" "}
+              <strong>{t("Model:")}</strong>{" "}
               {published ? `${published.model} → ${draft.model}` : draft.model}
             </p>
           ) : null}
-          {toolsDiff.added.length > 0 ? (
+          {toolDifferences.added.length > 0 ? (
             <p>
-              <strong>{t("Tools adicionadas:")}</strong> {toolsDiff.added.join(", ")}
+              <strong>{t("Tools added:")}</strong> {toolDifferences.added.join(", ")}
             </p>
           ) : null}
-          {toolsDiff.removed.length > 0 ? (
+          {toolDifferences.removed.length > 0 ? (
             <p>
-              <strong>{t("Tools removidas:")}</strong> {toolsDiff.removed.join(", ")}
+              <strong>{t("Tools removed:")}</strong> {toolDifferences.removed.join(", ")}
             </p>
           ) : null}
           <p>
             <strong>{t("Prompt:")}</strong>{" "}
             {promptDeltaChars > 0
-              ? `${promptDeltaChars} ${t("caracteres a mais")}`
+              ? `${promptDeltaChars} ${t("more characters")}`
               : promptDeltaChars < 0
-                ? `${Math.abs(promptDeltaChars)} ${t("caracteres a menos")}`
-                : t("sem alteração")}
+                ? `${Math.abs(promptDeltaChars)} ${t("fewer characters")}`
+                : t("no change")}
           </p>
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction onClick={onConfirm} disabled={isPending}>
-            {isPending ? t("Publicando…") : `${t("Publicar v")}${draft.version_number}`}
+            {isPending ? t("Publishing…") : `${t("Publish v")}${draft.version_number}`}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

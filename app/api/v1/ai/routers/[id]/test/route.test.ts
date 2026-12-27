@@ -7,16 +7,8 @@ import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent } from "@/lib/agent-engine/agent/intent-classifier";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
-import type { EstadoDaTarefa } from "@/lib/ai/decisao/config";
-import { consultarJevNoRoteador, registrarRoteadorDoJev, type EscolhaDoJev } from "@/lib/ai/decisao/roteador";
-
-/**
- * Task 6 (Fase 3 — Intent Router) — POST /api/v1/ai/routers/:id/test:
- *  - classifica uma mensagem de TESTE reusando loadActiveRouter/classifyIntent
- *    (Tasks 2-3, o MESMO seam do runtime);
- *  - devolve intent_name/confidence/agent_id/agent_name SEM gravar em
- *    ai_router_decisions (telemetria de decisão real, não de teste).
- */
+import type { TaskState } from "@/lib/ai/decision/config";
+import { consultJevInRouter, recordJevRouter, type JevChoice } from "@/lib/ai/decision/router";
 
 import type * as Credenciais from "@/lib/agent-engine/edge/llm/credentials";
 
@@ -27,15 +19,15 @@ vi.mock("@/lib/ai/skills/db", () => ({ getSkillsPool: vi.fn(() => ({})) }));
 vi.mock("@/lib/agent-engine/agent/router-config", () => ({ loadActiveRouter: vi.fn() }));
 vi.mock("@/lib/agent-engine/agent/intent-classifier", () => ({ classifyIntent: vi.fn() }));
 vi.mock("@/lib/env", () => ({ env: { ANTHROPIC_API_KEY: "test-key" } }));
-// A pergunta "a empresa tem a IA de sempre?" (decisão B, doc 89). Padrão: tem.
-const { temIaDeSempre } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
+// The question "does the company have the always-on AI?" (decision B, doc 89). Default: yes.
+const { temIaDeSempre: hasAlwaysOnAi } = vi.hoisted(() => ({ temIaDeSempre: vi.fn(async () => true) }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", async (original) => ({
   ...(await original<typeof Credenciais>()),
-  temIaDeSempre,
+  hasUsualAi: hasAlwaysOnAi,
 }));
-vi.mock("@/lib/ai/decisao/roteador", () => ({
-  consultarJevNoRoteador: vi.fn(),
-  registrarRoteadorDoJev: vi.fn(async () => undefined),
+vi.mock("@/lib/ai/decision/router", () => ({
+  consultJevInRouter: vi.fn(),
+  recordJevRouter: vi.fn(async () => undefined),
 }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
@@ -51,7 +43,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -91,10 +83,10 @@ function makeAdminStub(opts: { routerFound: boolean; agentName?: string | null; 
             return this;
           },
           maybeSingle() {
-            const nome = opts.nomes?.[String(id)];
+            const name = opts.nomes?.[String(id)];
             return Promise.resolve({
-              data: nome
-                ? { name: nome }
+              data: name
+                ? { name: name }
                 : opts.agentName !== undefined
                   ? { name: opts.agentName }
                   : { name: "Agente Vendas" },
@@ -119,19 +111,19 @@ function ctx() {
   return { params: Promise.resolve({ id: ROUTER_ID }) };
 }
 
-/** O Jev no clique de teste: o estado da tarefa e a escolha dele. */
-function jevCom(estado: EstadoDaTarefa, escolha: EscolhaDoJev | null, modo: "comparacao" | "sob_demanda" = "comparacao") {
-  vi.mocked(consultarJevNoRoteador).mockReturnValue({
-    modo: Promise.resolve(modo),
-    estado: Promise.resolve(estado),
-    escolha: Promise.resolve(escolha),
+/** The Jev on the test click: the task state and its choice. */
+function jevWith(state: TaskState, choice: JevChoice | null, mode: "comparacao" | "sob_demanda" = "comparacao") {
+  vi.mocked(consultJevInRouter).mockReturnValue({
+    modo: Promise.resolve(mode),
+    estado: Promise.resolve(state),
+    escolha: Promise.resolve(choice),
     observar: vi.fn(),
   });
 }
 
-function escolhaDoJev(intentName: string | null, confidence: number, estado: "observando" | "decidindo"): EscolhaDoJev {
+function jevChoice(intentName: string | null, confidence: number, state: "observando" | "decidindo"): JevChoice {
   return {
-    estado,
+    estado: state,
     veredito: { intentName, confidence },
     confianca: 0.9,
     modelo: "jev-1.13.0",
@@ -143,11 +135,11 @@ function escolhaDoJev(intentName: string | null, confidence: number, estado: "ob
 
 beforeEach(() => {
   vi.clearAllMocks();
-  jevCom("desligada", null);
+  jevWith("desligada", null);
 });
 
 describe("POST /api/v1/ai/routers/:id/test", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("no auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -157,12 +149,12 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     expect(res.status).toBe(401);
   });
 
-  it("classifica e devolve intent_name/confidence/agent_id/agent_name, sem gravar ai_router_decisions", async () => {
+  it("classifies and returns intent_name/confidence/agent_id/agent_name, without writing ai_router_decisions", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true, agentName: "Agente Vendas" }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue({
       id: ROUTER_ID,
-      name: "Roteador",
+      name: "Router",
       classifierModel: "claude-haiku-4-5",
       classifierProvider: null,
       sticky: true,
@@ -189,32 +181,28 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
       min_confidence: 0.6,
       agent_id: AGENT_ID,
       agent_name: "Agente Vendas",
-      // Jev desligado: a tela não mostra o lado dele.
+      // Jev off: the screen doesn't show its side.
       jev: null,
     });
 
-    // classifyIntent chamado com leadId/jobId null (nunca um uuid inventado —
-    // violaria a FK de llm_calls.contact_id/job_id).
+    // classifyIntent called with leadId/jobId null (never an invented uuid —
+    // it would violate the llm_calls.contact_id/job_id FK).
     const [, , classifyInput] = vi.mocked(classifyIntent).mock.calls[0]!;
     expect(classifyInput.leadId).toBeNull();
     expect(classifyInput.jobId).toBeNull();
 
-    // NUNCA grava em ai_router_decisions — a única tabela tocada é ai_routers
-    // (leitura) e ai_agents (leitura do nome); nenhuma chamada de INSERT/DELETE.
+    // NEVER writes to ai_router_decisions — the only tables touched are ai_routers
+    // (read) and ai_agents (name read); no INSERT/DELETE calls.
     const admin = vi.mocked(createAdminClient).mock.results[0]!.value as { from: (t: string) => unknown };
     expect(() => admin.from("ai_router_decisions")).toThrow();
   });
 
-  it("SEM veredito, a confiança volta null — nunca zero", async () => {
-    // `?? 0` aqui dizia "o classificador tem certeza de que não é nada" para o
-    // caso em que ele não disse nada. A tela local escapava por checar
-    // `intent_name` antes de exibir, mas isto é `/api/v1/` — todo outro
-    // consumidor leria a invenção como medição.
+  it("WITHOUT a verdict, confidence comes back null — never zero", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue({
       id: ROUTER_ID,
-      name: "Roteador",
+      name: "Router",
       classifierModel: "claude-haiku-4-5",
       classifierProvider: null,
       sticky: true,
@@ -235,12 +223,12 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     expect(body.data.confidence, "ausência de veredito não é confiança zero").toBeNull();
   });
 
-  it("confidence abaixo do min_confidence → não casa o membro, cai no fallback do router (espelha resolve-turn-agent)", async () => {
+  it("confidence below min_confidence → doesn't match the member, falls back to the router fallback (mirrors resolve-turn-agent)", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true, agentName: "Agente Fallback" }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue({
       id: ROUTER_ID,
-      name: "Roteador",
+      name: "Router",
       classifierModel: "claude-haiku-4-5",
       classifierProvider: null,
       sticky: true,
@@ -259,9 +247,6 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     const body = (await res.json()) as {
       data: { intent_name: string | null; confidence: number; min_confidence: number; agent_id: string | null; agent_name: string | null };
     };
-    // intent_name reporta o que o classificador viu, mas agent_id NÃO é o
-    // membro "vendas" — confidence 0.4 < min_confidence 0.6 cai no fallback,
-    // igual à produção (resolve-turn-agent.ts:193).
     expect(body.data).toEqual({
       ia_consultada: true,
       modo_roteador: "comparacao",
@@ -274,7 +259,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     });
   });
 
-  it("router não está ativo (loadActiveRouter não devolve este id) → 409 state_conflict", async () => {
+  it("router isn't active (loadActiveRouter doesn't return this id) → 409 state_conflict", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: true }) as never);
     vi.mocked(loadActiveRouter).mockResolvedValue(null);
@@ -285,7 +270,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     expect(classifyIntent).not.toHaveBeenCalled();
   });
 
-  it("router não encontrado na org → 404", async () => {
+  it("router not found in the org → 404", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub({ routerFound: false }) as never);
 
@@ -295,21 +280,21 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
     expect(loadActiveRouter).not.toHaveBeenCalled();
   });
 
-  describe("o Jev lado a lado (onda 2 do Jev, bloco 2.2)", () => {
-    const SUPORTE = "88888888-8888-4888-8888-888888888888";
+  describe("the Jev side by side (Jev wave 2, block 2.2)", () => {
+    const SUPPORT = "88888888-8888-4888-8888-888888888888";
     const FALLBACK = "99999999-9999-4999-8999-999999999999";
 
-    function roteadorComDoisMembros() {
+    function routerWithTwoMembers() {
       mockAuthzOk();
       vi.mocked(createAdminClient).mockReturnValue(
         makeAdminStub({
           routerFound: true,
-          nomes: { [AGENT_ID]: "Agente Vendas", [SUPORTE]: "Agente Suporte", [FALLBACK]: "Agente Reserva" },
+          nomes: { [AGENT_ID]: "Agente Vendas", [SUPPORT]: "Agente Suporte", [FALLBACK]: "Agente Reserva" },
         }) as never,
       );
       vi.mocked(loadActiveRouter).mockResolvedValue({
         id: ROUTER_ID,
-        name: "Roteador",
+        name: "Router",
         classifierModel: null,
         classifierProvider: null,
         sticky: true,
@@ -317,53 +302,53 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
         fallbackAgentId: FALLBACK,
         members: [
           { agentId: AGENT_ID, intentName: "vendas", intentDescription: "Quer comprar", examples: [] },
-          { agentId: SUPORTE, intentName: "suporte", intentDescription: "Tem um problema", examples: [] },
+          { agentId: SUPPORT, intentName: "suporte", intentDescription: "Tem um problema", examples: [] },
         ],
       });
     }
 
-    async function testar(mensagem = "meu pedido não chegou") {
+    async function runTest(message = "meu pedido não chegou") {
       const { POST } = await import("./route");
-      const res = await POST(req({ message: mensagem }), ctx());
+      const res = await POST(req({ message: message }), ctx());
       expect(res.status).toBe(200);
       return ((await res.json()) as { data: Record<string, unknown> & { jev: Record<string, unknown> | null } })
         .data;
     }
 
-    it("observando: as duas escolhas, com o AGENTE de cada uma — e a da sua IA é a que valeria", async () => {
-      roteadorComDoisMembros();
+    it("observing: both choices, with each one's AGENT — and its own AI's is the one that would count", async () => {
+      routerWithTwoMembers();
       vi.mocked(classifyIntent).mockResolvedValue({ intentName: "vendas", confidence: 0.8 });
-      jevCom("observando", escolhaDoJev("suporte", 0.91, "observando"));
+      jevWith("observando", jevChoice("suporte", 0.91, "observando"));
 
-      const d = await testar();
+      const d = await runTest();
       expect(d.agent_name).toBe("Agente Vendas");
       expect(d.jev).toEqual({
         estado: "observando",
         respondeu: true,
         intent_name: "suporte",
         confidence: 0.91,
-        agent_id: SUPORTE,
+        agent_id: SUPPORT,
         agent_name: "Agente Suporte",
         decide: false,
       });
-      // A frase do teste, sozinha, sem cliente nem job por trás.
-      expect(vi.mocked(consultarJevNoRoteador).mock.calls[0]![1]).toMatchObject({
+      // The test sentence, alone, with no customer or job behind it.
+      expect(vi.mocked(consultJevInRouter).mock.calls[0]![1]).toMatchObject({
         mensagem: "meu pedido não chegou",
         contactId: null,
         jobId: null,
       });
     });
 
-    it("não vira observação (R5), mas o custo do Jev entra em Execuções (R8)", async () => {
-      roteadorComDoisMembros();
+    it("doesn't become an observation (R5), but the Jev cost enters Runs (R8)", async () => {
+      routerWithTwoMembers();
       vi.mocked(classifyIntent).mockResolvedValue({ intentName: "vendas", confidence: 0.8 });
-      const escolha = escolhaDoJev("suporte", 0.91, "observando");
-      jevCom("observando", escolha);
+      const choice = jevChoice("suporte", 0.91, "observando");
+      jevWith("observando", choice);
 
-      await testar();
-      expect(registrarRoteadorDoJev).toHaveBeenCalledOnce();
-      expect(vi.mocked(registrarRoteadorDoJev).mock.calls[0]![1]).toMatchObject({
-        jev: escolha,
+      await runTest();
+      expect(recordJevRouter).toHaveBeenCalledOnce();
+      expect(vi.mocked(recordJevRouter).mock.calls[0]![1]).toMatchObject({
+        jev: choice,
         observacao: null,
         decidiu: false,
         contactId: null,
@@ -371,83 +356,83 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
       });
     });
 
-    it("decidindo, com a sua IA respondendo: em produção vale a escolha do Jev", async () => {
-      roteadorComDoisMembros();
+    it("deciding, with its own AI answering: in production the Jev's choice wins", async () => {
+      routerWithTwoMembers();
       vi.mocked(classifyIntent).mockResolvedValue({ intentName: "vendas", confidence: 0.8 });
-      jevCom("decidindo", escolhaDoJev("suporte", 0.91, "decidindo"));
+      jevWith("decidindo", jevChoice("suporte", 0.91, "decidindo"));
 
-      const d = await testar();
-      expect(d.jev).toMatchObject({ estado: "decidindo", agent_id: SUPORTE, decide: true });
+      const d = await runTest();
+      expect(d.jev).toMatchObject({ estado: "decidindo", agent_id: SUPPORT, decide: true });
     });
 
-    it("sob demanda: Jev confiável decide sem chamar nem cobrar a IA de sempre", async () => {
-      roteadorComDoisMembros();
-      jevCom("decidindo", escolhaDoJev("suporte", 0.91, "decidindo"), "sob_demanda");
-      const d = await testar();
+    it("on demand: a trusted Jev decides without calling or charging the always-on AI", async () => {
+      routerWithTwoMembers();
+      jevWith("decidindo", jevChoice("suporte", 0.91, "decidindo"), "sob_demanda");
+      const d = await runTest();
       expect(classifyIntent).not.toHaveBeenCalled();
       expect(d).toMatchObject({ ia_consultada: false, modo_roteador: "sob_demanda", confidence: null });
-      expect(d.jev).toMatchObject({ agent_id: SUPORTE, decide: true });
+      expect(d.jev).toMatchObject({ agent_id: SUPPORT, decide: true });
     });
 
-    it.each([null, escolhaDoJev("suporte", 0.4, "decidindo"), escolhaDoJev("inventada", 0.99, "decidindo"), escolhaDoJev(null, 0.99, "decidindo")])(
-      "sob demanda: ausência ou intenção não confiável chama a reserva uma vez (%j)", async (escolha) => {
-        roteadorComDoisMembros();
-        jevCom("decidindo", escolha, "sob_demanda");
+    it.each([null, jevChoice("suporte", 0.4, "decidindo"), jevChoice("inventada", 0.99, "decidindo"), jevChoice(null, 0.99, "decidindo")])(
+      "on demand: missing or untrusted intent calls the fallback once (%j)", async (choice) => {
+        routerWithTwoMembers();
+        jevWith("decidindo", choice, "sob_demanda");
         vi.mocked(classifyIntent).mockResolvedValue({ intentName: "vendas", confidence: 0.8 });
-        const d = await testar();
+        const d = await runTest();
         expect(classifyIntent).toHaveBeenCalledOnce();
         expect(d).toMatchObject({ ia_consultada: true, agent_id: AGENT_ID });
         expect(d.jev).toMatchObject({ decide: false });
       },
     );
 
-    it("sob demanda numa empresa sem a IA de sempre (decisão B): a prévia compara, e sem ela o Jev não decide", async () => {
-      roteadorComDoisMembros();
-      temIaDeSempre.mockResolvedValueOnce(false);
+    it("on demand in a company without the always-on AI (decision B): the preview compares, and without it the Jev doesn't decide", async () => {
+      routerWithTwoMembers();
+      hasAlwaysOnAi.mockResolvedValueOnce(false);
       vi.mocked(classifyIntent).mockResolvedValue(null as never);
-      jevCom("decidindo", escolhaDoJev("suporte", 0.99, "decidindo"), "sob_demanda");
-      const d = await testar();
+      jevWith("decidindo", jevChoice("suporte", 0.99, "decidindo"), "sob_demanda");
+      const d = await runTest();
       expect(classifyIntent).toHaveBeenCalledOnce();
       expect(d).toMatchObject({ ia_consultada: true });
       expect(d.jev).toMatchObject({ decide: false });
     });
 
-    it("decidindo, sem a sua IA (R2): vale a regra de sempre, nunca só o Jev", async () => {
-      roteadorComDoisMembros();
+    it("deciding, without its own AI (R2): the always-on rule applies, never just the Jev", async () => {
+      routerWithTwoMembers();
       vi.mocked(classifyIntent).mockResolvedValue(null as never);
-      jevCom("decidindo", escolhaDoJev("suporte", 0.99, "decidindo"));
+      jevWith("decidindo", jevChoice("suporte", 0.99, "decidindo"));
 
-      const d = await testar();
+      const d = await runTest();
       expect(d.agent_id, "sem a IA de sempre, o de reserva").toBe(FALLBACK);
-      expect(d.jev).toMatchObject({ agent_id: SUPORTE, decide: false });
+      expect(d.jev).toMatchObject({ agent_id: SUPPORT, decide: false });
     });
 
-    it("decidindo, e a sua IA devolve algo que não é resposta: ela 'não respondeu', e o Jev não decide sozinho (R2)", async () => {
-      roteadorComDoisMembros();
+    it("deciding, and its own AI returns something that isn't an answer: it 'didn't answer', and the Jev doesn't decide on its own (R2)", async () => {
+      routerWithTwoMembers();
       vi.mocked(classifyIntent).mockResolvedValue({ intentName: null, confidence: 0, falhou: true });
-      jevCom("decidindo", escolhaDoJev("suporte", 0.99, "decidindo"));
+      jevWith("decidindo", jevChoice("suporte", 0.99, "decidindo"));
 
-      const d = await testar();
+      const d = await runTest();
       expect(d.confidence, "a tela lê null como 'não respondeu'").toBeNull();
       expect(d.agent_id, "o lixo segue 'nenhuma': o de reserva").toBe(FALLBACK);
-      expect(d.jev).toMatchObject({ agent_id: SUPORTE, decide: false });
+      expect(d.jev).toMatchObject({ agent_id: SUPPORT, decide: false });
     });
 
-    it("a probabilidade do Jev abaixo do mínimo leva ao de reserva — a mesma régua da sua IA", async () => {
-      roteadorComDoisMembros();
+    it("the Jev's probability below the minimum leads to the reserve — the same rule as its own AI", async () => {
+      routerWithTwoMembers();
       vi.mocked(classifyIntent).mockResolvedValue({ intentName: "vendas", confidence: 0.8 });
-      jevCom("observando", escolhaDoJev("suporte", 0.4, "observando"));
+      jevWith("observando", jevChoice("suporte", 0.4, "observando"));
 
-      const d = await testar();
+      const d = await runTest();
       expect(d.jev).toMatchObject({ intent_name: "suporte", confidence: 0.4, agent_id: FALLBACK, agent_name: "Agente Reserva" });
     });
 
-    it("ligado e sem resposta: a tela diz que ele não respondeu, e nada é gravado", async () => {
-      roteadorComDoisMembros();
+    it("on and without an answer: the screen says it didn't answer, and nothing is written", async () => {
+      routerWithTwoMembers();
       vi.mocked(classifyIntent).mockResolvedValue({ intentName: "vendas", confidence: 0.8 });
-      jevCom("observando", null);
+      jevWith("observando", null);
 
-      const d = await testar();
+      const d = await runTest();
       expect(d.jev).toEqual({
         estado: "observando",
         respondeu: false,
@@ -457,11 +442,11 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
         agent_name: null,
         decide: false,
       });
-      expect(registrarRoteadorDoJev).not.toHaveBeenCalled();
+      expect(recordJevRouter).not.toHaveBeenCalled();
     });
   });
 
-  it("body inválido (message vazio) → 422 validation_failed", async () => {
+  it("invalid body (empty message) → 422 validation_failed", async () => {
     mockAuthzOk();
     const { POST } = await import("./route");
     const res = await POST(req({ message: "" }), ctx());
@@ -469,7 +454,7 @@ describe("POST /api/v1/ai/routers/:id/test", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

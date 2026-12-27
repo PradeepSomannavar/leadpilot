@@ -4,20 +4,19 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { NodeType } from "@/lib/followup/graph-schema";
 import { useT } from "@/hooks/i18n/useT";
-import { NOS_DA_SUPERFICIE } from "@/lib/followup/validate-publish";
+import { SURFACE_NODES } from "@/lib/followup/validate-publish";
 import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import { NODE_VISUALS } from "./nodes/nodeVisuals";
 
 interface Props {
   onAdd: (type: NodeType) => void;
   /**
-   * Superfície do fluxo: a paleta oferece SÓ as caixas que o motor dela executa
-   * (`NOS_DA_SUPERFICIE`, a mesma lista do publish). Na prova do #1130 a paleta
-   * do roteiro oferecia seis caixas que o motor recusava em silêncio.
+   * Flow surface: the palette offers ONLY the nodes its engine executes
+   * (`NOS_DA_SUPERFICIE`, the same list used by publish).
    */
   surface?: FollowupFlowSurface;
-  /** "mobile" = mesmo conteúdo dentro do Sheet que `FlowCanvas` abre abaixo de
-   * `lg` — a barra fixa de 224px não cabia perto do canvas num celular. */
+  /** "mobile" = the same content inside the Sheet that `FlowCanvas` opens below
+   * `lg` — the fixed 224px bar did not fit beside the canvas on a phone. */
   variant?: "desktop" | "mobile";
 }
 
@@ -36,10 +35,10 @@ export function NodePalette({ onAdd, variant = "desktop", surface = "followup" }
       data-testid="node-palette"
     >
       <h2 className="px-1 pb-1 text-xs font-medium uppercase tracking-wide text-text-muted">
-        {t("Adicionar nó")}
+        {t("Add node")}
       </h2>
-      {NOS_DA_SUPERFICIE[surface].map((tipo) => {
-        const visual = NODE_VISUALS[tipo];
+      {SURFACE_NODES[surface].map((type) => {
+        const visual = NODE_VISUALS[type];
         const Icon = visual.icon;
         return (
           <Button

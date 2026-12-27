@@ -1,19 +1,4 @@
-/**
- * O RETRATO DA INSTALAÇÃO — o que já veio pronto e o que falta.
- *
- * Existe porque o onboarding pergunta o que o instalador já perguntou. Quem roda
- * o `install.sh` escolhe a inteligência artificial, cola a chave, sobe o
- * WhatsApp e o Redis — e então abre a primeira tela e é tratado como se tivesse
- * acabado de chegar.
- *
- * A montagem do retrato mora em `lib/instalacao/retrato.ts` porque o wizard
- * consome a MESMA resposta direto no servidor: uma tela que faz `fetch` na
- * própria aplicação paga uma volta de rede por nada, e duas montagens do mesmo
- * retrato é exatamente como as respostas do produto começaram a divergir.
- *
- * `?provar=1` acrescenta a única resposta que custa dinheiro: a chave TEM
- * SALDO? Só admin, e nunca por padrão — a tela não pode gastar sozinha.
- */
+/** THE INSTALLATION SNAPSHOT — what is already in place and what is missing. */
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
@@ -21,24 +6,22 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listSelectableChannels } from "@/lib/channels/selectable";
-import { lerRetratoDaInstalacao } from "@/lib/instalacao/retrato";
-import { provarSaldo } from "@/lib/instalacao/prova-de-credito";
+import { readInstallationSnapshot } from "@/lib/installation/snapshot";
+import { verifyCredit } from "@/lib/installation/credit-proof";
 import { loadCredential, CredentialUnavailableError } from "@/lib/ai/credentials";
 
 export const dynamic = "force-dynamic";
 
 /**
- * `listSelectableChannels` é a fonte única (já exclui arquivado) e LANÇA em
- * erro de banco de propósito: lista vazia por falha é indistinguível de "não há
- * número", e convida a parear de novo um aparelho que já está no ar. Aqui o
- * desfecho de falha é `null` — "não sei" —, nunca zero.
+ * `listSelectableChannels` is the single source (it already excludes archived) and it THROWS on
+ * a database error on purpose:
  */
-export async function contarCanaisDaOrg(orgId: string) {
+export async function countOrganizationChannels(orgId: string) {
   try {
-    const lista = await listSelectableChannels(createAdminClient(), orgId);
+    const channels = await listSelectableChannels(createAdminClient(), orgId);
     return {
-      total: lista.length,
-      conectados: lista.filter((c) => c.status === "WORKING").length,
+      total: channels.length,
+      conectados: channels.filter((c) => c.status === "WORKING").length,
     };
   } catch {
     return null;
@@ -51,87 +34,74 @@ export async function GET(req: NextRequest) {
   const { org } = authz;
 
   const supabase = await createClient();
-  const retrato = await lerRetratoDaInstalacao({
+  const snapshot = await readInstallationSnapshot({
     supabase,
     orgId: org.orgId,
-    contarCanais: () => contarCanaisDaOrg(org.orgId),
+    contarCanais: () => countOrganizationChannels(org.orgId),
   });
 
-  const querProvar = req.nextUrl.searchParams.get("provar") === "1";
-  if (!querProvar) return ok(retrato);
+  const wantsProof = req.nextUrl.searchParams.get("provar") === "1";
+  if (!wantsProof) return ok(snapshot);
 
-  // A partir daqui custa dinheiro: uma geração real de um token. Nunca sai de
-  // graça num GET que a tela chama sozinha. 2ª chamada a requireRole de
-  // propósito: é o mesmo mecanismo, com o mínimo mais alto — inclui o gate de
-  // MFA para quem só tinha rank de manager mas está prestes a exercer admin.
-  const authzProva = await requireRole("admin", { resource: "system_instalacao_provar" });
-  if (!authzProva.ok) return authzProva.response;
+  // From here on it costs money: a real token generation. It never goes out for
+  // free in a GET that the screen calls on its own.
+  const proofAuthz = await requireRole("admin", { resource: "system_instalacao_provar" });
+  if (!proofAuthz.ok) return proofAuthz.response;
 
-  const { origemDaChave, modeloCurado, provedor, chaveEmVerificacao } = retrato.inteligencia;
-  if (origemDaChave === "nenhuma" || !modeloCurado) {
-    // "Ainda conferindo" e "não tem" pedem frases OPOSTAS: a primeira é esperar,
-    // a segunda é cadastrar. A validação da chave roda em segundo plano, então
-    // quem acaba de colá-la cai sempre nesta janela.
-    const aindaVerificando = origemDaChave === "nenhuma" && chaveEmVerificacao;
+  const { origemDaChave: keySource, modeloCurado: curatedModel, provedor: provider, chaveEmVerificacao: keyUnderVerification } = snapshot.inteligencia;
+  if (keySource === "nenhuma" || !curatedModel) {
+  // "Still checking" and "there is none" call for OPPOSITE sentences: the first is to wait,
+  // the second is to register.
+    const stillChecking = keySource === "nenhuma" && keyUnderVerification;
     return ok({
-      ...retrato,
+      ...snapshot,
       prova: {
         feita: false,
-        ...(aindaVerificando ? { aindaVerificando: true } : {}),
-        motivo: aindaVerificando
-          ? "A chave acabou de ser cadastrada e ainda está sendo conferida."
-          : origemDaChave === "nenhuma"
-            ? "Não há chave para testar."
-            : "Não há modelo desta empresa de IA nesta instalação ainda.",
+        ...(stillChecking ? { aindaVerificando: true } : {}),
+        motivo: stillChecking
+          ? "The key was just added and is still being checked."
+          : keySource === "nenhuma"
+            ? "There's no key to test."
+            : "There's no model from this AI company on this installation yet.",
       },
     });
   }
 
-  // As DUAS origens são testáveis, e a da org precisa ser: quem cola a chave no
-  // wizard é exatamente quem mais precisa saber se ela funciona — antes era o
-  // único caso que respondia "o teste cobre a chave da instalação", ou seja, a
-  // pessoa cadastrava a chave e não recebia confirmação nenhuma.
-  //
-  // A cadastrada vive cifrada e é decifrada aqui, em memória, pelo mesmo caminho
-  // que o runtime usa; a da instalação o próprio processo já tem em mãos.
+  // BOTH origins are testable, and the org's must be: whoever pastes the key into the
+  // wizard is exactly whoever most needs to know whether it works — before it was the …
   let apiKey = "";
-  const daOrg = retrato.inteligencia.chaveDaOrg;
+  const daOrg = snapshot.inteligencia.chaveDaOrg;
   if (daOrg) {
     try {
       apiKey = (await loadCredential(daOrg.id, org.orgId)).apiKey;
     } catch (err) {
-      // ⚠️ "AINDA NÃO VALIDADA" NÃO É "NÃO DEU CERTO", e colapsar as duas manda a
-      // pessoa desconfiar de uma chave que está certa. `loadCredential` recusa
-      // credencial com `validated_at` nulo, e a validação roda em SEGUNDO PLANO
-      // logo depois do cadastro: quem acabou de colar a chave no wizard e pediu
-      // o teste no mesmo segundo caía exatamente nesta janela — medido
-      // percorrendo o wizard, a tela dizia "não consegui testar o crédito" para
-      // uma chave que funcionava.
+  // ⚠️ "NOT VALIDATED YET" IS NOT "IT DID NOT WORK", and collapsing the two makes the
+  // person distrust a key that is correct.
       const reason = err instanceof CredentialUnavailableError ? err.reason : "erro";
       return ok({
-        ...retrato,
+        ...snapshot,
         prova:
           reason === "not_validated"
-            ? { feita: false, aindaVerificando: true, motivo: "A chave acabou de ser cadastrada e ainda está sendo conferida." }
-            : { feita: false, motivo: "Não consegui abrir a chave cadastrada para testá-la." },
+            ? { feita: false, aindaVerificando: true, motivo: "The key was just added and is still being checked." }
+            : { feita: false, motivo: "Couldn't open the saved key to test it." },
       });
     }
   } else {
-    apiKey = process.env[chaveDoAmbiente(provedor)] ?? "";
+    apiKey = process.env[environmentKeyName(provider)] ?? "";
   }
 
   if (!apiKey) {
     return ok({
-      ...retrato,
-      prova: { feita: false, motivo: "Não há chave para testar." },
+      ...snapshot,
+      prova: { feita: false, motivo: "There's no key to test." },
     });
   }
 
-  const r = await provarSaldo(provedor, apiKey, modeloCurado);
-  return ok({ ...retrato, prova: { feita: true, ...r } });
+  const r = await verifyCredit(provider, apiKey, curatedModel);
+  return ok({ ...snapshot, prova: { feita: true, ...r } });
 }
 
-function chaveDoAmbiente(provider: string): string {
+function environmentKeyName(provider: string): string {
   return (
     { anthropic: "ANTHROPIC_API_KEY", openai: "OPENAI_API_KEY", openrouter: "OPENROUTER_API_KEY" }[
       provider

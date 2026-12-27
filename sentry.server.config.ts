@@ -1,10 +1,8 @@
 // This file configures the initialization of Sentry on the server.
-// The config you add here will be used whenever the server handles a request.
-// https://docs.sentry.io/platforms/javascript/guides/nextjs/
 
 import * as Sentry from "@sentry/nextjs";
 import { resolveSentryDsn, isCommunityDsn, DEFAULT_SENTRY_DSN } from "./lib/sentry/dsn";
-import { opcoesDePrivacidade } from "./lib/sentry/privacidade";
+import { privacyOptions } from "./lib/sentry/privacidade";
 
 const sentryDsn = resolveSentryDsn(process.env.SENTRY_DSN);
 const community = isCommunityDsn(sentryDsn);
@@ -12,15 +10,15 @@ const community = isCommunityDsn(sentryDsn);
 Sentry.init({
   dsn: sentryDsn,
 
-  // No Sentry da comunidade, só erro (issue #100). Ver isCommunityDsn().
+
   tracesSampleRate: community ? 0 : 1,
 
-  // Coleta restrita + scrub, num ponto só (Sentry 11 coleta amplo por default).
-  ...opcoesDePrivacidade,
+
+  ...privacyOptions,
 });
 
-// Transparência de telemetria: uma linha no boot dizendo o que está ativo e como
-// desligar. Evita "telemetria silenciosa" num projeto open source self-host.
+
+
 if (!sentryDsn) {
   console.info("[telemetria] Desligada (SENTRY_DSN=off) — nenhum erro é enviado.");
 } else if (sentryDsn === DEFAULT_SENTRY_DSN) {

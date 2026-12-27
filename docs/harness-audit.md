@@ -3,29 +3,29 @@ type: harness-audit
 project: DeskcommCRM
 status: draft
 last_updated: 2026-07-29
-generated_by: auditoria documental (Claude Code) — verificação de arquivos, CI e configs
-confidence: alta (todos os itens verificados por leitura direta de arquivo/config; nenhum comando executado)
+generated_by: documentation audit (Claude Code) — file, CI and configuration verification
+confidence: high (all items verified by directly reading files/configuration; no commands executed)
 audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-29)
 ---
 
-# Auditoria do harness — DeskcommCRM
+# Harness audit — DeskcommCRM
 
-> # ⚠️ ESTE DOCUMENTO É UM RETRATO, NÃO O ESTADO DE HOJE
+> # ⚠️ THIS DOCUMENT IS A PORTRAIT, NOT TODAY'S STATE
 >
-> **Ele descreve `origin/main` no commit `789dfa6` (v1.0.0, 2026-07-29).** Os números,
-> contagens e vereditos abaixo conferem **contra aquele commit** — não contra o que está na
-> `main` agora. Entre um e outro há **1.014 commits e 71 migrations** (medido em 2026-08-14).
+> **It describes `origin/main` in commit `789dfa6` (v1.0.0, 2026-07-29).** The numbers,
+> counts and verdicts below check **against that commit** — not the one in the
+> `main` now. Between them there are **1,014 commits and 71 migrations** (measured on 2026-08-14).
 >
-> **Nada aqui é mantido.** É deliberado, e é a alternativa honesta: um retrato datado nunca
-> mente, enquanto um documento atualizado uma vez volta a mentir na semana seguinte — e sem
-> aviso, porque a atualização recente faz o leitor confiar mais.
+> **Nothing here is maintained.** It is deliberate, and it is the honest alternative: a never-dated portrait
+> lies, while a document updated once lies again the following week — and without
+> warning, because the recent update makes the reader trust more.
 >
-> **Antes de agir sobre qualquer linha, remeça.** Uma auditoria de 2026-08-14 encontrou
-> 20 afirmações desatualizadas só neste arquivo — várias dizendo que falta algo que já foi
-> feito. Os comandos de medição de cada uma estão em
-> [`audits/2026-08-14-afirmacoes-de-estado.md`](audits/2026-08-14-afirmacoes-de-estado.md).
+> **Before acting on any line, review.** An audit on 2026-08-14 found
+> 20 outdated statements in this file alone — several saying something is missing that already was
+> done. The measurement commands for each are in
+> [`audits/2026-08-14-state-claims.md`](audits/2026-08-14-state-claims.md).
 >
-> Precisa do estado de agora? Meça na fonte. Para o que este documento mais cita:
+> Do you need the status now? Measure at the source. For what this document cites most:
 >
 > ```bash
 > gh api repos/melgarafael/DeskcommCRM/branches/main/protection \
@@ -35,152 +35,152 @@ audited_against: origin/main @ 789dfa6 (v1.0.0, 2026-07-29)
 
 
 
-"Harness" = a infraestrutura que permite a um humano ou agente instalar, entender,
-alterar e **verificar** o projeto com segurança. Um harness fraco não impede o trabalho;
-ele torna o trabalho não-verificável, e é aí que a regressão entra sem ninguém ver.
+"Harness" = the infrastructure that allows a human or agent to install, understand,
+change and **verify** the project safely. A weak harness does not impede work;
+it makes the work unverifiable, and that's where regression comes in without anyone seeing it.
 
-Nada aqui foi executado — a auditoria é read-only por instrução. Todos os itens foram
-verificados por leitura de arquivo, config e workflow.
+Nothing here has been executed — auditing is read-only by instruction. All items were
+verified by reading the file, config and workflow.
 
 ---
 
-## Nível de maturidade: **H4 — Preparado para agentes**
+## Maturity level: **H4 — Ready for agents**
 
-| Nível | Veredito | Evidência |
+| Level | Verdict | Evidence |
 |---|---|---|
-| H0 — Não documentado | superado | 119 docs em `docs/`, README de 302 linhas em 3 idiomas, PRDs, specs, `CHANGELOG.md` |
+| H0 — Undocumented | overcome | 119 docs in `docs/`, 302-line README in 3 languages, PRDs, specs, `CHANGELOG.md` |
 | H1 — Documentado | ✅ | `README.md`, `ARCHITECTURE.md`, `VISION.md`, `CLAUDE.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md` (Keep a Changelog + SemVer) |
-| H2 — Reproduzível | ✅ | Quickstart no README, `docs/SETUP.md`, `.nvmrc` (22), `packageManager` fixo, `pnpm-lock.yaml`, `docker-compose.yml`, `install.sh` do kit self-host, `baseline.sql` |
-| H3 — Verificável | ✅ | `lint` + `typecheck` + `test:unit` + `build`; CI roda os 3 primeiros em PR |
-| H4 — Preparado para agentes | ✅ | `CLAUDE.md` doutrinal forte; `AGENTS.md` **criado nesta auditoria**; documentação técnica extensa; **e o CI roda o gate de isolamento RLS** (job `invariants` → `pnpm test:db`) |
-| H5 — Automação avançada | ⚠️ **parcial** | CI confiável e ambiente isolado ✅ (Postgres efêmero pg15, worktrees, gov-loop com maker≠checker e hash-check). Falta: **1 das 46 specs E2E fora do CI** (45 rodam via `e2e.yml`, **obrigatório desde 2026-08-08**; a de fora é `vps-fresh-onboarding`, que é justamente a P0), `format:check` fora do CI, e o comando único local (`gov:verify`) não cobre `test:db`/`test:e2e`. *(Números recontados em 2026-08-14 @ `741c4ec8`; a redação anterior — "4 das 32, não-obrigatório" — apodreceu.)* *(Nota de 2026-09-19: a `vps-fresh-onboarding` deixou de estar fora — desde o PR #983 roda na `SPECS_PARTE_4`. O que fica fora hoje: ver a nota logo abaixo de "O que separa de H5".)* |
+| H2 — Reproducible | ✅ | Quickstart in README, `docs/SETUP.md`, `.nvmrc` (22), `packageManager` fixed, `pnpm-lock.yaml`, `docker-compose.yml`, `install.sh` from self-host kit, `baseline.sql` |
+| H3 — Verifiable | ✅ | `lint` + `typecheck` + `test:unit` + `build`; CI runs top 3 in PR |
+| H4 — Agent Ready | ✅ | `CLAUDE.md` strong doctrinal; `AGENTS.md` **created in this audit**; extensive technical documentation; **and the IC runs the RLS isolation gate** (job `invariants` → `pnpm test:db`) |
+| H5 — Advanced automation | ⚠️ **partial** | Reliable CI and isolated environment ✅ (ephemeral Postgres pg15, worktrees, gov-loop with maker≠checker and hash-check). Missing: **1 of the 46 E2E specs outside CI** (45 run via `e2e.yml`, **mandatory since 2026-08-08**; the one outside is `vps-fresh-onboarding`, which is precisely the P0), `format:check` outside CI, and the single local command (`gov:verify`) does not cover `test:db`/`test:e2e`. *(Numbers recounted on 2026-08-14 @ `741c4ec8`; the previous wording — "4 of 32, non-mandatory" — rotted.)* *(Note of 2026-09-19: `vps-fresh-onboarding` is no longer outside — since PR #983 it runs in `SPECS_PARTE_4`. What is outside today: see the note right below "What separates it from H5".)* |
 
-**Por que H4 e não H5:** a instrução da auditoria é explícita — não atribuir nível só
-porque os arquivos existem, avaliar se o processo está implementado. Aqui está: o gate de
-isolamento multi-tenant roda em CI como check nomeado, em job paralelo, aplicando
-`baseline.sql` em modo install **e** update contra um Postgres descartável. Isso é o
-processo funcionando, não a intenção.
+**Why H4 and not H5:** the audit instruction is explicit — do not assign level only
+because the files exist, evaluate whether the process is implemented. Here it is: the gate of
+multi-tenant isolation runs in CI as a named check, in a parallel job, applying
+`baseline.sql` in install **e** update mode against a disposable Postgres. That's the
+process working, not the intention.
 
-O que separa de H5 é estreito: **16 dos 19 E2E não rodam em CI** (`e2e.yml` cobre `smoke`, `auth` e `error-pages` desde 2026-07-30) — de fora seguem
-`vps-fresh-onboarding.spec.ts`, que protege a primeira impressão que a doutrina classifica
-como o caminho mais crítico do produto. E `pnpm gov:verify`, o comando único que um agente
-naturalmente usa como critério de pronto, **não** inclui `test:db` nem `test:e2e`: o CI
-pega o que ele deixa passar, mas só depois do push.
+What separates it from H5 is narrow: **16 of the 19 E2E do not run on CI** (`e2e.yml` covers `smoke`, `auth` and `error-pages` since 2026-07-30) — from the outside they follow
+`vps-fresh-onboarding.spec.ts`, which protects the first impression that the doctrine classifies
+as the most critical product path. And `pnpm gov:verify`, the single command an agent
+naturally uses it as a ready criterion, **does not** include `test:db` nor `test:e2e`: the CI
+catches what he misses, but only after the push.
 
-> **Nota de 2026-09-19 (PR #983):** a `vps-fresh-onboarding.spec.ts` citada acima como fora do
-> CI passou a rodar na `SPECS_PARTE_4` do `e2e.yml`. Em PR que alcança o `e2e` (regra em
-> `scripts/pr-alcanca-o-e2e.sh`), o verde agora cobre a jornada de instalação fresca; em PR
-> que pula as partes, continua não provando tela nenhuma. O parágrafo acima é retrato de antes
-> e fica como está. O que fica fora hoje não se lê deste documento — meça:
+> **Note of 2026-09-19 (PR #983):** the `vps-fresh-onboarding.spec.ts` mentioned above as outside the
+> CI started to run on `SPECS_PARTE_4` of `e2e.yml`. In PR that reaches `e2e` (rule in
+> `scripts/pr-affects-e2e.sh`), green now covers the fresh installation journey; in PR
+> that skips the parts, still not showing any screen. The paragraph above is a snapshot from before
+> and it stays as it is. What is left out today is not read in this document — measure:
 >
 > ```bash
 > git show origin/main:.github/workflows/e2e.yml | \
 >   python3 -c "import sys,re; y=sys.stdin.read(); print(sorted({s for _,c in re.findall(r'(FORA_DO_CI):\s*>-\n((?:[ ]{8,}.*\n)+)',y) for s in re.findall(r'[a-z0-9-]+\.spec\.ts',c)}))"
 > ```
 
-**O que puxa este projeto para cima e é incomum num CRM open-source:** doutrina escrita e
-específica (`CLAUDE.md`), Definition of Done de 13 itens, **56 arquivos de invariantes de
-banco**, gate de install+update do `baseline.sql` num Postgres descartável rodando em CI,
-doutrina de QA visual com ambiente fresco estilo VPS, e uma máquina de governança de
-agentes (`loop/`) com maker≠checker e hash-check.
+**What drives this project forward and is unusual in an open-source CRM:** written doctrine and
+specific (`CLAUDE.md`), Definition of Done of 13 items, **56 invariant files
+bank**, `baseline.sql` install+update gate on a disposable Postgres running on CI,
+Visual QA doctrine with cool VPS-style environment, and a QA governance machine
+agents (`loop/`) with maker≠checker and hash-check.
 
 ---
 
-## Os 20 itens
+## The 20 items
 
-Legenda: ✅ existente e funcional · ⚠️ existente mas incompleto · ❌ não identificado · 💡 recomendado
+Legenda: ✅ existing and functional · ⚠️ existing but incomplete · ❌ not identified · 💡 recommended
 
-| # | Item | Status | Evidência / lacuna |
+| # | Item | Status | Evidence/gap |
 |---|---|---|---|
-| 1 | README útil | ✅ | 302 linhas: o que é, quickstart de 5 min, stack, estrutura, testes, roadmap, suporte. Traduzido (EN/ES). Mais `CHANGELOG.md` com aviso de "⚠️ Requer atenção" por versão, voltado a quem roda VPS |
-| 2 | Instruções de instalação | ✅ | README §Quickstart + `docs/SETUP.md` + `docs/deploy-selfhost/` + `docs/deploy-hostgator/` + `install.sh` |
-| 3 | Versão de runtime definida | ✅ | `.nvmrc` = 22, `engines.node >=22`, `packageManager: pnpm@9.15.9`, e o CI usa `setup-node@v7` com Node 22 — alinhados |
-| 4 | Lockfile | ✅ | `pnpm-lock.yaml`, e ambos os jobs do CI usam `--frozen-lockfile` |
-| 5 | `.env.example` | ⚠️ | Existe (+ `.env.hostgator.example`), mas **6 vars de `lib/env.ts` continuam ausentes**, entre elas 3 secrets: `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY` (+ `LGPD_DPO_EMAIL`, `LGPD_EXPORT_EXPIRES_HOURS`, `NUVEMSHOP_ENABLED`) |
-| 6 | Comando de desenvolvimento | ✅ | `pnpm dev`. Nota: `docs/testing/` documenta que E2E fresco exige `build` + `start`, não `dev` |
-| 7 | Comando de build | ✅ | `pnpm build`; exercitado no workflow `perf.yml` |
-| 8 | Comando de lint | ✅ | `pnpm lint` (eslint), roda no CI |
-| 9 | Comando de formatação | ✅ | `pnpm format` / `format:check` (Prettier). ⚠️ `format:check` **não está no CI** |
-| 10 | Checagem de tipos | ✅ | `pnpm typecheck` (`tsc --noEmit`, TS 6 estrito), roda no CI |
-| 11 | Testes unitários | ✅ | 221 arquivos `*.test.ts(x)`; `pnpm test:unit` no CI |
-| 12 | Testes de integração | ✅ | **56 arquivos** de invariantes em `tests/invariants/` + `tests/api/`. Excluídos do `test:unit` de propósito (`vitest.config.ts:12`) e rodados pelo job `invariants` do CI via `pnpm test:db` |
-| 13 | Testes E2E | ⚠️ | 20 specs Playwright. **10 rodam no CI** (`e2e.yml`, ainda não-obrigatório), incluindo o P0 `vps-webhook-outbound-ssrf`; o P0 `vps-fresh-onboarding` continua fora (issue #63) *(Nota de 2026-09-19: desde o PR #983 ela roda na `SPECS_PARTE_4` — ver a nota logo abaixo de "O que separa de H5".)* |
-| 14 | Comando único de verificação | ⚠️ | `pnpm gov:verify` = `typecheck && lint && test:unit`. **Omite `test:db` e `test:e2e`** — verde localmente não significa verificado. O CI cobre `test:db`, mas só depois do push |
-| 15 | CI executando verificações | ✅ | `ci.yml` tem 2 jobs: `verify` (typecheck + lint + test:unit) e **`invariants` (`pnpm test:db` — isolamento RLS + invariantes de governança, em job paralelo com timeout de 20min)**. Falta E2E e `format:check`. `perf.yml` faz build + bundle size; `publish-image.yml` publica no GHCR |
-| 16 | Proteção contra secrets | ⚠️ | `.gitignore` cobre `.env*` (exceção só para os `.example`) e o Sentry tem `beforeSend` que higieniza PII. **Sem** gitleaks/trufflehog no CI, **sem** pre-commit hook |
-| 17 | Documentação arquitetural | ✅ | `ARCHITECTURE.md` (1 página) + `docs/specs/` (16 docs com schema e payloads) + `docs/architecture/agent-turn` + `graphify-out/` |
-| 18 | Regras para agentes de IA | ✅ | `CLAUDE.md` doutrinal (convenções não-negociáveis, anti-patterns, doutrinas de migration/QA/branch), `.claude/agents/` com frota especializada, `loop/` com maker≠checker. **`AGENTS.md` criado nesta auditoria** — antes, agentes não-Claude entravam sem contexto |
-| 19 | Critérios de conclusão de tarefa | ✅ | Definition of Done de 13 itens em `CLAUDE.md`; `docs/doctrine/sistema-vivo.md` com o Living System Checklist; template de PR com o checklist |
-| 20 | Ambiente reproduzível | ✅ | `docker-compose.yml` (dev), `.prod.yml`, `Dockerfile` + `Dockerfile.worker`, `baseline.sql` auto-curativo cobrindo até a migration 0092, `scripts/test-db.sh` com Postgres efêmero pg15 rodando em CI. ⚠️ A receita de ambiente fresco tem armadilhas que só existem em doc (`node_modules` real e não symlink, fora de `/tmp`) — reproduzível, mas com conhecimento tácito |
+| 1 | Useful README | ✅ | 302 lines: what it is, 5 min quickstart, stack, structure, tests, roadmap, support. Translated (EN/ES). More `CHANGELOG.md` with "⚠️ Requires attention" warning per version, aimed at those running VPS |
+| 2 | Installation Instructions | ✅ | README §Quickstart + `docs/SETUP.md` + `docs/deploy-selfhost/` + `docs/deploy-hostgator/` + `install.sh` |
+| 3 | Runtime version defined | ✅ | `.nvmrc` = 22, `engines.node >=22`, `packageManager: pnpm@9.15.9`, and the CI uses `setup-node@v7` with Node 22 — aligned |
+| 4 | Lockfile | ✅ | `pnpm-lock.yaml`, and both CI jobs use `--frozen-lockfile` |
+| 5 | `.env.example` | ⚠️ | There is (+ `.env.hostgator.example`), but **6 vars of `lib/env.ts` are still missing**, including 3 secrets: `IMPERSONATE_COOKIE_SECRET`, `INTERNAL_CRON_SECRET`, `LGPD_SIGNING_KEY` (+ `LGPD_DPO_EMAIL`, `LGPD_EXPORT_EXPIRES_HOURS`, `NUVEMSHOP_ENABLED`) |
+| 6 | Development command | ✅ | `pnpm dev`. Note: `docs/testing/` documents that fresh E2E requires `build` + `start`, not `dev` |
+| 7 | Build command | ✅ | `pnpm build`; exercised in the `perf.yml` workflow |
+| 8 | Lint command | ✅ | `pnpm lint` (eslint), runs on CI |
+| 9 | Format command | ✅ | `pnpm format` / `format:check` (Prettier). ⚠️ `format:check` **not on CI** |
+| 10 | Type checking | ✅ | `pnpm typecheck` (`tsc --noEmit`, TS 6 strict), runs on CI |
+| 11 | Unit tests | ✅ | 221 files `*.test.ts(x)`; `pnpm test:unit` on CI |
+| 12 | Integration Tests | ✅ | **56 files** of invariants in `tests/invariants/` + `tests/api/`. Deleted from `test:unit` on purpose (`vitest.config.ts:12`) and run by CI job `invariants` via `pnpm test:db` |
+| 13 | E2E Tests | ⚠️ | 20 specs Playwright. **10 run on CI** (`e2e.yml`, not yet mandatory), including P0 `vps-webhook-outbound-ssrf`; P0 `vps-fresh-onboarding` is still out (issue #63) *(Note from 2026-09-19: since PR #983 it runs on `SPECS_PARTE_4` — see the note just below "What separates it from H5".)* |
+| 14 | Single check command | ⚠️ | `pnpm gov:verify` = `typecheck && lint && test:unit`. **Omits `test:db` and `test:e2e`** — green locally does not mean verified. The CI covers `test:db`, but only after the push |
+| 15 | CI running checks | ✅ | `ci.yml` has 2 jobs: `verify` (typecheck + lint + test:unit) and **`invariants` (`pnpm test:db` — RLS isolation + governance invariants, in a parallel job with a 20min timeout)**. Missing E2E and `format:check`. `perf.yml` does build + bundle size; `publish-image.yml` publishes on GHCR |
+| 16 | Protection against secrets | ⚠️ | `.gitignore` covers `.env*` (except for `.example`) and Sentry has `beforeSend` that sanitizes PII. **No** gitleaks/trufflehog on CI, **no** pre-commit hook |
+| 17 | Architectural documentation | ✅ | `ARCHITECTURE.md` (1 page) + `docs/specs/` (16 docs with schema and payloads) + `docs/architecture/agent-turn` + `graphify-out/` |
+| 18 | Rules for AI agents | ✅ | `CLAUDE.md` doctrinal (non-negotiable conventions, anti-patterns, migration/QA/branch doctrines), `.claude/agents/` with specialized fleet, `loop/` with maker≠checker. **`AGENTS.md` created in this audit** — previously, non-Claude agents entered without context |
+| 19 | Task Completion Criteria | ✅ | Definition of Done of 13 items in `CLAUDE.md`; `docs/doctrine/living-system.md` with the Living System Checklist; PR template with checklist |
+| 20 | Reproducible environment | ✅ | `docker-compose.yml` (dev), `.prod.yml`, `Dockerfile` + `Dockerfile.worker`, `baseline.sql` self-healing covering up to migration 0092, `scripts/test-db.sh` with Postgres ephemeral pg15 running on CI. ⚠️ Fresh environment recipe has pitfalls that only exist in doc (`node_modules` real and not symlink, outside of `/tmp`) — reproducible, but with tacit knowledge |
 
 ---
 
-## Plano de correção, por relação custo × benefício
+## Correction plan, by cost × benefit ratio
 
-Ordenado por retorno. Nada aqui foi aplicado — a auditoria não altera CI, `package.json`
-nem código.
+Ordered by return. Nothing here was applied — the audit does not change CI, `package.json`
+no code.
 
-### ✅ JÁ FEITO — `pnpm test:db` no CI
+### ✅ ALREADY DONE — `pnpm test:db` on CI
 
-Era o achado principal da primeira passada desta auditoria, e estava **desatualizado**:
-`origin/main` já traz o job `invariants` no `ci.yml` rodando `pnpm test:db` em paralelo ao
-`verify`, com timeout de 20min e comentário explicando a escolha do job separado. Fica
-registrado como corrigido, não como pendência.
+It was the main finding of the first pass of this audit, and it was **out of date**:
+`origin/main` already brings the job `invariants` to `ci.yml` running `pnpm test:db` in parallel to
+`verify`, with a 20min timeout and comment explaining the choice of the separate job. Stay
+registered as corrected, not pending.
 
-### 1. Adicionar os E2E ao CI (ou a um workflow nightly) 🔴 · custo: ~30 linhas
+### 1. Add E2E to CI (or a nightly workflow) 🔴 · cost: ~30 lines
 
-Maior buraco restante. `vps-fresh-onboarding.spec.ts` protege a primeira impressão, que a
-doutrina classifica como o caminho mais crítico do produto, e
-`vps-webhook-outbound-ssrf.spec.ts` é a única prova automatizada do guard de SSRF. Rodar
-em PR pode ser lento; um workflow nightly + trigger manual já elimina a regressão silenciosa.
+Biggest hole remaining. `vps-fresh-onboarding.spec.ts` protects the first impression, which
+doctrine classifies as the most critical path of the product, and
+`vps-webhook-outbound-ssrf.spec.ts` is the only automated SSRF guard proof. Rotate
+in PR it can be slow; a nightly workflow + manual trigger already eliminates silent regression.
 
-> **Nota de 2026-09-19:** as duas specs que este item cita entraram no CI obrigatório, em PR — não
-> num nightly: a `vps-webhook-outbound-ssrf.spec.ts` entrou antes (item 13 da tabela acima), e a
-> `vps-fresh-onboarding.spec.ts` entrou no PR #983, na `SPECS_PARTE_4`. O que ainda fica fora:
-> ver a nota logo abaixo de "O que separa de H5".
+> **Note from 2026-09-19:** the two specs that this item mentions entered the mandatory CI, in PR — no
+> num nightly: `vps-webhook-outbound-ssrf.spec.ts` entered first (item 13 in the table above), and
+> `vps-fresh-onboarding.spec.ts` entered PR #983, `SPECS_PARTE_4`. What's still left out:
+> see the note just below "What separates it from H5".
 
-### 2. Renomear/reforçar o comando único 🟠 · custo: 2 linhas
+### 2. Rename/strengthen single command 🟠 · cost: 2 lines
 
-Duas opções: (a) `gov:verify` passa a incluir `test:db` (exige Docker em toda máquina de
-dev), ou (b) mantém `gov:verify` como o loop rápido e cria `verify:full` =
-`gov:verify && test:db`, com `AGENTS.md` e o DoD apontando para `verify:full` como
-critério de merge. **Recomendo (b)** — preserva o loop rápido e torna a diferença explícita.
+Two options: (a) `gov:verify` now includes `test:db` (requires Docker on every machine
+dev), or (b) keep `gov:verify` as the fast loop and create `verify:full` =
+`gov:verify && test:db`, with `AGENTS.md` and the DoD pointing to `verify:full` as
+merge criteria. **I recommend (b)** — preserves fast looping and makes the difference explicit.
 
 ### 3. Completar `.env.example` 🟠 · custo: 6 linhas
 
-As 6 vars ausentes, com comentário sobre quais são obrigatórias. Os 3 secrets são o caso
-grave: quem instala não sabe que precisa gerá-los.
+The 6 missing vars, with commentary on which ones are mandatory. The 3 secrets are the case
+grave: whoever installs them doesn't know they need to generate them.
 
-### 4. Adicionar scan de secret no CI 🟡 · custo: ~10 linhas
+### 4. Add secret scan in CI 🟡 · cost: ~10 lines
 
-`gitleaks` como step. Projeto open-source com screenshots de evidência sendo commitados
-tem risco real de vazamento acidental.
+`gitleaks` as step. Open-source project with evidence screenshots being committed
+there is a real risk of accidental leakage.
 
 ### 5. `format:check` no CI 🟡 · custo: 2 linhas
 
-O script existe e não é exercitado.
+The script exists and is not exercised.
 
 ---
 
-## Não pôde ser confirmado
+## Could not be confirmed
 
-- Se `typecheck`/`lint`/`test:unit` **passam hoje** — o `node_modules` deste checkout está
-  incompleto (70 pacotes, sem `typescript`) e a auditoria não instala dependências. Todo
-  status "✅" nos itens 8, 10, 11 e 12 refere-se à *existência e configuração* do comando e
-  do job de CI, **não** a uma execução verde observada.
-- Taxa de sucesso histórica do CI — não consultamos a API do GitHub Actions. Sabemos que o
-  job `invariants` existe; não sabemos se está passando.
-- Cobertura de teste em % — configurada no Vitest (`provider: v8`), nunca coletada aqui.
-- Se as branch protection rules do GitHub exigem os dois checks verdes para merge — é
-  config de repositório remoto, invisível no checkout. **Isso decide se o gate de RLS é
-  bloqueante ou apenas informativo**, e é a pergunta mais importante em aberto sobre o harness.
+- If `typecheck`/`lint`/`test:unit` **pass today** — the `node_modules` of this checkout is
+incomplete (70 packages, without `typescript`) and the audit does not install dependencies. All
+status "✅" in items 8, 10, 11 and 12 refers to the *existence and configuration* of the command and
+of the CI job, **not** to an observed green run.
+- Historical CI success rate — we did not query the GitHub Actions API. We know that the
+job `invariants` exists; We don't know if it's happening.
+- Test coverage in % — configured in Vitest (`provider: v8`), never collected here.
+- If GitHub's branch protection rules require both green checks for merge — it is
+remote repository config, invisible at checkout. **This decides whether the RLS gate is
+blocking or just informational**, and is the most important open question about the harness.
 
 ---
 
-## Nota de método
+## Method note
 
-A primeira passada desta auditoria rodou contra um checkout local **556 commits atrás** da
-`origin/main`, e por isso reportou "gate de RLS fora do CI" como achado principal — quando
-já estava corrigido em produção. Os números e vereditos acima foram todos recontados contra
-`origin/main @ 789dfa6`. Registrado aqui porque a doutrina de higiene de branches
-(`CLAUDE.md`) existe exatamente para evitar isso: **`git fetch` antes de auditar, não depois.**
+The first pass of this audit ran against a local checkout **556 commits ago**
+`origin/main`, and therefore reported "RLS gate outside the IC" as the main finding — when
+It was already fixed in production. The above numbers and verdicts were all recounted against
+`origin/main @ 789dfa6`. Registered here because branch hygiene doctrine
+(`CLAUDE.md`) exists exactly to avoid this: **`git fetch` before auditing, not after.**

@@ -13,7 +13,7 @@
 -- E `lib/agent-engine/spinning/store.ts` dizia na própria prosa: "cresce sem
 -- poda, como pacing_ledger". O plano free do Supabase tem 500 MB; quanto cada
 -- uma pesa numa instalação se mede com o ranking de `pg_total_relation_size`
--- de `docs/runbooks/custo-e-cota-do-supabase.md` §4.
+-- de `docs/runbooks/cost-and-supabase-quota.md` §4.
 --
 -- ═══ O MOLDE: O MESMO DA 0167 (LEIA O CABEÇALHO DELA) ═══
 --

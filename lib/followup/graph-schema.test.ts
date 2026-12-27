@@ -39,7 +39,7 @@ describe('graph-schema', () => {
         'skill',
         'action',
         'internal_task',
-        // #2065 — dois tipos de ação que não falam com o cliente.
+
         'move_lead',
         'edit_lead_tag',
         'end',
@@ -269,12 +269,12 @@ describe('graph-schema', () => {
         expect(result.success).toBe(false);
       });
 
-      // #4429 — variações do passo. O `body` continua OBRIGATÓRIO e sendo a
-      // primeira redação; `variacoes` são adicionais e opcionais.
-      it('accepts extra redações no mesmo passo', () => {
+
+
+      it('accepts extra wordings in the same step', () => {
         const result = actionConfigSchema.safeParse({
           mode: 'text',
-          body: 'Oi {{primeiro_nome}}, tudo bem?',
+          body: 'Hi {{primeiro_nome}}, how are you?',
           variacoes: ['Olá {{primeiro_nome}}! Como você está?', '{{primeiro_nome}}, posso te chamar?'],
         });
         expect(result.success).toBe(true);
@@ -283,24 +283,24 @@ describe('graph-schema', () => {
         }
       });
 
-      it('grafo de hoje (sem `variacoes`) continua passando byte a byte', () => {
+      it('legacy graphs without variacoes remain byte-identical', () => {
         const result = actionConfigSchema.safeParse({ mode: 'text', body: 'Texto único', media_url: 'https://x.test/a.png' });
         expect(result.success).toBe(true);
         if (result.success) expect(Object.keys(result.data).sort()).toEqual(['body', 'media_url', 'mode']);
       });
 
-      it('recusa variação vazia e mais de cinco', () => {
+      it('rejects empty variations and more than five', () => {
         expect(actionConfigSchema.safeParse({ mode: 'text', body: 'a', variacoes: ['  '] }).success).toBe(false);
         expect(
           actionConfigSchema.safeParse({ mode: 'text', body: 'a', variacoes: ['1', '2', '3', '4', '5', '6'] }).success,
         ).toBe(false);
       });
 
-      it('o NÓ publicado aceita o campo — o grafo inteiro não recusa o passo com variações', () => {
+      it('published NODE accepts variations without graph rejection', () => {
         const node = {
           id: 'action-1',
           type: 'action',
-          label: 'Mensagem',
+          label: 'Message',
           position: { x: 0, y: 0 },
           config: { mode: 'text', body: 'Oi', variacoes: ['Olá'] },
         };
@@ -524,14 +524,14 @@ describe('graph-schema', () => {
       expect(result.success).toBe(false);
     });
 
-    describe('ao_finalizar (ação ao concluir o fluxo de atendimento)', () => {
-      it('é opcional — grafos antigos continuam válidos', () => {
+    describe('ao_finalizar — service-flow completion action', () => {
+      it('optional field preserves legacy graphs', () => {
         const result = endConfigSchema.safeParse({ outcome: 'converted' });
         expect(result.success).toBe(true);
         if (result.success) expect(result.data.ao_finalizar).toBeUndefined();
       });
 
-      it('aceita skill com nome', () => {
+      it('accepts named skills', () => {
         const result = endConfigSchema.safeParse({
           outcome: 'converted',
           ao_finalizar: { tipo: 'skill', skill_name: 'fechamento-pagamento' },
@@ -539,7 +539,7 @@ describe('graph-schema', () => {
         expect(result.success).toBe(true);
       });
 
-      it('aceita ia com orientação', () => {
+      it('accepts AI guidance', () => {
         const result = endConfigSchema.safeParse({
           outcome: 'exhausted',
           ao_finalizar: { tipo: 'ia', prompt: 'retome o assunto da troca' },
@@ -547,7 +547,7 @@ describe('graph-schema', () => {
         expect(result.success).toBe(true);
       });
 
-      it('recusa skill sem nome', () => {
+      it('rejects unnamed skills', () => {
         const result = endConfigSchema.safeParse({
           outcome: 'converted',
           ao_finalizar: { tipo: 'skill' },
@@ -555,7 +555,7 @@ describe('graph-schema', () => {
         expect(result.success).toBe(false);
       });
 
-      it('aceita encadear o próximo fluxo (id do pointer)', () => {
+      it('accepts chaining via next-flow pointer id', () => {
         const result = endConfigSchema.safeParse({
           outcome: 'converted',
           ao_finalizar: { tipo: 'proximo_fluxo', fluxo: 'a5a3f7c2-0000-4000-8000-000000000000' },
@@ -563,7 +563,7 @@ describe('graph-schema', () => {
         expect(result.success).toBe(true);
       });
 
-      it('recusa proximo_fluxo sem o id do fluxo', () => {
+      it('rejects proximo_fluxo without flow id', () => {
         const result = endConfigSchema.safeParse({
           outcome: 'converted',
           ao_finalizar: { tipo: 'proximo_fluxo' },
@@ -573,9 +573,9 @@ describe('graph-schema', () => {
     });
   });
 
-  describe('collectConfigSchema (pergunta do fluxo de atendimento)', () => {
-    it('aceita uma pergunta mínima e aplica os defaults', () => {
-      const result = collectConfigSchema.safeParse({ key: 'cidade', label: 'Cidade' });
+  describe('collectConfigSchema — service-flow questions', () => {
+    it('accepts minimal questions with defaults', () => {
+      const result = collectConfigSchema.safeParse({ key: 'cidade', label: 'City' });
       expect(result.success).toBe(true);
       if (result.success) {
         expect(result.data.type).toBe('text');
@@ -584,31 +584,31 @@ describe('graph-schema', () => {
       }
     });
 
-    it('recusa chave com maiúscula (o CHECK do banco é minúsculo)', () => {
-      const result = collectConfigSchema.safeParse({ key: 'Cidade', label: 'Cidade' });
+    it('rejects uppercase keys; database CHECK requires lowercase', () => {
+      const result = collectConfigSchema.safeParse({ key: 'City', label: 'City' });
       expect(result.success).toBe(false);
     });
 
-    it('tipo select exige opções', () => {
-      expect(collectConfigSchema.safeParse({ key: 'cor', label: 'Cor', type: 'select' }).success).toBe(false);
+    it('select type requires options', () => {
+      expect(collectConfigSchema.safeParse({ key: 'cor', label: 'Color', type: 'select' }).success).toBe(false);
       expect(
-        collectConfigSchema.safeParse({ key: 'cor', label: 'Cor', type: 'select', options: ['Azul'] }).success,
+        collectConfigSchema.safeParse({ key: 'cor', label: 'Color', type: 'select', options: ['Blue'] }).success,
       ).toBe(true);
     });
   });
 
   describe('skillConfigSchema', () => {
-    it('aceita o nome de uma skill', () => {
+    it('accepts skill names', () => {
       expect(skillConfigSchema.safeParse({ skill_name: 'catalogo-apresentacao' }).success).toBe(true);
     });
 
-    it('recusa nome vazio', () => {
+    it('rejects empty names', () => {
       expect(skillConfigSchema.safeParse({ skill_name: '' }).success).toBe(false);
     });
   });
 
-  describe('flowGraphSchema integridade (superRefine do original)', () => {
-    const no = (id: string, type: 'trigger' | 'end') => ({
+  describe('flowGraphSchema integrity — original superRefine', () => {
+    const inValue = (id: string, type: 'trigger' | 'end') => ({
       id,
       type,
       label: id,
@@ -616,70 +616,70 @@ describe('graph-schema', () => {
       config: type === 'end' ? { outcome: 'converted' } : {},
     });
 
-    it('recusa aresta apontando para nó inexistente', () => {
+    it('rejects edges targeting missing nodes', () => {
       const r = flowGraphSchema.safeParse({
-        nodes: [no('t', 'trigger'), no('e', 'end')],
+        nodes: [inValue('t', 'trigger'), inValue('e', 'end')],
         edges: [{ id: 'a', source: 't', target: 'fantasma', condition: { type: 'always' } }],
       });
       expect(r.success).toBe(false);
     });
 
-    it('recusa id de nó repetido', () => {
+    it('rejects duplicate node ids', () => {
       const r = flowGraphSchema.safeParse({
-        nodes: [no('t', 'trigger'), no('t', 'end')],
+        nodes: [inValue('t', 'trigger'), inValue('t', 'end')],
         edges: [],
       });
       expect(r.success).toBe(false);
     });
 
-    it('aceita um grafo íntegro', () => {
+    it('accepts valid graphs', () => {
       const r = flowGraphSchema.safeParse({
-        nodes: [no('t', 'trigger'), no('e', 'end')],
+        nodes: [inValue('t', 'trigger'), inValue('e', 'end')],
         edges: [{ id: 'a', source: 't', target: 'e', condition: { type: 'always' } }],
       });
       expect(r.success).toBe(true);
     });
   });
 
-  describe('flowGraphSchema.settings (configurações do fluxo)', () => {    const grafoMinimo = (settings?: unknown) => ({
+  describe('flowGraphSchema.settings — flow configuration', () => {    const graphMinimum = (settings?: unknown) => ({
       nodes: [
-        { id: 't', type: 'trigger', label: 'Início', position: { x: 0, y: 0 }, config: {} },
-        { id: 'e', type: 'end', label: 'Fim', position: { x: 0, y: 0 }, config: { outcome: 'converted' } },
+        { id: 't', type: 'trigger', label: 'Start', position: { x: 0, y: 0 }, config: {} },
+        { id: 'e', type: 'end', label: 'End', position: { x: 0, y: 0 }, config: { outcome: 'converted' } },
       ],
       edges: [],
       ...(settings === undefined ? {} : { settings }),
     });
 
-    it('é opcional — grafo antigo continua válido', () => {
-      const r = flowGraphSchema.safeParse(grafoMinimo());
+    it('optional settings preserve legacy graphs', () => {
+      const r = flowGraphSchema.safeParse(graphMinimum());
       expect(r.success).toBe(true);
       if (r.success) expect(r.data.settings).toBeUndefined();
     });
 
-    it('aplica o default de tentativas', () => {
-      const r = flowGraphSchema.safeParse(grafoMinimo({}));
+    it('applies attempt defaults', () => {
+      const r = flowGraphSchema.safeParse(graphMinimum({}));
       expect(r.success).toBe(true);
       if (r.success) expect(r.data.settings?.max_tentativas_pergunta).toBe(3);
     });
 
-    it('recusa tentativas fora da faixa', () => {
-      expect(flowGraphSchema.safeParse(grafoMinimo({ max_tentativas_pergunta: 0 })).success).toBe(false);
-      expect(flowGraphSchema.safeParse(grafoMinimo({ max_tentativas_pergunta: 11 })).success).toBe(false);
+    it('rejects out-of-range attempts', () => {
+      expect(flowGraphSchema.safeParse(graphMinimum({ max_tentativas_pergunta: 0 })).success).toBe(false);
+      expect(flowGraphSchema.safeParse(graphMinimum({ max_tentativas_pergunta: 11 })).success).toBe(false);
     });
 
-    // #2630 — a entrada por etapa do funil: o campo vive AQUI, no grafo, porque
-    // na superfície de atendimento o `trigger_config` é obrigado a `manual`.
-    it('aceita as etapas do funil e recusa lista vazia de item ou acima do teto', () => {
-      const etapa = '11111111-1111-4111-8111-111111111111';
-      const ok = flowGraphSchema.safeParse(grafoMinimo({ etapas_do_funil: [etapa] }));
+
+
+    it('accepts pipeline stages; rejects empty items and excessive lists', () => {
+      const stage = '11111111-1111-4111-8111-111111111111';
+      const ok = flowGraphSchema.safeParse(graphMinimum({ etapas_do_funil: [stage] }));
       expect(ok.success).toBe(true);
-      if (ok.success) expect(ok.data.settings?.etapas_do_funil).toEqual([etapa]);
-      // Sem o campo, nada muda: o roteiro simplesmente não liga por etapa.
-      expect(flowGraphSchema.safeParse(grafoMinimo({})).success).toBe(true);
-      expect(flowGraphSchema.safeParse(grafoMinimo({ etapas_do_funil: [''] })).success).toBe(false);
+      if (ok.success) expect(ok.data.settings?.etapas_do_funil).toEqual([stage]);
+
+      expect(flowGraphSchema.safeParse(graphMinimum({})).success).toBe(true);
+      expect(flowGraphSchema.safeParse(graphMinimum({ etapas_do_funil: [''] })).success).toBe(false);
       expect(
         flowGraphSchema.safeParse(
-          grafoMinimo({ etapas_do_funil: Array.from({ length: 31 }, (_, i) => `etapa-${i}`) }),
+          graphMinimum({ etapas_do_funil: Array.from({ length: 31 }, (_, i) => `etapa-${i}`) }),
         ).success,
       ).toBe(false);
     });
@@ -831,7 +831,7 @@ describe('graph-schema', () => {
 
     it('accepts match_reply with save_to and if_exists', () => {
       const result = matchReplyConfigSchema.safeParse({
-        branches: [{ id: 'br_sim', label: 'Sim', op: 'contains', pattern: 'sim' }],
+        branches: [{ id: 'br_sim', label: 'Yes', op: 'contains', pattern: 'sim' }],
         grace_timeout_ms: 900_000,
         save_to: { kind: 'lead_custom', key: 'endereco' },
         if_exists: 'confirm',
@@ -846,7 +846,7 @@ describe('graph-schema', () => {
         label: 'Casar texto',
         position: { x: 300, y: 300 },
         config: {
-          branches: [{ id: 'br_sim', label: 'Sim', op: 'contains', pattern: 'sim' }],
+          branches: [{ id: 'br_sim', label: 'Yes', op: 'contains', pattern: 'sim' }],
           grace_timeout_ms: 900_000,
         },
       });
@@ -860,7 +860,7 @@ describe('graph-schema', () => {
         label: 'Casar texto',
         position: { x: 0, y: 0 },
         config: {
-          branches: [{ id: 'br_sim', label: 'Sim', op: 'eq', pattern: 'ok' }],
+          branches: [{ id: 'br_sim', label: 'Yes', op: 'eq', pattern: 'ok' }],
           grace_timeout_ms: 899_999,
         },
       });
@@ -1139,87 +1139,81 @@ describe('graph-schema', () => {
       expect(result.success).toBe(false);
     });
 
-    /**
-     * Integridade ENTRE nós e arestas (#699). Cada peça passava no schema
-     * sozinha — quem montava o grafo (o canvas, ao excluir um nó) produzia
-     * aresta órfã e ids repetidos que só quebravam longe do defeito. Aqui o
-     * contrato é de fora: rejeitar com o id a corrigir na mensagem.
-     */
-    describe('integridade: aresta órfã e ids repetidos (#699)', () => {
-      const noTrigger = (id: string) => ({
+    describe('integrity: orphan edges and duplicate ids (#699)', () => {
+      const inTrigger = (id: string) => ({
         id,
         type: 'trigger' as const,
         label: 'Start',
         position: { x: 0, y: 0 },
         config: {},
       });
-      const noEnd = (id: string) => ({
+      const inEnd = (id: string) => ({
         id,
         type: 'end' as const,
         label: 'End',
         position: { x: 100, y: 100 },
         config: { outcome: 'converted' as const },
       });
-      const aresta = (id: string, source: string, target: string) => ({
+      const edgeLocal = (id: string, source: string, target: string) => ({
         id,
         source,
         target,
         condition: { type: 'always' as const },
       });
 
-      /** [] quando o grafo passou — a asserção de mensagem falha em vez de pular. */
-      function mensagensDe(resultado: ReturnType<typeof flowGraphSchema.safeParse>): string[] {
-        return resultado.success ? [] : resultado.error.issues.map((i) => i.message);
+
+      function messagesOf(resultLocal: ReturnType<typeof flowGraphSchema.safeParse>): string[] {
+        return resultLocal.success ? [] : resultLocal.error.issues.map((i) => i.message);
       }
 
-      it('aceita grafo íntegro com aresta ligando dois nós existentes (controle)', () => {
+      it('control: valid edges connect existing nodes', () => {
         const result = flowGraphSchema.safeParse({
-          nodes: [noTrigger('no-1'), noEnd('no-2')],
-          edges: [aresta('e-1', 'no-1', 'no-2')],
+          nodes: [inTrigger('no-1'), inEnd('no-2')],
+          edges: [edgeLocal('e-1', 'no-1', 'no-2')],
         });
         expect(result.success).toBe(true);
       });
 
-      it('rejeita aresta cujo source aponta para nó inexistente', () => {
+      it('rejects nonexistent edge sources', () => {
         const result = flowGraphSchema.safeParse({
-          nodes: [noTrigger('no-1'), noEnd('no-2')],
-          edges: [aresta('e-3', 'no-9', 'no-2')],
+          nodes: [inTrigger('no-1'), inEnd('no-2')],
+          edges: [edgeLocal('e-3', 'no-9', 'no-2')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('aresta "e-3" aponta para nó inexistente: "no-9"');
+        expect(messagesOf(result)).toContain('edge "e-3" points to a nonexistent node: "no-9"');
       });
 
-      it('rejeita aresta cujo target aponta para nó inexistente', () => {
+      it('rejects nonexistent edge targets', () => {
         const result = flowGraphSchema.safeParse({
-          nodes: [noTrigger('no-1'), noEnd('no-2')],
-          edges: [aresta('e-3', 'no-1', 'no-9')],
+          nodes: [inTrigger('no-1'), inEnd('no-2')],
+          edges: [edgeLocal('e-3', 'no-1', 'no-9')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('aresta "e-3" aponta para nó inexistente: "no-9"');
+        expect(messagesOf(result)).toContain('edge "e-3" points to a nonexistent node: "no-9"');
       });
 
-      it('rejeita dois nós com o mesmo id', () => {
+      it('rejects duplicate node ids', () => {
         const result = flowGraphSchema.safeParse({
-          nodes: [noTrigger('no-1'), noTrigger('no-1'), noEnd('no-2')],
-          edges: [aresta('e-1', 'no-1', 'no-2')],
+          nodes: [inTrigger('no-1'), inTrigger('no-1'), inEnd('no-2')],
+          edges: [edgeLocal('e-1', 'no-1', 'no-2')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('id de nó repetido: "no-1"');
+        expect(messagesOf(result)).toContain('repeated node id: "no-1"');
       });
 
-      it('rejeita duas arestas com o mesmo id', () => {
+      it('rejects duplicate edge ids', () => {
         const result = flowGraphSchema.safeParse({
-          nodes: [noTrigger('no-1'), noEnd('no-2')],
-          edges: [aresta('e-2', 'no-1', 'no-2'), aresta('e-2', 'no-1', 'no-2')],
+          nodes: [inTrigger('no-1'), inEnd('no-2')],
+          edges: [edgeLocal('e-2', 'no-1', 'no-2'), edgeLocal('e-2', 'no-1', 'no-2')],
         });
         expect(result.success).toBe(false);
-        expect(mensagensDe(result)).toContain('id de aresta repetido: "e-2"');
+        expect(messagesOf(result)).toContain('repeated edge id: "e-2"');
       });
 
-      it('CONTROLE: campo desconhecido continua rejeitado', () => {
+      it('CONTROL: unknown fields remain rejected', () => {
         const result = flowGraphSchema.safeParse({
-          nodes: [noTrigger('no-1'), noEnd('no-2')],
-          edges: [aresta('e-1', 'no-1', 'no-2')],
+          nodes: [inTrigger('no-1'), inEnd('no-2')],
+          edges: [edgeLocal('e-1', 'no-1', 'no-2')],
           campo_desconhecido: true,
         });
         expect(result.success).toBe(false);
@@ -1274,17 +1268,9 @@ describe('graph-schema', () => {
     });
   });
 
-  /**
-   * A graph exactly as a clone has it stored in `followup_flow_versions.graph`
-   * TODAY: written by the pre-branches contract, already through `parse` once
-   * (so `combinator`, `target` and `priority` are materialised), fan-out done
-   * with `class_match` / `cond_result`. Frozen on purpose — nothing in here may
-   * be "modernised" to keep a test green; the point is that the OLD bytes still
-   * work. Published flows in the wild depend on every assertion below.
-   */
-  const LEGACY_V1_GRAPH = {
+  const LEGACY_V_1_GRAPH = {
     nodes: [
-      { id: 't1', type: 'trigger', label: 'Início', position: { x: 0, y: 0 }, config: {} },
+      { id: 't1', type: 'trigger', label: 'Start', position: { x: 0, y: 0 }, config: {} },
       {
         id: 'a1',
         type: 'action',
@@ -1319,7 +1305,7 @@ describe('graph-schema', () => {
       {
         id: 'e1',
         type: 'end',
-        label: 'Fim',
+        label: 'End',
         position: { x: 0, y: 480 },
         config: { outcome: 'exhausted' },
       },
@@ -1337,7 +1323,7 @@ describe('graph-schema', () => {
   } as const;
 
   function parseLegacy(): FlowGraph {
-    const result = flowGraphSchema.safeParse(LEGACY_V1_GRAPH);
+    const result = flowGraphSchema.safeParse(LEGACY_V_1_GRAPH);
     if (!result.success) {
       throw new Error(`legacy graph no longer parses: ${JSON.stringify(result.error.issues)}`);
     }
@@ -1349,7 +1335,7 @@ describe('graph-schema', () => {
       const parsed = parseLegacy();
       // toStrictEqual, not toEqual: a defaulted `branching`/`branches` would show
       // up as an added (or explicitly-undefined) key and must fail here.
-      expect(parsed).toStrictEqual(LEGACY_V1_GRAPH);
+      expect(parsed).toStrictEqual(LEGACY_V_1_GRAPH);
     });
 
     it('survives the builder round-trip (parse -> mappers -> fromReactFlow -> parse) unchanged', () => {
@@ -1369,12 +1355,12 @@ describe('graph-schema', () => {
         { id: 'frio', label: 'frio', check: null, kind: 'match', condition: { type: 'class_match', value: 'frio' } },
         {
           id: NO_REPLY_BRANCH_ID,
-          label: 'Sem resposta',
+          label: 'No response',
           check: null,
           kind: 'match',
           condition: { type: 'class_match', value: 'no_reply' },
         },
-        { id: FALLBACK_BRANCH_ID, label: 'Outros casos', check: null, kind: 'fallback', condition: { type: 'always' } },
+        { id: FALLBACK_BRANCH_ID, label: 'Other cases', check: null, kind: 'fallback', condition: { type: 'always' } },
       ]);
     });
 
@@ -1383,19 +1369,19 @@ describe('graph-schema', () => {
       expect(nodeBranches(node)).toStrictEqual([
         {
           id: CONDITION_TRUE_BRANCH_ID,
-          label: 'Sim',
+          label: 'Yes',
           check: null,
           kind: 'match',
           condition: { type: 'cond_result', value: true },
         },
         {
           id: CONDITION_FALSE_BRANCH_ID,
-          label: 'Não',
+          label: 'No',
           check: null,
           kind: 'match',
           condition: { type: 'cond_result', value: false },
         },
-        { id: FALLBACK_BRANCH_ID, label: 'Outros casos', check: null, kind: 'fallback', condition: { type: 'always' } },
+        { id: FALLBACK_BRANCH_ID, label: 'Other cases', check: null, kind: 'fallback', condition: { type: 'always' } },
       ]);
     });
 
@@ -1409,28 +1395,24 @@ describe('graph-schema', () => {
       }
     });
 
-    it('a saída de escape se chama "Outros casos" em TODO nó que tem outras saídas', () => {
-      // "Sempre" ali afirmava que o lead sai por essa aresta além das outras. O
-      // motor só a usa quando nenhuma outra serve (`selectEdge`), e nunca manda
-      // por duas. Em nó de saída única "Sempre" continua verdade — é o caso de
-      // baixo. No modo uma-saída-por-regra o nome é "Nenhuma delas".
-      const ramificados: BranchableNode[] = [
+    it('every branching node names escape output Outros casos', () => {
+      const branched: BranchableNode[] = [
         { type: 'condition', config: { combinator: 'and', checks: [{ field: 'tag', op: 'eq', value: 'vip' }] } },
         { type: 'ai_classify', config: { classes: ['Interessado'], grace_timeout_ms: 900_000, target: 'last_reply' } },
         {
           type: 'match_reply',
-          config: { branches: [{ id: 'br_sim', label: 'Sim', op: 'eq', pattern: 'sim' }], grace_timeout_ms: 900_000 },
+          config: { branches: [{ id: 'br_sim', label: 'Yes', op: 'eq', pattern: 'sim' }], grace_timeout_ms: 900_000 },
         },
         { type: 'repeat', config: { max_count: 12 } },
       ];
-      for (const node of ramificados) {
+      for (const node of branched) {
         const branches = nodeBranches(node);
         expect(branches.length, `${node.type} devia ter mais de uma saída`).toBeGreaterThan(1);
         const escape = branches.find((b) => b.kind === 'fallback')!;
-        expect(escape.label, `escape do ${node.type}`).toBe('Outros casos');
+        expect(escape.label, `escape do ${node.type}`).toBe('Other cases');
       }
 
-      const porRegra = nodeBranches({
+      const byRule = nodeBranches({
         type: 'condition',
         config: {
           combinator: 'and',
@@ -1438,7 +1420,7 @@ describe('graph-schema', () => {
           checks: [{ id: 'regra-1', field: 'tag', op: 'eq', value: 'vip' }],
         },
       });
-      expect(porRegra.find((b) => b.kind === 'fallback')!.label).toBe('Nenhuma delas');
+      expect(byRule.find((b) => b.kind === 'fallback')!.label).toBe('None of them');
     });
 
     it('leaves a node with a single output with exactly one branch: the fallback', () => {
@@ -1446,7 +1428,7 @@ describe('graph-schema', () => {
       for (const id of ['t1', 'a1', 'e1']) {
         const branches = nodeBranches(graph.nodes.find((n) => n.id === id)!);
         expect(branches).toStrictEqual([
-          { id: FALLBACK_BRANCH_ID, label: 'Sempre', check: null, kind: 'fallback', condition: { type: 'always' } },
+          { id: FALLBACK_BRANCH_ID, label: 'Always', check: null, kind: 'fallback', condition: { type: 'always' } },
         ]);
       }
     });
@@ -1616,7 +1598,7 @@ describe('graph-schema', () => {
           },
           {
             id: FALLBACK_BRANCH_ID,
-            label: 'Nenhuma delas',
+            label: 'None of them',
             check: null,
             kind: 'fallback',
             condition: { type: 'always' },
@@ -1624,17 +1606,10 @@ describe('graph-schema', () => {
         ]);
       });
 
-      /**
-       * O contrato não inventa pt-br derivado de uma regra: quem compõe a frase é
-       * `vocabulario.ts` (`fraseDaCondicao`), que já tem um dicionário por par
-       * campo-operador. Este teste é a trava contra um SEGUNDO dicionário nascer
-       * aqui — foi o que aconteceu quando duas frentes convergiram sozinhas e o
-       * merge não acusou conflito.
-       */
       it('leaves an unnamed rule without text and hands the rule over for the vocabulary to phrase', () => {
-        const semRotulo = nodeBranches(conditionNode(perCheckConfig))[1]!;
-        expect(semRotulo.label).toBeNull();
-        expect(semRotulo.check).toStrictEqual({
+        const withoutLabel = nodeBranches(conditionNode(perCheckConfig))[1]!;
+        expect(withoutLabel.label).toBeNull();
+        expect(withoutLabel.check).toStrictEqual({
           id: 'chk_frio',
           field: 'steps_taken',
           op: 'gte',
@@ -1643,11 +1618,11 @@ describe('graph-schema', () => {
       });
 
       it('carries no rule on a branch that is not per_check — nothing to phrase there', () => {
-        const combinado = nodeBranches(
+        const agreement = nodeBranches(
           conditionNode({ combinator: 'and', checks: [{ field: 'tag', op: 'eq', value: 'a' }] })
         );
-        expect(combinado.every((b) => b.check === null)).toBe(true);
-        expect(combinado.every((b) => typeof b.label === 'string')).toBe(true);
+        expect(agreement.every((b) => b.check === null)).toBe(true);
+        expect(agreement.every((b) => typeof b.label === 'string')).toBe(true);
       });
 
       it('exposes exactly one fallback branch per node, always last', () => {
@@ -1663,12 +1638,12 @@ describe('graph-schema', () => {
         const node = flowNodeSchema.parse({
           id: 'mr1',
           type: 'match_reply',
-          label: 'Texto',
+          label: 'Text',
           position: { x: 0, y: 0 },
           config: {
             branches: [
-              { id: 'br_sim', label: 'Sim', op: 'eq', pattern: 'sim' },
-              { id: 'br_nao', label: 'Não', op: 'contains', pattern: 'nao' },
+              { id: 'br_sim', label: 'Yes', op: 'eq', pattern: 'sim' },
+              { id: 'br_nao', label: 'No', op: 'contains', pattern: 'nao' },
             ],
             grace_timeout_ms: 900_000,
           },

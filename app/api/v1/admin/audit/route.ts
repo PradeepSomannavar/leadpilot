@@ -1,14 +1,12 @@
 import { type NextRequest } from "next/server";
 import { z } from "zod";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 
-// ---------------------------------------------------------------------------
 // Schemas
-// ---------------------------------------------------------------------------
 
 const querySchema = z.object({
   tenant_ids: z.string().optional(), // csv of uuids
@@ -20,9 +18,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-// ---------------------------------------------------------------------------
 // Cursor helpers
-// ---------------------------------------------------------------------------
 
 interface CursorPayload {
   created_at: string;
@@ -41,9 +37,7 @@ function decodeCursor(cursor: string): CursorPayload | null {
   }
 }
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/audit
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
@@ -52,7 +46,7 @@ export async function GET(req: NextRequest) {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const parsed = querySchema.safeParse(

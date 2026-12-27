@@ -4,23 +4,23 @@
 
 ## Preferences
 
-- Spec-driven TLC: Specify → Design → Tasks antes de Execute nesta feature.
+- Spec-driven TLC: Specify → Design → Tasks before Execute for this feature.
 
 ## Decisions
 
-- CRM automação ≠ follow-up: relógio de evento vs `next_eval_at`. Canvas visual pode copiar Sage/React Flow; schema e motor não se misturam.
-- P1 = compile para colunas v1 (sem migration). P2 = `graph jsonb` + walk ramificado.
-- Cadeia regra→regra (depth >1) continua fora (v1 2026-07-17).
+- CRM automation ≠ follow-up: event clock vs `next_eval_at`. The visual canvas can borrow from Sage/React Flow; the schemas and engines stay separate.
+- P1 = compile to v1 columns (no migration). P2 = `graph jsonb` + branching traversal.
+- Rule→rule chaining (depth >1) remains out of scope (v1 2026-07-17).
 
 ## Blockers
 
-- Nenhum. Spec/design/tasks em Draft até o usuário aprovar.
+- None. Spec/design/tasks stay in Draft until the user approves them.
 
 ## Todos
 
-- Aprovar spec (P2 no MVP ou só canvas 1:1).
-- Execute só depois do OK.
+- Approve the spec (P2 in the MVP or just the 1:1 canvas).
+- Execute only after approval.
 
 ## Deferred
 
-- Round-robin assign_owner, novos gatilhos, wait/IA na automação, form hospedado.
+- Round-robin assign_owner, new triggers, wait/AI in automation, hosted form.

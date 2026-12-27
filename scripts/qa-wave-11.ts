@@ -10,10 +10,10 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 type SB = SupabaseClient<any, any, any>;
 import * as fs from "fs";
 import * as path from "path";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-// `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
-carregarEnvLocal();
+// `process.env` vence o `.env.local` (scripts/lib/test-env.ts).
+loadEnvLocal();
 
 const BASE_URL = "http://localhost:3000";
 const ARTIFACTS_DIR = path.resolve(process.cwd(), "test-results/wave-11");
@@ -140,7 +140,7 @@ async function main() {
   await login(adminCtx, ADMIN_EMAIL);
   const adminApi = adminCtx.request;
 
-  // AC-API-1 needs manager — skip here, do later. Use admin for AC-API-3, AC-API-4 (negative w/ manager later), AC-API-5, AC-API-6.
+
 
   // AC-API-3 (PATCH admin)
   try {
@@ -185,8 +185,7 @@ async function main() {
   }
 
   // AC-API-6 (RLS — admin can only mutate own org). The session JWT already
-  // scopes activeOrg to ORG_ID; verify by patching limit and ensuring no
-  // other org row was touched. We look at the count of rows with limit==12345.
+  // scopes activeOrg to ORG_ID;
   try {
     await adminApi.patch(`${BASE_URL}/api/v1/ai/budget`, {
       data: { monthly_limit_cents: 12345 },
@@ -223,11 +222,8 @@ async function main() {
       | null;
     const d = body?.data;
     const singleWrap = !!d && !("data" in (d as object));
-    // O contrato do GET mudou com a 0159: `is_throttled`/`is_disabled` perderam o
-    // escritor (o cron morto) e saíram do tipo, e `action_at_100pct` saiu porque
-    // o produto nunca distinguiu "pausar" de "desabilitar". Exigi-los aqui fazia
-    // o caso reprovar por defeito DO INSTRUMENTO. No lugar entram os quatro
-    // campos que a tela passou a consumir de verdade.
+
+
     const requiredFields = [
       "organization_id",
       "monthly_limit_cents",
@@ -245,20 +241,17 @@ async function main() {
     ];
     const missing = requiredFields.filter((k) => !(d && k in (d as object)));
     const limitOk = d?.monthly_limit_cents === 5000;
-    // ⚠️ O GASTO NÃO VEM MAIS DA COLUNA SEMEADA. Ele vem de
-    // `fn_gasto_de_ia_do_mes`, que soma `llm_calls` do mês corrente — semear
-    // `current_month_consumed_cents: 0` deixou de ter efeito sobre a resposta.
-    // Por isso a asserção passou a ser sobre a FORMA (número não-negativo e um
-    // `pct` coerente com o teto), não sobre o valor que este script escreveu.
-    const consumido = Number(d?.current_month_consumed_cents ?? Number.NaN);
-    const consumedOk = Number.isFinite(consumido) && consumido >= 0;
-    const pctOk = d?.pct === Math.round((consumido * 10000) / 5000) / 100;
+
+
+    const consumed = Number(d?.current_month_consumed_cents ?? Number.NaN);
+    const consumptionOk = Number.isFinite(consumed) && consumed >= 0;
+    const pctOk = d?.pct === Math.round((consumed * 10000) / 5000) / 100;
     const pass =
       resp.status() === 200 &&
       singleWrap &&
       missing.length === 0 &&
       limitOk &&
-      consumedOk &&
+      consumptionOk &&
       pctOk;
     record(
       "AC-API-1 (GET manager+)",
@@ -299,14 +292,14 @@ async function main() {
     const shot = path.join(ARTIFACTS_DIR, "ac-ui-1-manager-budget.png");
     await page.screenshot({ path: shot, fullPage: true });
     const text = await page.locator("body").innerText();
-    const hasOrcamento = /Or[çc]amento mensal de IA/i.test(text);
+    const hasBudget = /Or[çc]amento mensal de IA/i.test(text);
     // Format: R$ 50,00 de R$ 100,00
     const hasAmounts = /R\$\s*50,00/.test(text) && /R\$\s*100,00/.test(text);
-    const pass = hasOrcamento && hasAmounts;
+    const pass = hasBudget && hasAmounts;
     record(
       "AC-UI-1 (BudgetCard renders)",
       pass,
-      `orcamento=${hasOrcamento} amounts=${hasAmounts} shot=${shot}`,
+      `orcamento=${hasBudget} amounts=${hasAmounts} shot=${shot}`,
     );
 
     // AC-UI-3 (manager hides Edit button)
@@ -389,15 +382,8 @@ async function main() {
   await adminCtx.close();
   await browser.close();
 
-  // ============== WORKER tests ==============
-  // AC-WORKER-1/2/3 SAÍRAM junto com os workers que exercitavam:
-  // `workers/ai-budget-checker.cron.ts` e `workers/ai-budget-reset.cron.ts`
-  // foram apagados — nenhum dos dois teve agendador algum dia (nada em
-  // `docker/scheduler/entrypoint.sh`, nenhuma rota em `app/api/v1/cron/`), e o
-  // que eles escreviam (`is_throttled`/`is_disabled`) deixou de ter leitor.
-  // Quem aplica o teto hoje é `aplicarOrcamento` (seam do engine) e
-  // `vetoPorTetoDeGasto` (caminho legado do ai-response-worker); a prova deles
-  // são `tests/unit/orcamento-*.test.ts` e o passo 6 de `scripts/smoke-llm.ts`.
+
+
 
   // AC-IA-10 (handoff guard inspection — source review)
   try {

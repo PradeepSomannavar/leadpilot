@@ -9,7 +9,7 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { ApiSuccess } from "@/lib/api/wrappers";
 import { formatCents } from "@/lib/money";
-import type { ProposalStatus } from "@/lib/propostas/tipos";
+import type { ProposalStatus } from "@/lib/proposals/types";
 
 interface PropostaResumo {
   id: string;
@@ -36,14 +36,14 @@ function ordenarParaRevisao(lista: PropostaResumo[]): PropostaResumo[] {
 export function ProposalsClient({ podeCriar }: { podeCriar: boolean }) {
   const t = useT();
   const statusLabels: Record<ProposalStatus, string> = {
-    rascunho: t("Rascunho"),
-    enviando: t("Enviando"),
-    enviada: t("Enviada"),
-    aceita: t("Aceita"),
-    recusada: t("Recusada"),
-    vencida: t("Vencida"),
-    cancelada: t("Cancelada"),
-    substituida: t("Substituída"),
+    rascunho: t("Draft"),
+    enviando: t("Sending"),
+    enviada: t("Sent"),
+    aceita: t("Accepted"),
+    recusada: t("Declined"),
+    vencida: t("Expired"),
+    cancelada: t("Canceled"),
+    substituida: t("Superseded"),
   };
   const [propostas, setPropostas] = useState<PropostaResumo[]>([]);
   const [carregando, setCarregando] = useState(true);
@@ -75,21 +75,21 @@ export function ProposalsClient({ podeCriar }: { podeCriar: boolean }) {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 md:p-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{t("Propostas")}</h1>
+        <h1 className="text-2xl font-semibold">{t("Proposals")}</h1>
         {podeCriar ? (
           <Button asChild>
-            <Link href="/app/proposals/novo">{t("Nova proposta")}</Link>
+            <Link href="/app/proposals/novo">{t("New proposal")}</Link>
           </Button>
         ) : null}
       </header>
 
       {carregando ? (
         <p role="status" className="text-sm text-muted-foreground">
-          {t("Carregando…")}
+          {t("Loading…")}
         </p>
       ) : erro ? (
         <div role="alert" className="space-y-3 rounded-lg border p-4">
-          <p className="text-sm">{t("Falha ao listar propostas.")}</p>
+          <p className="text-sm">{t("Could not list proposals.")}</p>
           <Button
             variant="outline"
             onClick={() => {
@@ -98,22 +98,22 @@ export function ProposalsClient({ podeCriar }: { podeCriar: boolean }) {
               setTentativa((atual) => atual + 1);
             }}
           >
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </div>
       ) : propostas.length === 0 ? (
         <p className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-          {t("Nenhuma proposta cadastrada ainda.")}
+          {t("No proposals registered yet.")}
         </p>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
           <table className="w-full text-sm max-md:block">
             <thead className="max-md:hidden">
               <tr className="border-b text-left">
-                <th scope="col" className="p-3">{t("Número")}</th>
-                <th scope="col" className="p-3">{t("Título")}</th>
+                <th scope="col" className="p-3">{t("Number")}</th>
+                <th scope="col" className="p-3">{t("Title")}</th>
                 <th scope="col" className="p-3">{t("Status")}</th>
-                <th scope="col" className="p-3 text-right">{t("Valor")}</th>
+                <th scope="col" className="p-3 text-right">{t("Value")}</th>
               </tr>
             </thead>
             <tbody className="divide-y max-md:block">
@@ -125,7 +125,7 @@ export function ProposalsClient({ podeCriar }: { podeCriar: boolean }) {
                   <td className="whitespace-nowrap p-3 max-md:p-0 max-md:text-xs">
                     {p.numero !== null && p.ano !== null
                       ? `${String(p.numero).padStart(4, "0")}/${p.ano} v${p.versao}`
-                      : t("Rascunho")}
+                      : t("Draft")}
                   </td>
                   <td className="p-3 max-md:order-first max-md:basis-full max-md:p-0">
                     <Link
@@ -138,7 +138,7 @@ export function ProposalsClient({ podeCriar }: { podeCriar: boolean }) {
                   <td className="p-3 max-md:p-0 max-md:text-xs">
                     {aguardaRevisao(p) ? (
                       <span className="rounded-md bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">
-                        {t("Aguardando revisão")}
+                        {t("Awaiting review")}
                       </span>
                     ) : (
                       statusLabels[p.status]

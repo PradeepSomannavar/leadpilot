@@ -7,7 +7,7 @@
 -- feita dias antes cai fora da janela e o cron pula o lembrete (#2595): o cliente
 -- não é avisado. Com o modelo aprovado do número no tipo, o lembrete sai por ele.
 -- As variáveis do corpo, por posição: primeiro nome, dia e hora, título, endereço
--- (`lib/agenda/lembrete-por-modelo.ts`).
+-- (`lib/calendar/reminder-by-template.ts`).
 --
 -- A FK é composta com `organization_id`, como a do remetente
 -- (`calendar_event_types_reminder_channel_org_fkey`, 0625): o banco recusa um

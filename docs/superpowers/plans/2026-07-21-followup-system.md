@@ -1,63 +1,63 @@
-# Sistema de Follow-up Inteligente — Implementation Plan
+# Intelligent Follow-up System — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 >
-> **PROTOCOLO DO RAFAEL (inegociável):** cada onda termina com PROVA VISÍVEL (output de teste real, curl real, screenshot Playwright) + atualização e commit do `HANDOFF.md`. Nenhuma onda avança sem os critérios de aceite da anterior provados. Medidas de front por ferramenta, nunca a olho.
+> **RAFAEL'S PROTOCOL (non-negotiable):** each wave ends with VISIBLE PROOF (real test output, real curl, screenshot Playwright) + update and commit from `HANDOFF.md`. No wave advances without the acceptance criteria of the previous one being proven. Front measurements by tool, never by eye.
 
-**Goal:** Motor único de follow-up (grafo versionado + enrollment + relógio único) com builder visual React Flow, fila UI e seletor no agente — spec em `docs/superpowers/specs/2026-07-21-followup-system-design.md`.
+**Goal:** Single follow-up engine (versioned graph + enrollment + single clock) with visual builder React Flow, UI queue and agent selector — spec at `docs/superpowers/specs/2026-07-21-followup-system-design.md`.
 
-**Architecture:** 4 tabelas novas no padrão `*_versions`/`*_pointers` do harness; worker step-per-tick com `FOR UPDATE SKIP LOCKED` em cron route; nós de IA delegam a `job_queue` (`followup_turn`); envio 100% pelo pipeline anti-ban existente.
+**Architecture:** 4 new tables in the harness pattern `*_versions`/`*_pointers`; worker step-per-tick with `FOR UPDATE SKIP LOCKED` in cron route; AI nodes delegate to `job_queue` (`followup_turn`); 100% shipping via existing anti-ban pipeline.
 
-**Tech Stack:** Next.js 16 App Router, TS estrito, Supabase/Postgres + RLS, Zod, Vitest (+ vitest.db p/ testes com Postgres real), Playwright, `@xyflow/react` (dep nova, só no builder).
+**Tech Stack:** Next.js 16 App Router, strict TS, Supabase/Postgres + RLS, Zod, Vitest (+ vitest.db for testing with real Postgres), Playwright, `@xyflow/react` (new dep, only in the builder).
 
 ## Global Constraints
 
-- Toda mudança de schema: migration `supabase/migrations/20260721TTTTTT_00NN_<slug>.sql` (próximo NNNN: **0054**) + apêndice idempotente no `supabase/baseline.sql` + linha no `MANIFEST.md`.
-- `organization_id` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()` em toda tabela nova; workers com admin client filtram org manualmente.
-- API: wrappers `ok()`/`fail()` de `lib/api/wrappers.ts` (**sem** double-nest `ok({data:...})`), Zod em todo input, audit em toda mutação, `X-Request-Id`.
-- Cron route: auth Bearer `INTERNAL_CRON_SECRET|INTERNAL_SECRET` fail-closed (padrão de `app/api/v1/cron/routing-worker/route.ts`).
-- Sem `console.log`; sem enum Postgres (text + CHECK); dinheiro N/A; timestamps ISO-8601 UTC; tz IANA explícita em toda espera.
-- PII nunca em `last_error`/logs.
-- Design system Sage (tokens em `app/design/lib/`), nada de shadcn cru.
-- Commits atômicos por task: `feat(followup): <slug> [onda N]`.
+- Every schema change: migration `supabase/migrations/20260721TTTTTT_00NN_<slug>.sql` (next NNNN: **0054**) + idempotent appendage in `supabase/baseline.sql` + line in `MANIFEST.md`.
+- `organization_id` + RLS `tenant_isolation_<tabela>_all` via `fn_user_org_ids()` in every new table; workers with admin client filter org manually.
+- API: wrappers `ok()`/`fail()` from `lib/api/wrappers.ts` (**no** double nesting `ok({data:...})`), Zod on all input, audit on every mutation, `X-Request-Id`.
+- Cron route: auth Bearer `INTERNAL_CRON_SECRET|INTERNAL_SECRET` fail-closed (defaults to `app/api/v1/cron/routing-worker/route.ts`).
+- Without `console.log`; no enum Postgres (text + CHECK); money N/A; ISO-8601 UTC timestamps; tz IANA explicit on every wait.
+- PII never in `last_error`/logs.
+- Design system Sage (tokens in `app/design/lib/`), no raw shadcn.
+- Atomic commits per task: `feat(followup): <slug> [onda N]`.
 
-## Ambiente de execução
+## Execution environment
 
-- Worktree: `.claude/worktrees/followup`, branch `feat/followup-flows` (base `feat/operacao-visivel` — contém spec+mineração). Copiar `.env.local` e `.e2e-creds.json` do checkout principal.
-- Testes DB-reais: `vitest.db.config.ts` roda contra Postgres 17 efêmero do `baseline.sql` (`npm run test:invariants`) — usar para SKIP LOCKED/RLS/durabilidade.
-- E2E: `npm run test:e2e` (Playwright, `tests/e2e/`, helpers em `tests/e2e/utils`, creds de `scripts/seed-e2e-credentials.ts`).
-- Ledger de progresso: `.superpowers/sdd/progress.md` + **`HANDOFF.md` na raiz** (commit a cada atualização).
+- Worktree: `.claude/worktrees/followup`, branch `feat/followup-flows` (base `feat/operacao-visivel` — contains spec+mining). Copy `.env.local` and `.e2e-creds.json` from the main checkout.
+- DB-real tests: `vitest.db.config.ts` runs against Postgres 17 `baseline.sql` ephemeral (`npm run test:invariants`) — use for SKIP LOCKED/RLS/durability.
+- E2E: `npm run test:e2e` (Playwright, `tests/e2e/`, helpers at `tests/e2e/utils`, creds at `scripts/seed-e2e-credentials.ts`).
+- Progress ledger: `.superpowers/sdd/progress.md` + **`HANDOFF.md` at root** (commit with each update).
 
 ---
 
-## Onda 0 — Setup (sem código de produto)
+## Wave 0 — Setup (without product code)
 
 ### Task 0.1: Worktree + branch + HANDOFF
 
-**Files:** Create: `HANDOFF.md` (raiz, novo conteúdo); Move: `HANDOFF.md` atual → `docs/superpowers/handoffs/2026-07-17-webhooks.md`.
+**Files:** Create: `HANDOFF.md` (root, new content); Move: current `HANDOFF.md` → `docs/superpowers/handoffs/2026-07-17-webhooks.md`.
 
-- [ ] `git mv HANDOFF.md docs/superpowers/handoffs/2026-07-17-webhooks.md` no branch atual; commit `chore: arquiva handoff de webhooks`.
-- [ ] `git worktree add .claude/worktrees/followup -b feat/followup-flows` (base HEAD atual).
-- [ ] Copiar `.env.local` e `.e2e-creds.json` para o worktree.
-- [ ] Escrever `HANDOFF.md` novo (template na Onda 0 do HANDOFF — já criado junto deste plano) e commitar.
-- [ ] **Prova:** `git worktree list` mostra o worktree; `cat HANDOFF.md | head -5` no worktree.
+- [ ] `git mv HANDOFF.md docs/superpowers/handoffs/2026-07-17-webhooks.md` in the current branch; commit `chore: arquiva handoff de webhooks`.
+- [ ] `git worktree add .claude/worktrees/followup -b feat/followup-flows` (current HEAD base).
+- [ ] Copy `.env.local` and `.e2e-creds.json` to the worktree.
+- [ ] Write `HANDOFF.md` new (template in Wave 0 of HANDOFF — already created with this plan) and commit.
+- [ ] **Proof:** `git worktree list` shows the worktree; `cat HANDOFF.md | head -5` in worktree.
 
-### Task 0.2: Dependência do canvas
+### Task 0.2: Canvas dependency
 
-- [ ] `npm install @xyflow/react` no worktree (checar versão instalada e registrar no HANDOFF).
-- [ ] `npm run typecheck` limpo. Commit `chore(followup): add @xyflow/react`.
+- [ ] `npm install @xyflow/react` in worktree (check installed version and register with HANDOFF).
+- [ ] `npm run typecheck` clean. Commit `chore(followup): add @xyflow/react`.
 
 ---
 
-## Onda 1 — Schema (migration 0054) + RLS
+## Wave 1 — Schema (migration 0054) + RLS
 
-**Critérios de aceite da onda:** (1) as 4 tabelas existem no Postgres efêmero construído do baseline (install fresh E update re-aplicado); (2) teste de isolamento 2-tenants passa nas 4 tabelas; (3) unique parcial impede 2º enrollment vivo do mesmo lead/fluxo; (4) unique `(enrollment_id, idempotency_key)` impede evento duplicado. Prova: output do `npm run test:invariants` + psql `\dt`.
+**Wave acceptance criteria:** (1) the 4 tables exist in the ephemeral Postgres built from the baseline (install fresh AND update re-applied); (2) isolation test 2-tenants passes all 4 tables; (3) unique partial prevents 2nd live enrollment of the same lead/flow; (4) unique `(enrollment_id, idempotency_key)` prevents duplicate event. Proof: output from `npm run test:invariants` + psql `\dt`.
 
 ### Task 1.1: Migration 0054
 
-**Files:** Create: `supabase/migrations/20260721120000_0054_followup_flows.sql`; Modify: `supabase/baseline.sql` (apêndice), `supabase/migrations/MANIFEST.md`.
+**Files:** Create: `supabase/migrations/20260721120000_0054_followup_flows.sql`; Modify: `supabase/baseline.sql` (appendix), `supabase/migrations/MANIFEST.md`.
 
-Conteúdo integral da migration (idempotente, psql puro, sem BEGIN/COMMIT):
+Full migration content (idempotent, pure psql, without BEGIN/COMMIT):
 
 ```sql
 -- 0054 — Sistema de follow-up: fluxos versionados + enrollments (spec 2026-07-21)
@@ -189,35 +189,35 @@ $$;
 revoke all on function fn_claim_due_followup_enrollments(int, int) from public, anon, authenticated;
 ```
 
-- [ ] Escrever o arquivo acima; adicionar o MESMO conteúdo como apêndice `-- ---- followup flows (migration 0054) ----` no fim de `supabase/baseline.sql`; linha no MANIFEST.
-- [ ] Aplicar no banco dev (`supabase db push` ou MCP `apply_migration`); regenerar `lib/database.types.ts`.
-- [ ] **Prova:** psql efêmero — `docker run` pgvector:pg17, aplicar baseline com `ON_ERROR_STOP=1` (fresh) e reaplicar sem a flag (update); `\dt followup*` lista as 4 tabelas nas duas execuções.
+- [ ] Write the above file; add the SAME content as appendix `-- ---- followup flows (migration 0054) ----` at the end of `supabase/baseline.sql`; line in MANIFEST.
+- [ ] Apply to the dev database (`supabase db push` or MCP `apply_migration`); regenerate `lib/database.types.ts`.
+- [ ] **Proof:** ephemeral psql — `docker run` pgvector:pg17, apply baseline with `ON_ERROR_STOP=1` (fresh) and reapply without the flag (update); `\dt followup*` lists the 4 tables in both runs.
 - [ ] Commit `feat(followup): migration 0054 — flow versions/pointers/enrollments/events [onda 1]`.
 
-### Task 1.2: Testes de invariante DB (RLS + uniques + claim)
+### Task 1.2: DB invariant tests (RLS + uniques + claim)
 
-**Files:** Create: `tests/db/followup-schema.test.ts` (padrão dos testes `vitest.db` existentes — ver `tests/db/` para setup helper).
+**Files:** Create: `tests/db/followup-schema.test.ts` (default of existing `vitest.db` tests — see `tests/db/` for setup helper).
 
-Casos (todos rodando no Postgres efêmero):
-- [ ] `rls: org A não lê pointers/enrollments/events/versions da org B` (2 tenants seedados, client com JWT de A consulta, espera 0 rows).
-- [ ] `unique: segundo enrollment vivo do mesmo (pointer, contact) → 23505`; após `status='completed'` do 1º, o 2º insere ok.
+Cases (all running on ephemeral Postgres):
+- [ ] `rls: org A não lê pointers/enrollments/events/versions da org B` (2 seeded tenants, client with JWT of A query, expects 0 rows).
+- [ ] `unique: segundo enrollment vivo do mesmo (pointer, contact) → 23505`; after `status='completed'` of the 1st, the 2nd inserts ok.
 - [ ] `unique: evento com mesmo (enrollment_id, idempotency_key) → 23505`.
 - [ ] `check: enrollment active sem next_eval_at → 23514`.
-- [ ] `claim: fn_claim_due_followup_enrollments com 2 conexões concorrentes não retorna o mesmo id nas duas` (seed 5 due, cada conexão pede limit 5, união = 5 sem interseção).
-- [ ] **Prova:** `npm run test:invariants -- followup-schema` verde; colar output no HANDOFF.
+- [ ] `claim: fn_claim_due_followup_enrollments com 2 conexões concorrentes não retorna o mesmo id nas duas` (seed 5 due, each connection requires limit 5, union = 5 without intersection).
+- [ ] **Proof:** `npm run test:invariants -- followup-schema` green; paste output in the HANDOFF.
 - [ ] Commit.
 
 ---
 
-## Onda 2 — Grafo: schema Zod + validador de publish (lib pura, TDD)
+## Wave 2 — Graph: Zod schema + publish validator (pure lib, TDD)
 
-**Critérios de aceite:** validador aceita fixture válida com os 6 nós e rejeita, com erro ancorado por nó, cada uma das violações: sem trigger, nó inalcançável, caminho sem end, classe sem aresta, classify sem `no_reply`/`always`, grace < 15min, ação ai_message pós-24h sem fallback, ciclo sem wait ≥ 5min, wait fora de [5min, 90d]. Prova: `npm run test:unit -- flow-graph` verde com os ~12 casos.
+**Acceptance criteria:** validator accepts valid fixture with 6 nodes and rejects, with error anchored per node, each of the violations: no trigger, unreachable node, path without end, class without edge, classify without `no_reply`/`always`, grace < 15min, action ai_message post-24h without fallback, cycle without wait ≥ 5min, wait outside [5min, 90d]. Proof: `npm run test:unit -- flow-graph` green with ~12 cases.
 
 ### Task 2.1: Tipos + Zod do grafo
 
 **Files:** Create: `lib/followup/graph-schema.ts`; Test: `lib/followup/graph-schema.test.ts`.
 
-**Produces (contrato para todas as ondas seguintes):**
+**Produces (contract for all subsequent waves):**
 
 ```ts
 export const NODE_TYPES = ['trigger','wait','condition','ai_classify','action','end'] as const;
@@ -256,42 +256,42 @@ export const flowGraphSchema = z.strictObject({ nodes: z.array(flowNodeSchema).m
 export type FlowGraph = z.infer<typeof flowGraphSchema>;
 ```
 
-- [ ] TDD: teste de cada config inválida (extra key → rejeita por strict; duration < 5min; classes vazias; grace < 15min) → implementar → verde → commit.
+- [ ] TDD: test each invalid config (extra key → reject by strict; duration < 5min; empty classes; grace < 15min) → implement → green → commit.
 
 ### Task 2.2: Validador estrutural de publish
 
 **Files:** Create: `lib/followup/validate-publish.ts`; Test: `lib/followup/validate-publish.test.ts`.
 
-**Produces:** `validateFlowForPublish(graph: FlowGraph): { ok: true } | { ok: false; errors: { node_id: string | null; code: string; message: string }[] }` com codes: `no_trigger|multiple_triggers|unreachable_node|no_end_path|missing_class_edge|missing_no_reply_edge|missing_always_fallback|grace_too_short|long_wait_needs_template|cycle_without_wait|max_steps_exceeded`.
+**Produces:** `validateFlowForPublish(graph: FlowGraph): { ok: true } | { ok: false; errors: { node_id: string | null; code: string; message: string }[] }` with codes: `no_trigger|multiple_triggers|unreachable_node|no_end_path|missing_class_edge|missing_no_reply_edge|missing_always_fallback|grace_too_short|long_wait_needs_template|cycle_without_wait|max_steps_exceeded`.
 
-Regras (da spec §6): BFS de alcançabilidade a partir do trigger; DFS de caminho até end; soma de `max` das esperas no caminho até cada `action` `ai_message` (≥24h ⇒ exige `fallback_template_id`; ciclos contam 1 iteração); detecção de ciclo sem `wait ≥ 5min`.
+Rules (from spec §6): BFS reachability from the trigger; DFS from path to end; sum of `max` of the waits on the path to each `action` `ai_message` (≥24h ⇒ requires `fallback_template_id`; cycles count 1 iteration); cycle detection without `wait ≥ 5min`.
 
-- [ ] TDD por regra (1 fixture mínima por code, +1 fixture válida completa com os 6 nós) → implementar → verde → commit.
+- [ ] TDD per rule (1 minimum fixture per code, +1 valid fixture complete with 6 nodes) → implement → green → commit.
 
 ---
 
 ## Onda 3 — API de fluxos (CRUD + publish/disable/rollback)
 
-**Critérios de aceite (curl, org de teste):** `POST /followup-flows` cria draft → `PATCH` salva `draft_graph` → `POST :id/publish` de grafo inválido retorna **422 com erros por nó** → publish de grafo válido retorna 200, cria versão, pointer `active` → `POST :id/rollback` volta versão → `POST :id/disable` desativa. Toda mutação gera linha em `api_audit_log`. Prova: transcript curl + `select action from api_audit_log order by created_at desc limit 6`.
+**Acceptance criteria (curl, test org):** `POST /followup-flows` creates draft → `PATCH` saves `draft_graph` → `POST :id/publish` of invalid graph returns **422 with errors per node** → publish of valid graph returns 200, creates version, pointer `active` → `POST :id/rollback` returns version → `POST :id/disable` deactivates. Every mutation generates a line in `api_audit_log`. Proof: transcript curl + `select action from api_audit_log order by created_at desc limit 6`.
 
-### Task 3.1: Rotas
+### Task 3.1: Routes
 
-**Files:** Create: `app/api/v1/ai/followup-flows/route.ts` (GET lista/POST cria), `app/api/v1/ai/followup-flows/[id]/route.ts` (GET/PATCH), `app/api/v1/ai/followup-flows/[id]/publish/route.ts`, `.../disable/route.ts`, `.../rollback/route.ts`; Test: `tests/api/followup-flows.test.ts` (padrão dos testes de rota existentes).
+**Files:** Create: `app/api/v1/ai/followup-flows/route.ts` (GET list/POST creates), `app/api/v1/ai/followup-flows/[id]/route.ts` (GET/PATCH), `app/api/v1/ai/followup-flows/[id]/publish/route.ts`, `.../disable/route.ts`, `.../rollback/route.ts`; Test: `tests/api/followup-flows.test.ts` (default of existing route tests).
 
-**Interfaces:** Consome `validateFlowForPublish` (Task 2.2), `requireAuth` de `lib/auth/server.ts` (manager+ p/ mutação), `ok/fail`, `audit`. Publish: transação — insert em `followup_flow_versions` com `draft_graph` validado + update do pointer (`active_version_id`, `status='active'`).
+**Interfaces:** Consumes `validateFlowForPublish` (Task 2.2), `requireAuth` from `lib/auth/server.ts` (manager+ for mutation), `ok/fail`, `audit`. Publish: transaction — insert at `followup_flow_versions` with `draft_graph` validated + pointer update (`active_version_id`, `status='active'`).
 
-- [ ] TDD rota a rota (draft CRUD → publish inválido 422 → publish válido → rollback → disable) → verde → commit por rota ou por par coeso.
-- [ ] **Prova visível:** sequência curl real contra `npm run dev` local colada no HANDOFF.
+- [ ] TDD route by route (draft CRUD → invalid publish 422 → valid publish → rollback → disable) → green → commit by route or by cohesive pair.
+- [ ] **Visible proof:** real curl sequence against local `npm run dev` pasted into HANDOFF.
 
 ---
 
-## Onda 4 — Motor: worker + nós determinísticos (wait fixed / condition / end)
+## Wave 4 — Engine: worker + deterministic nodes (wait fixed / condition / end)
 
-**Critérios de aceite:** com um fluxo publicado `trigger → wait(fixed 5min) → condition → end`, um enrollment seedado com `next_eval_at=now()` avança 1 nó por tick: tick 1 processa trigger→wait (agenda `next_eval_at=+5min`); manipulando o relógio (update SQL do `next_eval_at`), tick 2 avalia condition e roteia à aresta correta; tick 3 completa com outcome. Cada transição vira evento em `followup_enrollment_events`. **Durabilidade:** enrollment com wait de 30 dias: reiniciar o processo (novo `npm run dev`) não perde nada; vencido dispara 1× (sem burst). **Falha:** nó que lança erro → backoff `[30s,1m,5m,15m,1h]` por `attempts`; 6ª falha → `status='dead'` + item em `agent_inbox_items` kind `followup_dead`. Prova: outputs vitest.db + transcript curl do tick + selects de eventos.
+**Acceptance criteria:** with a published flow `trigger → wait(fixed 5min) → condition → end`, an enrollment seeded with `next_eval_at=now()` advances 1 node per tick: tick 1 processes trigger→wait (schedule `next_eval_at=+5min`); manipulating the clock (SQL update from `next_eval_at`), tick 2 evaluates condition and routes to the correct edge; tick 3 completes with outcome. Each transition becomes an event in `followup_enrollment_events`. **Durability:** enrollment with 30-day wait: restarting the process (new `npm run dev`) loses nothing; defeated fires 1× (no burst). **Failed:** node throwing error → backoff `[30s,1m,5m,15m,1h]` by `attempts`; 6th failure → `status='dead'` + item in `agent_inbox_items` kind `followup_dead`. Proof: outputs vitest.db + tick curl transcript + event selects.
 
 ### Task 4.1: Engine core
 
-**Files:** Create: `lib/followup/engine.ts`, `lib/followup/node-handlers.ts`; Test: `lib/followup/engine.test.ts` (unit, handlers puros) + `tests/db/followup-engine.test.ts` (tick contra Postgres efêmero).
+**Files:** Create: `lib/followup/engine.ts`, `lib/followup/node-handlers.ts`; Test: `lib/followup/engine.test.ts` (unit, pure handlers) + `tests/db/followup-engine.test.ts` (tick versus ephemeral Postgres).
 
 **Produces:**
 
@@ -313,124 +313,124 @@ export const BACKOFF_MS = [30_000, 60_000, 300_000, 900_000, 3_600_000] as const
 export function selectEdge(edges: FlowEdge[], from: string, match: EdgeMatch): FlowEdge | null; // priority desc, always como fallback
 ```
 
-Semântica do tick: claim via `fn_claim_due_followup_enrollments(limit, lease=120s)` → para cada row: carrega graph pinado (`version_id`), fatos do lead, `processNode`; persiste transição + evento (`idempotency_key = `${node_id}:${steps_taken}``) na mesma transação; `steps_taken+1`; `steps_taken > 30` ⇒ fail definitivo `max_steps`. Erro → `attempts+1`, `next_eval_at = now + BACKOFF_MS[attempts-1]`; `attempts > max_attempts` ⇒ `dead` + inbox item.
+Tick semantics: claim via `fn_claim_due_followup_enrollments(limit, lease=120s)` → for each row: load pinned graph (`version_id`), lead facts, `processNode`; persists transition + event (`idempotency_key = `${node_id}:${steps_taken}``) in the same transaction; `steps_taken+1`; `steps_taken > 30` ⇒ definitive fail `max_steps`. Error → `attempts+1`, `next_eval_at = now + BACKOFF_MS[attempts-1]`; `attempts > max_attempts` ⇒ `dead` + inbox item.
 
-- [ ] TDD handlers puros (wait fixed agenda; condition avalia cada op; end completa; selectEdge por priority/fallback) → verde.
-- [ ] TDD tick DB-real (avanço 1 nó/tick; evento idempotente; backoff; dead+inbox) → verde.
-- [ ] Commit por par teste+impl.
+- [ ] TDD for pure handlers (fixed wait schedules; condition evaluates each op; end completes; selectEdge by priority/fallback) → green.
+- [ ] TDD tick DB-real (advance 1 node/tick; idempotent event; backoff; dead+inbox) → green.
+- [ ] Commit by test+impl pair.
 
-### Task 4.2: Cron route + enrollment por gatilho manual
+### Task 4.2: Cron route + enrollment via manual trigger
 
-**Files:** Create: `app/api/v1/cron/followup-flow-worker/route.ts` (clone do padrão routing-worker, chama `runFollowupTick`), `app/api/v1/ai/followups/enrollments/route.ts` (POST cria enrollment manual: valida pointer ativo, contato, respeita unique; GET N/A aqui).
+**Files:** Create: `app/api/v1/cron/followup-flow-worker/route.ts` (clone of the routing-worker pattern, calls `runFollowupTick`), `app/api/v1/ai/followups/enrollments/route.ts` (POST creates manual enrollment: validates active pointer, contact, respects unique; GET N/A here).
 
-- [ ] Implementar + teste de auth fail-closed (sem secret → 403) + smoke do tick via curl.
-- [ ] **Prova visível:** transcript curl do cenário completo dos critérios de aceite (criar fluxo → publicar → enrollar → 3 ticks com relógio manipulado → eventos) no HANDOFF.
+- [ ] Implement + fail-closed auth test (without secret → 403) + tick smoke via curl.
+- [ ] **Visible proof:** curl transcript of the complete acceptance criteria scenario (create flow → publish → enroll → 3 ticks with manipulated clock → events) in HANDOFF.
 - [ ] Commit.
 
 ---
 
-## Onda 5 — Nós de IA (action / ai_classify / wait smart) via job_queue
+## Wave 5 — AI nodes (action / ai_classify / wait smart) via job_queue
 
-**Critérios de aceite:** (1) enrollment em nó `action ai_message` enfileira `followup_turn` com payload `{followup_enrollment_id, node_id, purpose:'send_message', prompt_hint}` e fica aguardando; conclusão do turno (simulada em teste com o handler real e LLM fake) grava evento `action_sent` (idempotente) e o worker avança; (2) `ai_classify` põe enrollment em `waiting_reply` com `next_eval_at = now + grace_timeout_ms`; timeout vence sem inbound ⇒ classe `no_reply`; (3) `wait smart` recebe proposta da IA e **clampa** em `[min_ms, max_ms]` (teste com proposta fora dos dois lados); (4) janela 24h fechada + sem template ⇒ falha explícita do nó (backoff), NUNCA hold infinito. Prova: vitest + vitest.db verdes; transcript de um turno real com `scripts/smoke-llm.ts` adaptado OU LLM fake documentado.
+**Acceptance criteria:** (1) enrollment on node `action ai_message` enqueues `followup_turn` with payload `{followup_enrollment_id, node_id, purpose:'send_message', prompt_hint}` and waits; completion of the turn (simulated in test with the real handler and fake LLM) records event `action_sent` (idempotent) and the worker moves forward; (2) `ai_classify` enrolls `waiting_reply` with `next_eval_at = now + grace_timeout_ms`; timeout wins without inbound ⇒ class `no_reply`; (3) `wait smart` receives a proposal from the AI and **clamps** on `[min_ms, max_ms]` (test with a proposal outside both sides); (4) 24h window closed + no template ⇒ explicit node failure (backoff), NEVER infinite hold. Proof: vitest + vitest.db green; transcript of a real shift with adapted `scripts/smoke-llm.ts` OR documented fake LLM.
 
 ### Task 5.1: Ponte engine ⇄ job_queue
 
-**Files:** Modify: `lib/agent-engine/agent/followup-turn.ts` (aceitar payload de enrollment: novos campos opcionais `followup_enrollment_id`, `followup_node_id`, `purpose`; ao finalizar, gravar evento no enrollment via callback injetado — mudança mínima atrás de guard `if (payload.followup_enrollment_id)`); Create: `lib/followup/turn-bridge.ts` (constrói payload do job; recebe resultado e traduz em `NodeResult`); Tests: ampliar `tests/db/followup-engine.test.ts` + unit do bridge.
+**Files:** Modify: `lib/agent-engine/agent/followup-turn.ts` (accept enrollment payload: new optional fields `followup_enrollment_id`, `followup_node_id`, `purpose`; when finished, record event on enrollment via injected callback — minimal change behind guard `if (payload.followup_enrollment_id)`); Create: `lib/followup/turn-bridge.ts` (constructs job payload; receives result and translates into `NodeResult`); Tests: expand `tests/db/followup-engine.test.ts` + bridge unit.
 
-**Interfaces:** Consome `processNode` retornando `enqueue_turn`; produce `completeTurnForEnrollment(db, enrollmentId, result: { kind:'sent'|'classified'|'timing'; class?: string; proposed_at?: string })`.
+**Interfaces:** Consumes `processNode` returning `enqueue_turn`; produces `completeTurnForEnrollment(db, enrollmentId, result: { kind:'sent'|'classified'|'timing'; class?: string; proposed_at?: string })`.
 
-- [ ] TDD: bridge unit (payload correto por purpose; clamp do decide_timing; classify grava classe) → impl → verde.
-- [ ] TDD DB: ciclo action completo com turno fake → verde. Commit.
+- [ ] TDD: bridge unit (correct payload per purpose; decide_timing clamp; classify saves the class) → implementation → green.
+- [ ] TDD DB: complete action cycle with fake → green shift. Commit.
 
 ### Task 5.2: Reatividade de resposta (inbound acorda classify)
 
-**Files:** Create: `lib/followup/reactivity.ts` — consumidor no próprio tick: busca `event_log` novos (cursor em `watchdog_cursors`, padrão existente) de tipos inbound/STOP/handoff; Modify: `lib/followup/engine.ts` (chama reactivity antes do claim).
+**Files:** Create: `lib/followup/reactivity.ts` — consumer in the tick itself: searches for new `event_log` (cursor at `watchdog_cursors`, existing pattern) of inbound/STOP/handoff types; Modify: `lib/followup/engine.ts` (calls reactivity before claim).
 
-Semântica: inbound de contato com enrollment `waiting_reply` ⇒ `next_eval_at=now()` (classifica na hora com a resposta); com `cancel_on_reply` no trigger_config ⇒ cancela `outcome='replied'`. STOP ⇒ cancela tudo do contato `opted_out`. Handoff aberto ⇒ política do pointer (`pause` ⇒ `paused_handoff`, `next_eval_at=null`). Handoff fechado ⇒ `paused_handoff` → `active`, `next_eval_at = now + 30min`.
+Semantics: contact inbound with enrollment `waiting_reply` ⇒ `next_eval_at=now()` (classifies immediately with the response); with `cancel_on_reply` on trigger_config ⇒ cancel `outcome='replied'`. STOP ⇒ cancels everything from contact `opted_out`. Open handoff ⇒ pointer policy (`pause` ⇒ `paused_handoff`, `next_eval_at=null`). Handoff closed ⇒ `paused_handoff` → `active`, `next_eval_at = now + 30min`.
 
-- [ ] TDD DB por cenário (4 casos acima; em especial: **pausa por handoff retoma quando o evento de fechamento chega** — o anti-Tomik) → verde → commit.
-- [ ] **Prova visível:** transcript SQL/curl no HANDOFF.
+- [ ] TDD DB per scenario (4 cases above; in particular: **pause for handoff resumes when close event arrives** — the anti-Tomik) → green → commit.
+- [ ] **Visible proof:** transcript SQL/curl in HANDOFF.
 
 ---
 
 ## Onda 6 — UI Builder (React Flow)
 
-**Critérios de aceite (Playwright, `tests/e2e/followup-builder.spec.ts`):** logado como manager: (1) `/app/ai/followups` → clicar "Novo fluxo" → nome → canvas abre; (2) arrastar da paleta: trigger + wait + action + end; conectar arestas; configurar wait 10min e action com prompt_hint no painel lateral; (3) clicar "Publicar" com grafo incompleto (sem end conectado) → erros aparecem ancorados no nó ofensor; (4) corrigir → "Publicar" → badge "Ativo" + toast; (5) recarregar página → grafo persiste idêntico (posições incluídas); (6) "Rollback" desabilitado com 1 versão. Screenshots de cada passo salvos por Playwright. Bundle: rota do builder com dynamic import; `npm run build` + build-and-size sem regressão relevante (registrar delta no HANDOFF).
+**Acceptance criteria (Playwright, `tests/e2e/followup-builder.spec.ts`):** logged in as manager: (1) `/app/ai/followups` → click "New flow" → name → screen opens; (2) drag from the palette: trigger + wait + action + end; connect edges; configure wait 10min and action with prompt_hint in the side panel; (3) click "Publish" with incomplete graph (no connected end) → errors appear anchored in the offending node; (4) fix → "Publish" → "Active" badge + toast; (5) reload page → graph persists identical (positions included); (6) "Rollback" disabled with 1 version. Screenshots of each step saved by Playwright. Bundle: builder route with dynamic import; `npm run build` + build-and-size without relevant regression (register delta in HANDOFF).
 
-### Task 6.1: Página + lista de fluxos
+### Task 6.1: Page + flow list
 
-**Files:** Create: `app/app/ai/followups/page.tsx` (server component: fetch pointers), `app/app/ai/followups/_components/FlowsList.tsx`, `app/app/ai/followups/_components/NewFlowDialog.tsx`; hooks `hooks/followup/useFollowupFlows.ts` (padrão `hooks/ai/useAgent.ts` + `apiClient`).
+**Files:** Create: `app/app/ai/followups/page.tsx` (server component: fetch pointers), `app/app/ai/followups/_components/FlowsList.tsx`, `app/app/ai/followups/_components/NewFlowDialog.tsx`; hooks `hooks/followup/useFollowupFlows.ts` (default `hooks/ai/useAgent.ts` + `apiClient`).
 
-- [ ] Implementar lista (nome, status badge, versão, contagem de enrollments vivos — endpoint GET já existe) + criação. Estética Sage.
-- [ ] Playwright: caso (1) dos critérios. Commit.
+- [ ] Implement list (name, status badge, version, count of live enrollments — GET endpoint already exists) + creation. Sage Aesthetics.
+- [ ] Playwright: case (1) of the criteria. Commit.
 
-### Task 6.2: Canvas do builder
+### Task 6.2: Builder Canvas
 
-**Files:** Create: `app/app/ai/followups/[id]/page.tsx`, `_components/FlowBuilder.tsx` (React Flow com `nodeTypes` custom), `_components/nodes/{TriggerNode,WaitNode,ConditionNode,ClassifyNode,ActionNode,EndNode}.tsx`, `_components/NodeConfigPanel.tsx` (forms Zod-driven por tipo), `_components/PublishBar.tsx` (draft dirty state, salvar, publicar, desativar, rollback, handoff policy select).
+**Files:** Create: `app/app/ai/followups/[id]/page.tsx`, `_components/FlowBuilder.tsx` (React Flow with custom `nodeTypes`), `_components/nodes/{TriggerNode,WaitNode,ConditionNode,ClassifyNode,ActionNode,EndNode}.tsx`, `_components/NodeConfigPanel.tsx` (Zod-driven forms by type), `_components/PublishBar.tsx` (draft dirty state, save, publish, deactivate, rollback, handoff policy select).
 
-**Interfaces:** grafo React Flow ⇄ `FlowGraph` (Task 2.1) via mapeadores `toFlowGraph`/`fromFlowGraph` em `lib/followup/graph-mappers.ts` (Create; unit test de ida-e-volta). Save = `PATCH draft_graph`; Publish = `POST publish`, erros 422 mapeados a `node_id` → highlight vermelho + tooltip no nó.
+**Interfaces:** graph React Flow ⇄ `FlowGraph` (Task 2.1) via mappers `toFlowGraph`/`fromFlowGraph` in `lib/followup/graph-mappers.ts` (Create; round-trip unit test). Save = `PATCH draft_graph`; Publish = `POST publish`, errors 422 mapped to `node_id` → red highlight + tooltip on node.
 
-- [ ] Implementar em incrementos com Playwright acompanhando: paleta+drop → conexões → painel de config → save/reload → publish com erro → publish ok.
-- [ ] **Prova visível:** rodar spec inteira headed uma vez, screenshots no HANDOFF. Commit por incremento.
+- [ ] Implement in increments with Playwright following: palette+drop → connections → config panel → save/reload → publish with error → publish ok.
+- [ ] **Visible proof:** run entire spec headed once, screenshots in HANDOFF. Commit by increment.
 
-### Task 6.3: Editor de condição de aresta (desbloqueia ai_classify/condition)
+### Task 6.3: Edge Condition Editor (unlocks ai_classify/condition)
 
-**Motivo:** a 6.2 cortou a edição de condição de aresta — toda aresta nasce `always`. Sem UI pra mudar, um nó `ai_classify` NUNCA passa no `validateFlowForPublish` (exige `class_match` por classe + `no_reply` + fallback `always`), e um `condition` não roteia `true`/`false`. A jornada E2E da Onda 8 publica um fluxo com classify pelo builder → **isto é pré-requisito da Onda 8**, não backlog.
+**Reason:** 6.2 cut edge condition editing — every edge is born `always`. With no UI to change, a node `ai_classify` NEVER passes `validateFlowForPublish` (requires `class_match` per class + `no_reply` + fallback `always`), and a `condition` does not route `true`/`false`. The Wave 8 E2E journey publishes a flow with classify through the builder → **this is a Wave 8 prerequisite**, not backlog.
 
-**Files:** Create: `app/app/ai/followups/[id]/_components/EdgeConfigPanel.tsx`; Modify: `_components/FlowCanvas.tsx` (onEdgeClick → seleciona aresta + abre painel; render de label na aresta refletindo a condição), `_components/FlowBuilder.tsx` (estado de aresta selecionada). O `graph-mappers.ts` JÁ preserva `condition` no round-trip (provado no review 6.2) — nenhuma mudança de mapper.
+**Files:** Create: `app/app/ai/followups/[id]/_components/EdgeConfigPanel.tsx`; Modify: `_components/FlowCanvas.tsx` (onEdgeClick → select edge + open panel; render label on edge reflecting condition), `_components/FlowBuilder.tsx` (state of selected edge). `graph-mappers.ts` ALREADY preserves `condition` in the round-trip (proven in review 6.2) — no mapper changes.
 
-**Interfaces:** o painel lê o nó `source` da aresta: se `source.type==='ai_classify'` → opções de condição = `class_match` com value ∈ (classes do nó + `no_reply`) OU `always`; se `source.type==='condition'` → `cond_result` true|false OU `always`; senão → só `always`. Editar grava `edge.data.condition`; dirty-state marca o draft. Label da aresta mostra o value (ex.: "positivo", "no_reply", "sim/não", "sempre").
+**Interfaces:** the panel reads the edge node `source`: if `source.type==='ai_classify'` → condition options = `class_match` with value ∈ (node classes + `no_reply`) OR `always`; if `source.type==='condition'` → `cond_result` true|false OR `always`; otherwise → just `always`. Edit writes `edge.data.condition`; dirty-state marks the draft. Edge label shows the value (e.g. "positive", "no_reply", "yes/no", "always").
 
-- [ ] TDD do mapper de opções por tipo de source (unit) → UI → Playwright: fluxo trigger→classify(2 classes)→[2 ações]→end, editar as arestas pra `class_match`+`no_reply`+`always`, publicar com SUCESSO (o que antes dava `missing_class_edge`). Screenshot do fluxo classify publicado.
-- [ ] **Prova visível:** screenshot no HANDOFF do classify ramificado publicado "Ativo".
-
----
-
-## Onda 7 — UI Fila + seletor no agente
-
-**Critérios de aceite (Playwright `tests/e2e/followup-queue.spec.ts`):** (1) aba "Fila" lista enrollment real criado via API no setup do teste: contato, fluxo, nó atual, próximo disparo (relativo + absoluto), badge de status; (2) filtro por status/fluxo funciona; (3) botão "Cancelar" pede confirmação e o enrollment some do filtro "ativos" (e evento `cancelled` existe via API); (4) promessa criada via `schedule_followup` (seed direto em `cron_jobs`) aparece na mesma fila com reason/promise; (5) no `AgentEditor`, seção "Follow-up": vincular o fluxo publicado + salvar → GET do agente retorna `followup.flow_pointer_ids` com o id.
-
-### Task 7.1: Endpoint fila + página
-
-**Files:** Create: `app/api/v1/ai/followups/queue/route.ts` (GET: união enrollments + cron_jobs kind at/followup_turn, cursor, filtros `status|pointer_id|q`), `app/app/ai/followups/_components/QueueTab.tsx`, `POST enrollments/[id]/cancel` route.
-
-- [ ] TDD rota (formato união, cursor, filtros) → UI → Playwright casos 1-4. Commit.
-
-### Task 7.2: Seletor no agente
-
-**Files:** Modify: `lib/ai/guardrails-schema.ts` ou schema de config do agente (campo `followup: { enabled: boolean; flow_pointer_ids: string[] }` — verificar onde a config versionada valida, `lib/ai/agents/validation.ts`), `app/app/ai/agents/[id]/_components/AgentForm.tsx` (seção nova), dispatcher (`lib/ai/dispatcher/index.ts`): gatilhos automáticos (silence/stage) só enrollam se algum agente publicado tem o pointer habilitado.
-
-- [ ] TDD validação de config → UI → Playwright caso 5. Commit.
+- [ ] TDD of the options mapper by type of source (unit) → UI → Playwright: flow trigger→classify(2 classes)→[2 actions]→end, edit the edges to `class_match`+`no_reply`+`always`, publish with SUCCESS (which previously gave `missing_class_edge`). Screenshot of the published classify flow.
+- [ ] **Visible proof:** screenshot in HANDOFF of the classified branch published "Active".
 
 ---
 
-## Onda 8 — Gatilhos automáticos + flywheel + E2E jornada completa
+## Wave 7 — Queue UI + selector on agent
 
-**Critérios de aceite finais (o teste que prova o sistema):** `tests/e2e/followup-journey.spec.ts` — jornada única: criar fluxo no builder (trigger silêncio 1min p/ teste, wait 1min, action ai_message com LLM fake/Core, classify com grace curto, end) → publicar → vincular ao agente → simular inbound de lead (fixture WAHA existente) → silêncio vence (tick manual do cron via request autenticada) → mensagem sai (verificar em `messages` + na UI da conversa) → simular resposta → classify roteia → fila mostrou cada estado ao longo do caminho → end com outcome `replied`/`converted` → outcome visível. Rodar `npm run typecheck && npm run lint && npm run test:unit && npm run test:invariants && npm run test:e2e` TUDO verde e colar no HANDOFF. Baseline validado fresh+update de novo.
+**Acceptance criteria (Playwright `tests/e2e/followup-queue.spec.ts`):** (1) "Queue" tab lists real enrollment created via API in the test setup: contact, flow, current node, next trigger (relative + absolute), status badge; (2) filter by status/flow works; (3) "Cancel" button asks for confirmation and the enrollment disappears from the "assets" filter (and event `cancelled` exists via API); (4) promise created via `schedule_followup` (direct seed in `cron_jobs`) appears in the same queue with reason/promise; (5) in `AgentEditor`, "Follow-up" section: link published flow + save → GET from agent returns `followup.flow_pointer_ids` with id.
 
-### Task 8.1: Gatilho de silêncio
+### Task 7.1: Endpoint queue + page
 
-**Files:** Modify: `lib/followup/reactivity.ts` (varre conversas sem inbound há `threshold_minutes` cujo pointer com trigger silence está vinculado a agente ativo → cria enrollment respeitando unique; cursor incremental). Test: vitest.db.
+**Files:** Create: `app/api/v1/ai/followups/queue/route.ts` (GET: union enrollments + cron_jobs kind at/followup_turn, cursor, filters `status|pointer_id|q`), `app/app/ai/followups/_components/QueueTab.tsx`, `POST enrollments/[id]/cancel` route.
+
+- [ ] TDD route (union format, cursor, filters) → UI → Playwright cases 1-4. Commit.
+
+### Task 7.2: Selector on the agent
+
+**Files:** Modify: `lib/ai/guardrails-schema.ts` or agent config schema (field `followup: { enabled: boolean; flow_pointer_ids: string[] }` — check where the versioned config validates, `lib/ai/agents/validation.ts`), `app/app/ai/agents/[id]/_components/AgentForm.tsx` (new section), dispatcher (`lib/ai/dispatcher/index.ts`): automatic triggers (silence/stage) only enroll if any published agent has the pointer enabled.
+
+- [ ] TDD config validation → UI → Playwright case 5. Commit.
+
+---
+
+## Wave 8 — Automatic triggers + flywheel + E2E full journey
+
+**Final acceptance criteria (the test that proves the system):** `tests/e2e/followup-journey.spec.ts` — single journey: create flow in the builder (trigger silence 1min for test, wait 1min, action ai_message with LLM fake/Core, classify with short grace, end) → publish → link to agent → simulate lead inbound (fixture WAHA existing) → silence wins (manual cron tick via request authenticated) → message goes out (check `messages` + in conversation UI) → simulate response → classify routes → queue showed each state along the way → end with outcome `replied`/`converted` → outcome visible. Turn `npm run typecheck && npm run lint && npm run test:unit && npm run test:invariants && npm run test:e2e` ALL green and paste into HANDOFF. Baseline validated fresh+update again.
+
+### Task 8.1: Silence Trigger
+
+**Files:** Modify: `lib/followup/reactivity.ts` (scans conversations without inbound there are `threshold_minutes` whose pointer with trigger silence is linked to active agent → creates enrollment respecting unique; incremental cursor). Test: vitest.db.
 
 - [ ] TDD → impl → verde → commit.
 
 ### Task 8.2: Outcomes → flywheel
 
-**Files:** Modify: job `flywheel` existente (agregação por pointer/version dos outcomes de `followup_enrollments`) — mudança mínima: incluir contadores no material que judge/distiller já leem. Test: unit do agregador.
+**Files:** Modify: existing job `flywheel` (aggregation by pointer/version of `followup_enrollments` outcomes) — minimal change: include counters in the material that judge/distiller already read. Test: aggregator unit.
 
 - [ ] TDD → impl → verde → commit.
 
-### Task 8.3: E2E jornada + DoD
+### Task 8.3: E2E journey + DoD
 
-- [ ] Escrever e rodar `followup-journey.spec.ts`; screenshots.
-- [ ] Checklist DoD do CLAUDE.md item a item (audit, rate-limit onde público, env novas em `.env.example`+`lib/env.ts` se houver, MANIFEST, baseline, sem console.log).
-- [ ] Atualizar `docs/prd/05-prd-ai-rag-handoff.md` (ou PRD pertinente) com o contrato novo.
+- [ ] Write and run `followup-journey.spec.ts`; screenshots.
+- [ ] CLAUDE.md DoD Checklist item by item (audit, rate-limit where public, new env at `.env.example`+`lib/env.ts` if any, MANIFEST, baseline, no console.log).
+- [ ] Update `docs/prd/05-prd-ai-rag-handoff.md` (or relevant PRD) with the new contract.
 - [ ] HANDOFF final + commit.
 
 ---
 
-## Auto-review do plano (feito)
+## Self-review of the plan (done)
 
-- Cobertura da spec: §3→Onda 1; §5-6→Onda 2; §7→Ondas 3/7; §4→Ondas 4/5/6(reatividade na 5.2); §8→Ondas 6/7; §9→Ondas 7.2/8.2 (LGPD: cancel por anonimização entra na reactivity STOP-like — coberto em 5.2 com evento `lgpd`); §10→distribuído + 8.3.
-- Tipos consistentes entre tasks (NodeResult/FlowGraph/TickDeps definidos uma vez, consumidos por referência).
-- Sem placeholders funcionais: código load-bearing (SQL, contratos TS) está inline; UI tem contratos + critérios verificáveis por Playwright.
+- Spec coverage: §3→Wave 1; §5-6→Wave 2; §7→Waves 3/7; §4→Waves 4/5/6 (reactivity in 5.2); §8→Waves 6/7; §9→Waves 7.2/8.2 (LGPD: cancel by anonymization enters STOP-like reactivity — covered in 5.2 with event `lgpd`); §10→distributed + 8.3.
+- Consistent types across tasks (NodeResult/FlowGraph/TickDeps defined once, consumed by reference).
+- No functional placeholders: load-bearing code (SQL, TS contracts) is inline; UI has contracts + criteria verifiable by Playwright.

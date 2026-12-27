@@ -1,23 +1,5 @@
 "use client";
-/**
- * TAREFAS › PLANOS — onde o plano nasce, cresce e morre (#1752).
- *
- * ═══ Por que esta tela existe ═══
- *
- * Sem ela, gravar um plano exigia editar `organizations.settings.task_plans`
- * à mão no banco: o motor já lia, mas ninguém numa VPS conseguia CADASTRAR.
- * A tela só fala com a rota `settings/task-plans`, que valida com o mesmo
- * `planosSchema` do motor — o que aparece aqui é exatamente o que
- * `apply_task_plan` vai aplicar, e o que não passa daqui jamais chega ao
- * settings.
- *
- * ═══ O que ela NÃO faz ═══
- *
- * Não aplica o plano a negócio nenhum: aplicar é ação de regra (ou do card do
- * lead, quando ele existir). Aqui se monta a sequência; quem dispara é quem
- * decide o momento — misturar os dois ensinaria o operador a aplicar plano na
- * mão e a confiar na marca de idempotência só metade das vezes.
- */
+/** TAREFAS › PLANOS — onde o plano nasce, cresce e morre (#1752). */
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -41,26 +23,26 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
-import { LIMITES_DO_PLANO } from "@/lib/tarefas/limites-do-plano";
-import type { PassoDePlano, PlanoDeTarefas } from "@/lib/tarefas/plano";
-import { explicarRecusaDoPlano, frasePrazoDoPasso } from "@/lib/tarefas/recusa-do-plano";
-import { PRIORIDADES_DA_TAREFA, type PrioridadeDaTarefa } from "@/lib/tarefas/tipos";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { PLAN_LIMITS } from "@/lib/tasks/plan-limits";
+import type { PlanStep, TaskPlan } from "@/lib/tasks/plan";
+import { explainPlanRejection, stepDueDatePhrase } from "@/lib/tasks/plan-rejection";
+import { TASK_PRIORITIES, type TaskPriority } from "@/lib/tasks/types";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 const CHAVE_DA_CONSULTA = ["settings", "task-plans"] as const;
 
 function rotuloDaPrioridade(t: (s: string) => string, p: string): string {
-  if (p === "low") return t("Baixa");
-  if (p === "high") return t("Alta");
-  if (p === "urgent") return t("Urgente");
-  return t("Média");
+  if (p === "low") return t("Low");
+  if (p === "high") return t("High");
+  if (p === "urgent") return t("Urgent");
+  return t("Medium");
 }
 
-function novoPlano(): PlanoDeTarefas {
+function novoPlano(): TaskPlan {
   return { id: randomId(), nome: "", descricao: null, passos: [novoPasso()] };
 }
 
-function novoPasso(): PassoDePlano {
+function novoPasso(): PlanStep {
   return {
     ordem: 1,
     titulo: "",
@@ -71,24 +53,24 @@ function novoPasso(): PassoDePlano {
   };
 }
 
-export function PlanosDeTarefa() {
+export function TaskPlans() {
   const t = useT();
   const qc = useQueryClient();
-  const [rascunho, setRascunho] = useState<PlanoDeTarefas | null>(null);
+  const [rascunho, setRascunho] = useState<TaskPlan | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   const q = useQuery({
     queryKey: CHAVE_DA_CONSULTA,
     queryFn: async () =>
-      (await apiClient.get<{ data: { planos: PlanoDeTarefas[] } }>(
+      (await apiClient.get<{ data: { planos: TaskPlan[] } }>(
         "/api/v1/settings/task-plans",
       )).data,
   });
 
   const salvar = useMutation({
-    mutationFn: async (planos: PlanoDeTarefas[]) =>
+    mutationFn: async (planos: TaskPlan[]) =>
       (
-        await apiClient.patch<{ data: { planos: PlanoDeTarefas[] } }>(
+        await apiClient.patch<{ data: { planos: TaskPlan[] } }>(
           "/api/v1/settings/task-plans",
           { planos },
         )
@@ -103,12 +85,11 @@ export function PlanosDeTarefa() {
     // O 422 diz QUAL campo passou do teto; "Dados inválidos." sozinho não
     // deixava a pessoa saber o que corrigir.
     onError: (e: Error) =>
-      setErro((e instanceof ApiError ? explicarRecusaDoPlano(e.details, t) : null) ?? e.message),
+      setErro((e instanceof ApiError ? explainPlanRejection(e.details, t) : null) ?? e.message),
   });
 
   // O PATCH substitui a lista INTEIRA. Sem a lista lida (carregando ou com erro),
-  // `[]` fingiria "não há planos" e salvar apagaria os que existem: tudo que
-  // grava fica desativado até `q.data` chegar.
+  // `[]` fingiria "não há planos" e salvar apagaria os que existem:
   const listaLida = q.data !== undefined;
   const planos = q.data?.planos ?? [];
 
@@ -116,28 +97,28 @@ export function PlanosDeTarefa() {
     if (!rascunho || !listaLida) return;
     const nome = rascunho.nome.trim();
     if (!nome) {
-      setErro(t("Dê um nome ao plano."));
+      setErro(t("Give the plan a name."));
       return;
     }
     if (rascunho.passos.length === 0) {
-      setErro(t("O plano precisa de pelo menos um passo."));
+      setErro(t("The plan needs at least one step."));
       return;
     }
     if (rascunho.passos.some((p) => !p.titulo.trim())) {
-      setErro(t("Escreva o título de todos os passos."));
+      setErro(t("Write the title of every step."));
       return;
     }
     const prazoTorto = rascunho.passos.findIndex(
       (p) =>
         !Number.isInteger(p.vence_em_dias) ||
         p.vence_em_dias < 0 ||
-        p.vence_em_dias > LIMITES_DO_PLANO.venceEmDias,
+        p.vence_em_dias > PLAN_LIMITS.venceEmDias,
     );
     if (prazoTorto >= 0) {
-      setErro(frasePrazoDoPasso(t, prazoTorto + 1));
+      setErro(stepDueDatePhrase(t, prazoTorto + 1));
       return;
     }
-    const pronto: PlanoDeTarefas = {
+    const pronto: TaskPlan = {
       ...rascunho,
       nome,
       descricao: rascunho.descricao?.trim() ? rascunho.descricao.trim() : null,
@@ -147,7 +128,7 @@ export function PlanosDeTarefa() {
     salvar.mutate(outraVez ? planos.map((p) => (p.id === pronto.id ? pronto : p)) : [...planos, pronto]);
   }
 
-  function excluir(plano: PlanoDeTarefas) {
+  function excluir(plano: TaskPlan) {
     if (!listaLida) return;
     salvar.mutate(planos.filter((p) => p.id !== plano.id));
   }
@@ -160,16 +141,16 @@ export function PlanosDeTarefa() {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-text"
         >
           <ArrowBendUpLeft size={14} aria-hidden />
-          {t("Tarefas")}
+          {t("Tasks")}
         </Link>
       </div>
 
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Planos de tarefa")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Task plans")}</h1>
           <p className="text-sm text-muted-foreground">
             {t(
-              "Monte a sequência uma vez; a ação Aplicar um plano de tarefas aplica o plano ao negócio.",
+              "Build the sequence once; the Apply a task plan action applies the plan to the deal.",
             )}
           </p>
         </div>
@@ -181,7 +162,7 @@ export function PlanosDeTarefa() {
             setRascunho(novoPlano());
           }}
         >
-          {t("Novo plano")}
+          {t("New plan")}
         </Button>
       </header>
 
@@ -210,18 +191,18 @@ export function PlanosDeTarefa() {
         <Card role="alert" className="space-y-2 p-4 text-sm">
           <p>
             {t(
-              "Não foi possível carregar os planos. Para não apagar os que já existem, criar e salvar ficam desativados até a lista carregar.",
+              "Couldn't load the plans. So existing plans aren't erased, creating and saving stay disabled until the list loads.",
             )}
           </p>
           <Button type="button" variant="outline" onClick={() => void q.refetch()}>
-            {t("Tentar de novo")}
+            {t("Try again")}
           </Button>
         </Card>
       ) : null}
 
       {listaLida && planos.length === 0 && !rascunho ? (
         <Card className="p-4 text-sm text-muted-foreground">
-          {t("Nenhum plano cadastrado ainda.")}
+          {t("No plans registered yet.")}
         </Card>
       ) : null}
 
@@ -243,17 +224,17 @@ export function PlanosDeTarefa() {
                   setRascunho({ ...plano, descricao: plano.descricao, passos: plano.passos.map((p) => ({ ...p })) });
                 }}
               >
-                {t("Editar")}
+                {t("Edit")}
               </Button>
               <Button type="button" variant="ghost" onClick={() => excluir(plano)}>
-                {t("Excluir")}
+                {t("Delete")}
               </Button>
             </div>
           </div>
           <ol className="space-y-1 text-sm text-muted-foreground">
             {plano.passos.map((passo) => (
               <li key={passo.ordem}>
-                {passo.ordem}. {passo.titulo} — {t("Vence em (dias)")} {passo.vence_em_dias}
+                {passo.ordem}. {passo.titulo} — {t("Due in (days)")} {passo.vence_em_dias}
               </li>
             ))}
           </ol>
@@ -270,8 +251,8 @@ function Editor({
   onGuardar,
   ocupado,
 }: {
-  plano: PlanoDeTarefas;
-  onChange: (p: PlanoDeTarefas) => void;
+  plano: TaskPlan;
+  onChange: (p: TaskPlan) => void;
   onCancelar: () => void;
   onGuardar: () => void;
   ocupado: boolean;
@@ -279,7 +260,7 @@ function Editor({
   const t = useT();
   const { data: members } = useAssignableMembers(true);
 
-  function mudarPasso(indice: number, campo: Partial<PassoDePlano>) {
+  function mudarPasso(indice: number, campo: Partial<PlanStep>) {
     onChange({
       ...plano,
       passos: plano.passos.map((p, i) => (i === indice ? { ...p, ...campo } : p)),
@@ -289,37 +270,37 @@ function Editor({
   return (
     <Card className="space-y-4 p-4">
       <div className="space-y-1">
-        <Label htmlFor="plano-nome">{t("Nome do plano")}</Label>
+        <Label htmlFor="plano-nome">{t("Plan name")}</Label>
         <Input
           id="plano-nome"
           value={plano.nome}
           onChange={(e) => onChange({ ...plano, nome: e.target.value })}
-          placeholder={t("Proposta enviada")}
-          maxLength={LIMITES_DO_PLANO.nome}
+          placeholder={t("Sent proposal")}
+          maxLength={PLAN_LIMITS.nome}
         />
       </div>
 
       <div className="space-y-1">
-        <Label htmlFor="plano-descricao">{t("Descrição (opcional)")}</Label>
+        <Label htmlFor="plano-descricao">{t("Description (optional)")}</Label>
         <Textarea
           id="plano-descricao"
           value={plano.descricao ?? ""}
           onChange={(e) => onChange({ ...plano, descricao: e.target.value })}
-          maxLength={LIMITES_DO_PLANO.descricao}
+          maxLength={PLAN_LIMITS.descricao}
           aria-describedby="plano-descricao-contador"
         />
         <p id="plano-descricao-contador" className="text-right text-xs text-muted-foreground">
-          {(plano.descricao ?? "").length}/{LIMITES_DO_PLANO.descricao}
+          {(plano.descricao ?? "").length}/{PLAN_LIMITS.descricao}
         </p>
       </div>
 
       <div className="space-y-3">
-        <h3 className="text-sm font-medium">{t("Passos do plano")}</h3>
+        <h3 className="text-sm font-medium">{t("Plan steps")}</h3>
         {plano.passos.map((passo, indice) => (
           <div key={indice} className="space-y-2 rounded-md border p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">
-                {t("Passo")} {indice + 1}
+                {t("Step")} {indice + 1}
               </span>
               <Button
                 type="button"
@@ -328,29 +309,29 @@ function Editor({
                   onChange({ ...plano, passos: plano.passos.filter((_, i) => i !== indice) })
                 }
               >
-                {t("Remover passo")}
+                {t("Remove step")}
               </Button>
             </div>
 
             <div className="space-y-1">
-              <Label htmlFor={`passo-titulo-${indice}`}>{t("Título")}</Label>
+              <Label htmlFor={`passo-titulo-${indice}`}>{t("Title")}</Label>
               <Input
                 id={`passo-titulo-${indice}`}
                 value={passo.titulo}
                 onChange={(e) => mudarPasso(indice, { titulo: e.target.value })}
-                placeholder={t("Ligar para {{contact.name}} sobre {{lead.title}}")}
-                maxLength={LIMITES_DO_PLANO.tituloDoPasso}
+                placeholder={t("Call {{contact.name}} about {{lead.title}}")}
+                maxLength={PLAN_LIMITS.tituloDoPasso}
               />
             </div>
 
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1">
-                <Label htmlFor={`passo-prazo-${indice}`}>{t("Vence em (dias)")}</Label>
+                <Label htmlFor={`passo-prazo-${indice}`}>{t("Due in (days)")}</Label>
                 <Input
                   id={`passo-prazo-${indice}`}
                   type="number"
                   min={0}
-                  max={LIMITES_DO_PLANO.venceEmDias}
+                  max={PLAN_LIMITS.venceEmDias}
                   step={1}
                   value={passo.vence_em_dias}
                   onChange={(e) => mudarPasso(indice, { vence_em_dias: Number(e.target.value) })}
@@ -358,16 +339,16 @@ function Editor({
               </div>
 
               <div className="space-y-1">
-                <Label>{t("Prioridade")}</Label>
+                <Label>{t("Priority")}</Label>
                 <Select
                   value={passo.prioridade}
-                  onValueChange={(v) => mudarPasso(indice, { prioridade: v as PrioridadeDaTarefa })}
+                  onValueChange={(v) => mudarPasso(indice, { prioridade: v as TaskPriority })}
                 >
                   <SelectTrigger>
                     <SelectValue placeholder={rotuloDaPrioridade(t, passo.prioridade)} />
                   </SelectTrigger>
                   <SelectContent>
-                    {PRIORIDADES_DA_TAREFA.map((p) => (
+                    {TASK_PRIORITIES.map((p) => (
                       <SelectItem key={p} value={p}>
                         {rotuloDaPrioridade(t, p)}
                       </SelectItem>
@@ -377,7 +358,7 @@ function Editor({
               </div>
 
               <div className="space-y-1">
-                <Label>{t("Atribuir a")}</Label>
+                <Label>{t("Assign to")}</Label>
                 <Select
                   value={
                     typeof passo.atribuir_a === "object" ? passo.atribuir_a.usuario_id : "dono_do_lead"
@@ -389,13 +370,13 @@ function Editor({
                   }
                 >
                   <SelectTrigger>
-                    <SelectValue placeholder={t("Dono do negócio")} />
+                    <SelectValue placeholder={t("Deal owner")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="dono_do_lead">{t("Dono do negócio")}</SelectItem>
+                    <SelectItem value="dono_do_lead">{t("Deal owner")}</SelectItem>
                     {(members ?? []).map((m) => (
                       <SelectItem key={m.user_id} value={m.user_id}>
-                        {rotuloDoMembro(m, t)}
+                        {memberLabel(m, t)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -408,25 +389,25 @@ function Editor({
         <Button
           type="button"
           variant="outline"
-          disabled={plano.passos.length >= LIMITES_DO_PLANO.passos}
+          disabled={plano.passos.length >= PLAN_LIMITS.passos}
           onClick={() => onChange({ ...plano, passos: [...plano.passos, novoPasso()] })}
         >
-          {t("Adicionar passo")}
+          {t("Add step")}
         </Button>
       </div>
 
       <p className="text-xs text-muted-foreground">
         {t(
-          "O que é salvo aqui é o que o editor de regras oferece na ação Aplicar um plano de tarefas.",
+          "What is saved here is what the rule editor offers in the Apply a task plan action.",
         )}
       </p>
 
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancelar}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
         <Button type="button" onClick={onGuardar} disabled={ocupado}>
-          {ocupado ? t("Salvando…") : t("Salvar plano")}
+          {ocupado ? t("Saving…") : t("Save plan")}
         </Button>
       </div>
     </Card>

@@ -50,7 +50,7 @@
 -- da primeira, RECALCULA a expressão sobre a versão nova da linha e soma sobre o
 -- que a primeira gravou. Em REPEATABLE READ ou SERIALIZABLE a segunda recebe
 -- 40001 em vez de sobrescrever: falha alta, nunca dado perdido em silêncio.
--- O gate é `tests/invariants/add-tag-concorrente-nao-apaga.test.ts`, com duas
+-- O gate é `tests/invariants/add-tag-concurrent-not-deletes.test.ts`, com duas
 -- transações abertas sobre a mesma linha.
 --
 -- `EXCEPT` já é operação de conjunto: ele devolve cada etiqueta nova uma vez só,
@@ -206,7 +206,7 @@ $fn$;
 -- service_role) e o grant a PUBLIC que o Postgres dá a qualquer função ao
 -- criá-la. Revogar só de `public, anon` deixaria estas funções — que ESCREVEM —
 -- executáveis por qualquer usuário logado de QUALQUER organização.
--- `tests/invariants/hardening-definer-varredura.test.ts` cobra as duas origens.
+-- `tests/invariants/hardening-definer-sweep.test.ts` cobra as duas origens.
 revoke all on function public.fn_lead_adicionar_etiquetas(uuid, uuid, text[]) from public, anon, authenticated;
 revoke all on function public.fn_contato_adicionar_etiquetas(uuid, uuid, text[]) from public, anon, authenticated;
 grant execute on function public.fn_lead_adicionar_etiquetas(uuid, uuid, text[]) to service_role;

@@ -1,0 +1,346 @@
+"use client";
+
+import { useT } from "@/hooks/i18n/useT";
+import * as React from "react";
+import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
+
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { PencilSimple, Trash, DragHandle } from "@/lib/ui/icons";
+import type { MessageTemplate, ReplyGroup } from "@/hooks/inbox/useMessageTemplates";
+import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
+import { replySections } from "@/lib/templates/groups";
+
+/** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */
+export interface ListProps {
+  templates: MessageTemplate[];
+  podeMover: (template: MessageTemplate) => boolean;
+  onEditar: (template: MessageTemplate) => void;
+  onExcluir: (template: MessageTemplate) => void;
+  aoSoltar: (resultado: DropResult) => void;
+}
+
+/**
+ * O item — o `<li>` de sempre, extraído para as duas listas usarem o MESMO
+ * markup.
+ */
+function ItemDeResposta({
+  template,
+  podeMover,
+  onEditar,
+  onExcluir,
+  dragHandleProps,
+  arrastando,
+  innerRef,
+  draggableProps,
+}: {
+  template: MessageTemplate;
+  podeMover: boolean;
+  onEditar: (template: MessageTemplate) => void;
+  onExcluir: (template: MessageTemplate) => void;
+  dragHandleProps: Record<string, unknown> | null | undefined;
+  arrastando: boolean;
+  innerRef: (element: HTMLElement | null) => void;
+  draggableProps: Record<string, unknown>;
+}) {
+  const t = useT();
+  /** A MESMA régua da barra e do envio (#3009). Aqui ela vira ETIQUETA: */
+  const leitura = readSavedQuickReply(template);
+  const descricao = !leitura.ok
+    ? t("Quick reply without content")
+    : leitura.texto.trim() !== ""
+      ? leitura.texto
+      : leitura.audios > 0
+        ? t("Audio quick reply")
+        : t("Image quick reply");
+  return (
+    <li
+      ref={innerRef}
+      {...draggableProps}
+      className={`flex items-start justify-between gap-4 rounded-md border bg-card p-4 ${
+        arrastando ? "shadow-md ring-1 ring-accent/40" : ""
+      }`}
+    >
+      <div className="flex min-w-0 items-start gap-2">
+        {podeMover && (
+          <span
+            {...dragHandleProps}
+            aria-label={t("Drag to reorder")}
+            className="mt-0.5 shrink-0 cursor-grab text-muted-foreground"
+          >
+            <DragHandle />
+          </span>
+        )}
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-2">
+            <span className="font-medium">{template.title}</span>
+            <Badge variant={template.owner_user_id ? "neutral" : "default"}>
+              {t(template.owner_user_id ? "Personal" : "Shared")}
+            </Badge>
+            {leitura.ok && leitura.audios > 0 && <Badge variant="neutral">🎧 {t("Audio")}</Badge>}
+            {/* A resposta rápida que leva imagem do próprio operador (#2526) se
+                anuncia na lista: sem isto, quem usa o menu "/" do composer não
+                tem como saber qual script não é só texto até escolher. Com a
+                régua da #3009, a resposta que leva os DOIS anuncia os dois. */}
+            {leitura.ok && leitura.imagens > 0 && (
+              <Badge variant="neutral">
+                {t("Images")} {leitura.imagens}
+              </Badge>
+            )}
+          </div>
+          <p className="line-clamp-2 text-sm text-muted-foreground">{descricao}</p>
+        </div>
+      </div>
+      {podeMover && (
+        <div className="flex shrink-0 gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={t("Edit quick reply")}
+            onClick={() => onEditar(template)}
+          >
+            <PencilSimple />
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={t("Delete quick reply")}
+              >
+                <Trash />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("Delete this quick reply?")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("This action can't be undone.")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                <AlertDialogAction onClick={() => onExcluir(template)}>
+                  {t("Delete")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/**
+ * A LISTA PLANA — o que a tela renderiza quando não há grupo nenhum. É o
+ * componente de antes dos grupos, inteiro:
+ */
+export function FlatList({ templates, podeMover, onEditar, onExcluir, aoSoltar }: ListProps) {
+  return (
+    <DragDropContext onDragEnd={aoSoltar}>
+      <Droppable droppableId="respostas-rapidas">
+        {(provided) => (
+          <ul ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
+            {templates.map((template, indice) => {
+              // Só o que a RLS deixa escrever pode ser arrastado: mover uma
+              // resposta COMPARTILHADA exige manager+, e o `agent` que arrastasse …
+              const movel = podeMover(template);
+              return (
+                <Draggable
+                  key={template.id}
+                  draggableId={template.id}
+                  index={indice}
+                  isDragDisabled={!movel}
+                >
+                  {(provido, instantaneo) => (
+                    <ItemDeResposta
+                      template={template}
+                      podeMover={movel}
+                      onEditar={onEditar}
+                      onExcluir={onExcluir}
+                      innerRef={provido.innerRef}
+                      draggableProps={provido.draggableProps as unknown as Record<string, unknown>}
+                      dragHandleProps={provido.dragHandleProps as Record<string, unknown> | null}
+                      arrastando={instantaneo.isDragging}
+                    />
+                  )}
+                </Draggable>
+              );
+            })}
+            {provided.placeholder}
+          </ul>
+        )}
+      </Droppable>
+    </DragDropContext>
+  );
+}
+
+/** O `droppableId` de uma seção — o mesmo vocabulário que o pai lê no `DropResult`. */
+export function sectionKey(grupo: ReplyGroup | null): string {
+  return grupo ? `grupo:${grupo.id}` : "sem-grupo";
+}
+
+interface PropsAgrupada extends ListProps {
+  grupos: ReplyGroup[];
+  /** Só `manager+` vê renomear/excluir/reordenar — a mesma régua da policy. */
+  podeGerirGrupos: boolean;
+  onRenomearGrupo: (grupo: ReplyGroup) => void;
+  onExcluirGrupo: (grupo: ReplyGroup) => void;
+  onMoverGrupo: (grupo: ReplyGroup, direcao: -1 | 1) => void;
+}
+
+/**
+ * A LISTA EM SEÇÕES (#3245). Os cabeçalhos são os grupos, na ordem deles, com a
+ * seção "Sem grupo" no fim — e ela só aparece quando existe resposta sem grupo …
+ */
+export function GroupedList({
+  templates,
+  grupos,
+  podeMover,
+  podeGerirGrupos,
+  onEditar,
+  onExcluir,
+  aoSoltar,
+  onRenomearGrupo,
+  onExcluirGrupo,
+  onMoverGrupo,
+}: PropsAgrupada) {
+  const t = useT();
+  const secoes = replySections(templates, grupos);
+  // Defesa: quem chama já conferiu que há grupo. Sem grupo, a lista de hoje.
+  if (!secoes) return <FlatList {...{ templates, podeMover, onEditar, onExcluir, aoSoltar }} />;
+
+  return (
+    <DragDropContext onDragEnd={aoSoltar}>
+      <div className="space-y-6">
+        {secoes.map((secao, posicaoDaSecao) => {
+          const chave = sectionKey(secao.grupo);
+          const primeiro = posicaoDaSecao === 0;
+          const ultimo = posicaoDaSecao === secoes.length - 1 || secao.grupo === null;
+          return (
+            <section key={chave} data-testid="secao-de-respostas" data-secao={chave}>
+              <div className="mb-2 flex items-center justify-between gap-2 border-b border-border pb-1">
+                <h2 className="text-sm font-semibold tracking-tight">
+                  {secao.grupo ? secao.grupo.name : t("No group")}
+                </h2>
+                {secao.grupo && podeGerirGrupos && (
+                  <div className="flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      aria-label={t("Move group up")}
+                      disabled={primeiro}
+                      onClick={() => onMoverGrupo(secao.grupo!, -1)}
+                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("Move group down")}
+                      disabled={ultimo}
+                      onClick={() => onMoverGrupo(secao.grupo!, 1)}
+                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-40"
+                    >
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("Rename group")}
+                      onClick={() => onRenomearGrupo(secao.grupo!)}
+                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <PencilSimple />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t("Delete group")}
+                      onClick={() => onExcluirGrupo(secao.grupo!)}
+                      className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                    >
+                      <Trash />
+                    </button>
+                  </div>
+                )}
+              </div>
+              <Droppable droppableId={chave}>
+                {(provided) => (
+                  <ul ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
+                    {secao.respostas.map((template, indice) => {
+                      const movel = podeMover(template);
+                      return (
+                        <Draggable
+                          key={template.id}
+                          draggableId={template.id}
+                          index={indice}
+                          isDragDisabled={!movel}
+                        >
+                          {(provido, instantaneo) => (
+                            <ItemDeResposta
+                              template={template}
+                              podeMover={movel}
+                              onEditar={onEditar}
+                              onExcluir={onExcluir}
+                              innerRef={provido.innerRef}
+                              draggableProps={provido.draggableProps as unknown as Record<string, unknown>}
+                              dragHandleProps={
+                                provido.dragHandleProps as Record<string, unknown> | null
+                              }
+                              arrastando={instantaneo.isDragging}
+                            />
+                          )}
+                        </Draggable>
+                      );
+                    })}
+                    {provided.placeholder}
+                  </ul>
+                )}
+              </Droppable>
+              {secao.respostas.length === 0 && (
+                <p className="text-xs text-muted-foreground">{t("No replies in this group.")}</p>
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </DragDropContext>
+  );
+}
+
+/** A PORTA DA TELA: com grupo, seções; sem grupo, a lista plana de hoje. */
+export function RepliesList({
+  grupos,
+  ...props
+}: ListProps & {
+  grupos?: ReplyGroup[] | null;
+  podeGerirGrupos?: boolean;
+  onRenomearGrupo?: (grupo: ReplyGroup) => void;
+  onExcluirGrupo?: (grupo: ReplyGroup) => void;
+  onMoverGrupo?: (grupo: ReplyGroup, direcao: -1 | 1) => void;
+}) {
+  const secoes = replySections(props.templates, grupos);
+  if (!secoes) return <FlatList {...props} />;
+  return (
+    <GroupedList
+      {...props}
+      grupos={grupos ?? []}
+      podeGerirGrupos={props.podeGerirGrupos ?? false}
+      onRenomearGrupo={props.onRenomearGrupo ?? (() => {})}
+      onExcluirGrupo={props.onExcluirGrupo ?? (() => {})}
+      onMoverGrupo={props.onMoverGrupo ?? (() => {})}
+    />
+  );
+}

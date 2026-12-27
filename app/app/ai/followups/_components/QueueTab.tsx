@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { format, formatDistanceToNowStrict } from "date-fns";
@@ -35,8 +35,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Clock, MagnifyingGlass, Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { rotuloDoStatus, tomDoStatus } from "@/lib/followup/eventos-legiveis";
-import { statusCancelavel } from "@/lib/followup/vocabulario";
+import { statusLabel, statusTone } from "@/lib/followup/events-readable";
+import { statusCancelavel } from "@/lib/followup/vocabulary";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
 import {
@@ -52,10 +52,8 @@ interface Props {
 }
 
 /**
- * Os status filtráveis, na ordem em que fazem sentido para quem opera: primeiro
- * o que está andando, depois o que parou, depois o que terminou. O RÓTULO vem de
- * `rotuloDoStatus` — a tabela morava aqui, e a segunda tela que mostrasse status
- * (o dossiê) nasceria com a segunda cópia.
+ * Filterable statuses, ordered for operators: first what is in progress,
+ * then what stopped, then what finished.
  */
 const STATUS_OPTIONS: FollowupEnrollmentStatus[] = [
   "active",
@@ -63,45 +61,33 @@ const STATUS_OPTIONS: FollowupEnrollmentStatus[] = [
   "dormente",
   "paused_manual",
   "paused_handoff",
-  // O roteiro de atendimento em andamento (0394). Só aparece como opção com o
-  // módulo ligado — desligado, a fila fica como era.
+// In-progress service flow (0394). Only offered when the module is enabled —
+// when disabled, the queue remains unchanged.
   "coletando",
   "completed",
   "cancelled",
   "dead",
 ];
 
-// Aqui "vivo" INCLUI o dormente, e é o oposto de LIVE_STATUSES da reatividade:
-// quem espera a data do retorno tem de aparecer na fila. Um acompanhamento que
-// some da tela por 28 dias é uma ilha — ninguém sabe que ele existe nem o
-// cancela quando a cliente já voltou por outro caminho. A lista em si mora em
-// `STATUS_CANCELAVEIS` (lib/followup/vocabulario.ts), a mesma que o dossiê e a
-// rota leem desde o #3434: três cópias à mão foi o que deixou o dossiê de fora.
+// Here, "active" INCLUDES dormant items, the opposite of the reactivity's LIVE_STATUSES:
+// an item waiting for its return date must appear in the queue.
 
-/**
- * O que ainda dá para desmarcar.
- *
- * A fila mostrava promessa e enrollment lado a lado e só oferecia o botão para o
- * segundo: o agente prometia voltar, a pessoa via na tela e não tinha o que
- * fazer. As duas famílias são canceláveis agora, por rotas diferentes — o
- * significado do cancelamento não é o mesmo, e um comando único atingiria a
- * linha errada em silêncio.
- */
-function podeCancelar(row: FollowupQueueRow): boolean {
+/** What can still be unchecked. */
+function canCancel(row: FollowupQueueRow): boolean {
   return row.source === "enrollment" ? statusCancelavel(row.status) : row.status === "agendada";
 }
 
 function QueueStatusBadge({ status }: { status: string }) {
   const t = useT();
   return (
-    <Badge variant={tomDoStatus(status)} aria-label={`${t("status")}: ${rotuloDoStatus(status, t)}`}>
-      {rotuloDoStatus(status, t)}
+    <Badge variant={statusTone(status)} aria-label={`${t("status")}: ${statusLabel(status, t)}`}>
+      {statusLabel(status, t)}
     </Badge>
   );
 }
 
 function NextFireCell({ iso }: { iso: string | null }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   if (!iso) return <span className="text-text-muted">—</span>;
   const d = new Date(iso);
   const relative = formatDistanceToNowStrict(d, { addSuffix: true, locale: localeDaData });
@@ -129,7 +115,7 @@ export function QueueTab({ canWrite }: Props) {
 
   const { data: flows } = useFollowupFlows();
   const { activeOrg } = useAuth();
-  const roteirosLigados = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
+  const activeFlows = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
   const filters = useMemo(
     () => ({
       status: status === "all" ? undefined : status,
@@ -156,32 +142,32 @@ export function QueueTab({ canWrite }: Props) {
           <Input
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder={t("Buscar contato…")}
+            placeholder={t("Search contact…")}
             className="h-9 w-full pl-8 text-sm"
-            aria-label={t("Buscar contato")}
+            aria-label={t("Search contact")}
           />
         </div>
 
         <Select value={status} onValueChange={(v) => setStatus(v as FollowupEnrollmentStatus | "all")}>
-          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filtrar por status")}>
-            <SelectValue placeholder={t("Todos os status")} />
+          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filter by status")}>
+            <SelectValue placeholder={t("All statuses")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todos os status")}</SelectItem>
-            {STATUS_OPTIONS.filter((s) => s !== "coletando" || roteirosLigados).map((s) => (
+            <SelectItem value="all">{t("All statuses")}</SelectItem>
+            {STATUS_OPTIONS.filter((s) => s !== "coletando" || activeFlows).map((s) => (
               <SelectItem key={s} value={s}>
-                {rotuloDoStatus(s, t)}
+                {statusLabel(s, t)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
 
         <Select value={pointerId} onValueChange={setPointerId}>
-          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filtrar por fluxo")}>
-            <SelectValue placeholder={t("Todos os fluxos")} />
+          <SelectTrigger className="h-9 w-48 text-sm" aria-label={t("Filter by flow")}>
+            <SelectValue placeholder={t("All flows")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todos os fluxos")}</SelectItem>
+            <SelectItem value="all">{t("All flows")}</SelectItem>
             {(flows ?? []).map((f) => (
               <SelectItem key={f.id} value={f.id}>
                 {f.name}
@@ -194,9 +180,9 @@ export function QueueTab({ canWrite }: Props) {
       {!isLoading && rows.length === 0 ? (
         <div className="flex flex-col items-center gap-3 rounded-md border border-border py-16 text-center">
           <Clock size={36} className="text-text-muted" aria-hidden />
-          <h2 className="font-medium">{t("Nenhum item na fila")}</h2>
+          <h2 className="font-medium">{t("No items in the queue")}</h2>
           <p className="max-w-sm text-sm text-text-muted">
-            {t("Enrollments ativos e promessas de retorno agendadas pela IA aparecem aqui.")}
+            {t("Active enrollments and follow-up promises scheduled by the AI appear here.")}
           </p>
         </div>
       ) : (
@@ -204,17 +190,17 @@ export function QueueTab({ canWrite }: Props) {
           <Table className="max-md:block">
             <TableHeader className="max-md:hidden">
               <TableRow>
-                <TableHead>{t("Contato")}</TableHead>
-                <TableHead>{t("Fluxo / Promessa")}</TableHead>
-                <TableHead>{t("Nó atual / Motivo")}</TableHead>
-                <TableHead>{t("Próximo disparo")}</TableHead>
+                <TableHead>{t("Contact")}</TableHead>
+                <TableHead>{t("Flow / Promise")}</TableHead>
+                <TableHead>{t("Current node / Reason")}</TableHead>
+                <TableHead>{t("Next send")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
                 {canWrite && <TableHead className="w-[100px]" />}
               </TableRow>
             </TableHeader>
             <TableBody className="max-md:block">
               {rows.map((row) => {
-                const canCancel = canWrite && podeCancelar(row);
+                const rowCanCancel = canWrite && canCancel(row);
                 return (
                   <TableRow
                     key={`${row.source}:${row.id}`}
@@ -223,10 +209,10 @@ export function QueueTab({ canWrite }: Props) {
                   >
                     <TableCell className="font-medium max-md:min-w-0 max-md:flex-1 max-md:p-0">
                       {/*
-                        A porta do dossiê. Só enrollment tem história para contar:
-                        a promessa (`cron_jobs`) é uma linha só — um horário e um
-                        motivo — e um link que abrisse uma tela vazia ensinaria
-                        que o dossiê às vezes não funciona.
+                        The dossier entry point. Only an enrollment has a history:
+                        a promise (`cron_jobs`) is just one row — a time and a
+                        reason — and a link opening an empty screen would teach users
+                        that the dossier sometimes does not work.
                       */}
                       {row.source === "enrollment" ? (
                         <Link
@@ -242,9 +228,9 @@ export function QueueTab({ canWrite }: Props) {
                     </TableCell>
                     <TableCell className="max-md:basis-full max-md:p-0 max-md:text-xs">
                       <div className="flex flex-col">
-                        <span>{row.flow_name ?? <span className="text-text-muted">{t("Promessa")}</span>}</span>
+                        <span>{row.flow_name ?? <span className="text-text-muted">{t("Promise")}</span>}</span>
                         {row.agent_name && (
-                          <span className="text-xs text-text-muted">{t("agente")} {row.agent_name}</span>
+                          <span className="text-xs text-text-muted">{t("agent")} {row.agent_name}</span>
                         )}
                       </div>
                     </TableCell>
@@ -262,17 +248,17 @@ export function QueueTab({ canWrite }: Props) {
                     </TableCell>
                     {canWrite && (
                       <TableCell className="max-md:ml-auto max-md:p-0">
-                        {canCancel && (
+                        {rowCanCancel && (
                           <Button
                             variant="ghost"
                             size="sm"
                             data-testid="cancelar-item-da-fila"
                             aria-label={
-                              row.source === "promise" ? t("Cancelar retorno") : t("Cancelar follow-up")
+                              row.source === "promise" ? t("Cancel follow-up") : t("Cancel follow-up")
                             }
                             onClick={() => setPendingCancel(row)}
                           >
-                            <Trash size={14} aria-hidden className="mr-1 text-error" /> {t("Cancelar")}
+                            <Trash size={14} aria-hidden className="mr-1 text-error" /> {t("Cancel")}
                           </Button>
                         )}
                       </TableCell>
@@ -288,7 +274,7 @@ export function QueueTab({ canWrite }: Props) {
       {hasNextPage && (
         <div className="flex justify-center">
           <Button variant="outline" size="sm" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
-            {isFetchingNextPage ? t("Carregando...") : t("Carregar mais")}
+            {isFetchingNextPage ? t("Loading...") : t("Load more")}
           </Button>
         </div>
       )}
@@ -298,17 +284,17 @@ export function QueueTab({ canWrite }: Props) {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {pendingCancel?.source === "promise"
-                ? t("Cancelar este retorno?")
-                : t("Cancelar este follow-up?")}
+                ? t("Cancel this follow-up?")
+                : t("Cancel this follow-up?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {pendingCancel?.source === "promise"
-                ? t("O agente não voltará a falar com esta pessoa no horário combinado, e vai saber que você desmarcou.")
-                : t("O lead não receberá mais mensagens deste fluxo. Essa ação não pode ser desfeita.")}
+                ? t("The agent won't talk to this person again at the scheduled time, and will know you canceled it.")
+                : t("The lead won't receive any more messages from this flow. This action can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Voltar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Back")}</AlertDialogCancel>
             <AlertDialogAction
               className={buttonVariants({ variant: "destructive" })}
               onClick={() => {
@@ -317,7 +303,7 @@ export function QueueTab({ canWrite }: Props) {
                 setPendingCancel(null);
               }}
             >
-              {pendingCancel?.source === "promise" ? t("Cancelar retorno") : t("Cancelar follow-up")}
+              {pendingCancel?.source === "promise" ? t("Cancel follow-up") : t("Cancel follow-up")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

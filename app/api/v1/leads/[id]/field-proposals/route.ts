@@ -1,28 +1,13 @@
-/**
- * GET /api/v1/leads/[id]/field-proposals — a FILA de revisão do card (issue #3316).
- *
- * É a tela de "valor atual × valor proposto × de onde veio", campo a campo: a
- * IA leu um documento (voucher, bilhete, apólice) e propôs valores SÓ para os
- * campos do funil; aqui a pessoa vê o que foi encontrado, com o trecho de
- * origem e o documento anexado ao negócio, e decide um a um em
- * `POST .../field-proposals/[pid]`.
- *
- * Nada é gravado por esta rota — ela só LÊ a fila. Quem grava em
- * `crm_leads.custom_fields` é a confirmação, pela porta de edição que já existe
- * (`updateLeadHandler`), com a mesma régua de tipo/lista/`padrao` (#2730).
- *
- * Tenancy: client de sessão (RLS), nunca admin — a fila é o que ESTE usuário
- * pode ver, amarrado à visibilidade do negócio pai.
- */
+/** GET /api/v1/leads/[id]/field-proposals — the deal's proposal QUEUE (issue #3316). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
+import { pipelineSettings } from "@/lib/leads/fields-exigidos";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -30,23 +15,23 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-/** Uma proposta pendente, já com o que a REVISÃO precisa para decidir. */
-export interface PropostaDeCampoDoNegocio {
+/** A pending proposal, with what REVIEW needs to decide. */
+export interface DealFieldProposal {
   id: string;
   campo: string;
-  /** O rótulo que o dono deu no funil; sem leitura, a própria chave. */
+  /** The label the owner gave it in the pipeline; if unavailable, use the key. */
   rotulo: string;
-  /** O tipo do campo — a tela monta o input certo com ele. */
+  /** Field type — the screen builds the right input from it. */
   tipo: string | undefined;
-  /** As opções de uma lista, quando o campo tem. */
+  /** Options for a list field, if any. */
   opcoes?: { value: string; label: string }[];
-  /** O que está no card AGORA (`crm_leads.custom_fields[chave]`). */
+  /** What is on the card NOW (`crm_leads.custom_fields[key]`). */
   valor_atual: unknown;
-  /** O que a IA leu no documento. */
+  /** What the AI read from the document. */
   valor_proposto: unknown;
-  /** O trecho do documento de onde veio o valor — a coluna que permite conferir. */
+  /** The document excerpt the value came from — the column that allows review. */
   trecho: string | null;
-  /** O documento anexado ao negócio, quando a proposta aponta para um. */
+  /** The document attached to the deal, when the proposal points to one. */
   documento: { id: string; nome: string; url: string } | null;
   proposed_at: string;
   expires_at: string;
@@ -56,20 +41,17 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: leadId } = await ctx.params;
 
-  // Leitura `viewer`: ver o que a IA leu no documento é a MESMA informação que o
-  // card já mostra a quem enxerga o negócio (valor atual, trecho, anexo), e a
-  // fila só aparece dentro do dossiê. Quem DECIDE continua sendo `agent`
-  // (`requireRole` do POST) — ler não é confirmar. Fechar a leitura em `agent`
-  // faria o observador ver um erro de carregamento no lugar da fila.
+  // `viewer` read: what the AI read from the document is the SAME information
+  // the card already shows to anyone who can see the deal (current value, excerpt, attachment), and …
   const guard = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!guard.ok) return guard.response;
-  const t = (texto: string) => traduzir(texto, guard.user.idioma);
+  const t = (text: string) => translate(text, guard.user.idioma);
   const orgId = guard.org.orgId;
 
   const supabase = await createClient();
-  // O relógio do SERVIDOR, uma vez: leitura e decisão têm de ser comparadas com
-  // o mesmo instante dentro do handler.
-  const agora = new Date();
+  // Read the SERVER clock once: reading and deciding must be compared against
+  // the same instant inside this handler.
+  const now = new Date();
 
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
@@ -79,22 +61,22 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (leadErr) return fail("internal_error", leadErr.message, 500, { requestId });
-  if (!lead) return fail("not_found", t("Negócio não encontrado."), 404, { requestId });
+  if (!lead) return fail("not_found", t("Deal not found."), 404, { requestId });
 
-  const settings = await settingsDoFunil(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
-  // Os campos do NEGÓCIO (#2791): o do contato mora em `contacts.custom_fields`
-  // e não é do card — a mesma régua do nascimento da proposta.
-  const defs = camposPorEscopo(
-    camposDoFunil(
+  const settings = await pipelineSettings(supabase, (lead as { pipeline_id?: string | null }).pipeline_id);
+  // DEAL fields (#2791): contact fields live in `contacts.custom_fields`
+  // and aren't part of the card — same rule as when the proposal is created.
+  const defs = fieldsByScope(
+    pipelineFields(
       settings && typeof settings === "object" && !Array.isArray(settings)
         ? (settings as Record<string, unknown>)
         : null,
     ),
     "negocio",
   );
-  const porChave = new Map(defs.map((d) => [d.key, d]));
+  const byKey = new Map(defs.map((d) => [d.key, d]));
 
-  const { data: linhas, error } = await supabase
+  const { data: rows, error } = await supabase
     .from("lead_field_proposals")
     .select(
       "id, campo, valor_proposto, valor_anterior, trecho, attachment_id, proposed_at, expires_at, " +
@@ -103,21 +85,21 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .eq("lead_id", leadId)
     .eq("status", "pending")
-    // ⏳ `expires_at` VALE NA LEITURA (defeito medido no #3415: a coluna existia
-    // e nada a cobrava, então proposta vencida continuava elegível na tela).
-    // O filtro é do BANCO, e não da tela: uma proposta vencida que ainda não
-    // passou pela varredura não chega a ser renderizada, e o `>` aqui é o mesmo
-    // sinal de `propostaVencida` (vencida = `expires_at <= agora`).
-    .gt("expires_at", agora.toISOString())
+    // ⏳ `expires_at` MATTERS AT READ TIME (bug measured in #3415: the column existed
+    // but nothing checked it, so expired proposals remained eligible on screen).
+    // The filter belongs in the DATABASE, not the screen: an expired proposal that hasn't
+    // yet been swept must not render, and `>` here is the same
+    // condition as `propostaVencida` (expired = `expires_at <= now`).
+    .gt("expires_at", now.toISOString())
     .order("proposed_at", { ascending: true });
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const gravados = ((lead as { custom_fields?: unknown }).custom_fields ??
+  const stored = ((lead as { custom_fields?: unknown }).custom_fields ??
     {}) as Record<string, unknown>;
 
-  const propostas: PropostaDeCampoDoNegocio[] = (linhas ?? []).map((l) => {
-    const linha = l as unknown as {
+  const proposals: DealFieldProposal[] = (rows ?? []).map((l) => {
+    const row = l as unknown as {
       id: string;
       campo: string;
       valor_proposto: unknown;
@@ -127,28 +109,28 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       expires_at: string;
       crm_lead_attachments: { id: string; file_name: string } | null;
     };
-    const def = porChave.get(linha.campo);
-    const anexo = linha.crm_lead_attachments;
+    const def = byKey.get(row.campo);
+    const attachment = row.crm_lead_attachments;
     return {
-      id: linha.id,
-      campo: linha.campo,
-      rotulo: def?.label ?? linha.campo,
+      id: row.id,
+      campo: row.campo,
+      rotulo: def?.label ?? row.campo,
       tipo: def?.type,
       ...(def?.options ? { opcoes: def.options } : {}),
-      valor_atual: gravados[linha.campo] ?? null,
-      valor_proposto: linha.valor_proposto,
-      trecho: linha.trecho,
-      documento: anexo
+      valor_atual: stored[row.campo] ?? null,
+      valor_proposto: row.valor_proposto,
+      trecho: row.trecho,
+      documento: attachment
         ? {
-            id: anexo.id,
-            nome: anexo.file_name,
-            url: `/api/v1/leads/${leadId}/attachments/${anexo.id}/media`,
+            id: attachment.id,
+            nome: attachment.file_name,
+            url: `/api/v1/leads/${leadId}/attachments/${attachment.id}/media`,
           }
         : null,
-      proposed_at: linha.proposed_at,
-      expires_at: linha.expires_at,
+      proposed_at: row.proposed_at,
+      expires_at: row.expires_at,
     };
   });
 
-  return ok({ propostas }, { requestId });
+  return ok({ propostas: proposals }, { requestId });
 }

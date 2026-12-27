@@ -1,6 +1,6 @@
 /**
- * GET /api/v1/conversations/[id]/messages — histórico de mensagens (handler
- * em /app/api/v1/messages/_handler.ts → listMessagesHandler).
+ * GET /api/v1/conversations/[id]/messages — message history (handler in
+ * /app/api/v1/messages/_handler.ts → listMessagesHandler).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -8,38 +8,38 @@ import { type NextRequest } from "next/server";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
+import { translate } from "@/lib/i18n/dicionario";
 import { listMessagesQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { comNomeDeQuemEnviou } from "@/lib/users/nome-de-quem-enviou";
+import { withSenderName } from "@/lib/users/who-sent-name";
 
 import { listMessagesHandler } from "@/app/api/v1/messages/_handler";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const requestId = randomUUID();
   const { id: conversationId } = await ctx.params;
   const supabase = await createClient();
 
   const {
     data: { user },
-    error: authErr,
+    error: authError,
   } = await supabase.auth.getUser();
-  if (authErr || !user) {
+  if (authError || !user) {
     return fail("unauthenticated", "Auth required.", 401, { requestId });
   }
 
   const authUser = await loadAuthUser();
-  const t = (texto: string) => traduzir(texto, authUser?.idioma ?? "pt-BR");
-  const ativa = await orgAtivaDaApi(authUser, requestId);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
+  const t = (text: string) => translate(text, authUser?.idioma ?? "en");
+  const activeOrganizationResult = await apiActiveOrganization(authUser, requestId);
+  if (!activeOrganizationResult.ok) return activeOrganizationResult.response;
+  const activeOrg = activeOrganizationResult.org;
   if (!activeOrg) {
     return fail("no_active_org", t("No active organization."), 403, { requestId });
   }
@@ -50,7 +50,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     limit: url.searchParams.get("limit") ?? undefined,
   });
   if (!qsParsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       details: qsParsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
@@ -68,25 +68,13 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       conversationId,
       qsParsed.data,
     );
-    // #4031 — O NOME DE QUEM DA EQUIPE ENVIOU, no payload.
-    //
-    // O balão não faz consulta e a página é paginada por cursor, então o nome
-    // entra AQUI: uma leitura por PÁGINA (ids distintos, deduplicados por
-    // `nomesDosAtendentes`), e não uma por mensagem. Fica na rota, e não em
-    // `listMessagesHandler`, porque o handler é o mesmo caminho das tools MCP,
-    // que leem com o admin client e resolveriam o nome duas vezes.
-    //
-    // Só os ids de mensagens que o leitor JÁ recebeu alimentam o lookup — a RLS
-    // de `messages` decidiu o que está na página antes de qualquer nome ser
-    // resolvido, e o que sai é apenas `full_name` (mesmo mínimo do export em
-    // PDF e de `team/assignable`). E só para quem é membro da org ativa: o
-    // helper confere `user_organizations` antes de ler o nome.
-    const mensagensComNome = await comNomeDeQuemEnviou(messages, activeOrg.orgId);
-    return ok(mensagensComNome, { requestId, meta: { cursor, has_more } });
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, { requestId });
+    // #4031 — Include the name of the team member who sent each message in the payload.
+    const messagesWithSenderName = await withSenderName(messages, activeOrg.orgId);
+    return ok(messagesWithSenderName, { requestId, meta: { cursor, has_more } });
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, { requestId });
     }
-    throw err;
+    throw error;
   }
 }

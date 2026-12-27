@@ -333,7 +333,7 @@ alter table public.agent_inbox_items
 -- DE ONDE veio, sem exigir que toda `crm_tasks` tenha origem — vocabulário
 -- ABERTO (sem CHECK), mesmo padrão de `crm_lead_activities.type` (CLAUDE.md
 -- doutrina de Migrations, exceção DIRC): o emissor usa a constante
--- compartilhada de `lib/tarefas/vocabulario-de-origem.ts`, nunca string solta.
+-- compartilhada de `lib/tasks/source-vocabulary.ts`, nunca string solta.
 alter table public.crm_tasks
   add column if not exists source_kind text;
 comment on column public.crm_tasks.source_kind is

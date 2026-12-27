@@ -15,7 +15,7 @@ function failure(error: unknown, requestId: string) {
     "prospecting_agent_session_failed",
     error instanceof AgentSetupError
       ? error.message
-      : "Não foi possível salvar ou recuperar a conversa. Tente novamente.",
+      : "Couldn't save or recover the conversation. Try again.",
     error instanceof AgentSetupError ? error.status : 500,
     { requestId, headers },
   );
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
   if (!auth.ok) return auth.response;
   const campaign = z.string().uuid().safeParse(new URL(req.url).searchParams.get("campaign_id"));
   if (!campaign.success)
-    return fail("validation_failed", "Escolha uma campanha válida.", 422, { requestId, headers });
+    return fail("validation_failed", "Choose a valid campaign.", 422, { requestId, headers });
   try {
     return ok(await getAgentSession(getRequestPool(), auth.org.orgId, campaign.data), {
       requestId,
@@ -46,7 +46,7 @@ export async function PATCH(req: Request) {
   if (!auth.ok) return auth.response;
   const parsed = agentSessionPatchSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_failed", "Confira a conversa e a configuração antes de salvar.", 422, {
+    return fail("validation_failed", "Check the conversation and the settings before saving.", 422, {
       requestId,
       headers,
     });

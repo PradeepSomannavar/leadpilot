@@ -1,50 +1,24 @@
-/**
- * A TELA DE VERIFICAÇÃO EM DUAS ETAPAS NÃO PODE FICAR PRESA EM "VERIFICANDO".
- *
- * `verifyMfa` fala com o GoTrue duas vezes (desafio e verificação) e ainda
- * grava a auditoria de `auth.mfa_failed` ANTES de responder — nenhuma dessas
- * chamadas tem timeout próprio. Como `startTransition` com função assíncrona só
- * sai de `isPending` quando a promessa assenta, bastava um desses passos não
- * responder para o botão ficar em "Verificando…" indefinidamente.
- *
- * E o travamento é pior do que parece: o campo de código fica `disabled`
- * enquanto pendente, então a pessoa não consegue nem tentar de novo. A única
- * saída era recarregar a página — num momento em que ela está tentando ENTRAR.
- *
- * Os casos abaixo fecham o conserto: o teto tira a tela do estado preso, o
- * caminho normal de recusa continua dizendo "código inválido", e a guarda do
- * redirecionamento segue reconhecendo o sinal do servidor — senão quem ACERTA
- * o código ficaria preso lendo "não consegui verificar".
- */
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MfaForm } from "./MfaForm";
-import { TETO_DA_ESPERA_MS, ehRedirecionamentoDoServidor } from "./teto-da-espera";
+import { WAIT_CAP_MS, isServerRedirect } from "./wait-cap";
 
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (value: string) => value }));
 vi.mock("@/app/actions/auth/verifyMfa", () => ({ verifyMfa: vi.fn() }));
 
 const { verifyMfa } = await import("@/app/actions/auth/verifyMfa");
 
-/**
- * Digita os 6 dígitos — o `onComplete` do TOTPInput dispara o envio sozinho.
- *
- * `fireEvent.change` e não manipulação crua do DOM: os campos do TOTPInput são
- * CONTROLADOS (`value={c}` vem do estado do pai), e o React substitui o setter
- * de `value` do elemento. Escrever nele direto não produz o evento que o React
- * escuta — o teste parecia digitar e nada acontecia.
- */
-function digitarCodigo(valor = "123456") {
-  for (let i = 0; i < valor.length; i++) {
-    const campo = screen.getByLabelText(`Dígito ${i + 1}`);
+function typeCode(valueLocal = "123456") {
+  for (let i = 0; i < valueLocal.length; i++) {
+    const field = screen.getByLabelText(`Digit ${i + 1}`);
     act(() => {
-      fireEvent.change(campo, { target: { value: valor[i]! } });
+      fireEvent.change(field, { target: { value: valueLocal[i]! } });
     });
   }
 }
 
-describe("MfaForm — a espera tem teto", () => {
+describe("MfaForm — waiting has a timeout", () => {
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     vi.mocked(verifyMfa).mockReset();
@@ -53,56 +27,46 @@ describe("MfaForm — a espera tem teto", () => {
     vi.useRealTimers();
   });
 
-  it("sai de 'Verificando' e explica, quando a verificação não responde", async () => {
-    // A ação que NUNCA assenta — é o estado que travava a tela.
+  it("Leaves the verifying state and explains when verification does not respond", async () => {
     vi.mocked(verifyMfa).mockImplementation(() => new Promise(() => {}));
 
     render(<MfaForm />);
-    digitarCodigo();
+    typeCode();
 
     await act(async () => {
-      await vi.advanceTimersByTimeAsync(TETO_DA_ESPERA_MS + 500);
+      await vi.advanceTimersByTimeAsync(WAIT_CAP_MS + 500);
     });
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Não recebemos a resposta do servidor. Recarregue a página para tentar de novo.",
+      "We didn't receive the server's response. Reload the page to try again.",
     );
-    // E, o que mais importa: o botão VOLTOU e o campo do código deixou de
-    // estar `disabled`. Preso em "Verificando…", não havia o que fazer.
-    expect(screen.getByRole("button", { name: "Verificar" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Dígito 1")).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Verify" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Digit 1")).toBeEnabled();
   });
 
-  it("o código inválido continua dizendo que é inválido, e não o texto do teto", async () => {
-    // Controle de que o teto não sequestrou o caminho normal: quando a ação
-    // RESPONDE recusando, a frase tem de ser a de sempre.
+  it("An invalid code still reports an invalid code, not a timeout", async () => {
     vi.mocked(verifyMfa).mockResolvedValue({ ok: false, error: "mfa_invalid" });
 
     render(<MfaForm />);
-    digitarCodigo();
+    typeCode();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(100);
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Código inválido. Tente novamente.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Invalid code. Try again.");
   });
 });
 
-/**
- * A guarda do redirecionamento, na função pura. O caminho dela dirigindo um
- * formulário está em `LoginForm.test.tsx`.
- */
-describe("a guarda do redirecionamento do servidor", () => {
-  it("reconhece o sinal de redirect e ignora erro comum", () => {
+describe("Server redirect guard", () => {
+  it("Recognizes the redirect signal and ignores ordinary errors", () => {
     expect(
-      ehRedirecionamentoDoServidor(
+      isServerRedirect(
         Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/app;307;" }),
       ),
     ).toBe(true);
-    expect(ehRedirecionamentoDoServidor(new Error("tempo_esgotado"))).toBe(false);
-    expect(ehRedirecionamentoDoServidor(null)).toBe(false);
-    // `digest` que não é string não pode passar por acidente.
-    expect(ehRedirecionamentoDoServidor({ digest: 123 })).toBe(false);
+    expect(isServerRedirect(new Error("tempo_esgotado"))).toBe(false);
+    expect(isServerRedirect(null)).toBe(false);
+    expect(isServerRedirect({ digest: 123 })).toBe(false);
   });
 });

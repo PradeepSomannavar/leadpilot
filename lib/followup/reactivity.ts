@@ -1,101 +1,27 @@
 /**
  * Reatividade do follow-up (Task 5.2, onda 5) — a peça que faz enrollments
- * REAGIREM a inbound, STOP/opt-out e handoff humano (abrir/fechar). É aqui que
- * vive a garantia anti-Tomik: nenhum estado pausado sem consumidor de retomada
- * (spec §4, causa-raiz nº3 do TomikCRM v1).
- *
- * DESVIO DELIBERADO do esboço do brief (documentado no HANDOFF): o brief
- * sugeria um cursor próprio em `watchdog_cursors` drenado DENTRO do tick do
- * `runFollowupTick`. Investiguei o consumidor de `event_log` REALMENTE em
- * produção neste repo — `lib/event-log/dispatcher.ts` + `drain.ts` +
- * `app/api/v1/cron/event-log-drain/route.ts` (roda a cada minuto pelo serviço
- * `scheduler` do kit self-host — ver README.md) — e ele já resolve
- * exatamente este problema: múltiplos consumidores por `event_type`,
- * idempotência via `consumed_by[]` (sem duplo efeito em re-drain), retry com
- * backoff, dead-letter. `watchdog_cursors` tem ZERO consumidores TS neste
- * repo (grep confirmou — infra não usada ainda). Reusar o dispatcher genérico
- * é a doutrina do projeto (ladder: "já existe no codebase → reusa") e dá de
- * graça o requisito "reactivity failure não aborta o tick": como reactivity
- * roda numa rota/cron SEPARADA de `followup-flow-worker`, uma falha aqui
- * literalmente não pode derrubar o tick — isolamento total, não só um
- * try/catch agregando no summary.
- *
- * Este arquivo é a lógica de negócio + interface de DB estreita (mesmo padrão
- * de `engine.ts`/`turn-bridge.ts` — narrow `ReactivityAdminClient`, não
- * `SupabaseClient` direto, pra ficar testável contra o Postgres cru dos
- * invariantes). `lib/followup/reactivity.handler.ts` é o adapter fino que
- * pluga isso no dispatcher (`EventHandler`), registrado em
- * `lib/event-log/register-handlers.ts`.
- *
- * As 4 reações (spec §4):
- *   1. `message.received` (inbound) — se o contato está `is_blocked` (a
- *      detecção de STOP em `lib/waha/ingest.ts` já setou a coluna ANTES de
- *      emitir este evento — mesma request, sequencial): cancela TUDO
- *      (`opted_out`). Senão, para enrollments `waiting_reply` do contato:
- *      `cancel_on_reply` no `trigger_config` do pointer → cancela
- *      (`replied`); senão, acorda (marker `inbound_woke` + `next_eval_at=now`).
- *      Inscrições `active` no nó `wait` seguem a mesma política: com
- *      `cancel_on_reply`, cancelam; sem ela, acordam e cortam o timer.
- *   2. `ai.handoff_triggered` (handoff aberto) — já emitido em produção por
- *      `lib/ai/handoff/orchestrator.ts` (triggerHandoff, chamado por
- *      workers/ai-response-worker.ts, workers/ai-handoff-from-sentiment.handler.ts,
- *      lib/mcp/tools/handoff.ts). Aplica `handoff_policy` do pointer aos
- *      enrollments vivos do contato (resolvido via `payload.conversation_id`
- *      → `conversations.contact_id`, payload não tem contact_id).
- *   3. `ai.handoff_resolved` (handoff fechado) — NOVO. Não existia nenhum
- *      evento de fechamento no repo (grep confirmou — só `ai.reactivated_by_agent`
- *      no audit log, sem event_log). Adicionado em
- *      `app/api/v1/conversations/[id]/reactivate-bot/route.ts` (rota
- *      home-grown, não código portado do WAHA — mesmo padrão `emit_event` já
- *      usado em ~30 rotas deste repo). Resume `paused_handoff` → `active` com
- *      grace de 30min (RESUME_GRACE_MS).
+ * REAGIREM a inbound, STOP/opt-out e handoff humano (abrir/fechar).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { inboundEhDestaPergunta } from "@/lib/followup/aplicar-inbound";
+import { isInboundForQuestion } from "@/lib/followup/apply-inbound";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { moveLeadHandler } from "@/app/api/v1/leads/_handler";
 import type { EnrollmentPatch } from "./engine";
 import { triggerConfigSchema } from "./api-schemas";
-import { atorDoProprioFluxo } from "./saida-da-etapa";
+import { actorFromSameFlow } from "./stage-exit";
 import type { EnrollmentOutcome, EnrollmentStatus } from "./node-handlers";
-import { idsDoContatoEGemeos } from "@/lib/channels/contato-por-telefone";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
 
-/** Grace pós-resume (spec §4: "grace configurável, default 30min, knob"). */
+
 export const RESUME_GRACE_MS = 30 * 60_000;
 
-/**
- * Os status que REAGEM AO INBOUND. `dormente` está fora, e é isso que faz a
- * espera longa imune existir sem custo nenhum aqui: a inscrição adormecida não é
- * carregada, então `cancel_on_reply` não a cancela e `acordarPorInbound` não
- * corta o timer dela — sem uma query a mais por mensagem recebida e sem esta
- * camada precisar ler o grafo para saber que o nó era imune.
- *
- * ⚠️ NÃO é a mesma lista de "vivo" da FILA (`QueueTab`/`queue/route.ts`), que
- * INCLUI o dormente de propósito: 28 dias de gente invisível seria uma ilha.
- * Duas listas parecidas com significados diferentes; o nome daqui diz qual é.
- */
+
 export const LIVE_STATUSES: readonly EnrollmentStatus[] = ["active", "waiting_reply", "paused_handoff"];
 
-/**
- * O opt-out alcança o dormente também — e a pausa manual.
- *
- * STOP e LGPD são hard stop: não admitem exceção de status, e uma espera de 28
- * dias que sobrevivesse ao "pare de me mandar mensagem" voltaria a falar com
- * quem pediu silêncio — um mês depois, quando ninguém mais lembra por quê.
- *
- * `paused_manual` (0145) fica FORA de `LIVE_STATUSES` pelo mesmo motivo do
- * dormente: a pausa que uma pessoa pôs não reage à mensagem comum — quem a
- * retoma é quem pausou. Mas o STOP a alcança. Sem isso, a inscrição pausada
- * sobrevivia ao opt-out: a mensagem não vazava (o `stopGate` relê `is_blocked`
- * no turno), mas a régua não virava `opted_out`, a métrica não contava o
- * opt-out, e a inscrição seguia ocupando a vaga única do contato
- * (`idx_followup_enrollments_one_live`) — todo follow-up legítimo futuro dele
- * morreria em 23505 sem explicação. A cascata de LGPD já a alcançava
- * (`lib/lgpd/cascata.ts`); o STOP era o único que não.
- */
-const STATUS_ALCANCADOS_PELO_OPT_OUT: readonly EnrollmentStatus[] = [
+/** O opt-out alcança o dormente também — e a pausa manual. */
+const STATUS_REACHED_BY_OPT_OUT: readonly EnrollmentStatus[] = [
   ...LIVE_STATUSES,
   "dormente",
   "coletando",
@@ -109,33 +35,21 @@ export interface LiveEnrollmentRef {
   steps_taken: number;
   pointer_id: string;
   handoff_policy: "pause" | "cancel" | "allow";
-  /** jsonb bruto do pointer — parseado defensivamente aqui (safeParse, default false). */
+
   trigger_config: unknown;
-  /** Instante em que o nó estacionou. Sem isto o inbound de uma pergunta
-   *  anterior acorda a espera seguinte (ALWAYS → menu de novo). */
+
   updated_at?: string;
 }
 
-/** Interface estreita de DB (mesma doutrina de `AdminClient`/`TurnBridgeAdminClient`
- *  — reactivity não usa claim/loadFlowGraph/loadLeadFacts/insertDeadInboxItem, então
- *  não estende `AdminClient` do engine; só o que este consumidor precisa. */
+
 export interface ReactivityAdminClient {
   loadConversationContactId(orgId: string, conversationId: string): Promise<string | null>;
   loadContactBlocked(orgId: string, contactId: string): Promise<boolean>;
-  /**
-   * Spec 21 (caminho 4): o inbound de pessoal cancela tudo, como o STOP.
-   *
-   * OPCIONAL de propósito: a interface tem falsos em `tests/unit` e em
-   * `tests/invariants` (congelado) que implementam só o que medem — exigir
-   * quebraria todos. A produção implementa (ver
-   * `createSupabaseReactivityClient`); ausente lê-se como "não é pessoal".
-   */
+  /** Spec 21 (caminho 4): o inbound de pessoal cancela tudo, como o STOP. */
   loadContactPersonal?(orgId: string, contactId: string): Promise<boolean>;
   /**
    * `statuses` existe só para o ramo de opt-out, que precisa alcançar o
-   * `dormente`. As demais reações usam o default e seguem sem enxergá-lo — em
-   * especial o handoff, que se pausasse um dormente o devolveria com a graça de
-   * 30 min e acordaria a espera de 28 dias quase um mês cedo.
+   * `dormente`.
    */
   loadLiveEnrollmentsForContact(
     orgId: string,
@@ -151,43 +65,16 @@ export interface ReactivityAdminClient {
     idempotency_key: string;
   }): Promise<{ inserted: boolean }>;
   updateEnrollment(id: string, orgId: string, patch: EnrollmentPatch): Promise<void>;
-  /**
-   * #3974 — "quando o cliente responder, mover o card para a etapa X": leva o
-   * negócio do contato que está em `etapa_de_origem` para `etapa_de_destino`.
-   *
-   * OPCIONAL pela mesma razão de `loadContactPersonal`: os dublês de teste
-   * implementam só o que medem. Ausente, a opção fica INERTE — é o que mantém
-   * os testes antigos de reatividade medindo exatamente o de antes, e o que
-   * garante que nenhum caminho de produção funcione "pela metade" (o adapter
-   * real, em `createSupabaseReactivityClient`, sempre implementa).
-   *
-   * `ok:false` NÃO é erro de programação: `sem_negocio_na_etapa` é o contato
-   * sem card naquela etapa (caminho normal) e `recusado` é a recusa do escritor
-   * de etapa da casa (`moveLeadHandler`), com a mensagem dele. Os dois viram
-   * linha na trilha da inscrição — o operador vê por que o card não andou.
-   */
+
   moverCardAoResponder?(input: {
     organization_id: string;
     enrollment_id: string;
     contact_id: string;
-    /** A etapa que armou o fluxo — é o card DESTA etapa que se move. */
+
     etapa_de_origem: string;
     etapa_de_destino: string;
-  }): Promise<ResultadoDaMudancaDeEtapa>;
-  /**
-   * O relógio do BANCO (`fn_agora()`, migration 0147).
-   *
-   * ⚠️ NÃO É PRECIOSISMO. Quem acorda um enrollment grava `next_eval_at` e o
-   * claim compara com `now()` do Postgres — e o relógio do processo fica
-   * 17–34 ms À FRENTE do banco. Gravar o "agora" do processo produz um instante
-   * que ainda é FUTURO para o claim: o tick seguinte pula, e o follow-up só
-   * reage no tick DEPOIS — até 60 s de silêncio DEPOIS QUE O LEAD RESPONDEU,
-   * num sistema cujo propósito é não deixar ninguém esperando.
-   *
-   * `default now()` não serve aqui: isto é UPDATE, e default só age em INSERT.
-   * E o `supabase-js` grava VALOR, nunca EXPRESSÃO — `set next_eval_at = now()`
-   * não é exprimível pelo client. Daí a leitura explícita.
-   */
+  }): Promise<StageChangeResult>;
+
   agoraNoBanco(): Promise<string>;
 }
 
@@ -199,14 +86,8 @@ export interface ReactivitySummary {
 function parseCancelOnReply(raw: unknown): boolean {
   const parsed = triggerConfigSchema.safeParse(raw);
   if (!parsed.success) return false;
-  // ⚠️ `appointment_no_show` CANCELA MESMO SEM O CAMPO GRAVADO — é o único
-  // gatilho em que a tela não oferece escolha (o interruptor nasce ligado e
-  // travado; ver `TriggerConfigControl.tsx`), e todo fluxo salvo pela tela até a
-  // #3400 está no banco SEM o campo. Persistir `true` só no próximo salvamento
-  // consertaria o futuro e deixaria esses fluxos roteando por cima de quem
-  // acabou de responder. Aqui o ausente significa `true`; `false` DECLARADO
-  // (API, importação, portabilidade) continua respeitado — default não
-  // sequestra configuração.
+
+
   if (parsed.data.kind === "appointment_no_show") return parsed.data.cancel_on_reply ?? true;
   return parsed.data.cancel_on_reply ?? false;
 }
@@ -215,102 +96,75 @@ function strOrNull(v: unknown): string | null {
   return typeof v === "string" && v.trim().length > 0 ? v : null;
 }
 
-/**
- * #3974 — o resultado do escritor de etapa: `ok` ou o motivo, sempre legível.
- *
- * `sem_negocio_na_etapa` é caminho NORMAL (contato sem card naquela etapa, ou o
- * card já saiu — e aí `saida-da-etapa.ts` já teria encerrado a inscrição);
- * `recusado` é a recusa do `moveLeadHandler` (etapa arquivada/removida, troca de
- * funil, negócio encerrado), com a mensagem dele. Nenhum dos dois é exceção: a
- * reação a uma mensagem recebida não pode derrubar o dreno do `event_log`.
- */
-export type ResultadoDaMudancaDeEtapa =
+
+export type StageChangeResult =
   | { ok: true }
   | { ok: false; motivo: "sem_negocio_na_etapa" | "recusado"; erro?: string };
 
-/** A linha de trilha gravada quando a resposta MANDA o card andar. */
-export const EVENTO_DE_MUDANCA_AO_RESPONDER = "move_to_stage_on_reply";
-/** A linha de trilha quando ele NÃO andou — recusa ou contato sem card na etapa. */
-export const EVENTO_DE_MUDANCA_FALHOU = "move_to_stage_on_reply_failed";
 
-/**
- * A etapa de destino declarada no gatilho de ETAPA, junto com a etapa de
- * origem que o próprio gatilho carrega (`params.stage_id`).
- *
- * `null` para qualquer outro `kind` — e isso é uma porta, não um detalhe: um
- * `move_to_stage_on_reply` gravado à mão num `manual` não passa no
- * `strictObject` do schema e, mesmo que passasse, não há card identificado
- * naquele gatilho para mover.
- */
-function mudancaAoResponder(raw: unknown): { origem: string; destino: string } | null {
+export const CHANGE_ON_REPLY_EVENT = "move_to_stage_on_reply";
+
+export const CHANGE_FAILED_EVENT = "move_to_stage_on_reply_failed";
+
+
+function changeToReply(raw: unknown): { origem: string; destino: string } | null {
   const parsed = triggerConfigSchema.safeParse(raw);
   if (!parsed.success || parsed.data.kind !== "stage_change") return null;
-  const destino = parsed.data.move_to_stage_on_reply;
-  if (!destino) return null;
-  return { origem: parsed.data.params.stage_id, destino };
+  const destination = parsed.data.move_to_stage_on_reply;
+  if (!destination) return null;
+  return { origem: parsed.data.params.stage_id, destino: destination };
 }
 
-/**
- * Move o card ao responder, com a trilha ANTES do efeito.
- *
- * A linha idempotente entra primeiro (mesma doutrina de `applyStep` e de
- * `saida-da-etapa.ts`): um re-drain do MESMO evento não move o card duas vezes.
- * O efeito em si é delegado ao `moverCardAoResponder` do client — em produção,
- * o `moveLeadHandler` da casa, o mesmo escritor de etapa do board, do lote, da
- * automação e do nó `move_lead` do próprio fluxo.
- *
- * Falha de MOVE não cancela nada e não sobe: vira linha na trilha da inscrição.
- */
-async function moverCardAoResponder(
+
+async function moveCardToReply(
   db: ReactivityAdminClient,
   row: EventRow,
   e: LiveEnrollmentRef,
   contactId: string,
-  mudanca: { origem: string; destino: string },
+  change: { origem: string; destino: string },
 ): Promise<boolean> {
-  const escritor = db.moverCardAoResponder;
-  if (!escritor) return false;
+  const writer = db.moverCardAoResponder;
+  if (!writer) return false;
 
-  const chave = `reactivity:${row.id}:${e.id}:move_to_stage`;
+  const keyLocal = `reactivity:${row.id}:${e.id}:move_to_stage`;
   const { inserted } = await db.insertEnrollmentEvent({
     organization_id: row.organization_id,
     enrollment_id: e.id,
     node_id: e.current_node_id,
-    event_type: EVENTO_DE_MUDANCA_AO_RESPONDER,
-    payload: { de_stage_id: mudanca.origem, para_stage_id: mudanca.destino },
-    idempotency_key: chave,
+    event_type: CHANGE_ON_REPLY_EVENT,
+    payload: { de_stage_id: change.origem, para_stage_id: change.destino },
+    idempotency_key: keyLocal,
   });
   if (!inserted) return false;
 
-  let resultado: ResultadoDaMudancaDeEtapa;
+  let result: StageChangeResult;
   try {
-    resultado = await escritor({
+    result = await writer({
       organization_id: row.organization_id,
       enrollment_id: e.id,
       contact_id: contactId,
-      etapa_de_origem: mudanca.origem,
-      etapa_de_destino: mudanca.destino,
+      etapa_de_origem: change.origem,
+      etapa_de_destino: change.destino,
     });
   } catch (err) {
-    resultado = { ok: false, motivo: "recusado", erro: err instanceof Error ? err.message : String(err) };
+    result = { ok: false, motivo: "recusado", erro: err instanceof Error ? err.message : String(err) };
   }
-  if (resultado.ok) return true;
+  if (result.ok) return true;
 
-  // A recusa NÃO é silêncio: quem montou o fluxo vê, na trilha da inscrição,
-  // que o card não andou e por quê. Chave própria (`:falha`) para o replay não
-  // duplicar; o registro tem try/catch para nunca derrubar a reação.
+
+
   try {
     await db.insertEnrollmentEvent({
       organization_id: row.organization_id,
       enrollment_id: e.id,
       node_id: e.current_node_id,
-      event_type: EVENTO_DE_MUDANCA_FALHOU,
+      event_type: CHANGE_FAILED_EVENT,
       payload: {
-        para_stage_id: mudanca.destino,
-        motivo: resultado.motivo,
-        ...(resultado.erro ? { erro: resultado.erro } : {}),
+        para_stage_id: change.destino,
+        motivo: result.motivo,
+        ...(result.erro ? { erro: result.erro } : {}),
       },
-      idempotency_key: `${chave}:falha`,
+      idempotency_key: `${keyLocal}:falha`,
     });
   } catch {
     /* perder o registro não pode impedir a reação — o log do dreno já tem a
@@ -319,11 +173,10 @@ async function moverCardAoResponder(
   return false;
 }
 
-/** Grava o evento de auditoria (idempotente por `idempotencyKey`) e — só se
- *  for a 1ª aplicação — o patch do enrollment. Reaplicar o MESMO patch em
- *  replay é inofensivo (valores fixos), mas pular o insert já barra o caso que
- *  importa: nunca reagir duas vezes ao mesmo evento (ex.: reenfileirar o wake
- *  marker 2x). Mesma doutrina do `applyResult` em engine.ts. */
+/**
+ * Grava o evento de auditoria (idempotente por `idempotencyKey`) e — só se
+ * for a 1ª aplicação — o patch do enrollment.
+ */
 async function applyStep(
   db: ReactivityAdminClient,
   orgId: string,
@@ -341,7 +194,7 @@ async function applyStep(
     payload: eventPayload,
     idempotency_key: idempotencyKey,
   });
-  if (!inserted) return false; // já aplicado nesta ocupação — no-op
+  if (!inserted) return false;
   await db.updateEnrollment(enrollment.id, orgId, patch);
   return true;
 }
@@ -377,38 +230,30 @@ async function cancelAll(
   return reacted;
 }
 
-// ---- reação 1: message.received (inbound) ---------------------------------
 
-/**
- * `semAcordar`: só a recuperação de mensagens de uma queda do número passa isto. A mensagem
- * é antiga, então ela pode PARAR um fluxo que pede cancelamento na resposta (`cancel_on_reply`),
- * mas nunca acordar uma espera nem mandar o próximo passo.
- */
-export type OpcoesDaReatividade = { semAcordar?: boolean };
+
+
+export type ReactivityOptions = { semAcordar?: boolean };
 
 async function reactToInbound(
   db: ReactivityAdminClient,
   clock: () => Date,
   row: EventRow,
-  opcoes: OpcoesDaReatividade = {},
+  options: ReactivityOptions = {},
 ): Promise<ReactivitySummary> {
   const contactId = strOrNull(row.payload.contact_id);
   if (!contactId) return { matched: false, reacted: 0 };
 
   const isBlocked = await db.loadContactBlocked(row.organization_id, contactId);
-  // Contato pessoal (spec 21, caminho 4): trata igual ao bloqueio — cancela
-  // TUDO que está vivo, sem exceção de status. O motivo próprio (`pessoal`,
-  // nunca `stop_keyword`) é o que distingue na auditoria; o `outcome`
-  // reaproveita `opted_out` porque o CHECK da coluna é fechado (mesma decisão
-  // da rota de marcar, etapa 4).
+
+
   const isPersonal = (await db.loadContactPersonal?.(row.organization_id, contactId)) ?? false;
   // Carrega JÁ com o dormente: o ramo de opt-out abaixo precisa alcançá-lo, e
-  // uma segunda consulta só para o caso bloqueado pagaria uma ida ao banco em
-  // toda mensagem recebida da instalação para servir a minoria.
+  // uma segunda consulta só para o caso bloqueado pagaria uma ida ao banco em …
   const live = await db.loadLiveEnrollmentsForContact(
     row.organization_id,
     contactId,
-    STATUS_ALCANCADOS_PELO_OPT_OUT,
+    STATUS_REACHED_BY_OPT_OUT,
   );
 
   if (isPersonal) {
@@ -418,31 +263,22 @@ async function reactToInbound(
 
   if (isBlocked) {
     // STOP/opt-out (a regex já rodou em lib/waha/ingest.ts e setou is_blocked
-    // ANTES de emitir este evento, na mesma request — ver header do arquivo).
-    // Hard stop LGPD/anti-ban: cancela TUDO que está vivo, sem exceção de política.
+    // ANTES de emitir este evento, na mesma request — ver header do arquivo). …
     const reacted = await cancelAll(db, row.organization_id, row.id, live, "opted_out", "stop_keyword", "reactivity_opted_out", clock);
     return { matched: true, reacted };
   }
 
-  // Daqui para baixo o dormente sai de cena: os dois filtros abaixo pegam
-  // `waiting_reply` e `active`, e ele não é nenhum dos dois. É assim que a
-  // espera imune sobrevive — não por um `if` de imunidade, mas por não estar
-  // no conjunto que reage.
+
+
   const waitingReply = live.filter((e) => e.status === "waiting_reply");
-  const esperaAtiva = live.filter((e) => e.status === "active");
+  const waitActive = live.filter((e) => e.status === "active");
   let reacted = 0;
   for (const e of waitingReply) {
-    // #3974 — "quando o cliente responder, mover o card para a etapa X": irmã
-    // de `cancel_on_reply`, e ortogonal a ela. Vem ANTES do ramo de
-    // cancelamento porque as duas podem estar ligadas: o card anda e a
-    // inscrição é encerrada na mesma resposta.
-    //
-    // `semAcordar` corta o movimento pelo mesmo motivo que corta o despertar:
-    // mensagem recuperada de uma queda do número é ANTIGA, e mexer no card por
-    // causa dela é produzir um efeito novo — o que a recuperação nunca faz.
-    if (!opcoes.semAcordar) {
-      const mudanca = mudancaAoResponder(e.trigger_config);
-      if (mudanca && (await moverCardAoResponder(db, row, e, contactId, mudanca))) reacted++;
+
+
+    if (!options.semAcordar) {
+      const changeLocal = changeToReply(e.trigger_config);
+      if (changeLocal && (await moveCardToReply(db, row, e, contactId, changeLocal))) reacted++;
     }
 
     if (parseCancelOnReply(e.trigger_config)) {
@@ -460,21 +296,19 @@ async function reactToInbound(
       continue;
     }
 
-    // Mensagem recuperada de uma queda não ACORDA a espera: acordar faz o fluxo falar agora,
-    // por causa de uma mensagem de horas ou dias atrás. Cancelar (acima) continua valendo.
-    if (opcoes.semAcordar) continue;
-    if (await acordarPorInbound(db, clock, row, e)) reacted++;
+
+
+    if (options.semAcordar) continue;
+    if (await wakeByInbound(db, clock, row, e)) reacted++;
   }
-  // Uma espera por tempo fixo fica `active` com timer. Quando o fluxo declara
-  // `cancel_on_reply`, a resposta deve encerrar também esta ocupação — não
-  // acordar o próximo nó e disparar a próxima mensagem imediatamente. Sem a
-  // verificação abaixo, a opção funcionava apenas para nós `waiting_reply`.
-  for (const e of esperaAtiva) {
-    // Mesma opção do laço acima, e pelo mesmo motivo: a espera por tempo fixo
-    // fica `active`, e a resposta do cliente também tira o card da etapa.
-    if (!opcoes.semAcordar) {
-      const mudanca = mudancaAoResponder(e.trigger_config);
-      if (mudanca && (await moverCardAoResponder(db, row, e, contactId, mudanca))) reacted++;
+
+
+  for (const e of waitActive) {
+
+
+    if (!options.semAcordar) {
+      const changeLocal2 = changeToReply(e.trigger_config);
+      if (changeLocal2 && (await moveCardToReply(db, row, e, contactId, changeLocal2))) reacted++;
     }
 
     if (parseCancelOnReply(e.trigger_config)) {
@@ -492,29 +326,28 @@ async function reactToInbound(
       continue;
     }
 
-    // Mensagem recuperada de uma queda não ACORDA a espera: acordar faz o fluxo falar agora,
-    // por causa de uma mensagem de horas ou dias atrás. Cancelar (acima) continua valendo.
-    if (opcoes.semAcordar) continue;
-    if (await acordarPorInbound(db, clock, row, e)) reacted++;
+
+
+    if (options.semAcordar) continue;
+    if (await wakeByInbound(db, clock, row, e)) reacted++;
   }
   return { matched: true, reacted };
 }
 
-async function acordarPorInbound(
+async function wakeByInbound(
   db: ReactivityAdminClient,
   _clock: () => Date,
   row: EventRow,
   e: LiveEnrollmentRef,
 ): Promise<boolean> {
-  // A mensagem que acabou de avançar o nó (e estacionou uma espera NOVA)
-  // não acorda essa espera. Sem `created_at`/`sent_at` falha aberto: o
-  // kick sintético ainda precisa acordar a espera que já existia.
-  const enviadaEm = strOrNull(row.payload.sent_at) ?? row.created_at ?? null;
-  if (enviadaEm && e.updated_at && !inboundEhDestaPergunta(enviadaEm, e.updated_at)) {
+
+
+  const sentIn = strOrNull(row.payload.sent_at) ?? row.created_at ?? null;
+  if (sentIn && e.updated_at && !isInboundForQuestion(sentIn, e.updated_at)) {
     return false;
   }
   const wakeKey = `${e.current_node_id}:${e.steps_taken}:wake`;
-  const agora = await db.agoraNoBanco();
+  const now = await db.agoraNoBanco();
   return applyStep(
     db,
     row.organization_id,
@@ -522,22 +355,15 @@ async function acordarPorInbound(
     wakeKey,
     "inbound_woke",
     {},
-    // Não toca `updated_at`: o piso do inbound da pergunta é o instante em que
-    // o nó estacionou. Regravar agora faria a mensagem que acordou a espera
-    // parecer anterior à pergunta (`enviadaEm >= updated_at` falha).
-    { next_eval_at: agora },
+
+
+    { next_eval_at: now },
   );
 }
 
-// ---- reação 2: ai.handoff_triggered (aberto) -------------------------------
 
-/**
- * Escopo deliberadamente por CONTATO, não por conversa: `LiveEnrollmentRef`
- * não carrega `conversation_id` (um contato pode ter enrollments vivos sem
- * conversa associada — gatilho manual/silêncio) e um handoff numa conversa
- * pausa TODOS os fluxos vivos do contato, não só um vinculado àquela
- * conversa específica — o humano está atendendo a PESSOA, não um canal.
- */
+
+
 async function reactToHandoffOpen(
   db: ReactivityAdminClient,
   clock: () => Date,
@@ -570,8 +396,8 @@ async function reactToHandoffOpen(
       continue;
     }
 
-    // 'pause' — anti-Tomik: paused_handoff SÓ existe com este consumidor
-    // (ai.handoff_resolved, reactToHandoffClose abaixo) capaz de retomar.
+
+
     const key = `reactivity:${row.id}:${e.id}:handoff_paused`;
     const applied = await applyStep(
       db,
@@ -587,10 +413,9 @@ async function reactToHandoffOpen(
   return { matched: true, reacted };
 }
 
-// ---- reação 3: ai.handoff_resolved (fechado) -------------------------------
 
-/** Mesmo escopo por CONTATO da reactToHandoffOpen acima (não por conversa) —
- *  retoma TODOS os `paused_handoff` do contato, simétrico à pausa. */
+
+
 async function reactToHandoffClose(
   db: ReactivityAdminClient,
   clock: () => Date,
@@ -622,20 +447,16 @@ async function reactToHandoffClose(
   return { matched: true, reacted };
 }
 
-/**
- * Dispatch por `event_type` — chamado por `reactivity.handler.ts` (adapter do
- * dispatcher genérico) e diretamente pelos testes DB-real. Tipo desconhecido
- * (não deveria acontecer — `events` do handler já filtra) vira no-op.
- */
+
 export async function applyReactivityEvent(
   db: ReactivityAdminClient,
   clock: () => Date,
   row: EventRow,
-  opcoes: OpcoesDaReatividade = {},
+  optionsLocal: ReactivityOptions = {},
 ): Promise<ReactivitySummary> {
   switch (row.event_type) {
     case "message.received":
-      return reactToInbound(db, clock, row, opcoes);
+      return reactToInbound(db, clock, row, optionsLocal);
     case "ai.handoff_triggered":
       return reactToHandoffOpen(db, clock, row);
     case "ai.handoff_resolved":
@@ -645,12 +466,8 @@ export async function applyReactivityEvent(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Adapter de produção: `ReactivityAdminClient` sobre o `SupabaseClient` real
-// (service role) — usado por `reactivity.handler.ts` dentro da rota de cron
-// `event-log-drain` (Next.js, sempre supabase-js aqui, nunca pg puro — ver
-// header do arquivo).
-// ---------------------------------------------------------------------------
+// (service role) — usado por `reactivity.handler.ts` dentro da rota de cron …
 
 export function createSupabaseReactivityClient(admin: SupabaseClient): ReactivityAdminClient {
   return {
@@ -685,7 +502,7 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
       return (data as { is_personal?: boolean } | null)?.is_personal ?? false;
     },
     async loadLiveEnrollmentsForContact(orgId, contactId, statuses = LIVE_STATUSES) {
-      const ids = await idsDoContatoEGemeos(admin, orgId, contactId);
+      const ids = await contactAndTwinIds(admin, orgId, contactId);
       const { data: enrollments, error } = await admin
         .from("followup_enrollments")
         .select("id, status, current_node_id, steps_taken, pointer_id, updated_at")
@@ -730,26 +547,7 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
       const { error } = await admin.from("followup_enrollments").update(patch).eq("id", id).eq("organization_id", orgId);
       if (error) throw new Error(error.message);
     },
-    /**
-     * #3974 — o card que este gatilho armou vai para a etapa escolhida.
-     *
-     * QUEM se move: o negócio ABERTO do contato que está NA ETAPA DE ORIGEM do
-     * gatilho (`params.stage_id`), o mais recente. É o card que o fluxo armou, e
-     * é ele que a resposta tira da etapa — um contato com dois negócios em funis
-     * diferentes não faz o card do outro funil andar (e mover entre funis é
-     * recusado por desenho, então "o mais recente de qualquer funil" terminaria
-     * em recusa muda).
-     *
-     * O escritor é o `moveLeadHandler` da casa — o MESMO do board, do lote, da
-     * automação e do nó `move_lead` do próprio fluxo: valida etapa, organização,
-     * troca de funil e negócio encerrado, além de emitir `lead.stage_changed`.
-     * O ator é o próprio enrollment (`followup:<id>`), como no `move_lead`: com
-     * isso `saida-da-etapa.ts` POUPA esta inscrição, e o fluxo que move o card e
-     * depois fala dele não morre por ter sido obedecido.
-     *
-     * A recusa sobe como `ok:false` (não como exceção): quem chama registra o
-     * motivo na trilha da inscrição.
-     */
+
     async moverCardAoResponder(input) {
       const { data: lead, error } = await admin
         .from("crm_leads")
@@ -766,7 +564,7 @@ export function createSupabaseReactivityClient(admin: SupabaseClient): Reactivit
 
       const handlerCtx: HandlerCtx = {
         organization_id: input.organization_id,
-        actor: { type: "webhook_source", id: atorDoProprioFluxo(input.enrollment_id) },
+        actor: { type: "webhook_source", id: actorFromSameFlow(input.enrollment_id) },
         requestId: `followup:${input.enrollment_id}`,
       };
       try {

@@ -12,7 +12,7 @@
 --       `service_revision` nulo e sumia do histórico. Medido com a mesma função
 --       que o turno usa (`getLeadContext`): grupo vinha vazio, o controle 1:1
 --       vinha com as três mensagens.
---   (b) `criarConversaDoGrupo` (lib/grupos/ingest.ts) criava a conversa sem
+--   (b) `criarConversaDoGrupo` (lib/groups/ingest.ts) criava a conversa sem
 --       `service_started_at`; `messages.sent_at >= NULL` é NULL, nunca verdade,
 --       então TODA enviada ficava de fora.
 --
@@ -77,7 +77,7 @@ begin
  -- revisão nula.
  --
  -- A conversa ENCERRADA continua saindo cedo: quem reabre grupo é o ingest
- -- (`reabrirSeFechada`, em lib/grupos/ingest.ts), DEPOIS do insert, e carimbar
+ -- (`reabrirSeFechada`, em lib/groups/ingest.ts), DEPOIS do insert, e carimbar
  -- aqui poria a mensagem no episódio VELHO — a revisão sobe na reabertura.
  if c.is_group or coalesce(c.group_chat_id,'') like '%@g.us' then
    if c.status in ('closed','resolved','archived') then return; end if;

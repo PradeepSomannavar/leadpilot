@@ -5,7 +5,7 @@
 -- coluna. O fechamento continua — o que muda é o tamanho do conjunto, não o
 -- princípio.
 --
--- Por que este alargamento, e não outro caminho: `lib/contacts/proposta-de-dado.ts`
+-- Por que este alargamento, e não outro caminho: `lib/contacts/data-proposal.ts`
 -- já nasce com `CAMPOS_PROPONIVEIS` igual a esta lista, e sem a mudança aqui a
 -- proposta de nascimento passaria pela validação do código e MORRERIA em 23514
 -- na confirmação — o modo de falha silencioso, com a IA ouvindo "não consegui

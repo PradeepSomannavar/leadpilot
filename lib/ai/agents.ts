@@ -1,7 +1,4 @@
-/**
- * Busca o ai_agent configurado como agente de VOZ pra uma org
- * (ai_agents.channel = 'voice', coluna aditiva da migration 0347).
- */
+
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AGENT_CONFIG_DEFAULTS, agentConfigSchema } from "@/lib/ai/guardrails-schema";
@@ -10,35 +7,23 @@ import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 export interface VoiceAgentConfig {
   id: string;
   systemPrompt: string;
-  /** Voz e velocidade da fala (session.audio.output) e parâmetros de RAG —
-   *  configuráveis por Configurações > Agente > aba Voz, com fallback pros
-   *  defaults quando a organização nunca mexeu nisso. */
+
   voice: string;
   voiceSpeed: number;
   ragTopK: number;
   ragSimilarityThreshold: number;
   voiceModel: string;
-  /** `config.agenda_na_ligacao`: a ligação recebe as ferramentas de agenda. Desligado de fábrica. */
+
   agendaNaLigacao: boolean;
-  /**
-   * Chave da OpenAI pra abrir a sessão Realtime (WebSocket cru, não passa
-   * pelo AI Gateway). Vem, em ordem: credencial cadastrada em IA >
-   * Credenciais pra esta org, ou env OPENAI_API_KEY do servidor.
-   */
+
   apiKey: string;
 }
 
 /**
  * A chave OpenAI ativa e validada desta org, cadastrada em IA > Credenciais --
- * mesma tabela/decrypt que o resto do produto usa (ver lib/ai/embeddings/chave.ts,
- * que resolve o mesmo tipo de chave pra embeddings). Sem credencial de org, cai
- * na chave do .env do servidor -- nunca deixa a ligação sem chave nenhuma.
- *
- * Desempate determinístico pela mais antiga (não "a mais recente"): com duas
- * chaves cadastradas e nenhuma escolha explícita, variar sozinho no dia em que
- * alguém cadastra uma segunda é pior que sempre usar a mesma.
+ * mesma tabela/decrypt que o resto do produto usa (ver lib/ai/embeddings/key.ts …
  */
-async function resolverChaveOpenAiDaVoz(organizationId: string): Promise<string> {
+async function resolveVoiceOpenAiKey(organizationId: string): Promise<string> {
   try {
     const admin = createAdminClient();
     const { data } = await admin
@@ -95,6 +80,6 @@ export async function getActiveVoiceAgent(organizationId: string): Promise<Voice
     agendaNaLigacao: cfg.agenda_na_ligacao,
     ragTopK: cfg.rag_top_k,
     ragSimilarityThreshold: cfg.rag_similarity_threshold,
-    apiKey: await resolverChaveOpenAiDaVoz(organizationId),
+    apiKey: await resolveVoiceOpenAiKey(organizationId),
   };
 }

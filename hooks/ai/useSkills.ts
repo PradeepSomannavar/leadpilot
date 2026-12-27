@@ -4,7 +4,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError, type ApiErrorBody } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 
-export interface ComparativoSkill {
+export interface SkillComparison {
   descricao_mudou: boolean;
   matcher_mudou: boolean;
   any_adicionadas: string[];
@@ -23,10 +23,8 @@ export interface InstalledSkill {
   description: string;
   version_id: string;
   source: "manual" | "catalog";
-  /** True quando o catálogo publicou versão nova depois da cópia da org (só p/ source 'catalog'). */
   versao_nova_catalogo: boolean;
-  /** Comparativo (o que mudou) entre a cópia da org e a versão nova do catálogo; null quando não há versão nova. */
-  comparativo: ComparativoSkill | null;
+  comparativo: SkillComparison | null;
   updated_at: string;
 }
 export interface CatalogSkill {
@@ -36,35 +34,27 @@ export interface CatalogSkill {
 export interface SkillsState {
   installed: InstalledSkill[];
   catalog: CatalogSkill[];
-  /**
-   * Agentes cuja versão publicada escolheu as próprias skills (9107). Uma skill
-   * instalada agora NÃO chega a eles — o aviso de instalação os nomeia.
-   */
   agentes_com_lista_propria: Array<{ id: string; name: string; skill_names: string[] }>;
 }
 
 export interface SkillMatcher {
-  /** Ausente = skill sem ativação por palavra (#4458): só entra pelo roteiro, que puxa pelo nome. */
   any_keywords?: string[];
   probe_keywords?: string[];
   any_tags?: string[];
 }
 
-/** Corpo completo de uma skill instalada, para o editor. */
-export interface SkillComCorpo {
+export interface SkillWithBody {
   name: string;
   description: string;
   body: string;
   matcher: SkillMatcher;
   version_id: string;
   updated_at?: string;
-  /** Skill de pacote (.zip com arquivos): o texto é editável e o PUT herda manifesto + arquivos na versão nova (#2047). */
   tem_arquivos_do_pacote?: boolean;
-  /** Paths do manifesto (`references/` e `assets/`) — a UI mostra como somente leitura. */
   arquivos_do_pacote?: string[];
 }
 
-export interface SalvarSkillBody {
+export interface SaveSkillBody {
   description: string;
   body: string;
   matcher: SkillMatcher;
@@ -80,41 +70,38 @@ export function useSkills(initial?: SkillsState) {
   });
 }
 
-/** GET do corpo/matcher de UMA skill instalada (abre o editor). */
 export function useSkill(name: string | null) {
   return useQuery({
     queryKey: ["skills", "detail", name],
     enabled: name !== null,
     queryFn: () =>
       apiClient
-        .get<{ data: SkillComCorpo }>(`/api/v1/ai/skills/${encodeURIComponent(name ?? "")}`)
+        .get<{ data: SkillWithBody }>(`/api/v1/ai/skills/${encodeURIComponent(name ?? "")}`)
         .then((r) => r.data),
   });
 }
 
-export interface SkillVersionResumo {
+export interface SkillVersionSummary {
   id: string;
   created_at: string;
   forked_from_version_id: string | null;
   atual: boolean;
 }
 
-/** GET das versões da skill (histórico para rollback). */
 export function useSkillVersions(name: string | null) {
   return useQuery({
     queryKey: ["skills", "versions", name],
     enabled: name !== null,
     queryFn: () =>
       apiClient
-        .get<{ data: { versions: SkillVersionResumo[] } }>(
+        .get<{ data: { versions: SkillVersionSummary[] } }>(
           `/api/v1/ai/skills/${encodeURIComponent(name ?? "")}/versions`,
         )
         .then((r) => r.data.versions),
   });
 }
 
-/** POST — restaura uma versão anterior (move o ponteiro). */
-export function useRestaurarSkill() {
+export function useRestoreSkill() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ name, versionId }: { name: string; versionId: string }) =>
@@ -130,11 +117,10 @@ export function useRestaurarSkill() {
   });
 }
 
-/** PUT — salva uma versão NOVA do corpo e move o ponteiro da organização. */
-export function useSalvarSkill() {
+export function useSaveSkill() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ name, body }: { name: string; body: SalvarSkillBody }) =>
+    mutationFn: ({ name, body }: { name: string; body: SaveSkillBody }) =>
       apiClient.put<{ data: { name: string; version_id: string } }>(
         `/api/v1/ai/skills/${encodeURIComponent(name)}`,
         body,
@@ -161,11 +147,6 @@ export function useUninstallSkill() {
   });
 }
 
-/**
- * Upload multipart — `apiClient` sempre serializa o body como JSON, então este
- * mutation faz o fetch direto (mesmo tratamento de erro do apiClient: parseia
- * `{error}` e lança ApiError, pra `showApiError` funcionar igual nos outros hooks).
- */
 export function useImportSkill() {
   const qc = useQueryClient();
   return useMutation({

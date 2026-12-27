@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 import { sendWithLedger } from "@/lib/agent-engine/edge/crm/send-ledger";
 import { ApiError } from "@/lib/api/types";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 type Store=Parameters<typeof sendWithLedger>[0];
 const intent={tenantId:'org',leadId:'contact',jobId:'job',seq:1,body:'Retomar consulta'};
 function store(status='requested',message:{id:string;status:string}|null=null):Store{
@@ -34,8 +34,8 @@ it('mensagem failed/queued nunca confirma sent',async()=>{
 });
 it('organização parada não é veto do contato: o erro sobe e o ledger NÃO vira vetoed',async()=>{
  const db=store();db.create=vi.fn(async()=>'ledger-novo');
- const send=vi.fn(async()=>{throw new OrgNaoOperanteError('org');});
- await expect(sendWithLedger(db,intent,send)).rejects.toBeInstanceOf(OrgNaoOperanteError);
+ const send=vi.fn(async()=>{throw new InactiveOrgError('org');});
+ await expect(sendWithLedger(db,intent,send)).rejects.toBeInstanceOf(InactiveOrgError);
  expect(db.update).not.toHaveBeenCalled();
 });
 it('403 do contato bloqueado continua virando blocked (controle)',async()=>{

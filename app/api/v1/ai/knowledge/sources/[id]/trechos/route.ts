@@ -1,30 +1,15 @@
-/**
- * GET /api/v1/ai/knowledge/sources/[id]/trechos
- *
- * O que o agente REALMENTE aprendeu deste material.
- *
- * A tela mostrava só uma contagem ("4 trechos"), e contagem não responde a
- * pergunta que a pessoa faz quando o agente erra: *"o que exatamente ele leu?"*.
- * Sem isso, a única forma de auditar o acervo era consultar o banco — e o
- * produto é vendido para quem não programa.
- *
- * Devolve os trechos da versão ATIVA do material, na ordem em que foram
- * indexados. Sem o vetor: 1536 floats por trecho não têm leitor humano e só
- * engordariam a resposta.
- *
- * Auth: sessão por cookie, papel >= manager (mesmo gate do resto do acervo).
- */
+/** GET /api/v1/ai/knowledge/sources/[id]/trechos */
 
 import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** Teto de leitura: uma tela não folheia mil trechos, e o corpo não precisa carregá-los. */
-const TETO = 200;
+/** Read cap: a screen doesn't page through a thousand chunks, and the body doesn't need to carry them. */
+const CAP = 200;
 
 export async function GET(
   _req: Request,
@@ -35,53 +20,53 @@ export async function GET(
 
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
 
-  const { data: fonte, error: fonteErr } = await supabase
+  const { data: source, error: sourceError } = await supabase
     .from("ai_knowledge_sources")
     .select("id, name, active_kb_version_id, chunks_count")
     .eq("id", sourceId)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
 
-  if (fonteErr) {
-    console.error("[conhecimento-trechos] leitura da fonte falhou:", fonteErr.message);
-    return fail("internal_error", "Erro ao ler o material.", 500, { requestId });
+  if (sourceError) {
+    console.error("[conhecimento-trechos] leitura da fonte falhou:", sourceError.message);
+    return fail("internal_error", "Error reading the material.", 500, { requestId });
   }
-  if (!fonte) {
-    return fail("not_found", t("Material não encontrado."), 404, { requestId });
-  }
-
-  const versaoAtiva = (fonte as { active_kb_version_id: string | null }).active_kb_version_id;
-  if (!versaoAtiva) {
-    // Não é erro: é o estado de quem ainda não foi preparado. Devolver 404 aqui
-    // faria a tela dizer "não encontrado" para um material que existe.
-    return ok({ nome: (fonte as { name: string }).name, trechos: [], total: 0 }, { requestId });
+  if (!source) {
+    return fail("not_found", t("Material not found."), 404, { requestId });
   }
 
-  const { data: trechos, error: trechosErr } = await supabase
+  const activeVersion = (source as { active_kb_version_id: string | null }).active_kb_version_id;
+  if (!activeVersion) {
+    // It's not an error: it's the state of one that hasn't been prepared yet. Returning 404 here
+    // would make the screen say "not found" for a material that exists.
+    return ok({ nome: (source as { name: string }).name, trechos: [], total: 0 }, { requestId });
+  }
+
+  const { data: chunks, error: chunksError } = await supabase
     .from("ai_chunks")
     .select("id, position, content, token_count, metadata")
     .eq("organization_id", activeOrg.orgId)
     .eq("knowledge_source_id", sourceId)
-    .eq("kb_version_id", versaoAtiva)
+    .eq("kb_version_id", activeVersion)
     .order("position", { ascending: true })
-    .limit(TETO);
+    .limit(CAP);
 
-  if (trechosErr) {
-    console.error("[conhecimento-trechos] leitura dos trechos falhou:", trechosErr.message);
-    return fail("internal_error", "Erro ao ler os trechos.", 500, { requestId });
+  if (chunksError) {
+    console.error("[conhecimento-trechos] leitura dos trechos falhou:", chunksError.message);
+    return fail("internal_error", "Error reading the excerpts.", 500, { requestId });
   }
 
   return ok(
     {
-      nome: (fonte as { name: string }).name,
-      trechos: trechos ?? [],
-      total: (fonte as { chunks_count: number }).chunks_count ?? (trechos ?? []).length,
-      truncado: (trechos ?? []).length >= TETO,
+      nome: (source as { name: string }).name,
+      trechos: chunks ?? [],
+      total: (source as { chunks_count: number }).chunks_count ?? (chunks ?? []).length,
+      truncado: (chunks ?? []).length >= CAP,
     },
     { requestId },
   );

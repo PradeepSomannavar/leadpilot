@@ -11,7 +11,7 @@ import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import type { RFNode, RFNodeData } from "@/lib/followup/graph-mappers";
 import { Trash } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
-import { etapasPorFunil, nomeDaEtapa, useEtapasDeGatilho } from "@/hooks/followup/useEtapasDeGatilho";
+import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useTriggerStages";
 
 import { ActionForm } from "./forms/ActionForm";
 import { ClassifyForm } from "./forms/ClassifyForm";
@@ -32,31 +32,25 @@ interface Props {
   node: RFNode;
   onChange: (patch: Partial<RFNodeData>) => void;
   onDelete: () => void;
-  /** Ramos deste nó que já têm aresta — quem sabe isso é o canvas, que é dono do grafo. */
+/** Branches of this node that already have edges — the canvas owns and knows the graph. */
   ramosLigados?: string[];
-  /** Superfície do fluxo — o roteiro de atendimento tem Início e Fim próprios. */
+/** Flow surface — the service flow has its own Start and End nodes. */
   surface?: FollowupFlowSurface;
-  /** O fluxo aberto: o Fim do roteiro não oferece encadear nele mesmo. */
+/** The open flow: the service flow's End node cannot chain to itself. */
   flowId?: string;
-  /** Configurações do GRAFO, editadas no Início do roteiro. */
+/** GRAPH settings, edited at the service flow's Start node. */
   settings?: FlowGraph["settings"];
   onSettingsChange?: (settings: FlowGraph["settings"]) => void;
 }
 
 /**
- * Casca do formulário de configuração: cabeçalho, rótulo do nó e o formulário
- * do tipo. Cada tipo mora em `forms/` — um arquivo por formulário, para que
- * duas pessoas mexendo em nós diferentes não disputem o mesmo arquivo.
- *
- * A regra que os formulários seguem: o campo só grava no nó vivo (`onChange`)
- * quando o candidato passa no schema — senão mostra erro inline e o canvas
- * mantém a última config válida (nunca um valor pela metade rio acima).
+ * Configuration form shell: header, node label, and the type-specific form.
  */
 export function NodeConfigPanel({
   node,
   onChange,
   onDelete,
-  ramosLigados,
+  ramosLigados: connectedBranches,
   surface = "followup",
   flowId,
   settings,
@@ -72,7 +66,7 @@ export function NodeConfigPanel({
   const commitLabel = (value: string) => {
     setLabel(value);
     if (value.trim().length < 1 || value.length > 60) {
-      setLabelError(t("Rótulo precisa ter 1 a 60 caracteres."));
+      setLabelError(t("Label must be 1 to 60 characters long."));
       return;
     }
     setLabelError(null);
@@ -89,12 +83,12 @@ export function NodeConfigPanel({
           {t(visual.paletteLabel)}
         </h2>
         <p className="text-sm text-text-muted">
-          {t("Alterações aplicam no rascunho ao digitar — salve na barra de publicação.")}
+          {t("Changes apply to the draft as you type — save from the publish bar.")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="node-label">{t("Rótulo")}</Label>
+        <Label htmlFor="node-label">{t("Label")}</Label>
         <Input
           id="node-label"
           value={label}
@@ -109,14 +103,14 @@ export function NodeConfigPanel({
           <div className="space-y-4">
             <p className="text-sm text-text-muted">
               {t(
-                "Início do fluxo — sem configuração adicional. O disparo (manual, mudança de etapa, silêncio ou fim de conversa) é definido nas configurações do fluxo.",
+                "Flow start — no additional configuration. The trigger (manual, stage change, silence, or conversation end) is defined in the flow's settings.",
               )}
             </p>
-            <MarcadorDeSomenteInterno settings={settings} onSettingsChange={onSettingsChange} />
+            <InternalOnlyMarker settings={settings} onSettingsChange={onSettingsChange} />
           </div>
         )}
         {type === "trigger" && surface === "atendimento" && (
-          <ConfiguracoesDoRoteiro settings={settings} onSettingsChange={onSettingsChange} />
+          <ServiceFlowSettings settings={settings} onSettingsChange={onSettingsChange} />
         )}
         {type === "wait" && (
           <WaitForm config={node.data.config as ConfigOf<"wait">} onChange={(config) => onChange({ config })} />
@@ -125,7 +119,7 @@ export function NodeConfigPanel({
           <ConditionForm
             config={node.data.config as ConfigOf<"condition">}
             onChange={(config) => onChange({ config })}
-            ramosLigados={ramosLigados}
+            ramosLigados={connectedBranches}
           />
         )}
         {type === "ai_classify" && (
@@ -161,7 +155,7 @@ export function NodeConfigPanel({
             onChange={(config) => onChange({ config })}
           />
         )}
-        {/* #2065 — os dois nós de ação que não falam com o cliente. */}
+        {/* #2065 — the two action nodes that do not speak with the customer. */}
         {type === "move_lead" && (
           <MoveLeadForm config={node.data.config as ConfigOf<"move_lead">} onChange={(config) => onChange({ config })} />
         )}
@@ -191,7 +185,7 @@ export function NodeConfigPanel({
           onClick={onDelete}
         >
           <Trash size={14} aria-hidden className="mr-1" />
-          {t("Excluir nó")}
+          {t("Delete node")}
         </Button>
       </div>
     </div>
@@ -199,21 +193,10 @@ export function NodeConfigPanel({
 }
 
 /**
- * SOMENTE INTERNO (#1540) — a marca que diz ao `validate-publish` que este fluxo
- * não fala com o cliente.
- *
- * A guarda já existia (`validarSomenteInterno` recusa nó de envio num fluxo com
- * a marca) e a mensagem de recusa mandava o operador "tirar a marca" — mas não
- * havia lugar nenhum na tela onde pôr ou tirar: o campo só vivia no jsonb, à
- * mão, via API. Sem o controle, a única via de quem queria um fluxo interno era
- * editar o rascunho por fora; e quem nunca o marcou nunca foi recusado — a
- * garantia valia para quem não usava a tela.
- *
- * Vai no INÍCIO do fluxo (o nó `trigger`), junto com as outras configurações de
- * grafo, e não no nó `internal_task`: o fluxo é que é interno, uma caixa só
- * não decide isso.
+ * INTERNAL ONLY (#1540) — the marker telling `validate-publish` that this flow
+ * does not communicate with the customer.
  */
-function MarcadorDeSomenteInterno({
+function InternalOnlyMarker({
   settings,
   onSettingsChange,
 }: {
@@ -222,9 +205,7 @@ function MarcadorDeSomenteInterno({
 }) {
   const t = useT();
   const marcado = settings?.somente_interno === true;
-  // `max_tentativas_pergunta` é OBRIGATÓRIO no schema do grafo: um rascunho
-  // gravado sem ele não pode virar `{}` aqui — o fluxo perderia a trava de
-  // tentativas do roteiro no ato de marcar uma caixa.
+// `max_tentativas_pergunta` is REQUIRED in the graph schema:
   const base: NonNullable<FlowGraph["settings"]> = {
     max_tentativas_pergunta: settings?.max_tentativas_pergunta ?? 3,
     ...settings,
@@ -240,27 +221,23 @@ function MarcadorDeSomenteInterno({
               onSettingsChange?.({ ...base, somente_interno: true });
               return;
             }
-            const { somente_interno: _anterior, ...resto } = base;
-            onSettingsChange?.(resto);
+            const { somente_interno: _previous, ...remaining } = base;
+            onSettingsChange?.(remaining);
           }}
         />
-        <span className="text-sm font-medium text-text">{t("Somente interno")}</span>
+        <span className="text-sm font-medium text-text">{t("Internal only")}</span>
       </label>
       <p className="text-xs text-text-muted">
         {t(
-          "O fluxo inteiro não fala com o cliente: a publicação recusa qualquer nó que envie mensagem.",
+          "The entire flow doesn't talk to the client: publishing rejects any node that sends a message.",
         )}
       </p>
     </div>
   );
 }
 
-/**
- * O Início do ROTEIRO de atendimento: como ele começa e quanto ele insiste.
- * Porte do painel do autor (#1130) com o prazo do PR 2 (`expira_em_horas`).
- * Grava no nível do grafo (`settings`), não num nó.
- */
-function ConfiguracoesDoRoteiro({
+/** The service FLOW's Start node: how it begins and how many times it retries. */
+function ServiceFlowSettings({
   settings,
   onSettingsChange,
 }: {
@@ -268,27 +245,25 @@ function ConfiguracoesDoRoteiro({
   onSettingsChange?: (settings: FlowGraph["settings"]) => void;
 }) {
   const t = useT();
-  const atual = { max_tentativas_pergunta: settings?.max_tentativas_pergunta ?? 3, ...settings };
-  const [gatilhos, setGatilhos] = useState((settings?.gatilhos ?? []).join(", "));
-  const gravar = (patch: Partial<NonNullable<FlowGraph["settings"]>>) => onSettingsChange?.({ ...atual, ...patch });
-  // #2630 — AS ETAPAS DO FUNIL. O seletor mostra «Etapa · Funil» (o funil viaja
-  // no texto do item, como no gatilho de etapa: dois funis já bastam para quatro
-  // etapas homônimas) e o `settings` guarda o id da etapa, que é o que
-  // `crm_leads.stage_id` traz no turno.
-  const { etapas, carregando: etapasCarregando, falhou: etapasFalhou } = useEtapasDeGatilho();
-  const funis = etapasPorFunil(etapas);
-  const etapasDoFunil = settings?.etapas_do_funil ?? [];
-  const alternarEtapa = (stageId: string) => {
-    const lista = etapasDoFunil.includes(stageId)
-      ? etapasDoFunil.filter((id) => id !== stageId)
-      : [...etapasDoFunil, stageId].slice(0, 30);
-    const { etapas_do_funil: _anterior, ...resto } = atual;
-    // Sem nenhuma etapa marcada a chave SAI do grafo (volta ao padrão), como as
-    // palavras-gatilho: guardar `[]` só encheria o jsonb de nada.
-    onSettingsChange?.(lista.length > 0 ? { ...resto, etapas_do_funil: lista } : resto);
+  const current = { max_tentativas_pergunta: settings?.max_tentativas_pergunta ?? 3, ...settings };
+  const [triggers, setTriggers] = useState((settings?.gatilhos ?? []).join(", "));
+  const save = (patch: Partial<NonNullable<FlowGraph["settings"]>>) => onSettingsChange?.({ ...current, ...patch });
+// #2630 — PIPELINE STAGES. The selector shows "Stage · Pipeline" (the pipeline
+// is included in the item text, as in the stage trigger:
+  const { etapas: stages, carregando: stagesLoading, falhou: stagesFailed } = useTriggerStages();
+  const pipelines = stagesByPipeline(stages);
+  const pipelineStages = settings?.etapas_do_funil ?? [];
+  const toggleStage = (stageId: string) => {
+    const list = pipelineStages.includes(stageId)
+      ? pipelineStages.filter((id) => id !== stageId)
+      : [...pipelineStages, stageId].slice(0, 30);
+    const { etapas_do_funil: _previous, ...remaining } = current;
+// With no stages selected, the key is OMITTED from the graph (returning to the
+// default), as with trigger words: storing `[]` would only bloat the jsonb.
+    onSettingsChange?.(list.length > 0 ? { ...remaining, etapas_do_funil: list } : remaining);
   };
-  const inteiro = (valor: string, min: number, max: number): number | null => {
-    const n = Number(valor);
+  const whole = (value: string, min: number, max: number): number | null => {
+    const n = Number(value);
     return Number.isInteger(n) && n >= min && n <= max ? n : null;
   };
 
@@ -296,56 +271,56 @@ function ConfiguracoesDoRoteiro({
     <div className="space-y-4" data-testid="configuracoes-do-roteiro">
       <p className="text-sm text-text-muted">
         {t(
-          "O roteiro começa quando a mensagem do cliente tem uma palavra-gatilho, quando um roteador de intenção o aponta ou quando o card do cliente entra numa etapa escolhida abaixo — uma vez por entrada na etapa, e não enquanto ele fica lá.",
+          "The script starts when the customer's message has a trigger word, when an intent router points to it, or when the customer's card enters a stage chosen below — once per entry into the stage, not while it stays there.",
         )}
       </p>
       <div className="space-y-2">
-        <Label htmlFor="roteiro-gatilhos">{t("Palavras-gatilho (separe por vírgula)")}</Label>
+        <Label htmlFor="roteiro-gatilhos">{t("Trigger words (separate with a comma)")}</Label>
         <Input
           id="roteiro-gatilhos"
-          value={gatilhos}
+          value={triggers}
           onChange={(e) => {
-            setGatilhos(e.target.value);
-            const lista = e.target.value
+            setTriggers(e.target.value);
+            const list = e.target.value
               .split(",")
               .map((g) => g.trim())
               .filter((g) => g.length > 0)
               .slice(0, 30);
-            const { gatilhos: _anterior, ...resto } = atual;
-            onSettingsChange?.(lista.length > 0 ? { ...resto, gatilhos: lista } : resto);
+            const { gatilhos: _previous, ...remaining } = current;
+            onSettingsChange?.(list.length > 0 ? { ...remaining, gatilhos: list } : remaining);
           }}
         />
       </div>
       <div className="space-y-2 border-t border-border pt-4" data-testid="roteiro-etapas-do-funil">
-        <p className="text-sm font-medium text-text">{t("Começar quando o card entrar na etapa")}</p>
+        <p className="text-sm font-medium text-text">{t("Start when the card enters the stage")}</p>
         <p className="text-xs text-text-muted">
           {t(
-            "Marque as etapas do funil em que este roteiro deve começar sozinho. Vale do próximo turno da conversa daquele cliente em diante — não é instantâneo. Os cards que já estão na etapa quando você a marca também começam, na próxima mensagem do cliente.",
+            "Check the pipeline stages where this script should start on its own. It applies from the next turn of that customer's conversation onward — it isn't instant. Cards already in the stage when you check it also start, on the customer's next message.",
           )}
         </p>
-        {etapasCarregando && <p className="text-xs text-text-muted">{t("Carregando etapas…")}</p>}
-        {!etapasCarregando && etapasFalhou && (
+        {stagesLoading && <p className="text-xs text-text-muted">{t("Loading stages…")}</p>}
+        {!stagesLoading && stagesFailed && (
           <p role="alert" className="text-xs text-error-fg">
-            {t("Não foi possível carregar as etapas do funil. Recarregue a página para escolher uma etapa.")}
+            {t("We couldn't load the pipeline stages. Reload the page to choose a stage.")}
           </p>
         )}
-        {!etapasCarregando && !etapasFalhou && etapas.length === 0 && (
+        {!stagesLoading && !stagesFailed && stages.length === 0 && (
           <p className="text-xs text-text-muted">
-            {t("Nenhuma etapa ativa encontrada — crie o funil antes de escolher uma etapa aqui.")}
+            {t("No active stage found — create the pipeline before choosing a stage here.")}
           </p>
         )}
         <div className="max-h-56 space-y-3 overflow-y-auto">
-          {funis.map((funil) => (
-            <div key={funil.id} className="space-y-1">
-              <p className="text-xs font-medium text-text">{funil.nome}</p>
-              {funil.etapas.map((etapa) => (
-                <label key={etapa.stageId} className="flex cursor-pointer items-center gap-2 text-sm">
+          {pipelines.map((pipeline) => (
+            <div key={pipeline.id} className="space-y-1">
+              <p className="text-xs font-medium text-text">{pipeline.nome}</p>
+              {pipeline.etapas.map((stage) => (
+                <label key={stage.stageId} className="flex cursor-pointer items-center gap-2 text-sm">
                   <input
                     type="checkbox"
-                    checked={etapasDoFunil.includes(etapa.stageId)}
-                    onChange={() => alternarEtapa(etapa.stageId)}
+                    checked={pipelineStages.includes(stage.stageId)}
+                    onChange={() => toggleStage(stage.stageId)}
                   />
-                  {nomeDaEtapa(etapa)}
+                  {stageName(stage)}
                 </label>
               ))}
             </div>
@@ -353,24 +328,24 @@ function ConfiguracoesDoRoteiro({
         </div>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="roteiro-tentativas">{t("Máximo de tentativas por pergunta")}</Label>
+        <Label htmlFor="roteiro-tentativas">{t("Maximum attempts per question")}</Label>
         <Input
           id="roteiro-tentativas"
           type="number"
           min={1}
           max={10}
-          defaultValue={atual.max_tentativas_pergunta}
+          defaultValue={current.max_tentativas_pergunta}
           onChange={(e) => {
-            const n = inteiro(e.target.value, 1, 10);
-            if (n !== null) gravar({ max_tentativas_pergunta: n });
+            const n = whole(e.target.value, 1, 10);
+            if (n !== null) save({ max_tentativas_pergunta: n });
           }}
         />
         <p className="text-xs text-text-muted">
-          {t("Depois de tantas vezes sem resposta, a pergunta é encerrada como não respondida e deixa de ser feita.")}
+          {t("After that many times with no answer, the question is closed as unanswered and stops being asked.")}
         </p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="roteiro-prazo">{t("Encerrar o roteiro depois de quantas horas sem resposta")}</Label>
+        <Label htmlFor="roteiro-prazo">{t("Close the script after how many hours with no reply")}</Label>
         <Input
           id="roteiro-prazo"
           type="number"
@@ -380,17 +355,17 @@ function ConfiguracoesDoRoteiro({
           defaultValue={settings?.expira_em_horas ?? ""}
           onChange={(e) => {
             if (e.target.value.trim() === "") {
-              const { expira_em_horas: _anterior, ...resto } = atual;
-              onSettingsChange?.(resto);
+              const { expira_em_horas: _previous, ...remaining } = current;
+              onSettingsChange?.(remaining);
               return;
             }
-            const n = inteiro(e.target.value, 1, 720);
-            if (n !== null) gravar({ expira_em_horas: n });
+            const n = whole(e.target.value, 1, 720);
+            if (n !== null) save({ expira_em_horas: n });
           }}
         />
-        <p className="text-xs text-text-muted">{t("Em branco, o roteiro encerra depois de 72 horas sem resposta.")}</p>
+        <p className="text-xs text-text-muted">{t("Blank closes the script after 72 hours with no reply.")}</p>
       </div>
-      {/* #1130 (@vgamkt): o padrão é NÃO recomeçar para quem já concluiu. */}
+      {/* #1130 (@vgamkt): the default is NOT to restart for contacts who already completed it. */}
       <div className="space-y-1" data-testid="roteiro-pode-recomecar">
         <label className="flex cursor-pointer items-center gap-2" htmlFor="roteiro-recomeca">
           <Switch
@@ -398,24 +373,23 @@ function ConfiguracoesDoRoteiro({
             checked={settings?.pode_recomecar === true}
             onCheckedChange={(v) => {
               if (v) {
-                gravar({ pode_recomecar: true });
+                save({ pode_recomecar: true });
                 return;
               }
-              const { pode_recomecar: _anterior, ...resto } = atual;
-              onSettingsChange?.(resto);
+              const { pode_recomecar: _previous, ...remaining } = current;
+              onSettingsChange?.(remaining);
             }}
           />
           <span className="text-sm font-medium text-text">
-            {t("Pode recomeçar para quem já concluiu")}
+            {t("Can restart for those who already finished it")}
           </span>
         </label>
         <p className="text-xs text-text-muted">
           {t(
-            "Desligado, o cliente que já respondeu tudo não recebe as mesmas perguntas de novo, mesmo repetindo a palavra-gatilho. Ligue para roteiros que se repetem, como agendamento.",
+            "Off, a client who already answered everything doesn't get the same questions again, even if they repeat the trigger word. Turn it on for scripts that repeat, like scheduling.",
           )}
         </p>
       </div>
     </div>
   );
 }
-

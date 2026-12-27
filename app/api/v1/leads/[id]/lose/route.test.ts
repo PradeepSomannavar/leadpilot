@@ -11,7 +11,7 @@ vi.mock("@/lib/leads/activity-emitter", () => ({
   emitLeadActivity: vi.fn(async () => ({ ok: true })),
 }));
 vi.mock("@/lib/leads/activity-write-failure", () => ({
-  registraFalhaDeAtividade: vi.fn(async () => undefined),
+  recordActivityFailure: vi.fn(async () => undefined),
 }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -37,7 +37,7 @@ function request(body: string): NextRequest {
 }
 
 describe("POST /api/v1/leads/[id]/lose", () => {
-  it("retorna lost_reason_required para body sem motivo", async () => {
+    it("returns lost_reason_required for a body without a reason", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(request("{}"), { params: Promise.resolve({ id: LEAD_ID }) });
@@ -48,7 +48,7 @@ describe("POST /api/v1/leads/[id]/lose", () => {
     });
   });
 
-  it("mantém body malformado como erro de JSON", async () => {
+    it("keeps malformed body as a JSON error", async () => {
     const { POST } = await import("./route");
 
     const response = await POST(request("{"), { params: Promise.resolve({ id: LEAD_ID }) });
@@ -60,7 +60,7 @@ describe("POST /api/v1/leads/[id]/lose", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

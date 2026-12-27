@@ -1,16 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/tasks/[id] — edita uma tarefa.
- * DELETE /api/v1/tasks/[id] — apaga uma tarefa.
- *
- * Extraído do PR #418 (@clinicacentrodosorrisosc-code), sem o fallback para
- * `custom_fields.tasks` — o motivo inteiro está no cabeçalho de
- * `app/api/v1/tasks/route.ts`.
- *
- * ⚠️ O `.eq("organization_id", ...)` não é decoração: sem ele o PATCH casaria
- * 0 linhas numa tarefa de outra organização e o PostgREST devolveria `PGRST116`
- * — que esta rota já traduz para 404, o desfecho certo. Mantê-lo explícito é a
- * regra do CLAUDE.md e o que segura o dia em que alguém trocar o client.
+ * PATCH  /api/v1/tasks/[id] — edits a task.
+ * DELETE /api/v1/tasks/[id] — deletes a task.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -19,41 +10,41 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { portaDaAplicacao } from "@/lib/db";
+import { translate } from "@/lib/i18n/dicionario";
+import { applicationPort } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
-import { registraAtividadeDaTarefa } from "@/lib/tarefas/atividade";
-import { conferirDemanda } from "@/lib/tarefas/demanda";
-import { normalizarRegra, regraDeRecorrenciaSchema, regraParaGravar } from "@/lib/tarefas/recorrencia";
-import { conferirResponsavel } from "@/lib/tarefas/responsavel";
-import { PRIORIDADES_DA_TAREFA, SITUACOES_DA_TAREFA, type Tarefa } from "@/lib/tarefas/tipos";
+import { recordTaskActivity } from "@/lib/tasks/activity";
+import { checkRequest } from "@/lib/tasks/request";
+import { normalizeRule, recurrenceRuleSchema, ruleToSave } from "@/lib/tasks/recurrence";
+import { checkAssignee } from "@/lib/tasks/assignee";
+import { TASK_PRIORITIES, TASK_STATUSES, type Task } from "@/lib/tasks/types";
 
 export const dynamic = "force-dynamic";
 
-const COLUNAS =
+const COLUMNS =
   "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, demanda_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
 
-const edicaoSchema = z
+const editSchema = z
   .object({
     title: z.string().trim().min(1).max(255).optional(),
     description: z.string().max(5000).nullable().optional(),
     due_date: z.string().datetime({ offset: true }).nullable().optional(),
-    priority: z.enum(PRIORIDADES_DA_TAREFA).optional(),
-    status: z.enum(SITUACOES_DA_TAREFA).optional(),
+    priority: z.enum(TASK_PRIORITIES).optional(),
+    status: z.enum(TASK_STATUSES).optional(),
     lead_id: z.string().uuid().nullable().optional(),
     contact_id: z.string().uuid().nullable().optional(),
-    /** Vincular (`<uuid>`) e desvincular (`null`) a demanda do atendimento (#2818). */
+    /** Link (`<uuid>`) and unlink (`null`) the request of the conversation (#2818). */
     demanda_id: z.string().uuid().nullable().optional(),
     assigned_to: z.string().uuid().nullable().optional(),
     /**
-     * A SÉRIE (#4595). `null` DESLIGA a repetição — a série para de gerar e as
-     * ocorrências que já nasceram continuam na lista, como história.
+     * The SERIES (#4595). `null` TURNS OFF the repetition — the series stops generating and the
+     * occurrences already born stay in the list, as history.
      */
-    recurrence: regraDeRecorrenciaSchema.nullable().optional(),
+    recurrence: recurrenceRuleSchema.nullable().optional(),
   })
-  // PATCH vazio gravaria só o `updated_at` e devolveria 200: a tela diria
-  // "salvo" sobre uma edição que não existiu.
-  .refine((v) => Object.keys(v).length > 0, { message: "Nada para alterar." });
+  // An empty PATCH would save only the `updated_at` and return 200: the UI would say
+  // "saved" about an edit that never happened.
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to change." });
 
 interface Contexto {
   params: Promise<{ id: string }>;
@@ -68,31 +59,29 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
 
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
-  const parsed = edicaoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = editSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
 
   if (parsed.data.assigned_to) {
-    // A chave estrangeira de `assigned_to` é só para `auth.users`: sem esta conferência, um id de
-    // outra organização (ou de quem saiu da equipe) gravaria sem erro. A régua
-    // e o porquê do filtro de organização estão em `lib/tarefas/responsavel.ts`
-    // (SQL direto na porta de `lib/db` — o pool NÃO passa por RLS).
-    const veredito = await conferirResponsavel(
-      portaDaAplicacao(),
+    // The `assigned_to` foreign key only points at `auth.users`: without this check, an id from
+    // another organization (or from someone who left the team) would save without error.
+    const verdict = await checkAssignee(
+      applicationPort(),
       authz.org.orgId,
       parsed.data.assigned_to,
     );
-    if (veredito === "falha_na_consulta") {
-      return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+    if (verdict === "falha_na_consulta") {
+      return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
-    if (veredito === "fora_da_equipe") {
-      return fail("validation_failed", t("O responsável escolhido não faz parte da equipe."), 422, {
+    if (verdict === "fora_da_equipe") {
+      return fail("validation_failed", t("The chosen assignee is not on the team."), 422, {
         requestId,
       });
     }
@@ -101,100 +90,82 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
   const supabase = await createClient();
 
   if (parsed.data.demanda_id) {
-    // A chave estrangeira não passa pela RLS: sem esta conferência, a demanda
-    // de outra organização gravaria sem erro. A régua está em `lib/tarefas/demanda.ts`.
-    const veredito = await conferirDemanda(
-      portaDaAplicacao(),
+    // The foreign key does not go through RLS: without this check, a request from
+    // another organization would save without error. The rule lives in `lib/tasks/request.ts`.
+    const verdict = await checkRequest(
+      applicationPort(),
       authz.org.orgId,
       parsed.data.demanda_id,
     );
-    if (veredito === "falha_na_consulta") {
-      return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+    if (verdict === "falha_na_consulta") {
+      return fail("internal_error", t("Error saving the task."), 500, { requestId });
     }
-    if (veredito === "fora_da_organizacao") {
-      return fail("validation_failed", t("O negócio, o contato ou a demanda vinculada não existe."), 422, {
+    if (verdict === "fora_da_organizacao") {
+      return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
-    if (veredito === "encerrada") {
-      return fail("state_conflict", t("Esta demanda já foi encerrada. Crie a tarefa numa demanda em andamento."), 409, {
+    if (verdict === "encerrada") {
+      return fail("state_conflict", t("This request has already been closed. Create the task in a request that's in progress."), 409, {
         requestId,
       });
     }
   }
 
-  // A situação ANTES da edição decide se esta é a vez em que a tarefa fechou.
-  // Sem ler antes, marcar "concluída" duas vezes emitiria duas linhas na
-  // timeline do negócio — e a segunda seria mentira.
-  const { data: antes, error: erroDaLeitura } = await supabase
+  // The status BEFORE the edit decides whether this is the time the task closed.
+  const { data: previous, error: readError } = await supabase
     .from("crm_tasks")
     .select("status")
     .eq("id", id)
     .eq("organization_id", authz.org.orgId)
     .maybeSingle();
 
-  if (erroDaLeitura) {
-    return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+  if (readError) {
+    return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
-  // ═══ A SÉRIE: desligar é gravar `null` (#4595) ═══
-  //
-  // A tela manda a regra inteira de volta quando a pessoa muda dias ou hora, e
-  // `null` quando ela desmarca "repetir". Normalizar aqui é o que impede o JSON
-  // torto de chegar ao banco: dia fora de 0–6 ou lista vazia é recusa nomeada,
-  // não série que nunca gera.
-  const alteracao: Record<string, unknown> = { ...parsed.data };
+  // ═══ THE SERIES: turning it off means saving `null` (#4595) ═══
+  const patch: Record<string, unknown> = { ...parsed.data };
   if (parsed.data.recurrence !== undefined) {
     if (parsed.data.recurrence === null) {
-      alteracao.recurrence = null;
+      patch.recurrence = null;
     } else {
-      const regra = normalizarRegra(parsed.data.recurrence);
-      if (!regra) {
-        return fail("validation_failed", t("Escolha pelo menos um dia da semana e um horário."), 422, {
+      const rule = normalizeRule(parsed.data.recurrence);
+      if (!rule) {
+        return fail("validation_failed", t("Choose at least one day of the week and a time."), 422, {
           requestId,
         });
       }
-      alteracao.recurrence = regraParaGravar(regra);
+      patch.recurrence = ruleToSave(rule);
     }
   }
 
   const { data, error } = await supabase
     .from("crm_tasks")
-    .update(alteracao)
+    .update(patch)
     .eq("id", id)
     .eq("organization_id", authz.org.orgId)
-    .select(COLUNAS)
+    .select(COLUMNS)
     .single();
 
   if (error) {
     if (error.code === "PGRST116") {
-      return fail("not_found", t("Tarefa não encontrada."), 404, { requestId });
+      return fail("not_found", t("Task not found."), 404, { requestId });
     }
     if (error.code === "23503") {
-      return fail("validation_failed", t("O negócio, o contato ou a demanda vinculada não existe."), 422, {
+      return fail("validation_failed", t("The linked deal, contact or request doesn't exist."), 422, {
         requestId,
       });
     }
-    return fail("internal_error", t("Erro ao salvar a tarefa."), 500, { requestId });
+    return fail("internal_error", t("Error saving the task."), 500, { requestId });
   }
 
-  const tarefa = data as unknown as Tarefa;
+  const task = data as unknown as Task;
 
-  /*
-   * A TRANSIÇÃO, quando houve uma (#4028).
-   *
-   * O `campos` dizia QUAIS campos mudaram, não PARA ONDE. Para o quadro isso é
-   * o registro que importa: arrastar o cartão é a única ação da tela de Tarefas
-   * que muda o estado da linha, e sem `de`/`para` o audit responderia "alguém
-   * tocou nesta tarefa" a quem perguntasse "quem a concluiu, e quando". O
-   * QUANDO é o `created_at` da própria linha de audit; o QUEM é o ator.
-   *
-   * Só entra quando `status` veio no corpo: editar o título não pode gravar uma
-   * transição que não existiu (`de: "pending", para: "pending"`).
-   */
-  const transicao =
+  /* The TRANSITION, when there was one (#4028). */
+  const transition =
     parsed.data.status !== undefined
-      ? { de: (antes as { status?: string } | null)?.status ?? null, para: tarefa.status }
+      ? { de: (previous as { status?: string } | null)?.status ?? null, para: task.status }
       : {};
 
   await audit({
@@ -202,23 +173,23 @@ export async function PATCH(req: NextRequest, ctx: Contexto): Promise<Response> 
     actorUserId: authz.user.id,
     action: "crm_task.updated",
     resourceType: "crm_tasks",
-    resourceId: tarefa.id,
+    resourceId: task.id,
     requestId,
-    metadata: { campos: Object.keys(parsed.data), ...transicao },
+    metadata: { campos: Object.keys(parsed.data), ...transition },
   });
 
-  const fechouAgora =
-    tarefa.status === "done" && (antes as { status?: string } | null)?.status !== "done";
-  if (fechouAgora) {
-    await registraAtividadeDaTarefa(portaDaAplicacao(), {
+  const closedNow =
+    task.status === "done" && (previous as { status?: string } | null)?.status !== "done";
+  if (closedNow) {
+    await recordTaskActivity(applicationPort(), {
       organizationId: authz.org.orgId,
-      tarefa,
+      tarefa: task,
       tipo: "task_completed",
       actor: { type: "user", id: authz.user.id },
     });
   }
 
-  return ok({ task: tarefa }, { requestId });
+  return ok({ task: task }, { requestId });
 }
 
 export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response> {
@@ -230,12 +201,11 @@ export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response
 
   const authz = await requireRole("agent", { requestId, resource: "crm_tasks" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const supabase = await createClient();
-  // `.select()` no delete para saber se ALGUMA linha saiu. Sem isso, apagar uma
-  // tarefa de outra organização devolveria 200 — e a tela sumiria com a linha
-  // do próprio usuário na próxima recarga, sem que nada tivesse sido apagado.
+  // `.select()` on the delete to know whether ANY row left. Without it, deleting a
+  // task from another organization would return 200 — and the UI would drop the row …
   const { data, error } = await supabase
     .from("crm_tasks")
     .delete()
@@ -244,10 +214,10 @@ export async function DELETE(_req: NextRequest, ctx: Contexto): Promise<Response
     .select("id");
 
   if (error) {
-    return fail("internal_error", t("Erro ao apagar a tarefa."), 500, { requestId });
+    return fail("internal_error", t("Error deleting the task."), 500, { requestId });
   }
   if (!data || data.length === 0) {
-    return fail("not_found", t("Tarefa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Task not found."), 404, { requestId });
   }
 
   await audit({

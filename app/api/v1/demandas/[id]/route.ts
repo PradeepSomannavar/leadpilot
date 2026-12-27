@@ -1,32 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * PATCH /api/v1/demandas/[id] — marca o PRÓXIMO PASSO de uma demanda aberta.
- *
- * ## Por que esta rota existe
- *
- * O invariante 4 da doutrina ("nenhuma demanda sem próximo passo") já era
- * VISÍVEL em três lugares: contagem no painel de atrito, lista no Radar, e as
- * demandas do contato no painel do inbox. Em nenhum deles dava para RESOLVER —
- * o atendente enxergava o vazamento e tinha de sair da tela para agir.
- *
- * Isso foi denunciado pelo gate dos mapas de arquitetura
- * (`tests/unit/mapas-de-arquitetura.test.ts`): o node do inbox tinha UMA aresta,
- * só de entrada. Peça que só recebe é ilha pelo invariante 1, e o remédio certo
- * não era afrouxar o gate.
- *
- * ## As duas escritas, e por que a segunda existe
- *
- * `proximo_passo` sozinho seria uma anotação. Com `proximo_passo_em` ele vira
- * compromisso datado, que é o que o Radar e o índice sabem cobrar. O texto é
- * obrigatório; a data é opcional — obrigá-la faria o atendente inventar uma
- * para se livrar do campo, e data inventada é pior que data ausente.
- *
- * ## Piso `agent`, e não `manager`
- *
- * Quem atende é quem sabe o que vem a seguir. Exigir gerente aqui empurraria o
- * registro para depois — e "depois" é exatamente o estado que esta rota existe
- * para eliminar.
- */
+/** PATCH /api/v1/demandas/[id] — sets the NEXT STEP for an open request. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -35,22 +8,22 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const passoSchema = z.object({
+const stepSchema = z.object({
   proximo_passo: z.string().trim().min(3).max(500),
-  /** ISO 8601 absoluto. Ausente é legítimo: nem todo passo tem hora marcada. */
+  /** Absolute ISO 8601. Optional: not every step is scheduled. */
   proximo_passo_em: z.string().datetime({ offset: true }).nullish(),
 });
 
-const encerrarSchema = z.object({
+const closeSchema = z.object({
   action: z.literal("encerrar"),
   expected_revision: z.number().int().positive(),
   desfecho: z.enum(["resolvida", "convertida", "nao_procede", "encerrada_pelo_cliente", "perdida", "expirada_sem_resposta"]),
 });
-const patchSchema = z.union([encerrarSchema, passoSchema]);
+const patchSchema = z.union([closeSchema, stepSchema]);
 
 export async function PATCH(
   req: NextRequest,
@@ -64,20 +37,20 @@ export async function PATCH(
 
   const authz = await requireRole("agent", { requestId, resource: "demandas" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { org: activeOrg, user } = authz;
 
-  let corpo: unknown;
+  let requestBody: unknown;
   try {
-    corpo = await req.json();
+    requestBody = await req.json();
   } catch {
-    return fail("validation_failed", t("Corpo inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid body."), 422, { requestId });
   }
-  const parsed = patchSchema.safeParse(corpo);
+  const parsed = patchSchema.safeParse(requestBody);
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      t("O próximo passo precisa ter de 3 a 500 caracteres."),
+      t("The next step needs to be between 3 and 500 characters."),
       422,
       { details: parsed.error.flatten().fieldErrors as Record<string, unknown>, requestId },
     );
@@ -90,20 +63,18 @@ export async function PATCH(
       p_org: activeOrg.orgId, p_demanda: id, p_expected: parsed.data.expected_revision,
       p_desfecho: parsed.data.desfecho, p_actor: user.id,
     });
-    // PT409: revisão obsoleta (migration 0654). 40001: banco anterior à 0654.
-    const conflito = error?.code === "PT409" || error?.code === "40001";
-    if (error) return fail(conflito ? "conflict" : error.code === "P0002" ? "not_found" : "internal_error",
-      conflito ? "Esta demanda mudou. Atualize antes de encerrar." : error.message,
-      conflito ? 409 : error.code === "P0002" ? 404 : 500, { requestId });
+    // PT409: stale revision (migration 0654). 40001: database predates 0654.
+    const conflict = error?.code === "PT409" || error?.code === "40001";
+    if (error) return fail(conflict ? "conflict" : error.code === "P0002" ? "not_found" : "internal_error",
+      conflict ? "This request changed. Refresh before closing it." : error.message,
+      conflict ? 409 : error.code === "P0002" ? 404 : 500, { requestId });
     void audit({ action: "demanda.encerrada", actorUserId: user.id, organizationId: activeOrg.orgId,
       resourceType: "demanda", resourceId: id, requestId, metadata: { desfecho: parsed.data.desfecho } });
     return ok(data, { requestId });
   }
 
-  // Service role bypassa RLS: o `organization_id` vem do CONTEXTO autenticado e
-  // é filtro explícito no update, nunca do corpo. E `fechada_em is null` porque
-  // marcar o próximo passo de uma demanda encerrada é reabrir pela porta dos
-  // fundos — sem desfecho, sem registro, sem ninguém saber.
+  // Service role bypasses RLS: `organization_id` comes from the authenticated
+  // CONTEXT, never the body, and explicitly filters the update.
   const { data, error } = await admin
     .from("demandas")
     .update({
@@ -118,11 +89,10 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  // Zero linhas é indistinguível de sucesso no PostgREST — o bug conhecido de
-  // `organizations` engana exatamente assim. Aqui o `select` de volta é o que
-  // separa "gravou" de "não achou/já fechada".
+  // PostgREST treats zero rows like success — this is exactly how the known
+  // `organizations` bug gives a false positive.
   if (!data) {
-    return fail("not_found", t("Demanda não encontrada, ou já encerrada."), 404, { requestId });
+    return fail("not_found", t("Case not found, or already closed."), 404, { requestId });
   }
 
   void audit({

@@ -1,19 +1,4 @@
-/**
- * GET /api/v1/ai/followup-flows/:id/export — o fluxo como ARQUIVO (any member).
- *
- * Devolve, no envelope de sempre (`{ data }`), o arquivo que a importação
- * (`POST /api/v1/ai/followup-flows/import`) aceita: grafo, gatilho, política de
- * handoff e os NOMES das etapas/modelos/fluxos citados — o que deixa a
- * importação achar a coisa certa em outra conta. Formato e regras em
- * `lib/followup/portabilidade.ts`.
- *
- * O grafo exportado é o que a tela desenha: o rascunho, ou a versão no ar quando
- * não há rascunho (`rascunhoDoFluxo`). Fluxo sem grafo nenhum não tem o que
- * exportar (422) — um arquivo com canvas vazio não volta pela importação.
- *
- * Mesmo papel do `GET /:id` (viewer): o arquivo não contém nada que a tela do
- * fluxo já não mostre a quem pode abri-la. É leitura — não audita.
- */
+/** GET /api/v1/ai/followup-flows/:id/export — the flow as a FILE (any member). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -22,10 +7,10 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { triggerConfigSchema } from "@/lib/followup/api-schemas";
-import { idsCitados, montarArquivoDeFluxo, nomeDoArquivo } from "@/lib/followup/portabilidade";
-import { nomesDaOrigem } from "@/lib/followup/portabilidade-db";
-import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { referencedIds, buildFlowFile, fileName } from "@/lib/followup/portabilidade";
+import { sourceNames } from "@/lib/followup/portabilidade-db";
+import { flowDraft } from "@/lib/followup/draft";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -40,52 +25,51 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("viewer", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
-  const { data: origem, error: fetchErr } = await supabase
+  const { data: source, error: fetchErr } = await supabase
     .from("followup_flow_pointers")
     .select(SOURCE_COLUMNS)
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!origem) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!source) return fail("not_found", t("Flow not found."), 404, { requestId });
 
-  const bruto = await rascunhoDoFluxo(
+  const rawDraft = await flowDraft(
     supabase,
-    origem as { draft_graph: unknown; active_version_id: string | null },
+    source as { draft_graph: unknown; active_version_id: string | null },
     activeOrg.orgId,
   );
-  // Revalida em vez de confiar na coluna: `draft_graph` escrito por fora (SQL à
-  // mão, versão antiga) que não passa no schema geraria um arquivo que a
-  // importação recusa — melhor dizer agora, com o motivo.
-  const grafo = flowGraphSchema.safeParse(bruto);
-  if (!grafo.success) {
+  // Revalidates instead of trusting the column: `draft_graph` written outside (hand-made
+  // SQL, old version) that fails the schema would generate a file that the …
+  const graph = flowGraphSchema.safeParse(rawDraft);
+  if (!graph.success) {
     return fail(
       "flow_empty",
       t(
-        "Este fluxo ainda não tem caixas suficientes para exportar. Monte o fluxo no editor e salve antes.",
+        "This flow doesn't have enough boxes to export yet. Build the flow in the editor and save it first.",
       ),
       422,
       { requestId },
     );
   }
 
-  const gatilho = triggerConfigSchema.safeParse(origem.trigger_config ?? { kind: "manual" });
+  const trigger = triggerConfigSchema.safeParse(source.trigger_config ?? { kind: "manual" });
 
-  let nomes;
+  let names;
   try {
-    nomes = await nomesDaOrigem(
+    names = await sourceNames(
       supabase,
       activeOrg.orgId,
-      idsCitados(grafo.data, gatilho.success ? gatilho.data : null),
+      referencedIds(graph.data, trigger.success ? trigger.data : null),
     );
   } catch (err) {
     return fail("internal_error", err instanceof Error ? err.message : "export_names_failed", 500, {
@@ -93,18 +77,18 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     });
   }
 
-  const arquivo = montarArquivoDeFluxo(
+  const file = buildFlowFile(
     {
-      name: String(origem.name),
-      surface: (origem.surface as string | null) ?? null,
-      handoff_policy: String(origem.handoff_policy ?? "pause"),
-      send_when_assigned: origem.send_when_assigned === true,
-      trigger_config: origem.trigger_config,
-      graph: grafo.data,
+      name: String(source.name),
+      surface: (source.surface as string | null) ?? null,
+      handoff_policy: String(source.handoff_policy ?? "pause"),
+      send_when_assigned: source.send_when_assigned === true,
+      trigger_config: source.trigger_config,
+      graph: graph.data,
     },
-    nomes,
+    names,
     new Date(),
   );
 
-  return ok({ file_name: nomeDoArquivo(String(origem.name)), file: arquivo }, { requestId });
+  return ok({ file_name: fileName(String(source.name)), file: file }, { requestId });
 }

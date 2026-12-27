@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   ator: "aaaaaaaa-0000-4000-8000-000000000001",
   linhaDoAdmin: null as Record<string, unknown> | null,
-  mfaEmDivida: vi.fn(async () => false),
+  isMfaOutstanding: vi.fn(async () => false),
   erroNoUpdate: null as { code?: string; message: string } | null,
   updates: [] as unknown[],
   audit: vi.fn(),
@@ -16,9 +16,9 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDividaEstrita: h.mfaEmDivida }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstandingStrict: h.isMfaOutstanding }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.modulo }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     auth: {
@@ -41,8 +41,8 @@ vi.mock("@/lib/supabase/admin", () => ({
       const c: Record<string, unknown> = {};
       c.select = () => c;
       c.maybeSingle = async () => ({ data: { id: TENANT, slug: "acme" }, error: null });
-      c.upsert = async (valores: unknown) => {
-        h.updates.push(valores);
+      c.upsert = async (filterValues: unknown) => {
+        h.updates.push(filterValues);
         return { error: h.erroNoUpdate };
       };
       c.eq = () => c;
@@ -58,8 +58,8 @@ import { PATCH } from "./route";
 
 const TENANT = "bbbbbbbb-0000-4000-8000-000000000001";
 const ctx = { params: Promise.resolve({ id: TENANT }) };
-const CADASTRO = { habilitada: true, limite_clientes: 5 };
-const pedido = (body: unknown) =>
+const REGISTRATION = { habilitada: true, limite_clientes: 5 };
+const request = (body: unknown) =>
   new NextRequest(`http://localhost/api/v1/admin/tenants/${TENANT}/agencia`, {
     method: "PATCH",
     body: JSON.stringify(body),
@@ -74,40 +74,40 @@ const admin = (scope: string) => ({
 beforeEach(() => {
   vi.clearAllMocks();
   h.linhaDoAdmin = admin("full");
-  h.mfaEmDivida.mockResolvedValue(false);
+  h.isMfaOutstanding.mockResolvedValue(false);
   h.erroNoUpdate = null;
   h.updates = [];
   h.modulo = true;
 });
-describe("configuração de agência só pela plataforma", () => {
-  it("módulo desligado (doc 321): 404 antes de autorizar, sem gravar nem auditar", async () => {
+describe("platform-only agency configuration", () => {
+  it("module disabled (doc 321): returns 404 before authorization, without writing or auditing", async () => {
     h.modulo = false;
-    expect((await PATCH(pedido(CADASTRO), ctx)).status).toBe(404);
+    expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(404);
     expect(h.updates).toEqual([]);
     expect(h.audit).not.toHaveBeenCalled();
   });
-  it("recusa pessoa sem administração global antes de escrever", async () => {
+  it("rejects users without global admin access before writing", async () => {
     h.linhaDoAdmin = null;
-    expect((await PATCH(pedido(CADASTRO), ctx)).status).toBe(403);
+    expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(403);
     expect(h.updates).toEqual([]);
   });
-  it("recusa suporte somente leitura", async () => {
+  it("rejects read-only support", async () => {
     h.linhaDoAdmin = admin("support_readonly");
-    expect((await PATCH(pedido(CADASTRO), ctx)).status).toBe(403);
+    expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(403);
     expect(h.updates).toEqual([]);
   });
-  it("recusa dívida de MFA", async () => {
-    h.mfaEmDivida.mockResolvedValue(true);
-    expect((await PATCH(pedido(CADASTRO), ctx)).status).toBe(403);
+  it("rejects when MFA is still required", async () => {
+    h.isMfaOutstanding.mockResolvedValue(true);
+    expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(403);
     expect(h.updates).toEqual([]);
   });
-  it("recusa tentativa de escolher outra organização pelo corpo", async () => {
-    expect((await PATCH(pedido({ ...CADASTRO, organization_id: h.ator }), ctx)).status).toBe(422);
+  it("rejects attempts to select another organization in the body", async () => {
+    expect((await PATCH(request({ ...REGISTRATION, organization_id: h.ator }), ctx)).status).toBe(422);
     expect(h.updates).toEqual([]);
   });
-  it("grava no alvo do path e audita o ator real", async () => {
-    expect((await PATCH(pedido(CADASTRO), ctx)).status).toBe(200);
-    expect(h.updates).toEqual([{ organization_id: TENANT, ...CADASTRO }]);
+  it("writes to the target in the path and audits the actual actor", async () => {
+    expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(200);
+    expect(h.updates).toEqual([{ organization_id: TENANT, ...REGISTRATION }]);
     expect(h.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         actorUserId: h.ator,
@@ -116,9 +116,9 @@ describe("configuração de agência só pela plataforma", () => {
       }),
     );
   });
-  it("recusa hierarquia inválida sem emitir auditoria de sucesso", async () => {
+  it("rejects an invalid hierarchy without writing a success audit entry", async () => {
     h.erroNoUpdate = { code: "23514", message: "agencia_cliente_nao_pode_ser_agencia" };
-    expect((await PATCH(pedido(CADASTRO), ctx)).status).toBe(409);
+    expect((await PATCH(request(REGISTRATION), ctx)).status).toBe(409);
     expect(h.audit).not.toHaveBeenCalled();
   });
 });

@@ -1,20 +1,6 @@
 /**
- * GET /api/v1/campaigns/modelos?channel_session_id=… — o que uma campanha pode
- * mandar por ESTE número (migration 0710, issue #1330 fatia 4).
- *
- * Devolve o modo do número (`text` = texto livre, número por QR; `template` =
- * modelo aprovado, número oficial; `null` = canal que não faz campanha), se ele
- * faz broadcast (`transmissao`, migration 0712) e, no
- * oficial, os modelos espelhados DESTA conexão com as variáveis de cada um —
- * o rótulo, o tipo e as origens que servem — para a tela montar o mapa sem
- * reimplementar o contrato.
- *
- * Nenhuma outra rota servia: a de modelos do oficial não filtra por conexão, e
- * a do parceiro não devolve as variáveis. Dois números espelhando o mesmo nome
- * com conteúdos diferentes é o caso que a conexão resolve (`modelosDaConexao`).
- *
- * Só lê, com a sessão do usuário: a RLS de `meta_templates` e de
- * `channel_sessions` é a segunda tranca, e a organização vem do papel.
+ * GET /api/v1/campaigns/modelos?channel_session_id=… — what a campaign can
+ * send through THIS number (migration 0710, issue #1330 slice 4).
  */
 import { randomUUID } from "node:crypto";
 
@@ -25,10 +11,10 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { isStatusSendable } from "@/lib/channels/meta/template-binding";
-import { lerModoDoCanal } from "@/lib/campanhas/conteudo-do-canal";
-import { origensPermitidas, rotuloDaVariavel, tipoDaVariavel } from "@/lib/campanhas/modelo";
-import { contratoDe, listarModelosDaConexao } from "@/lib/campanhas/modelo-da-conexao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { readChannelMode } from "@/lib/campaigns/channel-content";
+import { allowedSources, variableLabel, variableType } from "@/lib/campaigns/template";
+import { contractFor, listConnectionTemplates } from "@/lib/campaigns/connection-template";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -39,35 +25,35 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "campaigns" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const parsed = querySchema.safeParse(Object.fromEntries(new URL(req.url).searchParams.entries()));
   if (!parsed.success) {
-    return fail("validation_failed", t("Escolha um número."), 422, { requestId });
+    return fail("validation_failed", t("Choose a number."), 422, { requestId });
   }
   const channelSessionId = parsed.data.channel_session_id;
 
   const supabase = await createClient();
-  const canal = await lerModoDoCanal(supabase, authz.org.orgId, channelSessionId);
-  if (!canal.existe) {
+  const channel = await readChannelMode(supabase, authz.org.orgId, channelSessionId);
+  if (!channel.existe) {
     return fail(
       "campanha_canal_indisponivel",
-      t("Escolha uma conexão de WhatsApp desta organização."),
+      t("Choose a WhatsApp connection from this organization."),
       409,
       { requestId },
     );
   }
-  if (canal.modo !== "template") {
-    return ok({ modo: canal.modo, transmissao: false, modelos: [] }, { requestId });
+  if (channel.modo !== "template") {
+    return ok({ modo: channel.modo, transmissao: false, modelos: [] }, { requestId });
   }
 
   try {
-    const definicoes = await listarModelosDaConexao(supabase, {
+    const definitions = await listConnectionTemplates(supabase, {
       organizationId: authz.org.orgId,
       channelSessionId,
     });
-    const modelos = definicoes.map((d) => {
-      const contrato = contratoDe(d);
+    const templates = definitions.map((d) => {
+      const contrato = contractFor(d);
       return {
         name: d.name,
         language: d.language,
@@ -79,17 +65,17 @@ export async function GET(req: NextRequest): Promise<Response> {
         saved_values: d.savedValues,
         variaveis: contrato.slots.map((slot) => ({
           chave: slotKey(slot.address, slot.key),
-          rotulo: rotuloDaVariavel(slot),
-          tipo: tipoDaVariavel(slot),
-          origens: origensPermitidas(slot),
+          rotulo: variableLabel(slot),
+          tipo: variableType(slot),
+          origens: allowedSources(slot),
           contexto_antes: slot.contextBefore,
           contexto_depois: slot.contextAfter,
         })),
       };
     });
-    // `transmissao`: o provedor deste número faz broadcast (a terceira
-    // velocidade, migration 0712) — a tela só oferece a opção quando é verdade.
-    return ok({ modo: canal.modo, transmissao: canal.transmissao, modelos }, { requestId });
+    // `transmissao`: this number's provider supports broadcast (the third
+    // speed, migration 0712) — the screen offers the option only when that's true.
+    return ok({ modo: channel.modo, transmissao: channel.transmissao, modelos: templates }, { requestId });
   } catch (err) {
     return fail("internal_error", err instanceof Error ? err.message : String(err), 500, { requestId });
   }

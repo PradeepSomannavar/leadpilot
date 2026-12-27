@@ -1,42 +1,28 @@
-/**
- * useSyncPhoneContacts — POST /api/v1/contacts/import/agenda (#2736).
- *
- * Fetch cru (não o apiClient) pelo mesmo motivo de useImportContacts: o client
- * serializa body como JSON — o que aqui é exatamente o que se quer — mas o
- * padrão de erro precisa ser sempre `ApiError` para o diálogo mostrar
- * `message` direto no toast.
- */
+/** useSyncPhoneContacts — POST /api/v1/contacts/import/agenda (#2736). */
 import { ApiError } from "@/lib/api/types";
 import type { ApiErrorBody } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-/** O mesmo resumo de `ResumoDaAgenda` (lib/contacts/agenda-do-celular.ts), em forma de contrato da API. */
-export interface ResumoDaAgenda {
+export interface AddressBookSummary {
   lidos: number;
   importados: number;
   ja_existentes: number;
   ignorados: number;
   erros: number;
   truncado: boolean;
-  /**
-   * A linha da agenda por onde o PRÓXIMO clique começa, ou `null` quando acabou.
-   * É o cursor que a tela devolve no clique seguinte — sem ele cada clique
-   * recomeça do zero e o que passa do milésimo contato nunca entra.
-   */
   proximo_offset: number | null;
 }
 
-export interface PedidoDeSync {
+export interface SyncRequest {
   channelSessionId: string;
-  /** O `proximo_offset` do clique anterior; ausente = primeiro clique. */
   offset?: number;
 }
 
 export function useSyncPhoneContacts() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ channelSessionId, offset }: PedidoDeSync): Promise<ResumoDaAgenda> => {
+    mutationFn: async ({ channelSessionId, offset }: SyncRequest): Promise<AddressBookSummary> => {
       const res = await fetch("/api/v1/contacts/import/agenda", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Idempotency-Key": randomId() },
@@ -56,12 +42,9 @@ export function useSyncPhoneContacts() {
           e?.message,
         );
       }
-      return (parsed as { data: ResumoDaAgenda }).data;
+      return (parsed as { data: AddressBookSummary }).data;
     },
     onSuccess: () => {
-      // Contatos novos mudam a lista inteira (qualquer página/filtro) — e a
-      // chave `["contacts", "duplicates"]` do painel de duplicados é FILHA
-      // desta, então um só invalidate cobre as duas.
       qc.invalidateQueries({ queryKey: ["contacts"] });
     },
   });

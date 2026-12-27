@@ -1,49 +1,36 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followup-flows/import — cria um fluxo a partir de um ARQUIVO
- * exportado (manager+). Corpo: `{ file, name? }`, onde `file` é o que o
- * `GET /:id/export` devolveu em `data.file`.
- *
- * O fluxo nasce SEMPRE como rascunho (`draft`, sem `active_version_id`), como o
- * duplicar: importar não publica e não manda mensagem. A semântica (caminho até
- * o fim, ramos cobertos, etapa escolhida) é cobrada pelo `/publish`, como em
- * qualquer fluxo desenhado à mão.
- *
- * Cada id que o arquivo cita é conferido contra a organização ativa e, quando
- * não existe aqui, remapeado pelo nome ou esvaziado — a lista do que aconteceu
- * volta em `data.pendencias`. Regras em `lib/followup/portabilidade.ts`.
- *
- * `organization_id` vem da sessão (`requireRole`), nunca do arquivo: o arquivo
- * não carrega organização nenhuma.
+ * POST /api/v1/ai/followup-flows/import — creates a flow from an exported
+ * FILE (manager+). Body:
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { MAX_FOLLOWUP_FLOW_NAME } from "@/lib/followup/nome-da-copia";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { MAX_FOLLOWUP_FLOW_NAME } from "@/lib/followup/copies-name";
 import {
-  TAMANHO_MAXIMO_DO_ARQUIVO,
-  arquivoDeFluxoSchema,
-  nomeDoImportado,
-  problemasDoArquivo,
-  reconciliarComAConta,
+  MAX_FILE_SIZE,
+  flowFileSchema,
+  importedName,
+  fileIssues,
+  reconcileWithAccount,
   zodNoIdioma,
 } from "@/lib/followup/portabilidade";
-import { contextoDaConta } from "@/lib/followup/portabilidade-db";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { accountContext } from "@/lib/followup/portabilidade-db";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({
+const bodySchema = z.strictObject({
   file: z.unknown(),
-  /** Renomear na hora de importar (o nome do arquivo vale quando ausente). */
+  /** Rename at import time (the file's name applies when absent). */
   name: z.string().trim().min(1).max(MAX_FOLLOWUP_FLOW_NAME).optional(),
 });
 
@@ -54,59 +41,59 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
-  const envio = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DO_ARQUIVO, {
+  const upload = await readSizeLimitedBody(req, MAX_FILE_SIZE, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("Arquivo grande demais para um fluxo (máximo de 512 KB)."),
+    acimaDoTeto: t("File too large for a flow (512 KB maximum)."),
   });
-  if (!envio.ok) return envio.response;
+  if (!upload.ok) return upload.response;
 
-  let texto: string;
+  let text: string;
   try {
-    texto = await envio.corpo.text();
+    text = await upload.corpo.text();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   let raw: unknown;
   try {
-    raw = JSON.parse(texto);
+    raw = JSON.parse(text);
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const corpo = corpoSchema.safeParse(raw, zodNoIdioma(authz.user.idioma));
-  if (!corpo.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+  const body = bodySchema.safeParse(raw, zodNoIdioma(authz.user.idioma));
+  if (!body.success) {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
-      details: { problemas: problemasDoArquivo(corpo.error) },
+      details: { problemas: fileIssues(body.error) },
     });
   }
 
-  const arquivo = arquivoDeFluxoSchema.safeParse(corpo.data.file, zodNoIdioma(authz.user.idioma));
-  if (!arquivo.success) {
+  const file = flowFileSchema.safeParse(body.data.file, zodNoIdioma(authz.user.idioma));
+  if (!file.success) {
     return fail(
       "invalid_flow_file",
-      t("O arquivo não é um fluxo válido. Confira os itens abaixo e tente de novo."),
+      t("The file is not a valid flow. Check the items below and try again."),
       422,
-      { requestId, details: { problemas: problemasDoArquivo(arquivo.error) } },
+      { requestId, details: { problemas: fileIssues(file.error) } },
     );
   }
 
-  const surface = arquivo.data.flow.surface ?? "followup";
-  // Roteiro de atendimento é módulo opcional da instalação: desligado, a porta
-  // não existe — a mesma resposta do `POST /followup-flows`.
+  const surface = file.data.flow.surface ?? "followup";
+  // The service script is an optional installation module: when off, the door
+  // doesn't exist — the same response as `POST /followup-flows`.
   if (
     surface === "atendimento" &&
-    !(await moduloLigado(createAdminClient(), "fluxos_atendimento"))
+    !(await isModuleEnabled(createAdminClient(), "fluxos_atendimento"))
   ) {
     return fail(
       "module_disabled",
       t(
-        "Este arquivo é de um fluxo de atendimento, e os fluxos de atendimento estão desligados nesta instalação.",
+        "This file is a service flow, and service flows are turned off in this installation.",
       ),
       422,
       { requestId },
@@ -115,9 +102,9 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  let conta;
+  let account;
   try {
-    conta = await contextoDaConta(supabase, createAdminClient(), activeOrg.orgId);
+    account = await accountContext(supabase, createAdminClient(), activeOrg.orgId);
   } catch (err) {
     return fail(
       "internal_error",
@@ -129,27 +116,27 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   }
 
-  const resultado = reconciliarComAConta(arquivo.data, conta);
-  const nome = nomeDoImportado(corpo.data.name ?? arquivo.data.flow.name, conta.flows.values());
+  const result = reconcileWithAccount(file.data, account);
+  const name = importedName(body.data.name ?? file.data.flow.name, account.flows.values());
 
-  const { data: criado, error: insErr } = await supabase
+  const { data: created, error: insErr } = await supabase
     .from("followup_flow_pointers")
     .insert({
       organization_id: activeOrg.orgId,
-      name: nome,
+      name: name,
       status: "draft",
-      draft_graph: resultado.graph,
-      trigger_config: resultado.trigger_config,
-      handoff_policy: arquivo.data.flow.handoff_policy,
-      send_when_assigned: arquivo.data.flow.send_when_assigned,
+      draft_graph: result.graph,
+      trigger_config: result.trigger_config,
+      handoff_policy: file.data.flow.handoff_policy,
+      send_when_assigned: file.data.flow.send_when_assigned,
       surface,
     })
     .select("*")
     .single();
 
-  if (insErr || !criado) {
+  if (insErr || !created) {
     if (insErr?.code === "23505") {
-      return fail("conflict", t("Já existe um fluxo com este nome."), 409, { requestId });
+      return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", insErr?.message ?? "followup_flow_import_failed", 500, {
       requestId,
@@ -161,18 +148,18 @@ export async function POST(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     organizationId: activeOrg.orgId,
     resourceType: "followup_flow_pointer",
-    resourceId: criado.id,
+    resourceId: created.id,
     requestId,
-    // Contagens e códigos, nunca o texto das mensagens do fluxo.
+    // Counts and codes, never the flow messages' text.
     metadata: {
-      name: nome,
+      name: name,
       surface,
-      nodes: resultado.graph.nodes.length,
-      edges: resultado.graph.edges.length,
-      trigger_kind: resultado.trigger_config.kind,
-      pendencias: resultado.pendencias.map((p) => p.codigo),
+      nodes: result.graph.nodes.length,
+      edges: result.graph.edges.length,
+      trigger_kind: result.trigger_config.kind,
+      pendencias: result.pendencias.map((p) => p.codigo),
     },
   });
 
-  return ok({ flow: criado, pendencias: resultado.pendencias }, { requestId, status: 201 });
+  return ok({ flow: created, pendencias: result.pendencias }, { requestId, status: 201 });
 }

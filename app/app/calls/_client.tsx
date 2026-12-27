@@ -1,5 +1,5 @@
 "use client";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState, type FormEvent } from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,15 +26,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { useT } from "@/hooks/i18n/useT";
 import { useCallsQuery, useDialCall, type CallRow } from "@/hooks/calls/useCallsQuery";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 
-function fmtDate(iso: string | null, idioma: string): string {
+function fmtDate(iso: string | null, language: string): string {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleString(idioma, { hour12: false });
+    return new Date(iso).toLocaleString(language, { hour12: false });
   } catch {
     return iso;
   }
@@ -48,23 +48,23 @@ function fmtDuration(seconds: number | null): string {
 }
 
 const STATUS_LABEL: Record<CallRow["status"], string> = {
-  ringing: "Chamando",
-  in_progress: "Em andamento",
-  completed: "Concluída",
-  no_answer: "Não atendida",
-  busy: "Ocupado",
-  failed: "Falhou",
-  canceled: "Cancelada",
+  ringing: "Calling",
+  in_progress: "In progress",
+  completed: "Completed",
+  no_answer: "Not answered",
+  busy: "Busy",
+  failed: "Failed",
+  canceled: "Canceled",
 };
 
-/** Número de quem ligou/foi ligado — o CLIENTE, não a linha da clínica. */
+/** Caller or callee number: the CUSTOMER's, not the clinic's line. */
 function counterpartNumber(call: CallRow): string {
   return call.direction === "outbound" ? call.to_number : call.from_number;
 }
 
-/** Identificador de ligações: nome do contato, com fallback pro número — regra única em rotuloDoContato. */
+/** Call label: contact name with a fallback to the number, using the rule in rotuloDoContato. */
 function counterpartLabel(call: CallRow): string {
-  return rotuloDoContato({
+  return contactLabel({
     display_name: call.contact?.display_name,
     name: call.contact?.name,
     phone_number: counterpartNumber(call),
@@ -73,8 +73,8 @@ function counterpartLabel(call: CallRow): string {
 
 function DialerDialog() {
   const t = useT();
-  // O exemplo do número é do país da organização, não « +55 » em duro.
-  const telefoneExemplo = useTelefoneExemplo();
+  // The example number uses the organization's country, not a hardcoded « +55 ».
+  const examplePhoneNumber = useExamplePhone();
   const [open, setOpen] = useState(false);
   const [toNumber, setToNumber] = useState("");
   const dial = useDialCall();
@@ -95,22 +95,22 @@ function DialerDialog() {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>{t("Nova ligação")}</Button>
+        <Button>{t("New call")}</Button>
       </DialogTrigger>
       <DialogContent className="max-w-sm">
         <form onSubmit={handleSubmit}>
           <DialogHeader>
-            <DialogTitle>{t("Nova ligação")}</DialogTitle>
+            <DialogTitle>{t("New call")}</DialogTitle>
             <DialogDescription>
-              {t("A IA liga pra esse número e conduz a chamada — falar você mesmo ainda não está disponível.")}
+              {t("AI calls this number and runs the call — speaking yourself isn't available yet.")}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-2 py-4">
-            <Label htmlFor="dialer-number">{t("Número")}</Label>
+            <Label htmlFor="dialer-number">{t("Number")}</Label>
             <Input
               id="dialer-number"
               type="tel"
-              placeholder={telefoneExemplo}
+              placeholder={examplePhoneNumber}
               value={toNumber}
               onChange={(e) => setToNumber(e.target.value)}
               autoFocus
@@ -120,7 +120,7 @@ function DialerDialog() {
           </div>
           <DialogFooter>
             <Button type="submit" disabled={dial.isPending || toNumber.trim().length < 8}>
-              {dial.isPending ? t("Ligando…") : t("Ligar com IA")}
+              {dial.isPending ? t("Turning on…") : t("Call with AI")}
             </Button>
           </DialogFooter>
         </form>
@@ -131,9 +131,9 @@ function DialerDialog() {
 
 export function CallsClient() {
   const t = useT();
-  // A data segue o idioma de quem lê — `tests/unit/i18n-a-data-segue-o-idioma`
-  // reprova `toLocaleString("pt-BR")` fixo.
-  const idioma = useTagDeIdioma();
+  // The date follows the reader's language: `tests/unit/i18n-a-data-segue-o-idioma`
+  // rejects a fixed `toLocaleString("pt-BR")`.
+  const language = useLanguageTag();
   const { data: calls, isLoading } = useCallsQuery();
   const [selected, setSelected] = useState<CallRow | null>(null);
 
@@ -141,9 +141,9 @@ export function CallsClient() {
     <div className="flex h-full flex-col gap-6 p-6">
       <header className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Chamadas")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Calls")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Histórico de ligações (voz por IA) com transcrição.")}
+            {t("Call history (AI voice) with transcription.")}
           </p>
         </div>
         <DialerDialog />
@@ -160,12 +160,12 @@ export function CallsClient() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>{t("Data")}</TableHead>
-                <TableHead>{t("Direção")}</TableHead>
-                <TableHead>{t("Quem é")}</TableHead>
+                <TableHead>{t("Date")}</TableHead>
+                <TableHead>{t("Direction")}</TableHead>
+                <TableHead>{t("Who it is")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
-                <TableHead>{t("Atendido por")}</TableHead>
-                <TableHead>{t("Duração")}</TableHead>
+                <TableHead>{t("Answered by")}</TableHead>
+                <TableHead>{t("Duration")}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -175,20 +175,20 @@ export function CallsClient() {
                   className="cursor-pointer"
                   onClick={() => setSelected(call)}
                 >
-                  <TableCell>{fmtDate(call.started_at, idioma)}</TableCell>
-                  <TableCell>{call.direction === "outbound" ? t("Saída") : t("Entrada")}</TableCell>
+                  <TableCell>{fmtDate(call.started_at, language)}</TableCell>
+                  <TableCell>{call.direction === "outbound" ? t("Expense") : t("Income")}</TableCell>
                   <TableCell className="font-medium">{counterpartLabel(call)}</TableCell>
                   <TableCell>
                     <Badge variant="outline">{t(STATUS_LABEL[call.status])}</Badge>
                   </TableCell>
-                  <TableCell>{call.handled_by === "ai" ? t("IA") : t("Humano")}</TableCell>
+                  <TableCell>{call.handled_by === "ai" ? t("AI") : t("Human")}</TableCell>
                   <TableCell>{fmtDuration(call.duration_seconds)}</TableCell>
                 </TableRow>
               ))}
               {(calls ?? []).length === 0 && (
                 <TableRow>
                   <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                    {t("Nenhuma chamada ainda.")}
+                    {t("No calls yet.")}
                   </TableCell>
                 </TableRow>
               )}
@@ -203,11 +203,11 @@ export function CallsClient() {
             <>
               <DialogHeader>
                 <DialogTitle>
-                  {t("Chamada com")} {counterpartLabel(selected)}
+                  {t("Call with")} {counterpartLabel(selected)}
                 </DialogTitle>
                 <DialogDescription>
-                  {fmtDate(selected.started_at, idioma)} ·{" "}
-                  {selected.direction === "outbound" ? t("Saída") : t("Entrada")} ·{" "}
+                  {fmtDate(selected.started_at, language)} ·{" "}
+                  {selected.direction === "outbound" ? t("Expense") : t("Income")} ·{" "}
                   {t(STATUS_LABEL[selected.status])}
                 </DialogDescription>
               </DialogHeader>
@@ -228,13 +228,13 @@ export function CallsClient() {
                             ? "Iara"
                             : counterpartLabel(selected)}
                         </div>
-                        {turn.text || <span className="italic opacity-60">{t("(sem áudio detectado)")}</span>}
+                        {turn.text || <span className="italic opacity-60">{t("(no audio detected)")}</span>}
                       </div>
                     ))}
                   </div>
                 ) : (
                   <p className="py-8 text-center text-sm text-muted-foreground">
-                    {t("Sem transcrição pra esta chamada.")}
+                    {t("No transcription for this call.")}
                   </p>
                 )}
               </ScrollArea>

@@ -12,25 +12,25 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-let gravado: Record<string, unknown> | null = null;
-let filtroDoCas: string | null = null;
+let storedValue: Record<string, unknown> | null = null;
+let casFilter: string | null = null;
 
-function banco({ settings, erroNaLeitura = false, outroGravou = false }: {
+function database({ settings, erroNaLeitura: settingsReadError = false, outroGravou: anotherWriterSaved = false }: {
   settings: Record<string, unknown> | null;
   erroNaLeitura?: boolean;
   outroGravou?: boolean;
 }) {
-  const escrita = {
-    eq: () => escrita,
-    is: () => escrita,
-    filter: (_c: string, _o: string, valor: string) => {
-      filtroDoCas = valor;
-      return escrita;
+  const writeResult = {
+    eq: () => writeResult,
+    is: () => writeResult,
+    filter: (_client: string, _organization: string, value: string) => {
+      casFilter = value;
+      return writeResult;
     },
-    select: () => escrita,
+    select: () => writeResult,
     maybeSingle: async () => {
-      if (outroGravou) gravado = null;
-      return { data: outroGravou ? null : { id: ORG_ID }, error: null };
+      if (anotherWriterSaved) storedValue = null;
+      return { data: anotherWriterSaved ? null : { id: ORG_ID }, error: null };
     },
   };
   return {
@@ -38,25 +38,25 @@ function banco({ settings, erroNaLeitura = false, outroGravou = false }: {
       select: () => ({
         eq: () => ({
           maybeSingle: async () =>
-            erroNaLeitura
+            settingsReadError
               ? { data: null, error: { message: "fora do ar" } }
               : { data: { settings }, error: null },
         }),
       }),
-      update: (linha: { settings: Record<string, unknown> }) => {
-        gravado = linha.settings;
-        return escrita;
+      update: (row: { settings: Record<string, unknown> }) => {
+        storedValue = row.settings;
+        return writeResult;
       },
     }),
   };
 }
 
-async function patch(corpo: unknown): Promise<Response> {
+async function patch(requestBody: unknown): Promise<Response> {
   const { PATCH } = await import("./route");
   return PATCH(
     new NextRequest("http://localhost/api/v1/settings/catalogo", {
       method: "PATCH",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(requestBody),
       headers: { "content-type": "application/json" },
     }),
   );
@@ -64,8 +64,8 @@ async function patch(corpo: unknown): Promise<Response> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  gravado = null;
-  filtroDoCas = null;
+  storedValue = null;
+  casFilter = null;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: "u1", idioma: "pt-BR" },
@@ -74,77 +74,77 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/settings/catalogo", () => {
-  it("liga a chave sem encostar no resto da configuração, e audita", async () => {
+  it("enables the setting without touching the rest of the configuration and audits it", async () => {
     const settings = { proposals: { enabled: true }, catalogo: { outra: 1 } };
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings }) as never);
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings }) as never);
 
     const r = await patch({ apresentacao: true });
 
     expect(r.status).toBe(200);
-    expect(gravado).toEqual({ proposals: { enabled: true }, catalogo: { outra: 1, apresentacao: true } });
-    expect(filtroDoCas).toBe(JSON.stringify(settings));
+    expect(storedValue).toEqual({ proposals: { enabled: true }, catalogo: { outra: 1, apresentacao: true } });
+    expect(casFilter).toBe(JSON.stringify(settings));
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "catalogo.apresentacao_changed", organizationId: ORG_ID }),
     );
   });
 
-  it("desliga sem apagar o resto do bloco", async () => {
+  it("disables the setting without deleting the rest of the block", async () => {
     const settings = { catalogo: { outra: 1, apresentacao: true } };
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings }) as never);
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings }) as never);
 
     expect((await patch({ apresentacao: false })).status).toBe(200);
-    expect(gravado).toEqual({ catalogo: { outra: 1, apresentacao: false } });
+    expect(storedValue).toEqual({ catalogo: { outra: 1, apresentacao: false } });
   });
 
-  it("a chave Capacidade grava só ela e audita com a ação própria (#3472)", async () => {
+  it("the Capacity setting writes only its own value and audits with its own action (#3472)", async () => {
     const settings = { catalogo: { apresentacao: true } };
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings }) as never);
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings }) as never);
 
     expect((await patch({ capacidade: true })).status).toBe(200);
-    expect(gravado).toEqual({ catalogo: { apresentacao: true, capacidade: true } });
+    expect(storedValue).toEqual({ catalogo: { apresentacao: true, capacidade: true } });
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({ action: "catalogo.capacidade_changed", metadata: { capacidade: true } }),
     );
   });
 
-  it("as duas chaves no mesmo corpo gravam e auditam cada uma", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings: null }) as never);
+  it("writes and audits both settings when they share a request body", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings: null }) as never);
 
     expect((await patch({ apresentacao: false, capacidade: true })).status).toBe(200);
-    expect(gravado).toEqual({ catalogo: { apresentacao: false, capacidade: true } });
+    expect(storedValue).toEqual({ catalogo: { apresentacao: false, capacidade: true } });
     expect(vi.mocked(audit).mock.calls.map(([e]) => e.action).sort()).toEqual([
       "catalogo.apresentacao_changed",
       "catalogo.capacidade_changed",
     ]);
   });
 
-  it("corpo sem chave nenhuma é 422, não um salvar vazio", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings: {} }) as never);
+  it("a body with neither setting gets 422 rather than an empty save", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings: {} }) as never);
     expect((await patch({})).status).toBe(422);
-    expect(gravado).toBeNull();
+    expect(storedValue).toBeNull();
   });
 
-  it("escrita concorrente vira 409, sem auditar", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings: {}, outroGravou: true }) as never);
+  it("a concurrent write returns 409 without auditing", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings: {}, outroGravou: true }) as never);
     expect((await patch({ apresentacao: true })).status).toBe(409);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("leitura que falhou não grava: settings vazio apagaria a configuração", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings: null, erroNaLeitura: true }) as never);
+  it("does not write after a read fails: empty settings would erase the configuration", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings: null, erroNaLeitura: true }) as never);
     expect((await patch({ apresentacao: true })).status).toBe(500);
-    expect(gravado).toBeNull();
+    expect(storedValue).toBeNull();
   });
 
-  it("recusa o que não é booleano", async () => {
-    vi.mocked(createAdminClient).mockReturnValue(banco({ settings: {} }) as never);
+  it("rejects non-boolean values", async () => {
+    vi.mocked(createAdminClient).mockReturnValue(database({ settings: {} }) as never);
     expect((await patch({ apresentacao: "true" })).status).toBe(422);
     expect((await patch({ capacidade: "true" })).status).toBe(422);
-    expect(gravado).toBeNull();
+    expect(storedValue).toBeNull();
   });
 
-  it("a chave é do admin, o mesmo papel da tela que a hospeda", async () => {
+  it("the setting requires admin, the same role as its page", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(null, { status: 403 }),

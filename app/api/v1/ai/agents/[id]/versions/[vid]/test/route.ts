@@ -1,103 +1,65 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/agents/:id/versions/:vid/test (admin)
- *
- * Spec 10 §4.4. Cria ai_agent_runs com is_dry_run=true e executa o runtime
- * real. ⚠️ Não é mais `callInternalRuntime` → `runAgent`, como esta linha
- * afirmou por vários releases: aquele runtime (`lib/ai/runtime`) está aposentado
- * desde a Fase 0 — o cron `agent-dispatcher` responde `deprecated: true`. Quem
- * roda hoje é `testAgentVersion` (`lib/agent-engine/agent/sandbox.ts`), o mesmo
- * motor do turno de WhatsApp, em modo prévia. Para conferir sem acreditar nesta
- * linha, leia a chamada mais abaixo.
- *
- * ⚠️ Esta rota é o ÚNICO escritor vivo de `ai_agent_runs`. O caminho normal
- * (WhatsApp) não abre linha nenhuma ali — ele registra em `llm_calls`. Quem
- * procurar o turno real nesta tabela não acha, e não é defeito desta rota.
- *
- * INTERNAL_AGENT_RUN_STUB=true troca a execução por um trace fabricado —
- * serve para exercitar o render da UI sem gastar token, e NÃO é o default:
- * numa instalação nova, "Testar agente" tem que testar o agente.
- *
- * Crítico: dry_run=true → bypass do partial unique
- *   ai_agent_runs_one_running_per_conv (que filtra is_dry_run=false), por
- *   isso múltiplos tests simultâneos pra mesma conversation não conflitam.
- *
- * Sample contact é apenas pra contexto do prompt — nunca toca contacts/conversations
- * tables, nunca chama WAHA, nunca cria messages.outbound.
- */
+/** POST /api/v1/ai/agents/:id/versions/:vid/test (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
   testRunSchema,
-  LIMITE_DO_HISTORICO_EM_MENSAGENS,
-  LIMITE_DO_HISTORICO_EM_CARACTERES,
+  HISTORY_MESSAGE_LIMIT,
+  HISTORY_CHARACTER_LIMIT,
 } from "@/lib/ai/agents/validation";
-import { perguntaDoTeste, respostaDoTeste } from "@/lib/ai/agents/texto-do-teste";
-import { avaliarRespostaDeTeste } from "@/lib/ai/agents/avaliar-resposta-de-teste";
-import { ehFalhaDoBanco } from "@/lib/ai/agents/falha-do-banco";
+import { testQuestion, testReply } from "@/lib/ai/agents/test-text";
+import { evaluateTestReply } from "@/lib/ai/agents/evaluate-test-reply";
+import { isDatabaseFailure } from "@/lib/ai/agents/database-failure";
 import { testAgentVersion } from "@/lib/agent-engine/agent/sandbox";
-import { codigo } from "@/lib/agent-engine/agent/recibo-do-traco";
+import { readCode } from "@/lib/agent-engine/agent/trace-receipt";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
-import { LlmConteudoBloqueadoError } from "@/lib/agent-engine/edge/llm/conteudo-bloqueado";
+import { LlmContentBlockedError } from "@/lib/agent-engine/edge/llm/blocked-content";
 
 export const dynamic = "force-dynamic";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * A frase que a tela diz quando a falha é do PROVEDOR (chave recusada, modelo
- * fora de `enabled_models`, cota, endereço próprio sem chave) — ou quando não
- * dá para provar de onde veio. É a frase de antes do #4020, e ela continua
- * certa para esse caso: o que estava errado era usá-la para tudo.
+ * The message shown when the failure is from the PROVIDER (rejected key, model
+ * outside `enabled_models`, quota, own endpoint without a key) — or when …
  */
-const MENSAGEM_GENERICA =
-  "Não foi possível executar o teste. Confira modelo, credencial e materiais do agente.";
+const GENERIC_MESSAGE =
+  "We couldn't run the test. Check the agent's model, credential and materials.";
 
 /**
- * Código de wire da falha de banco. Declarado em `lib/api/errors.ts`: `fail()`
- * aceita qualquer string, então só é contrato se estiver na lista.
+ * Wire code for a database failure. Declared in `lib/api/errors.ts`: `fail()`
+ * accepts any string, so it is only a contract if it is in the list.
  */
-const MENSAGEM_BANCO_CODIGO = "preview_banco_indisponivel";
+const DATABASE_FAILURE_CODE = "preview_banco_indisponivel";
 
 /**
- * A frase para quando o banco não atendeu. Ela precisa NEGAR a orientação da
- * genérica ("não é modelo nem credencial"), senão quem lê refaz o que já fez —
- * foi exatamente esse o atrito do #4020 — e apontar onde está o erro cru, que
- * continua sendo o log do app (mesmo marcador de sempre).
+ * The message for when the database did not respond. It must CONTRADICT the
+ * generic guidance ("not the model or credential"), or readers repeat what they …
  */
-const MENSAGEM_BANCO =
-  "Não foi possível executar o teste: o banco de dados não respondeu (indisponibilidade ou tempo esgotado). Modelo e credencial do agente não têm relação com esta falha — tente de novo em instantes. O motivo exato fica no log do app, em [ai.test].";
+const DATABASE_FAILURE_MESSAGE =
+  "We couldn't run the test: the database didn't respond (unavailable or timed out). The agent's model and credential have nothing to do with this failure — try again in a moment. The exact reason is in the app log, under [ai.test].";
 
 type Ctx = { params: Promise<{ id: string; vid: string }> };
 
-/**
- * Fecha a linha do run — e RECLAMA se não conseguir.
- *
- * O INSERT desta rota sempre checou o erro; os dois UPDATEs não checavam
- * nenhum, e foi por isso que um status fora do CHECK pôde ficar dois releases
- * no código sem ninguém ver. Falhar aqui não derruba o teste (o resultado já
- * está pronto e vai para a tela de qualquer jeito), mas tem que deixar rastro:
- * um update de fechamento que não fecha é exatamente o defeito que se quer
- * enxergar.
- */
-async function atualizarRun(
+/** Closes the run row — and REPORTS if it cannot. */
+async function updateRun(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
   runId: string,
   requestId: string,
-  campos: Record<string, unknown>,
+  fields: Record<string, unknown>,
 ): Promise<void> {
   const { error } = await admin
     .from("ai_agent_runs")
-    .update(campos)
+    .update(fields)
     .eq("organization_id", organizationId)
     .eq("id", runId);
   if (error) {
@@ -105,7 +67,7 @@ async function atualizarRun(
       request_id: requestId,
       run_id: runId,
       organization_id: organizationId,
-      status_pretendido: campos.status,
+      status_pretendido: fields.status,
       error: error.message,
     });
   }
@@ -118,7 +80,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id, vid } = await ctx.params;
   if (!UUID_RX.test(id) || !UUID_RX.test(vid)) {
-    return fail("invalid_request", "ids inválidos.", 400, { requestId });
+    return fail("invalid_request", "invalid ids.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -129,43 +91,40 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents_test", requestId);
-  if (teto) return teto;
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents_test", requestId);
+  if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   /**
-   * #4424 — o histórico do teste é recusado ANTES de qualquer trabalho, com uma
-   * frase legível e 400 (o corpo está semanticamente errado, não malformado em
-   * um campo). Os limites são os mesmos que o schema e o painel usam: sem eles,
-   * cada turno reenviaria a conversa inteira e o custo do teste cresceria sem
-   * teto. `sample_message` não entra na conta — history é só o PASSADO.
+   * #4424 — test history is rejected BEFORE any work, with a readable message
+   * and 400 (the body is semantically wrong, not malformed in …
    */
-  const historicoPedido = (raw as { history?: unknown } | null)?.history;
-  if (Array.isArray(historicoPedido)) {
-    const caracteres = historicoPedido.reduce<number>((total, m) => {
-      const corpo =
+  const requestedHistory = (raw as { history?: unknown } | null)?.history;
+  if (Array.isArray(requestedHistory)) {
+    const characterCount = requestedHistory.reduce<number>((total, m) => {
+      const messageBody =
         m && typeof m === "object" && "body" in m && typeof m.body === "string"
           ? m.body.trim().length
           : 0;
-      return total + corpo;
+      return total + messageBody;
     }, 0);
     if (
-      historicoPedido.length > LIMITE_DO_HISTORICO_EM_MENSAGENS ||
-      caracteres > LIMITE_DO_HISTORICO_EM_CARACTERES
+      requestedHistory.length > HISTORY_MESSAGE_LIMIT ||
+      characterCount > HISTORY_CHARACTER_LIMIT
     ) {
       return fail(
         "invalid_request",
         t(
-          "O histórico da conversa passou do limite: até 30 mensagens e 20.000 caracteres. Recomece a conversa para seguir.",
+          "The conversation history went over the limit: up to 30 messages and 20,000 characters. Restart the conversation to continue.",
         ),
         400,
         { requestId },
@@ -174,7 +133,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   }
   const parsed = testRunSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -182,13 +141,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // #2237 — esta rota só precisa saber que a versão existe (na org e no
-  // agente certos) e qual é o canal dela. A config que o Testar usa — prompt,
-  // modelo, ferramentas, `knowledge_source_ids` — o runtime do preview
-  // RECARREGA por versionId (`loadAgentVersionConfig` → `agent-config.ts`).
-  // A lista de 11 colunas que morava aqui era uma cópia que ninguém lia e que
-  // envelheceu sozinha (faltava `knowledge_source_ids`); ler só o que se usa
-  // não deixa cópia para envelhecer. O teste da rota cobra isso.
+  // #2237 — this route only needs to know that the version exists (in the right
+  // organization and agent) and which channel it uses.
   const { data: version } = await admin
     .from("ai_agent_versions")
     .select(
@@ -199,7 +153,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("agent_id", id)
     .maybeSingle();
 
-  if (!version) return fail("not_found", t("Version não encontrada."), 404, { requestId });
+  if (!version) return fail("not_found", t("Version not found."), 404, { requestId });
 
   const startedAt = new Date();
 
@@ -216,20 +170,16 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       outbound_message_id: null,
       status: "running",
       is_dry_run: true,
-      // #4426: a PERGUNTA entra no nascimento da linha. É o que a aba
-      // "Execuções" não tinha: o custo do teste ficava registrado e o que se
-      // perguntou sumia com o próximo teste (`setResult(null)` no painel).
-      // A resposta vem no fechamento, logo abaixo — e se o turno falhar, esta
-      // metade fica: a pergunta que quebrou o teste é justamente a que se quer
-      // reler.
-      input_text: perguntaDoTeste(parsed.data.sample_message),
+      // #4426: the QUESTION is stored when the row is created. The "Runs" tab
+      // did not have this before:
+      input_text: testQuestion(parsed.data.sample_message),
       started_at: startedAt.toISOString(),
     })
     .select("id")
     .single();
 
   if (runErr || !runRow) {
-    return fail("internal_error", "Erro ao iniciar test run.", 500, { requestId });
+    return fail("internal_error", "Error starting test run.", 500, { requestId });
   }
 
   let resultPayload: Record<string, unknown>;
@@ -247,103 +197,71 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       channelId: version.channel_session_id,
     });
     const finalText = result.candidates.map((c) => c.body).join("\n\n");
-    // #2490 — mídia pendente é teste REPROVADO, mesmo com candidato na mão: o
-    // `send_message` que falhou a foto devolveu erro ao modelo, e aprovar a tela
-    // com aquela resposta seria exatamente o "passou sem preparar" da issue.
-    const midiaPendente =
+    // #2490 — pending media means the test FAILED, even when a candidate is available:
+    const hasPendingMedia =
       result.midia.some((m) => m.falha !== undefined) ||
-      // #4129 — o material da empresa entra na MESMA régua: dry-run com arquivo
-      // não preparado é teste reprovado, nunca "aprovado com pendência".
+      // #4129 — company materials use the SAME rule: a dry run with an unprepared
+      // file fails the test; it is never "approved with pending work."
       result.materiais.some((m) => m.falha !== undefined);
     resultPayload = {
       run_id: runRow.id,
-      status: result.candidates.length && !midiaPendente ? "ok" : "blocked",
+      status: result.candidates.length && !hasPendingMedia ? "ok" : "blocked",
       latency_ms: Date.now() - startedAt.getTime(),
       final_text: finalText,
       tool_calls: result.proposals,
       ...result,
-      // #4424 — o `erro` de cada ferramenta é texto livre do coletor; a tela
-      // recebe o mesmo vocabulário fechado do leitor do traço (`codigo()`).
-      ferramentas: (result.ferramentas ?? []).map((f) => ({ ...f, erro: codigo(f.erro) })),
+      // #4424 — each tool's `erro` is free text from the collector; the screen
+      // receives the same closed vocabulary as the trace reader (`codigo()`).
+      ferramentas: (result.ferramentas ?? []).map((f) => ({ ...f, erro: readCode(f.erro) })),
       stub: process.env.INTERNAL_AGENT_RUN_STUB === "true",
-      guardrails: avaliarRespostaDeTeste(finalText, result.midia),
+      guardrails: evaluateTestReply(finalText, result.midia),
     };
-    // ⚠️ `completed`, não `"ok"`. O CHECK da coluna aceita
-    // pending|running|completed|failed|aborted|handoff — `"ok"` é o vocabulário
-    // de `llm_calls`, que é outra tabela. Enquanto esteve `"ok"` aqui, TODO
-    // update era rejeitado pelo Postgres com 23514 e o erro era descartado (o
-    // `await` não olhava `error`, ao contrário do INSERT logo acima): a linha
-    // nascia `running` e morria `running`, em toda instalação, para sempre.
-    // Medido numa VPS v1.20.0: 16 execuções, 16 linhas em `running`.
-    await atualizarRun(admin, organizationId, runRow.id, requestId, {
+    // ⚠️ `completed`, not `"ok"`. The column CHECK accepts
+    // pending|running|completed|failed|aborted|handoff — `"ok"` is the vocabulary …
+    await updateRun(admin, organizationId, runRow.id, requestId, {
       status: "completed",
       completed_at: new Date().toISOString(),
       latency_ms: Date.now() - startedAt.getTime(),
-      // #4426: a RESPOSTA final, o MESMO texto que o painel mostrou ao vivo.
-      // Antes ela só existia no corpo da resposta HTTP: quem abrisse a linha
-      // depois via tokens, custo e "Sem trace disponível." — o histórico
-      // guardava o preço do teste e não o que ele respondeu.
-      output_text: respostaDoTeste(finalText),
-      // `steps_count`, `tokens_in`, `tokens_out` e `cost_cents` seguem em zero
-      // de propósito: o turno de prévia não devolve essas contagens à rota, e
-      // gravar `candidates.length` no lugar de passos seria um número errado com
-      // cara de certo. Quem tem o dado é `llm_calls` (`purpose='agent_preview'`),
-      // e ligar as duas é trabalho à parte — não se conserta um zero honesto com
-      // um palpite.
+      // #4426: the final ANSWER, the SAME text the panel showed live.
+      // Before, it existed only in the HTTP response body:
+      output_text: testReply(finalText),
+      // `steps_count`, `tokens_in`, `tokens_out` and `cost_cents` remain zero
+      // intentionally:
       tool_calls: JSON.parse(JSON.stringify(result.proposals)),
     });
   } catch (err) {
-    // ⚠️ Este `catch` era vazio, e engolir o erro aqui é o que tornava o
-    // problema INDIAGNOSTICÁVEL: o teste falhava, a tela dizia uma frase
-    // genérica sobre modelo e credencial, e a causa real não existia em lugar
-    // nenhum — nem no log, nem na linha do run, nem na resposta.
-    //
-    // #4020 — e a frase genérica não podia ser a resposta para TUDO. Ela manda
-    // conferir modelo, credencial e materiais, e é a orientação certa quando a
-    // falha é do provedor; quando o banco não responde (`Query read timeout`),
-    // ela manda a pessoa reinstalar uma credencial que está boa. Duas
-    // instalações fizeram exatamente isso. O erro cru continua indo para o log
-    // e para a linha do run (quem depura precisa dele); o que muda é a
-    // TRADUÇÃO para a tela, e ela só afirma "banco" com prova.
-    const mensagem = err instanceof Error ? err.message : String(err);
+    // ⚠️ This `catch` used to be empty, and swallowing the error here made the
+    // problem IMPOSSIBLE TO DIAGNOSE:
+    const message = err instanceof Error ? err.message : String(err);
     logger.error("[ai.test] o teste do agente falhou", {
       request_id: requestId,
       run_id: runRow.id,
       agent_id: id,
       version_id: vid,
       organization_id: organizationId,
-      error: mensagem,
+      error: message,
     });
-    const falhaDoBanco = ehFalhaDoBanco(err);
-    await atualizarRun(admin, organizationId, runRow.id, requestId, {
+    const databaseFailure = isDatabaseFailure(err);
+    await updateRun(admin, organizationId, runRow.id, requestId, {
       status: "failed",
       completed_at: new Date().toISOString(),
       latency_ms: Date.now() - startedAt.getTime(),
-      // O código guardado diz a NATUREZA da falha para quem for diagnosticar
-      // depois; antes era sempre `preview_failed`, o que fazia um timeout de
-      // banco parecer problema de configuração de agente também na tabela.
-      error_code: falhaDoBanco ? "preview_banco_indisponivel" : "preview_failed",
-      // Guardado na linha para quem for diagnosticar depois. A tela NUNCA lê
-      // este texto: ela recebe a frase da causa (a de banco ou a genérica),
-      // porque `message` de driver pode carregar host, usuário e SQL.
-      error_message: mensagem.slice(0, 2000),
+      // The stored code tells the NATURE of the failure for later diagnosis;
+      error_code: databaseFailure ? "preview_banco_indisponivel" : "preview_failed",
+      // Stored in the row for later diagnosis. The screen NEVER reads this text:
+      error_message: message.slice(0, 2000),
     });
-    if (err instanceof LlmConteudoBloqueadoError) {
-      // Recusa nossa, com texto próprio e sem detalhe interno — não é caso de
-      // banco nem de credencial, e a frase já é a explicação.
+    if (err instanceof LlmContentBlockedError) {
+      // Our rejection, with its own message and no internal details — this is
+      // neither a database nor credential issue, and the message explains it.
       return fail("preview_failed", err.message, 422, { requestId });
     }
-    if (falhaDoBanco) {
-      // 502, não 422: não há nada para a pessoa corrigir na configuração do
-      // agente — a dependência é que não atendeu. E 502, não 503:
-      // `lib/api/client.ts` repete sozinho todo POST que recebe 503
-      // (RETRYABLE_STATUSES), e esta rota não é idempotente — cada repetição
-      // cria um run e roda o turno inteiro, inclusive o modelo pago (#783).
-      // 502 é o mesmo "a dependência não respondeu" de `channel_unavailable`
-      // e `wacalls_error`, e o cliente não o repete.
-      return fail(MENSAGEM_BANCO_CODIGO, t(MENSAGEM_BANCO), 502, { requestId });
+    if (databaseFailure) {
+      // 502, not 422: there is nothing to fix in the agent configuration —
+      // the dependency did not respond.
+      return fail(DATABASE_FAILURE_CODE, t(DATABASE_FAILURE_MESSAGE), 502, { requestId });
     }
-    return fail("preview_failed", t(MENSAGEM_GENERICA), 422, { requestId });
+    return fail("preview_failed", t(GENERIC_MESSAGE), 422, { requestId });
   }
 
   void audit({

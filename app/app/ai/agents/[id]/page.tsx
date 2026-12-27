@@ -5,24 +5,24 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { idsDosProvedoresOferecidos } from "@/lib/ai/pontos/provedores-oferecidos";
+import { offeredProviderIds } from "@/lib/ai/points/providers-offered";
 import type { AgentRow } from "@/hooks/ai/useAgent";
 import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 import { LegacyRecovery } from "./_components/LegacyRecovery";
 import { AgentOperation } from "./_components/AgentOperation";
-import type { MaterialDoAcervo } from "./_components/BasesDoAgente";
+import type { CollectionMaterial } from "./_components/BasesAgent";
 import { AgentTabs } from "./_components/AgentTabs";
 import { AgentEditorClient } from "./_client";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
-import { coberturaDoFunil, type EtapaDoMapa } from "@/lib/leads/agent-mapping";
-import type { CoberturaPorFunil } from "./_components/FunisDoAgente";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { escolherVersoesDaTela } from "@/lib/ai/agents/versoes-da-tela";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { skillsDisponiveis } from "@/lib/ai/skills/skills-do-agente";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
+import { pipelineCoverage, type MappingStage } from "@/lib/leads/agent-mapping";
+import type { CoverageByPipeline } from "./_components/PipelinesAgent";
+import { readEnvironment } from "@/lib/installation/environment";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { chooseDisplayVersions } from "@/lib/ai/agents/screen-versions";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
+import { availableSkills } from "@/lib/ai/skills/skills-agent";
 
 export const dynamic = "force-dynamic";
 
@@ -36,17 +36,13 @@ const CREDENTIAL_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 /**
- * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
- * Credenciais.
- *
- * Sai de `lerAmbiente`, a mesma leitura que o retrato da instalação usa — uma
- * segunda lista de nomes de variável divergiria no dia em que um provedor novo
- * entrasse.
+ * Providers whose key came with the INSTALLATION (`.env`), not from the
+ * Credentials screen.
  */
-function provedoresDaInstalacao(): string[] {
-  const a = lerAmbiente();
+function installationProviders(): string[] {
+  const a = readEnvironment();
   return Object.entries(a.chavesDeProvedor)
-    .filter(([, tem]) => tem)
+    .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
 }
 
@@ -73,29 +69,8 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   const agent = agentRow as unknown as AgentRow;
   const readOnly = ROLE_RANK[activeOrg.role] < ROLE_RANK.admin;
 
-  // Agente de voz não passa pelo fluxo de versão/publicação (esse é todo
-  // desenhado em torno de `channel_session_id`, um número de WhatsApp
-  // conectado -- uma ligação nem tem isso). O editor simples
-  // (system_prompt + config direto em `ai_agents`, sem versão) é o que se
-  // aplica: mesma tela que já existe pra config geral/modelo/RAG/voz,
-  // sem forçar o agente de voz a fingir que tem canal do WhatsApp.
-  //
-  // ─── A EXCEÇÃO AO EDITOR LEGADO, E A CONDIÇÃO QUE A ENCERRA (issue #456) ───
-  //
-  // O editor legado é PROIBIDO no resto desta página, e com razão: editar o
-  // prompt por ele gravava em `ai_agents.system_prompt` enquanto o motor do
-  // WhatsApp lia a linha de `ai_agent_versions` apontada por
-  // `published_version_id` — a tela mostrava um texto e o agente respondia com
-  // outro. Aqui ele é o CERTO pelo mesmo critério: para voz, tela e motor leem
-  // o MESMO lugar (`getActiveVoiceAgent` em `lib/ai/agents.ts` busca
-  // `system_prompt` de `ai_agents`, e `workers/voice-agent/index.ts` manda esse
-  // texto para a Realtime).
-  //
-  // A exceção vale enquanto esse fato valer. No dia em que a voz ganhar versão
-  // publicada e passar a resolver por `published_version_id`, este ramo SAI e a
-  // tela passa ao editor de versões — e quem avisa não é a memória de ninguém:
-  // `tests/unit/prompt-editado-e-o-que-o-motor-executa.test.ts` reprova, no caso
-  // "o motor de voz lê a coluna que o editor legado grava".
+  // Voice agents do not use the version/publish flow (that flow is built around
+  // `channel_session_id`, a WhatsApp number …
   if (agent.channel === "voice") {
     return (
       <div className="flex h-full flex-col gap-6 p-6">
@@ -105,7 +80,7 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   }
 
   // mcp_agent: busca versions + lookups.
-  const [versionsRes, credentialsRes, channelSessions, routerMemberRes, funisRes, acervoRes] =
+  const [versionsRes, credentialsRes, channelSessions, routerMemberRes, pipelineResult, acervoRes] =
     await Promise.all([
       supabase
         .from("ai_agent_versions")
@@ -125,18 +100,16 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         .eq("agent_id", id)
         .limit(1)
         .maybeSingle(),
-      // Os funis vêm com a página, não por fetch no cliente: a marcação usa
-      // "nenhum funil" para dizer algo importante, e uma lista que chega vazia no
-      // primeiro render diria isso por engano.
+  // Pipelines come with the page, not from a client fetch: selection uses
+  // "no pipelines" to communicate something important, and a list that arrives empty …
       supabase
         .from("crm_pipelines")
         .select("id, name, slug, description, position, is_default")
         .eq("organization_id", activeOrg.orgId)
         .eq("is_archived", false)
         .order("position"),
-      // O acervo vem com a página pelo mesmo motivo dos funis: a seção usa
-      // "nenhum material" para dizer algo importante, e uma lista que chega vazia
-      // no primeiro render diria isso por engano.
+  // The knowledge base comes with the page for the same reason as pipelines: the section uses
+  // "no materials" to communicate something important, and a list that arrives empty …
       supabase
         .from("ai_knowledge_sources")
         .select("id, name, source_type, chunks_count, last_index_status, is_active")
@@ -146,34 +119,31 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
     ]);
 
   const versions = (versionsRes.data ?? []) as unknown as AgentVersionRow[];
-  const funis = (funisRes.data ?? []) as unknown as FunilDaResposta[];
-  const materiaisVivos = (acervoRes.data ?? []) as unknown as MaterialDoAcervo[];
+  const pipelines = (pipelineResult.data ?? []) as unknown as PipelineResponseItem[];
+  const materiaisVivos = (acervoRes.data ?? []) as unknown as CollectionMaterial[];
 
-  // Quanto de cada funil o assistente sabe percorrer (spec 17 passo 4). Vem
-  // junto com a página porque a lacuna precisa aparecer no MESMO lugar em que o
-  // dono marca o funil — descobrir isso entrando funil por funil na tela de
-  // tradução é o que fez 3 dos 4 funis da produção ficarem mudos sem ninguém ver.
-  const { data: etapasRes } = await supabase
+  // How much of each pipeline the assistant can navigate (spec 17 step 4).
+  const { data: stageResult } = await supabase
     .from("crm_stages")
     .select("id, name, is_won, is_lost, agent_stage_hint, pipeline_id")
     .eq("organization_id", activeOrg.orgId)
     .eq("is_archived", false);
-  const etapasPorFunil = new Map<string, EtapaDoMapa[]>();
-  for (const e of (etapasRes ?? []) as Array<EtapaDoMapa & { pipeline_id: string }>) {
-    etapasPorFunil.set(e.pipeline_id, [...(etapasPorFunil.get(e.pipeline_id) ?? []), e]);
+  const stagesByPipeline = new Map<string, MappingStage[]>();
+  for (const e of (stageResult ?? []) as Array<MappingStage & { pipeline_id: string }>) {
+    stagesByPipeline.set(e.pipeline_id, [...(stagesByPipeline.get(e.pipeline_id) ?? []), e]);
   }
-  const cobertura: CoberturaPorFunil = {};
-  for (const f of funis) {
-    const c = coberturaDoFunil(etapasPorFunil.get(f.id) ?? []);
-    cobertura[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
+  const coverage: CoverageByPipeline = {};
+  for (const f of pipelines) {
+    const c = pipelineCoverage(stagesByPipeline.get(f.id) ?? []);
+    coverage[f.id] = { traduzidos: c.traduzidos, total: c.total, mudo: c.mudo };
   }
   const credentials = (credentialsRes.data ?? []) as CredentialRow[];
   const routerMemberRow = routerMemberRes.data as {
     router_id: string;
     ai_routers: { name: string; organization_id: string; channel_session_id: string } | null;
   } | null;
-  // A tela não deve confiar só em uma linha de ai_router_members: confirmar que
-  // o próprio roteador pertence à organização ativa antes de liberar a publicação.
+  // The screen must not trust only an ai_router_members row: confirm that
+  // the router itself belongs to the active organization before allowing publication.
   const routerDaOrg =
     routerMemberRow?.ai_routers?.organization_id === activeOrg.orgId
       ? { routerId: routerMemberRow.router_id, roteador: routerMemberRow.ai_routers }
@@ -188,38 +158,28 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
       }
     : null;
 
-  // A regra mora em `lib/ai/agents/versoes-da-tela.ts` (pura e testada): rascunho
-  // VIGENTE > publicada > última versão que existiu. Antes, o rascunho vencia
-  // sempre — inclusive quando era mais antigo que a publicada — e um agente
-  // pausado (sem rascunho e sem publicada) abria no texto padrão, que é como o
-  // prompt "sumia".
-  const { draft, published, base, draftObsoleto } = escolherVersoesDaTela(
+  // The rule lives in `lib/ai/agents/screen-versions.ts` (pure and tested): draft
+  // CURRENT > published > latest existing version.
+  const { draft, published, base, draftObsoleto } = chooseDisplayVersions(
     versions,
     agent.published_version_id ?? null,
   );
 
-  // Material ARQUIVADO que ficou MARCADO (issue #774). O acervo vem filtrado por
-  // `is_active = true`, então o id marcado e arquivado não voltava para a tela: o
-  // formulário seguia com ele em `knowledge_source_ids` (o `base` é a versão
-  // vigente, mesma régua do AgentForm), o salvar recusava com "um dos materiais
-  // marcados não existe mais, ou foi arquivado" e não havia onde desmarcar — a
-  // seção não desenhava a linha dele. A marcação é vínculo material-agente e não
-  // pode impedir o arquivamento: quem arquiva está certo. Aqui a linha volta só
-  // quando FALTA algum marcado, então o caminho comum — nada arquivado marcado —
-  // continua com a MESMA consulta de antes, sem ida extra ao banco.
-  const idsMarcadosForaDaLista = (base?.knowledge_source_ids ?? []).filter(
+  // ARCHIVED material that remains CHECKED (issue #774). The collection is filtered by
+  // `is_active = true`, so a checked, archived ID did not return to the screen:
+  const checkedIdsOutsideList = (base?.knowledge_source_ids ?? []).filter(
     (id) => !materiaisVivos.some((m) => m.id === id),
   );
-  const arquivadosMarcadosRes = idsMarcadosForaDaLista.length
+  const checkedArchivedResult = checkedIdsOutsideList.length
     ? await supabase
         .from("ai_knowledge_sources")
         .select("id, name, source_type, chunks_count, last_index_status, is_active")
         .eq("organization_id", activeOrg.orgId)
-        .in("id", idsMarcadosForaDaLista)
+        .in("id", checkedIdsOutsideList)
     : null;
-  const materiaisArquivadosMarcados = (arquivadosMarcadosRes?.data ??
-    []) as unknown as MaterialDoAcervo[];
-  const materiais = [...materiaisVivos, ...materiaisArquivadosMarcados];
+  const checkedArchivedMaterials = (checkedArchivedResult?.data ??
+    []) as unknown as CollectionMaterial[];
+  const materiais = [...materiaisVivos, ...checkedArchivedMaterials];
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
@@ -241,17 +201,17 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
         draftObsoleto={draftObsoleto}
         versions={versions}
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
-        provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
+        provedoresDaInstalacao={installationProviders()}
+        provedoresOferecidos={await offeredProviderIds(createAdminClient())}
         channelSessions={channelSessions}
-        funis={funis}
-        cobertura={cobertura}
+        funis={pipelines}
+        cobertura={coverage}
         materiais={materiais}
-        skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
+        skills={await availableSkills(createAdminClient(), activeOrg.orgId)}
         routerMembership={routerMembership}
         readOnly={readOnly}
-        organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
-        mcpPorAgente={await moduloLigado(createAdminClient(), "mcp_por_agente")}
+        organizationTimezone={isUsableTimeZone(activeOrg.timezone)}
+        mcpPorAgente={await isModuleEnabled(createAdminClient(), "mcp_por_agente")}
       />
     </div>
   );

@@ -10,5 +10,5 @@ export {
   EmptyTimeline,
   EmptyMergeQueue,
   EmptyFilterResults,
-  EmptyAgenda,
+  EmptyCalendar,
 } from "./variants";

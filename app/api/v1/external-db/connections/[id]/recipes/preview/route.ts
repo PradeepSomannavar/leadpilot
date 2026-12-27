@@ -1,17 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/external-db/connections/:id/recipes/preview (admin)
- *
- * Executa UMA instância de receita com parâmetros de busca vindos do corpo
- * (Zod da receita) e devolve as linhas para a tela. Só-leitura, pela mesma
- * armadura do dialeto (transação READ ONLY + timeouts, tetos da conexão).
- *
- * Auditoria só com contagens (`external_db.recipes.previewed`: linhas, colunas,
- * truncado) — nunca valores.
- *
- * A organização vem do contexto autenticado, nunca do corpo. Uma instância de
- * outra organização ou inexistente → "não encontrada".
- */
+/** POST /api/v1/external-db/connections/:id/recipes/preview (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -19,28 +7,28 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { lerReceitasDoBanco } from "@/lib/external-db/receitas/instancias";
-import { limiteDaReceita } from "@/lib/external-db/receitas/limite";
-import { receitaDe } from "@/lib/external-db/receitas/registro";
-import { abrirAcesso } from "@/lib/external-db/acesso";
+import { readRecipesFromDatabase } from "@/lib/external-db/recipes/instances";
+import { recipeLimit } from "@/lib/external-db/recipes/limit";
+import { receitaDe } from "@/lib/external-db/recipes/record";
+import { openAccess } from "@/lib/external-db/access";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { seModuloDesligado } from "../../../../_falha";
+import { ifModuleDisabled } from "../../../../_failure";
 
 export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-/** O corpo da pré-visualização: qual instância e com quais parâmetros de busca. */
+/** The preview body: which instance and with which search parameters. */
 const previewBodySchema = z
   .object({
-    instancia_id: z.string().uuid().describe("A instância de receita a executar."),
+    instancia_id: z.string().uuid().describe("The recipe instance to run."),
     busca: z
       .unknown()
       .optional()
-      .describe("Os parâmetros de busca da receita (validados pelo Zod dela)."),
+      .describe("The recipe's search parameters (validated by its Zod schema)."),
   })
   .strict();
 
@@ -49,18 +37,18 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await ifModuleDisabled(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const rateLimit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
   if (!rateLimit.allowed) {
-    return fail("rate_limited", t("Muitas alterações em pouco tempo. Tente de novo em instantes."), 429, {
+    return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }
@@ -69,106 +57,105 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = previewBodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
   const { instancia_id, busca } = parsed.data;
 
-  // Carrega a conexão com filtro de organização (nunca o id do corpo escapa daqui).
+  // Loads the connection filtered by organization (the body's id never escapes from here).
   const admin = createAdminClient();
-  const { data: conexao, error: erroConexao } = await admin
+  const { data: connection, error: connectionError } = await admin
     .from("external_db_connections")
     .select("id, db_type, receitas, max_response_bytes, max_rows")
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
 
-  if (erroConexao) return fail("internal_error", "Erro ao ler a conexão.", 500, { requestId });
-  if (!conexao) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (connectionError) return fail("internal_error", "Error reading the connection.", 500, { requestId });
+  if (!connection) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  // A instância está na coluna `receitas` da mesma linha — organização já filtrada.
-  const lida = lerReceitasDoBanco(conexao.receitas);
-  if (!lida.ok) return fail("internal_error", "As receitas da conexão estão corrompidas.", 500, { requestId });
-  const instancia = lida.instancias.find((i) => i.id === instancia_id);
-  if (!instancia) return fail("not_found", t("Receita não encontrada nesta conexão."), 404, { requestId });
+  // The instance lives in the `receitas` column of the same row — organization already filtered.
+  const loaded = readRecipesFromDatabase(connection.receitas);
+  if (!loaded.ok) return fail("internal_error", "The connection's recipes are corrupted.", 500, { requestId });
+  const instancia = loaded.instancias.find((i) => i.id === instancia_id);
+  if (!instancia) return fail("not_found", t("Recipe not found in this connection."), 404, { requestId });
 
   const receita = receitaDe(instancia.receita);
-  if (!receita) return fail("not_found", t("Receita não encontrada."), 404, { requestId });
-  if (!receita.motores.includes(conexao.db_type as "mysql" | "postgres")) {
+  if (!receita) return fail("not_found", t("Recipe not found."), 404, { requestId });
+  if (!receita.motores.includes(connection.db_type as "mysql" | "postgres")) {
     return fail(
       "receita_incompativel_com_o_motor",
-      t("Esta receita não roda no motor desta conexão."),
+      t("This recipe doesn't run on this connection's engine."),
       422,
       { requestId },
     );
   }
 
-  // Valida os parâmetros de busca pelo Zod da receita.
-  let buscaValidada: unknown;
+  // Validates the search parameters with the recipe's Zod.
+  let validatedSearch: unknown;
   try {
-    buscaValidada = receita.parametrosDaBusca.parse(busca ?? {});
+    validatedSearch = receita.parametrosDaBusca.parse(busca ?? {});
   } catch (err) {
-    return fail("validation_failed", t("Parâmetros de busca inválidos."), 422, {
+    return fail("validation_failed", t("Invalid search parameters."), 422, {
       requestId,
       details: err instanceof Error ? err.message : String(err),
     });
   }
 
-  // Limite igual à ferramenta do agente — mesma conta em
+  // Limit equal to the agent tool's — same math in
   // lib/external-db/receitas/limite.
-  const { limiteItens, limiteMax } = limiteDaReceita({
-    buscaLimite: (buscaValidada as { limite?: number }).limite,
+  const { limiteItens: itemLimit, limiteMax: maxLimit } = recipeLimit({
+    buscaLimite: (validatedSearch as { limite?: number }).limite,
     tetoDeItens: receita.tetoDeItens,
-    maxRows: conexao.max_rows,
-    termos: (buscaValidada as { termos?: unknown[] })?.termos,
+    maxRows: connection.max_rows,
+    termos: (validatedSearch as { termos?: unknown[] })?.termos,
   });
 
-  // A montagem valida a busca contra o mapeamento da instância: um filtro que
-  // a instância não filtra é ERRO, nunca a lista inteira como se tivesse sido
-  // aplicado.
+  // The builder validates the search against the instance's mapping: a filter the
+  // instance doesn't filter is an ERROR, never the whole list as if it had been …
   let sql = "";
-  let valores: unknown[] = [];
+  let values: unknown[] = [];
   try {
-    const montada = receita.montar(instancia.fixos, buscaValidada, limiteItens);
-    sql = montada.sql;
-    valores = montada.valores;
+    const built = receita.montar(instancia.fixos, validatedSearch, itemLimit);
+    sql = built.sql;
+    values = built.valores;
   } catch (err) {
     if (err instanceof Error && err.name === "ErroDeFiltroDesconhecido") {
-      return fail("validation_failed", t("Parâmetros de busca inválidos."), 422, {
+      return fail("validation_failed", t("Invalid search parameters."), 422, {
         requestId,
         details: err.message,
       });
     }
-    return fail("falha_na_leitura", t("Não foi possível consultar o banco de origem agora."), 500, { requestId });
+    return fail("falha_na_leitura", t("We couldn't query the source database right now."), 500, { requestId });
   }
 
-  // As tabelas e colunas da receita saem dos FIXOS: a receita do WordPress só
-  // pede as tabelas de categoria quando o administrador mapeou alguma.
-  const tabelasPermitidas = receita.tabelas(instancia.fixos);
+  // The recipe's tables and columns come from the FIXED parameters: the WordPress recipe only
+  // asks for the category tables when the administrator mapped any.
+  const allowedTables = receita.tabelas(instancia.fixos);
 
-  const acesso = await abrirAcesso(admin, activeOrg.orgId, id);
-  if (!acesso.ok) {
-    return fail("acesso_negado", t("Não foi possível abrir a conexão."), 500, { requestId });
+  const access = await openAccess(admin, activeOrg.orgId, id);
+  if (!access.ok) {
+    return fail("acesso_negado", t("We couldn't open the connection."), 500, { requestId });
   }
 
-  let resultado;
+  let result;
   try {
-    resultado = await acesso.dialeto.executarReceita(
-      { sql, valores, tabelas: tabelasPermitidas, colunasPorTabela: receita.colunas(instancia.fixos) },
-      { limiteMax },
+    result = await access.dialeto.executarReceita(
+      { sql, valores: values, tabelas: allowedTables, colunasPorTabela: receita.colunas(instancia.fixos) },
+      { limiteMax: maxLimit },
     );
   } catch (err) {
     if (err instanceof Error && err.name === "FonteNaoLiberadaError") {
-      return fail("fonte_nao_liberada", t("Uma tabela da receita não foi liberada pelo administrador desta conexão."), 422, { requestId });
+      return fail("fonte_nao_liberada", t("A table in the recipe wasn't allowed by this connection's administrator."), 422, { requestId });
     }
-    return fail("falha_na_leitura", t("Não foi possível consultar o banco de origem agora."), 500, { requestId });
+    return fail("falha_na_leitura", t("We couldn't query the source database right now."), 500, { requestId });
   }
 
   await audit({
@@ -178,16 +165,16 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "external_db_connection",
     resourceId: id,
     requestId,
-    metadata: { instancia: instancia.id, receita: instancia.receita, linhas: resultado.linhas.length, colunas: resultado.colunas.length, truncado: !!resultado.truncado },
+    metadata: { instancia: instancia.id, receita: instancia.receita, linhas: result.linhas.length, colunas: result.colunas.length, truncado: !!result.truncado },
   });
 
   return ok(
     {
       instancia: { id: instancia.id, receita: instancia.receita, rotulo: instancia.rotulo },
-      colunas: resultado.colunas,
-      linhas: resultado.linhas,
-      linhas_devolvidas: resultado.linhas.length,
-      ...(resultado.truncado ? { truncado: true } : {}),
+      colunas: result.colunas,
+      linhas: result.linhas,
+      linhas_devolvidas: result.linhas.length,
+      ...(result.truncado ? { truncado: true } : {}),
     },
     { requestId },
   );

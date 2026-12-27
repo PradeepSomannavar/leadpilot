@@ -18,29 +18,24 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/app/api/v1/messages/_handler", () => ({ sendMessageHandler: mocks.send }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/agent-engine/agent/abordagem-de-formulario", () => ({
-  gerarAbordagemDeFormulario: mocks.generate,
+vi.mock("@/lib/agent-engine/agent/form-outreach", () => ({
+  generateFormOutreach: mocks.generate,
 }));
 vi.mock("@/lib/agent-engine/edge/llm/credentials", () => ({ llmEdgeConfigFromEnv: () => ({}) }));
-vi.mock("@/lib/atendimento/origem", () => ({
+vi.mock("@/lib/customer-service/source", () => ({
   assertServiceBoundarySupabase: mocks.boundary,
   beginServiceAtOrigin: vi.fn(),
 }));
-vi.mock("@/lib/atendimento/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
-vi.mock("@/lib/ai/elegibilidade/autorizacao", () => ({ autorizarContatoParaIA: mocks.authorize }));
-vi.mock("@/lib/ai/elegibilidade/consulta-pre-go-live", () => ({
-  decidirPreGoLiveDoCanalViaSupabase: mocks.preflight,
+vi.mock("@/lib/customer-service/fronteira", () => ({ parseServiceBoundary: (x: unknown) => x }));
+vi.mock("@/lib/ai/eligibility/authorization", () => ({ authorizeContactForAi: mocks.authorize }));
+vi.mock("@/lib/ai/eligibility/query-pre-go-live", () => ({
+  decideChannelPreGoLiveViaSupabase: mocks.preflight,
 }));
 vi.mock("@/lib/prospecting/guard", () => ({
   assertProspectingDelivery: mocks.guard,
-  // A conferência LEVE entre bolhas (`guard.ts`): a guarda cheia recusa conversa
-  // com `last_outbound_at` — carimbo do NOSSO próprio envio —, então quem checa
-  // as bolhas seguintes é esta. Ela vem da mesma `@/lib/prospecting/guard`, e o
-  // cenário de verdade (guarda REAL + handler carimbando) mora em
-  // `lib/prospecting/prospeccao-bolhas-com-guarda-real.test.ts`.
   assertProspectingContinuation: mocks.continuation,
-  // A leitura das marcas ANTES da vaga: aqui o contato é sempre limpo.
-  vetoDoContatoAntesDaVaga: vi.fn().mockResolvedValue(null),
+
+  contactVetoBeforeSlot: vi.fn().mockResolvedValue(null),
 }));
 vi.mock("@/lib/agent-engine/pacing/store", () => ({
   loadChannelKnobs: mocks.knobs,
@@ -48,44 +43,37 @@ vi.mock("@/lib/agent-engine/pacing/store", () => ({
   recordSend: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@/lib/agent-engine/pacing/engine", () => ({
-  janelaDeEnvioAberta: mocks.open,
-  // A prospecção lê o portão próprio (dias + horas, 0642) — o genérico não é
-  // mais chamado neste worker. Sem estas duas chaves o import morre e TODOS os
-  // casos desta suíte falham com "not a function", não só os de janela.
-  janelaDeProspeccaoAberta: mocks.prospeccaoAberta,
+  isSendWindowOpen: mocks.open,
+  isProspectingWindowOpen: mocks.prospeccaoAberta,
   decidePacing: mocks.pacing,
-  proximaAberturaDaJanela: () => new Date(Date.now() + 3600000),
-  proximaAberturaDaProspeccao: () => new Date(Date.now() + 3600000),
-  // O ritmo da esteira fria (`lib/prospecting/ritmo-da-esteira-fria.ts`) deriva
-  // o teto diário DESTA função em vez de manter uma tabela de degraus própria.
-  // O mock precisa dela, senão o import do worker morre antes de qualquer caso
-  // — e a falha aparece como "esperava erro X" em testes que não têm nada a ver.
-  warmupCapFor: (_idade: number, degraus: Array<{ minAgeDays: number; cap: number | null }>) => {
-    let cap: number | null = degraus[0]?.cap ?? null;
-    for (const d of degraus) if (_idade >= d.minAgeDays) cap = d.cap;
+  nextWindowOpening: () => new Date(Date.now() + 3600000),
+  nextProspectingOpening: () => new Date(Date.now() + 3600000),
+  warmupCapFor: (age: number, steps: Array<{ minAgeDays: number; cap: number | null }>) => {
+    let cap: number | null = steps[0]?.cap ?? null;
+    for (const d of steps) if (age >= d.minAgeDays) cap = d.cap;
     return cap;
   },
 }));
 vi.mock("@/lib/env", () => ({ env: {} }));
-// Só `idsDeOrgsParadas` é dublê: `OrgNaoOperanteError` segue a classe real
-// (a Task 26b a usa no `catch` do tick, e `instanceof` exige a mesma classe).
-vi.mock("@/lib/organizacao/operante", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/organizacao/operante")>()),
-  idsDeOrgsParadas: mocks.paradas,
+
+
+vi.mock("@/lib/organization/operante", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/organization/operante")>()),
+  inactiveOrgIds: mocks.paradas,
 }));
 vi.mock("@/lib/prospecting/store", () => ({
   withProspectingLock: vi.fn(),
   synchronizeSearch: vi.fn(),
   validateConfig: vi.fn().mockResolvedValue(undefined),
-  prepararCandidatoNoEnvio: mocks.prepare,
+  prepareCandidateAtSend: mocks.prepare,
 }));
-// O preparo automático (B2) tem a suíte própria em lib/prospecting/preparo.test.ts;
-// aqui só se mede QUANDO o tick o chama (ordem, fora do bloqueio, fail-open).
-vi.mock("@/lib/prospecting/preparo", () => ({ prepararCandidatos: mocks.preparo }));
+
+
+vi.mock("@/lib/prospecting/preparation", () => ({ prepareCandidates: mocks.preparo }));
 import { sendNextCandidate, tickProspecting } from "@/lib/prospecting/worker";
-import { rodapeDeSaida } from "@/lib/prospecting/rodape-de-saida";
+import { optOutFooter } from "@/lib/prospecting/exit-footer";
 import { ProspectingError } from "@/lib/prospecting/provider";
-import { OrgNaoOperanteError } from "@/lib/organizacao/operante";
+import { InactiveOrgError } from "@/lib/organization/operante";
 import { withProspectingLock } from "@/lib/prospecting/store";
 import type { Campaign } from "@/lib/prospecting/store";
 const id = "10000000-0000-4000-8000-000000000001";
@@ -123,26 +111,15 @@ function database(
     last_attempt: null as Date | null,
   },
   row: Record<string, unknown> = candidate,
-  // A VERSÃO PUBLICADA do agente. `split_messages`/`split_max_chars` moram em
-  // `ai_agent_versions` (é onde a tela "Estilo de resposta" grava), então a
-  // linha vem do JOIN que o worker faz — sem os campos = agente sem estilo
-  // configurado = balão único (o comportamento de antes).
-  agente: Record<string, unknown> = { published_version_id: id, operation_revision: 1 },
+  agent: Record<string, unknown> = { published_version_id: id, operation_revision: 1 },
 ) {
   return {
-    // O 2º parâmetro existe porque as queries mutantes do envio levam os params —
-    // sem ele a tupla de `mock.calls` tem comprimento 1 e `calls[i][1]` reprova o
-    // typecheck (TS2493) mesmo com o teste passando no vitest.
-    query: vi.fn(async (sql: string, _params?: unknown[]) => {
+    query: vi.fn(async (sql: string, paramsLocal?: unknown[]) => {
       if (sql.startsWith("select daily_message_limit"))
         return { rows: [{ daily_message_limit: 50 }] };
       if (sql.includes("count(*) filter")) return { rows: [counts] };
       if (sql.startsWith("select * from prospecting_candidates")) return { rows: [row] };
-      // Aceita as DUAS formas: a da main (`select published_version_id,operation_revision
-      // from ai_agents`) e a do fix (mesmas colunas, com o JOIN em `ai_agent_versions`
-      // para trazer o estilo). É fixture de leitura — a falha que interessa é a do
-      // comportamento, não a da forma da query.
-      if (/^select (a\.)?published_version_id/.test(sql)) return { rows: [agente] };
+      if (/^select (a\.)?published_version_id/.test(sql)) return { rows: [agent] };
       return { rows: [] };
     }),
   };
@@ -177,35 +154,23 @@ describe("gradual outreach", () => {
     expect(mocks.guard).toHaveBeenCalledTimes(2);
     expect(db.query.mock.calls.some(([q]) => q.includes("attempted_at=now()"))).toBe(true);
   });
-  /*
-   * A TRILHA DA ABORDAGEM FRIA (LGPD adjacente).
-   *
-   * Esta é a única linha do produto que fala PRIMEIRO com quem nunca falou com
-   * a empresa. Sem entrada em `api_audit_log`, "por que vocês me escreveram?"
-   * não tem resposta: `prospecting_candidates.status` guarda o estado ATUAL e é
-   * reescrito no passo seguinte.
-   *
-   * O par abaixo é o que impede as duas falhas opostas: não auditar o envio, e
-   * auditar rodada de cron vazia (a regra do CLAUDE.md — 43.200 linhas/mês numa
-   * instalação que não aborda ninguém).
-   */
-  it("audita a abordagem que SAIU, com os ponteiros e sem PII", async () => {
+  it("audits the approach that LEFT, with pointers and without PII", async () => {
     await sendNextCandidate({} as never, database() as never, {} as never, campaign);
     expect(mocks.audit).toHaveBeenCalledTimes(1);
-    const entrada = mocks.audit.mock.calls[0]?.[0];
-    expect(entrada).toMatchObject({
+    const entry = mocks.audit.mock.calls[0]?.[0];
+    expect(entry).toMatchObject({
       action: "prospecting.approach_sent",
       resourceType: "prospecting_candidate",
       resourceId: "candidate",
       metadata: { campaign_id: campaign.id, sent: true },
     });
-    const texto = JSON.stringify(entrada);
-    expect(texto, "telefone ou texto da mensagem na trilha seria PII a mais").not.toMatch(
+    const text = JSON.stringify(entry);
+    expect(text, "telefone ou texto da mensagem na trilha seria PII a mais").not.toMatch(
       /Posso entender como vocês atendem|\+55/,
     );
   });
 
-  it("NÃO audita quando o tick não abordou ninguém (teto batido)", async () => {
+  it("DO NOT audit when the tick has not approached anyone (ceiling hit)", async () => {
     await sendNextCandidate(
       {} as never,
       database({ campaign: 10, total: 10, retry_at: new Date(), last_attempt: null }) as never,
@@ -229,11 +194,8 @@ describe("gradual outreach", () => {
     expect(mocks.generate).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
   });
-  it("pede o ritmo como prospecção: o gate genérico não veta o domingo que os dias próprios liberaram", async () => {
+  it("asks for rhythm as prospection: the generic gate does not veto the Sunday that the days themselves released", async () => {
     await sendNextCandidate({} as never, database() as never, {} as never, campaign);
-    // Sem a flag, o veto de domingo do gate genérico barra a abordagem que o
-    // portão próprio deixou passar: a prospecção de domingo é reagendada para
-    // segunda, calada, mesmo com o domingo marcado na caixa da prospecção.
     expect(mocks.pacing).toHaveBeenCalledWith(expect.objectContaining({ prospeccao: true }));
   });
   it("keeps spacing across campaign switches", async () => {
@@ -250,7 +212,7 @@ describe("gradual outreach", () => {
     const db = database();
     await sendNextCandidate({} as never, db as never, {} as never, campaign);
     expect(mocks.send).not.toHaveBeenCalled();
-    // Sem tentativa e sem trilha: reagendou para a próxima abertura e voltou.
+
     expect(
       db.query.mock.calls.some(
         ([q]) => q.includes("update prospecting_campaigns set next_send_at=$3"),
@@ -290,7 +252,7 @@ describe("gradual outreach", () => {
     ).toBe(true);
   });
 
-  it("envio não confirmado não marca contagem nem reserva", async () => {
+  it("unconfirmed shipment does not mark count or reserve", async () => {
     mocks.send.mockResolvedValue({ status: "failed" });
     const db = database();
     await sendNextCandidate({} as never, db as never, {} as never, campaign);
@@ -298,54 +260,51 @@ describe("gradual outreach", () => {
       .map(([q]) => q)
       .filter((q) => q.includes("automatic_sends = case when"));
     expect(updates.length).toBe(1);
-    // O status enviado é 'failed' (não 'sent'), então o case when não grava 1 nem now().
+
     const params = (db.query.mock.calls.find(([q]) => q.includes("automatic_sends = case when")) as [string, unknown[]] | undefined)?.[1];
     expect(params?.[2]).toBe("failed");
-    // Sanidade: o ramo antigo (incondicional) usaria automatic_sends=1 direto.
+
     expect(updates[0]!).not.toContain("automatic_sends=1");
     expect(updates[0]!).not.toContain("exit_offered_at=now()");
   });
 
-  it("modo first_message (padrão): corpo leva a saída", async () => {
+  it("first_message mode (default): body takes output", async () => {
     const db = database();
     await sendNextCandidate({} as never, db as never, {} as never, campaign);
     const body = mocks.send.mock.calls[0]?.[2]?.body as string;
     expect(body).toContain("PARAR");
   });
 
-  it("modo second_message: corpo é o texto cru (sem PARAR) e a instrução traz a frase sem oferta", async () => {
-    const atrasada = {
+  it("second_message mode: body is the raw text (without STOP) and the instruction brings the sentence without offer", async () => {
+    const late = {
       ...campaign,
       config: { ...campaign.config, exit_offer: "second_message" },
     } as Campaign;
     const db = database();
-    await sendNextCandidate({} as never, db as never, {} as never, atrasada);
+    await sendNextCandidate({} as never, db as never, {} as never, late);
     const body = mocks.send.mock.calls[0]?.[2]?.body as string;
     expect(body).not.toContain("PARAR");
-    const instrucao = mocks.generate.mock.calls[0]?.[2]?.instrucao as string;
-    expect(instrucao).toContain("NÃO apresenta serviço");
+    const instruction = mocks.generate.mock.calls[0]?.[2]?.instrucao as string;
+    expect(instruction).toContain("does NOT present a service");
   });
 
-  it("config sem exit_offer comporta-se como first_message", async () => {
-    const semChave = {
+  it("config without exit_offer behaves like first_message", async () => {
+    const withoutKey = {
       ...campaign,
       config: { ...campaign.config },
     } as Campaign;
-    delete (semChave.config as Record<string, unknown>).exit_offer;
+    delete (withoutKey.config as Record<string, unknown>).exit_offer;
     const db = database();
-    await sendNextCandidate({} as never, db as never, {} as never, semChave);
+    await sendNextCandidate({} as never, db as never, {} as never, withoutKey);
     const body = mocks.send.mock.calls[0]?.[2]?.body as string;
     expect(body).toContain("PARAR");
-    const instrucao = mocks.generate.mock.calls[0]?.[2]?.instrucao as string;
-    expect(instrucao).not.toContain("NÃO apresenta serviço");
+    const instruction = mocks.generate.mock.calls[0]?.[2]?.instrucao as string;
+    expect(instruction).not.toContain("does NOT present a service");
   });
 
-  it("modo second_message: os dados da 1ª mensagem não levam Auditoria, Detalhe nem Rascunho", async () => {
-    // Auditoria definitiva + prévia válida do MESMO agente: no modo da 1ª, as três
-    // chaves entram (controle); no da 2ª, a 1ª mensagem só cumprimenta e nenhuma
-    // entra — o prompt frio deixa citar a Auditoria "como o motivo do contato".
-    const verificadoEm = new Date().toISOString();
-    const auditado = {
+  it("second_message mode: data from the 1st message does not include Audit, Detail or Draft", async () => {
+    const verificadoIn = new Date().toISOString();
+    const audited = {
       ...candidate,
       data: {
         name: "Example",
@@ -353,8 +312,8 @@ describe("gradual outreach", () => {
         website: "https://example.test/",
         site: {
           ver: 1,
-          // Domínio morto é o veredito PROVADO de "não abre" (#3723): 503 seria
-          // medição barrada, que não se cita.
+
+
           classe: "fora-do-ar",
           problemas: ["dns-morto"],
           checklist: { tem: [], falta: [] },
@@ -363,96 +322,73 @@ describe("gradual outreach", () => {
           tempo_ms: 300,
           conteudo_resumo: "Página de erro do servidor",
           pagespeed: null,
-          verificado_em: verificadoEm,
+          verificado_em: verificadoIn,
           provisorio: false,
           tentativas: 0,
         },
         previa: {
           texto: "RASCUNHO-COM-OFERTA",
-          baseada_em: `fora-do-ar@${verificadoEm}`,
-          gerada_em: verificadoEm,
+          baseada_em: `fora-do-ar@${verificadoIn}`,
+          gerada_em: verificadoIn,
           agente_id: id,
         },
       },
     };
-    const dadosDoModo = async (modo: "first_message" | "second_message") => {
+    const dataDoModo = async (modo: "first_message" | "second_message") => {
       vi.clearAllMocks();
       mocks.generate.mockResolvedValue({ ok: true, texto: "Olá. Falo com a Example?" });
-      const comModo = { ...campaign, config: { ...campaign.config, exit_offer: modo } } as Campaign;
-      await sendNextCandidate({} as never, database(undefined, auditado) as never, {} as never, comModo);
+      const withModo = { ...campaign, config: { ...campaign.config, exit_offer: modo } } as Campaign;
+      await sendNextCandidate({} as never, database(undefined, audited) as never, {} as never, withModo);
       return mocks.generate.mock.calls[0]?.[2]?.dados as Record<string, string>;
     };
-    const primeira = await dadosDoModo("first_message");
-    expect(Object.keys(primeira)).toEqual(expect.arrayContaining(["Auditoria", "Detalhe", "Rascunho de abordagem"]));
-    const segunda = await dadosDoModo("second_message");
-    expect(segunda["Empresa"]).toBe("Example");
-    for (const chave of ["Auditoria", "Detalhe", "Rascunho de abordagem"]) expect(segunda).not.toHaveProperty(chave);
+    const first = await dataDoModo("first_message");
+    expect(Object.keys(first)).toEqual(expect.arrayContaining(["Audit", "Details", "Rascunho de abordagem"]));
+    const second = await dataDoModo("second_message");
+    expect(second["Company"]).toBe("Example");
+    for (const key of ["Audit", "Details", "Rascunho de abordagem"]) expect(second).not.toHaveProperty(key);
   });
 });
 
-/*
- * A ABERTURA DA CAMPANHA TAMBÉM É "ESTILO DE RESPOSTA" (issue #2665).
- *
- * A opção "Responder em várias mensagens curtas" da tela do agente vale para o
- * turno de resposta, mas a PRIMEIRA mensagem de uma campanha de Prospecção
- * saía inteira, numa bolha só, acima do tamanho máximo configurado. Medido numa
- * VPS em produção: 79 aberturas de campanha, 79 em uma única mensagem (média
- * 265 caracteres, máximo 428), enquanto 18 de 30 turnos de resposta saíram em
- * 2+ bolhas como configurado.
- *
- * A causa: o divisor (`splitForSend`, a fonte única da decisão) só era chamado
- * no `inbound-turn.ts`. O worker da prospecção mandava o texto do modelo direto
- * para o canal.
- */
-describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", () => {
-  const textoDoModelo =
+describe("cold approach follows Agent Response Style (issue #2665)", () => {
+  const textTemplate =
     "Olá! Somos a Acme e ajudamos lojas como a de vocês a vender mais.\n\n" +
     "Queria entender como vocês atendem hoje.";
-  /** Teto escolhido para forçar o corte: o 1º parágrafo sozinho passa dele. */
+
   const MAX = 60;
-  const versaoComEstilo = {
+  const versionWithStyle = {
     published_version_id: id,
     operation_revision: 1,
     split_messages: true,
     split_max_chars: MAX,
   };
-  const dormir = vi.fn().mockResolvedValue(undefined);
+  const sleep = vi.fn().mockResolvedValue(undefined);
 
-  it("sai em VÁRIAS bolhas curtas, com a saída na PRIMEIRA e o recibo na PRIMEIRA", async () => {
-    mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
+  it("comes out in SEVERAL short bubbles, with the exit in the FIRST and the receipt in the FIRST", async () => {
+    mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
     mocks.send.mockResolvedValue({ status: "sent", id: "balao" });
-    const db = database(undefined, candidate, versaoComEstilo);
-    await sendNextCandidate({} as never, db as never, {} as never, campaign, dormir);
+    const db = database(undefined, candidate, versionWithStyle);
+    await sendNextCandidate({} as never, db as never, {} as never, campaign, sleep);
 
     const corpos = mocks.send.mock.calls.map(([, , input]) => String(input?.body));
     expect(corpos.length, "a abordagem saiu em uma mensagem só").toBeGreaterThan(1);
-    // A 1ª bolha é a ÚNICA que pode passar do teto: ela leva o rodapé de saída,
-    // que não é estilo — é a saída da mensagem fria (ver worker.ts). As demais
-    // obedecem ao "Estilo de resposta" do agente.
-    for (const corpo of corpos.slice(1))
+    for (const bodyLocal of corpos.slice(1))
       expect(
-        corpo.length,
-        `bolha acima do teto configurado (${MAX}): ${corpo}`,
+        bodyLocal.length,
+        `bolha acima do teto configurado (${MAX}): ${bodyLocal}`,
       ).toBeLessThanOrEqual(MAX);
-    expect(corpos[0]!.length).toBeLessThanOrEqual(MAX + rodapeDeSaida(null).length + 2);
+    expect(corpos[0]!.length).toBeLessThanOrEqual(MAX + optOutFooter(null).length + 2);
 
-    // Nada do texto se perde no corte — as bolhas somadas são o texto inteiro.
-    const somado = corpos.join(" ");
-    expect(somado).toContain("vender mais.");
-    expect(somado).toContain("atendem hoje.");
 
-    // A SAÍDA ("responda PARAR") chega JUNTO DA PRIMEIRA bolha. Se ela viesse na
-    // última — como no head anterior —, qualquer bolha que falhasse no meio
-    // deixaria a pessoa sem caminho de volta numa mensagem fria.
-    expect(corpos[0], "a saída não está na 1ª bolha").toContain("responda PARAR");
+    const added = corpos.join(" ");
+    expect(added).toContain("vender mais.");
+    expect(added).toContain("atendem hoje.");
+
+    expect(corpos[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
     expect(
       corpos.at(-1),
       "a saída voltou a depender da ÚLTIMA bolha — o defeito medido na revisão do PR",
-    ).not.toContain("responda PARAR");
+    ).not.toContain("reply PARAR");
 
-    // Recibo e idempotência do candidato ficam na PRIMEIRA bolha; as demais são
-    // mensagens próprias, sem o id estável (repetir o id faria o handler
-    // devolver a linha de antes sem enviar).
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({
       internalMessageId: "stable-message",
       prospectingDelivery: { candidateId: "candidate" },
@@ -462,85 +398,71 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
         "internalMessageId",
       );
 
-    // A GUARDA DE PRIMEIRO CONTATO vai só na PRIMEIRA bolha. Ela recusa conversa
-    // com `last_outbound_at` — carimbo que o próprio handler grava ao enviar a 1ª
-    // —, e repetida numa bolha seguinte ela pausava a campanha no primeiro
-    // contato. Entre as seguintes vale a conferência leve.
     for (const [, ctx] of mocks.send.mock.calls.slice(1))
       expect(
         ctx,
         "guarda de primeiro contato de novo numa bolha seguinte: pausa a campanha no 1º contato",
       ).not.toHaveProperty("prospectingDelivery");
     expect(mocks.continuation).toHaveBeenCalledTimes(corpos.length - 1);
-    for (const chamada of mocks.continuation.mock.calls)
-      expect(chamada[1]).toMatchObject({ candidateId: "candidate", conversationId: id });
+    for (const call of mocks.continuation.mock.calls)
+      expect(call[1]).toMatchObject({ candidateId: "candidate", conversationId: id });
 
-    // Bolhas são mensagens físicas: entre uma e outra vai o ritmo do número
-    // (throttle + jitter), nunca o envio costado.
-    expect(dormir, "bolhas seguidas sem pausa é cadência de robô").toHaveBeenCalledTimes(
+
+
+    expect(sleep, "bolhas seguidas sem pausa é cadência de robô").toHaveBeenCalledTimes(
       corpos.length - 1,
     );
   });
 
-  /**
-   * A CONFIGURAÇÃO DECIDE ONDE A SAÍDA É OFERECIDA (migration 0705).
-   *
-   * `exit_offer` tem dois valores, e o worker respeita os dois: em
-   * `first_message` a saída vai junto da PRIMEIRA bolha; em `second_message` a
-   * saída é RESERVADA por `saida-configuravel.ts` (`exit_offered_at`) e servida
-   * na SEGUNDA mensagem (`context.ts` manda o agente só cumprimentar na
-   * primeira). Pôr o rodapé aqui incondicionalmente ofereceria a saída duas
-   * vezes — e na mensagem que o operador não escolheu.
-   */
-  async function bolhasComExitOffer(modo: "first_message" | "second_message") {
-    mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
+  async function bubblesWithExitOffer(modo: "first_message" | "second_message") {
+    mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
     mocks.send.mockResolvedValue({ status: "sent", id: "balao" });
-    const escolhida = {
+    const chosen = {
       ...campaign,
       config: { ...campaign.config, exit_offer: modo },
     } as Campaign;
-    const db = database(undefined, candidate, versaoComEstilo);
-    await sendNextCandidate({} as never, db as never, {} as never, escolhida, dormir);
+    const db = database(undefined, candidate, versionWithStyle);
+    await sendNextCandidate({} as never, db as never, {} as never, chosen, sleep);
     return {
       corpos: mocks.send.mock.calls.map(([, , input]) => String(input?.body)),
       db,
     };
   }
 
-  it("exit_offer=first_message: o rodapé sai na 1ª bolha e a reserva é gravada neste envio", async () => {
-    const { corpos, db } = await bolhasComExitOffer("first_message");
+  it("exit_offer=first_message: the footer exits in the 1st bubble and the reservation is saved in this send", async () => {
+    const { corpos, db } = await bubblesWithExitOffer("first_message");
     expect(corpos.length, "a abordagem saiu em uma mensagem só").toBeGreaterThan(1);
-    expect(corpos[0], "a saída não está na 1ª bolha").toContain("responda PARAR");
-    // Oferecida na PRIMEIRA mensagem, é neste envio que a saída fica reservada —
-    // é isso que impede a 2ª mensagem de oferecê-la de novo.
-    const reserva = db.query.mock.calls.find(([q]) => q.includes("exit_offered_at"));
-    expect(String(reserva?.[0])).toContain("and true then now()");
+    expect(corpos[0], "a saída não está na 1ª bolha").toContain("reply PARAR");
+
+
+    const reservation = db.query.mock.calls.find(([q]) => q.includes("exit_offered_at"));
+    expect(String(reservation?.[0])).toContain("and true then now()");
   });
 
-  it("exit_offer=second_message: a 1ª bolha sai SEM o rodapé — a saída é da 2ª mensagem", async () => {
-    const { corpos, db } = await bolhasComExitOffer("second_message");
+  it("exit_offer=second_message: the 1st bubble comes out WITHOUT the footer — the output is from the 2nd message", async () => {
+    const { corpos, db } = await bubblesWithExitOffer("second_message");
     expect(corpos.length, "a abordagem saiu em uma mensagem só").toBeGreaterThan(1);
-    for (const corpo of corpos)
+    for (const bodyLocal of corpos)
       expect(
-        corpo,
+        bodyLocal,
         "o rodapé saiu sem a configuração mandar: a saída seria oferecida duas vezes",
-      ).not.toContain("responda PARAR");
-    // O texto do modelo chega inteiro e fatiado: o que a configuração muda é ONDE
-    // a saída é oferecida, não o estilo de resposta.
-    const somado = corpos.join(" ");
-    expect(somado).toContain("vender mais.");
-    expect(somado).toContain("atendem hoje.");
-    // A GUARDA LEVE entre as bolhas seguintes continua valendo — a pessoa
-    // responder no meio PARA a abordagem (sem pausar a campanha).
+      ).not.toContain("reply PARAR");
+
+
+    const added = corpos.join(" ");
+    expect(added).toContain("vender mais.");
+    expect(added).toContain("atendem hoje.");
+
+
     expect(mocks.continuation).toHaveBeenCalledTimes(corpos.length - 1);
-    expect(dormir).toHaveBeenCalledTimes(corpos.length - 1);
-    // E este envio NÃO reserva a saída: quem reserva é a 2ª mensagem.
-    const reserva = db.query.mock.calls.find(([q]) => q.includes("exit_offered_at"));
-    expect(String(reserva?.[0])).toContain("and false then now()");
+    expect(sleep).toHaveBeenCalledTimes(corpos.length - 1);
+
+    const reservation = db.query.mock.calls.find(([q]) => q.includes("exit_offered_at"));
+    expect(String(reservation?.[0])).toContain("and false then now()");
   });
 
-  it("sem o estilo ligado, a abordagem continua saindo em UMA mensagem (não regredir)", async () => {
-    mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
+  it("without the style turned on, the approach continues to output in ONE message (does not regress)", async () => {
+    mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
     await sendNextCandidate(
       {} as never,
       database(undefined, candidate, {
@@ -550,61 +472,61 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
       }) as never,
       {} as never,
       campaign,
-      dormir,
+      sleep,
     );
     expect(mocks.send).toHaveBeenCalledTimes(1);
-    const corpo = String(mocks.send.mock.calls[0]?.[2]?.body);
-    expect(corpo.startsWith(textoDoModelo)).toBe(true);
-    expect(corpo).toContain("responda PARAR");
+    const bodyLocal = String(mocks.send.mock.calls[0]?.[2]?.body);
+    expect(bodyLocal.startsWith(textTemplate)).toBe(true);
+    expect(bodyLocal).toContain("reply PARAR");
     expect(mocks.send.mock.calls[0]?.[1]).toMatchObject({ internalMessageId: "stable-message" });
-    expect(dormir).not.toHaveBeenCalled();
+    expect(sleep).not.toHaveBeenCalled();
   });
 
-  it("agente cuja linha não traz os campos (clone antigo) segue em balão único", async () => {
+  it("agent whose line does not include fields (old clone) continues in a single balloon", async () => {
     await sendNextCandidate(
       {} as never,
       database(undefined, candidate, { published_version_id: id, operation_revision: 1 }) as never,
       {} as never,
       campaign,
-      dormir,
+      sleep,
     );
     expect(mocks.send).toHaveBeenCalledTimes(1);
   });
 
-  it("a abordagem sai em no MÁXIMO 3 mensagens: o que passa segue junto na última (#1724)", async () => {
-    // Cinco parágrafos curtos, cada um cabe sozinho numa bolha: sem o teto, são
-    // cinco mensagens seguidas para quem nunca falou com a empresa.
-    const paragrafos = ["Um.", "Dois.", "Três.", "Quatro.", "Cinco."];
-    mocks.generate.mockResolvedValue({ ok: true, texto: paragrafos.join("\n\n") });
+  it("the approach leaves a MAXIMUM of 3 messages: what passes follows together in the last one (#1724)", async () => {
+
+
+    const paragraphs = ["Um.", "Dois.", "Três.", "Quatro.", "Cinco."];
+    mocks.generate.mockResolvedValue({ ok: true, texto: paragraphs.join("\n\n") });
     mocks.send.mockResolvedValue({ status: "sent", id: "balao" });
-    const db = database(undefined, candidate, { ...versaoComEstilo, split_max_chars: 600 });
-    await sendNextCandidate({} as never, db as never, {} as never, campaign, dormir);
+    const db = database(undefined, candidate, { ...versionWithStyle, split_max_chars: 600 });
+    await sendNextCandidate({} as never, db as never, {} as never, campaign, sleep);
 
     expect(mocks.send, "passou do teto de mensagens do turno").toHaveBeenCalledTimes(3);
-    const ultima = String(mocks.send.mock.calls[2]?.[2]?.body);
-    for (const resto of ["Três.", "Quatro.", "Cinco."])
-      expect(ultima, "o que passou do teto se perdeu").toContain(resto);
+    const last = String(mocks.send.mock.calls[2]?.[2]?.body);
+    for (const rest of ["Três.", "Quatro.", "Cinco."])
+      expect(last, "o que passou do teto se perdeu").toContain(rest);
   });
 
-  it("a 2ª bolha não confirmada PARA o envio, e a candidatura conta como abordada (a 1ª chegou)", async () => {
-    mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
-    // `mockImplementation` e não `mockResolvedValueOnce`: o fila de "once" sobrevive
-    // ao `clearAllMocks` (que só limpa as chamadas) e vaza para os testes seguintes.
-    let balao = 0;
+  it("the 2nd bubble not confirmed FOR sending, and the application counts as addressed (the 1st arrived)", async () => {
+    mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
+
+
+    let bubble = 0;
     mocks.send.mockImplementation(async () => ({
-      status: balao++ === 0 ? "sent" : "queued",
-      id: `balao-${balao}`,
+      status: bubble++ === 0 ? "sent" : "queued",
+      id: `balao-${bubble}`,
     }));
-    const db = database(undefined, candidate, versaoComEstilo);
-    await sendNextCandidate({} as never, db as never, {} as never, campaign, dormir);
+    const db = database(undefined, candidate, versionWithStyle);
+    await sendNextCandidate({} as never, db as never, {} as never, campaign, sleep);
 
     expect(mocks.send, "seguiu mandando bolha após o envio não confirmado").toHaveBeenCalledTimes(2);
-    const falha = db.query.mock.calls.find(([q]) =>
+    const failure = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update messages set status='failed'"),
     );
-    expect(falha?.[1]).toContain("balao-2");
-    // A pessoa recebeu a 1ª bolha: `failed` a tiraria da reserva da saída e do
-    // contexto da campanha, que só enxergam `sending`/`sent`.
+    expect(failure?.[1]).toContain("balao-2");
+
+
     const candidatura = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update prospecting_candidates set status=$3"),
     );
@@ -614,9 +536,6 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
       "sent",
       null,
     ]);
-    // A falha não escapou como erro: o candidato é marcado e o tick SEGUE com a
-    // campanha (nada foi lançado). E a trilha registra O QUE SAIU — uma bolha de
-    // três —, porque uma mensagem foi de fato entregue.
     expect(mocks.audit).toHaveBeenCalledTimes(1);
     expect(mocks.audit.mock.calls[0]?.[0]).toMatchObject({
       action: "prospecting.approach_sent",
@@ -624,25 +543,25 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
     });
   });
 
-  it("second_message com a 2ª bolha não confirmada: a candidatura fica `sent` e a saída da 2ª mensagem continua garantida", async () => {
-    mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
-    let balao = 0;
+  it("second_message with the 2nd bubble not confirmed: the application remains `sent` and the output of the 2nd message remains guaranteed", async () => {
+    mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
+    let bubble = 0;
     mocks.send.mockImplementation(async () => ({
-      status: balao++ === 0 ? "sent" : "queued",
-      id: `balao-${balao}`,
+      status: bubble++ === 0 ? "sent" : "queued",
+      id: `balao-${bubble}`,
     }));
-    const segunda = {
+    const second = {
       ...campaign,
       config: { ...campaign.config, exit_offer: "second_message" },
     } as Campaign;
-    const db = database(undefined, candidate, versaoComEstilo);
-    await sendNextCandidate({} as never, db as never, {} as never, segunda, dormir);
+    const db = database(undefined, candidate, versionWithStyle);
+    await sendNextCandidate({} as never, db as never, {} as never, second, sleep);
 
     const [sql, params] = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update prospecting_candidates set status=$3"),
     ) as [string, unknown[]];
-    // `sent` é o que grava automatic_sends=1 e mantém o candidato visível para
-    // `SQL_CONTAR_ENVIO_AUTOMATICO`, que é quem serve a saída na 2ª mensagem.
+
+
     expect(params, "a apresentação chegou e a saída nunca viria").toEqual([
       id,
       "candidate",
@@ -655,16 +574,16 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
     );
   });
 
-  it("uma bolha seguinte que LANÇA no envio para só este candidato: não pausa a campanha nem perde a trilha", async () => {
-    mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
-    let balao = 0;
+  it("a following bubble that LAUNCHES when sending to just this candidate: it does not pause the campaign or lose track", async () => {
+    mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
+    let bubble = 0;
     mocks.send.mockImplementation(async () => {
-      if (balao++ > 0) throw new Error("agente pausado entre as bolhas");
+      if (bubble++ > 0) throw new Error("agente pausado entre as bolhas");
       return { status: "sent", id: "balao-1" };
     });
-    const db = database(undefined, candidate, versaoComEstilo);
-    // Lançar daqui faria o tick pausar a campanha inteira.
-    await sendNextCandidate({} as never, db as never, {} as never, campaign, dormir);
+    const db = database(undefined, candidate, versionWithStyle);
+
+    await sendNextCandidate({} as never, db as never, {} as never, campaign, sleep);
 
     const candidatura = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update prospecting_candidates set status=$3"),
@@ -676,11 +595,11 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
     });
   });
 
-  it("a pessoa responde entre bolhas: PARA sem pausar a campanha e registra o que saiu", async () => {
-    mocks.generate.mockResolvedValue({ ok: true, texto: textoDoModelo });
+  it("the person responds between bubbles: STOP without pausing the campaign and record what came out", async () => {
+    mocks.generate.mockResolvedValue({ ok: true, texto: textTemplate });
     mocks.send.mockResolvedValue({ status: "sent", id: "balao" });
-    // A conferência leve entre bolhas recusa: a pessoa respondeu (ou mandou STOP).
-    // Escopo `candidato` — é o que impede o tick de pausar a campanha inteira.
+
+
     mocks.continuation.mockRejectedValueOnce(
       new ProspectingError(
         "A pessoa respondeu ou o atendimento foi assumido; a abordagem parou aqui.",
@@ -688,11 +607,11 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
         "candidato",
       ),
     );
-    const db = database(undefined, candidate, versaoComEstilo);
-    await sendNextCandidate({} as never, db as never, {} as never, campaign, dormir);
+    const db = database(undefined, candidate, versionWithStyle);
+    await sendNextCandidate({} as never, db as never, {} as never, campaign, sleep);
 
-    // Só a 1ª bolha saiu — e a abordagem SAIU (a pessoa foi abordada; o que é
-    // falha é a conversa ter continuado fria, não a pessoa ter respondido).
+
+
     expect(mocks.send).toHaveBeenCalledTimes(1);
     const candidatura = db.query.mock.calls.find(([q]) =>
       String(q).startsWith("update prospecting_candidates set status=$3"),
@@ -709,35 +628,32 @@ describe("abordagem fria obedece o Estilo de resposta do agente (issue #2665)", 
   });
 });
 
-describe("tick da prospecção × organização parada", () => {
-  it("exclui as paradas NO SQL, via fn_org_operante, antes do limit — sem lista de ids na query (issue #2015)", async () => {
-    const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows: [] }));
+describe("prospecting tick × stopped organization", () => {
+  it("excludes NO SQL stops, via fn_org_operante, before the limit — without list of ids in the query (issue #2015)", async () => {
+    const query = vi.fn(async (sqlLocal: string, paramsLocal?: unknown[]) => ({ rows: [] }));
     await tickProspecting({ query } as never, {} as never);
     const [sql, params] = query.mock.calls[0]!;
     expect(sql).toMatch(/fn_org_operante/);
     expect(sql.indexOf("fn_org_operante")).toBeLessThan(sql.indexOf("limit 20"));
-    // Nenhuma lista de ids de org parada é carregada nem passada à query — a
-    // régua SQL decide no banco, e a query não cortaria em `max_rows`.
+
+
     expect(sql).not.toMatch(/organization_id <> all/);
     expect(params ?? []).toEqual([]);
   });
 
-  it("a consulta de organizações do tick (a de campanhas rodando) não mexe em data->'site'", async () => {
-    const query = vi.fn(async (_sql: string, _params?: unknown[]) => ({ rows: [] }));
+  it("the tick organization query (the one for running campaigns) does not affect data->'site'", async () => {
+    const query = vi.fn(async (sqlLocal: string, paramsLocal?: unknown[]) => ({ rows: [] }));
     await tickProspecting({ query } as never, {} as never);
     const [sql] = query.mock.calls[0]!;
-    // O portão do BLOCO COM BLOQUEIO continua só com quem roda busca/campanha. A
-    // verificação de site e a prévia (B2) saem por `prepararCandidatos`, fora do
-    // bloqueio, e as organizações só-rascunho vêm de uma SEGUNDA consulta.
     expect(sql).not.toMatch(/data->'site'/);
     expect(sql).toMatch(/status='running'/);
   });
 });
 
-describe("tick da prospecção × organização que para no meio do envio", () => {
-  function tickComEnvioQueFalha(erro: Error) {
+describe("prospecting tick × organization that stops mid-send", () => {
+  function tickWithSendThatFailure(error: Error) {
     mocks.paradas.mockResolvedValue([]);
-    mocks.send.mockRejectedValueOnce(erro);
+    mocks.send.mockRejectedValueOnce(error);
     const base = database();
     const db = {
       query: vi.fn(async (sql: string) =>
@@ -747,57 +663,54 @@ describe("tick da prospecção × organização que para no meio do envio", () =
       ),
     };
     (withProspectingLock as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      async (_pool: unknown, _org: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
+      async (poolLocal: unknown, orgLocal: unknown, fn: (d: unknown) => Promise<unknown>) => fn(db),
     );
     const pool = { query: vi.fn(async () => ({ rows: [{ organization_id: id }] })) };
     return { db, rodar: () => tickProspecting(pool as never, {} as never) };
   }
-  const gravou = (db: { query: ReturnType<typeof vi.fn> }, trecho: string) =>
-    db.query.mock.calls.some(([sql]) => String(sql).includes(trecho));
+  const recorded = (db: { query: ReturnType<typeof vi.fn> }, excerpt: string) =>
+    db.query.mock.calls.some(([sql]) => String(sql).includes(excerpt));
 
-  it("OrgNaoOperanteError no envio NÃO pausa a campanha nem queima o candidato: ele volta à fila", async () => {
-    const { db, rodar } = tickComEnvioQueFalha(new OrgNaoOperanteError(id, "suspended"));
-    await rodar();
+  it("OrgNaoOperanteError in sending DOES NOT pause the campaign or burn the candidate: he returns to the queue", async () => {
+    const { db, rodar: run } = tickWithSendThatFailure(new InactiveOrgError(id, "suspended"));
+    await run();
     expect(mocks.send).toHaveBeenCalledTimes(1);
-    expect(gravou(db, "status='paused'")).toBe(false);
-    expect(gravou(db, "update prospecting_candidates set status='failed',error=$3")).toBe(false);
-    expect(gravou(db, "update prospecting_candidates set status='queued'")).toBe(true);
+    expect(recorded(db, "status='paused'")).toBe(false);
+    expect(recorded(db, "update prospecting_candidates set status='failed',error=$3")).toBe(false);
+    expect(recorded(db, "update prospecting_candidates set status='queued'")).toBe(true);
   });
 
-  it("\"sempre atendimento humano\" (`autorizou:false`): NÃO envia, marca só a empresa e a campanha segue", async () => {
-    // `autorizarContatoParaIA` devolve `{ok:true, autorizou:false}` quando o
-    // contato tem `ai_opt_out`: o update casa 0 linhas. Só olhar `ok` mandava a
-    // abordagem a quem a operação trancou.
-    const { db, rodar } = tickComEnvioQueFalha(new Error("não devia chegar ao envio"));
-    // A rejeição de uso único do ajudante não pode sobrar para o caso seguinte:
-    // aqui o envio NÃO deve acontecer, então ela nunca seria consumida.
+  it("\"always human service\" (`autorizou:false`): DO NOT send, just mark the company and the campaign continues", async () => {
+    const { db, rodar: run } = tickWithSendThatFailure(new Error("não devia chegar ao envio"));
+
+
     mocks.send.mockReset();
     mocks.send.mockResolvedValue({ status: "sent" });
     mocks.authorize.mockResolvedValue({ ok: true, autorizou: false });
-    await rodar();
+    await run();
     expect(mocks.send).not.toHaveBeenCalled();
-    expect(gravou(db, "status='paused'")).toBe(false);
-    const falhou = db.query.mock.calls.find(([sql]) =>
+    expect(recorded(db, "status='paused'")).toBe(false);
+    const failed = db.query.mock.calls.find(([sql]) =>
       String(sql).startsWith("update prospecting_candidates set status='failed',error=$3"),
     ) as unknown[] | undefined;
-    expect((falhou?.[1] as unknown[] | undefined)?.[2]).toBe("A IA não pode atender este contato.");
+    expect((failed?.[1] as unknown[] | undefined)?.[2]).toBe("The AI can't serve this contact.");
   });
 
-  it("controle: falha inesperada do envio continua pausando a campanha e marcando o candidato failed", async () => {
-    const { db, rodar } = tickComEnvioQueFalha(new Error("provedor fora do ar"));
-    await rodar();
-    expect(gravou(db, "status='paused'")).toBe(true);
-    expect(gravou(db, "update prospecting_candidates set status='failed',error=$3")).toBe(true);
+  it("control: unexpected sending failure keeps pausing the campaign and marking the candidate failed", async () => {
+    const { db, rodar: run } = tickWithSendThatFailure(new Error("provider down"));
+    await run();
+    expect(recorded(db, "status='paused'")).toBe(true);
+    expect(recorded(db, "update prospecting_candidates set status='failed',error=$3")).toBe(true);
   });
 });
 
-describe("funil só no envio (`funnel_entry: on_send`)", () => {
-  const noEnvio = {
+describe("funnel only for shipping (`funnel_entry: on_send`)", () => {
+  const inSend = {
     ...campaign,
     config: { ...campaign.config, funnel_entry: "on_send" },
   } as Campaign;
-  /** A empresa está na fila, mas ainda não existe no CRM: sem conversa, contato nem fronteira. */
-  const naFila = {
+
+  const inQueue = {
     id: "candidate",
     contact_id: null,
     lead_id: null,
@@ -808,27 +721,27 @@ describe("funil só no envio (`funnel_entry: on_send`)", () => {
     data: { name: "Example", socials: [] },
   };
 
-  it("prepara a empresa ANTES de gerar e enviar, e envia com os dados que a preparação criou", async () => {
+  it("prepares the company BEFORE generating and sending, and sends with the data that the preparation created", async () => {
     mocks.prepare.mockResolvedValue(candidate);
-    const db = database(undefined, naFila);
-    await sendNextCandidate({} as never, db as never, {} as never, noEnvio);
+    const db = database(undefined, inQueue);
+    await sendNextCandidate({} as never, db as never, {} as never, inSend);
     expect(mocks.prepare).toHaveBeenCalledTimes(1);
     expect(mocks.prepare.mock.calls[0]?.[4]).toMatchObject({
       id: "candidate",
       conversation_id: null,
     });
     expect(mocks.send).toHaveBeenCalledTimes(1);
-    const antes = mocks.prepare.mock.invocationCallOrder[0] ?? Infinity;
-    expect(antes, "criar a pegada vem antes do envio").toBeLessThan(
+    const before = mocks.prepare.mock.invocationCallOrder[0] ?? Infinity;
+    expect(before, "criar a pegada vem antes do envio").toBeLessThan(
       mocks.send.mock.invocationCallOrder[0] ?? 0,
     );
     expect(mocks.send.mock.calls[0]?.[2]).toMatchObject({ conversation_id: id });
   });
 
-  it("empresa que saiu da fila no caminho (pulada ou recusada pelo CRM): não gera, não envia, não grava tentativa", async () => {
+  it("company that left the queue on the way (skipped or rejected by the CRM): does not generate, does not send, does not record an attempt", async () => {
     mocks.prepare.mockResolvedValue(null);
-    const db = database(undefined, naFila);
-    await sendNextCandidate({} as never, db as never, {} as never, noEnvio);
+    const db = database(undefined, inQueue);
+    await sendNextCandidate({} as never, db as never, {} as never, inSend);
     expect(mocks.generate).not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
     expect(
@@ -837,15 +750,15 @@ describe("funil só no envio (`funnel_entry: on_send`)", () => {
     ).toBe(false);
   });
 
-  it("empresa que já tem conversa não é preparada de novo", async () => {
+  it("company that already has conversations is not prepared again", async () => {
     const db = database(undefined, candidate);
-    await sendNextCandidate({} as never, db as never, {} as never, noEnvio);
+    await sendNextCandidate({} as never, db as never, {} as never, inSend);
     expect(mocks.prepare).not.toHaveBeenCalled();
     expect(mocks.send).toHaveBeenCalledTimes(1);
   });
 
-  it("no modo `on_start` (o padrão) a preparação nunca roda, nem para quem estiver sem conversa", async () => {
-    const db = database(undefined, naFila);
+  it("in `on_start` mode (the default) the preparation never runs, not even for those who are not talking", async () => {
+    const db = database(undefined, inQueue);
     await expect(
       sendNextCandidate({} as never, db as never, {} as never, campaign),
     ).rejects.toMatchObject({ escopo: "candidato" });
@@ -854,12 +767,12 @@ describe("funil só no envio (`funnel_entry: on_send`)", () => {
   });
 });
 
-describe("funil só no envio: a checagem do canal vem ANTES de criar qualquer coisa", () => {
-  const noEnvio = {
+describe("funnel only when sending: checking the channel comes BEFORE creating anything", () => {
+  const inSend = {
     ...campaign,
     config: { ...campaign.config, funnel_entry: "on_send" },
   } as Campaign;
-  const naFila = {
+  const inQueue = {
     id: "candidate",
     contact_id: null,
     lead_id: null,
@@ -870,38 +783,29 @@ describe("funil só no envio: a checagem do canal vem ANTES de criar qualquer co
     data: { name: "Example", socials: [] },
   };
 
-  it("canal que recusa a abordagem: a campanha pausa SEM ter deixado contato, negócio nem conversa", async () => {
+  it("channel that refuses the approach: the campaign pauses WITHOUT leaving contact, business or conversation", async () => {
     mocks.preflight.mockResolvedValue({ permite: false, motivo: "telefone fora da lista liberada" });
-    const db = database(undefined, naFila);
+    const db = database(undefined, inQueue);
     await expect(
-      sendNextCandidate({} as never, db as never, {} as never, noEnvio),
-    ).rejects.toThrow("O canal ainda não permite esta abordagem");
+      sendNextCandidate({} as never, db as never, {} as never, inSend),
+    ).rejects.toThrow("The channel doesn't allow this outreach yet");
     expect(mocks.prepare, "recusa do canal vem antes de qualquer criação").not.toHaveBeenCalled();
     expect(mocks.send).not.toHaveBeenCalled();
   });
 
-  it("a checagem usa o telefone da empresa que ainda está só na fila", async () => {
+  it("the check uses the company's phone number which is still only in the queue", async () => {
     mocks.prepare.mockResolvedValue(candidate);
-    await sendNextCandidate({} as never, database(undefined, naFila) as never, {} as never, noEnvio);
+    await sendNextCandidate({} as never, database(undefined, inQueue) as never, {} as never, inSend);
     expect(mocks.preflight.mock.calls[0]?.[1]).toMatchObject({
       contactPhoneNumber: "+5511999990000",
     });
-    const checagem = mocks.preflight.mock.invocationCallOrder[0] ?? Infinity;
-    expect(checagem).toBeLessThan(mocks.prepare.mock.invocationCallOrder[0] ?? 0);
+    const check = mocks.preflight.mock.invocationCallOrder[0] ?? Infinity;
+    expect(check).toBeLessThan(mocks.prepare.mock.invocationCallOrder[0] ?? 0);
   });
 });
 
-/**
- * #4170 — A PAUSA DA PROSPECÇÃO FALA HUMANO NO PONTO ONDE O MOTIVO É GRAVADO.
- *
- * O que se mede aqui é o TEXTO que vai para `prospecting_campaigns.error` e,
- * por ele, para o cartão da campanha. Só o teste da frase (no módulo do mapa)
- * não bastaria: se o worker voltar a interpolar o motivo cru, a tela volta ao
- * defeito da issue e nenhum teste ficaria vermelho. É este caso que cai na
- * sabotagem registrada em /tmp/dk-g721-sabot.log.
- */
-describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
-  const naFila = {
+describe("#4170: channel refusal pauses the campaign with text from people", () => {
+  const inQueue = {
     id: "candidate",
     contact_id: null,
     lead_id: null,
@@ -912,41 +816,41 @@ describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
     data: { name: "Example", socials: [] },
   };
 
-  it("fora da lista de teste: diz modo de teste e onde liberar, e NÃO mostra o código", async () => {
+  it("outside the test list: says test mode and where to release, and does NOT show the code", async () => {
     mocks.preflight.mockResolvedValue({ permite: false, motivo: "fora_da_lista_de_teste" });
-    let erro: unknown;
+    let error: unknown;
     try {
       await sendNextCandidate(
         {} as never,
-        database(undefined, naFila) as never,
+        database(undefined, inQueue) as never,
         {} as never,
         campaign,
       );
     } catch (e) {
-      erro = e;
+      error = e;
     }
-    expect(erro).toBeInstanceOf(ProspectingError);
-    const mensagem = (erro as ProspectingError).message;
-    expect(mensagem).toContain("modo de teste");
-    expect(mensagem).toContain("só fala com os números da lista de teste");
-    expect(mensagem).toContain("Configurar acesso da IA");
-    expect(mensagem).toContain("Liberar atendimento ao público");
-    expect(mensagem, "o código interno não é texto de tela").not.toContain(
+    expect(error).toBeInstanceOf(ProspectingError);
+    const message = (error as ProspectingError).message;
+    expect(message).toContain("This number is in test mode");
+    expect(message).toContain("only talks to numbers on the test list");
+    expect(message).toContain("Set up AI access");
+    expect(message).toContain("Open support to the public");
+    expect(message, "o código interno não é texto de tela").not.toContain(
       "fora_da_lista_de_teste",
     );
   });
 
-  it("motivo desconhecido: o código cru continua (controle negativo, sem frase inventada)", async () => {
+  it("unknown reason: raw code continues (negative control, no made-up phrase)", async () => {
     mocks.preflight.mockResolvedValue({
       permite: false,
       motivo: "telefone fora da lista liberada",
     });
     await expect(
-      sendNextCandidate({} as never, database(undefined, naFila) as never, {} as never, campaign),
-    ).rejects.toThrow("O canal ainda não permite esta abordagem: telefone fora da lista liberada.");
+      sendNextCandidate({} as never, database(undefined, inQueue) as never, {} as never, campaign),
+    ).rejects.toThrow("The channel doesn't allow this outreach yet: telefone fora da lista liberada.");
   });
 
-  it("preflight que permite: nada muda — o envio acontece e a campanha não pausa", async () => {
+  it("preflight that allows: nothing changes — sending happens and the campaign does not pause", async () => {
     mocks.preflight.mockResolvedValue({ permite: true, motivo: "numero_de_teste" });
     const db = database();
     await sendNextCandidate({} as never, db as never, {} as never, campaign);
@@ -958,17 +862,8 @@ describe("#4170: a recusa do canal pausa a campanha com texto de gente", () => {
   });
 });
 
-/**
- * A PROVA EM PAR DA PRÉVIA (B1, `docs/doctrine/prova-em-par.md`).
- *
- * A tela gera a prévia com a estratégia e a guarda no candidato. Se o ENVIO não
- * levar a MESMA estratégia e o MESMO rascunho, o par se rompe: a pessoa revisa
- * um texto e o tick manda outro, e nenhum dos dois lados acusa sozinho. Aqui
- * mede-se o lado da ferramenta (o worker) com o mesmo candidato que a tela
- * (caso C, `route.test.ts`) mede do outro lado.
- */
-describe("a abordagem fria leva a estratégia e a prévia guardada (par com a tela)", () => {
-  const comPrevia = {
+describe("the cold approach takes the strategy and the preview saved (paired with the screen)", () => {
+  const withPreview = {
     ...candidate,
     data: {
       name: "Example",
@@ -979,57 +874,57 @@ describe("a abordagem fria leva a estratégia e a prévia guardada (par com a te
         texto: "Rascunho guardado pela tela",
         baseada_em: "sem-site@derivado",
         gerada_em: "2026-10-11T09:00:00.000Z",
-        // O MESMO agente da campanha: a prévia de outro agente não é aproveitada.
+
         agente_id: id,
       },
     },
   };
 
-  it("F) a prévia escrita por OUTRO agente (o padrão) não vai: o envio escreve do zero", async () => {
-    const deOutro = {
-      ...comPrevia,
+  it("F) the preview written by ANOTHER agent (the default) will not go: the submission writes from scratch", async () => {
+    const ofOther = {
+      ...withPreview,
       data: {
-        ...comPrevia.data,
-        previa: { ...comPrevia.data.previa, agente_id: "11111111-1111-4111-8111-111111111111" },
+        ...withPreview.data,
+        previa: { ...withPreview.data.previa, agente_id: "11111111-1111-4111-8111-111111111111" },
       },
     };
-    await sendNextCandidate({} as never, database(undefined, deOutro) as never, {} as never, campaign);
+    await sendNextCandidate({} as never, database(undefined, ofOther) as never, {} as never, campaign);
     const args = mocks.generate.mock.calls[0]![2] as { dados: Record<string, string> };
     expect(args.dados["Rascunho de abordagem"]).toBeUndefined();
   });
 
-  it("F) passa a estratégia na instrução e o rascunho nos dados", async () => {
-    await sendNextCandidate({} as never, database(undefined, comPrevia) as never, {} as never, campaign);
+  it("F) passes the strategy in the instruction and the draft in the data", async () => {
+    await sendNextCandidate({} as never, database(undefined, withPreview) as never, {} as never, campaign);
     expect(mocks.generate).toHaveBeenCalledTimes(1);
     const args = mocks.generate.mock.calls[0]![2] as {
       instrucao: string;
       dados: Record<string, string>;
     };
     expect(args.dados["Rascunho de abordagem"]).toBe("Rascunho guardado pela tela");
-    // A mesma estratégia que a tela mostra ("Sem site", sem-site derivado).
-    expect(args.instrucao).toContain("Sem site");
-    expect(args.instrucao).toContain("Estratégia");
+
+    expect(args.instrucao).toContain("No website");
+    expect(args.instrucao).toContain("Outreach strategy defined");
   });
 
-  it("F) sem prévia guardada o rascunho não vai — mas a estratégia continua indo", async () => {
+  it("F) without a saved preview, the draft won’t go — but the strategy keeps going", async () => {
     await sendNextCandidate({} as never, database() as never, {} as never, campaign);
     const args = mocks.generate.mock.calls[0]![2] as {
       instrucao: string;
       dados: Record<string, string>;
     };
     expect(args.dados["Rascunho de abordagem"]).toBeUndefined();
-    expect(args.instrucao).toContain("Sem site");
+    expect(args.instrucao).toContain("No website");
   });
 });
 
-describe("tick × preparo automático (B2)", () => {
-  const ORG_A = "10000000-0000-4000-8000-00000000000a";
+describe("tick × automatic preparation (B2)", () => {
+  const ORG = "10000000-0000-4000-8000-00000000000a";
   const ORG_B = "10000000-0000-4000-8000-00000000000b";
-  type Corpo = (d: unknown) => Promise<unknown>;
+  type Body = (d: unknown) => Promise<unknown>;
 
-  function montar(opts: { segundaConsulta?: string[]; preparoFalhaEm?: string } = {}) {
+  function build(opts: { segundaConsulta?: string[]; preparoFalhaEm?: string } = {}) {
     mocks.paradas.mockResolvedValue([]);
-    const ordem: string[] = [];
+    const order: string[] = [];
     const base = database();
     const db = {
       query: vi.fn(async (sql: string) =>
@@ -1039,15 +934,15 @@ describe("tick × preparo automático (B2)", () => {
       ),
     };
     (withProspectingLock as unknown as ReturnType<typeof vi.fn>).mockImplementation(
-      async (_pool: unknown, org: string, fn: Corpo) => {
-        ordem.push(`bloqueio:${org}`);
+      async (poolLocal: unknown, org: string, fn: Body) => {
+        order.push(`bloqueio:${org}`);
         const r = await fn(db);
-        ordem.push(`fim-bloqueio:${org}`);
+        order.push(`fim-bloqueio:${org}`);
         return r;
       },
     );
-    mocks.preparo.mockImplementation(async (_p: unknown, _a: unknown, org: string) => {
-      ordem.push(`preparo:${org}`);
+    mocks.preparo.mockImplementation(async (p: unknown, _a: unknown, org: string) => {
+      order.push(`preparo:${org}`);
       if (org === opts.preparoFalhaEm) throw new Error("preparo caiu");
       return { sites: 0, previas: 0, pulou: false };
     });
@@ -1057,119 +952,116 @@ describe("tick × preparo automático (B2)", () => {
         sqls.push(sql);
         if (sql.includes("'draft'"))
           return { rows: (opts.segundaConsulta ?? []).map((organization_id) => ({ organization_id })) };
-        return { rows: [{ organization_id: ORG_A }] };
+        return { rows: [{ organization_id: ORG }] };
       }),
     };
-    return { pool, ordem, sqls, db };
+    return { pool, ordem: order, sqls, db };
   }
 
-  it("organização só com campanha em rascunho/pausada e pendência entra na rodada (só no preparo)", async () => {
-    const { pool, ordem } = montar({ segundaConsulta: [ORG_B] });
+  it("organization only with campaign in draft/paused and pending enters the round (only in preparation)", async () => {
+    const { pool, ordem: order } = build({ segundaConsulta: [ORG_B] });
     await tickProspecting(pool as never, {} as never);
-    expect(ordem).toContain(`preparo:${ORG_B}`);
-    // Nada do bloco com bloqueio (busca, abordagem) para quem não roda campanha.
-    expect(ordem).not.toContain(`bloqueio:${ORG_B}`);
+    expect(order).toContain(`preparo:${ORG_B}`);
+
+    expect(order).not.toContain(`bloqueio:${ORG_B}`);
   });
 
-  it("a segunda consulta é barata, filtra operante e limita 20, e a primeira ficou como era", async () => {
-    const { pool, sqls } = montar({ segundaConsulta: [ORG_B] });
+  it("the second consultation is cheap, filters operative and limits 20, and the first one remained as it was", async () => {
+    const { pool, sqls } = build({ segundaConsulta: [ORG_B] });
     await tickProspecting(pool as never, {} as never);
     expect(sqls).toHaveLength(2);
     expect(sqls[0]).toMatch(/pc\.status='running' or pc\.search_status in \('starting','running'\)/);
     expect(sqls[0]).not.toContain("'draft'");
-    const segunda = sqls[1]!;
-    expect(segunda).toContain("'draft','paused'");
-    expect(segunda).toContain("fn_org_operante");
-    expect(segunda).toMatch(/limit 20/);
-    expect(segunda).toContain("exists");
-    expect(segunda).toContain("selected is not false");
-    expect(segunda).toContain("data->'previa' is null");
+    const second = sqls[1]!;
+    expect(second).toContain("'draft','paused'");
+    expect(second).toContain("fn_org_operante");
+    expect(second).toMatch(/limit 20/);
+    expect(second).toContain("exists");
+    expect(second).toContain("selected is not false");
+    expect(second).toContain("data->'previa' is null");
   });
 
-  it("espelho SQL de `opcoesDoPreparo` (doc 163, B): sem a chave, a prévia NÃO entra; a verificação do site, sim", async () => {
-    const { pool, sqls } = montar({ segundaConsulta: [ORG_B] });
+  it("SQL mirror of `opcoesDoPreparo` (doc 163, B): without the key, the preview does NOT enter; website verification, yes", async () => {
+    const { pool, sqls } = build({ segundaConsulta: [ORG_B] });
     await tickProspecting(pool as never, {} as never);
-    const segunda = sqls[1]!;
-    // Prévia: só `true` gravado liga — chave ausente (campanha antiga) cai no 'false'.
-    expect(segunda).toContain("coalesce(pc.search->>'gerar_previa','false') = 'true'");
-    expect(segunda).not.toContain("coalesce(pc.search->>'gerar_previa','true')");
-    // Verificação do site: só `false` gravado desliga — chave ausente segue verificando.
-    expect(segunda).toContain("coalesce(pc.search->>'avaliar_site','true') <> 'false'");
+    const second = sqls[1]!;
+
+    expect(second).toContain("coalesce(pc.search->>'gerar_previa','false') = 'true'");
+    expect(second).not.toContain("coalesce(pc.search->>'gerar_previa','true')");
+
+    expect(second).toContain("coalesce(pc.search->>'avaliar_site','true') <> 'false'");
   });
 
-  it("une as duas listas sem duplicar: a mesma organização é preparada uma vez", async () => {
-    const { pool, ordem } = montar({ segundaConsulta: [ORG_A, ORG_B] });
+  it("joins the two lists without duplication: the same organization is prepared once", async () => {
+    const { pool, ordem: order } = build({ segundaConsulta: [ORG, ORG_B] });
     await tickProspecting(pool as never, {} as never);
-    expect(ordem.filter((x) => x === `preparo:${ORG_A}`)).toHaveLength(1);
-    expect(ordem.filter((x) => x === `bloqueio:${ORG_A}`)).toHaveLength(1);
+    expect(order.filter((x) => x === `preparo:${ORG}`)).toHaveLength(1);
+    expect(order.filter((x) => x === `bloqueio:${ORG}`)).toHaveLength(1);
   });
 
-  it("o preparo roda DEPOIS e FORA do bloqueio da organização", async () => {
-    const { pool, ordem } = montar();
+  it("staging runs AFTER and OUTSIDE the organization block", async () => {
+    const { pool, ordem: order } = build();
     await tickProspecting(pool as never, {} as never);
-    const fim = ordem.indexOf(`fim-bloqueio:${ORG_A}`);
-    const preparo = ordem.indexOf(`preparo:${ORG_A}`);
-    expect(fim).toBeGreaterThanOrEqual(0);
-    expect(preparo).toBeGreaterThan(fim);
+    const end = order.indexOf(`fim-bloqueio:${ORG}`);
+    const preparation = order.indexOf(`preparo:${ORG}`);
+    expect(end).toBeGreaterThanOrEqual(0);
+    expect(preparation).toBeGreaterThan(end);
   });
 
-  it("o preparo nunca atrasa o envio de ninguém: todos os blocos com bloqueio rodam antes dos preparos", async () => {
-    const { pool, ordem } = montar({ segundaConsulta: [ORG_B] });
+  it("preparation never delays anyone's shipment: all blocked blocks run before preparation", async () => {
+    const { pool, ordem: order } = build({ segundaConsulta: [ORG_B] });
     await tickProspecting(pool as never, {} as never);
-    const ultimoBloqueio = ordem.lastIndexOf(`fim-bloqueio:${ORG_A}`);
-    const primeiroPreparo = ordem.findIndex((x) => x.startsWith("preparo:"));
-    expect(ultimoBloqueio).toBeLessThan(primeiroPreparo);
+    const lastLock = order.lastIndexOf(`fim-bloqueio:${ORG}`);
+    const firstPreparation = order.findIndex((x) => x.startsWith("preparo:"));
+    expect(lastLock).toBeLessThan(firstPreparation);
   });
 
-  it("recebe o resto do prazo, no máximo 100 s por organização, e um requestId", async () => {
-    const { pool } = montar();
-    const antes = Date.now();
+  it("receives the remainder of the deadline, a maximum of 100 s per organization, and a requestId", async () => {
+    const { pool } = build();
+    const before = Date.now();
     await tickProspecting(pool as never, {} as never);
     const [, , org, requestId, deadline] = mocks.preparo.mock.calls[0]!;
-    expect(org).toBe(ORG_A);
+    expect(org).toBe(ORG);
     expect(typeof requestId).toBe("string");
-    expect(deadline).toBeGreaterThan(antes);
+    expect(deadline).toBeGreaterThan(before);
     expect(deadline).toBeLessThanOrEqual(Date.now() + 100_000);
   });
 
-  it("falha do preparo não impede o envio nem as outras organizações", async () => {
-    const { pool, ordem } = montar({ segundaConsulta: [ORG_B], preparoFalhaEm: ORG_A });
+  it("Failure to prepare does not prevent shipping or other organizations", async () => {
+    const { pool, ordem: order } = build({ segundaConsulta: [ORG_B], preparoFalhaEm: ORG });
     mocks.send.mockResolvedValue({ status: "sent" });
     await expect(tickProspecting(pool as never, {} as never)).resolves.toBeDefined();
-    expect(mocks.send).toHaveBeenCalledTimes(1); // sendNextCandidate rodou
-    expect(ordem).toContain(`preparo:${ORG_B}`); // e a outra organização seguiu
+    expect(mocks.send).toHaveBeenCalledTimes(1);
+    expect(order).toContain(`preparo:${ORG_B}`);
   });
 
-  it("falha da SEGUNDA consulta não derruba a rodada das organizações que já rodam", async () => {
-    const { pool, ordem } = montar();
+  it("failure of the SECOND consultation does not knock down the round of organizations already running", async () => {
+    const { pool, ordem: order } = build();
     const original = pool.query.getMockImplementation()!;
     pool.query.mockImplementation(async (sql: string) => {
       if (sql.includes("'draft'")) throw new Error("consulta caiu");
       return original(sql);
     });
     await expect(tickProspecting(pool as never, {} as never)).resolves.toBeDefined();
-    expect(ordem).toContain(`bloqueio:${ORG_A}`);
-    expect(ordem).toContain(`preparo:${ORG_A}`);
+    expect(order).toContain(`bloqueio:${ORG}`);
+    expect(order).toContain(`preparo:${ORG}`);
   });
 
-  // #3887: conferir o WhatsApp é consulta em massa pelo número do cliente — módulo
-  // opcional, desligado por padrão. Desligado, o ramo (c) recebe lista vazia de
-  // canais e não seleciona organização nenhuma por telefone sem veredito.
-  it("módulo conferir_whatsapp desligado: o ramo do WhatsApp recebe lista vazia; ligado, os canais capazes", async () => {
-    const paramsDaSegunda = (pool: { query: { mock: { calls: unknown[][] } } }) =>
+  it("confer_whatsapp module turned off: WhatsApp branch receives empty list; switched on, the channels capable", async () => {
+    const paramsOfSecond = (pool: { query: { mock: { calls: unknown[][] } } }) =>
       pool.query.mock.calls.find((c) => String(c[0]).includes("'draft'"))?.[1] as unknown[] | undefined;
-    const desligado = montar({ segundaConsulta: [ORG_B] });
-    await tickProspecting(desligado.pool as never, {} as never);
-    expect(paramsDaSegunda(desligado.pool)).toEqual([[]]);
+    const disabled = build({ segundaConsulta: [ORG_B] });
+    await tickProspecting(disabled.pool as never, {} as never);
+    expect(paramsOfSecond(disabled.pool)).toEqual([[]]);
 
-    const ligado = montar({ segundaConsulta: [ORG_B] });
+    const enabled = build({ segundaConsulta: [ORG_B] });
     const admin = {
-      from: (tabela: string) => ({
+      from: (table: string) => ({
         select: () => ({
-          in: (_c: string, chaves: string[]) =>
-            tabela === "platform_config"
+          in: (cLocal: string, keys: string[]) =>
+            table === "platform_config"
               ? Promise.resolve({
-                  data: chaves.includes("MODULO_CONFERIR_WHATSAPP")
+                  data: keys.includes("MODULO_CONFERIR_WHATSAPP")
                     ? [{ chave: "MODULO_CONFERIR_WHATSAPP", valor: "ligado" }]
                     : [],
                   error: null,
@@ -1178,8 +1070,8 @@ describe("tick × preparo automático (B2)", () => {
         }),
       }),
     };
-    await tickProspecting(ligado.pool as never, admin as never);
-    const [canais] = paramsDaSegunda(ligado.pool) as [string[]];
-    expect(canais.length).toBeGreaterThan(0);
+    await tickProspecting(enabled.pool as never, admin as never);
+    const [channels] = paramsOfSecond(enabled.pool) as [string[]];
+    expect(channels.length).toBeGreaterThan(0);
   });
 });

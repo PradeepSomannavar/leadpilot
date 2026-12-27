@@ -1,87 +1,87 @@
-# LGPD — prova do ciclo de anonimização · 2026-07-24
+# LGPD — proof of the anonymization cycle · 2026-07-24
 
-Evidência produzida por **@QAVivo**. Duas frentes: o **ensaio** (concluído, 9/9) e a
-**prova real** (bloqueada por um bug encontrado no caminho).
+Evidence produced by **@QAVivo**. Two fronts: the **rehearsal** (completed, 9/9) and the
+**real proof** (blocked by a bug found along the way).
 
-## Resultado do ensaio — 9/9 PASS
+## Test result — 9/9 PASS
 
-`tests/capture-lgpd-ensaio-tenant-b.ts`, no tenant descartável, com `store_redact`.
+`tests/capture-lgpd-trial-tenant-b.ts`, in the disposable tenant, with `store_redact`.
 
-| # | Verificação | Resultado |
+| # | Verification | Result |
 |---|---|---|
-| 1 | UI: a tela de aprovação **abre** | PASS |
-| 2 | UI: aprovação transiciona o pedido | PASS — `received` → `processing` |
-| 3 | Worker de LGPD executou | PASS — 1 evento, `tenant_completed` |
-| | **o que TEM de sumir** | |
-| 4 | Contato anonimizado | PASS — `Cliente Anonimizado #877bfe4f` |
-| 5 | `activity.reason` → NULL | PASS — era texto com telefone do titular |
-| 6 | `activity.payload` / `metadata` zerados | PASS — `{}` e `{}` |
-| | **o que NÃO pode sumir** | |
-| 7 | `activity.evidence` sobreviveu | PASS — idêntico antes/depois |
-| 8 | `activity.actor_kind` sobreviveu | PASS — `ai` → `ai` |
-| 9 | `created_at` preservado | PASS |
+| 1 | UI: approval screen **opens** | PASS |
+| 2 | UI: approval transitions the order | PASS — `received` → `processing` |
+| 3 | Worker from LGPD performed | PASS — 1 event, `tenant_completed` |
+| | **what MUST disappear** | |
+| 4 | Anonymized contact | PASS — `Cliente Anonimizado #877bfe4f` |
+| 5 | `activity.reason` → NULL | PASS — it was text with the holder’s phone number |
+| 6 | `activity.payload` / `metadata` reset | PASS — `{}` and `{}` |
+| | **what CANNOT disappear** | |
+| 7 | `activity.evidence` survived | PASS — identical before/after |
+| 8 | `activity.actor_kind` survived | PASS — `ai` → `ai` |
+| 9 | `created_at` preserved | PASS |
 
-**A doutrina se confirma na prática:** o cascade apaga o que é PII e preserva o que é
-auditoria. Não apaga demais nem de menos — e só o teste dos **dois lados** mostra isso.
+**The doctrine is confirmed in practice:** Cascade erases what is PII and preserves what is
+audit. It doesn't erase too much or too little — and only the test on **both sides** shows this.
 
-## Dois bugs encontrados, ambos no caminho da tela
+## Two bugs found, both in the screen path
 
-### 1. A tela de aprovação cai — vocabulário divergente
+### 1. The approval screen drops — divergent vocabulary
 
-`ApproveButton.tsx` faz `VARIANT_LABELS[requestType].button`.
+`ApproveButton.tsx` does `VARIANT_LABELS[requestType].button`.
 
-| | valores |
+| | values |
 |---|---|
-| O que a **UI** conhece | `customer_data_request` · `customer_redact` · `store_redact` |
-| O que o **banco** aceita (`lgpd_requests_request_type_check`) | `data_request` · `redact` · `store_redact` |
-| Interseção | **só `store_redact`** |
+| What **UI** knows | `customer_data_request` · `customer_redact` · `store_redact` |
+| What the **bank** accepts (`lgpd_requests_request_type_check`) | `data_request` · `redact` · `store_redact` |
+| Intersection | **just `store_redact`** |
 
-Um pedido `redact` (anonimizar **um cliente**) faz `VARIANT_LABELS['redact']` ser
-`undefined`, `.button` lança, e a página inteira cai no error boundary.
+A request `redact` (anonymize **a customer**) causes `VARIANT_LABELS['redact']` to be
+`undefined`, `.button` throws, and the entire page falls into the error boundary.
 
-**Dos três tipos, dois quebram** — e são justamente os dois que tratam de **um titular**.
-Não dá nem para criar um pedido no vocabulário da UI: o banco **rejeita** `customer_redact`.
+**Of the three types, two break** — and it is precisely the two that deal with **a holder**.
+You can't even create a request in the UI vocabulary: the bank **rejects** `customer_redact`.
 
-### 2. O filtro esconde o pedido — mesma raiz, efeito pior
+### 2. The filter hides the order — same root, worse effect
 
-Filtrar por "Anonimização cliente" **não devolve nada** (controle: filtrar por outro tipo
-também esconde, provando que o filtro aplica de verdade). A lista ainda mostra o tipo cru
-(`redact`) em vez do rótulo humano.
+Filtering by "Customer anonymization" **returns nothing** (control: filter by another type
+also hides, proving that the filter actually applies). The list still shows the raw type
+(`redact`) instead of the human label.
 
-> **A tela que quebra grita; o filtro que não acha é silencioso.** O admin filtra, vê lista
-> vazia, conclui "não há pedido pendente" e vai embora — com o prazo legal correndo.
+> **The breaking screen screams; the filter you don't think is silent.** The admin filters, sees the list
+> empty, concludes "there is no pending order" and leaves — with the legal deadline running.
 
-Critério de re-teste: não basta a tela abrir — **o filtro tem que achar**.
+Re-test criteria: it is not enough for the screen to open — **the filter has to find it**.
 
-## Débito registrado (não construído)
+## Registered debit (not built)
 
-**Não existe runner por handler.** `processLgpdRedact` é função pura sem `main`, e o único
-script de worker é o genérico, que carrega **todos** os handlers — inclusive os de envio.
+**There is no runner per handler.** `processLgpdRedact` is a pure function without `main`, and the only
+worker script is the generic one, which loads **all** handlers — including the sending ones.
 
-Consequência operacional real, além desta entrega: em produção **não dá para processar uma
-classe de evento isoladamente**, nem **reprocessar um evento específico** depois de um
-incidente. Num sistema que promete SLA de LGPD, isso é limitação de operação, não detalhe.
+Real operational consequence, in addition to this delivery: in production **it is not possible to process a
+event class alone**, nor **reprocess a specific event** after a
+incident. In a system that promises an SLA of LGPD, this is an operational limitation, not a detail.
 
-O runner deste teste (escopo cirúrgico: só `lgpd.redact_received`, só a org alvo, com
-guarda que recusa qualquer coisa fora disso) resolve o ensaio — **não** substitui o que
-falta em produção.
+The runner of this test (surgical scope: only `lgpd.redact_received`, only the target org, with
+guard who refuses anything outside of that) resolves the essay — **does not** replace what
+lack of production.
 
-## O que o ambiente impediu
+## What the environment prevented
 
-- **Sem worker rodando**: `healthz` 8787 mudo e **139 eventos de envio pendentes**
-  (`message.sent` / `message.outbound`), alguns de **29 de abril**. Subir o worker genérico
-  dispararia mensagem de três meses atrás para contato real.
-- **Mensagens fora do ensaio**: o tenant descartável não tem `channel_session`, e criar uma
-  seria inventar um número de WhatsApp inexistente. O ensaio cobre contato + atividades;
-  a cobertura de mensagens entra na prova real.
+- **No worker running**: `healthz` 8787 mute and **139 pending send events**
+  (`message.sent` / `message.outbound`), some from **April 29**. Upload the generic worker
+  would trigger message from three months ago for real contact.
+- **Out-of-trial messages**: Disposable tenant does not have `channel_session`, and create a
+  would be to invent a non-existent WhatsApp number. The essay covers contact + activities;
+  Message coverage comes into the real test.
 
-## Nota de método — o alcance é que define o risco
+## Method note — the scope defines the risk
 
-`store_redact` anonimiza o **tenant inteiro**: na org de teste seriam **55 contatos, 132
-mensagens e 51 leads**, irreversíveis. Por isso o ensaio foi no tenant descartável.
+`store_redact` anonymizes the **entire tenant**: in the test org there would be **55 contacts, 132
+messages and 51 leads**, irreversible. That's why the test was on the disposable tenant.
 
-Mas a **prova real não precisa disso**: `redact` é *contact-scoped* — toca só o titular
-alvo. Quando o vocabulário for alinhado, roda direto na org de teste, sem risco.
+But the **real proof doesn't need this**: `redact` is *contact-scoped* — only touches the holder
+target. When the vocabulary is aligned, it runs directly in the test org, without risk.
 
-**A regra não é "prova de LGPD exige tenant separado". É: o que define o risco é o alcance
-da operação, não o assunto dela.**
+**The rule is not "proof of LGPD requires separate tenant". It is: what defines the risk is the scope
+of the operation, not the subject of it.**

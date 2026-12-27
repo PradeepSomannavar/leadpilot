@@ -1,12 +1,3 @@
-/**
- * Task 4.2 — REST API do enrollment manual (`/api/v1/ai/followups/enrollments`).
- *
- * Prova contra os Route Handlers REAIS (auth e Supabase mockados, mesmo
- * padrão de `tests/api/followup-flows.test.ts`): RBAC, Zod strict,
- * flow_not_active (pointer draft/disabled ou sem active_version_id),
- * contato de outra org → 404, 23505 → 409, resolução do nó trigger da
- * version pinada.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -30,15 +21,15 @@ const OTHER_ORG_ID = "22222222-2222-4222-8222-999999999999";
 const POINTER_ID = "33333333-3333-4333-8333-333333333333";
 const CONTACT_ID = "44444444-4444-4444-8444-444444444444";
 const VERSION_ID = "55555555-5555-4555-8555-555555555555";
-/** A conversa do payload (#3746) — uuid, como o schema cobra. */
-const CONVERSA_ID = "66666666-6666-4666-8666-666666666666";
 
-const pos = { x: 0, y: 0 };
+const CONVERSATION_ID = "66666666-6666-4666-8666-666666666666";
+
+const nodePosition = { x: 0, y: 0 };
 function trigger(id: string): FlowNode {
-  return { id, type: "trigger", label: id, position: pos, config: {} };
+  return { id, type: "trigger", label: id, position: nodePosition, config: {} };
 }
 function end(id: string): FlowNode {
-  return { id, type: "end", label: id, position: pos, config: { outcome: "exhausted" } };
+  return { id, type: "end", label: id, position: nodePosition, config: { outcome: "exhausted" } };
 }
 function edge(id: string, source: string, target: string): FlowEdge {
   return { id, source, target, priority: 0, condition: { type: "always" } };
@@ -57,10 +48,6 @@ function makeDb(
   enrollments: Row[] = [],
   agents: Row[] = [],
   agentVersions: Row[] = [],
-  /**
-   * #3746: as conversas do contato. É por elas que a régua de posse sabe que o
-   * Atendente É o dono do cliente (e por isso pode inscrever o contato).
-   */
   conversations: Row[] = [],
 ) {
   const tables: Record<string, Row[]> = {
@@ -71,7 +58,7 @@ function makeDb(
     followup_enrollments: enrollments,
     ai_agents: agents,
     ai_agent_versions: agentVersions,
-    // #3928: o gate lê os roteadores ativos da organização; vazio = nenhum número emprestado.
+
     ai_routers: [],
   };
 
@@ -182,7 +169,7 @@ function session(effectiveRole: Role, db: ReturnType<typeof makeDb>) {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: effectiveRole }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) => {
@@ -217,9 +204,9 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/followups/enrollments", () => {
-  it("#3746 — agent SEM posse no cliente → 403 `fora_da_posse`, sem insert", async () => {
-    // O piso caiu para `agent` (#3746); o que recusa este caso é a POSSE: o
-    // contato não está na carteira dele e nenhuma conversa é dele.
+  it("#3746 — agent WITHOUT customer ownership → 403 `fora_da_posse`, no insert", async () => {
+
+
     const db = makeDb([activePointer()], [version()], [contact()]);
     session("agent", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -229,7 +216,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(body.error.code).toBe("fora_da_posse");
   });
 
-  it("#3746 — agent dono da CONVERSA do payload → 201 (o botão da conversa funciona)", async () => {
+  it("#3746 — agent owns the payload CONVERSATION → 201 (conversation button works)", async () => {
     const db = makeDb(
       [activePointer()],
       [version()],
@@ -237,11 +224,11 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
       [],
       [],
       [],
-      // `assigned_to_user_id` do USER_ID: o cliente é dele. O id é uuid porque
-      // `conversation_id` é validado pelo Zod strict antes de qualquer leitura.
+
+
       [
         {
-          id: CONVERSA_ID,
+          id: CONVERSATION_ID,
           organization_id: ORG_ID,
           contact_id: CONTACT_ID,
           assigned_to_user_id: USER_ID,
@@ -251,12 +238,12 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     session("agent", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
     const res = await POST(
-      req("POST", { pointer_id: POINTER_ID, contact_id: CONTACT_ID, conversation_id: CONVERSA_ID }),
+      req("POST", { pointer_id: POINTER_ID, contact_id: CONTACT_ID, conversation_id: CONVERSATION_ID }),
     );
     expect(res.status).toBe(201);
   });
 
-  it("#3746 — agent dono da CARTEIRA do contato → 201", async () => {
+  it("#3746 — agent owns the contact PORTFOLIO → 201", async () => {
     const db = makeDb([activePointer()], [version()], [contact({ carteira_user_id: USER_ID })]);
     session("agent", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -264,7 +251,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(201);
   });
 
-  it("body inválido (pointer_id não é uuid) → 422 validation_failed", async () => {
+  it("invalid body (pointer_id is not uuid) → 422 validation_failed", async () => {
     const db = makeDb([activePointer()], [version()], [contact()]);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -272,7 +259,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(422);
   });
 
-  it("pointer inexistente na org → 404", async () => {
+  it("pointer missing in organization → 404", async () => {
     const db = makeDb([], [], [contact()]);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -280,7 +267,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(404);
   });
 
-  it("pointer de outra org → 404 (nunca vaza flow_not_active)", async () => {
+  it("pointer from another organization → 404 (never leaks flow_not_active)", async () => {
     const db = makeDb([activePointer({ organization_id: OTHER_ORG_ID })], [version()], [contact()]);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -298,7 +285,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(body.error.code).toBe("flow_not_active");
   });
 
-  it("pointer status='disabled' → 422 flow_not_active mesmo com active_version_id presente", async () => {
+  it("pointer status='disabled' → 422 flow_not_active even with active_version_id present", async () => {
     const db = makeDb([activePointer({ status: "disabled" })], [version()], [contact()]);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -308,7 +295,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(body.error.code).toBe("flow_not_active");
   });
 
-  it("contato inexistente na org → 404", async () => {
+  it("contact missing in organization → 404", async () => {
     const db = makeDb([activePointer()], [version()], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -316,7 +303,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(404);
   });
 
-  it("contato de outra org → 404", async () => {
+  it("contact from another organization → 404", async () => {
     const db = makeDb([activePointer()], [version()], [contact({ organization_id: OTHER_ORG_ID })]);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -324,7 +311,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(404);
   });
 
-  it("happy path → 201, current_node_id resolvido pro nó trigger do grafo pinado", async () => {
+  it("happy path → 201, current_node_id resolves to the pinned graph trigger node", async () => {
     const db = makeDb([activePointer()], [version()], [contact()]);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -340,7 +327,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     );
   });
 
-  it("enrollment vivo já existe (23505) → 409 conflict", async () => {
+  it("a live enrollment already exists (23505) → 409 conflict", async () => {
     const existing = { id: randomUUID(), pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "active" };
     const db = makeDb([activePointer()], [version()], [contact()], [existing]);
     session("manager", db);
@@ -351,7 +338,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(body.error.code).toBe("conflict");
   });
 
-  it("enrollment anterior já 'completed' (não é vivo) → novo insert passa, sem 409", async () => {
+  it("a previous completed enrollment is not live: a new insert succeeds without 409", async () => {
     const finished = { id: randomUUID(), pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "completed" };
     const db = makeDb([activePointer()], [version()], [contact()], [finished]);
     session("manager", db);
@@ -360,10 +347,10 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(201);
   });
 
-  // Task 8.6 — pin do agent_id no enrollment manual.
+
   const AGENT_ID = "66666666-6666-4666-8666-666666666666";
 
-  it("agent_id explícito no body válido na org → 201 e pinado no enrollment", async () => {
+  it("explicit body agent_id valid in organization → 201 and pinned to enrollment", async () => {
     const agents = [{ id: AGENT_ID, organization_id: ORG_ID }];
     const db = makeDb([activePointer()], [version()], [contact()], [], agents);
     session("manager", db);
@@ -374,7 +361,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(body.data.agent_id).toBe(AGENT_ID);
   });
 
-  it("agent_id de OUTRA org → 404 (nunca confia no body pra tenancy)", async () => {
+  it("agent_id from ANOTHER organization → 404 (never trusts body for tenancy)", async () => {
     const agents = [{ id: AGENT_ID, organization_id: OTHER_ORG_ID }];
     const db = makeDb([activePointer()], [version()], [contact()], [], agents);
     session("manager", db);
@@ -383,7 +370,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(404);
   });
 
-  it("sem agent_id no body → resolve do pointer (agente publicado que o arma) e pina", async () => {
+  it("without body agent_id, resolves and pins the published agent that arms the pointer", async () => {
     const agentVersions = [
       {
         agent_id: AGENT_ID,
@@ -403,7 +390,7 @@ describe("POST /api/v1/ai/followups/enrollments", () => {
 });
 
 describe("GET /api/v1/ai/followups/enrollments", () => {
-  it("viewer (any member) → 200, só enrollments da própria org", async () => {
+  it("viewer (any member) → 200, only own organization enrollments", async () => {
     const rows = [
       { id: "a", organization_id: ORG_ID, pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "active", updated_at: "2026-01-01" },
       { id: "b", organization_id: OTHER_ORG_ID, pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "active", updated_at: "2026-01-01" },
@@ -418,7 +405,7 @@ describe("GET /api/v1/ai/followups/enrollments", () => {
     expect(body.data[0]!.id).toBe("a");
   });
 
-  it("?status= inválido → 400", async () => {
+  it("invalid ?status= → 400", async () => {
     const db = makeDb([], [], []);
     session("viewer", db);
     const { GET } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -426,7 +413,7 @@ describe("GET /api/v1/ai/followups/enrollments", () => {
     expect(res.status).toBe(400);
   });
 
-  it("?status=completed filtra", async () => {
+  it("?status=completed filters", async () => {
     const rows = [
       { id: "a", organization_id: ORG_ID, pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "active", updated_at: "2026-01-01" },
       { id: "b", organization_id: ORG_ID, pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "completed", updated_at: "2026-01-01" },
@@ -441,11 +428,11 @@ describe("GET /api/v1/ai/followups/enrollments", () => {
     expect(body.data[0]!.id).toBe("b");
   });
 
-  it("?contact_id= recorta pelo contato, junto do filtro de org", async () => {
-    const OUTRO_CONTATO = "44444444-4444-4444-8444-999999999999";
+  it("?contact_id= filters by contact together with organization", async () => {
+    const OTHER_CONTACT = "44444444-4444-4444-8444-999999999999";
     const rows = [
       { id: "a", organization_id: ORG_ID, pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "waiting_reply", updated_at: "2026-01-01" },
-      { id: "b", organization_id: ORG_ID, pointer_id: POINTER_ID, contact_id: OUTRO_CONTATO, status: "active", updated_at: "2026-01-01" },
+      { id: "b", organization_id: ORG_ID, pointer_id: POINTER_ID, contact_id: OTHER_CONTACT, status: "active", updated_at: "2026-01-01" },
       { id: "c", organization_id: OTHER_ORG_ID, pointer_id: POINTER_ID, contact_id: CONTACT_ID, status: "active", updated_at: "2026-01-01" },
     ];
     const db = makeDb([], [], [], rows);
@@ -457,7 +444,7 @@ describe("GET /api/v1/ai/followups/enrollments", () => {
     expect(body.data.map((r) => r.id)).toEqual(["a"]);
   });
 
-  it("?contact_id= que não é uuid → 400", async () => {
+  it("non-uuid ?contact_id= → 400", async () => {
     const db = makeDb([], [], []);
     session("viewer", db);
     const { GET } = await import("@/app/api/v1/ai/followups/enrollments/route");
@@ -466,7 +453,7 @@ describe("GET /api/v1/ai/followups/enrollments", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

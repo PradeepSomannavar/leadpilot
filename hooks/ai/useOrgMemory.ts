@@ -13,25 +13,15 @@ export interface OrgMemoryVersionMeta {
   version_number: number;
   created_at: string;
 }
-/**
- * Quem escreveu o aprendizado. Espelha `org_memory_entries_source_check` (0385):
- * `agent` é o que a ferramenta MCP `crm_save_org_memory` grava. Par cobrado por
- * tests/unit/memoria-da-org-origem-cabe-no-check.test.ts.
- */
-export type OrigemDaMemoria = "manual" | "flywheel" | "agent";
+export type MemorySource = "manual" | "flywheel" | "agent";
 
 export interface OrgMemoryEntryRow {
   id: string;
   title: string;
   body: string;
-  source: OrigemDaMemoria;
+  source: MemorySource;
   status: "active" | "archived";
   created_at: string;
-  /**
-   * Último dia em que o aprendizado vale (`YYYY-MM-DD`, no fuso da
-   * organização). `null` = sem prazo. Vencido, ele deixa de entrar no prompt
-   * dos agentes — é o que faz a programação da semana passada sair sozinha.
-   */
   valid_until: string | null;
 }
 export interface OrgMemoryState {
@@ -83,10 +73,6 @@ export function useSetOrgMemoryEntryStatus() {
   });
 }
 
-/**
- * #2369 — o prazo do aprendizado. `null` tira o prazo (o aprendizado volta a
- * valer para sempre), que é o que a tela faz ao limpar o campo.
- */
 export function useSetOrgMemoryEntryValidity() {
   const qc = useQueryClient();
   return useMutation({
@@ -99,7 +85,6 @@ export function useSetOrgMemoryEntryValidity() {
   });
 }
 
-/** Conteúdo de uma versão do histórico, buscado sob demanda ao abrir o Dialog. */
 export function useOrgMemoryVersion(id: string | null) {
   return useQuery({
     queryKey: ["org-memory-version", id],

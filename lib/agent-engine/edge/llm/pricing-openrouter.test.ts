@@ -1,83 +1,75 @@
-/**
- * O CUSTO QUE A OPENROUTER COBROU, em centavos, pela regra de BYOK.
- *
- * `usage.cost` é o cobrado na conta da OpenRouter; `cost_details.upstream_inference_cost`,
- * o cobrado pelo provedor de origem (doc usage-accounting). O exemplo de Chat
- * Completions da doc traz cost 0,95 e upstream 19 SEM `is_byok`: 0,95 é 5% de 19,
- * a taxa de BYOK. Sem a flag, o max(cost, upstream) não dobra nem grava 5% do gasto.
- */
 import { describe, expect, it } from "vitest";
 
-import { custoInformadoPeloOpenRouter } from "./pricing";
+import { costReportedByOpenRouter } from "./pricing";
 
-const passo = (usage: Record<string, unknown>) => ({ response: { body: { usage } } });
-const comUpstream = (cost: unknown, upstream: unknown, isByok?: boolean) => ({
+const step = (usage: Record<string, unknown>) => ({ response: { body: { usage } } });
+const withUpstream = (cost: unknown, upstream: unknown, isByok?: boolean) => ({
   cost,
   cost_details: { upstream_inference_cost: upstream },
   ...(isByok === undefined ? {} : { is_byok: isByok }),
 });
 
 describe("custoInformadoPeloOpenRouter", () => {
-  it("⭐ soma o custo de cada passo do laço", () => {
+  it("⭐ sums the cost of each loop step", () => {
     expect(
-      custoInformadoPeloOpenRouter({ steps: [passo({ cost: 0.0123 }), passo({ cost: 0.0007 })] }),
+      costReportedByOpenRouter({ steps: [step({ cost: 0.0123 }), step({ cost: 0.0007 })] }),
     ).toBeCloseTo(1.3, 9);
   });
 
-  it("is_byok true: a taxa da OpenRouter mais a conta da chave própria", () => {
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0.0005, 0.01, true))] })).toBeCloseTo(1.05, 9);
+  it("is_byok true: OpenRouter fee plus the own-key bill", () => {
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0.0005, 0.01, true))] })).toBeCloseTo(1.05, 9);
   });
 
-  it("is_byok false: só o cost — o upstream já está dentro dele, somar dobraria", () => {
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0.95, 19, false))] })).toBeCloseTo(95, 9);
+  it("is_byok false: cost only; upstream is already included and adding would double it", () => {
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0.95, 19, false))] })).toBeCloseTo(95, 9);
   });
 
-  it("sem is_byok: o max — o exemplo da doc (0,95 de taxa sobre 19) grava 19, não 0,95", () => {
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0.95, 19))] })).toBeCloseTo(1900, 9);
+  it("without is_byok, max: the documentation example (0.95 fee on 19) records 19, not 0.95", () => {
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0.95, 19))] })).toBeCloseTo(1900, 9);
   });
 
-  it("sem is_byok, BYOK dentro da franquia (taxa zero): grava o gasto real, não 0", () => {
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0, 0.5))] })).toBeCloseTo(50, 9);
+  it("without is_byok, BYOK within allowance (zero fee): records real spending, not 0", () => {
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0, 0.5))] })).toBeCloseTo(50, 9);
   });
 
-  it("upstream nulo vale zero", () => {
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0.0123, null))] })).toBeCloseTo(1.23, 9);
+  it("null upstream counts as zero", () => {
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0.0123, null))] })).toBeCloseTo(1.23, 9);
   });
 
-  it("cost ausente, NaN ou em texto: undefined — o seam volta à tabela", () => {
-    expect(custoInformadoPeloOpenRouter({ steps: [passo({ prompt_tokens: 10 })] })).toBeUndefined();
-    expect(custoInformadoPeloOpenRouter({ steps: [passo({ cost: Number.NaN })] })).toBeUndefined();
-    expect(custoInformadoPeloOpenRouter({ steps: [passo({ cost: "0.1" })] })).toBeUndefined();
-    // Um passo sem o número derruba a soma inteira: número pela metade seria pior que a tabela.
-    expect(custoInformadoPeloOpenRouter({ steps: [passo({ cost: 0.01 }), passo({})] })).toBeUndefined();
-    expect(custoInformadoPeloOpenRouter({ steps: [{ response: {} }] })).toBeUndefined();
+  it("absent, NaN or textual cost: undefined — the seam falls back to the table", () => {
+    expect(costReportedByOpenRouter({ steps: [step({ prompt_tokens: 10 })] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [step({ cost: Number.NaN })] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [step({ cost: "0.1" })] })).toBeUndefined();
+
+    expect(costReportedByOpenRouter({ steps: [step({ cost: 0.01 }), step({})] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [{ response: {} }] })).toBeUndefined();
   });
 
-  it("custo negativo é recusado (volta à tabela); fora do BYOK, upstream negativo conta 0", () => {
-    // Um número negativo abateria o gasto do mês e furaria o teto e a cota do plano.
-    expect(custoInformadoPeloOpenRouter({ steps: [passo({ cost: -0.5 })] })).toBeUndefined();
-    expect(custoInformadoPeloOpenRouter({ steps: [passo({ cost: 0.01 }), passo({ cost: -0.01 })] })).toBeUndefined();
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0.01, -5))] })).toBeCloseTo(1, 9);
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0.01, -5, false))] })).toBeCloseTo(1, 9);
+  it("negative cost is rejected (table fallback); without BYOK negative upstream counts as 0", () => {
+
+    expect(costReportedByOpenRouter({ steps: [step({ cost: -0.5 })] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [step({ cost: 0.01 }), step({ cost: -0.01 })] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0.01, -5))] })).toBeCloseTo(1, 9);
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0.01, -5, false))] })).toBeCloseTo(1, 9);
   });
 
-  it("BYOK sem upstream legível volta à tabela: o cost sozinho é só a taxa (0 na franquia)", () => {
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0, null, true))] })).toBeUndefined();
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0.01, -5, true))] })).toBeUndefined();
-    expect(custoInformadoPeloOpenRouter({ steps: [passo({ cost: 0, is_byok: true })] })).toBeUndefined();
-    // Um passo assim derruba a soma inteira, como o passo sem cost.
+  it("BYOK without readable upstream falls back to the table: cost alone is just the fee (0 within allowance)", () => {
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0, null, true))] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0.01, -5, true))] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [step({ cost: 0, is_byok: true })] })).toBeUndefined();
+
     expect(
-      custoInformadoPeloOpenRouter({ steps: [passo({ cost: 0.01 }), passo(comUpstream(0, undefined, true))] }),
+      costReportedByOpenRouter({ steps: [step({ cost: 0.01 }), step(withUpstream(0, undefined, true))] }),
     ).toBeUndefined();
-    // Upstream 0 é número legível (modelo grátis na chave própria): vale.
-    expect(custoInformadoPeloOpenRouter({ steps: [passo(comUpstream(0, 0, true))] })).toBe(0);
+
+    expect(costReportedByOpenRouter({ steps: [step(withUpstream(0, 0, true))] })).toBe(0);
   });
 
-  it("sem passos, lê o corpo do resultado; corpo em texto JSON também é lido", () => {
-    expect(custoInformadoPeloOpenRouter({ response: { body: { usage: { cost: 0.02 } } } })).toBeCloseTo(2, 9);
+  it("without steps, reads the result body; JSON text bodies are also read", () => {
+    expect(costReportedByOpenRouter({ response: { body: { usage: { cost: 0.02 } } } })).toBeCloseTo(2, 9);
     expect(
-      custoInformadoPeloOpenRouter({ steps: [{ response: { body: JSON.stringify({ usage: { cost: 0.03 } }) } }] }),
+      costReportedByOpenRouter({ steps: [{ response: { body: JSON.stringify({ usage: { cost: 0.03 } }) } }] }),
     ).toBeCloseTo(3, 9);
-    expect(custoInformadoPeloOpenRouter({ steps: [{ response: { body: "não é json" } }] })).toBeUndefined();
+    expect(costReportedByOpenRouter({ steps: [{ response: { body: "não é json" } }] })).toBeUndefined();
   });
 });

@@ -34,8 +34,8 @@ export function AuditClient() {
         <h1 className="text-2xl font-semibold tracking-tight">{t("Audit Log")}</h1>
         <p className="text-sm text-muted-foreground mt-1">
           {isLoading
-            ? t("Carregando...")
-            : `${total} ${total !== 1 ? t("eventos") : t("evento")}${hasNextPage ? "+" : ""}`}
+            ? t("Loading...")
+            : `${total} ${total !== 1 ? t("events") : t("event")}${hasNextPage ? "+" : ""}`}
         </p>
       </div>
 

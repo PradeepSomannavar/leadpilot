@@ -1,21 +1,6 @@
 /**
  * Impersonate cookie — HMAC-SHA256 signed envelope for platform-admin
  * impersonation sessions (S-11.07).
- *
- * Format: `<base64url(json_payload)>.<base64url(hmac_sha256(payload))>`
- *
- * Trust model:
- *  - Cookie is HttpOnly + Secure + SameSite=Lax with 1h TTL.
- *  - HMAC ensures the cookie cannot be forged by a client who doesn't hold
- *    `IMPERSONATE_COOKIE_SECRET`.
- *  - `verifyImpersonateCookie` uses `timingSafeEqual` to compare HMACs to
- *    avoid leaking info via early-exit string compare.
- *  - Expiry is checked even when HMAC is valid — never trust a stale cookie.
- *
- * The cookie is *additive* to the session: it does NOT change which Supabase
- * user is authenticated. Server code must read this cookie to know the
- * platform admin is acting as a tenant, then thread `actingAsPlatformAdmin`
- * + `organization_id` through downstream audit/queries.
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { env } from "@/lib/env";
@@ -24,7 +9,7 @@ export const IMPERSONATE_COOKIE_NAME = "deskcomm-impersonate";
 export const IMPERSONATE_TTL_SECONDS = 3600; // 1 hour
 
 export interface ImpersonatePayload {
-  /** Referência à sessão; banco é a autoridade, inclusive depois de vencer. */
+
   sessionId?: string;
   /** Tenant the platform admin is acting as. */
   tenantId: string;
@@ -45,9 +30,7 @@ export interface VerifyResult {
     | "invalid_payload";
 }
 
-// ---------------------------------------------------------------------------
 // Encoding helpers (base64url, RFC 4648 §5)
-// ---------------------------------------------------------------------------
 
 function b64urlEncode(buf: Buffer): string {
   return buf
@@ -63,9 +46,7 @@ function b64urlDecode(s: string): Buffer {
   return Buffer.from(padded.replace(/-/g, "+").replace(/_/g, "/"), "base64");
 }
 
-// ---------------------------------------------------------------------------
 // Signing
-// ---------------------------------------------------------------------------
 
 function isSecretConfigured(secret: string): boolean {
   return secret.length >= 32;
@@ -77,8 +58,7 @@ function hmac(payloadB64: string, secret: string): Buffer {
 
 /**
  * Sign an impersonate payload. Throws if `IMPERSONATE_COOKIE_SECRET` is
- * missing or short — callers MUST pre-check via `isImpersonateSecretReady()`
- * and return 503 to the user when not.
+ * missing or short — callers MUST pre-check via `isImpersonateSecretReady()` …
  */
 export function signImpersonateCookie(payload: ImpersonatePayload): string {
   const secret = env.IMPERSONATE_COOKIE_SECRET;

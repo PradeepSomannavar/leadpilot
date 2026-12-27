@@ -1,11 +1,4 @@
-/**
- * Finalize/persist helpers for the agent runtime (S-13.08).
- *
- * `finalizeRun` stamps the row, emits domain event + audit log.
- * `sendFinalResponse` reuses `sendMessageHandler` (which knows about WAHA,
- * outbound row insert, retry, idempotency_keys) so we never duplicate
- * dispatch logic here.
- */
+/** Finalize/persist helpers for the agent runtime (S-13.08). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { sendMessageHandler } from "@/app/api/v1/messages/_handler";
@@ -44,8 +37,8 @@ export async function finalizeRun(input: FinalizeRunInput): Promise<void> {
   };
   if (input.tokensIn !== undefined) updateRow.tokens_in = input.tokensIn;
   if (input.tokensOut !== undefined) updateRow.tokens_out = input.tokensOut;
-  // Custo desconhecido (null) fica fora do UPDATE: `cost_cents` é NOT NULL
-  // DEFAULT 0, e gravar null faria o UPDATE inteiro falhar em silêncio.
+
+
   if (input.costCents != null) updateRow.cost_cents = input.costCents;
   if (input.latencyMs !== undefined) updateRow.latency_ms = input.latencyMs;
   if (input.stepsCount !== undefined) updateRow.steps_count = input.stepsCount;
@@ -118,11 +111,7 @@ export interface SendFinalResponseInput {
   supabase: SupabaseClient;
   organizationId: string;
   runId: string;
-  /**
-   * A linha em `ai_agents`. Separado de `runId` pela mesma razão do `Actor`:
-   * `id` correlaciona no audit e varia por runtime, `agent_id` é a única coisa
-   * que pode ir para coluna com FK. Ver `Actor` em lib/api/handlers/types.ts.
-   */
+
   agentId: string;
   conversationId: string;
   text: string;

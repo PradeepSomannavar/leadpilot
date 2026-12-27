@@ -12,7 +12,7 @@ import {
   useUpdateSector,
   type Sector,
 } from "@/hooks/team/useSectors";
-import { SETOR_DESCRICAO_MAX, SETOR_NOME_MAX, type AvailabilitySchedule } from "@/lib/schemas/routing";
+import { SECTOR_DESCRIPTION_MAX, SECTOR_NAME_MAX, type AvailabilitySchedule } from "@/lib/schemas/routing";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,37 +38,13 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { Clock, PencilSimple, Trash, X } from "@/lib/ui/icons";
-import { HorarioDoSetorDialog } from "@/app/app/team/_components/HorarioDoSetor";
-import { resumoDaJornada } from "@/lib/agenda/editor-de-jornada";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
-import { NOME_DO_TOM, PALETA_DE_ETIQUETAS } from "@/lib/tags/cor-da-etiqueta";
+import { SectorHoursDialog } from "@/app/app/team/_components/SectorTime";
+import { workingHoursSummary } from "@/lib/calendar/working-hours-editor";
+import { TagChip } from "@/components/tags/TagChip";
+import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/tag-color";
 import { cn } from "@/lib/utils";
 
-/**
- * Cadastro de setores de atendimento (migration 0801).
- *
- * Esta aba só CADASTRA. Quem põe o atendente no setor é a coluna "Setor" da aba
- * Atendimento, ao lado da jornada e da capacidade — é lá que se olha a pessoa
- * inteira. O número de atendentes por setor aqui é o elo entre as duas abas:
- * sem ele, o setor recém-criado pareceria pronto mesmo vazio.
- *
- * ─── Cor e membros DENTRO do card (#3876, fatia F3) ─────────────────────────
- *
- * A cor da fila usa o `ChipDeEtiqueta` — o MESMO componente que pinta a etiqueta
- * em oito telas, e o único ponto de render que aplica a régua de contraste do
- * repo (`escolheAFrente`, piso 4,5, #2373). Pintar a fila por fora dele criaria
- * um segundo caminho de cor, e é exatamente isso que
- * `tests/unit/chip-contraste-da-etiqueta.test.ts` reprova: a frente do texto é
- * CALCULADA, nunca escolhida por quem pinta. Sem cor, o card sai exatamente como
- * saía antes desta fatia — o nome em texto puro, sem chip nenhum.
- *
- * Os membros moram no card porque é aqui que a pergunta nasce ("quem atende o
- * comercial?"). A escrita reusa `PUT /api/v1/attendants/sector/[user_id]`, que
- * SUBSTITUI o conjunto de filas da pessoa: por isso toda chamada daqui manda a
- * lista COMPLETA dela, lida do roster. Mandar só a fila desta tela tiraria a
- * pessoa das outras — e é o defeito que ninguém percebe até a conversa cair na
- * fila errada.
- */
+/** Cadastro de setores de atendimento (migration 0801). */
 function SectorForm({
   initial,
   onSubmit,
@@ -101,8 +77,7 @@ function SectorForm({
             name: name.trim(),
             description: description.trim() || null,
             // Na CRIAÇÃO a cor não vai: a rota de POST não a conhece (o corpo é
-            // estrito) e quem pinta um setor novo é o editar, com a paleta à
-            // vista ao lado do chip que acabou de nascer.
+            // estrito) e quem pinta um setor novo é o editar, com a paleta à …
             ...(initial ? { color } : {}),
           });
           if (!initial) {
@@ -116,30 +91,30 @@ function SectorForm({
       }}
     >
       <div className="space-y-1.5">
-        <Label htmlFor={initial ? "setor-nome-edicao" : "setor-nome"}>{t("Nome do setor")}</Label>
+        <Label htmlFor={initial ? "setor-nome-edicao" : "setor-nome"}>{t("Sector name")}</Label>
         <Input
           id={initial ? "setor-nome-edicao" : "setor-nome"}
           value={name}
-          maxLength={SETOR_NOME_MAX}
-          placeholder={t("Ex.: Comercial, Suporte, Financeiro")}
+          maxLength={SECTOR_NAME_MAX}
+          placeholder={t("E.g.: Sales, Support, Finance")}
           onChange={(e) => setName(e.target.value)}
         />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={initial ? "setor-descricao-edicao" : "setor-descricao"}>
-          {t("Descrição (opcional)")}
+          {t("Description (optional)")}
         </Label>
         <Textarea
           id={initial ? "setor-descricao-edicao" : "setor-descricao"}
           value={description}
-          maxLength={SETOR_DESCRICAO_MAX}
+          maxLength={SECTOR_DESCRIPTION_MAX}
           rows={2}
           onChange={(e) => setDescription(e.target.value)}
         />
       </div>
       {initial ? (
         <div className="space-y-1.5">
-          <Label>{t("Cor do setor")}</Label>
+          <Label>{t("Department color")}</Label>
           {/*
             Paleta FECHADA, a mesma dos oito tons medidos das etiquetas
             (`PALETA_DE_ETIQUETAS`, separação e contraste medidos em #1271).
@@ -147,13 +122,13 @@ function SectorForm({
             veio consertar — e o nome do tom é o rótulo acessível: cor nunca é
             o único portador de significado.
           */}
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Cor do setor")}>
-            {PALETA_DE_ETIQUETAS.map((tom) => (
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("Department color")}>
+            {TAG_PALETTE.map((tom) => (
               <button
                 key={tom}
                 type="button"
                 aria-pressed={color === tom}
-                aria-label={t(NOME_DO_TOM[tom] ?? tom)}
+                aria-label={t(SHADE_NAME[tom] ?? tom)}
                 title={tom}
                 onClick={() => setColor(tom)}
                 className={cn(
@@ -172,11 +147,11 @@ function SectorForm({
               aria-pressed={color === null}
               onClick={() => setColor(null)}
             >
-              {t("Sem cor")}
+              {t("No color")}
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
-            {t("O texto sobre a cor é escolhido pelo sistema, para continuar legível.")}
+            {t("The text on the color is chosen by the system, to stay readable.")}
           </p>
         </div>
       ) : null}
@@ -201,8 +176,7 @@ export function SectorsClient({
   canManage: boolean;
   /**
    * Módulo opcional (doc 213). A página já não desenha a aba quando ele está
-   * desligado; esta porta é a segunda, e é o que impede um chamador novo de
-   * fazer a tela pedir setores (e roster) numa instalação que não os tem.
+   * desligado;
    */
   setoresLigado?: boolean;
 }) {
@@ -241,10 +215,10 @@ export function SectorsClient({
       {canManage ? (
         <Card>
           <CardHeader>
-            <CardTitle>{t("Novo setor")}</CardTitle>
+            <CardTitle>{t("New sector")}</CardTitle>
             <CardDescription>
               {t(
-                "Agrupe os atendentes por área. Depois de criar, escolha o setor de cada atendente na aba Atendimento.",
+                "Group attendants by area. After creating it, choose each attendant's sector in the Service tab.",
               )}
             </CardDescription>
           </CardHeader>
@@ -252,7 +226,7 @@ export function SectorsClient({
             <SectorForm
               onSubmit={(v) => create.mutateAsync(v)}
               isPending={create.isPending}
-              submitLabel={t("Criar setor")}
+              submitLabel={t("Create sector")}
             />
           </CardContent>
         </Card>
@@ -260,7 +234,7 @@ export function SectorsClient({
 
       <div className="rounded-md border" data-testid="lista-de-setores">
         <div className="border-b px-4 py-3">
-          <h2 className="text-sm font-semibold">{t("Setores")}</h2>
+          <h2 className="text-sm font-semibold">{t("Sectors")}</h2>
         </div>
         {sectors.isLoading ? (
           <div className="space-y-2 p-4">
@@ -269,10 +243,10 @@ export function SectorsClient({
             ))}
           </div>
         ) : sectors.isError ? (
-          <p className="p-4 text-sm text-destructive">{t("Erro ao carregar os setores.")}</p>
+          <p className="p-4 text-sm text-destructive">{t("Error loading sectors.")}</p>
         ) : list.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
-            {t("Nenhum setor cadastrado ainda.")}
+            {t("No sectors registered yet.")}
           </p>
         ) : (
           <ul className="divide-y">
@@ -292,7 +266,7 @@ export function SectorsClient({
                           faria o setor sem cor parecer diferente do que era.
                         */}
                         {s.color ? (
-                          <ChipDeEtiqueta
+                          <TagChip
                             tag={s.name}
                             cor={s.color}
                             data-testid="cor-do-setor"
@@ -303,8 +277,8 @@ export function SectorsClient({
                         )}
                         <Badge variant={s.member_count > 0 ? "default" : "outline"}>
                           {s.member_count === 1
-                            ? t("1 atendente")
-                            : `${s.member_count} ${t("atendentes")}`}
+                            ? t("1 attendant")
+                            : `${s.member_count} ${t("attendants")}`}
                         </Badge>
                       </div>
                       {s.description ? (
@@ -318,8 +292,8 @@ export function SectorsClient({
                       */}
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {s.schedule?.windows?.length
-                          ? resumoDaJornada(s.schedule.windows, t).join(" · ")
-                          : t("24 horas, todos os dias")}
+                          ? workingHoursSummary(s.schedule.windows, t).join(" · ")
+                          : t("24 hours, every day")}
                       </p>
                     </div>
                     {canManage ? (
@@ -327,7 +301,7 @@ export function SectorsClient({
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label={`${t("Horário do setor")} ${s.name}`}
+                          aria-label={`${t("Department hours")} ${s.name}`}
                           onClick={() => setHorario(s)}
                         >
                           <Clock size={16} />
@@ -335,7 +309,7 @@ export function SectorsClient({
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label={`${t("Editar setor")} ${s.name}`}
+                          aria-label={`${t("Edit sector")} ${s.name}`}
                           onClick={() => setEditing(s)}
                         >
                           <PencilSimple size={16} />
@@ -343,7 +317,7 @@ export function SectorsClient({
                         <Button
                           variant="ghost"
                           size="icon"
-                          aria-label={`${t("Apagar setor")} ${s.name}`}
+                          aria-label={`${t("Delete sector")} ${s.name}`}
                           onClick={() => setDeleting(s)}
                         >
                           <Trash size={16} />
@@ -362,11 +336,11 @@ export function SectorsClient({
                   <div className="mt-2">
                     <div data-testid="membros-do-setor">
                       <p className="text-xs font-medium text-muted-foreground">
-                        {t("Membros do setor")}
+                        {t("Department members")}
                       </p>
                       {membros.length === 0 ? (
                         <p className="text-xs text-muted-foreground">
-                          {t("Nenhum atendente neste setor.")}
+                          {t("No attendants in this sector.")}
                         </p>
                       ) : (
                         <ul className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -379,7 +353,7 @@ export function SectorsClient({
                               {canManage ? (
                                 <button
                                   type="button"
-                                  aria-label={`${t("Remover do setor")} ${nomeDoAtendente(a)}`}
+                                  aria-label={`${t("Remove from department")} ${nomeDoAtendente(a)}`}
                                   onClick={() => alternarMembro(a, s.id, false)}
                                   disabled={assign.isPending}
                                   className="inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:text-destructive disabled:opacity-50 lg:size-6"
@@ -394,7 +368,7 @@ export function SectorsClient({
                     </div>
                     {canManage && deFora.length > 0 ? (
                       <select
-                        aria-label={t("Adicionar pessoa ao setor")}
+                        aria-label={t("Add person to department")}
                         value=""
                         disabled={assign.isPending}
                         onChange={(e) => {
@@ -403,7 +377,7 @@ export function SectorsClient({
                         }}
                         className="mt-1.5 h-11 w-full max-w-xs rounded-md border bg-surface px-2 text-xs text-text disabled:opacity-50 sm:w-auto lg:h-8"
                       >
-                        <option value="">{t("+ Adicionar pessoa")}</option>
+                        <option value="">{t("+ Add person")}</option>
                         {deFora.map((a) => (
                           <option key={a.user_id} value={a.user_id}>
                             {nomeDoAtendente(a)}
@@ -423,12 +397,12 @@ export function SectorsClient({
         <Dialog open onOpenChange={(o) => !o && setEditing(null)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>{t("Editar setor")}</DialogTitle>
+              <DialogTitle>{t("Edit sector")}</DialogTitle>
             </DialogHeader>
             <SectorForm
               initial={{ name: editing.name, description: editing.description, color: editing.color }}
               isPending={update.isPending}
-              submitLabel={t("Salvar")}
+              submitLabel={t("Save")}
               onSubmit={async (v) => {
                 await update.mutateAsync({ id: editing.id, patch: v });
                 setEditing(null);
@@ -440,7 +414,7 @@ export function SectorsClient({
       ) : null}
 
       {horario ? (
-        <HorarioDoSetorDialog
+        <SectorHoursDialog
           setor={horario}
           open
           onOpenChange={(o) => !o && setHorario(null)}
@@ -448,9 +422,7 @@ export function SectorsClient({
           onSave={async (schedule: AvailabilitySchedule) => {
             const salvo = await update.mutateAsync({ id: horario.id, patch: { schedule } });
             // NÃO fecha aqui: o resumo do que ficou gravado só faz sentido se a
-            // pessoa puder lê-lo ao lado do formulário. Quem fecha é quem decide
-            // que terminou ("Fechar") — o resto é o diálogo se fechando sozinho
-            // em cima da única prova que o operador tem.
+            // pessoa puder lê-lo ao lado do formulário.
             return (salvo as { data?: Sector }).data?.schedule ?? null;
           }}
         />
@@ -460,23 +432,23 @@ export function SectorsClient({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Apagar setor")} {deleting?.name}?
+              {t("Delete sector")} {deleting?.name}?
             </AlertDialogTitle>
             <AlertDialogDescription>
               {t(
-                "Os atendentes deste setor ficam sem setor. Jornada, carga e conversas deles não mudam.",
+                "Attendants in this sector are left without a sector. Their schedule, load and conversations don't change.",
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 if (deleting) remove.mutate(deleting.id);
                 setDeleting(null);
               }}
             >
-              {t("Apagar")}
+              {t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,18 +1,11 @@
 "use server";
 
-/**
- * Server Action: start the Nuvemshop OAuth flow for the active org.
- *
- * Resolves auth + active org, validates env config, mints an HMAC-signed state
- * token, then redirects to Nuvemshop's authorize URL. If credentials aren't
- * configured (dev / fresh deploy), returns `{ ok: false, error: "not_configured" }`
- * so the UI can render the "configure env" card without crashing.
- */
+/** Server Action: start the Nuvemshop OAuth flow for the active org. */
 
 import { supportWriteError, authenticatedSessionId } from "@/lib/impersonate/support";
 import { redirect } from "next/navigation";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { buildAuthorizeUrl } from "@/lib/nuvemshop/oauth";
 import { getConfig } from "@/lib/nuvemshop/config";
 import { issueState } from "@/lib/nuvemshop/state";
@@ -30,13 +23,12 @@ export async function connectNuvemshop(): Promise<ConnectResult> {
 
   // Only `admin` can wire up integrations (RBAC). `manager`/`agent`/`viewer`
   // see the UI read-only.
-  if (!podeAdministrarEmpresa(user, activeOrg)) {
+  if (!canManageCompany(user, activeOrg)) {
     return { ok: false, error: "forbidden" };
   }
-  // A mesma régua de `updateMarcaDaOrganizacao`: depois do papel, a prova do
-  // segundo fator de quem o tem (e o código, para quem age pelo poder de
-  // plataforma — `mfaEmDivida`).
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  // Same rule as `updateMarcaDaOrganizacao`: after the role check, users with a
+  // second factor must prove it (and provide the code when acting with …
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const cfg = getConfig();
   if (!cfg) return { ok: false, error: "not_configured" };

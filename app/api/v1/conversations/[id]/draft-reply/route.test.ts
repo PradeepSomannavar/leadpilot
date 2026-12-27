@@ -1,9 +1,3 @@
-/**
- * O GET do rascunho de resposta lê as sugestões pelo helper
- * `listarSugestoesDaConversa`, com a organização de quem pediu e a conversa
- * conferida nessa organização. Aqui prova-se a LIGAÇÃO: a rota chama o helper
- * com esses três argumentos e não consulta quando a conversa é de outra org.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -21,42 +15,42 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: deps.createClient }));
 vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: deps.pool }));
 vi.mock("@/lib/agent-engine/agent/request-deps", () => ({ requestTurnDeps: () => ({}) }));
 vi.mock("@/lib/agent-engine/agent/reply-drafts", () => ({ generateReplyDraft: vi.fn() }));
-vi.mock("@/lib/agent-engine/agent/sugestoes-da-conversa", () => ({
-  listarSugestoesDaConversa: deps.listar,
+vi.mock("@/lib/agent-engine/agent/suggestions-of-the-conversation", () => ({
+  listConversationSuggestions: deps.listar,
 }));
 vi.mock("@/lib/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/i18n/dicionario", () => ({ traduzir: (texto: string) => texto }));
+vi.mock("@/lib/i18n/dicionario", () => ({ translate: (text: string) => text }));
 
 import { GET } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONVERSA = "22222222-2222-4222-8222-222222222222";
+const CONVERSATION = "22222222-2222-4222-8222-222222222222";
 
-function req() {
-  return new NextRequest(`http://localhost/api/v1/conversations/${CONVERSA}/draft-reply`);
+function request() {
+  return new NextRequest(`http://localhost/api/v1/conversations/${CONVERSATION}/draft-reply`);
 }
 
-function ctx(id = CONVERSA) {
+function routeContext(id = CONVERSATION) {
   return { params: Promise.resolve({ id }) };
 }
 
-/** O tipo do GET admite `undefined` (o `response` do contexto é opcional); o teste exige resposta. */
-async function chamarGet() {
-  const res = await GET(req(), ctx());
-  if (!res) throw new Error("o GET não devolveu resposta");
-  return res;
+/** GET's type allows `undefined` (the context response is optional); the test requires a response. */
+async function callGet() {
+  const response = await GET(request(), routeContext());
+  if (!response) throw new Error("o GET não devolveu resposta");
+  return response;
 }
 
-/** Cadeia do Supabase que a rota usa: from().select().eq().eq().maybeSingle(). */
-function conversaNoBanco(encontrada: boolean) {
+/** The Supabase chain used by the route: from().select().eq().eq().maybeSingle(). */
+function conversationInDatabase(found: boolean) {
   const eq = vi.fn(() => chain);
   const chain = { select: vi.fn(() => chain), eq, maybeSingle: deps.maybeSingle };
   deps.createClient.mockResolvedValue({ from: vi.fn(() => chain) });
   deps.maybeSingle.mockResolvedValue({
-    data: encontrada ? { id: CONVERSA, contact_id: "c1", channel_session_id: "s1" } : null,
+    data: found ? { id: CONVERSATION, contact_id: "c1", channel_session_id: "s1" } : null,
     error: null,
   });
   return eq;
@@ -73,27 +67,27 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/conversations/[id]/draft-reply", () => {
-  it("devolve as sugestões da conversa lidas com a organização de quem pediu", async () => {
-    const eq = conversaNoBanco(true);
-    const linhas = [{ id: "d1", status: "failed" }];
-    deps.listar.mockResolvedValue(linhas);
+  it("returns conversation suggestions scoped to the requesting user's organization", async () => {
+    const eq = conversationInDatabase(true);
+    const rows = [{ id: "d1", status: "failed" }];
+    deps.listar.mockResolvedValue(rows);
 
-    const res = await chamarGet();
+    const response = await callGet();
 
-    expect(res.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(eq).toHaveBeenCalledWith("organization_id", ORG);
-    expect(eq).toHaveBeenCalledWith("id", CONVERSA);
+    expect(eq).toHaveBeenCalledWith("id", CONVERSATION);
     expect(deps.listar).toHaveBeenCalledTimes(1);
-    expect(deps.listar).toHaveBeenCalledWith({ tag: "pool" }, ORG, CONVERSA);
-    expect(await res.json()).toEqual({ data: { drafts: linhas } });
+    expect(deps.listar).toHaveBeenCalledWith({ tag: "pool" }, ORG, CONVERSATION);
+    expect(await response.json()).toEqual({ data: { drafts: rows } });
   });
 
-  it("conversa de outra organização responde 404 e não consulta as sugestões", async () => {
-    conversaNoBanco(false);
+  it("returns 404 for another organization's conversation without querying suggestions", async () => {
+    conversationInDatabase(false);
 
-    const res = await chamarGet();
+    const response = await callGet();
 
-    expect(res.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(deps.listar).not.toHaveBeenCalled();
   });
 });

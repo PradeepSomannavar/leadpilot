@@ -3,7 +3,7 @@
 -- DEFEITO (issue #949). A Zona de perigo (Configurações › Organização › apagar
 -- dados operacionais) apaga, na ordem de `RAIZES_DO_APAGAMENTO`, começando por
 -- `messages` com o filtro da organização
--- (`lib/settings/apagar-dados-operacionais.ts`). Numa organização que já enviou
+-- (`lib/settings/delete-operational-data.ts`). Numa organização que já enviou
 -- uma resposta revisada, esse PRIMEIRO delete é recusado pelo banco:
 --
 --   update or delete on table "messages" violates foreign key constraint

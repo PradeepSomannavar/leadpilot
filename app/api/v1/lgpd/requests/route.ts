@@ -1,10 +1,4 @@
-/**
- * GET /api/v1/lgpd/requests
- *
- * Lista paginada de lgpd_requests para o tenant ativo.
- * Apenas role >= admin pode acessar (lgpd:execute permission).
- * organization_id sempre resolvido de sessão confiável — nunca do body.
- */
+/** GET /api/v1/lgpd/requests */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -12,8 +6,8 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { computeSlaBucket } from "@/lib/lgpd/balde-de-sla";
+import { translate } from "@/lib/i18n/dicionario";
+import { computeSlaBucket } from "@/lib/lgpd/sla-bucket";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +24,8 @@ const querySchema = z.object({
 });
 
 /**
- * O BALDE DE SLA da linha é `computeSlaBucket`, de `lib/lgpd/balde-de-sla.ts` —
- * função pura, testada em `tests/unit/lgpd-prazo-e-dia-civil.test.ts`. O motivo
- * de a régua não estar neste arquivo está no cabeçalho de lá.
+ * The row's SLA BUCKET comes from `computeSlaBucket` in `lib/lgpd/sla-bucket.ts` —
+ * a pure function tested in `tests/unit/lgpd-deadline-and-day-civil.test.ts`.
  */
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -45,7 +38,7 @@ export async function GET(req: NextRequest): Promise<Response> {
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -57,7 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   const parsed = querySchema.safeParse(rawParams);
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       details: parsed.error.flatten(),
       requestId,
     });
@@ -96,10 +89,8 @@ export async function GET(req: NextRequest): Promise<Response> {
     return fail("internal_error", dbErr.message, 500, { requestId });
   }
 
-  // Balde por linha. A régua mora em `lib/lgpd/balde-de-sla.ts` porque é
-  // aritmética de DIA CIVIL (`due_at` guarda um dia, não um instante) e
-  // aritmética testada precisa ficar onde o teste alcança. A versão que estava
-  // neste arquivo comparava milissegundos e marcava "Vencido" 26h antes do prazo.
+  // Compute a bucket per row. The rule lives in `lib/lgpd/sla-bucket.ts` because
+  // it uses CALENDAR-DAY arithmetic (`due_at` stores a day, not an instant) and …
   const enriched = (rows ?? []).map((r) => ({
     ...r,
     sla_bucket: computeSlaBucket(r.due_at, r.received_at),

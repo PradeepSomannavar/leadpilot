@@ -22,7 +22,7 @@
 --     sem varredura e sem ninguém precisar rearmar à mão.
 --
 -- A mensagem do executor (a outra metade do #4448) está em
--- `lib/agenda/google/sync-executor.ts`: 42501 deixou de ser lido como versão
+-- `lib/calendar/google/sync-executor.ts`: 42501 deixou de ser lido como versão
 -- desatualizada, e a frase é a MESMA gravada aqui de propósito — é o que a tela
 -- mostra em `google_sync_error`.
 

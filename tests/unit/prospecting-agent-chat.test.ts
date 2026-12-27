@@ -32,8 +32,8 @@ const context: AgentChatContext = {
   campaign: { id: campaign, name: "Clínicas", search: { niche: "Clínicas" } },
   channels: [{ id: channel, name: "Canal comercial", needs_continuity: true }],
   stages: [
-    { id: initial, name: "Entrada", pipeline_id: pipeline, pipeline_name: "Comercial" },
-    { id: qualified, name: "Qualificados", pipeline_id: pipeline, pipeline_name: "Comercial" },
+    { id: initial, name: "Income", pipeline_id: pipeline, pipeline_name: "Comercial" },
+    { id: qualified, name: "Qualified", pipeline_id: pipeline, pipeline_name: "Comercial" },
   ],
 };
 const proposal = {
@@ -102,7 +102,7 @@ describe("criação conversacional apenas propõe", () => {
     const reply = parseAgentChatReply(
       JSON.stringify({ message: "Está pronto para revisar.", draft: proposal }),
       context,
-      "Modelo",
+      "Model",
     );
     expect(reply.ready).toBe(true);
     expect(reply.needs_continuity).toBe(true);
@@ -115,11 +115,11 @@ describe("criação conversacional apenas propõe", () => {
         draft: { instruction: proposal.instruction, qualification: proposal.qualification },
       }),
       context,
-      "Modelo",
+      "Model",
     );
     expect(reply.ready).toBe(false);
     expect(reply.choices).toEqual([
-      { label: "Canal comercial", value: "Use a conexão Canal comercial." },
+      { label: "Canal comercial", value: "Use the connection Canal comercial." },
     ]);
   });
   it.each([
@@ -129,12 +129,12 @@ describe("criação conversacional apenas propõe", () => {
     { ...proposal, enable_router_continuity: true },
   ])("recusa IDs inventados, etapas repetidas e autorização gerada pelo modelo", (draft) => {
     expect(() =>
-      parseAgentChatReply(JSON.stringify({ message: "Pronto", draft }), context, "Modelo"),
+      parseAgentChatReply(JSON.stringify({ message: "Ready", draft }), context, "Model"),
     ).toThrow();
   });
   it("não inventa uma proposta de sucesso quando a IA responde fora do contrato", () => {
-    expect(() => parseAgentChatReply("Criei o agente!", context, "Modelo")).toThrow(
-      /n[aã]o consegui/i,
+    expect(() => parseAgentChatReply("Criei o agente!", context, "Model")).toThrow(
+      /couldn't organize that AI response/i,
     );
   });
   it("recusa mensagens de sistema e históricos sem limite", () => {
@@ -192,7 +192,7 @@ describe("criação conversacional apenas propõe", () => {
         .mockResolvedValue({ query: vi.fn().mockResolvedValue({ rows: [] }), release }),
     };
     await expect(chatAboutAgent(pool as never, org, input, () => true)).rejects.toThrow(
-      "Campanha não encontrada",
+      "Campaign not found",
     );
     expect(mocks.call).not.toHaveBeenCalled();
     expect(release).toHaveBeenCalledOnce();

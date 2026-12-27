@@ -19,7 +19,7 @@ import {
 import "@xyflow/react/dist/style.css";
 
 import { estimateNodeSize, layoutFlowGraph, LAYOUT_NODE_WIDTH } from "@/lib/followup/auto-layout";
-import { semAresta, semArestasDoNo, semNo } from "@/lib/followup/excluir-do-grafo";
+import { withoutEdge, withoutNodeEdges, withoutNode } from "@/lib/followup/delete-of-graph";
 import {
   toReactFlow,
   fromReactFlow,
@@ -39,7 +39,7 @@ import {
   type FlowGraph,
   type NodeType,
 } from "@/lib/followup/graph-schema";
-import { rotuloDoRamo } from "@/lib/followup/rotulo-do-ramo";
+import { branchLabel } from "@/lib/followup/branch-label";
 import { useFollowupFlow, type FollowupFlowDetailRow } from "@/hooks/followup/useFollowupFlow";
 import { useT } from "@/hooks/i18n/useT";
 import { Button } from "@/components/ui/button";
@@ -47,10 +47,10 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Plus, X } from "@/lib/ui/icons";
 import { NodeConfigPanel } from "./NodeConfigPanel";
 import { EdgeConfigPanel } from "./EdgeConfigPanel";
-import { EtapasDoFluxoProvider, useEtapasDoFluxo } from "./EtapasDoFluxo";
+import { FlowStagesProvider, useFlowStages } from "./FlowStages";
 import { NodePalette } from "./NodePalette";
 import { PublishBar } from "./PublishBar";
-import { NODE_VISUALS, configPadraoDaAcao } from "./nodes/nodeVisuals";
+import { NODE_VISUALS, defaultActionConfig } from "./nodes/nodeVisuals";
 import { TriggerNode } from "./nodes/TriggerNode";
 import { WaitNode } from "./nodes/WaitNode";
 import { ConditionNode } from "./nodes/ConditionNode";
@@ -78,14 +78,11 @@ const nodeTypes: NodeTypes = {
   match_reply: MatchReplyNode,
   repeat: RepeatNode,
   action: ActionNode,
-  // `internal_task` estava na paleta, no schema, no publish e no motor — e não
-  // aqui (#1540): o React Flow caía no fallback da caixa desconhecida, sem
-  // rótulo e sem formulário. Completar o nó é esta linha mais o formulário do
-  // painel (`forms/InternalTaskForm`).
+  // `internal_task` was in the palette, schema, publish flow, and engine — but not
+  // here (#1540):
   internal_task: InternalTaskNode,
-  // #2065 — as duas caixas novas da issue: sem estas linhas o React Flow cai
-  // no fallback da caixa desconhecida (o mesmo defeito do #1540 medido ali em
-  // cima), sem rótulo e sem formulário.
+  // #2065 — the two new issue nodes: without these entries, React Flow falls
+  // back to its unknown-node box (the same issue measured in #1540 there in …
   move_lead: MoveLeadNode,
   edit_lead_tag: EditLeadTagNode,
   end: EndNode,
@@ -100,7 +97,7 @@ interface Props {
 
 function FlowCanvasInner({ flowId, initialData }: Props) {
   const t = useT();
-  const { nomes } = useEtapasDoFluxo();
+  const { nomes: names } = useFlowStages();
   const { data: flow } = useFollowupFlow(flowId, { initialData });
   // `initial` seeds React Flow state ONCE on mount — it must NOT react to
   // `flow` changing on every refetch (that would clobber in-progress edits).
@@ -112,14 +109,12 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
   const [nodes, setNodes, onNodesChange] = useNodesState<RFNode>(initial.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<RFEdge>(initial.edges);
   const [savedGraph, setSavedGraph] = useState<FlowGraph>(initialData.draft_graph ?? EMPTY_GRAPH);
-  // As configurações do GRAFO (palavras-gatilho, teto de tentativas, prazo do
-  // roteiro) não vivem em nó nenhum: sem este estado, salvar o rascunho as
-  // apagava — `fromReactFlow` só conhece nós e arestas.
+  // GRAPH settings (trigger words, attempt limit, flow deadline) do not belong
+  // to any node:
   const [settings, setSettings] = useState<FlowGraph["settings"]>(initialData.draft_graph?.settings);
   const surface = initialData.surface ?? "followup";
   // Continue after the largest persisted suffix. Starting again at 1 makes a
-  // newly-created node/edge reuse an existing React Flow key and visually
-  // replace a connection in older drafts.
+  // newly-created node/edge reuse an existing React Flow key and visually …
   const nextId = useRef(nextSequenceId(initial.nodes.map((node) => node.id)));
   const nextEdgeId = useRef(nextSequenceId(initial.edges.map((edge) => edge.id)));
   const { screenToFlowPosition, fitView } = useReactFlow();
@@ -178,10 +173,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
   const selectedEdgeTarget = selectedEdge ? (nodes.find((n) => n.id === selectedEdge.target) ?? null) : null;
 
   // Wire label: derived at render time from `data.condition`, never persisted on the edge
-  // itself — `condition` alone stays the source of truth the mapper round-trips.
-  // Num nó que ramifica o texto vem do RAMO (o rótulo que o usuário leu na
-  // bolinha de onde arrastou), não da condição crua: `conditionLabel` sozinho
-  // mostraria o id do ramo, que não é palavra nenhuma para quem não programa.
+  // itself — `condition` alone stays the source of truth the mapper round-trips. …
   const edgesForRender = useMemo(
     () =>
       edges.map((e) => {
@@ -195,17 +187,16 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
         return {
           ...e,
           type: "smoothstep" as const,
-          label: branch ? t(rotuloDoRamo(branch, nomes)) : t(conditionLabel(condition)),
+          label: branch ? t(branchLabel(branch, names)) : t(conditionLabel(condition)),
           selected: e.id === selectedEdgeId,
         };
       }),
-    [edges, nodes, selectedEdgeId, t, nomes],
+    [edges, nodes, selectedEdgeId, t, names],
   );
 
-  // Quais saídas do nó selecionado já têm aresta. Quem sabe isso é o canvas —
-  // o formulário não vê o grafo, e sem esse dado ele trocaria o modo do nó
-  // deixando ligações órfãs sem conseguir dizer quantas.
-  const ramosLigadosDoSelecionado = useMemo(() => {
+  // Which outputs of the selected node already have an edge. The canvas knows;
+  // the form cannot see the graph, and without this data it would change the node mode …
+  const selectedNodeConnectedBranches = useMemo(() => {
     if (!selectedNode) return [];
     const source = toFlowNode(selectedNode);
     return edges
@@ -216,10 +207,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const onConnect = useCallback(
     (connection: Connection) => {
-      // A bolinha de onde o usuário arrastou É a saída escolhida: o React Flow
-      // devolve o id do ramo em `sourceHandle`. Antes a aresta nascia sempre
-      // `always` e o usuário tinha que ir ao painel dizer de novo, de qual regra
-      // ela saía — o que, com uma bolinha só, era impossível de expressar.
+  // The handle the user dragged from IS the selected output: React Flow
+  // returns the branch ID in `sourceHandle`.
       const source = nodes.find((n) => n.id === connection.source);
       const fromBranch =
         source && connection.sourceHandle
@@ -238,8 +227,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
     [setEdges, nodes],
   );
 
-  // O nó de ação nasce com o padrão do gatilho do fluxo. O callback depende só
-  // do `kind` (string), não do objeto `trigger_config`, que é novo a cada refetch.
+  // The action node starts with the flow trigger's default. The callback depends
+  // only on `kind` (string), not `trigger_config`, which is new on each refetch.
   const triggerKindRaw = flow?.trigger_config?.kind;
   const triggerKind = typeof triggerKindRaw === "string" ? triggerKindRaw : undefined;
 
@@ -247,7 +236,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
     (type: NodeType, position: { x: number; y: number }) => {
       const visual = NODE_VISUALS[type];
       const id = `${type}-${nextId.current++}`;
-      const config = type === "action" ? configPadraoDaAcao(triggerKind) : visual.defaultConfig();
+      const config = type === "action" ? defaultActionConfig(triggerKind) : visual.defaultConfig();
       const newNode: RFNode = {
         id,
         type,
@@ -269,8 +258,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const deleteNode = useCallback(
     (id: string) => {
-      setNodes((nds) => semNo(nds, id));
-      setEdges((eds) => semArestasDoNo(eds, id));
+      setNodes((nds) => withoutNode(nds, id));
+      setEdges((eds) => withoutNodeEdges(eds, id));
       setSelectedNodeId((cur) => (cur === id ? null : cur));
     },
     [setNodes, setEdges],
@@ -278,7 +267,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 
   const deleteEdge = useCallback(
     (id: string) => {
-      setEdges((eds) => semAresta(eds, id));
+      setEdges((eds) => withoutEdge(eds, id));
       setSelectedEdgeId((cur) => (cur === id ? null : cur));
     },
     [setEdges],
@@ -298,11 +287,11 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
         height: n.measured?.height ?? estimateNodeSize(toFlowNode(n)).height,
       });
     }
-    const laid = layoutFlowGraph(liveGraph, sizes, nomes);
-    const pos = new Map(laid.nodes.map((n) => [n.id, n.position]));
+    const laid = layoutFlowGraph(liveGraph, sizes, names);
+    const position = new Map(laid.nodes.map((n) => [n.id, n.position]));
     setNodes((nds) =>
       nds.map((n) => {
-        const p = pos.get(n.id);
+        const p = position.get(n.id);
         return p ? { ...n, position: p } : n;
       }),
     );
@@ -346,11 +335,11 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
       )}
       <div className="flex flex-1 overflow-hidden">
         <NodePalette onAdd={onPaletteAdd} surface={surface} />
-        {/* Abaixo de `lg` a paleta fixa de 224px não cabe do lado do canvas —
-            vira um drawer, disparado por este botão flutuante. */}
+        {/* Below `lg` the fixed 224px palette does not fit beside the canvas —
+            it becomes a drawer opened by this floating button. */}
         <Sheet open={paletteOpen} onOpenChange={setPaletteOpen}>
           <SheetContent side="left" className="w-72 max-w-[85vw] gap-0 p-0 lg:hidden">
-            <SheetTitle className="sr-only">{t("Adicionar nó")}</SheetTitle>
+            <SheetTitle className="sr-only">{t("Add node")}</SheetTitle>
             <NodePalette
               variant="mobile"
               surface={surface}
@@ -375,12 +364,8 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
             onPaneClick={onPaneClick}
             defaultEdgeOptions={{ type: "smoothstep" }}
             connectionLineType={ConnectionLineType.SmoothStep}
-            // Enquadrar só o que já existia ao abrir. Num fluxo vazio o XYFlow
-            // guarda o enquadramento para quando o PRIMEIRO nó for medido — e
-            // enquadrar um nó só é ampliá-lo ao zoom máximo (2x): quem acabou de
-            // criar o fluxo clica em "Gatilho" e a tela salta para 200%, com os
-            // nós seguintes nascendo fora da vista (medido no trace do e2e
-            // followup-cartoes: scale 1 → 2 logo após o primeiro clique).
+  // Fit only what existed on open. In an empty flow, XYFlow
+  // saves the viewport until the FIRST node is measured — and …
             fitView={initial.nodes.length > 0}
           >
             <Background />
@@ -393,34 +378,34 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
             className="absolute bottom-4 left-4 z-10 shadow-md lg:hidden"
             onClick={() => setPaletteOpen(true)}
           >
-            <Plus size={14} aria-hidden /> {t("Adicionar nó")}
+            <Plus size={14} aria-hidden /> {t("Add node")}
           </Button>
         </div>
 
         {/*
-          Docked panel em telas grandes (`lg:`) — NÃO é overlay ali: o canvas
-          continua clicável, então trocar de nó/aresta selecionado funciona com
-          o painel aberto. Abaixo de `lg` os 384px (`w-96`) sozinhos já passavam
-          da largura de QUALQUER celular, e como o pai é `overflow-hidden`, o
-          painel não ganhava scroll — ficava certo, cortado, inacessível. Vira
-          bottom sheet (`fixed`, ancorado embaixo, com teto de altura e X pra
-          fechar) só nesse intervalo de tela.
+          Docked panel on large screens (`lg:`) — NOT an overlay there: the canvas
+          remains clickable, so selecting a different node/edge works with
+          the panel open. Below `lg`, 384px (`w-96`) alone exceeded
+          ANY phone's width; with an `overflow-hidden` parent, the
+          panel could not scroll — correctly positioned but clipped and inaccessible. It becomes
+          a bottom sheet (`fixed`, bottom-anchored, with a height limit and close
+          button) only in that screen range.
         */}
         {selectedNode && (
           <aside
             className="fixed inset-x-0 bottom-[var(--rodape-ocupado,0px)] z-40 flex max-h-[75vh] flex-col overflow-hidden rounded-t-lg border-t border-border bg-surface shadow-lg lg:static lg:z-auto lg:h-full lg:w-96 lg:max-h-none lg:shrink-0 lg:rounded-none lg:border-l lg:border-t-0 lg:shadow-none"
             data-testid="node-config-sheet"
           >
-            {/* Barra própria pro X, não sobreposta ao conteúdo — um botão
-                flutuante por cima do cabeçalho do painel colidiria com rótulo
-                comprido (texto sobre texto). */}
+            {/* A separate close-button bar, not overlaid on content — a button
+                floating over the panel header would collide with a long
+                label (text over text). */}
             <div className="flex shrink-0 justify-end p-2 lg:hidden">
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 onClick={() => setSelectedNodeId(null)}
-                aria-label={t("Fechar")}
+                aria-label={t("Close")}
               >
                 <X size={16} aria-hidden />
               </Button>
@@ -431,7 +416,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
                 node={selectedNode}
                 onChange={(patch) => updateNodeData(selectedNode.id, patch)}
                 onDelete={() => deleteNode(selectedNode.id)}
-                ramosLigados={ramosLigadosDoSelecionado}
+                ramosLigados={selectedNodeConnectedBranches}
                 surface={surface}
                 flowId={flowId}
                 settings={settings}
@@ -452,7 +437,7 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
                 variant="ghost"
                 size="icon"
                 onClick={() => setSelectedEdgeId(null)}
-                aria-label={t("Fechar")}
+                aria-label={t("Close")}
               >
                 <X size={16} aria-hidden />
               </Button>
@@ -477,9 +462,9 @@ function FlowCanvasInner({ flowId, initialData }: Props) {
 export function FlowCanvas(props: Props) {
   return (
     <ReactFlowProvider>
-      <EtapasDoFluxoProvider>
+      <FlowStagesProvider>
         <FlowCanvasInner {...props} />
-      </EtapasDoFluxoProvider>
+      </FlowStagesProvider>
     </ReactFlowProvider>
   );
 }

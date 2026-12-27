@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 
-export interface MembroDoTenant {
+export interface TenantMember {
   user_id: string;
   email: string | null;
   role: string;
@@ -19,7 +19,7 @@ export function useTenantMembers(id: string) {
   return useQuery({
     queryKey: ["admin", "tenant", id, "members"] as const,
     queryFn: () =>
-      apiClient.get<{ data: { members: MembroDoTenant[] } }>(`/api/v1/admin/tenants/${id}/members`),
+      apiClient.get<{ data: { members: TenantMember[] } }>(`/api/v1/admin/tenants/${id}/members`),
     enabled: !!id,
     staleTime: 30_000,
   });

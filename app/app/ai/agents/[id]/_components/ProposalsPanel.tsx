@@ -1,10 +1,9 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 /**
- * Aba "Propostas" do agente (Operação Visível F3): melhorias que o flywheel
- * destilou das conversas reais. NADA se aplica sozinho — o botão é o gate
- * humano; aplicar cria uma versão NOVA do agente (publish-por-ponteiro).
+ * Agent "Proposals" tab (Visible Operations F3): improvements distilled by the flywheel
+ * from real conversations.
  */
 import { formatDistanceToNowStrict } from "date-fns";
 import { toast } from "sonner";
@@ -18,10 +17,10 @@ import { ApiError } from "@/lib/api/types";
 import { Brain } from "@/lib/ui/icons";
 
 const TYPE_LABEL: Record<ProposalRow["type"], string> = {
-  playbook_bullet: "Regra de playbook",
-  golden_case: "Caso exemplar",
-  reentry_trigger: "Gatilho de reengajamento",
-  org_memory_entry: "Memória da organização",
+  playbook_bullet: "Playbook rule",
+  golden_case: "Example case",
+  reentry_trigger: "Re-engagement trigger",
+  org_memory_entry: "Organization memory",
 };
 
 export function ProposalsPanel({
@@ -33,7 +32,7 @@ export function ProposalsPanel({
   active: boolean;
   readOnly?: boolean;
 }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading } = useAgentProposals(agentId, active);
   const apply = useApplyProposal(agentId);
@@ -43,11 +42,11 @@ export function ProposalsPanel({
       await apply.mutateAsync(p.id);
       toast.success(
         p.type === "org_memory_entry"
-          ? t("Proposta aplicada como memória da organização.")
-          : t("Proposta aplicada como versão nova do agente."),
+          ? t("Proposal applied as organization memory.")
+          : t("Proposal applied as a new version of the agent."),
       );
     } catch (err) {
-      toast.error(err instanceof ApiError ? err.message : t("Não foi possível aplicar a proposta."));
+      toast.error(err instanceof ApiError ? err.message : t("Couldn't apply the proposal."));
     }
   };
 
@@ -65,10 +64,10 @@ export function ProposalsPanel({
     return (
       <div className="flex flex-col items-center gap-2 rounded-lg border border-border py-16 text-center">
         <Brain size={28} className="text-muted-foreground" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhuma proposta ainda")}</p>
+        <p className="text-sm font-medium">{t("No proposals yet")}</p>
         <p className="max-w-sm text-xs text-muted-foreground">
           {t(
-            "O assistente aprende com as conversas reais e propõe melhorias aqui. Você decide o que entra — nada é aplicado sozinho.",
+            "The assistant learns from real conversations and proposes improvements here. You decide what goes in — nothing is applied automatically.",
           )}
         </p>
       </div>
@@ -85,11 +84,11 @@ export function ProposalsPanel({
         return (
           <li key={p.id} className="flex items-start gap-3 px-4 py-3" data-testid="proposal-item">
             <Badge variant={p.applied_at ? "success" : "info"} className="mt-0.5 shrink-0">
-              {p.applied_at ? t("aplicada") : t("pendente")}
+              {p.applied_at ? t("applied") : t("pending")}
             </Badge>
             <div className="min-w-0 flex-1">
               <p className="text-xs text-muted-foreground">
-                {t(TYPE_LABEL[p.type])} · {t("proposta")} {when}
+                {t(TYPE_LABEL[p.type])} · {t("proposal")} {when}
               </p>
               <p className="mt-1 whitespace-pre-wrap text-sm">{p.content}</p>
             </div>
@@ -100,7 +99,7 @@ export function ProposalsPanel({
                 disabled={apply.isPending}
                 onClick={() => void handleApply(p)}
               >
-                {p.type === "org_memory_entry" ? t("Aplicar como memória da org") : t("Aplicar como versão nova")}
+                {p.type === "org_memory_entry" ? t("Apply as org memory") : t("Apply as new version")}
               </Button>
             ) : null}
           </li>

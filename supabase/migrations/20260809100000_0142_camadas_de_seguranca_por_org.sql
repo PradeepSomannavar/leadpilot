@@ -34,7 +34,7 @@
 -- que este build não conhece (camada removida, camada de uma versão futura), e
 -- um CHECK faria o `update.sh` dele quebrar. O vocabulário vive no TypeScript,
 -- com constante compartilhada, e a coluna fica FORA de
--- `tests/invariants/vocabulario-banco-x-typescript.test.ts` — que cobre apenas
+-- `tests/invariants/vocabulary-database-x-typescript.test.ts` — que cobre apenas
 -- colunas que JÁ têm CHECK.
 --
 -- ═══ AUSÊNCIA DE LINHA NÃO É "DESLIGADO" ═══

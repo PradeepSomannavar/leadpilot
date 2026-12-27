@@ -1,13 +1,6 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * CONVITE COM O PLANO CHEIO É RECUSADO ANTES DO E-MAIL (spec cobrança §5, D-10;
- * decisão do dono de 30/09). A frase diz a saída: remover alguém ou pedir a
- * troca de plano. A autoridade sobre o que já foi convidado segue no gatilho de
- * assentos, no aceite. Convite pendente não conta; o membro provisório do
- * handover também não — a mesma contagem do gatilho.
- */
 const h = vi.hoisted(() => ({
   role: vi.fn(),
   emitir: vi.fn(),
@@ -18,7 +11,7 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.role }));
 vi.mock("@/lib/audit", () => ({ isServiceRoleConfigured: () => true, audit: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => h.admin }));
-vi.mock("@/lib/team/convites", () => ({ emitirConvite: h.emitir }));
+vi.mock("@/lib/team/invitations", () => ({ issueInvitation: h.emitir }));
 vi.mock("@/lib/auth/issue-invite", () => ({ issueInvite: vi.fn() }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: h.warn, info: vi.fn(), error: vi.fn() } }));
 
@@ -26,18 +19,18 @@ import { POST } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
-function adminCom(o: {
+function adminWith(o: {
   membros: Array<{ user_id: string; provisional_until_handover: boolean }>;
   limite: number | null;
   erroDoLimite?: boolean;
 }) {
-  const cadeia = {
-    select: () => cadeia,
-    eq: () => cadeia,
+  const chain = {
+    select: () => chain,
+    eq: () => chain,
     is: async () => ({ data: o.membros, error: null }),
   };
   return {
-    from: () => cadeia,
+    from: () => chain,
     rpc: vi.fn(async () =>
       o.erroDoLimite
         ? { data: null, error: { code: "42883", message: "function does not exist" } }
@@ -49,13 +42,13 @@ function adminCom(o: {
   };
 }
 
-const pedido = () =>
+const request = () =>
   new NextRequest("http://localhost/api/v1/team/invite", {
     method: "POST",
     body: JSON.stringify({ invitations: [{ email: "nova@x.test", role: "agent" }] }),
   });
 
-const DOIS_ATIVOS = [
+const TWO_ACTIVE = [
   { user_id: "u1", provisional_until_handover: false },
   { user_id: "u2", provisional_until_handover: false },
 ];
@@ -65,7 +58,7 @@ beforeEach(() => {
   h.role.mockResolvedValue({
     ok: true,
     user: { id: "admin", email: "admin@x.test", full_name: "Admin", idioma: "pt-BR" },
-    org: { orgId: ORG, name: "Empresa" },
+    org: { orgId: ORG, name: "Business" },
   });
   h.emitir.mockResolvedValue({
     convite: { id: "conv-1", expires_at: "2026-10-01T00:00:00Z" },
@@ -74,40 +67,40 @@ beforeEach(() => {
   });
 });
 
-describe("convite e o limite de pessoas do plano", () => {
-  it("⭐ plano cheio: 409 plan_limit_reached com o número, e nenhum convite sai", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: 2 });
-    const res = await POST(pedido());
+describe("invitations and the plan member limit", () => {
+  it("⭐ a full plan returns 409 plan_limit_reached with the limit and sends no invitation", async () => {
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: 2 });
+    const res = await POST(request());
     const body = await res.json();
     expect(res.status).toBe(409);
     expect(body.error.code).toBe("plan_limit_reached");
-    expect(body.error.message).toContain("Seu plano permite 2 pessoas");
+    expect(body.error.message).toContain("Your plan allows 2 people and all seats are taken.");
     expect(body.error.details).toEqual({ recurso: "assentos", limite: 2 });
     expect(h.emitir).not.toHaveBeenCalled();
   });
 
-  it("com vaga, o convite sai (controle positivo)", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: 3 });
-    expect((await POST(pedido())).status).toBe(201);
+  it("sends the invitation when a seat is available (positive control)", async () => {
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: 3 });
+    expect((await POST(request())).status).toBe(201);
     expect(h.emitir).toHaveBeenCalledTimes(1);
   });
 
-  it("sem limite (cobrança desligada ou org isenta), o convite sai", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: null });
-    expect((await POST(pedido())).status).toBe(201);
+  it("sends the invitation without a limit (billing disabled or exempt organization)", async () => {
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: null });
+    expect((await POST(request())).status).toBe(201);
   });
 
-  it("o membro provisório do handover não ocupa vaga — a contagem é a do gatilho", async () => {
-    h.admin = adminCom({
-      membros: [DOIS_ATIVOS[0]!, { user_id: "prov", provisional_until_handover: true }],
+  it("the provisional handover member does not occupy a seat — counting follows the trigger", async () => {
+    h.admin = adminWith({
+      membros: [TWO_ACTIVE[0]!, { user_id: "prov", provisional_until_handover: true }],
       limite: 2,
     });
-    expect((await POST(pedido())).status).toBe(201);
+    expect((await POST(request())).status).toBe(201);
   });
 
-  it("ler o limite falhou: o convite SEGUE e a causa vai ao log (a trava continua no aceite)", async () => {
-    h.admin = adminCom({ membros: DOIS_ATIVOS, limite: null, erroDoLimite: true });
-    expect((await POST(pedido())).status).toBe(201);
+  it("a failed limit read still SENDS the invitation and logs the cause (acceptance remains guarded)", async () => {
+    h.admin = adminWith({ membros: TWO_ACTIVE, limite: null, erroDoLimite: true });
+    expect((await POST(request())).status).toBe(201);
     expect(h.warn).toHaveBeenCalledWith(
       expect.stringContaining("limite do plano"),
       expect.objectContaining({ causa: expect.stringContaining("42883") }),

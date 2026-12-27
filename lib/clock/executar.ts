@@ -1,0 +1,177 @@
+import { recoverStuckMessages } from "@/app/api/v1/cron/recover-stuck-messages/route";
+import { contactAndTwinIds } from "@/lib/channels/contact-by-phone";
+import { drainEventLog } from "@/lib/event-log/drain";
+import { ensureHandlersRegistered } from "@/lib/event-log/register-handlers";
+import { createSupabaseFollowupGateDb } from "@/lib/followup/agent-followup-gate";
+import { isInboundForQuestion } from "@/lib/followup/apply-inbound";
+import {
+  applyInboundResponse,
+  createSupabaseAdminClient,
+  runFollowupTick,
+  type FollowupJobRequest,
+  type TickDeps,
+} from "@/lib/followup/engine";
+import { closeExpiredScripts } from "@/lib/followup/customer-service";
+import { sendPendingFixedText } from "@/lib/followup/send-fixed-text";
+import type { EnrollmentRow } from "@/lib/followup/node-handlers";
+import { createSupabaseSilenceSweepDb, runSilenceSweep } from "@/lib/followup/silence-sweep";
+import { logger } from "@/lib/logger";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";
+import { runRoutingWorker } from "@/lib/routing/worker";
+import { createAdminClient } from "@/lib/supabase/admin";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+export type TaskResult = {
+  id: string;
+  ok: boolean;
+  detalhe?: string;
+};
+
+async function enqueueFollowup(job: FollowupJobRequest): Promise<void> {
+  const admin = createAdminClient();
+  const { error } = await admin.from("job_queue").insert({
+    organization_id: job.organization_id,
+    contact_id: job.contact_id,
+    kind: "followup_turn",
+    payload: job.payload,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function applyArrivedReplies(admin: SupabaseClient, deps: TickDeps): Promise<number> {
+  const { data, error } = await admin
+    .from("followup_enrollments")
+    .select("*, organizations:organization_id!inner(status)")
+    .in("status", ["waiting_reply"])
+    .eq("organizations.status", OPERATING_STATUS)
+    .limit(40);
+  if (error) throw new Error(error.message);
+  let n = 0;
+  const rows = (data ?? []).filter((row) =>
+    isOperating(
+      embeddedOrgStatus(
+        (row as { organizations?: { status?: string | null } | Array<{ status?: string | null }> | null })
+          .organizations,
+      ),
+    ),
+  );
+  for (const row of rows) {
+    const enrollment = row as EnrollmentRow;
+    const { data: contact, error: contactErr } = await admin
+      .from("contacts")
+      .select("is_personal")
+      .eq("organization_id", enrollment.organization_id)
+      .eq("id", enrollment.contact_id)
+      .maybeSingle();
+    if (contactErr) throw new Error(contactErr.message);
+    if ((contact as { is_personal?: boolean } | null)?.is_personal === true) continue;
+    const ids = await contactAndTwinIds(admin, enrollment.organization_id, enrollment.contact_id);
+    const { data: msg, error: msgErr } = await admin
+      .from("messages")
+      .select("body, sent_at")
+      .eq("organization_id", enrollment.organization_id)
+      .in("contact_id", ids)
+      .eq("direction", "inbound")
+      .order("sent_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (msgErr) throw new Error(msgErr.message);
+    const text = typeof msg?.body === "string" ? msg.body.trim() : "";
+    if (!text) continue;
+    const sent = typeof msg?.sent_at === "string" ? msg.sent_at : "";
+    if (sent && !isInboundForQuestion(sent, enrollment.updated_at)) continue;
+    await applyInboundResponse(deps, enrollment, text);
+    n++;
+  }
+  return n;
+}
+
+export async function runClockTick(): Promise<{
+  tarefas: TaskResult[];
+  mexeu: boolean;
+}> {
+  const admin = createAdminClient();
+  const tasks: TaskResult[] = [];
+  let changed = false;
+
+  const one = async (id: string, fn: () => Promise<unknown>): Promise<void> => {
+    try {
+      const r = await fn();
+      tasks.push({ id, ok: true, detalhe: r === undefined ? undefined : JSON.stringify(r).slice(0, 400) });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      logger.warn("[relogio] tarefa falhou", { id, error: detail });
+      tasks.push({ id, ok: false, detalhe: detail });
+    }
+  };
+
+  await one("event-log-drain", async () => {
+    ensureHandlersRegistered();
+    const summary = await drainEventLog(admin);
+    if (summary.done > 0 || summary.failed > 0 || summary.dead > 0) changed = true;
+    return summary;
+  });
+
+  await one("followup-flow-worker", async () => {
+    const deps: TickDeps = {
+      db: createSupabaseAdminClient(admin),
+      clock: () => new Date(),
+      enqueueJob: enqueueFollowup,
+    };
+    const wokenItems = await applyArrivedReplies(admin, deps);
+    if (wokenItems > 0) {
+      changed = true;
+    logger.info("[relogio] follow-up avancou por resposta inbound", { acordados: wokenItems });
+    }
+    const summary = await runFollowupTick(deps);
+    if (
+      summary.claim_falhou ||
+      summary.claimed ||
+      summary.advanced ||
+      summary.scheduled ||
+      summary.failed ||
+      summary.dead
+    ) {
+      changed = true;
+    }
+    try {
+      const sweep = await runSilenceSweep({
+        db: createSupabaseSilenceSweepDb(admin),
+        gateDb: createSupabaseFollowupGateDb(admin),
+        clock: () => new Date(),
+      });
+      if (sweep.enrolled || sweep.pointers_gated_out || sweep.skipped_existing) changed = true;
+    } catch (err) {
+      logger.warn("[relogio] silence sweep falhou", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    try {
+      const expiredItems = await closeExpiredScripts(admin);
+      if (expiredItems > 0) {
+        changed = true;
+        logger.info("[relogio] roteiros de atendimento encerrados por prazo", { expirados: expiredItems });
+      }
+    } catch (err) {
+      logger.warn("[relogio] prazo dos roteiros falhou", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    const sentItems = await sendPendingFixedText(admin);
+    if (sentItems > 0) changed = true;
+    return summary;
+  });
+
+  await one("routing-worker", async () => {
+    const summary = await runRoutingWorker();
+    return summary;
+  });
+
+  await one("recover-stuck-messages", async () => {
+    const summary = await recoverStuckMessages(admin, new Date(), "relogio");
+    if (summary.failed > 0) changed = true;
+    return summary;
+  });
+
+  return { tarefas: tasks, mexeu: changed };
+}

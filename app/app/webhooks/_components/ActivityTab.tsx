@@ -1,9 +1,9 @@
 "use client";
 
-import { erroTecnicoConhecido, tipoDeErroConhecido } from "@/lib/automation/resultado-para-recibo";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { knownTechnicalError, knownErrorKind } from "@/lib/automation/result-for-receipt";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import * as React from "react";
@@ -50,311 +50,267 @@ function statusBadgeVariant(
 }
 
 function statusBadgeLabel(status: AutomationRuleRunRow["status"], t: (texto: string) => string): string {
-  if (status === "success") return t("Sucesso");
-  if (status === "failed") return t("Falhou");
+  if (status === "success") return t("Success");
+  if (status === "failed") return t("Failed");
   // "Aguardando envio", e não "Aguardando horário": desde que o agregador passou
-  // a marcar `adiado` também quando a mensagem ficou na fila do canal (número
-  // desconectado, transporte não configurado), o rótulo antigo afirmava uma
-  // causa — o relógio — que muitas vezes não é a certa. A causa exata aparece
-  // na linha da ação, logo abaixo, onde ela pode ser específica.
-  if (status === "adiado") return t("Aguardando envio");
-  return t("Parcial");
+  // a marcar `adiado` também quando a mensagem ficou na fila do canal (número …
+  if (status === "adiado") return t("Waiting to send");
+  return t("Partial");
 }
 
-/**
- * POR QUE a ação não aconteceu, em português.
- *
- * Os motivos técnicos vinham no `detail.reason` e NUNCA chegavam à tela: o ícone
- * de "pulou" aparecia sozinho, e quem montou a automação ficava sem saber se o
- * contato estava bloqueado, sem telefone, ou se a regra simplesmente não tinha
- * a quem escrever. `explicacao` é a frase que o backend já monta quando conhece
- * o caso (ver lib/automation/desfecho-do-envio.ts); este mapa cobre os motivos
- * que nascem no próprio executor.
- */
+/** POR QUE a ação não aconteceu, em português. */
 const MOTIVO_DA_PARADA: Record<string, string> = {
-  internal_error: "Não foi possível concluir a ação. Confira o código técnico nos detalhes.",
+  internal_error: "We couldn't complete the action. Check the technical code in the details.",
   conta_de_email_indisponivel:
-    "Não foi possível ler a conta de e-mail da empresa. Confira a conexão em Configurações › Marca e tente de novo.",
-  no_contact: "Esse lead entrou sem contato vinculado, então não havia para quem escrever.",
-  contact_blocked: "O contato pediu para não receber mensagens (opt-out).",
-  no_phone: "O contato não tem telefone cadastrado.",
-  /* #3813 — a escolha "não enviar" quando o contato tem horário marcado. O pulo
-     é decisão de quem montou a regra/fluxo, não falha: a frase diz o motivo para
-     quem lê a aba Atividade não confundir com erro. Emitido por
-     lib/agenda/escolha-no-envio.ts (MOTIVO_DO_PULO). */
+    "We couldn't read the company's email account. Check the connection in Settings › Brand and try again.",
+  no_contact: "This lead came in without a linked contact, so there was no one to message.",
+  contact_blocked: "The contact asked not to receive messages (opt-out).",
+  no_phone: "The contact has no phone number on file.",
+  /*
+   * #3813 — a escolha "não enviar" quando o contato tem horário marcado. O pulo
+   * é decisão de quem montou a regra/fluxo, não falha:
+   */
   compromisso_na_agenda:
-    "O contato tem horário marcado na agenda — esta automação foi configurada para não enviar quando isso acontece.",
-  missing_config: "Falta preencher alguma configuração desta ação — abra a automação e revise.",
+    "The contact has an appointment on the calendar — this automation was set not to send when that happens.",
+  missing_config: "Some setting for this action is missing — open the automation and review it.",
   fora_da_janela_de_envio:
-    "Está fora da janela de envio configurada para esse número. A mensagem sai sozinha quando ela reabrir.",
-  aguardando_o_canal: "A mensagem está na fila e sai assim que o canal aceitar.",
+    "It's outside the sending window configured for this number. The message will go out on its own when the window reopens.",
+  aguardando_o_canal: "The message is queued and will go out as soon as the channel accepts it.",
   sem_agente_publicado:
-    "O agente escolhido não tem versão publicada. Publique-o em Agentes de IA para a automação poder usá-lo.",
+    "The chosen agent has no published version. Publish it in AI Agents so the automation can use it.",
   ia_indisponivel:
-    "A IA não está configurada nesta instalação — cadastre uma chave em Provedores de IA.",
-  texto_vazio: "A IA não devolveu texto. Revise o contexto que você escreveu para ela.",
+    "AI isn't configured in this installation — add a key in AI Providers.",
+  texto_vazio: "The AI didn't return any text. Review the context you wrote for it.",
   /*
    * Os motivos abaixo chegam à tela pelos mesmos dois canais que os de cima
-   * (`detail.reason` e `action.error`) e NÃO tinham frase: quem opera a
-   * automação lia o código cru. A lista não é mantida a olho —
-   * `tests/unit/motivo-de-parada-tem-frase.test.ts` varre o que as ações emitem
-   * e reprova motivo sem frase aqui, com arquivo e linha de quem o emitiu.
+   * (`detail.reason` e `action.error`) e NÃO tinham frase:
    */
   membro_indeterminado:
-    "Não deu para saber quem atende este contato: a consulta ao sistema falhou na hora (rede ou banco), e não é erro de configuração. Tente de novo em alguns minutos.",
+    "We couldn't tell who handles this contact: the system query failed at that moment (network or database), and it's not a configuration error. Try again in a few minutes.",
   user_not_in_org:
-    "A pessoa escolhida como responsável não é atendente desta equipe. Escolha outra pessoa na automação.",
+    "The person chosen as the owner isn't an agent on this team. Choose another person in the automation.",
   invalid_owner:
-    "A pessoa escolhida como responsável não pode atender — o papel dela é só de visualização. Escolha um atendente.",
+    "The person chosen as the owner can't handle conversations — their role is view-only. Choose an agent.",
   /* #2041 — o modo rodízio de `assign_owner`. Nascem em
      fn_automation_rodizio_atribuir e saem literais de lib/automation/actions/assign-owner.ts. */
   ninguem_disponivel:
-    "Ninguém da fila do rodízio pode receber agora: todos estão pausados, saíram da equipe ou só visualizam. O lead ficou sem responsável.",
-  fila_vazia: "A fila do rodízio desta automação está vazia. Abra a automação e escolha quem entra no rodízio.",
+    "No one in the rotation queue can receive leads right now: everyone is paused, has left the team, or is view-only. The lead was left without an owner.",
+  fila_vazia: "This automation's rotation queue is empty. Open the automation and choose who joins the rotation.",
   sem_rodizio:
-    "A automação foi alterada e não tem mais o rodízio que disparou esta ação. Nada foi atribuído.",
-  /* #3881 — a ação `define_sector`. `setor_id_ausente` nasce no executor da
-     ação; `sem_conversa` também (negócio sem contato ou contato sem conversa
-     aberta). As recusas da régua chegam pelo `error` e a frase delas é a
-     deste mapa — o detalhe não leva `explicacao`, que venceria a tradução. */
+    "The automation was changed and no longer has the rotation that triggered this action. Nothing was assigned.",
+  /*
+   * #3881 — a ação `define_sector`. `setor_id_ausente` nasce no executor da
+   * ação;
+   */
   sector_id_ausente:
-    "A ação Definir o setor está sem setor escolhido. Abra a automação e escolha o setor da conversa.",
+    "The Set department action has no department chosen. Open the automation and choose the conversation's department.",
   sem_conversa:
-    "Não há conversa aberta para classificar: o contato deste evento não tem conversa em andamento. Nada mudou.",
-  /* #3881 — as recusas da régua do setor. Cada uma é uma pergunta diferente
-     para quem opera: a conversa sumiu, acabou, a fila não existe, quem escolheu
-     foi uma pessoa, ou o banco não deixou gravar. */
+    "There's no open conversation to classify: this event's contact has no ongoing conversation. Nothing changed.",
+  /*
+   * #3881 — as recusas da régua do setor. Cada uma é uma pergunta diferente
+   * para quem opera:
+   */
   conversa_nao_encontrada:
-    "A conversa não existe mais nesta organização — nada foi alterado.",
+    "The conversation no longer exists in this organization — nothing was changed.",
   conversa_encerrada:
-    "A conversa está encerrada: não aceita mais ser classificada em um setor.",
+    "The conversation is closed: it no longer accepts being classified into a department.",
   setor_inexistente:
-    "O setor escolhido na regra não existe nesta organização. Abra a automação e escolha um setor da lista.",
+    "The department chosen in the rule doesn't exist in this organization. Open the automation and choose a department from the list.",
   setor_manual_preservado:
-    "A conversa já foi classificada por uma pessoa e a regra não sobrescreve essa escolha. Nada mudou.",
+    "The conversation was already classified by a person and the rule doesn't override that choice. Nothing changed.",
   limpeza_nao_permitida:
-    "A ação precisa de um setor de destino: só uma pessoa pode deixar a conversa sem setor.",
-  setores_desligados: "Os setores de atendimento estão desligados nesta instalação. Nada mudou.",
+    "The action needs a destination department: only a person can leave the conversation without a department.",
+  setores_desligados: "Support departments are turned off in this installation. Nothing changed.",
   falha_ao_gravar:
-    "Não foi possível gravar o setor da conversa. Tente de novo; se persistir, veja o log da automação.",
-  lead_nao_encontrado: "O lead deste evento não foi encontrado nesta organização, então ninguém foi atribuído.",
-  /* #4297 — a automação que move para a etapa de perda SEM motivo. A recusa é a
-     mesma do arrasto (#917, `decideMotivoDaPerda`), devolvida pelo executor como
-     CÓDIGO: sem esta frase o operador lia `lost_reason_required` — ou, antes do
-     conserto, "erro interno" — e não sabia o que fazer. */
+    "We couldn't save the conversation's department. Try again; if it persists, check the automation log.",
+  lead_nao_encontrado: "This event's lead was not found in this organization, so no one was assigned.",
+  /* #4297 — a automação que move para a etapa de perda SEM motivo. */
   lost_reason_required:
-    "Esta automação move o card para uma etapa de perda sem dizer o motivo. Abra a automação e escolha o “Motivo da perda”.",
-  /* #4297 — o outro lado da troca: a ação passou a devolver o CÓDIGO no lugar da
-     frase (era a frase que virava `internal_error`), então quem traduz a recusa
-     para o operador é este mapa. Sem esta linha o card parava e a Atividade
-     mostrava só `required_fields_missing`. */
+    "This automation moves the card to a loss stage without saying the reason. Open the automation and choose the “Loss reason”.",
+  /*
+   * #4297 — o outro lado da troca: a ação passou a devolver o CÓDIGO no lugar da
+   * frase (era a frase que virava `internal_error`), então quem traduz a recusa …
+   */
   required_fields_missing:
-    "A etapa de destino exige campos que o card ainda não tem. Preencha-os no card e a automação move na próxima passada.",
-  /* #3804 — o destino dinâmico não achou ninguém: nem o dono do negócio, nem a
-     carteira do cliente, nem o fallback servem. Emitido como `error` literal por
-     lib/automation/actions/assign-owner.ts. */
+    "The destination stage requires fields the card doesn't have yet. Fill them in on the card and the automation moves it on the next pass.",
+  /*
+   * #3804 — o destino dinâmico não achou ninguém: nem o dono do negócio, nem a
+   * carteira do cliente, nem o fallback servem.
+   */
   sem_destino:
-    "Ninguém pôde receber este negócio: o responsável e a carteira do cliente não existem ou estão fora da equipe, e o fallback também não pôde atender. O negócio ficou sem responsável.",
-  /* #3514 — a passagem SDR → Closer. O negócio JÁ mudou de dono nestes dois
-     casos; a frase diz o que ficou para trás, senão a ação "falhou" esconde uma
-     troca que aconteceu. Emitidos como `error` literal por
-     lib/automation/actions/assign-owner.ts. */
+    "Nobody could receive this deal: the owner and the customer's portfolio don't exist or are off the team, and the fallback couldn't take it either. The deal was left without an owner.",
+  /*
+   * #3514 — a passagem SDR → Closer. O negócio JÁ mudou de dono nestes dois
+   * casos;
+   */
   carteira_nao_passou:
-    "O negócio passou para a pessoa escolhida, mas a carteira do cliente não: ela e as conversas que iam junto continuam com o dono anterior. A ficha do contato mostra quem é o dono agora.",
+    "The deal was handed to the chosen person, but the customer's portfolio wasn't: it and the conversations that would go along stay with the previous owner. The contact record shows who the owner is now.",
   conversas_nao_passaram:
-    "O negócio passou para a pessoa escolhida, mas as conversas abertas do cliente que estavam com outra pessoa não foram transferidas: nenhuma mudou de dono. Transfira pela conversa, se precisar.",
+    "The deal was handed to the chosen person, but the customer's open conversations that were with someone else weren't transferred: none changed owner. Transfer them from the conversation, if needed.",
   missing_input:
-    "A ação não recebeu o que precisava (o lead do evento ou a pessoa configurada). Abra a automação e revise.",
-  no_tags: "Esta ação não tem nenhuma etiqueta escolhida. Abra a automação e escolha pelo menos uma.",
-  nada_a_tirar: "Nenhuma das etiquetas pedidas estava lá, então não havia nada a tirar.",
-  no_target: "O evento que disparou a regra não trouxe um lead nem um contato para etiquetar.",
-  no_lead_or_contact: "O evento que disparou a regra não trouxe um lead para criar ou mover.",
-  cross_pipeline_move_not_allowed: "Mover um lead para outro funil está desligado nesta organização.",
+    "The action didn't receive what it needed (the event's lead or the configured person). Open the automation and review it.",
+  no_tags: "This action has no tag selected. Open the automation and choose at least one.",
+  nada_a_tirar: "None of the requested tags were there, so there was nothing to remove.",
+  no_target: "The event that triggered the rule didn't include a lead or a contact to tag.",
+  no_lead_or_contact: "The event that triggered the rule didn't include a lead to create or move.",
+  cross_pipeline_move_not_allowed: "Moving a lead to another pipeline is turned off in this organization.",
   /*
    * #2769 — o caso específico do ganho, com frase própria: a porta está aberta
-   * (a ação é permitida em `lead.won`), então "mover para outro funil está
-   * desligado" seria mentira. O diagnóstico é outro e o conserto é uma linha:
-   * apontar a ação para o funil de pós-venda. Emitido por
-   * lib/automation/actions/create-or-move-lead.ts como `error`, o mesmo canal
-   * de `cross_pipeline_move_not_allowed` (canal cobrado pela guarda da #1090).
+   * (a ação é permitida em `lead.won`), então "mover para outro funil está …
    */
   continuacao_exige_outro_funil:
-    "A continuação de um negócio ganho só nasce em OUTRO funil. Aponte esta ação para o funil de pós-venda — nada foi movido.",
+    "A won deal's continuation is only born in ANOTHER pipeline. Point this action at the post-sale pipeline — nothing was moved.",
   lead_already_transferred_in_event:
-    "Outra regra deste mesmo evento já levou o lead para outro funil. Vale a primeira regra; esta não transfere de novo.",
+    "Another rule for this same event already moved the lead to another pipeline. The first rule wins; this one doesn't transfer it again.",
   flow_not_active:
-    "O funil escolhido não está ativo, então a inscrição não foi feita. Ative o funil ou escolha outro na automação.",
-  live_enrollment_exists: "O contato já está em um funil ativo — esta ação não inscreve duas vezes.",
-  /* #2647 — o roteiro de ATENDIMENTO alcançado pela MESMA ação. Os dois motivos
-     nascem em lib/automation/actions/start-message-flow.ts e chegam pelos
-     mesmos dois canais (`detail.reason` e `action.error`). */
+    "The chosen pipeline isn't active, so the enrollment wasn't made. Activate the pipeline or choose another one in the automation.",
+  live_enrollment_exists: "The contact is already in an active pipeline — this action doesn't enroll them twice.",
+  /*
+   * #2647 — o roteiro de ATENDIMENTO alcançado pela MESMA ação. Os dois motivos
+   * nascem em lib/automation/actions/start-message-flow.ts e chegam pelos …
+   */
   banco_do_roteiro_indisponivel:
-    "O roteiro de atendimento não começou: esta instalação não tem a conexão direta do banco configurada, e é por ela que o roteiro é conduzido. Configure-a e execute a regra de novo.",
+    "The support script didn't start: this installation has no direct database connection configured, and that is what drives the script. Configure it and run the rule again.",
   modulo_desligado:
-    "O roteiro de atendimento não começou: o módulo Fluxos de atendimento está desligado nesta instalação.",
+    "The support script didn't start: the Support flows module is turned off on this installation.",
   roteiro_nao_iniciado:
-    "O roteiro de atendimento não começou para este contato: o fluxo pode não estar publicado, o contato já pode ter um roteiro em andamento, ou já ter concluído este sem poder recomeçar.",
-  same_flow: "O contato já está neste mesmo fluxo — a automação não o recomeça.",
+    "The support script didn't start for this contact: the flow may not be published, the contact may already have a script running, or may have finished this one and can't start it over.",
+  same_flow: "The contact is already in this same flow — the automation doesn't restart it.",
   live_enrollment_paused:
-    "O contato está em outro fluxo pausado por uma pessoa da equipe, e a automação não passa por cima dessa decisão.",
-  consent_declined: "O contato não autorizou o recebimento de mensagens de marketing.",
+    "The contact is in another flow paused by someone on the team, and the automation doesn't override that decision.",
+  consent_declined: "The contact didn't authorize receiving marketing messages.",
   fora_do_pre_go_live:
-    "O número deste canal ainda não entrou no pré-go-live, então a mensagem escrita pela IA não sai por ele.",
-  numero_de_teste: "Este número está marcado como número de teste do canal.",
+    "This channel's number hasn't entered pre-go-live yet, so the message written by the AI won't go out through it.",
+  numero_de_teste: "This number is marked as the channel's test number.",
   fora_da_lista_de_teste:
-    "Este número está fora da lista de teste do canal, então a mensagem escrita pela IA não sai por ele.",
+    "This number is outside the channel's test list, so the message written by the AI won't go out through it.",
   elegibilidade_indeterminada:
-    "Não deu para saber se este número pode receber a mensagem da IA: a consulta falhou na hora (rede ou banco), e não é erro de configuração. Tente de novo em alguns minutos.",
+    "We couldn't tell whether this number can receive the AI's message: the query failed at that moment (network or database), and it's not a configuration error. Try again in a few minutes.",
   /*
    * #3274 — o veto da camada "valores e negociação só com a equipe" (#2877) na
-   * MENSAGEM ESCRITA PELA IA. Nasce literal em
-   * lib/automation/actions/send-ai-message.ts como `detail.reason`, o mesmo
-   * código que a cadeia `before_send` usa; a conversa passa para a equipe.
+   * MENSAGEM ESCRITA PELA IA.
    */
   commercial_requires_human:
-    "Esta empresa deixou valores e negociação só com a equipe, e a mensagem escrita pela IA falava disso: ela não foi enviada e a conversa passou para o atendimento humano.",
+    "This company left prices and negotiation to the team only, and the message written by the AI mentioned that: it wasn't sent and the conversation was handed to human support.",
   // Spec 34 — a automação não passa a conversa à equipe quando o cliente não
-  // perguntou nada: reescreve uma vez e, barrada de novo, só não envia. Código
-  // próprio, para a frase não aparecer em execução antiga que passou à equipe.
+  // perguntou nada: reescreve uma vez e, barrada de novo, só não envia.
   commercial_requires_human_duas_tentativas:
-    "Esta empresa deixou valores e negociação só com a equipe, e a mensagem escrita pela IA falava disso nas duas tentativas: nada foi enviado, e a conversa continua com a IA.",
+    "This company left prices and negotiation to the team only, and the message written by the AI mentioned that in both attempts: nothing was sent, and the conversation stays with the AI.",
   // A mesma parada quando o orquestrador RECUSOU a passagem
-  // (`passagem_para_a_equipe: false`): a frase acima afirmaria um handoff que
-  // não houve.
+  // (`passagem_para_a_equipe: false`):
   commercial_requires_human_sem_passagem:
-    "Esta empresa deixou valores e negociação só com a equipe, e a mensagem escrita pela IA falava disso: ela não foi enviada. A conversa não foi passada para a equipe nesta execução — abra a conversa e confira quem vai responder ao cliente.",
-  missing_url: "Esta ação de webhook não tem endereço configurado. Abra a automação e preencha.",
+    "This company left prices and negotiation to the team only, and the message written by the AI mentioned that: it wasn't sent. The conversation wasn't handed to the team in this run — open the conversation and check who will reply to the customer.",
+  missing_url: "This webhook action has no address configured. Open the automation and fill it in.",
   unknown_action:
-    "A regra usa um tipo de ação que esta instalação não tem (pode ter saído em uma atualização). Abra a automação e escolha outra ação.",
-  /* #2974 — a decisão do MOTOR (não de uma ação): a regra tem "no máximo uma
-     vez por contato" e este contato já a executou. Nasce em
-     lib/automation/engine.ts, no run que registra a decisão de não rodar. */
+    "The rule uses an action type this installation doesn't have (it may have been removed in an update). Open the automation and choose another action.",
+  /*
+   * #2974 — a decisão do MOTOR (não de uma ação): a regra tem "no máximo uma
+   * vez por contato" e este contato já a executou.
+   */
   uma_vez_por_contato:
-    "Esta automação está configurada para rodar no máximo uma vez por contato, e este contato já passou por ela. Nada foi enviado agora e nada será.",
-  /* #2974, fatia 2 — a MESMA decisão do motor, pela outra régua: a regra tem um
-     intervalo mínimo por contato e este contato passou por ela há menos tempo
-     que isso. Nasce em lib/automation/engine.ts, no run do bloqueio. */
+    "This automation is set to run at most once per contact, and this contact has already been through it. Nothing was sent now and nothing will be.",
+  /*
+   * #2974, fatia 2 — a MESMA decisão do motor, pela outra régua: a regra tem um
+   * intervalo mínimo por contato e este contato passou por ela há menos tempo …
+   */
   intervalo_por_contato:
-    "Esta automação não repete para o mesmo contato dentro do intervalo configurado, e este contato passou por ela há menos tempo que isso. Nada foi enviado agora; ela volta a valer quando a janela terminar.",
+    "This automation doesn't repeat for the same contact within the configured interval, and this contact went through it more recently than that. Nothing was sent now; it applies again when the window ends.",
   /* Doc 301 = B — a IA mexeu no modo assistido. Nasce em
-     lib/automation/parada-no-assistido.ts; o aviso na Central tem o botão. */
+     lib/automation/assisted-stop.ts; o aviso na Central tem o botão. */
   parada_no_assistido:
-    "Quem disparou foi a IA no modo assistido, e no assistido nada fala com o cliente sem aprovação: esta ação ficou parada. O aviso na Central de avisos tem o botão para disparar.",
+    "This was triggered by the AI in assisted mode, and in assisted mode nothing reaches the customer without approval: this action was held. The notice in the Notification Center has the button to send it.",
   // #1528 — o motor pula atribuir/mover nos gatilhos do trigger (laço).
   acao_fecharia_laco:
-    "Neste gatilho esta ação não roda: atribuir responsável ou mover o lead dispararia a automação de novo, sem fim. Abra a automação e tire a ação.",
+    "With this trigger this action doesn't run: assigning an owner or moving the lead would fire the automation again, endlessly. Open the automation and remove the action.",
   /*
    * #1540 — a ação criar tarefa. Estes quatro não passam por literal nenhum
-   * em lib/automation: nascem em lib/tarefas/criar-tarefa.ts como
-   * `resultado.codigo` e chegam aqui pelo `reason` da ação (declaração em
-   * ORIGENS, no teste da guarda). A guarda não os varre — o produtor só lê
-   * propriedade chamada `reason`/`motivo`, e lá o nome é `codigo` —, então a
-   * lista é escrita a mão aqui por quem conhece o caso: sem ela a tela
-   * mostraria o código cru, que é o defeito da #1090.
+   * em lib/automation:
    */
   sem_alvo:
-    "A tarefa não foi criada: o evento que disparou a regra não trouxe um lead nem um contato para pendurar nela.",
+    "The task wasn't created: the event that triggered the rule didn't bring a lead or a contact to attach it to.",
   sem_dono:
-    "A tarefa não foi criada: a pessoa escolhida como responsável não ficou resolvida para esta tarefa. Escolha outro responsável na automação.",
+    "The task wasn't created: the person chosen as the owner couldn't be resolved for this task. Choose another owner in the automation.",
   titulo_vazio:
-    "A tarefa não foi criada: o título ficou vazio depois de preencher os campos do texto. Escreva um título que não dependa só de dado que faltou.",
+    "The task wasn't created: the title came out empty after filling in the text's fields. Write a title that doesn't depend only on data that was missing.",
   falha:
-    "A tarefa não foi criada: o banco recusou a gravação. Tente de novo em alguns minutos; se persistir, abra a tarefa na agenda para ver o detalhe.",
-  /*
-   * #1752 — o PLANO de tarefas. Mesmo caminho dos quatro acima: nasce em
-   * `lib/tarefas/plano.ts` como `resultado.codigo` e chega pelo `reason` da
-   * ação `apply_task_plan` (declaração em ORIGENS, no teste da guarda). Só
-   * este é novo — os outros quatro já têm frase por virem do criar-tarefa.
-   */
+    "The task wasn't created: the database rejected the write. Try again in a few minutes; if it persists, open the task in the calendar to see the detail.",
+  /* #1752 — o PLANO de tarefas. Mesmo caminho dos quatro acima: */
   plano_nao_encontrado:
-    "O plano não foi aplicado: o plano escolhido nesta regra não existe mais na lista da organização. Abra a automação e escolha outro plano.",
+    "The plan wasn't applied: the plan chosen in this rule no longer exists in the organization's list. Open the automation and choose another plan.",
   /* #3727 — a ação set_lead_date_field: os seis motivos nascem em
      lib/automation/actions/set-lead-date-field.ts como `detail.reason`. */
   sem_compromisso:
-    "A data do atendimento não foi gravada: o evento que disparou a regra não trouxe um compromisso. Use esta ação no gatilho “Quando alguém comparecer ao compromisso”.",
+    "The appointment date wasn't saved: the event that triggered the rule didn't include an appointment. Use this action with the “When someone attends the appointment” trigger.",
   data_do_compromisso_ilegivel:
-    "A data do atendimento não foi gravada: o horário do compromisso veio num formato que não deu para ler.",
+    "The appointment date wasn't saved: the appointment time came in a format that couldn't be read.",
   sem_contato:
-    "A data do atendimento não foi gravada: o compromisso não está ligado a um contato, então não havia negócio onde gravar.",
+    "The appointment date wasn't saved: the appointment isn't linked to a contact, so there was no deal to save it to.",
   sem_negocio_aberto:
-    "A data do atendimento não foi gravada: o contato não tem negócio aberto no funil escolhido. Esta ação não cria negócio.",
+    "The appointment date wasn't saved: the contact has no open deal in the chosen pipeline. This action doesn't create a deal.",
   campo_nao_e_data:
-    "A data do atendimento não foi gravada: o campo escolhido não é mais um campo de data do negócio neste funil. Abra a automação e escolha o campo de novo.",
+    "The appointment date wasn't saved: the chosen field is no longer a deal date field in this pipeline. Open the automation and choose the field again.",
   sem_negocio:
-    "A data do atendimento não foi gravada: o negócio não existe mais nesta organização.",
-  /* #1970 — a ação ai_decide. Estes quatro nascem aqui em lib/automation/actions/ai-decide.ts
+    "The appointment date wasn't saved: the deal no longer exists in this organization.",
+  /* #1970 — a ação ai_decide. Estes quatro nascem aqui em lib/automation/actions/ai-decides.ts
      e chegam ao run por `detail.reason`/`action.error` (mesmo casal de canais da guarda). */
   custo_de_token_nao_registrado:
-    "A ação não rodou: a regra foi gravada sem declarar o gasto de IA (custo_de_token). Corrija a regra pela API; este passo ainda não tem tela.",
+    "The action didn't run: the rule was saved without declaring the AI spend (custo_de_token). Fix the rule through the API; this step doesn't have a screen yet.",
   config_invalida:
-    "A ação não rodou: a instrução ou as opções estão incompletas. Abra a automação e revise o texto e as alternativas.",
+    "The action didn't run: the instruction or the options are incomplete. Open the automation and review the text and the alternatives.",
   escolha_fora_do_conjunto:
-    "A IA devolveu uma opção que não está na lista desta ação, então nada foi executado. Corrija a instrução da regra para deixar as opções mais claras.",
+    "The AI returned an option that isn't in this action's list, so nothing was executed. Fix the rule's instruction to make the options clearer.",
   acao_alvo_desconhecida:
-    "A opção escolhida aponta para uma ação que esta instalação não tem (pode ter saído em uma atualização). Abra a automação e escolha outra ação.",
+    "The chosen option points to an action this installation doesn't have (it may have been removed in an update). Open the automation and choose another action.",
   /* #2367 — o interruptor POR EMPRESA: o quinto motivo que nasce no mesmo arquivo,
      e o único que a tela pode consertar por aqui (o caminho está na própria frase). */
   ai_decide_desligado_na_empresa:
-    "A ação não rodou: o interruptor desta empresa desligou todos os passos a IA decide, então o modelo não foi consultado e nada foi executado. Ligue o interruptor em Configurações, na tela Automações.",
+    "The action didn't run: this company's switch turned off all the AI-decides steps, so the model wasn't consulted and nothing was executed. Turn on the switch in Settings, on the Automations screen.",
   /* #2367 — o mesmo interruptor, mas ILEGÍVEL: erro de leitura não vira "ligado"
      (o operador pode ter desligado) nem "desligado" (a tela mentiria sobre quem). */
   ai_decide_interruptor_ilegivel:
-    "A ação não rodou: não deu para ler agora o interruptor da IA desta empresa, então o modelo não foi consultado e nada foi executado. As próximas execuções tentam de novo.",
+    "The action didn't run: this company's AI switch couldn't be read right now, so the model wasn't consulted and nothing was executed. The next runs will try again.",
   /* vêm do decider (lib/automation/decider.ts) pelo mesmo `decisao.motivo`. */
-  resposta_vazia: "A IA não devolveu nenhuma escolha entre as opções desta ação. Tente de novo ou corrija a instrução.",
-  sem_json: "A IA respondeu fora do formato esperado e nada foi executado. Tente de novo em alguns minutos.",
-  escolha_ausente: "A IA respondeu sem dizer qual opção escolher, então nada foi executado. Tente de novo ou corrija a instrução.",
+  resposta_vazia: "The AI didn't return any choice among this action's options. Try again or fix the instruction.",
+  sem_json: "The AI replied outside the expected format and nothing was executed. Try again in a few minutes.",
+  escolha_ausente: "The AI replied without saying which option to choose, so nothing was executed. Try again or fix the instruction.",
+  /* Os motivos da ação 'Mensagem para a equipe' (notify_team, #2642): */
+  sem_numero_de_aviso_cadastrado: "The team alert has no number on file. Add it in Settings › Alerts.",
+  canal_da_equipe_nao_encontrado: "The number on file for alerting the team is no longer among this organization's connections.",
+  canal_sem_chave: "The team number's connection has no credential. Reconnect the number in Connections.",
+  telefone_da_equipe_invalido: "The phone on file for alerting the team isn't valid for this channel. Fix it in Settings › Alerts.",
+  whatsapp_falhou: "The team number's channel rejected the message just now. The automation tries again on the next trigger.",
+  whatsapp_enviado: "The team was alerted on WhatsApp.",
+  canal_nao_suportado: "The rule stores a channel that this action doesn't send to. Open the automation and save it again with the team's WhatsApp.",
   /*
-   * Os motivos da ação 'Mensagem para a equipe' (notify_team, #2642): depois do
-   * recorte do PR #2834 o aviso sai SÓ pelo WhatsApp do número cadastrado em
-   * Avisos, então os motivos de e-mail que existiam aqui saíram com o caminho —
-   * o e-mail para uma pessoa da equipe é o `send_email`, cujas frases estão no
-   * bloco abaixo.
+   * #2726 — a ação `send_email`. Os códigos nascem em
+   * lib/automation/actions/send-email.ts e chegam aos DOIS canais da tela …
    */
-  sem_numero_de_aviso_cadastrado: "O aviso à equipe não tem número cadastrado. Cadastre-o em Configurações › Avisos.",
-  canal_da_equipe_nao_encontrado: "O número cadastrado para avisar a equipe não está mais entre as conexões desta organização.",
-  canal_sem_chave: "A conexão do número da equipe está sem credencial. Reconecte o número em Conexões.",
-  telefone_da_equipe_invalido: "O telefone cadastrado para avisar a equipe não é válido para este canal. Corrija-o em Configurações › Avisos.",
-  whatsapp_falhou: "O canal do número da equipe recusou a mensagem agora. A automação tenta de novo no próximo disparo.",
-  whatsapp_enviado: "A equipe foi avisada pelo WhatsApp.",
-  canal_nao_suportado: "A regra guarda um canal que esta ação não envia. Abra a automação e salve de novo com o WhatsApp da equipe.",
-  /* #2726 — a ação `send_email`. Os códigos nascem em
-     lib/automation/actions/send-email.ts e chegam aos DOIS canais da tela:
-     `detail.reason` nas recusas (pelo `para.motivo`, origem declarada em
-     ORIGENS no teste da guarda — `no_contact`, `contact_blocked` e
-     `consent_declined` já moravam aqui, `no_email` e `dono_sem_email` são
-     novos) e `action.error` nos cinco códigos do provedor (pelo
-     `codigoDaFalha`, literal no resultado). Sem frase aqui quem operava a
-     automação lia o código cru.
-     #2642 — o destinatário "membro da equipe" acrescenta os três motivos do
-     vínculo conferido no envio (`sem_membro`, `membro_fora_da_equipe`,
-     `membro_sem_email`) e `membro_indeterminado` quando a consulta não volta. */
-  no_email: "O contato não tem e-mail cadastrado, então não havia endereço para onde enviar.",
+  no_email: "The contact has no email on file, so there was no address to send to.",
   dono_sem_email:
-    "O negócio não tem responsável com e-mail cadastrado, então não havia endereço para onde enviar. Escolha outro destinatário na automação.",
+    "The deal has no owner with an email on file, so there was no address to send to. Pick another recipient in the automation.",
   dono_fora_da_equipe:
-    "O responsável do negócio não faz mais parte da equipe, então o e-mail não foi enviado. Troque o responsável do negócio ou escolha outro destinatário na automação.",
-  sem_membro: "A regra não tem a pessoa da equipe escolhida. Abra a automação e escolha quem deve receber.",
+    "The deal owner is no longer part of the team, so the email was not sent. Change the deal owner or pick another recipient in the automation.",
+  sem_membro: "The rule doesn't have the chosen team member. Open the automation and choose who should receive it.",
   membro_fora_da_equipe:
-    "A pessoa escolhida não faz mais parte da equipe, então o e-mail não foi enviado. Escolha outra pessoa na automação.",
-  membro_sem_email: "A pessoa escolhida não tem e-mail cadastrado no acesso dela.",
+    "The chosen person is no longer on the team, so the email wasn't sent. Choose another person in the automation.",
+  membro_sem_email: "The chosen person has no email on file in their access.",
   email_nao_configurado:
-    "Nenhum e-mail está configurado nesta instalação: ligue o servidor em Admin › E-mail ou conecte o serviço externo de envio.",
+    "No email is configured on this install: turn on the server in Admin › Email or connect the external sending service.",
   email_recusado:
-    "O servidor de e-mail recusou a mensagem. O detalhe técnico abaixo traz o motivo que o provedor devolveu.",
+    "The mail server rejected the message. The technical detail below carries the reason the provider returned.",
   email_limite_atingido:
-    "O provedor de e-mail limitou os envios por causa do volume. Tente de novo mais tarde.",
+    "The email provider capped sending because of volume. Try again later.",
   remetente_recusado:
-    "O servidor recusou o endereço de quem envia. Confira o remetente em Admin › E-mail.",
+    "The server rejected the sender address. Check the sender in Admin › Email.",
   dominio_nao_verificado:
-    "O domínio do remetente não está verificado na Resend. Verifique o domínio na conta Resend e tente de novo.",
+    "The sender domain is not verified on Resend. Verify the domain in the Resend account and try again.",
 };
 
 /** Os moldes de `explicacaoDoDestino` (lib/automation/actions/assign-owner.ts), por destino. */
 const MOLDE_DO_DESTINO: Record<string, string> = {
-  responsavel_do_negocio: "Ficou com {nome}, o responsável do negócio.",
-  dono_da_carteira: "Ficou com {nome}, o dono da carteira do cliente.",
-  fallback_fixo: "Nenhum destino do negócio serviu: ficou com {nome}, a pessoa fixa do fallback.",
+  responsavel_do_negocio: "Assigned to {nome}, the deal owner.",
+  dono_da_carteira: "Assigned to {nome}, the customer's portfolio owner.",
+  fallback_fixo: "No deal destination worked: assigned to {nome}, the fixed fallback person.",
 };
 
 function explicacaoDe(
@@ -363,10 +319,9 @@ function explicacaoDe(
 ): string | null {
   const detail = action.detail ?? {};
   // A vez do rodízio (#2041) leva nome e posição: a frase pronta em
-  // `explicacao` muda a cada lead e nunca casaria com o dicionário. Traduz o
-  // molde e só depois cola os valores.
+  // `explicacao` muda a cada lead e nunca casaria com o dicionário.
   if (typeof detail.nome === "string" && typeof detail.posicao === "number") {
-    return t("Vez de {nome}, posição {posicao} da fila do rodízio.")
+    return t("{nome}'s turn, position {posicao} in the rotation queue.")
       .replace("{nome}", detail.nome)
       .replace("{posicao}", String(detail.posicao));
   }
@@ -378,32 +333,27 @@ function explicacaoDe(
   }
   if (typeof detail.explicacao === "string") return t(detail.explicacao);
   // O motivo chega por DOIS canais: `detail.reason` (quem monta o detalhe) e
-  // `action.error` (quem devolve só o código — `user_not_in_org` e
-  // `invalid_owner` são assim). Consultar só o primeiro deixava esses dois como
-  // código cru na tela, mesmo com frase no mapa (issue #1090).
+  // `action.error` (quem devolve só o código — `user_not_in_org` e …
   const doDetalhe = typeof detail.reason === "string" ? detail.reason : null;
   const doErro = typeof action.error === "string" ? action.error : null;
   const motivo = doDetalhe ?? doErro;
   if (motivo && MOTIVO_DA_PARADA[motivo]) return t(MOTIVO_DA_PARADA[motivo]);
   // Exceção estruturada: o código continua no detalhe para suporte; a leitura
   // principal não pode virar ECONNRESET no lugar de uma frase para quem opera.
-  if (tipoDeErroConhecido(detail.error_type) && erroTecnicoConhecido(detail.error_code)) {
-    return t(MOTIVO_DA_PARADA.internal_error ?? "Essa ação não funcionou.");
+  if (knownErrorKind(detail.error_type) && knownTechnicalError(detail.error_code)) {
+    return t(MOTIVO_DA_PARADA.internal_error ?? "That action didn't work.");
   }
   return motivo;
 }
 
 /**
  * O detalhe técnico continua ajudando o suporte (#1090), com código e classe.
- * Mensagem livre de provedor pode citar e-mail/telefone (#3267); os novos
- * recibos passam pelo serializador antes de gravar, preservando motivos e IDs.
- * As duas grafias legadas (`erro`/`error`) continuam legíveis até o saneamento
- * do histórico. O texto principal em português permanece antes do detalhe.
+ * Mensagem livre de provedor pode citar e-mail/telefone (#3267);
  */
 function detalheTecnicoDe(action: AutomationRuleRunActionResult): string | null {
   const detail = action.detail ?? {};
-  if (erroTecnicoConhecido(detail.error_code)) {
-    const classe = tipoDeErroConhecido(detail.error_type) ? detail.error_type : null;
+  if (knownTechnicalError(detail.error_code)) {
+    const classe = knownErrorKind(detail.error_type) ? detail.error_type : null;
     return [classe, detail.error_code].filter(Boolean).join(" · ");
   }
   for (const chave of ["erro", "error"]) {
@@ -432,7 +382,7 @@ function horarioDeRetorno(action: AutomationRuleRunActionResult, idioma: string)
 }
 
 function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; run: AutomationRuleRunRow }) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const resend = useResendAutomationRun();
 
@@ -448,10 +398,7 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
     );
 
   // A explicação vale TAMBÉM em `failed` — era aqui que os motivos da ação de
-  // IA (`sem_agente_publicado`, `ia_indisponivel`, `texto_vazio`) morriam: eles
-  // chegam em `action.error` como CÓDIGO, o ramo de falha imprime `error` cru, e
-  // o mapa de frases logo acima nunca era consultado. Escrever as frases e não
-  // ligá-las é o mesmo que não tê-las.
+  // IA (`sem_agente_publicado`, `ia_indisponivel`, `texto_vazio`) morriam:
   const explicacao = explicacaoDe(action, t);
   const detalheTecnico = detalheTecnicoDe(action);
   const retorno = horarioDeRetorno(action, tagDoIdioma);
@@ -465,8 +412,7 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
       </div>
       {action.status === "failed" ? (
         // `action.error` é texto de fora (resposta do webhook externo) — sem
-        // tamanho garantido. `flex-wrap` + `break-words` impedem que um erro
-        // comprido empurre o botão "Reenviar" pra fora da tela.
+        // tamanho garantido.
         <div className="ml-6 flex flex-wrap items-center justify-between gap-2 rounded-sm bg-muted px-2 py-1.5">
           <div className="min-w-0 space-y-0.5">
             <p className="break-words text-xs text-muted-foreground">
@@ -475,13 +421,13 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
                   IA ele é o código (`sem_agente_publicado`) — e é para esses que
                   `explicacao` existe. O `??` mantém o erro do webhook externo,
                   que não tem tradução possível e é a única pista real. */}
-              {explicacao ?? action.error ?? t("Essa ação não funcionou.")}
+              {explicacao ?? action.error ?? t("That action didn't work.")}
             </p>
             {detalheTecnico ? (
               // Subordinado à frase, e não no lugar dela: ver a decisão escrita
               // em `detalheTecnicoDe`.
               <p className="break-words text-[11px] text-muted-foreground">
-                {t("Detalhe técnico:")} {detalheTecnico}
+                {t("Technical detail:")} {detalheTecnico}
               </p>
             ) : null}
           </div>
@@ -494,11 +440,11 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
               disabled={resend.isPending}
               onClick={() =>
                 resend.mutate(run.id, {
-                  onSuccess: () => toast.success(t("Reenviado.")),
+                  onSuccess: () => toast.success(t("Resent.")),
                 })
               }
             >
-              <PaperPlaneTilt /> {t("Reenviar")}
+              <PaperPlaneTilt /> {t("Resend")}
             </Button>
           ) : null}
         </div>
@@ -508,25 +454,25 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
         <div className="ml-6 rounded-sm bg-muted px-2 py-1.5">
           <p className="break-words text-xs text-muted-foreground">
             {explicacao}
-            {retorno ? ` ${t("Nova tentativa em")} ${retorno}.` : null}
+            {retorno ? ` ${t("Retrying in")} ${retorno}.` : null}
           </p>
           {barrados ? (
             <div className="mt-1 space-y-0.5 text-[11px] text-muted-foreground">
               {barrados.textos.map((texto, i) => (
                 <p key={i} className="break-words">
-                  {t("Texto barrado:")} {texto}
+                  {t("Blocked text:")} {texto}
                 </p>
               ))}
               {barrados.trecho ? (
                 <p className="break-words">
-                  {t("Trecho que acionou a trava:")} {barrados.trecho}
+                  {t("Excerpt that triggered the safeguard:")} {barrados.trecho}
                 </p>
               ) : null}
             </div>
           ) : null}
           {detalheTecnico ? (
             <p className="break-words text-[11px] text-muted-foreground">
-              {t("Detalhe técnico:")} {detalheTecnico}
+              {t("Technical detail:")} {detalheTecnico}
             </p>
           ) : null}
         </div>
@@ -536,7 +482,7 @@ function ActionLine({ action, run }: { action: AutomationRuleRunActionResult; ru
 }
 
 export function ActivityTab() {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, refetch, isRefetching } = useAutomationRuns();
   const runs = data?.data ?? [];
@@ -551,7 +497,7 @@ export function ActivityTab() {
           disabled={isRefetching}
           className="w-full sm:w-auto"
         >
-          <ArrowsClockwise className={cn(isRefetching && "animate-spin")} /> {t("Atualizar")}
+          <ArrowsClockwise className={cn(isRefetching && "animate-spin")} /> {t("Refresh")}
         </Button>
       </div>
 
@@ -565,7 +511,7 @@ export function ActivityTab() {
           <Card className="max-w-md">
             <CardContent className="pt-6 text-center text-sm text-muted-foreground">
               {t(
-                "Nenhuma automação rodou ainda. Assim que uma regra ligada disparar, o histórico aparece aqui.",
+                "No automation has run yet. As soon as an active rule triggers, the history will appear here.",
               )}
             </CardContent>
           </Card>
@@ -577,7 +523,7 @@ export function ActivityTab() {
               <CardHeader className="space-y-1">
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="truncate text-sm">
-                    {run.automation_rules?.name ?? t("Automação removida")}
+                    {run.automation_rules?.name ?? t("Automation removed")}
                   </CardTitle>
                   <Badge variant={statusBadgeVariant(run.status)}>{statusBadgeLabel(run.status, t)}</Badge>
                 </div>

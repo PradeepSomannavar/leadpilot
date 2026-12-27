@@ -1,14 +1,13 @@
 /**
- * GET /api/v1/webhook-sources/[id]/events — feed de recebimentos da fonte
- * (últimos 20), pra UI mostrar "chegou / não chegou" em tempo quase real
- * depois do botão "Enviar lead de teste".
+ * GET /api/v1/webhook-sources/[id]/events — latest deliveries for this source
+ * (last 20), so the UI can show "arrived / not arrived" in near real time …
  */
 import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +20,7 @@ export async function GET(_req: Request, ctx: RouteCtx): Promise<Response> {
   const { id } = await ctx.params;
   const authz = await requireRole("manager", { requestId, resource: "webhook_sources" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -32,7 +31,7 @@ export async function GET(_req: Request, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (sourceErr) return fail("internal_error", sourceErr.message, 500, { requestId });
-  if (!source) return fail("not_found", t("Fonte não encontrada."), 404, { requestId });
+  if (!source) return fail("not_found", t("Source not found."), 404, { requestId });
 
   const { data, error } = await supabase
     .from("webhook_events_log")

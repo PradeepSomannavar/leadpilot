@@ -1,6 +1,6 @@
 import type { McpContext } from "./types";
 /** Opt-in na credencial autenticada, nunca nos argumentos do modelo. */
-export function projetarDerivadoNoHistorico(
+export function projectDerivedMediaInHistory(
   message: {
     media_derived_text?: string | null;
     media_derived_status?: string | null;

@@ -1,38 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/conversations/[id]/transferir-agente — passa a conversa de um
- * agente de IA para outro, no MESMO número (#3770).
- *
- * ─── O que faltava ─────────────────────────────────────────────────────────
- *
- * A passagem entre agentes de IA só existia como efeito do classificador: com
- * roteador sticky, a próxima mensagem do cliente é classificada e, se casar com
- * o membro certo, o agente muda (`ai_router_decisions.outcome = 'reclassified'`).
- * Não havia como PEDIR a passagem — dependia de o modelo acertar a descrição do
- * membro, a cada mensagem, e custava uma chamada de classificador por mensagem.
- *
- * Esta rota é a ação explícita: o destino vem no corpo, nada é classificado, e a
- * decisão entra na trilha do roteador com desfecho e origem próprios
- * (`transferred` / `acao`) — ver `lib/agent-engine/agent/transferir-agente.ts`,
- * que é quem faz o trabalho e é reusável por qualquer caminho do motor que já
- * tenha (organização, conversa).
- *
- * ─── O que esta rota NÃO faz (declarado, não esquecido) ────────────────────
- *
- * A fronteira entre números é "membro do roteador ativo deste número": o destino
- * que não é membro é RECUSADO com 409 (`agente_fora_do_roteador`). Onde o turno
- * seguinte não respeitaria a passagem (sem roteador, sticky desligado, roteador
- * por remetente, conversa de campanha) a recusa também é 409, com o código da
- * régua — nunca um "feito" que o turno ignoraria.
- *
- * ─── Auth ──────────────────────────────────────────────────────────────────
- *
- * Cookie session, agent+ (spec 13 §4: escrita é agent+, viewer é read-only):
- * passar a conversa para outro agente é a mesma classe de gesto de transferir
- * para um colega, que já é agent+. A leitura da conversa é feita pelo cliente da
- * SESSÃO — é a policy `conversations_select` que aplica o `visibility_mode`, e
- * ler com service role deixaria um agent transferir uma conversa que ele nem
- * enxerga.
+ * POST /api/v1/conversations/[id]/transferir-agente — moves the conversation from
+ * one AI agent to another, on the SAME number (#3770).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -40,35 +9,34 @@ import { z } from "zod";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import {
-  TransferenciaDeAgenteRecusada,
-  transferirAgenteDaConversa,
-  type CodigoDeRecusaDaTransferencia,
-} from "@/lib/agent-engine/agent/transferir-agente";
+  AgentTransferRejected,
+  transferConversationAgent,
+  type TransferRejectionCode,
+} from "@/lib/agent-engine/agent/transfer-agent";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Só o destino vem do corpo. O motivo é FIXO: quem chama esta rota é uma
-// pessoa (`pedido_do_operador`); `pedido_do_agente` é da ferramenta do agente em
-// turno, e o corpo não escolhe o que a trilha diz sobre quem pediu.
-const corpoSchema = z
+// Only the destination comes from the body. The reason is FIXED: whoever calls
+// this route is a person (`pedido_do_operador`);
+const bodySchema = z
   .object({
     agente_id: z.string().uuid(),
   })
   .strict();
 
-/** Recusa da ação → status HTTP. Recusa não é falha: cada uma tem o seu. */
-const STATUS_DA_RECUSA: Record<CodigoDeRecusaDaTransferencia, number> = {
+/** Action refusal → HTTP status. A refusal is not a failure: each one has its own. */
+const REFUSAL_STATUS: Record<TransferRejectionCode, number> = {
   conversa_nao_encontrada: 404,
   agente_inexistente: 422,
   sem_roteador: 409,
@@ -80,30 +48,30 @@ const STATUS_DA_RECUSA: Record<CodigoDeRecusaDaTransferencia, number> = {
   ja_esta_no_agente: 409,
 };
 
-export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  // Autorização ANTES de validar o id: quem não pode transferir recebe 403, e
-  // não descobre nada pelo formato do id.
+  // Authorization BEFORE validating the id: whoever cannot transfer gets 403,
+  // and learns nothing from the id's shape.
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
-  let corpo: z.infer<typeof corpoSchema>;
+  let body: z.infer<typeof bodySchema>;
   try {
-    corpo = corpoSchema.parse(await req.json());
+    body = bodySchema.parse(await req.json());
   } catch {
     return fail(
       "invalid_request",
-      t("Informe o agente de destino (agente_id)."),
+      t("Provide the destination agent (agente_id)."),
       422,
       { requestId },
     );
@@ -111,42 +79,41 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
 
-  // Client do REQUEST, nunca admin: quem não enxerga a conversa não a transfere.
-  const { data: conversa, error: convErr } = await supabase
+  // The REQUEST client, never admin: whoever cannot see the conversation cannot transfer it.
+  const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id")
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (convErr) return fail("internal_error", convErr.message, 500, { requestId });
-  if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (conversationError) return fail("internal_error", conversationError.message, 500, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  let resultado;
+  let result;
   try {
-    resultado = await transferirAgenteDaConversa(getRequestPool(), {
+    result = await transferConversationAgent(getRequestPool(), {
       organizationId: org.orgId,
       conversationId: id,
-      agenteDestinoId: corpo.agente_id,
+      agenteDestinoId: body.agente_id,
       motivo: "pedido_do_operador",
       solicitadoPor: user.id,
     });
-  } catch (err) {
-    if (err instanceof TransferenciaDeAgenteRecusada) {
-      const status = STATUS_DA_RECUSA[err.codigo];
-      return fail(err.codigo, t(err.message), status, { requestId });
+  } catch (error) {
+    if (error instanceof AgentTransferRejected) {
+      const status = REFUSAL_STATUS[error.codigo];
+      return fail(error.codigo, t(error.message), status, { requestId });
     }
-    // `getRequestPool` sem SUPABASE_DB_URL é instalação sem caminho para o
-    // banco do motor: a ação não está disponível aqui, e isso é 503 — nunca
-    // 500 com stack na resposta.
+    // `getRequestPool` without SUPABASE_DB_URL is an installation with no path to
+    // the engine database:
     if (process.env.SUPABASE_DB_URL === undefined || process.env.SUPABASE_DB_URL === "") {
       return fail(
         "unavailable",
-        t("Passagem entre agentes de IA indisponível nesta instalação."),
+        t("Handoff between AI agents is unavailable on this installation."),
         503,
         { requestId },
       );
     }
-    throw err;
+    throw error;
   }
 
   await audit({
@@ -157,19 +124,19 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceId: id,
     requestId,
     metadata: {
-      agente_anterior_id: resultado.agenteAnteriorId,
-      agente_id: resultado.agenteDestinoId,
+      agente_anterior_id: result.agenteAnteriorId,
+      agente_id: result.agenteDestinoId,
       motivo: "pedido_do_operador",
-      router_id: resultado.routerId,
+      router_id: result.routerId,
     },
   });
 
   return ok(
     {
-      agente_anterior_id: resultado.agenteAnteriorId,
-      agente_id: resultado.agenteDestinoId,
-      intent_name: resultado.intentName,
-      router_id: resultado.routerId,
+      agente_anterior_id: result.agenteAnteriorId,
+      agente_id: result.agenteDestinoId,
+      intent_name: result.intentName,
+      router_id: result.routerId,
     },
     { requestId },
   );

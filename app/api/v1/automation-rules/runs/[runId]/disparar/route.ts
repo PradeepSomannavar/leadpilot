@@ -1,24 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/automation-rules/runs/[runId]/disparar — dispara o que a
- * automação SEGUROU porque a IA mexeu no modo assistido (doc 301 = B,
- * `lib/automation/parada-no-assistido.ts`). É o botão do aviso na Central.
- *
- * Só as ações paradas daquele run, contra o evento original, pelos MESMOS
- * executores do motor e com a MESMA pré-checagem (`postponeUntil`: janela de
- * envio, limite do dia, agenda). Fora da janela nada sai: 409
- * `dispatch_postponed` com a hora, e o aviso volta a ficar aberto.
- *
- * Disparo único: a trava é o próprio aviso. Quem o vira de aberto para
- * resolvido é quem dispara; o segundo clique (ou o aviso já descartado com
- * "Marcar resolvido") recebe 409 e nada sai duas vezes. Grava um run NOVO com
- * o resultado, cada ação apontando para o run parado em
- * `detail.dispatched_from_run_id`.
- *
- * Se NENHUMA ação parada saiu (todas falharam), o run fica gravado, o aviso
- * volta a ficar aberto e a resposta é 422 `dispatch_failed`: nada chegou ao
- * cliente, e o aviso é a única porta para tentar de novo. Se saiu uma parte,
- * o aviso fica resolvido — reabrir convidaria a mandar de novo o que já saiu.
+ * POST /api/v1/automation-rules/runs/[runId]/disparar — dispatches what the
+ * automation HELD because AI acted in assisted mode (doc 301 = B …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -30,13 +13,13 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAction } from "@/lib/automation/actions";
-import { buildContext, statusDoRun } from "@/lib/automation/engine";
-import { MOTIVO_PARADA_NO_ASSISTIDO, REF_DO_AVISO_DE_PARADA } from "@/lib/automation/parada-no-assistido";
-import { falhaDeExecucaoParaRecibo, resultadosParaRecibo } from "@/lib/automation/resultado-para-recibo";
+import { buildContext, runStatus } from "@/lib/automation/engine";
+import { MOTIVO_PARADA_NO_ASSISTIDO, REF_DO_AVISO_DE_PARADA } from "@/lib/automation/assisted-stop";
+import { executionFailureForReceipt, resultsForReceipt } from "@/lib/automation/result-for-receipt";
 import type { ActionCtx, ActionResultDetail } from "@/lib/automation/types";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
 import type { EventRow } from "@/lib/event-log/dispatcher";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -58,16 +41,16 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const { runId } = await ctx.params;
-  if (!UUID_RX.test(runId)) return fail("invalid_request", t("Run não encontrado."), 400, { requestId });
+  if (!UUID_RX.test(runId)) return fail("invalid_request", t("Run not found."), 400, { requestId });
 
   const admin = createAdminClient();
 
-  // A TRAVA: virar o aviso de aberto para resolvido. Quem vira, dispara.
-  const { data: travados, error: travaErr } = await admin
+  // THE LOCK: change the notice from open to resolved. Whoever changes it dispatches.
+  const { data: travados, error: lockError } = await admin
     .from("agent_inbox_items")
     .update({ status: "resolved" })
     .eq("organization_id", activeOrg.orgId)
@@ -76,18 +59,18 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("ref_id", runId)
     .in("status", ["open", "ack"])
     .select("id");
-  if (travaErr) return fail("internal_error", travaErr.message, 500, { requestId });
-  const avisoId = (travados ?? [])[0]?.id as string | undefined;
-  if (!avisoId) {
+  if (lockError) return fail("internal_error", lockError.message, 500, { requestId });
+  const noticeId = (travados ?? [])[0]?.id as string | undefined;
+  if (!noticeId) {
     return fail(
       "state_conflict",
-      t("Não há nada parado para disparar neste aviso: ele já foi disparado ou descartado."),
+      t("There is nothing held to send in this notice: it was already sent or dismissed."),
       409,
       { requestId },
     );
   }
-  const reabrir = async () => {
-    await admin.from("agent_inbox_items").update({ status: "open" }).eq("id", avisoId).eq("organization_id", activeOrg.orgId);
+  const reopenNotice = async () => {
+    await admin.from("agent_inbox_items").update({ status: "open" }).eq("id", noticeId).eq("organization_id", activeOrg.orgId);
   };
 
   try {
@@ -100,12 +83,12 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       .maybeSingle();
     if (runErr) throw new Error(runErr.message);
     if (!run) {
-      await reabrir();
-      return fail("not_found", t("Run não encontrado."), 404, { requestId });
+      await reopenNotice();
+      return fail("not_found", t("Run not found."), 404, { requestId });
     }
     if (!run.event_id) {
-      await reabrir();
-      return fail("event_gone", t("O evento original deste run foi removido."), 409, { requestId });
+      await reopenNotice();
+      return fail("event_gone", t("The original event for this run was removed."), 409, { requestId });
     }
 
     const { data: rule, error: ruleErr } = await supabase
@@ -116,23 +99,21 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       .maybeSingle();
     if (ruleErr) throw new Error(ruleErr.message);
     if (!rule) {
-      await reabrir();
-      return fail("not_found", t("Regra do run não encontrada."), 404, { requestId });
+      await reopenNotice();
+      return fail("not_found", t("Run rule not found."), 404, { requestId });
     }
 
-    // O recibo tem um resultado por ação, na ordem de `rule.actions`. Se a regra
-    // mudou desde então, a posição pode apontar para outra ação — e disparar
-    // a ação errada é pior que não disparar.
-    const acoesDaRegra = (rule.actions ?? []) as RuleAction[];
-    const recibo = (run.actions_result ?? []) as ActionResultDetail[];
-    const paradas = recibo
-      .map((r, indice) => ({ r, indice }))
+    // The receipt has one result per action, in `rule.actions` order.
+    const ruleActions = (rule.actions ?? []) as RuleAction[];
+    const receipt = (run.actions_result ?? []) as ActionResultDetail[];
+    const heldActions = receipt
+      .map((r, index) => ({ r, indice: index }))
       .filter(({ r }) => r.error === MOTIVO_PARADA_NO_ASSISTIDO);
-    if (!paradas.length || paradas.some(({ r, indice }) => acoesDaRegra[indice]?.type !== r.type)) {
-      await reabrir();
+    if (!heldActions.length || heldActions.some(({ r, indice: index }) => ruleActions[index]?.type !== r.type)) {
+      await reopenNotice();
       return fail(
         "state_conflict",
-        t("A automação mudou depois que a ação ficou parada. Abra a automação e confira antes de disparar."),
+        t("The automation changed after the action was held. Open the automation and check it before sending."),
         409,
         { requestId },
       );
@@ -146,38 +127,38 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
       .maybeSingle();
     if (eventErr) throw new Error(eventErr.message);
     if (!eventRow) {
-      await reabrir();
-      return fail("event_gone", t("O evento original deste run foi removido."), 409, { requestId });
+      await reopenNotice();
+      return fail("event_gone", t("The original event for this run was removed."), 409, { requestId });
     }
-    const evento = eventRow as unknown as EventRow;
-    const context = await buildContext(admin, evento);
+    const event = eventRow as unknown as EventRow;
+    const context = await buildContext(admin, event);
     const serviceBoundaries = new Map<string, Promise<ServiceBoundary>>();
-    const base = (indice: number): ActionCtx => ({
+    const base = (index: number): ActionCtx => ({
       admin,
       serviceBoundaries,
       organizationId: activeOrg.orgId,
       ruleId: rule.id as string,
-      ruleName: (rule.name as string) ?? "Automação",
-      event: evento,
+      ruleName: (rule.name as string) ?? "Automation",
+      event: event,
       context,
-      requestId: evento.id,
-      actionIndex: indice,
-      ruleActions: acoesDaRegra,
+      requestId: event.id,
+      actionIndex: index,
+      ruleActions: ruleActions,
     });
 
-    // A mesma pré-checagem do motor, para TODAS antes de executar qualquer uma.
-    let puloPelaAgenda: { appointment_id: string | null } | undefined;
-    for (const { indice } of paradas) {
-      const acao = acoesDaRegra[indice]!;
-      const until = await getAction(acao.type)?.postponeUntil?.(
-        { ...base(indice), anotarPuloPelaAgenda: (appointmentId) => (puloPelaAgenda = { appointment_id: appointmentId }) },
-        acao.config ?? {},
+    // The same pre-check as the engine, for ALL actions before executing any of them.
+    let calendarSkip: { appointment_id: string | null } | undefined;
+    for (const { indice: index } of heldActions) {
+      const action = ruleActions[index]!;
+      const until = await getAction(action.type)?.postponeUntil?.(
+        { ...base(index), anotarPuloPelaAgenda: (appointmentId) => (calendarSkip = { appointment_id: appointmentId }) },
+        action.config ?? {},
       );
       if (until) {
-        await reabrir();
+        await reopenNotice();
         return fail(
           "dispatch_postponed",
-          t("Agora está fora da janela de envio deste número (ou no limite do dia). Nada foi enviado; tente depois do horário indicado."),
+          t("It is now outside this number's sending window (or at the daily limit). Nothing was sent; try again after the time shown."),
           409,
           { requestId, details: { retry_at: until } },
         );
@@ -185,69 +166,67 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     }
 
     const results: ActionResultDetail[] = [];
-    for (const { indice } of paradas) {
-      const acao = acoesDaRegra[indice]!;
-      const executor = getAction(acao.type);
-      let resultado: ActionResultDetail;
+    for (const { indice: index } of heldActions) {
+      const action = ruleActions[index]!;
+      const executor = getAction(action.type);
+      let result: ActionResultDetail;
       if (!executor) {
-        resultado = { type: acao.type, status: "failed", error: "unknown_action" };
+        result = { type: action.type, status: "failed", error: "unknown_action" };
       } else {
         try {
-          resultado = await executor.execute({ ...base(indice), puloCongeladoPelaAgenda: puloPelaAgenda }, acao.config ?? {});
+          result = await executor.execute({ ...base(index), puloCongeladoPelaAgenda: calendarSkip }, action.config ?? {});
         } catch (err) {
-          resultado = falhaDeExecucaoParaRecibo(acao.type, err);
+          result = executionFailureForReceipt(action.type, err);
         }
       }
-      results.push({ ...resultado, detail: { ...resultado.detail, dispatched_from_run_id: runId } });
+      results.push({ ...result, detail: { ...result.detail, dispatched_from_run_id: runId } });
     }
 
-    const { data: novoRun, error: insErr } = await admin
+    const { data: newRun, error: insErr } = await admin
       .from("automation_rule_runs")
       .insert({
         organization_id: activeOrg.orgId,
         rule_id: rule.id,
-        event_id: evento.id,
+        event_id: event.id,
         contact_id: run.contact_id ?? null,
-        status: statusDoRun(results),
-        actions_result: resultadosParaRecibo(results),
+        status: runStatus(results),
+        actions_result: resultsForReceipt(results),
       })
       .select("*")
       .single();
-    if (insErr || !novoRun) {
-      // O que tinha de sair já saiu: reabrir o aviso convidaria a disparar de novo.
+    if (insErr || !newRun) {
+      // Anything that was going to be sent has already been sent: reopening the notice would invite a second dispatch.
       return fail("internal_error", insErr?.message ?? "run_insert_failed", 500, { requestId });
     }
 
-    // "Nada saiu" só quando TODAS terminaram sem efeito: `failed`/`skipped` e
-    // sem mensagem criada. `postponed` vai sair mais tarde, e uma falha com
-    // `message_id` pode ter chegado ao canal — reabrir nesses casos convidaria
-    // a mandar em dobro, então o aviso fica resolvido.
-    const nadaSaiu = results.every(
+    // "Nothing was sent" only when ALL actions finished without effect: `failed`/`skipped` and
+    // no message was created.
+    const nothingWasSent = results.every(
       (r) => (r.status === "failed" || r.status === "skipped") && r.detail?.message_id == null,
     );
-    if (nadaSaiu) await reabrir();
+    if (nothingWasSent) await reopenNotice();
 
     void audit({
       action: "automation.held_actions_dispatched",
       actorUserId: user.id,
       organizationId: activeOrg.orgId,
       resourceType: "automation_rule_run",
-      resourceId: novoRun.id,
+      resourceId: newRun.id,
       requestId,
-      metadata: { held_run_id: runId, rule_id: rule.id, action_types: paradas.map(({ r }) => r.type) },
+      metadata: { held_run_id: runId, rule_id: rule.id, action_types: heldActions.map(({ r }) => r.type) },
     });
 
-    if (nadaSaiu) {
+    if (nothingWasSent) {
       return fail(
         "dispatch_failed",
-        t("Não foi possível disparar. O aviso continua aberto se nada saiu; leia o motivo na atividade das automações."),
+        t("Could not send. The notice stays open if nothing went out; read the reason in the automations activity."),
         422,
-        { requestId, details: { run_id: novoRun.id } },
+        { requestId, details: { run_id: newRun.id } },
       );
     }
-    return ok(novoRun, { requestId, status: 201 });
+    return ok(newRun, { requestId, status: 201 });
   } catch (err) {
-    await reabrir();
+    await reopenNotice();
     return fail("internal_error", err instanceof Error ? err.message : String(err), 500, { requestId });
   }
 }

@@ -1,31 +1,3 @@
-/**
- * De que é feito o pedido de um agente — só leitura.
- *
- *   pnpm ops:count-prefix --org <uuid> --agent <uuid> [--dias 7]
- *
- * Na VPS (a imagem do worker tem o código e o tsx; o `.env` entra por env_file):
- *
- *   docker compose -f docker-compose.prod.yml run --rm --no-deps worker \
- *     node --import tsx scripts/ops-count-prefix.ts --org <uuid> --agent <uuid>
- *
- * `run`, e não `exec`: o `exec` roda DENTRO do contêiner do worker, que tem teto de
- * 512 MB (`mem_limit`), e este script sozinho chegou a 257–336 MB de pico (medido
- * em 31/10/2026); somado aos ~230 MB do worker, o OOM pode matar o atendimento.
- * O `run --rm` sobe um contêiner à parte, com o próprio teto, e o apaga no fim.
- *
- * Três seções:
- *  1. PRODUÇÃO — o que `llm_calls` gravou (migration 9105) nas chamadas `ok` do
- *     agente: passos, entrada real do 1º passo, caracteres por parte, rateio
- *     estimado dos tokens (só chamadas sem mídia) e prefixos distintos.
- *  2. SISTEMA POR BLOCO — os blocos fixos do sistema, montados pelas MESMAS
- *     funções e constantes do turno, em caracteres e tokens o200k.
- *  3. FERRAMENTAS CANDIDATAS — as ferramentas do agente serializadas como o
- *     provedor as recebe. Candidatas, não as enviadas: as regras de inclusão do
- *     turno não são reproduzidas; a diferença contra a produção sai como número.
- *
- * Imprime NOMES e NÚMEROS, nunca o texto de um bloco nem dado de lead. O pool
- * abre em `default_transaction_read_only`: uma escrita acidental vira erro.
- */
 import { tool, type ToolSet } from "ai";
 import pg from "pg";
 import { z } from "zod";
@@ -33,9 +5,9 @@ import { z } from "zod";
 import { loadPublishedAgentConfigById } from "@/lib/agent-engine/agent/agent-config";
 import {
   AGENT_TOOL_DEFS,
-  blocosDeAgendaResidentes,
+  residentCalendarBlocks,
   CASES_SYSTEM_BLOCK,
-  TRANSPARENCIA_SYSTEM_BLOCK,
+  TRANSPARENCY_SYSTEM_BLOCK,
 } from "@/lib/agent-engine/agent/inbound-turn";
 import { composeSystemPrompt, loadOrgMemory, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import { loadPlaybook } from "@/lib/agent-engine/agent/playbook";
@@ -43,7 +15,7 @@ import { loadSkills, renderSkillIndex } from "@/lib/agent-engine/agent/skills";
 import { BLOCKED_TOOL_IDS } from "@/lib/agent-engine/edge/crm/mcp-tools";
 import { shapeToZodObject } from "@/lib/ai/runtime/tools";
 import { allTools } from "@/lib/mcp/tools";
-import { formatarMedida, medirPrefixo } from "./ops-count-prefix.leitura";
+import { formatMeasurement, measurePrefix } from "./ops-count-prefix.read";
 
 const Args = z.object({
   org: z.string().uuid(),
@@ -51,15 +23,15 @@ const Args = z.object({
   dias: z.coerce.number().int().min(1).max(90).default(7),
 });
 
-function lerArgs(argv: string[]): z.infer<typeof Args> {
-  const opcao = (n: string) => {
+function readArgs(argv: string[]): z.infer<typeof Args> {
+  const option = (n: string) => {
     const i = argv.indexOf(`--${n}`);
     return i >= 0 ? argv[i + 1] : undefined;
   };
-  return Args.parse({ org: opcao("org"), agent: opcao("agent"), dias: opcao("dias") });
+  return Args.parse({ org: option("org"), agent: option("agent"), dias: option("dias") });
 }
 
-const SQL_PRODUCAO = `
+const SQL_PRODUCTION = `
   select purpose,
     count(*)::int as chamadas,
     round(avg(passos), 2)::float as passos,
@@ -84,7 +56,7 @@ const SQL_PRODUCAO = `
   group by purpose
   order by chamadas desc`;
 
-interface LinhaDeProducao {
+interface ProductionRow {
   purpose: string;
   chamadas: number;
   passos: number | null;
@@ -102,12 +74,12 @@ interface LinhaDeProducao {
   prefixos_distintos: number;
 }
 
-function escrever(texto: string): void {
-  process.stdout.write(`${texto}\n`);
+function writeLocal(text: string): void {
+  process.stdout.write(`${text}\n`);
 }
 
 async function main(): Promise<void> {
-  const args = lerArgs(process.argv.slice(2));
+  const args = readArgs(process.argv.slice(2));
   const url = process.env.SUPABASE_DB_URL ?? "";
   if (url === "") {
     process.stderr.write("SUPABASE_DB_URL ausente — este script lê direto do Postgres.\n");
@@ -123,71 +95,69 @@ async function main(): Promise<void> {
       return;
     }
 
-    const { rows: producao } = await pool.query<LinhaDeProducao>(SQL_PRODUCAO, [args.org, args.agent, args.dias]);
-    escrever(`PRODUÇÃO (llm_calls, últimos ${args.dias} dias, chamadas ok com medição)`);
-    if (producao.length === 0) escrever("  nenhuma chamada medida ainda");
-    for (const p of producao) escrever(`  ${JSON.stringify(p)}`);
-    escrever("");
+    const { rows: production } = await pool.query<ProductionRow>(SQL_PRODUCTION, [args.org, args.agent, args.dias]);
+    writeLocal(`PRODUÇÃO (llm_calls, últimos ${args.dias} dias, chamadas ok com medição)`);
+    if (production.length === 0) writeLocal("  nenhuma chamada medida ainda");
+    for (const p of production) writeLocal(`  ${JSON.stringify(p)}`);
+    writeLocal("");
 
     const [playbook, orgMemory, skills] = await Promise.all([
       loadPlaybook(pool, args.org, { agentLayer: cfg.systemPrompt }),
       loadOrgMemory(pool, args.org),
       loadSkills(pool, args.org),
     ]);
-    const memoria = renderOrgMemory(orgMemory);
-    const indice = renderSkillIndex(skills);
-    const agenda = blocosDeAgendaResidentes(cfg.toolIds);
-    const blocos: Array<[string, string]> = [
+    const memory = renderOrgMemory(orgMemory);
+    const index = renderSkillIndex(skills);
+    const calendar = residentCalendarBlocks(cfg.toolIds);
+    const blocks: Array<[string, string]> = [
       ["playbook (plataforma + agente)", playbook.prompt],
-      ["memória da organização", memoria],
-      ["índice de skills", indice],
-      ["transparência", TRANSPARENCIA_SYSTEM_BLOCK],
+      ["memória da organização", memory],
+      ["índice de skills", index],
+      ["transparência", TRANSPARENCY_SYSTEM_BLOCK],
       ...(cfg.casesEnabled ? [["casos", CASES_SYSTEM_BLOCK] as [string, string]] : []),
-      ...agenda.map((b, i): [string, string] => [`agenda ${i + 1}`, b]),
+      ...calendar.map((b, i): [string, string] => [`agenda ${i + 1}`, b]),
     ];
 
-    // Largas de propósito: o laço trata toda definição igual (descrição + schema),
-    // e a união dos schemas literais não infere o tipo de entrada de `tool()`.
-    const defsDoAgente: Readonly<Record<string, { description: string; inputSchema: z.ZodTypeAny }>> =
+
+
+    const defsOfAgent: Readonly<Record<string, { description: string; inputSchema: z.ZodTypeAny }>> =
       AGENT_TOOL_DEFS;
-    const ferramentas: ToolSet = {};
-    for (const [nome, def] of Object.entries(defsDoAgente)) {
-      ferramentas[nome] = tool({ description: def.description, inputSchema: def.inputSchema });
+    const tools: ToolSet = {};
+    for (const [nameLocal, def] of Object.entries(defsOfAgent)) {
+      tools[nameLocal] = tool({ description: def.description, inputSchema: def.inputSchema });
     }
     for (const def of allTools) {
       if (!cfg.toolIds.includes(def.name) || BLOCKED_TOOL_IDS.has(def.name)) continue;
-      ferramentas[def.name] = tool({
+      tools[def.name] = tool({
         description: def.description,
         inputSchema: shapeToZodObject(def.inputSchema as Record<string, z.ZodTypeAny>),
       });
     }
 
-    // Vazio ou ausente = o default único do seam (undefined), como o env do worker lê.
-    const knobDoEsquema = process.env.LLM_TOOL_SCHEMA_SEM_PADRAO?.trim();
-    const medida = await medirPrefixo({
-      blocos,
-      ferramentas,
-      esquemaSemPadrao: knobDoEsquema ? knobDoEsquema === "on" : undefined,
-    });
-    escrever(formatarMedida(medida));
-    escrever("");
 
-    // O sistema reconstruído pelo MESMO caminho do turno, contra a produção. A
-    // diferença tem causas conhecidas: o contexto de prospecção por conversa e os
-    // blocos de prévia entram no turno e não aqui; e `chars_ferramentas` da
-    // produção inclui o rótulo `=== system ===\n` e o separador `\n\n` (17 caracteres).
-    const reconstruido = [
-      composeSystemPrompt({ playbookPrompt: playbook.prompt, orgMemoryBlock: memoria, skillIndex: indice }),
-      TRANSPARENCIA_SYSTEM_BLOCK,
+    const knobOfSchema = process.env.LLM_TOOL_SCHEMA_SEM_PADRAO?.trim();
+    const measurement = await measurePrefix({
+      blocos: blocks,
+      ferramentas: tools,
+      esquemaSemPadrao: knobOfSchema ? knobOfSchema === "on" : undefined,
+    });
+    writeLocal(formatMeasurement(measurement));
+    writeLocal("");
+
+
+
+    const reconstructed = [
+      composeSystemPrompt({ playbookPrompt: playbook.prompt, orgMemoryBlock: memory, skillIndex: index }),
+      TRANSPARENCY_SYSTEM_BLOCK,
       ...(cfg.casesEnabled ? [CASES_SYSTEM_BLOCK] : []),
-      ...agenda,
+      ...calendar,
     ].join("\n\n").length;
-    const turno = producao.find((p) => p.purpose === "agent_turn");
-    escrever("COMPARAÇÃO COM A PRODUÇÃO (agent_turn, mediana)");
-    escrever(`  sistema:     reconstruído ${reconstruido} chars, produção ${turno?.mediana_chars_sistema ?? "sem dado"}` +
-      (turno?.mediana_chars_sistema != null ? `, diferença ${turno.mediana_chars_sistema - reconstruido}` : ""));
-    escrever(`  ferramentas: candidatas ${medida.totalFerramentas.chars} chars, produção ${turno?.mediana_chars_ferramentas ?? "sem dado"}` +
-      (turno?.mediana_chars_ferramentas != null ? `, diferença ${turno.mediana_chars_ferramentas - medida.totalFerramentas.chars}` : ""));
+    const turn = production.find((p) => p.purpose === "agent_turn");
+    writeLocal("COMPARAÇÃO COM A PRODUÇÃO (agent_turn, mediana)");
+    writeLocal(`  sistema:     reconstruído ${reconstructed} chars, produção ${turn?.mediana_chars_sistema ?? "sem dado"}` +
+      (turn?.mediana_chars_sistema != null ? `, diferença ${turn.mediana_chars_sistema - reconstructed}` : ""));
+    writeLocal(`  ferramentas: candidatas ${measurement.totalFerramentas.chars} chars, produção ${turn?.mediana_chars_ferramentas ?? "sem dado"}` +
+      (turn?.mediana_chars_ferramentas != null ? `, diferença ${turn.mediana_chars_ferramentas - measurement.totalFerramentas.chars}` : ""));
   } finally {
     await pool.end();
   }

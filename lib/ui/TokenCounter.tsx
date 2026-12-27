@@ -44,8 +44,8 @@ export function TokenCounter({ text, contextWindow, className }: Props) {
     <span className={`${tone} ${className ?? ""}`} aria-live="polite">
       ~{count.toLocaleString("pt-BR")} tokens
       {contextWindow ? ` / ${contextWindow.toLocaleString("pt-BR")}` : ""}
-      {warn && !danger ? " · próximo do limite" : ""}
-      {danger ? " · acima do limite" : ""}
+      {warn && !danger ? " · close to the limit" : ""}
+      {danger ? " · over the limit" : ""}
     </span>
   );
 }

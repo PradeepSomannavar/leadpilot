@@ -1,19 +1,6 @@
 /**
- * GET   /api/v1/settings/task-plans — os planos de tarefa da organização.
- * PATCH /api/v1/settings/task-plans — grava (manager+).
- *
- * Mesma forma da rota de campanhas (`settings/campanhas`): merge NÃO destrutivo
- * do jsonb `organizations.settings`, preservando as demais chaves. Sobrescrever
- * o objeto inteiro apagaria `campanhas`, `routing` e o resto — e o estrago só
- * apareceria na próxima vez que alguém precisasse deles.
- *
- * O PATCH valida com o `planosSchema` de `lib/tarefas/plano.ts` — o MESMO que a
- * leitura do motor usa. Sem esta porta, criar um plano exigia editar o banco à
- * mão; com ela, o que a tela grava é exatamente o que `apply_task_plan` aplica.
- *
- * O GET devolve os planos VÁLIDOS (`lePlanosDoSettings`): é o que o motor
- * enxerga e o que o editor de regras oferece. Um item torto não é aplicável hoje
- * — ele já não estava em nenhum seletor, e o próximo salvamento o normaliza.
+ * GET   /api/v1/settings/task-plans — the organization's task plans.
+ * PATCH /api/v1/settings/task-plans — saves them (manager+).
  */
 import { randomUUID } from "node:crypto";
 
@@ -22,14 +9,14 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { lePlanosDoSettings, planosSchema } from "@/lib/tarefas/plano";
+import { readPlansFromSettings, plansSchema } from "@/lib/tasks/plan";
 
 export const dynamic = "force-dynamic";
 
-type LinhaDeOrganizacao = { settings?: unknown } | null;
+type OrganizationRow = { settings?: unknown } | null;
 
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
@@ -45,49 +32,49 @@ export async function GET(): Promise<Response> {
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
   return ok(
-    { planos: lePlanosDoSettings((data as LinhaDeOrganizacao)?.settings) },
+    { planos: readPlansFromSettings((data as OrganizationRow)?.settings) },
     { requestId },
   );
 }
 
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "task_plans" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
-  const corpo = await req.json().catch(() => null);
-  const parsed = planosSchema.safeParse(
-    corpo && typeof corpo === "object" && !Array.isArray(corpo)
-      ? (corpo as { planos?: unknown }).planos
+  const body = await req.json().catch(() => null);
+  const parsed = plansSchema.safeParse(
+    body && typeof body === "object" && !Array.isArray(body)
+      ? (body as { planos?: unknown }).planos
       : undefined,
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
-      // `flatten().fieldErrors` desta rota é array (o schema raiz é uma lista),
-      // então o caminho vira string: "0.titulo" → "o item 0, campo titulo".
+      // This route's `flatten().fieldErrors` is an array (the root schema is a list),
+      // so the path becomes a string: "0.title" → "item 0, field title".
       details: Object.fromEntries(
-        parsed.error.issues.map((problema) => [
-          problema.path.map(String).join(".") || "raiz",
-          problema.message,
+        parsed.error.issues.map((problem) => [
+          problem.path.map(String).join(".") || "raiz",
+          problem.message,
         ]),
       ),
     });
   }
 
   const admin = createAdminClient();
-  const { data: atual, error: erroLeitura } = await admin
+  const { data: existingValue, error: readError } = await admin
     .from("organizations")
     .select("settings")
     .eq("id", authz.org.orgId)
     .maybeSingle();
-  if (erroLeitura) return fail("internal_error", erroLeitura.message, 500, { requestId });
+  if (readError) return fail("internal_error", readError.message, 500, { requestId });
 
-  const settings = ((atual as { settings?: Record<string, unknown> } | null)?.settings ??
+  const settings = ((existingValue as { settings?: Record<string, unknown> } | null)?.settings ??
     {}) as Record<string, unknown>;
   const { error } = await admin
     .from("organizations")

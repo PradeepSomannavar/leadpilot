@@ -1,8 +1,3 @@
-/**
- * PATCH de gatilho num roteiro de atendimento: o banco recusa (0394,
- * `followup_flow_pointers_roteiro_so_manual`, 23514) e a rota devolve 422 com a
- * razão legível — não um 500 com a mensagem crua do Postgres.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -17,18 +12,18 @@ import { PATCH } from "./route";
 
 const ID = "11111111-1111-4111-8111-111111111111";
 
-function clientQueRecusa(code: string) {
-  const busca = {
-    select: () => busca,
-    eq: () => busca,
+function rejectingClient(code: string) {
+  const lookup = {
+    select: () => lookup,
+    eq: () => lookup,
     maybeSingle: async () => ({ data: { id: ID }, error: null }),
   };
-  const atualiza = {
-    eq: () => atualiza,
-    select: () => atualiza,
+  const updates = {
+    eq: () => updates,
+    select: () => updates,
     single: async () => ({ data: null, error: { code, message: "violates check constraint" } }),
   };
-  return { from: () => ({ ...busca, update: () => atualiza }) };
+  return { from: () => ({ ...lookup, update: () => updates }) };
 }
 
 beforeEach(() => {
@@ -38,8 +33,8 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/ai/followup-flows/[id]", () => {
-  it("gatilho de relógio num roteiro: o 23514 do banco vira 422 legível", async () => {
-    deps.client.mockResolvedValue(clientQueRecusa("23514"));
+  it("clock trigger in a service script: the database's 23514 becomes a readable 422", async () => {
+    deps.client.mockResolvedValue(rejectingClient("23514"));
     const res = await PATCH(
       new NextRequest(`http://localhost/api/v1/ai/followup-flows/${ID}`, {
         method: "PATCH",
@@ -49,8 +44,8 @@ describe("PATCH /api/v1/ai/followup-flows/[id]", () => {
       { params: Promise.resolve({ id: ID }) } as never,
     );
     expect(res.status).toBe(422);
-    const corpo = (await res.json()) as { error: { message: string } };
-    expect(corpo.error.message).toContain("palavra-gatilho");
+    const payload = (await res.json()) as { error: { message: string } };
+    expect(payload.error.message).toContain("The support script starts with a trigger word or the router, not a follow-up trigger.");
     expect(deps.audit).not.toHaveBeenCalled();
   });
 });

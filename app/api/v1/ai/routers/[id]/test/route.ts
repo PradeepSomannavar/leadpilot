@@ -1,46 +1,24 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/routers/:id/test — classifica uma mensagem de TESTE contra o
- * router (manager+). Reusa loadActiveRouter/classifyIntent (Tasks 2-3, mesmo
- * seam de runtime) — NUNCA grava em ai_router_decisions (telemetria de
- * decisões reais de produção, não de teste) nem em conversations.
- *
- * leadId/jobId vão null pro classificador: não existe contact/job real por
- * trás de um clique de teste na UI, e llm_calls.contact_id/job_id são FKs —
- * um uuid inventado quebraria o insert do registro de custo (ver
- * lib/agent-engine/agent/intent-classifier.ts).
- *
- * O match só conta se confidence >= min_confidence do router (a MESMA régua do
- * runtime, `destinoDoVeredito` em resolve-turn-agent.ts, sem sticky: o teste não
- * tem conversa) — devolve min_confidence no payload pra a tela explicar quando
- * o resultado cairia no fallback/genérico em produção.
- *
- * Com a tarefa do roteador do Jev rodando, o Jev responde a mesma frase ao mesmo
- * tempo no modo comparação. Sob demanda, só consulta a IA de sempre se o
- * Jev não tiver intenção confiável. A tela distingue reserva não consultada
- * de falha de resposta. Nada disso vira
- * observação (R5): uma frase digitada por quem configura não é concordância de
- * atendimento. O custo dele entra em `llm_calls`, como o do classificador de
- * sempre quando consultado neste clique (R8). A prévia segue o modo salvo, e
- * o sob demanda só vale onde a empresa tem a IA de sempre; sem ela, vale a
- * regra de hoje (R2).
+ * POST /api/v1/ai/routers/:id/test — classifies a TEST message against the
+ * router (manager+).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getSkillsPool } from "@/lib/ai/skills/db";
 import { env } from "@/lib/env";
-import { llmEdgeConfigFromEnv, temIaDeSempre } from "@/lib/agent-engine/edge/llm/credentials";
+import { llmEdgeConfigFromEnv, hasUsualAi } from "@/lib/agent-engine/edge/llm/credentials";
 import { createLogger } from "@/lib/agent-engine/obs/logger";
 import { loadActiveRouter } from "@/lib/agent-engine/agent/router-config";
 import { classifyIntent, type IntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
-import { destinoDoVeredito, vereditoConfiavelDoRoteador } from "@/lib/agent-engine/agent/resolve-turn-agent";
-import { consultarJevNoRoteador, registrarRoteadorDoJev } from "@/lib/ai/decisao/roteador";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { verdictDestination, trustedRouterVerdict } from "@/lib/agent-engine/agent/resolve-turn-agent";
+import { consultJevInRouter, recordJevRouter } from "@/lib/ai/decision/router";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -59,34 +37,34 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "ai_routers",
     role: "manager",
-    // A prévia persiste custo em llm_calls e pode registrar a execução do Jev.
+    // The preview persists cost in llm_calls and can record the Jev execution.
     scope: "config:write",
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers_test", requestId);
-  if (teto) return teto;
+  const cap = await tokenWriteLimit(authz, "ai_routers_test", requestId);
+  if (cap) return cap;
 
   let rawBody: unknown;
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = testSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -100,10 +78,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (routerErr) {
-    return fail("internal_error", "Erro ao carregar router.", 500, { requestId });
+    return fail("internal_error", "Error loading router.", 500, { requestId });
   }
   if (!router) {
-    return fail("not_found", t("Router não encontrado."), 404, { requestId });
+    return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
   const pool = getSkillsPool();
@@ -111,61 +89,61 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (!loaded || loaded.id !== id) {
     return fail(
       "state_conflict",
-      t("O router precisa estar ativo (is_active=true) para ser testado."),
+      t("The router needs to be active (is_active=true) to be tested."),
       409,
       { requestId },
     );
   }
 
   if (Array.isArray(loaded.senderRoutes) && loaded.senderRoutes.length > 0) {
-    return fail("state_conflict", "Este roteador escolhe pelo remetente. Teste enviando do número autorizado pelo WhatsApp; uma frase digitada aqui não informa a origem.", 409, { requestId });
+    return fail("state_conflict", "This router chooses by sender. Test by sending from the authorized number on WhatsApp; a sentence typed here doesn't say where it came from.", 409, { requestId });
   }
 
   const llmCfg = llmEdgeConfigFromEnv(env);
   const log = createLogger();
 
-  const jev = consultarJevNoRoteador(pool, {
+  const jev = consultJevInRouter(pool, {
     organizationId,
     mensagem: parsed.data.message,
     membros: loaded.members,
     contactId: null,
     jobId: null,
   });
-  const [modo, estadoDoJev] = await Promise.all([
+  const [mode, jevState] = await Promise.all([
     jev.modo ?? Promise.resolve("comparacao"), jev.estado,
   ]);
-  // A mesma regra do turno (decisão B, doc 89): sem a IA de sempre, o Jev não
-  // decide sozinho nem na prévia — vale a comparação, e a R2.
-  const independente = modo === "sob_demanda" && estadoDoJev === "decidindo" &&
-    await temIaDeSempre(pool, llmCfg, organizationId, loaded.classifierProvider);
-  const classificar = () => classifyIntent(
+  // The same turn rule (decision B, doc 89): without the always-on AI, the Jev doesn't
+  // decide on its own even in the preview — the comparison applies, and R2.
+  const independent = mode === "sob_demanda" && jevState === "decidindo" &&
+    await hasUsualAi(pool, llmCfg, organizationId, loaded.classifierProvider);
+  const classify = () => classifyIntent(
     pool, llmCfg,
     { tenantId: organizationId, leadId: null, jobId: null, router: loaded, signal: parsed.data.message },
     { log },
   );
-  // Na comparação, as duas consultas seguem em paralelo. Na decisão independente,
-  // a mesma régua do turno real determina se a reserva precisa ser chamada.
-  const comparacao = independente ? null : classificar();
-  const escolhaDoJev = await jev.escolha;
-  const jevConfiavel = vereditoConfiavelDoRoteador(loaded, escolhaDoJev?.veredito ?? null);
-  const iaConsultada = !independente || !jevConfiavel;
-  const verdict = comparacao !== null ? await comparacao : iaConsultada ? await classificar() : null;
-  if (escolhaDoJev !== null) {
-    await registrarRoteadorDoJev(pool, {
+  // In the comparison, both queries run in parallel. In the independent decision,
+  // the same rule as the real turn determines whether the reserve must be called.
+  const comparison = independent ? null : classify();
+  const jevChoice = await jev.escolha;
+  const jevTrusted = trustedRouterVerdict(loaded, jevChoice?.veredito ?? null);
+  const aiConsulted = !independent || !jevTrusted;
+  const verdict = comparison !== null ? await comparison : aiConsulted ? await classify() : null;
+  if (jevChoice !== null) {
+    await recordJevRouter(pool, {
       organizationId,
       contactId: null,
       jobId: null,
-      jev: escolhaDoJev,
+      jev: jevChoice,
       decidiu: false,
       observacao: null,
     });
   }
 
-  // Sem veredito, ou abaixo do mínimo, produção cai no fallback/genérico — e o
-  // painel de teste não pode fingir que casou (review whole-branch item 3).
-  const agenteDo = (v: IntentVerdict | null): string | null =>
-    destinoDoVeredito(loaded, undefined, null, v).membro?.agentId ?? loaded.fallbackAgentId;
-  const nomeDoAgente = async (agentId: string | null): Promise<string | null> => {
+  // Without a verdict, or below the minimum, production falls back to fallback/generic — and the
+  // test panel can't pretend it matched (whole-branch review item 3).
+  const agentFor = (v: IntentVerdict | null): string | null =>
+    verdictDestination(loaded, undefined, null, v).membro?.agentId ?? loaded.fallbackAgentId;
+  const lookupAgentName = async (agentId: string | null): Promise<string | null> => {
     if (!agentId) return null;
     const { data: agentRow } = await admin
       .from("ai_agents")
@@ -176,43 +154,39 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     return agentRow?.name ?? null;
   };
 
-  // A saída ilegível segue "nenhuma" para o agente (a régua do turno), mas não
-  // é resposta da IA: a tela a mostra como "não respondeu", e o Jev decidindo
-  // não vale no lugar dela (R2).
-  const iaRespondeu = verdict !== null && verdict.falhou !== true;
-  const agentId = agenteDo(verdict);
-  const agentName = await nomeDoAgente(agentId);
-  const agenteDoJev = escolhaDoJev === null ? null : agenteDo(escolhaDoJev.veredito);
+  // The unreadable output stays "none" for the agent (the turn rule), but it isn't
+  // an AI answer:
+  const aiAnswered = verdict !== null && verdict.falhou !== true;
+  const agentId = agentFor(verdict);
+  const agentName = await lookupAgentName(agentId);
+  const jevAgent = jevChoice === null ? null : agentFor(jevChoice.veredito);
 
   return ok(
     {
-      ia_consultada: iaConsultada,
-      modo_roteador: modo,
-      intent_name: iaRespondeu ? verdict.intentName : null,
-      // `?? null`, nunca `?? 0`: sem veredito não houve medição, e zero é uma
-      // AFIRMAÇÃO ("o classificador tem certeza de que não é nada"). A tela local
-      // escapa por checar `intent_name` antes de exibir, mas isto é contrato de
-      // API pública — todo outro consumidor leria a invenção. Doutrina em
-      // `lib/kanban/card-state.ts`: null é "sinal insuficiente", 0 é "calculei e deu zero".
-      confidence: iaRespondeu ? verdict.confidence : null,
+      ia_consultada: aiConsulted,
+      modo_roteador: mode,
+      intent_name: aiAnswered ? verdict.intentName : null,
+      // `?? null`, never `?? 0`: without a verdict there was no measurement, and zero is an
+      // ASSERTION ("the classifier is sure it's nothing").
+      confidence: aiAnswered ? verdict.confidence : null,
       min_confidence: loaded.minConfidence,
       agent_id: agentId,
       agent_name: agentName,
-      // `null` com a tarefa do roteador do Jev desligada (ou o Jev inteiro).
+      // `null` when the Jev router task is off (or the whole Jev).
       jev:
-        estadoDoJev === "desligada"
+        jevState === "desligada"
           ? null
           : {
-              estado: estadoDoJev,
-              respondeu: escolhaDoJev !== null,
-              intent_name: escolhaDoJev?.veredito.intentName ?? null,
-              // A probabilidade calibrada da escolha — sobre ela vale o `min_confidence`.
-              confidence: escolhaDoJev?.veredito.confidence ?? null,
-              agent_id: agenteDoJev,
-              agent_name: agenteDoJev === agentId ? agentName : await nomeDoAgente(agenteDoJev),
-              // Em produção vale a escolha dele: decidindo, respondendo, e com a
-              // IA de sempre respondendo também (R2).
-              decide: independente ? jevConfiavel : estadoDoJev === "decidindo" && escolhaDoJev !== null && iaRespondeu,
+              estado: jevState,
+              respondeu: jevChoice !== null,
+              intent_name: jevChoice?.veredito.intentName ?? null,
+              // The calibrated probability of the choice — `min_confidence` applies to it.
+              confidence: jevChoice?.veredito.confidence ?? null,
+              agent_id: jevAgent,
+              agent_name: jevAgent === agentId ? agentName : await lookupAgentName(jevAgent),
+              // In production its choice wins: deciding, answering, and with the
+              // always-on AI answering too (R2).
+              decide: independent ? jevTrusted : jevState === "decidindo" && jevChoice !== null && aiAnswered,
             },
     },
     { requestId },

@@ -5,16 +5,16 @@ import { redirect } from "next/navigation";
 
 import { safeNext } from "@/lib/auth/safe-next";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, type LoginInput } from "@/lib/auth/schemas";
 import { audit, hashEmail } from "@/lib/audit";
-import { reconhecerDispositivoConfiavel } from "@/lib/auth/dispositivo-confiavel";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { recognizeTrustedDevice } from "@/lib/auth/device-trusted";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import {
   authRateLimited,
-  contaBloqueadaPorFalhas,
-  registrarFalhaDeLogin,
+  isAccountLockedByFailures,
+  recordLoginFailure,
   AUTH_LIMITS,
 } from "@/lib/auth/rate-limit";
 
@@ -25,16 +25,7 @@ export type SignInResult = {
   challengeId?: string;
 };
 
-/**
- * Sign in with password.
- *
- * On success: redirects server-side to `next` (or /app/inbox / /onboarding/mfa).
- * The redirect ensures Set-Cookie headers from supabase.auth propagate before
- * middleware re-evaluates the session — fixes Next 15 Server Action cookie
- * propagation race.
- *
- * On failure: returns an error discriminator. Caller renders inline message.
- */
+/** Sign in with password. */
 export async function signInWithPassword(input: LoginInput, next?: string): Promise<SignInResult> {
   const parsed = loginSchema.safeParse(input);
   if (!parsed.success) {
@@ -48,15 +39,14 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
   const supabase = await createClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // Antes de falar com o GoTrue: sem isto, tentar senha era de graça e
-  // ilimitado (issue #64). Conta por IP e por conta — o ataque distribuído
-  // contra um e-mail só não aparece na contagem por IP.
+  // Check before calling GoTrue: without this, password attempts were free
+  // and unlimited (issue #64).
   if (
     (await authRateLimited("login", null, AUTH_LIMITS.login)) ||
-    (await contaBloqueadaPorFalhas(parsed.data.email, AUTH_LIMITS.login))
+    (await isAccountLockedByFailures(parsed.data.email, AUTH_LIMITS.login))
   ) {
     await audit({
       action: "auth.login_rate_limited",
@@ -74,8 +64,8 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
   });
 
   if (error || !data.user) {
-    // Só senha errada gasta o orçamento da conta.
-    await registrarFalhaDeLogin(parsed.data.email, AUTH_LIMITS.login);
+    // Only an incorrect password consumes the account's attempt budget.
+    await recordLoginFailure(parsed.data.email, AUTH_LIMITS.login);
     await audit({
       action: "auth.login_failed",
       metadata: {
@@ -89,17 +79,16 @@ export async function signInWithPassword(input: LoginInput, next?: string): Prom
     return { ok: false, error: "invalid_credentials" };
   }
 
-  // Entrar de novo é o jeito que a pessoa tem de "atualizar" o que vê. O cache
-  // curto de autorização só é derrubado por quem escreve PELO APP; vínculo
-  // gravado por fora (seed, worker, SQL) esperaria o TTL. Um MISS por login.
-  invalidarUsuario(data.user.id);
+  // Signing in again lets users refresh what they see. The short-lived
+  // authorization cache is only invalidated by writes THROUGH THE APP;
+  invalidateUser(data.user.id);
 
   // MFA gating — if the user has any verified TOTP factor enrolled, they must
   // complete the challenge in /login/mfa before reaching the app.
   const { data: factorsData } = await supabase.auth.mfa.listFactors();
   const verifiedTotp = factorsData?.totp?.find((f) => f.status === "verified");
   const confiavel =
-    !!verifiedTotp && !!data.session && (await reconhecerDispositivoConfiavel(data.user.id, verifiedTotp.id, data.session.access_token));
+    !!verifiedTotp && !!data.session && (await recognizeTrustedDevice(data.user.id, verifiedTotp.id, data.session.access_token));
   if (verifiedTotp && !confiavel) {
     return { ok: false, error: "mfa_required", challengeId: verifiedTotp.id };
   }

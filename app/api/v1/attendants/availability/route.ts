@@ -1,37 +1,13 @@
-/**
- * GET /api/v1/attendants/availability — roster de atendimento da org (org-wide).
- *
- * Visível a agent+ (matriz spec 13 §4 nota 5: a disponibilidade da equipe é
- * insumo operacional do roteamento — quem está online / com folga / com quanta
- * carga). Retorna UMA linha por membro agent+ da org (LEFT JOIN availability),
- * com nome/carga — o painel de gestão (G5-04) consome só este endpoint.
- *
- * LEITOR DECLARADO DA PRESENÇA (issue #996): `present` + `last_heartbeat_at`
- * entram no roster para o painel da Equipe mostrar quem tem a tela aberta agora.
- * É presença DERIVADA (`estaPresente`, prazo em lib/atendimento/presenca.ts) e
- * ela NÃO entra na elegibilidade nem no plantão: `is_available` continua sendo
- * só a decisão, e a jornada continua decidindo o resto (`estaDePlantao`).
- *
- * O SETOR de cada atendente (`sector_id`, migration 0801) vem junto: a tabela
- * da Equipe agrupa e filtra por ele, e uma segunda chamada por linha seria o
- * N+1 que o roster existe para evitar. `null` = sem setor.
- *
- * Por que service role + filtro manual de org (doutrina): a RLS de
- * user_organizations restringe manager a ver só a PRÓPRIA linha (só admin vê o
- * roster inteiro), então listar a equipe pelo client user-scoped devolveria 1
- * linha. O admin client resolve a org de fonte confiável (activeOrg do cookie) e
- * filtra organization_id manualmente. Degrada (availability-only, sem nomes)
- * quando o service role não está configurado (dev), como o /api/v1/team faz.
- */
+/** GET /api/v1/attendants/availability — organization-wide customer service roster. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { estaPresente } from "@/lib/atendimento/presenca";
+import { isPresent } from "@/lib/customer-service/presence";
 import { isServiceRoleConfigured } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { carregarRosterDeAtendimento } from "@/lib/escalacao/atendentes";
+import { loadCustomerServiceRoster } from "@/lib/escalation/attendants";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -50,10 +26,10 @@ interface AvailabilityRow {
 }
 
 /**
- * user_id → FILAS da pessoa (migration 9062: N setores por atendente).
- * Org filtrada à mão: o admin client ignora RLS.
+ * user_id → the person's SECTORS (migration 9062: N sectors per attendant).
+ * Organization is filtered manually: the admin client bypasses RLS.
  */
-async function setoresPorAtendente(
+async function sectorsByAttendant(
   client: Pick<SupabaseClient, "from">,
   organizationId: string,
 ): Promise<Map<string, string[]>> {
@@ -62,25 +38,25 @@ async function setoresPorAtendente(
     .select("user_id, sector_id")
     .eq("organization_id", organizationId);
   if (error) throw new Error(error.message);
-  const porUsuario = new Map<string, string[]>();
+  const byUser = new Map<string, string[]>();
   for (const m of (data ?? []) as Array<{ user_id: string; sector_id: string }>) {
-    const lista = porUsuario.get(m.user_id) ?? [];
-    lista.push(m.sector_id);
-    porUsuario.set(m.user_id, lista);
+    const userSectors = byUser.get(m.user_id) ?? [];
+    userSectors.push(m.sector_id);
+    byUser.set(m.user_id, userSectors);
   }
-  return porUsuario;
+  return byUser;
 }
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  const agora = new Date();
+  const now = new Date();
 
   const authz = await requireRole("agent", { requestId, resource: "attendant_availability" });
   if (!authz.ok) return authz.response;
   const { org: activeOrg } = authz;
 
-  // Dev sem service role: devolve só as linhas de availability (org-wide via RLS
-  // própria da tabela), sem roster completo nem nomes.
+  // Without a service role: return only availability rows (organization-wide via RLS
+  // through the table's own RLS), without the full roster or names.
   if (!isServiceRoleConfigured()) {
     const supabase = await createClient();
     const { data, error } = await supabase
@@ -89,9 +65,9 @@ export async function GET(_req: NextRequest): Promise<Response> {
       .eq("organization_id", activeOrg.orgId);
     if (error) return fail("internal_error", error.message, 500, { requestId });
     const rows = (data ?? []) as AvailabilityRow[];
-    let setores: Map<string, string[]>;
+    let sectorsByUser: Map<string, string[]>;
     try {
-      setores = await setoresPorAtendente(supabase, activeOrg.orgId);
+      sectorsByUser = await sectorsByAttendant(supabase, activeOrg.orgId);
     } catch (err) {
       return fail("internal_error", err instanceof Error ? err.message : "setores", 500, { requestId });
     }
@@ -102,17 +78,13 @@ export async function GET(_req: NextRequest): Promise<Response> {
         name: null,
         email: null,
         current_load: 0,
-        sector_ids: setores.get(r.user_id) ?? [],
-        // Compat (revisão do mantenedor, 31/10): `sector_id` continua saindo
-        // com o primeiro setor, para quem já lê este campo não perder dado. Ele
-        // só perde a graça quando o N:N acrescenta o segundo — e aí o campo
-        // novo (`sector_ids`) é quem manda.
-        sector_id: (setores.get(r.user_id) ?? [])[0] ?? null,
-        // Presença DERIVADA aqui, e não no cliente: o prazo do sinal mora em
-        // `lib/atendimento/presenca.ts`, e uma tela que recalculasse a conta
-        // sozinha passaria a discordar do servidor no dia em que o prazo
-        // mudasse — a doença que o #720 curou entre a tela e o roteador.
-        present: estaPresente(r.last_heartbeat_at, agora),
+        sector_ids: sectorsByUser.get(r.user_id) ?? [],
+        // Compatibility (maintainer review, 10/31): `sector_id` continues to be returned
+        // as the first sector, so existing readers of this field do not lose data.
+        sector_id: (sectorsByUser.get(r.user_id) ?? [])[0] ?? null,
+        // PRESENCE is derived here, not in the client: the signal timeout lives in
+        // `lib/customer-service/presence.ts`, and a screen recalculating it …
+        present: isPresent(r.last_heartbeat_at, now),
       })),
       { requestId },
     );
@@ -120,15 +92,14 @@ export async function GET(_req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  // O roster + a carga vivem em lib/escalacao/atendentes.ts porque a capacidade
-  // do agente ("quem pode assumir agora?") lê exatamente a mesma coisa. Enquanto
-  // a regra morou aqui dentro, o agente escalava para uma fila cega.
+  // The roster + load live in lib/escalation/attendants.ts because agent capacity
+  // ("who can take this now?") reads exactly the same information.
   let roster;
-  let setores: Map<string, string[]>;
+  let sectorsByUser: Map<string, string[]>;
   try {
-    [roster, setores] = await Promise.all([
-      carregarRosterDeAtendimento(admin, activeOrg.orgId, agora),
-      setoresPorAtendente(admin, activeOrg.orgId),
+    [roster, sectorsByUser] = await Promise.all([
+      loadCustomerServiceRoster(admin, activeOrg.orgId, now),
+      sectorsByAttendant(admin, activeOrg.orgId),
     ]);
   } catch (err) {
     return fail("internal_error", err instanceof Error ? err.message : "roster", 500, {
@@ -137,9 +108,8 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
   if (roster.length === 0) return ok([], { requestId });
 
-  // Nome/email por atendente (mesmo padrão de /api/v1/metrics/attendants). Fica
-  // NA ROTA, não na função compartilhada: e-mail é PII e a superfície do agente
-  // não recebe e-mail nem telefone de atendente.
+  // Attendant name/email (same pattern as /api/v1/metrics/attendants). Kept
+  // IN THE ROUTE, not in the shared function:
   const names = new Map<string, { name: string | null; email: string | null }>();
   await Promise.all(
     roster.map(async ({ userId }) => {
@@ -162,11 +132,10 @@ export async function GET(_req: NextRequest): Promise<Response> {
     schedule: m.agenda,
     updated_at: m.atualizadoEm,
     current_load: m.cargaAtual,
-    sector_ids: setores.get(m.userId) ?? [],
-    sector_id: (setores.get(m.userId) ?? [])[0] ?? null,
-    // Presença: "tem sinal recente" — nunca "está de plantão". Os dois campos
-    // andam juntos de propósito, para a tela poder dizer as duas coisas sem
-    // confundi-las (o selo de Status lê o plantão; a linha de presença lê isto).
+    sector_ids: sectorsByUser.get(m.userId) ?? [],
+    sector_id: (sectorsByUser.get(m.userId) ?? [])[0] ?? null,
+    // Presence: "has a recent signal" — never "is on shift". Both fields
+    // deliberately travel together, so the screen can communicate both without …
     last_heartbeat_at: m.ultimoSinalEm,
     present: m.presente,
   }));

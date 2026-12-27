@@ -1,37 +1,37 @@
-# Onda 5 — Templates de Script do Vendedor Implementation Plan
+# Wave 5 — Seller Implementation Plan Script Templates
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** O vendedor cria e salva templates de script (pessoais ou compartilhados na org), e os usa na conversa digitando `/` — o corpo é inserido no cursor com as variáveis (`{{primeiro_nome}}` etc.) já preenchidas do contato.
+**Goal:** The salesperson creates and saves script templates (personal or shared in the org), and uses them in the conversation by typing `/` — the body is inserted at the cursor with the variables (`{{primeiro_nome}}` etc.) already filled in from the contact.
 
-**Architecture:** Tabela `message_templates` (RLS por org; `owner_user_id` preenchido = pessoal do vendedor, `null` = compartilhado da org). CRUD REST `/api/v1/message-templates` (padrão `webhook-sources`: requireRole, Zod, ok/fail, audit, RLS). No composer, digitar `/` abre um menu de busca; escolher insere o corpo interpolado no cursor (padrão de inserção do `EmojiButton` da Onda 2). CRUD completo numa página de settings.
+**Architecture:** Table `message_templates` (RLS by org; `owner_user_id` populated = vendor personal, `null` = org shared). CRUD REST `/api/v1/message-templates` (default `webhook-sources`: requireRole, Zod, ok/fail, audit, RLS). In composer, typing `/` opens a search menu; choose inserts the interpolated body at the cursor (Wave 2 `EmojiButton` insertion pattern). Complete CRUD in a settings page.
 
 **Tech Stack:** Next.js Route Handlers, Supabase (Postgres + RLS), React 19 + Tailwind + shadcn, React Query, Vitest + @testing-library.
 
 ## Global Constraints
 
-- Spec mestre (Onda 5): `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md`. Handoff `HANDOFF-inbox-multimodal.md` (protocolo de prova visível — teste real em conta/conversa REAL, não sintética; "funcionou BEM" é o critério).
-- **ESCOPO desta onda = SÓ templates.** Notas internas de conversa, snooze/lembrete de lead e rascunho da IA no composer ficam como sub-ondas seguintes (5.1/5.2/5.3) — greenfield, cada uma seu plano. Não implementar nesta onda.
-- Template pessoal = `owner_user_id = user.id`; compartilhado = `owner_user_id = null` (só manager+ cria/edita compartilhado). RLS: todo membro da org LÊ (compartilhados + os próprios); ESCREVE o próprio (agent+) ou compartilhado (manager+).
-- Migration: arquivo versionado + apêndice idempotente no `baseline.sql` (bloco rotulado) + linha no MANIFEST + `database.types.ts`. Próximo nº: **0060** (o pre-commit hook pode forçar renumeração — seguir o que ele aceitar em TODOS os artefatos).
-- Auth: `requireRole` de `lib/auth/require-role.ts` (`getUser`, nunca `getSession`); `created_by_user_id: user.id`. Audit fire-and-forget em toda mutação. Zod em todo input externo.
-- Variáveis suportadas: `{{nome}}`, `{{primeiro_nome}}` (do contato da conversa). Variável desconhecida → mantém o literal `{{x}}` (não quebra).
-- Ícones só via `@/lib/ui/icons`; inserção no cursor reusa o padrão do `EmojiButton` (selectionStart/End + setText + requestAnimationFrame). Sem `console.log`; typecheck/lint/testes verdes por task (sem pipe-tail).
-- Prova: criar template na UI de settings, usar `/` numa conversa REAL, inserir com variáveis preenchidas, enviar pro WhatsApp real (external_id + ack).
+- Master Spec (Wave 5): `docs/superpowers/specs/2026-07-21-inbox-multimodal-design.md`. Handoff `HANDOFF-inbox-multimodal.md` (visible proof protocol — real test on REAL account/conversation, not synthetic; "worked WELL" is the criteria).
+- **SCOPE of this wave = templates ONLY.** Internal conversation notes, snooze/lead reminder and AI draft in composer are as following sub-waves (5.1/5.2/5.3) — greenfield, each one its own plan. Do not implement in this wave.
+- Personal template = `owner_user_id = user.id`; shared = `owner_user_id = null` (only manager+ creates/edits shared). RLS: every org member can READ (shared + own); WRITE own (agent+) or shared (manager+).
+- Migration: versioned file + idempotent appendix in `baseline.sql` (labeled block) + line in MANIFEST + `database.types.ts`. Next #: **0060** (the pre-commit hook can force renumbering — follow what it accepts for ALL artifacts).
+- Auth: `requireRole` from `lib/auth/require-role.ts` (`getUser`, never `getSession`); `created_by_user_id: user.id`. Fire-and-forget audit on every mutation. Zod on all external input.
+- Supported variables: `{{nome}}`, `{{primeiro_nome}}` (from the conversation contact). Unknown variable → keeps the literal `{{x}}` (does not break).
+- Icons only via `@/lib/ui/icons`; insertion at cursor reuses the pattern of `EmojiButton` (selectionStart/End + setText + requestAnimationFrame). Without `console.log`; typecheck/lint/green tests by task (without pipe-tail).
+- Proof: create template in the settings UI, use `/` in a REAL conversation, insert with filled variables, send to the real WhatsApp (external_id + ack).
 
 ## File Structure
 
-| Arquivo | Responsabilidade |
+| Archive | Responsibility |
 |---|---|
-| `supabase/migrations/..._0060_...` + baseline + MANIFEST + types | tabela `message_templates` + RLS |
-| `lib/schemas/templates.ts` (novo) | Zod create/update |
-| `app/api/v1/message-templates/route.ts` (novo) | GET (lista) + POST (cria) |
-| `app/api/v1/message-templates/[id]/route.ts` (novo) | PATCH + DELETE |
-| `lib/inbox/template-vars.ts` (novo) | `interpolateTemplate(body, contact)` puro |
-| `hooks/inbox/useMessageTemplates.ts` (novo) | React Query list + mutations |
-| `components/inbox/composer/TemplateMenu.tsx` (novo) | slash-menu de busca no composer |
-| `components/inbox/Composer.tsx` (mod) | detecta `/`, insere corpo no cursor |
-| `app/app/templates/page.tsx` + `_components/*` (novo) | CRUD de settings |
+| `supabase/migrations/..._0060_...` + baseline + MANIFEST + types | table `message_templates` + RLS |
+| `lib/schemas/templates.ts` (new) | Zod create/update |
+| `app/api/v1/message-templates/route.ts` (new) | GET (list) + POST (create) |
+| `app/api/v1/message-templates/[id]/route.ts` (new) | PATCH + DELETE |
+| `lib/inbox/template-vars.ts` (new) | `interpolateTemplate(body, contact)` pure |
+| `hooks/inbox/useMessageTemplates.ts` (new) | React Query list + mutations |
+| `components/inbox/composer/TemplateMenu.tsx` (new) | slash-menu search in composer |
+| `components/inbox/Composer.tsx` (mod) | detects `/`, inserts body at cursor |
+| `app/app/templates/page.tsx` + `_components/*` (new) | Settings CRUD |
 
 ---
 
@@ -39,12 +39,12 @@
 
 **Files:**
 - Create: `supabase/migrations/20260722140000_0060_message_templates.sql`
-- Modify: `supabase/baseline.sql` (apêndice), `supabase/migrations/MANIFEST.md`, `lib/database.types.ts`
+- Modify: `supabase/baseline.sql` (appendix), `supabase/migrations/MANIFEST.md`, `lib/database.types.ts`
 
 **Interfaces:**
 - Produces: tabela `message_templates` (`id uuid pk`, `organization_id uuid not null`, `owner_user_id uuid null`, `title text not null`, `body text not null`, `shortcut text null`, `created_by_user_id uuid null`, `created_at`, `updated_at`) + RLS.
 
-- [ ] **Step 1: Criar a migration**
+- [ ] **Step 1: Create the migration**
 
 ```sql
 -- 0060: templates de script do vendedor (Onda 5). owner_user_id preenchido =
@@ -95,31 +95,31 @@ create policy "message_templates_write" on message_templates
   );
 ```
 
-> **Nomes confirmados no baseline** (`supabase/baseline.sql`): `fn_user_org_ids()` (linha 780), `fn_role_at_least(org, min)` (656), `fn_is_platform_admin()`. NÃO use subquery de `organization_members` (não existe como tabela pública) — use `fn_user_org_ids()` como as policies vizinhas.
+> **Names confirmed in baseline** (`supabase/baseline.sql`): `fn_user_org_ids()` (line 780), `fn_role_at_least(org, min)` (656), `fn_is_platform_admin()`. DO NOT use subquery of `organization_members` (does not exist as a public table) — use `fn_user_org_ids()` as neighboring policies.
 
-- [ ] **Step 2: Apêndice idempotente no `supabase/baseline.sql`** — o MESMO SQL da migration (create table if not exists + enable RLS + drop/create policies), num bloco rotulado ao fim:
+- [ ] **Step 2: Idempotent appendix in `supabase/baseline.sql`** — the SAME SQL as the migration (create table if not exists + enable RLS + drop/create policies), in a labeled block at the end:
 
 ```sql
 -- ---- templates de script do vendedor (migration 0060) ----
 << repetir exatamente o SQL do Step 1 >>
 ```
 
-- [ ] **Step 3: Linha no MANIFEST**
+- [ ] **Step 3: Line in MANIFEST**
 
 ```markdown
 | 0060 | 20260722140000_0060_message_templates | Tabela `message_templates` (templates de script do vendedor, pessoal/compartilhado, RLS) — Onda 5. |
 ```
 
-- [ ] **Step 4: Aplicar e provar** — via `supabase db query --linked`. Prova:
+- [ ] **Step 4: Apply and prove** — via `supabase db query --linked`. Proof:
 
 ```sql
 select tablename from pg_tables where tablename='message_templates';
 select policyname from pg_policies where tablename='message_templates' order by policyname;
 ```
 
-Expected: 1 tabela, 2 policies (select + write). Teste rápido de isolamento: inserir um template pessoal de um user e confirmar que outro user da org não o lê (via SQL com `set local role`/`request.jwt.claims` se disponível, ou anotar como coberto pelo teste de RLS do CI).
+Expected: 1 table, 2 policies (select + write). Quick isolation test: insert a user's personal template and confirm that another user in the org does not read it (via SQL with `set local role`/`request.jwt.claims` if available, or note as covered by the CI's RLS test).
 
-- [ ] **Step 5: Refletir em `lib/database.types.ts`** — adicionar a tabela `message_templates` (Row/Insert/Update) seguindo o shape das colunas (nullable onde aplicável). Se `supabase gen types --linked` estiver disponível e limpo, regenerar; senão editar à mão no lugar alfabético.
+- [ ] **Step 5: Reflect on `lib/database.types.ts`** — add the table `message_templates` (Row/Insert/Update) following the shape of the columns (nullable where applicable). If `supabase gen types --linked` is available and clean, regenerate; otherwise edit by hand in the alphabetical place.
 
 - [ ] **Step 6: Typecheck + commit**
 
@@ -131,16 +131,16 @@ git commit -m "feat(templates): migration 0060 — tabela message_templates (pes
 
 ---
 
-### Task 2: Interpolação de variáveis (`template-vars.ts`)
+### Task 2: Variable interpolation (`template-vars.ts`)
 
 **Files:**
 - Create: `lib/inbox/template-vars.ts`
 - Test: `tests/unit/template-vars.test.ts`
 
 **Interfaces:**
-- Produces: `interpolateTemplate(body: string, contact: { name?: string | null }): string`. Substitui `{{nome}}` pelo nome completo e `{{primeiro_nome}}` pela primeira palavra do nome; variável sem valor ou desconhecida → mantém o literal `{{x}}`. Case-insensitive nas chaves conhecidas; tolera espaços (`{{ primeiro_nome }}`).
+- Produces: `interpolateTemplate(body: string, contact: { name?: string | null }): string`. Replaces `{{nome}}` with the full name and `{{primeiro_nome}}` with the first word of the name; unvalued or unknown variable → keeps the literal `{{x}}`. Case-insensitive on known keys; tolerates spaces (`{{ primeiro_nome }}`).
 
-- [ ] **Step 1: Escrever o teste que falha**
+- [ ] **Step 1: Write the test that fails**
 
 ```ts
 // tests/unit/template-vars.test.ts
@@ -169,7 +169,7 @@ describe("interpolateTemplate", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar** — `npx vitest run tests/unit/template-vars.test.ts` → FAIL.
+- [ ] **Step 2: Run and see fail** — `npx vitest run tests/unit/template-vars.test.ts` → FAIL.
 
 - [ ] **Step 3: Implementar**
 
@@ -196,7 +196,7 @@ export function interpolateTemplate(body: string, contact: TemplateContact): str
 }
 ```
 
-- [ ] **Step 4: Rodar e ver passar** — PASS (4 testes).
+- [ ] **Step 4: Run and see pass** — PASS (4 tests).
 
 - [ ] **Step 5: Commit**
 
@@ -214,13 +214,13 @@ git commit -m "feat(templates): interpolateTemplate — {{nome}}/{{primeiro_nome
 - Test: `tests/unit/templates-schema.test.ts`
 
 **Interfaces:**
-- Consumes: `requireRole` (`lib/auth/require-role.ts`), `ok`/`fail` (`lib/api/wrappers.ts`), `audit` (`lib/audit`), `createClient` de sessão.
+- Consumes: `requireRole` (`lib/auth/require-role.ts`), `ok`/`fail` (`lib/api/wrappers.ts`), `audit` (`lib/audit`), `createClient` of session.
 - Produces:
   - `createTemplateSchema` = `{ title: string(1..80), body: string(1..4096), shortcut?: string(1..40), shared?: boolean }` (shared=true → owner_user_id null; default false = pessoal).
-  - `updateTemplateSchema` = `createTemplateSchema.partial()` (sem `shared`).
-  - GET `/api/v1/message-templates` → `{ data: Template[] }` (a RLS já filtra visíveis). POST cria. PATCH/DELETE por id.
+  - `updateTemplateSchema` = `createTemplateSchema.partial()` (without `shared`).
+  - GET `/api/v1/message-templates` → `{ data: Template[] }` (RLS already filters visible). POST creates. PATCH/DELETE by id.
 
-- [ ] **Step 1: Teste do schema (falhando)**
+- [ ] **Step 1: Schema test (failing)**
 
 ```ts
 // tests/unit/templates-schema.test.ts
@@ -248,9 +248,9 @@ describe("createTemplateSchema", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 2: Run and watch fail.**
 
-- [ ] **Step 3: Implementar o schema**
+- [ ] **Step 3: Implement the schema**
 
 ```ts
 // lib/schemas/templates.ts
@@ -362,11 +362,11 @@ async function isManagerPlus(orgId: string, userId: string): Promise<boolean> {
 }
 ```
 
-> **Nota:** confira a assinatura real de `fn_role_at_least` (nomes de parâmetros) no baseline e ajuste o `.rpc(...)`. Se `requireRole("manager", ...)` for mais simples que um helper próprio, faça uma segunda chamada `requireRole` só na branch `shared` — o que for mais limpo no padrão do repo. NÃO invente a assinatura da RPC.
+> **Note:** check the actual signature of `fn_role_at_least` (parameter names) in the baseline and adjust `.rpc(...)`. If `requireRole("manager", ...)` is simpler than your own helper, make a second call `requireRole` only on branch `shared` — whichever is cleaner in the repo pattern. DO NOT invent the PRC signature.
 
-- [ ] **Step 5: Implementar `[id]/route.ts` (PATCH+DELETE)** — mesma forma, `requireRole("agent")`, valida `updateTemplateSchema`, `update(...).eq("id", id).eq("organization_id", org.orgId)` (a RLS de write barra o que não é do user/manager), audit `template.updated`/`template.deleted`. DELETE: `.delete().eq("id", id).eq("organization_id", org.orgId)`.
+- [ ] **Step 5: Implement `[id]/route.ts` (PATCH+DELETE)** — in the same way, `requireRole("agent")`, validates `updateTemplateSchema`, `update(...).eq("id", id).eq("organization_id", org.orgId)` (the write RLS bars what is not from the user/manager), audit `template.updated`/`template.deleted`. DELETE: `.delete().eq("id", id).eq("organization_id", org.orgId)`.
 
-- [ ] **Step 6: Rodar tudo + commit**
+- [ ] **Step 6: Run all + commit**
 
 ```bash
 npm run typecheck
@@ -386,9 +386,9 @@ git commit -m "feat(templates): CRUD /api/v1/message-templates (Zod, RLS, audit,
 
 **Interfaces:**
 - Consumes: `interpolateTemplate` (Task 2), GET da Task 3.
-- Produces: `useMessageTemplates()` (React Query list); `<TemplateMenu open query onPick(template) onClose />` (lista filtrada por título/shortcut); no `Composer`, digitar `/` no INÍCIO do texto abre o menu, filtra pelo que vem após `/`, e escolher insere `interpolateTemplate(body, contact)` no lugar do `/query` (padrão de inserção do EmojiButton).
+- Produces: `useMessageTemplates()` (React Query list); `<TemplateMenu open query onPick(template) onClose />` (list filtered by title/shortcut); in `Composer`, typing `/` at the BEGINNING of the text opens the menu, filters by what comes after `/`, and choosing inserts `interpolateTemplate(body, contact)` in place of `/query` (default insertion of EmojiButton).
 
-- [ ] **Step 1: Teste (falhando)** — cobre a lógica de detecção do `/` + inserção. Extrair um helper puro `resolveSlash(text): { open: boolean; query: string }` (o texto começa com `/` e não tem espaço → open, query = resto) para testar sem o DOM completo, e testar o TemplateMenu render/filter com dados mockados.
+- [ ] **Step 1: Test (failing)** — covers `/` + insertion detection logic. Extract a pure helper `resolveSlash(text): { open: boolean; query: string }` (the text starts with `/` and has no space → open, query = rest) to test without the complete DOM, and test the TemplateMenu render/filter with mocked data.
 
 ```tsx
 // tests/unit/composer-template-menu.test.tsx
@@ -423,7 +423,7 @@ describe("TemplateMenu", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 2: Run and watch fail.**
 
 - [ ] **Step 3: Implementar `useMessageTemplates`**
 
@@ -508,14 +508,14 @@ export function TemplateMenu({ open, query, templates, onPick, onClose }: Props)
 }
 ```
 
-- [ ] **Step 5: Integrar no `Composer.tsx`** — o composer já recebe `conversationId`; precisa também do contato (nome) para interpolar. Passar o nome do contato via prop nova `contactName?: string | null` (o `InboxLayout`/`ConversationHeader` já tem o contato — encadear a prop). Lógica:
+- [ ] **Step 5: Integrate into `Composer.tsx`** — the composer already receives `conversationId`; You also need the contact (name) to interpolate. Pass the contact name via new prop `contactName?: string | null` (the `InboxLayout`/`ConversationHeader` already has the contact — chain the prop). Logic:
   - `const templates = useMessageTemplates();`
   - `const slash = resolveSlash(text);`
   - Render `<TemplateMenu open={slash.open} query={slash.query} templates={templates.data ?? []} onPick={applyTemplate} onClose={...} />` dentro do container `relative` do composer.
-  - `applyTemplate(t)`: `const filled = interpolateTemplate(t.body, { name: contactName ?? null }); setText(filled);` (substitui o `/query` inteiro pelo corpo interpolado; foca o textarea e move o cursor ao fim via requestAnimationFrame — padrão do EmojiButton).
-  - Enter fecha o menu se aberto sem selecionar? Manter simples: Escape fecha (`setText("")` ou só esconde via um state `menuDismissed`). Mínimo: clicar num item aplica; clicar fora/digitar espaço fecha (o `resolveSlash` já fecha com espaço).
+  - `applyTemplate(t)`: `const filled = interpolateTemplate(t.body, { name: contactName ?? null }); setText(filled);` (replaces the entire `/query` with the interpolated body; focuses the textarea and moves the cursor to the end via requestAnimationFrame — EmojiButton default).
+  - Enter closes the menu if opened without selecting? Keep it simple: Escape closes (`setText("")` or just hides via a state `menuDismissed`). Minimum: clicking on an item applies; clicking outside/typing space closes it (`resolveSlash` already closes with space).
 
-- [ ] **Step 6: Rodar tudo + commit**
+- [ ] **Step 6: Run all + commit**
 
 ```bash
 npm run typecheck
@@ -527,18 +527,18 @@ git commit -m "feat(templates): slash-menu no composer — / abre busca e insere
 
 ---
 
-### Task 5: Página de settings (CRUD)
+### Task 5: Settings page (CRUD)
 
 **Files:**
 - Create: `app/app/templates/page.tsx`, `app/app/templates/_components/TemplatesClient.tsx`, `.../TemplateFormDialog.tsx`
-- Modify: sidebar de navegação (adicionar link "Templates") — localizar o componente de nav (`components/**/Sidebar*` ou o nav do `InboxLayout`/dashboard) e seguir o padrão dos links existentes.
+- Modify: navigation sidebar (add "Templates" link) — find the nav component (`components/**/Sidebar*` or the nav of `InboxLayout`/dashboard) and follow the pattern of existing links.
 - Test: `tests/unit/templates-client.test.tsx` (render da lista + abrir form; mutations mockadas)
 
 **Interfaces:**
 - Consumes: `useMessageTemplates` (Task 4) + mutations novas (create/update/delete via fetch).
-- Produces: página autenticada listando templates (pessoais + compartilhados, com badge), botão "Novo template", dialog de criar/editar (title, body com dica de variáveis, shortcut, toggle compartilhado só p/ manager+), excluir com confirmação.
+- Produces: authenticated page listing templates (personal + shared, with badge), "New template" button, create/edit dialog (title, body with variable hint, shortcut, toggle shared only for manager+), delete with confirmation.
 
-- [ ] **Step 1: Teste do client (falhando)** — render da lista com templates mockados; clicar "Novo template" abre o dialog; salvar chama a mutation. (Mockar o hook + as mutations.)
+- [ ] **Step 1: Client test (failing)** — rendering of the list with mocked templates; clicking "New template" opens the dialog; save calls the mutation. (Mock the hook + the mutations.)
 
 ```tsx
 // tests/unit/templates-client.test.tsx
@@ -569,13 +569,13 @@ describe("TemplatesClient", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar e ver falhar.**
+- [ ] **Step 2: Run and watch fail.**
 
-- [ ] **Step 3: Implementar `TemplatesClient` + `TemplateFormDialog`** — client component: lista (título, prévia do corpo, badge "Pessoal"/"Compartilhado", ações editar/excluir), `<TemplateFormDialog>` (form com title, body — textarea com hint "Use {{primeiro_nome}} e {{nome}}" —, shortcut, checkbox "Compartilhar com a equipe" só se `canShare`). Mutations via `fetch` + `queryClient.invalidateQueries(["message-templates"])`. Erros via `showApiError`.
+- [ ] **Step 3: Implement `TemplatesClient` + `TemplateFormDialog`** — client component: list (title, body preview, "Personal"/"Shared" badge, edit/delete actions), `<TemplateFormDialog>` (form with title, body — textarea with hint "Use {{primeiro_nome}} and {{nome}}" —, shortcut, "Share with team" checkbox only if `canShare`). Mutations via `fetch` + `queryClient.invalidateQueries(["message-templates"])`. Errors via `showApiError`.
 
-- [ ] **Step 4: Implementar `page.tsx`** — Server Component: resolve auth/org (padrão de outras páginas em `app/app/*/page.tsx`), calcula `canShare` (manager+), renderiza `<TemplatesClient canShare={canShare} />`. Adicionar o link "Templates" na navegação lateral seguindo o padrão dos itens existentes (ícone via wrapper).
+- [ ] **Step 4: Implement `page.tsx`** — Server Component: resolves auth/org (default from other pages in `app/app/*/page.tsx`), calculates `canShare` (manager+), renders `<TemplatesClient canShare={canShare} />`. Add the "Templates" link in the side navigation following the pattern of existing items (icon via wrapper).
 
-- [ ] **Step 5: Rodar tudo + commit**
+- [ ] **Step 5: Run everything + commit**
 
 ```bash
 npm run typecheck
@@ -587,28 +587,28 @@ git commit -m "feat(templates): página de settings — CRUD de templates (pesso
 
 ---
 
-### Task 6: Prova E2E real + HANDOFF
+### Task 6: Real E2E Proof + HANDOFF
 
 **Files:**
 - Modify: `HANDOFF-inbox-multimodal.md`
-- Evidência: `.superpowers/evidence/inbox-multimodal-onda5-*.png`
+- Evidence: `.superpowers/evidence/inbox-multimodal-onda5-*.png`
 
-- [ ] **Step 1: Ambiente** — dev server + WAHA + sessão WORKING; login admin E2E.
+- [ ] **Step 1: Environment** — dev server + WAHA + WORKING session; E2E admin login.
 
-- [ ] **Step 2: Criar template na UI** — em `/app/templates`, criar um template pessoal (ex.: título "Saudação", corpo "Oi {{primeiro_nome}}! Aqui é da Deskcomm 👋", shortcut "oi") e um compartilhado. Screenshot da lista.
+- [ ] **Step 2: Create template in the UI** — in `/app/templates`, create a personal template (e.g. title "Greeting", body "Hi {{primeiro_nome}}! This is from Deskcomm 👋", shortcut "hi") and a shared one. Screenshot of the list.
 
-- [ ] **Step 3: Usar `/` na conversa REAL** — abrir a conversa REAL (contato com nome, ex.: "Rafael Melgaço", na sessão conectada), digitar `/` no composer → menu abre → escolher "Saudação" → confirmar que o corpo entra no textarea com `{{primeiro_nome}}` já substituído por "Rafael". Screenshot do menu aberto + do texto inserido.
+- [ ] **Step 3: Use `/` in the REAL conversation** — open the REAL conversation (contact with name, e.g.: "Rafael Melgaço", in the connected session), type `/` in the composer → menu opens → choose "Greeting" → confirm that the body enters the textarea with `{{primeiro_nome}}` already replaced by "Rafael". Screenshot of the opened menu + the inserted text.
 
-- [ ] **Step 4: Enviar e provar no WhatsApp real** — enviar a mensagem inserida; confirmar por SQL que a outbound tem `external_id` do WAHA e `ack>=2` (entregue), e o corpo é o interpolado (sem `{{}}` residual). Screenshot da bolha enviada.
+- [ ] **Step 4: Send and prove in real WhatsApp** — send the entered message; confirm by SQL that the outbound has `external_id` of WAHA and `ack>=2` (delivered), and the body is the interpolated one (without residual `{{}}`). Screenshot of the sent blob.
 
-- [ ] **Step 5: Isolamento** — confirmar (SQL ou 2º usuário) que um template PESSOAL de um vendedor não aparece para outro; o compartilhado aparece para todos.
+- [ ] **Step 5: Isolation** — confirm (SQL or 2nd user) that a PERSONAL template from one seller does not appear to another; the shared appears to everyone.
 
-- [ ] **Step 6: Suíte + HANDOFF + commit** — `npm run typecheck` + `npm run lint` + `npx vitest run` verdes. Atualizar `HANDOFF-inbox-multimodal.md` (Onda 5 → status + provas; notas/snooze/rascunho IA como sub-ondas pendentes) e commitar.
+- [ ] **Step 6: Suite + HANDOFF + commit** — `npm run typecheck` + `npm run lint` + `npx vitest run` greens. Update `HANDOFF-inbox-multimodal.md` (Wave 5 → status + exams; notes/snooze/AI draft as pending subwaves) and commit.
 
 ---
 
 ## Self-review (feito na escrita)
 
-- **Cobertura do spec (Onda 5 — templates):** tabela por vendedor pessoal/compartilhado com RLS (T1), variáveis (T2), CRUD com owner/role (T3), acesso via `/` na conversa com inserção no cursor (T4), CRUD de settings (T5), prova real com envio ao WhatsApp + isolamento (T6). Notas internas / snooze / rascunho da IA explicitamente FORA desta onda (sub-ondas 5.1-5.3) — decisão de escopo registrada nas Global Constraints.
-- **Sem placeholders:** código/comandos/expected concretos. As duas notas (nome real da tabela de membros/helper de role; assinatura de `fn_role_at_least`) mandam CONFERIR o padrão vizinho de `webhook-sources`, não deixam lógica em aberto.
-- **Consistência de tipos:** `MessageTemplate` (T4) espelha as colunas (T1); `interpolateTemplate` (T2) consumido em T4; `createTemplateSchema` (T3) usado no POST; `resolveSlash`/`TemplateMenu` (T4) consumidos no Composer.
+- **Spec coverage (Wave 5 — templates):** table per personal/shared seller with RLS (T1), variables (T2), CRUD with owner/role (T3), access via `/` in the conversation with insertion at the cursor (T4), CRUD of settings (T5), real test with sending to WhatsApp + isolation (T6). Internal notes/snooze/AI draft explicitly OUT of this wave (sub-waves 5.1-5.3) — scope decision recorded in Global Constraints.
+- **No placeholders:** concrete code/commands/expected. The two notes (real name of the member table/role helper; signature of `fn_role_at_least`) tell us to CHECK the neighboring pattern of `webhook-sources`, leaving no logic open.
+- **Type consistency:** `MessageTemplate` (T4) mirrors the columns (T1); `interpolateTemplate` (T2) consumed in T4; `createTemplateSchema` (T3) used in POST; `resolveSlash`/`TemplateMenu` (T4) consumed in Composer.

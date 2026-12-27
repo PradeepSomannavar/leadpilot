@@ -1,20 +1,4 @@
-/**
- * POST /api/v1/webhooks/nuvemshop/customer-redact
- *
- * Receives Nuvemshop `customer/redact` LGPD webhook.
- * Flow (Spec 06 §5.6, CLAUDE.md LGPD rules L-01..L-06):
- *
- *  1. Read raw body (must not be re-stringified — needed for HMAC).
- *  2. Parse JSON and extract store_id.
- *  3. Resolve organization_id from tenant_integrations by store_id (NOT from body).
- *  4. Decrypt and verify HMAC SHA256 (timingSafeEqual).
- *  5. Idempotency: insert webhook_events_log; skip if duplicate (already ack'd).
- *  6. Resolve internal contact by Nuvemshop customer id (may be null — L-03).
- *  7. Insert lgpd_requests (due_at = now + 15 BR business days).
- *  8. Emit lgpd.redact_received on event_log for the async worker (S-08.05).
- *  9. Audit log (no raw PII — ids only).
- * 10. Return 200 within <5s.
- */
+/** POST /api/v1/webhooks/nuvemshop/customer-redact */
 
 import type { NextRequest, NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
@@ -27,9 +11,7 @@ import { createLgpdRequest, findContactByExternalId } from "@/lib/lgpd/repositor
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 interface NuvemshopCustomerRedactPayload {
   store_id?: number | string;
@@ -45,9 +27,7 @@ interface NuvemshopCustomerRedactPayload {
   [k: string]: unknown;
 }
 
-// ---------------------------------------------------------------------------
 // HMAC verification (inline — wraps verifyHmac from oauth.ts for clarity)
-// ---------------------------------------------------------------------------
 
 function verifyHmacSha256(
   rawBody: string,
@@ -70,9 +50,7 @@ function verifyHmacSha256(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Handler
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
   // 1. Read raw body for HMAC
@@ -94,8 +72,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const admin = createAdminClient();
 
   // 3. Resolve organization from tenant_integrations
-  //    organization_id is resolved from a trusted source (the store_id lookup on DB),
-  //    never from the request body.
+  // organization_id is resolved from a trusted source (the store_id lookup on DB) …
   const { data: integration, error: lookupErr } = await admin
     .from("tenant_integrations")
     .select("id, organization_id, webhook_secret_encrypted")

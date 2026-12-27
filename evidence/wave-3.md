@@ -1,95 +1,95 @@
-# Wave 3 — CORE 2 · o barramento e a tela que anuncia · 2026-07-24/25
+# Wave 3 — CORE 2 · the bus and the advertising screen · 2026-07-24/25
 
-**Placar final: 23 verdes · 0 vermelhos · 0 bloqueados.**
+**Final score: 23 green · 0 red · 0 blocked.**
 
 | | |
 |---|---|
-| Carimbo | `HEAD=c0e29b1`, sete dependências declaradas, **todas limpas** |
-| Aparato | `tests/capture-wave-3-cenarios.ts` |
-| Apoios | `tests/prova-canal-agent-runs.ts` · `scripts/seed-e2e-tenant-b.ts` |
+| Stamp | `HEAD=c0e29b1`, seven dependencies declared, **all clean** |
+| Apparatus | `tests/capture-wave-3-scenarios.ts` |
+| Support | `tests/evidence-channel-agent-runs.ts` · `scripts/seed-e2e-tenant-b.ts` |
 
-> O carimbo declara **de quais arquivos a prova depende**. Se algum estiver sujo, a
-> evidência nasce marcada `-ARVORE-SUJA` e acusa a si mesma. A pergunta não é "o HEAD
-> andou?", é **"o delta toca a cadeia declarada?"** — sem essa cláusula, cada linha de
-> handoff invalidaria todas as provas.
+> The stamp states **which files the proof depends on**. If one is dirty, the
+> evidence is born marked `-ARVORE-SUJA` and accuses itself. The question is not "the HEAD
+> andou?", is **"does the delta touch the declared string?"** — without this clause, each line of
+> handoff would invalidate all evidence.
 
-## Os cenários da §7
+## The scenarios in §7
 
-| # | Verificação | Como foi provado |
+| # | Verification | How it was proven |
 |---|---|---|
-| 9 | realtime em duas abas, sem F5 | dois `BrowserContext` independentes — sessões separadas de verdade, não duas páginas do mesmo contexto |
-| 9-neg | outro tenant **não vê** o dado | tenant descartável, semeado para o teste |
-| 12-neg | outro tenant **não pulsa** por evento alheio | vazamento pode ser **comportamental** sem ser visual |
-| 10 | timeline com ator e motivo legível | **duas** superfícies: `TimelineView` e o painel do inbox |
-| 10.b | nenhum identificador cru na tela | regex de uuid no texto visível |
-| 10.falha | leitura que falha **aparece como falha** | erro injetado (500) — o gate não depende do bug existir |
-| 11 | a decisão de **não** enviar aparece | veto criado pelo **emissor de produção**, removido no `finally` |
-| 12 | pulsa quando a mudança vem de fora | `animationstart`, não amostragem |
-| 12.c | ação **local** não pulsa | o aviso anuncia o que vem de fora, não o que você fez |
-| 12.d | duas chegadas seguidas = dois avisos | contagem de **inícios**, não presença de classe |
-| 12.d.visivel | o aviso é **visto** | comparação de **pixels** do card: durante × depois |
-| 12.rm | movimento reduzido | sem animação **e** o estado ainda legível |
-| token | credencial do canal chega com `no-store` | header lido **na conexão**, com sessão real |
+| 9 | realtime in two tabs, without F5 | two independent `BrowserContext` — truly separate sessions, not two pages of the same context |
+| 9-neg | other tenant **does not see** the data | disposable tenant, seeded for testing |
+| 12-neg | another tenant **does not pulse** due to someone else's event | leak can be **behavioral** without being visual |
+| 10 | timeline with actor and legible motif | **two** surfaces: `TimelineView` and the inbox panel |
+| 10.b | no raw handle on screen | uuid regex in visible text |
+| 10.failure | reading that fails **appears as failed** | error injected (500) — the gate does not depend on the bug existing |
+| 11 | the decision **not** to send appears | veto created by **production issuer**, removed at `finally` |
+| 12 | pulsates when change comes from outside | `animationstart`, not sampling |
+| 12.c | **local** action does not pulse | the warning announces what comes from outside, not what you did |
+| 12.d | two arrivals in a row = two warnings | count of **starts**, no class presence |
+| 12.d.visible | the warning is **seen** | card **pixels** comparison: during × after |
+| 12.rm | reduced movement | no animation **and** the state is still readable |
+| token | channel credential arrives with `no-store` | header read **on connection**, with real session |
 
-### As capturas
+### The captures
 
-| Prova | Imagem |
+| Proof | Image |
 |---|---|
-| Realtime, aba B antes e depois da chegada | `wave-3-aba-b-antes.png` · `wave-3-aba-b-depois.png` |
-| Isolamento: board do outro tenant | `wave-3-aba-c-outro-tenant.png` · `wave-3-c12-outro-tenant.png` |
-| Timeline do contato com ator e motivo | `wave-3-c10-timeline-contato.png` |
-| Painel do inbox — a segunda superfície | `wave-3-c10-painel-inbox.png` |
-| Painel do inbox com a leitura falhando | `wave-3-c10-painel-falha-de-leitura.png` |
-| A decisão de não enviar, na tela | `wave-3-c11-timeline-veto.png` |
-| Pulso: depois da chegada remota | `wave-3-c12-apos-pulso.png` |
-| Pulso: duas chegadas seguidas | `wave-3-c12d-duas-chegadas.png` |
-| Pulso com movimento reduzido | `wave-3-c12rm-movimento-reduzido.png` |
+| Realtime, tab B before and after arrival | `wave-3-tab-b-before.png` · `wave-3-tab-b-after.png` |
+| Isolation: board from the other tenant | `wave-3-tab-c-other-tenant.png` · `wave-3-c12-other-tenant.png` |
+| Contact timeline with actor and motive | `wave-3-c10-timeline-contact.png` |
+| Inbox panel — the second surface | `wave-3-c10-dashboard-inbox.png` |
+| Inbox panel with reading failing | `wave-3-c10-dashboard-failure-of-read.png` |
+| The decision not to send, on the screen | `wave-3-c11-timeline-veto.png` |
+| Pulse: after remote arrival | `wave-3-c12-after-pulse.png` |
+| Pulse: two arrivals in a row | `wave-3-c12d-two-chegadas.png` |
+| Pulse with reduced movement | `wave-3-c12rm-movement-reduzido.png` |
 
-## Os três estados
+## The three states
 
-`PASS` · `FALHA` · **`BLOQUEADO`**. Reprovado acusa **quem construiu**; bloqueado acusa
-**quem planejou**. Confundir os dois manda alguém caçar defeito em código correto — e
-envenena a leitura do placar, porque dívida de plano vira aparência de má execução.
+`PASS` · `FALHA` · **`BLOQUEADO`**. Rejected accuses **whoever built it**; blocked accuses
+**who planned it**. Confusing the two sends someone hunting for defects in correct code — and
+it poisons the reading of the score, because plan debt becomes the appearance of poor execution.
 
-Um quarto estado apareceu na prática: **inconclusivo** — quando a pré-condição não valeu,
-nada depois conta.
+A fourth state appeared in practice: **inconclusive** — when the precondition did not hold,
+nothing afterwards counts.
 
-## O que este aparato recusa
+## What this device refuses
 
-- **Verde vazio.** Toda asserção do tipo *"X não aparece"* anda em par com *"e havia
-  conteúdo onde X poderia aparecer"*. Sem o par, ausência de tela vira aprovação.
-- **Sinal adjacente.** Antes de usar um sinal: *este valor poderia ser exatamente este se
-  minha hipótese fosse falsa?* Se poderia, ele não distingue nada. Foi o que aconteceu com
-  o nome da animação — idêntico numa versão que não desenha nada.
-- **Espera por relógio.** Espere por **conteúdo**, nunca por tempo. E arme a espera
-  **antes** do gatilho: instrumento que só observa depois de agir mede o rastro, não o
-  evento.
-- **Evidência sem procedência.** Resultado sem carimbo não sustenta discussão: quatro
-  vezes neste dia alguém mediu um estado já superado.
+- **Empty green.** Every assertion like *"X does not appear"* goes hand in hand with *"and there was
+  content where X could appear"*. Without a partner, the absence of a screen becomes approval.
+- **Adjacent sign.** Before using a sign: *this value could be exactly this if
+  was my hypothesis false?* If it could be, he doesn't distinguish anything. That's what happened with
+  the name of the animation — identical in a version that doesn't draw anything.
+- **Wait for clock.** Wait for **content**, never for time. And wait
+  **before** the trigger: instrument that only observes after acting, measures the trail, not the
+  event.
+- **Evidence without provenance.** Result without stamp does not support discussion: four
+  Many times on this day someone has measured a state already overcome.
 
-## Dívida nomeada (não dissolvida em verde)
+## Named debt (not dissolved in green)
 
-**21 decisões de não-enviar** já registradas em `before_send_traces`
+**21 no-send decisions** already registered at `before_send_traces`
 (`vetoed_gate is not null`): 16 `semantic_promise`, 3 `pacing/warmup_cap`, 1
 `stop/contato_bloqueado`, 1 `pacing/outside_window`.
 
-O critério 11 prova que **veto novo** chega à tela. Não prova que esses 21 chegaram — e
-não foram reescritos como atividade, porque publicar histórico retroativo numa trilha
-append-only e auditada é **decisão de produto**, não conveniência de fechamento de onda.
+Criterion 11 proves that **new veto** reaches the screen. It doesn't prove that these 21 arrived — and
+were not rewritten as an activity, because publishing retroactive history in a track
+append-only and audited is **product decision**, not wave closure convenience.
 
-> *"O silêncio passa a ser visível daqui para frente"* é verdade.
-> *"O silêncio já registrado está visível"* é falso.
-> As duas afirmações convivem — e só a segunda é dívida.
+> *"Silence will become visible from now on"* it's true.
+> *"Already registered silence is visible"* is false.
+> The two statements coexist — and only the second is debt.
 
-## Achado colateral: quatro canais mortos
+## Collateral finding: four dead channels
 
-`tests/prova-canal-agent-runs.ts` converteu suspeita em fato, por **A/B no mesmo
-carregamento**: dois canais, uma sessão, um socket — o que passa pelo caminho corrigido vai
-**com** identidade, o que abre conexão direta vai **sem**. Gatilho real na tabela vigiada,
-zero eventos, tela imóvel, dado restaurado.
+`tests/evidence-channel-agent-runs.ts` converted suspicion into fact, by **A/B in the same
+loading**: two channels, one session, one socket — what passes through the corrected path goes
+**with** identity, what opens direct connection goes **without**. Real trigger on the watched table,
+zero events, screen still, data restored.
 
-Capturas: `prova-canal-agent-runs-antes.png` · `prova-canal-agent-runs-depois.png`.
+Capturas: `evidence-channel-agent-runs-before.png` · `evidence-channel-agent-runs-after.png`.
 
-Impacto ao usuário: a tela de execuções promete acompanhamento ao vivo e dispara avisos que
-**nunca aparecem**. Não é recurso ausente — é recurso que aparenta existir e mente por
-omissão.
+User impact: the executions screen promises live monitoring and triggers warnings that
+**never appear**. It is not an absent resource — it is a resource that appears to exist and lies for
+omission.

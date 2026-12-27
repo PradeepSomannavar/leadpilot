@@ -1,47 +1,4 @@
-/**
- * GET /api/v1/ai/agents/:id/runs (manager+) — as execuções DESTE agente.
- *
- * ## Por que esta rota mudou de tabela
- *
- * Ela lia `ai_agent_runs`, e a aba "Execuções" da tela do agente dizia
- * **"Nenhuma execução ainda"** enquanto o agente respondia no WhatsApp. Medido
- * na VPS de produção em 2026-08-30: `ai_agent_runs` com **0 linhas**, e
- * `llm_calls` com **130** de `purpose='agent_turn'` na mesma organização, a
- * última do próprio dia.
- *
- * `ai_agent_runs` só tem dois escritores no repo, e nenhum é o motor de
- * produção: a prévia `versions/[vid]/test` (o único vivo, só com
- * `is_dry_run=true`) e o runner legado (`runAgent`, em
- * `lib/ai/runtime/agent.ts`), sem chamador desde que perdeu a rota interna e o
- * dispatcher — o cron `app/api/v1/cron/agent-dispatcher` devolve
- * `{ skipped: true, deprecated: true }`. O motor que responde de verdade é o
- * `lib/agent-engine`, e ele registra em `llm_calls`.
- *
- * Uma tela que promete um registro que motor nenhum escreve é pior que uma tela
- * ausente: ela responde "não aconteceu nada" a quem está investigando
- * justamente por que nada aconteceu.
- *
- * ## O que muda para quem lê
- *
- * O SHAPE de saída é o mesmo (`AgentRunRow`) — a tabela, o drawer e o hook não
- * mudam. O que muda é a fonte, e com ela três campos que `llm_calls` não tem:
- * `agent_version_id`, `steps_count` e `tool_calls` saem `null`. Preferi `null`
- * a inventar: `null` a tela já sabe desenhar ("—"), e um zero fabricado em
- * "Steps" afirmaria que o turno não usou ferramenta nenhuma.
- *
- * ## O corte histórico, dito por escrito
- *
- * `llm_calls.agent_id` existia com FK e **nunca era escrita** (0 de 130 linhas
- * medidas). O conserto está em `lib/agent-engine/edge/llm/run-model-call.ts`,
- * e ele só vale dali para a frente: execuções anteriores ao deploy ficam com
- * `agent_id` nulo e **não aparecem aqui**. Não há como backfillar com
- * honestidade — o agente do turno não é derivável do que ficou gravado. Quem
- * precisa do histórico completo da organização usa `/app/ai/runs`, que lista
- * `llm_calls` sem filtrar por agente.
- *
- * Cursor pagination opaco base64 (created_at + id), como as demais rotas.
- * Filtro opcional ?status=.
- */
+/** GET /api/v1/ai/agents/:id/runs (manager+) — this agent's runs. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -50,7 +7,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
 import { runsListQuerySchema } from "@/lib/ai/agents/validation";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -61,17 +18,15 @@ const CALL_COLUMNS =
   "input_tokens, output_tokens, cost_cents, latency_ms, created_at, preview_run_id";
 
 /**
- * O vocabulário de `llm_calls.status` ('ok' | 'erro') traduzido para o que a
- * tela desenha (`STATUS_VARIANT` em RunsTable: pending/running/completed/failed).
- * Sem esta tradução o badge cairia no `?? "outline"` e mostraria a palavra crua
- * do banco para o usuário.
+ * The `llm_calls.status` vocabulary ('ok' | 'erro') translated to what the
+ * screen renders (`STATUS_VARIANT` in RunsTable:
  */
-const STATUS_DO_BANCO_PARA_A_TELA: Record<string, string> = {
+const DATABASE_STATUS_TO_UI: Record<string, string> = {
   ok: "completed",
   erro: "failed",
 };
-/** A tradução inversa, para o filtro `?status=` continuar valendo. */
-const STATUS_DA_TELA_PARA_O_BANCO: Record<string, string> = {
+/** The reverse mapping, so the `?status=` filter keeps working. */
+const UI_STATUS_TO_DATABASE: Record<string, string> = {
   completed: "ok",
   failed: "erro",
 };
@@ -91,62 +46,44 @@ interface LlmCallRow {
   latency_ms: number | null;
   created_at: string;
   /**
-   * O run de prévia que causou esta chamada (#4426) — `null` em toda execução
-   * real. É por ele que a linha do teste encontra a pergunta e a resposta.
+ * The preview run that caused this call (#4426) — `null` for every real run.
+ * It lets the test row find the question and answer.
    */
   preview_run_id: string | null;
 }
 
-/** O que o run de PRÉVIA guarda (#4426) e a linha de teste passa a mostrar. */
-export interface ConteudoDoTeste {
+/** What the PREVIEW run stores (#4426) and the test row displays. */
+export interface TestContent {
   input_text: string | null;
   output_text: string | null;
   /**
-   * As AÇÕES que o teste propôs (`ai_agent_runs.tool_calls`, escrito pelo POST
-   * `/test`). Sem elas o trace da linha de teste cai em "Sem trace disponível.":
-   * as propostas existiam no banco e nenhuma tela as lia.
+   * The ACTIONS proposed by the test (`ai_agent_runs.tool_calls`, written by POST
+   * `/test`).
    */
   tool_calls: unknown;
 }
 
-type ClienteDeSessao = Awaited<ReturnType<typeof createClient>>;
+type SessionClient = Awaited<ReturnType<typeof createClient>>;
 
 /**
- * Busca, para as linhas de TESTE desta página, o que o run de prévia guardou:
- * a pergunta, a resposta e as ações propostas.
- *
- * ─── Por que uma segunda consulta, e por que por `id` ──────────────────────
- *
- * A aba lê `llm_calls` — é o motor que responde de verdade —, e o texto mora em
- * `ai_agent_runs` (o único escritor vivo dela é a prévia). O elo é
- * `llm_calls.preview_run_id`, então a busca é `in (ids)` sobre a PK: UMA
- * consulta por página, indexada, e não um `select` por linha.
- *
- * Filtrar por organização aqui seria o reflexo errado: `id` já é único, o valor
- * veio de uma linha que a RLS do chamador liberou, e a policy de
- * `ai_agent_runs` decide o resto. Um filtro por organização A MAIS não protegeria
- * nada e daria a impressão de que a proteção mora nesta consulta.
- *
- * Falhar aqui NÃO derruba a lista: a aba continua com custo, tokens e status, e
- * a linha do teste volta sem texto — o estado de antes do conserto. O aviso vai
- * para o log, porque um texto que some em silêncio é o defeito que esta issue
- * descreve.
+ * Fetches what the preview run stored for this page's TEST rows:
+ * the question, answer, and proposed actions.
  */
-async function textosDoTeste(
-  supabase: ClienteDeSessao,
-  chamadas: readonly LlmCallRow[],
+async function testContentByRun(
+  supabase: SessionClient,
+  calls: readonly LlmCallRow[],
   requestId: string,
-): Promise<Map<string, ConteudoDoTeste>> {
-  const mapa = new Map<string, ConteudoDoTeste>();
+): Promise<Map<string, TestContent>> {
+  const contentByRun = new Map<string, TestContent>();
   const ids = Array.from(
     new Set(
-      chamadas
+      calls
         .filter((c) => c.purpose === "agent_preview" && c.contact_id === null)
         .map((c) => c.preview_run_id)
         .filter((id): id is string => typeof id === "string" && id !== ""),
     ),
   );
-  if (ids.length === 0) return mapa;
+  if (ids.length === 0) return contentByRun;
 
   const { data, error } = await supabase
     .from("ai_agent_runs")
@@ -159,40 +96,40 @@ async function textosDoTeste(
       runs: ids.length,
       error: error.message,
     });
-    return mapa;
+    return contentByRun;
   }
 
-  for (const linha of (data ?? []) as Array<{ id: string } & ConteudoDoTeste>) {
-    mapa.set(linha.id, {
-      input_text: linha.input_text,
-      output_text: linha.output_text,
-      tool_calls: linha.tool_calls,
+  for (const row of (data ?? []) as Array<{ id: string } & TestContent>) {
+    contentByRun.set(row.id, {
+      input_text: row.input_text,
+      output_text: row.output_text,
+      tool_calls: row.tool_calls,
     });
   }
-  return mapa;
+  return contentByRun;
 }
 
 /**
- * `llm_calls` → o shape que a tela já consome. Exportada para o teste medir o
- * mapeamento sem precisar de banco (`tests/unit/aba-de-execucoes-le-o-motor-vivo`).
+ * `llm_calls` → the shape already consumed by the screen. Exported so the test can measure
+ * the mapping without a database (`tests/unit/aba-de-execucoes-le-o-motor-vivo`).
  */
-export function paraLinhaDeExecucao(
+export function toExecutionRow(
   c: LlmCallRow,
-  texto: ConteudoDoTeste | null = null,
+  testContent: TestContent | null = null,
 ): Record<string, unknown> {
   return {
     id: c.id,
     organization_id: c.organization_id,
     agent_id: c.agent_id,
-    // `llm_calls` não guarda a VERSÃO do agente. Null e não "" — a tela
-    // distingue ausência de vazio, e "" seria afirmar uma versão sem nome.
+    // `llm_calls` does not store the agent VERSION. Null, not "" — the screen
+    // distinguishes absence from empty, and "" would claim an unnamed version.
     agent_version_id: null,
     conversation_id: null,
     contact_id: c.contact_id,
     channel_session_id: null,
     inbound_message_id: null,
     outbound_message_id: null,
-    status: STATUS_DO_BANCO_PARA_A_TELA[c.status ?? ""] ?? (c.status ?? "completed"),
+    status: DATABASE_STATUS_TO_UI[c.status ?? ""] ?? (c.status ?? "completed"),
     abort_reason: null,
     error_code: c.error_code,
     error_message: c.error_message,
@@ -200,24 +137,19 @@ export function paraLinhaDeExecucao(
     tokens_out: c.output_tokens,
     cost_cents: c.cost_cents,
     latency_ms: c.latency_ms,
-    // Nenhum dos três existe em `llm_calls`. Ver o cabeçalho: null é honesto,
-    // zero seria uma afirmação falsa sobre o turno.
+    // None of the three exist in `llm_calls`. See the header: null is honest;
+    // zero would be a false claim about the turn.
     steps_count: null,
-    // #4426: a linha de TESTE recebe as ações que a prévia propôs — elas já
-    // estão gravadas em `ai_agent_runs.tool_calls` (é o que o drawer desenha no
-    // trace). Nada é copiado para `llm_calls`: a leitura é do mesmo run.
-    tool_calls: texto?.tool_calls ?? null,
-    // `agent_preview` NÃO quer dizer teste: o rascunho do modo assistido
-    // (`reply-drafts.ts`, `kind: "assisted"`) grava o mesmo purpose sobre conversa
-    // real com contato real. O que separa o ensaio é o contato: o sandbox roda com
-    // `contactId: null` (`TurnPreview.contactId` — "null means a scenario"), e é
-    // isso que chega a `llm_calls.contact_id`. Versão e run do teste não estão em
-    // `llm_calls`.
+    // #4426: the TEST row gets the actions proposed by the preview — they are already
+    // stored in `ai_agent_runs.tool_calls` (what the drawer renders in the …
+    tool_calls: testContent?.tool_calls ?? null,
+    // `agent_preview` does NOT mean test: the assisted-mode draft
+    // (`reply-drafts.ts`, `kind:
     is_dry_run: c.purpose === "agent_preview" && c.contact_id === null,
-    // #4426: o conteúdo do teste, quando a linha é de teste. `null` em toda
-    // execução real — e não `""`, que a tela desenharia como caixa vazia.
-    input_text: texto?.input_text ?? null,
-    output_text: texto?.output_text ?? null,
+    // #4426: test content when this is a test row. `null` for every real
+    // run — not `""`, which the screen would render as an empty box.
+    input_text: testContent?.input_text ?? null,
+    output_text: testContent?.output_text ?? null,
     started_at: c.created_at,
     completed_at: c.created_at,
     created_at: c.created_at,
@@ -249,11 +181,11 @@ function decodeCursor(raw: string): CursorPayload | null {
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await requireRole("manager", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const sp = req.nextUrl.searchParams;
@@ -263,7 +195,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     status: sp.get("status") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -274,8 +206,8 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   let query = supabase
     .from("llm_calls")
     .select(CALL_COLUMNS)
-    // `organization_id` explícito mesmo com RLS: é a convenção do repo e o que
-    // sobrevive a alguém trocar o client por um admin um dia.
+    // Explicit `organization_id` even with RLS: this is the repo convention and
+    // survives someone switching the client to an admin one day.
     .eq("organization_id", activeOrg.orgId)
     .eq("agent_id", id)
     .order("created_at", { ascending: false })
@@ -283,27 +215,27 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .limit(q.limit + 1);
 
   if (q.status) {
-    query = query.eq("status", STATUS_DA_TELA_PARA_O_BANCO[q.status] ?? q.status);
+    query = query.eq("status", UI_STATUS_TO_DATABASE[q.status] ?? q.status);
   }
 
   if (q.cursor) {
-    const c = decodeCursor(q.cursor);
-    if (!c) return fail("invalid_request", t("cursor inválido."), 400, { requestId });
+    const cursor = decodeCursor(q.cursor);
+    if (!cursor) return fail("invalid_request", t("invalid cursor."), 400, { requestId });
     // Tuple-aware seek: created_at < c.started_at OR (=, id < c.id).
     query = query.or(
-      `created_at.lt.${c.started_at},and(created_at.eq.${c.started_at},id.lt.${c.id})`,
+      `created_at.lt.${cursor.started_at},and(created_at.eq.${cursor.started_at},id.lt.${cursor.id})`,
     );
   }
 
   const { data, error } = await query;
-  if (error) return fail("internal_error", t("Erro ao listar execuções."), 500, { requestId });
+  if (error) return fail("internal_error", t("Error listing runs."), 500, { requestId });
 
-  const chamadas = (data ?? []) as unknown as LlmCallRow[];
-  // #4426: as linhas de TESTE levam a pergunta e a resposta; as reais ficam sem
-  // texto (o mapa só tem as prévias desta página).
-  const textos = await textosDoTeste(supabase, chamadas, requestId);
-  const rows = chamadas.map((c) =>
-    paraLinhaDeExecucao(c, (c.preview_run_id && textos.get(c.preview_run_id)) || null),
+  const calls = (data ?? []) as unknown as LlmCallRow[];
+  // #4426: TEST rows include the question and answer; real rows have no
+  // text (the map contains only this page's previews).
+  const testContent = await testContentByRun(supabase, calls, requestId);
+  const rows = calls.map((call) =>
+    toExecutionRow(call, (call.preview_run_id && testContent.get(call.preview_run_id)) || null),
   );
   const hasMore = rows.length > q.limit;
   const slice = hasMore ? rows.slice(0, q.limit) : rows;

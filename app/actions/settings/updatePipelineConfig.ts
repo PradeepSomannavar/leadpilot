@@ -6,14 +6,14 @@ import { revalidatePath } from "next/cache";
 
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
-import { respostaParaOperador } from "@/lib/erros/para-operador";
+import { operatorResponse } from "@/lib/errors/for-operator";
 import { pipelineConfigPatchSchema, type PipelineConfigPatch } from "@/lib/schemas/settings";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import {
-  mensagemDasRegrasQuePerdemOCampo,
-  regrasDeDataQuePerdemOCampo,
-} from "@/lib/automation/campo-do-gatilho-de-data";
+  rulesLosingFieldMessage,
+  dateRulesLosingField,
+} from "@/lib/automation/field-of-date-trigger";
 
 export type UpdatePipelineConfigResult =
   { ok: true } | { ok: false; error: string; details?: unknown };
@@ -35,10 +35,10 @@ export async function updatePipelineConfig(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const supabase = await createClient();
   const hdrs = await headers();
@@ -50,8 +50,8 @@ export async function updatePipelineConfig(
     .eq("id", pipelineId)
     .maybeSingle();
   if (readErr) {
-    return respostaParaOperador(readErr, {
-      contexto: "[pipeline.config] falha ao ler o pipeline",
+    return operatorResponse(readErr, {
+      contexto: "[pipeline.config] failed to read the pipeline",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },
     });
@@ -69,9 +69,8 @@ export async function updatePipelineConfig(
   const nextSettings: Record<string, unknown> = { ...currentSettings };
   if (parsed.data.fields !== undefined) nextSettings.fields = parsed.data.fields;
   if (parsed.data.lost_reasons !== undefined) nextSettings.lost_reasons = parsed.data.lost_reasons;
-  // #4437 — as categorias PRÓPRIAS do funil. A chave é gravada como veio,
-  // inclusive a lista VAZIA: `[]` é "escondi todas", e pular o vazio faria a
-  // tela esconder na aparência e a de fábrica voltar na próxima abertura.
+  // #4437 — the pipeline's OWN categories. The key is saved as received,
+  // including an EMPTY list:
   if (parsed.data.lost_reason_categories !== undefined) {
     nextSettings.lost_reason_categories = parsed.data.lost_reason_categories;
   }
@@ -86,48 +85,39 @@ export async function updatePipelineConfig(
   if (parsed.data.reabertura_campos !== undefined) {
     nextSettings.reabertura_campos = parsed.data.reabertura_campos;
   }
-  // #4076 — a janela em que o perdido recente volta a ser o MESMO card. `0` é
-  // o desligado e vai como veio: pular o zero deixaria a janela antiga gravada
-  // e quem desmarcasse a opção continuaria reabrindo card.
+  // #4076 — the window in which a recently lost deal returns as the SAME card. `0`
+  // means disabled and is saved as received:
   if (parsed.data.reabrir_perdido_dias !== undefined) {
     nextSettings.reabrir_perdido_dias = parsed.data.reabrir_perdido_dias;
   }
-  // A entrada do Inbox (issue #3011): a ETAPA em que a conversa nova vira card
-  // neste funil. Grava o bloco inteiro, e não campo a campo, porque `ativa` e
-  // `stage_id` são uma decisão só — desligar sem perder a etapa escolhida é o
-  // que a tela precisa poder fazer.
+  // Inbox entry (issue #3011): the STAGE where a new conversation becomes a card
+  // in this pipeline.
   if (parsed.data.entrada_do_inbox !== undefined) {
     nextSettings.entrada_do_inbox = parsed.data.entrada_do_inbox;
   }
-  // #2995 — o recorte de encerrados antigos do quadro. `0` é um valor com
-  // significado ("desliguei") e por isso a chave é gravada como veio: pular o
-  // zero deixaria o número antigo no banco e o quadro seguiria escondendo card
-  // de quem acabou de desligar a opção.
+  // #2995 — the board's cutoff for old closed deals. `0` has meaning ("disabled"),
+  // so the key is saved as received:
   if (parsed.data.ocultar_encerrados_dias !== undefined) {
     nextSettings.ocultar_encerrados_dias = parsed.data.ocultar_encerrados_dias;
   }
-  // OS ATALHOS DO CARD (#3487). A chave é gravada como veio, inclusive a lista
-  // VAZIA: `[]` é o "apaguei todos" que a tela precisa poder dizer, e pular o
-  // vazio deixaria os atalhos antigos no banco — a pessoa removeria o botão,
-  // salvaria, e ele continuaria no card. Quem já barrou o `javascript:` foi o
-  // schema, acima; aqui não há segunda régua a divergir.
+  // CARD SHORTCUTS (#3487). The key is saved as received, including an EMPTY list:
   if (parsed.data.atalhos !== undefined) {
     nextSettings.atalhos = parsed.data.atalhos;
   }
 
-  // Campo que passa a ser do Contato e que uma regra ativa do gatilho por data
-  // lê (#2791): a regra seguiria ligada e pararia de disparar em silêncio.
+  // A field becoming a Contact field that an active date-trigger rule reads (#2791):
+  // the rule would remain enabled and silently stop firing.
   if (parsed.data.fields !== undefined) {
-    const perdem = await regrasDeDataQuePerdemOCampo(
+    const lose = await dateRulesLosingField(
       supabase,
       activeOrg.orgId,
       pipelineId,
       currentSettings,
       nextSettings,
     );
-    if ("erro" in perdem) return { ok: false, error: perdem.erro };
-    if (perdem.nomes.length > 0) {
-      return { ok: false, error: mensagemDasRegrasQuePerdemOCampo(perdem.nomes, authUser.idioma) };
+    if ("erro" in lose) return { ok: false, error: lose.erro };
+    if (lose.nomes.length > 0) {
+      return { ok: false, error: rulesLosingFieldMessage(lose.nomes, authUser.idioma) };
     }
   }
 
@@ -135,10 +125,10 @@ export async function updatePipelineConfig(
     .from("crm_pipelines")
     .update({ vocabulary: nextVocabulary, settings: nextSettings })
     .eq("id", pipelineId);
-  // #3747: a frase da tela vem do mapeador; o texto do Postgres fica no log.
+  // #3747: the screen message comes from the mapper; Postgres text stays in the log.
   if (error) {
-    return respostaParaOperador(error, {
-      contexto: "[pipeline.config] falha ao gravar a configuração do pipeline",
+    return operatorResponse(error, {
+      contexto: "[pipeline.config] failed to save the pipeline settings",
       idioma: authUser.idioma,
       campos: { pipeline_id: pipelineId },
     });
@@ -155,24 +145,21 @@ export async function updatePipelineConfig(
       vocabulary_changed: !!parsed.data.vocabulary,
       fields_count: parsed.data.fields?.length ?? null,
       lost_reasons_count: parsed.data.lost_reasons?.length ?? null,
-      // #4437: quantas categorias o funil declara. Quais são NÃO entram na
-      // auditoria — o vocabulário é do negócio e a contagem já responde à
-      // pergunta que a auditoria faz ("mudou a configuração?").
+      // #4437: how many categories the pipeline declares. Their names do NOT enter
+      // the audit — the vocabulary is business data and the count answers …
       lost_reason_categories_count: parsed.data.lost_reason_categories?.length ?? null,
       won_reasons_count: parsed.data.won_reasons?.length ?? null,
       won_reason_required: parsed.data.won_reason_required ?? null,
       reabertura: parsed.data.reabertura ?? null,
-      // #4076: a janela (ou `0`, o desligamento) — decisão de quem opera, e o
-      // efeito dela é reabrir card existente, então fica registrado.
+      // #4076: the window (or `0` to disable) is an operator decision whose effect
+      // is reopening an existing card, so it is recorded.
       reabrir_perdido_dias: parsed.data.reabrir_perdido_dias ?? null,
       entrada_do_inbox_ativa: parsed.data.entrada_do_inbox?.ativa ?? null,
-      // #2995: quantos cards o quadro deixa de mostrar é decisão de quem opera
-      // — a auditoria registra o número (ou `0`, o desligamento).
+      // #2995: how many cards the board stops showing is an operator decision —
+      // the audit records the number (or `0` to disable).
       ocultar_encerrados_dias: parsed.data.ocultar_encerrados_dias ?? null,
-      // #3487: quantos atalhos o funil passa a oferecer. O CONTEÚDO não entra
-      // na auditoria de propósito — o link montado carrega dado do cliente, e a
-      // auditoria é lida por quem administra, não necessariamente por quem vê o
-      // contato.
+      // #3487: how many shortcuts the pipeline offers. Their CONTENT is
+      // intentionally excluded from the audit — assembled links contain customer data, and …
       atalhos_count: parsed.data.atalhos?.length ?? null,
     },
   });

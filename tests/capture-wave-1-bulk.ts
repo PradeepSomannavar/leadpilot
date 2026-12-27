@@ -1,30 +1,11 @@
-/**
- * Wave 1 — prova do caminho de ATRIBUIÇÃO EM MASSA sobre lead de dono AGENTE.
- *
- * Este é o caso que, antes do helper `resolveOwnerPatch`, quebrava de dois
- * jeitos: mandar só `owner_user_id` sobre um lead de dono agente viola
- * `crm_leads_owner_kind_coherence` (23514) e **derruba o lote inteiro**; e um
- * lead que ganha dono sem `owner_kind` vira drift silencioso.
- *
- * Prova na tela: selecionar o card do agente, atribuir a um humano pelo lote,
- * e verificar que a operação conclui e o card troca de dono. Ao fim, devolve o
- * lead ao agente rodando o seed — o fixture sai como entrou.
- *
- * Run: E2E_PORT=3020 npx tsx tests/capture-wave-1-bulk.ts
- */
 
 import { chromium } from "@playwright/test";
 
 import { cardLocator, gotoBoard, login, shotPage } from "./qa-helpers";
 
-const LEAD_AGENTE = "Rogério Paiva — avaliação inicial";
-/**
- * O menu de LOTE só oferece "Eu" e "Remover responsável" — nem outros humanos,
- * nem agentes. Então o alvo é "Eu", que é o próprio manager logado. Isso ainda
- * exercita o caminho que quebrava: humano sobre lead de dono AGENTE.
- */
-const ITEM_MENU = "Eu";
-const HUMANO = "E2E Manager";
+const LEAD_AGENT = "Rogério Paiva — avaliação inicial";
+const ITEM_MENU = "Me";
+const HUMAN = "E2E Manager";
 
 async function main(): Promise<void> {
   const browser = await chromium.launch();
@@ -32,10 +13,10 @@ async function main(): Promise<void> {
     await browser.newContext({ viewport: { width: 1440, height: 900 } })
   ).newPage();
 
-  const erros: string[] = [];
+  const errors: string[] = [];
   const http400: string[] = [];
   page.on("console", (m) => {
-    if (m.type() === "error") erros.push(m.text());
+    if (m.type() === "error") errors.push(m.text());
   });
   page.on("response", (r) => {
     if (r.status() >= 400 && !r.url().includes("/monitoring")) {
@@ -46,31 +27,31 @@ async function main(): Promise<void> {
   await login(page, "manager");
   await gotoBoard(page);
 
-  const { card } = await cardLocator(page, LEAD_AGENTE);
-  const antes = await card.textContent();
-  console.info(`[antes] card: ${(antes ?? "").replace(/\s+/g, " ").slice(0, 80)}`);
+  const { card } = await cardLocator(page, LEAD_AGENT);
+  const before = await card.textContent();
+  console.info(`[antes] card: ${(before ?? "").replace(/\s+/g, " ").slice(0, 80)}`);
 
-  // seleciona o card (clique simples seleciona; ctrl/meta acumula)
+
   await card.click();
-  const barra = page.getByText(/\d+ selecionado/);
-  await barra.waitFor({ state: "visible", timeout: 10_000 });
-  console.info(`[selecao] ${await barra.textContent()}`);
+  const bar = page.getByText(/\d+ selecionado/);
+  await bar.waitFor({ state: "visible", timeout: 10_000 });
+  console.info(`[selecao] ${await bar.textContent()}`);
   await shotPage(page, "wave-1-bulk-selecionado.png", false);
 
   await page.getByRole("button", { name: /Atribuir a/ }).click();
-  const alvo = page.getByRole("menuitem", { name: ITEM_MENU, exact: true }).first();
-  if ((await alvo.count()) === 0) {
-    const itens = await page.getByRole("menuitem").allTextContents();
+  const target = page.getByRole("menuitem", { name: ITEM_MENU, exact: true }).first();
+  if ((await target.count()) === 0) {
+    const items = await page.getByRole("menuitem").allTextContents();
     throw new Error(
       `[bulk] item "${ITEM_MENU}" não aparece no menu de atribuição em massa.\n` +
-        `Itens presentes: ${itens.map((t) => `"${t}"`).join(", ")}`,
+        `Itens presentes: ${items.map((t) => `"${t}"`).join(", ")}`,
     );
   }
-  await alvo.click();
+  await target.click();
   await page.waitForTimeout(2500);
 
-  const depois = await cardLocator(page, LEAD_AGENTE);
-  const estado = await depois.card.evaluate((el: Element) => {
+  const after = await cardLocator(page, LEAD_AGENT);
+  const state = await after.card.evaluate((el: Element) => {
     const badge = el.querySelector("[aria-label^='Responsável:']");
     const avatar = badge?.querySelector("span[aria-hidden]");
     const cls = avatar?.className ?? "";
@@ -82,12 +63,12 @@ async function main(): Promise<void> {
   });
 
   const ok =
-    estado.aria === `Responsável: ${HUMANO}` && estado.preenchido && !estado.vazadoComAnel;
+    state.aria === `Responsável: ${HUMAN}` && state.preenchido && !state.vazadoComAnel;
   console.info(
-    `${ok ? "PASS" : "FALHA"}  lote atribuiu humano sobre lead de dono AGENTE — aria="${estado.aria}" preenchido=${estado.preenchido} vazadoComAnel=${estado.vazadoComAnel}`,
+    `${ok ? "PASS" : "FALHA"}  lote atribuiu humano sobre lead de dono AGENTE — aria="${state.aria}" preenchido=${state.preenchido} vazadoComAnel=${state.vazadoComAnel}`,
   );
   console.info(`  HTTP >=400 durante a operação: ${http400.length ? http400.join(" | ") : "nenhum"}`);
-  console.info(`  erros de console: ${erros.length ? erros.slice(0, 2).join(" | ") : "nenhum"}`);
+  console.info(`  erros de console: ${errors.length ? errors.slice(0, 2).join(" | ") : "nenhum"}`);
   await shotPage(page, "wave-1-bulk-apos-atribuir.png", false);
 
   await browser.close();

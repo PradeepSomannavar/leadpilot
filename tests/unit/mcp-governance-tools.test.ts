@@ -1,8 +1,3 @@
-/**
- * G6-01 acceptance 6 — unit por tool nova de governança, contra os handlers REAIS
- * (ctx.supabase stub). Cobre: sucesso, cross-org negado, input inválido,
- * idempotência (assign) e números exatos (queue_status).
- */
 import { describe, expect, it, vi } from "vitest";
 
 import {
@@ -17,7 +12,7 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const CONV = "44444444-4444-4444-8444-444444444444";
-const USER_A = "11111111-1111-4111-8111-111111111111";
+const USER = "11111111-1111-4111-8111-111111111111";
 const USER_B = "33333333-3333-4333-8333-333333333333";
 
 interface Query {
@@ -26,18 +21,18 @@ interface Query {
   count: boolean;
   terminal: "maybeSingle" | "then";
 }
-type Resolver = (q: Query) => { data?: unknown; count?: number; error?: unknown };
+type Resolve = (q: Query) => { data?: unknown; count?: number; error?: unknown };
 
 interface Captures {
   rpc: Array<{ fn: string; args: Record<string, unknown> }>;
   updates: Array<{ table: string; values: Record<string, unknown> }>;
   inserts: Array<{ table: string; values: Record<string, unknown> }>;
   rpcResult: { data: unknown; error: unknown };
-  /** Resultados de rpc consumidos EM ORDEM (simula corrida); fallback rpcResult. */
+
   rpcResults?: Array<{ data: unknown; error: unknown }>;
 }
 
-function makeSupabase(resolve: Resolver, cap: Captures) {
+function makeSupabase(resolve: Resolve, cap: Captures) {
   const from = (table: string) => {
     const q: Query = { table, select: null, count: false, terminal: "then" };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -62,8 +57,8 @@ function makeSupabase(resolve: Resolver, cap: Captures) {
         return Promise.resolve({ data: null, error: null });
       },
       maybeSingle: () => Promise.resolve(resolve({ ...q, terminal: "maybeSingle" })),
-      then: (res: (v: unknown) => unknown) =>
-        Promise.resolve(resolve({ ...q, terminal: "then" })).then(res),
+      then: (response: (v: unknown) => unknown) =>
+        Promise.resolve(resolve({ ...q, terminal: "then" })).then(response),
     };
     return chain;
   };
@@ -87,7 +82,7 @@ function makeCap(over: Partial<Captures> = {}): Captures {
   };
 }
 
-function makeCtx(resolve: Resolver, cap: Captures): McpContext {
+function makeCtx(resolve: Resolve, cap: Captures): McpContext {
   return {
     organizationId: ORG,
     role: "agent",
@@ -99,33 +94,29 @@ function makeCtx(resolve: Resolver, cap: Captures): McpContext {
   } as McpContext;
 }
 
-// ---------------------------------------------------------------------------
-// crm_assign_conversation
-// ---------------------------------------------------------------------------
-
 describe("crm_assign_conversation", () => {
-  const convAssigned = (owner: string | null): Resolver => (q) =>
+  const convAssigned = (owner: string | null): Resolve => (q) =>
     q.table === "conversations" && q.terminal === "maybeSingle"
       ? { data: { id: CONV, organization_id: ORG, assigned_to_user_id: owner }, error: null }
       : { data: null, error: null };
 
-  it("sucesso: transfere e chama fn_conversation_assign (evento na fn)", async () => {
+  it("success: transfers and calls fn_conversation_assign (event in fn)", async () => {
     const cap = makeCap();
-    const res = (await crmAssignConversation.handler(
-      { conversation_id: CONV, to_user_id: USER_A, reason: "transfer" },
+    const response = (await crmAssignConversation.handler(
+      { conversation_id: CONV, to_user_id: USER, reason: "transfer" },
       makeCtx(convAssigned(null), cap),
     )) as { assigned: boolean; assigned_to_user_id: string | null; idempotent: boolean };
 
-    expect(res.assigned).toBe(true);
-    expect(res.idempotent).toBe(false);
-    expect(res.assigned_to_user_id).toBe(USER_A);
+    expect(response.assigned).toBe(true);
+    expect(response.idempotent).toBe(false);
+    expect(response.assigned_to_user_id).toBe(USER);
     expect(cap.rpc).toEqual([
       {
         fn: "fn_conversation_assign",
         args: {
           p_organization_id: ORG,
           p_conversation_id: CONV,
-          p_to_user_id: USER_A,
+          p_to_user_id: USER,
           p_reason: "transfer",
           p_expected_assignee: null,
           p_enforce_expected: true,
@@ -135,68 +126,68 @@ describe("crm_assign_conversation", () => {
     ]);
   });
 
-  it("dentro do turno, informa o job de origem (é o que impede a revogação do próprio turno)", async () => {
+  it("within the shift, informs the originating job (this is what prevents the shift itself from being revoked)", async () => {
     const cap = makeCap();
     const ctx = makeCtx(convAssigned(null), cap);
-    // `sourceJobId` é do RUNTIME: o modelo não escreve este campo, e é por isso
-    // que ele pode poupar o job da revogação sem abrir porta para a IA.
+
+
     await crmAssignConversation.handler(
-      { conversation_id: CONV, to_user_id: USER_A, reason: "transfer" },
+      { conversation_id: CONV, to_user_id: USER, reason: "transfer" },
       { ...ctx, sourceJobId: "job-do-turno" },
     );
     expect(cap.rpc[0]!.args.p_source_job_id).toBe("job-do-turno");
   });
 
-  it("fora do turno (rota MCP, Inbox), não informa origem: nulo", async () => {
+  it("out of turn (MCP route, Inbox), does not inform origin: null", async () => {
     const cap = makeCap();
     await crmAssignConversation.handler(
-      { conversation_id: CONV, to_user_id: USER_A, reason: "transfer" },
+      { conversation_id: CONV, to_user_id: USER, reason: "transfer" },
       makeCtx(convAssigned(null), cap),
     );
     expect(cap.rpc[0]!.args.p_source_job_id).toBeNull();
   });
 
-  it("corrida: 2 assigns idênticos ⇒ optimistic lock deixa 1 evento (2º idempotente)", async () => {
-    // Ambos leem o dono antigo (null). 1º rpc vence (1 row+evento); 2º rpc perde
-    // o lock (0 rows) e, no recheck, vê o dono já = alvo ⇒ idempotente, SEM 2º evento.
-    const raceResolve: Resolver = (q) => {
+  it("run: 2 identical assigns ⇒ optimistic lock leaves 1 event (2nd idempotent)", async () => {
+
+
+    const raceResolve: Resolve = (q) => {
       if (q.table === "conversations" && q.terminal === "maybeSingle") {
-        // fetch inicial lê dono antigo; recheck (select curto) lê o dono já aplicado.
-        const owner = q.select === "assigned_to_user_id" ? USER_A : null;
+
+        const owner = q.select === "assigned_to_user_id" ? USER : null;
         return { data: { id: CONV, organization_id: ORG, assigned_to_user_id: owner }, error: null };
       }
       return { data: null, error: null };
     };
-    const input = { conversation_id: CONV, to_user_id: USER_A, reason: "transfer" as const };
+    const input = { conversation_id: CONV, to_user_id: USER, reason: "transfer" as const };
 
     const capWin = makeCap({ rpcResults: [{ data: [{ id: CONV }], error: null }] });
     const first = (await crmAssignConversation.handler(input, makeCtx(raceResolve, capWin))) as {
       idempotent: boolean;
     };
     expect(first.idempotent).toBe(false);
-    expect(capWin.rpc).toHaveLength(1); // 1 chamada ⇒ 1 evento (na fn)
+    expect(capWin.rpc).toHaveLength(1);
 
-    const capLose = makeCap({ rpcResults: [{ data: [], error: null }] }); // perdeu o lock
+    const capLose = makeCap({ rpcResults: [{ data: [], error: null }] });
     const second = (await crmAssignConversation.handler(input, makeCtx(raceResolve, capLose))) as {
       idempotent: boolean;
       assigned_to_user_id: string | null;
     };
-    expect(second.idempotent).toBe(true); // recheck: dono já = alvo ⇒ sem evento novo
-    expect(second.assigned_to_user_id).toBe(USER_A);
+    expect(second.idempotent).toBe(true);
+    expect(second.assigned_to_user_id).toBe(USER);
   });
 
-  it("idempotente: já está com o dono alvo ⇒ não duplica evento (sem rpc)", async () => {
+  it("idempotent: already with the target owner ⇒ does not duplicate event (without rpc)", async () => {
     const cap = makeCap();
-    const res = (await crmAssignConversation.handler(
-      { conversation_id: CONV, to_user_id: USER_A, reason: "transfer" },
-      makeCtx(convAssigned(USER_A), cap),
+    const response = (await crmAssignConversation.handler(
+      { conversation_id: CONV, to_user_id: USER, reason: "transfer" },
+      makeCtx(convAssigned(USER), cap),
     )) as { idempotent: boolean };
 
-    expect(res.idempotent).toBe(true);
+    expect(response.idempotent).toBe(true);
     expect(cap.rpc).toEqual([]);
   });
 
-  it("cross-org negado: fn RAISE (guard INB-06a) ⇒ erro", async () => {
+  it("cross-org denied: fn RAISE (guard INB-06a) ⇒ error", async () => {
     const cap = makeCap({ rpcResult: { data: null, error: { message: "destino não é membro" } } });
     await expect(
       crmAssignConversation.handler(
@@ -206,7 +197,7 @@ describe("crm_assign_conversation", () => {
     ).rejects.toThrow(/membro/);
   });
 
-  it("input inválido: to_user_id null com reason=transfer ⇒ ZodError", async () => {
+  it("invalid input: to_user_id null with reason=transfer ⇒ ZodError", async () => {
     const cap = makeCap();
     await expect(
       crmAssignConversation.handler(
@@ -218,39 +209,35 @@ describe("crm_assign_conversation", () => {
     expect(cap.rpc).toEqual([]);
   });
 
-  it("conversa de outra org (não encontrada no filtro) ⇒ erro", async () => {
+  it("conversation from another org (not found in filter) ⇒ error", async () => {
     const cap = makeCap();
     await expect(
       crmAssignConversation.handler(
-        { conversation_id: CONV, to_user_id: USER_A, reason: "transfer" },
+        { conversation_id: CONV, to_user_id: USER, reason: "transfer" },
         makeCtx(() => ({ data: null, error: null }), cap),
       ),
     ).rejects.toThrow(/conversation_not_found/);
   });
 });
 
-// ---------------------------------------------------------------------------
-// crm_manage_tags
-// ---------------------------------------------------------------------------
-
 describe("crm_manage_tags", () => {
-  const withTags = (table: string, tags: string[] | null): Resolver => (q) =>
+  const withTags = (table: string, tags: string[] | null): Resolve => (q) =>
     q.terminal === "maybeSingle" && q.table === table
       ? { data: { id: CONV, tags }, error: null }
       : { data: null, error: null };
 
   it("add/remove normaliza (lowercase) e persiste; audit action por kind", async () => {
     const cap = makeCap();
-    const res = (await crmManageTags.handler(
+    const response = (await crmManageTags.handler(
       { target_kind: "conversation", target_id: CONV, add: ["VIP"], remove: ["a"] },
       makeCtx(withTags("conversations", ["a", "b"]), cap),
     )) as { tags: string[] };
 
-    expect(res.tags.sort()).toEqual(["b", "vip"]);
+    expect(response.tags.sort()).toEqual(["b", "vip"]);
     expect(cap.updates).toContainEqual({ table: "conversations", values: { tags: ["b", "vip"] } });
   });
 
-  it("contact: usa tabela contacts", async () => {
+  it("contact: uses contacts table", async () => {
     const cap = makeCap();
     await crmManageTags.handler(
       { target_kind: "contact", target_id: CONV, add: ["novo"], remove: undefined },
@@ -259,21 +246,18 @@ describe("crm_manage_tags", () => {
     expect(cap.updates).toContainEqual({ table: "contacts", values: { tags: ["novo"] } });
   });
 
-  // O que já estava gravado pode estar em caixa mista no banco (dado anterior à
-  // #1224): sem normalizar o que está lá, `remove: ["vip"]` não alcança o "VIP" e
-  // o marcador fica impossível de tirar pela MCP.
-  it("contact: remove alcança o marcador gravado em caixa mista", async () => {
+  it("contact: remove reaches the marker recorded in mixed case", async () => {
     const cap = makeCap();
-    const res = (await crmManageTags.handler(
+    const response = (await crmManageTags.handler(
       { target_kind: "contact", target_id: CONV, add: undefined, remove: ["vip"] },
       makeCtx(withTags("contacts", ["VIP"]), cap),
     )) as { tags: string[] };
 
-    expect(res.tags).toEqual([]);
+    expect(response.tags).toEqual([]);
     expect(cap.updates).toContainEqual({ table: "contacts", values: { tags: [] } });
   });
 
-  it("tag > 40 chars rejeitada", async () => {
+  it("tag > 40 chars rejected", async () => {
     const cap = makeCap();
     await expect(
       crmManageTags.handler(
@@ -283,7 +267,7 @@ describe("crm_manage_tags", () => {
     ).rejects.toThrow();
   });
 
-  it("> 20 tags rejeitada", async () => {
+  it("> 20 tags rejected", async () => {
     const cap = makeCap();
     const existing = Array.from({ length: 20 }, (_, i) => `t${i}`);
     await expect(
@@ -294,7 +278,7 @@ describe("crm_manage_tags", () => {
     ).rejects.toThrow();
   });
 
-  it("alvo inexistente / cross-org ⇒ erro", async () => {
+  it("non-existent target / cross-org ⇒ error", async () => {
     const cap = makeCap();
     await expect(
       crmManageTags.handler(
@@ -304,7 +288,7 @@ describe("crm_manage_tags", () => {
     ).rejects.toThrow(/target_not_found/);
   });
 
-  it("sem add nem remove ⇒ erro", async () => {
+  it("no add or remove ⇒ error", async () => {
     const cap = makeCap();
     await expect(
       crmManageTags.handler(
@@ -315,29 +299,25 @@ describe("crm_manage_tags", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// crm_manage_tags — o evento "ganhou tag", igual à tela
-// ---------------------------------------------------------------------------
-
-describe("crm_manage_tags emite tag_added como a tela", () => {
+describe("crm_manage_tags emits tag_added as screen", () => {
   const CONTACT = "55555555-5555-4555-8555-555555555555";
   const emitidos = (cap: Captures) =>
     cap.rpc.filter((c) => c.fn === "emit_event").map((c) => c.args);
-  const linha = (table: string, row: Record<string, unknown>): Resolver => (q) =>
+  const rowLocal = (table: string, row: Record<string, unknown>): Resolve => (q) =>
     q.terminal === "maybeSingle" && q.table === table
       ? { data: row, error: null }
       : { data: null, error: null };
 
-  it("contact: tag nova emite contact.tag_added só com as novas, e a origem do atendimento", async () => {
+  it("contact: new tag emits contact.tag_added only with new ones, and the origin of the service", async () => {
     const cap = makeCap({ rpcResult: { data: { observado: true }, error: null } });
     await crmManageTags.handler(
       { target_kind: "contact", target_id: CONTACT, add: ["VCA", "antiga"], remove: undefined },
-      makeCtx(linha("contacts", { id: CONTACT, tags: ["antiga"] }), cap),
+      makeCtx(rowLocal("contacts", { id: CONTACT, tags: ["antiga"] }), cap),
     );
 
-    const [evento, ...resto] = emitidos(cap);
-    expect(resto).toEqual([]);
-    expect(evento).toMatchObject({
+    const [event, ...rest] = emitidos(cap);
+    expect(rest).toEqual([]);
+    expect(event).toMatchObject({
       p_event_type: "contact.tag_added",
       p_entity_kind: "contact",
       p_entity_id: CONTACT,
@@ -354,11 +334,11 @@ describe("crm_manage_tags emite tag_added como a tela", () => {
     });
   });
 
-  it("lead: tag nova emite lead.tag_added com a origem do contato do card", async () => {
+  it("lead: new tag emits lead.tag_added with the origin of the card contact", async () => {
     const cap = makeCap({ rpcResult: { data: { observado: true }, error: null } });
     await crmManageTags.handler(
       { target_kind: "lead", target_id: CONV, add: ["vca"], remove: undefined },
-      makeCtx(linha("crm_leads", { id: CONV, tags: [], contact_id: CONTACT }), cap),
+      makeCtx(rowLocal("crm_leads", { id: CONV, tags: [], contact_id: CONTACT }), cap),
     );
 
     expect(emitidos(cap)).toEqual([
@@ -375,52 +355,48 @@ describe("crm_manage_tags emite tag_added como a tela", () => {
     });
   });
 
-  it("tag que o contato já tinha não emite", async () => {
+  it("tag that the contact already had does not issue", async () => {
     const cap = makeCap();
     await crmManageTags.handler(
       { target_kind: "contact", target_id: CONTACT, add: ["vca"], remove: undefined },
-      makeCtx(linha("contacts", { id: CONTACT, tags: ["vca"] }), cap),
+      makeCtx(rowLocal("contacts", { id: CONTACT, tags: ["vca"] }), cap),
     );
     expect(emitidos(cap)).toEqual([]);
   });
 
-  it("só remover não emite", async () => {
+  it("just remove it does not emit", async () => {
     const cap = makeCap();
     await crmManageTags.handler(
       { target_kind: "contact", target_id: CONTACT, add: undefined, remove: ["vca"] },
-      makeCtx(linha("contacts", { id: CONTACT, tags: ["vca"] }), cap),
+      makeCtx(rowLocal("contacts", { id: CONTACT, tags: ["vca"] }), cap),
     );
     expect(emitidos(cap)).toEqual([]);
   });
 
-  it("conversa não tem evento de tag: não emite", async () => {
+  it("conversation has no tag event: does not emit", async () => {
     const cap = makeCap();
     await crmManageTags.handler(
       { target_kind: "conversation", target_id: CONV, add: ["vca"], remove: undefined },
-      makeCtx(linha("conversations", { id: CONV, tags: [] }), cap),
+      makeCtx(rowLocal("conversations", { id: CONV, tags: [] }), cap),
     );
     expect(emitidos(cap)).toEqual([]);
   });
 
-  it("falha ao emitir não desfaz a tag gravada", async () => {
+  it("failure to issue does not undo the recorded tag", async () => {
     const cap = makeCap({ rpcResult: { data: null, error: { message: "fora do ar" } } });
-    const res = (await crmManageTags.handler(
+    const response = (await crmManageTags.handler(
       { target_kind: "contact", target_id: CONTACT, add: ["vca"], remove: undefined },
-      makeCtx(linha("contacts", { id: CONTACT, tags: [] }), cap),
+      makeCtx(rowLocal("contacts", { id: CONTACT, tags: [] }), cap),
     )) as { tags: string[] };
-    expect(res.tags).toEqual(["vca"]);
+    expect(response.tags).toEqual(["vca"]);
     expect(cap.updates).toContainEqual({ table: "contacts", values: { tags: ["vca"] } });
   });
 });
 
-// ---------------------------------------------------------------------------
-// crm_get_queue_status
-// ---------------------------------------------------------------------------
-
 describe("crm_get_queue_status", () => {
   const now = new Date("2026-07-18T12:00:00.000Z");
-  // Fila: 3 conversas esperando 10/20/30s ⇒ avg 20s. 2 atendentes elegíveis.
-  const resolve: Resolver = (q) => {
+
+  const resolve: Resolve = (q) => {
     if (q.table === "conversations" && q.select === "awaiting_since") {
       return {
         data: [
@@ -432,7 +408,7 @@ describe("crm_get_queue_status", () => {
       };
     }
     if (q.table === "user_organizations") {
-      return { data: [{ user_id: USER_A }, { user_id: USER_B }], error: null };
+      return { data: [{ user_id: USER }, { user_id: USER_B }], error: null };
     }
     if (["channel_sessions", "channel_routing_policies", "channel_routing_responsibles"].includes(q.table)) {
       throw new Error("organization_summary must not resolve an individual channel policy");
@@ -440,7 +416,7 @@ describe("crm_get_queue_status", () => {
     if (q.table === "attendant_availability") {
       return {
         data: [
-          { user_id: USER_A, capacity: 5, schedule: {} },
+          { user_id: USER, capacity: 5, schedule: {} },
           { user_id: USER_B, capacity: 5, schedule: {} },
         ],
         error: null,
@@ -449,29 +425,29 @@ describe("crm_get_queue_status", () => {
     return { data: [], error: null };
   };
 
-  it("números exatos: queue_size=3, avg_wait_seconds=20, online_eligible_count=2", async () => {
+  it("exact numbers: queue_size=3, avg_wait_seconds=20, online_eligible_count=2", async () => {
     const cap = makeCap();
-    const res = await getQueueStatus(
+    const response = await getQueueStatus(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       makeSupabase(resolve, cap) as any,
       ORG,
       now,
     );
-    expect(res).toEqual({ queue_size: 3, avg_wait_seconds: 20, online_eligible_count: 2 });
+    expect(response).toEqual({ queue_size: 3, avg_wait_seconds: 20, online_eligible_count: 2 });
   });
 
-  it("disponibilidade sem membership ativa não conta como elegível", async () => {
-    const onlyA: Resolver = (q) => q.table === "user_organizations"
-      ? { data: [{ user_id: USER_A }], error: null } : resolve(q);
-    const res = await getQueueStatus(
+  it("Availability without active membership does not count as eligible", async () => {
+    const only: Resolve = (q) => q.table === "user_organizations"
+      ? { data: [{ user_id: USER }], error: null } : resolve(q);
+    const response = await getQueueStatus(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      makeSupabase(onlyA, makeCap()) as any, ORG, now,
+      makeSupabase(only, makeCap()) as any, ORG, now,
     );
-    expect(res).toEqual({ queue_size: 3, avg_wait_seconds: 20, online_eligible_count: 1 });
+    expect(response).toEqual({ queue_size: 3, avg_wait_seconds: 20, online_eligible_count: 1 });
   });
 
-  it("erro ao ler membership não é publicado como zero elegíveis", async () => {
-    const failed: Resolver = (q) => q.table === "user_organizations"
+  it("error reading membership is not published as zero eligible", async () => {
+    const failed: Resolve = (q) => q.table === "user_organizations"
       ? { data: null, error: { message: "membership unavailable" } } : resolve(q);
     await expect(getQueueStatus(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -479,10 +455,10 @@ describe("crm_get_queue_status", () => {
     )).rejects.toThrow("membership unavailable");
   });
 
-  it("tool handler retorna o shape documentado", async () => {
+  it("tool handler returns the documented shape", async () => {
     const cap = makeCap();
-    const res = (await crmGetQueueStatus.handler({}, makeCtx(resolve, cap))) as Record<string, unknown>;
-    expect(Object.keys(res).sort()).toEqual([
+    const response = (await crmGetQueueStatus.handler({}, makeCtx(resolve, cap))) as Record<string, unknown>;
+    expect(Object.keys(response).sort()).toEqual([
       "avg_wait_seconds",
       "online_eligible_count",
       "queue_size",

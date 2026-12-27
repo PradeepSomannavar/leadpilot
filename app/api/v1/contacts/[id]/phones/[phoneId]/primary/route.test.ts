@@ -1,12 +1,3 @@
-/**
- * POST /api/v1/contacts/[id]/phones/[phoneId]/primary — "Tornar principal" (Spec 31, B2, item 6).
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Trocar um dos três ids na chamada da RPC (ex.: `p_extra: id`): o caso
- *   "chama a RPC com os três ids" cai.
- * - Tratar `P0002` como 500: o caso "P0002 → 404" cai.
- * - Fazer a troca por update direto em vez da RPC: o caso da RPC cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -21,25 +12,25 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 const EXTRA = "55555555-5555-4555-8555-555555555555";
 
-function fakeSupabase(resposta: { error?: { code?: string; message: string } | null }) {
-  const chamadas: Array<{ nome: string; args: unknown }> = [];
-  const cliente = {
-    rpc: (nome: string, args: unknown) => {
-      chamadas.push({ nome, args });
-      return Promise.resolve({ data: null, error: resposta.error ?? null });
+function fakeSupabase(response: { error?: { code?: string; message: string } | null }) {
+  const calls: Array<{ nome: string; args: unknown }> = [];
+  const client = {
+    rpc: (functionName: string, args: unknown) => {
+      calls.push({ nome: functionName, args });
+      return Promise.resolve({ data: null, error: response.error ?? null });
     },
   };
-  return { cliente, chamadas };
+  return { cliente: client, chamadas: calls };
 }
 
 function req() {
   return new NextRequest("http://localhost/x", { method: "POST" });
 }
 
-const CONTEXTO = { params: Promise.resolve({ id: CONTATO, phoneId: EXTRA }) };
+const context = { params: Promise.resolve({ id: CONTACT, phoneId: EXTRA }) };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -51,35 +42,35 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/contacts/[id]/phones/[phoneId]/primary", () => {
-  it("chama fn_tornar_telefone_principal com organização, ficha e extra, e audita a troca", async () => {
-    const { cliente, chamadas } = fakeSupabase({ error: null });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+  it("calls fn_tornar_telefone_principal with organization, record, and extra, and audits the change", async () => {
+    const { cliente: client, chamadas: calls } = fakeSupabase({ error: null });
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { POST } = await import("./route");
 
-    const res = await POST(req(), CONTEXTO);
+    const response = await POST(req(), context);
 
-    expect(res.status).toBe(200);
-    expect(chamadas).toEqual([
+    expect(response.status).toBe(200);
+    expect(calls).toEqual([
       {
         nome: "fn_tornar_telefone_principal",
-        args: { p_org: ORG, p_contato: CONTATO, p_extra: EXTRA },
+        args: { p_org: ORG, p_contato: CONTACT, p_extra: EXTRA },
       },
     ]);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "contact.primary_phone_changed", resourceId: CONTATO }),
+      expect.objectContaining({ action: "contact.primary_phone_changed", resourceId: CONTACT }),
     );
   });
 
-  it("P0002 da função (extra que não é desta ficha) → 404, e sem audit", async () => {
-    const { cliente } = fakeSupabase({
+  it("P0002 from the function (extra number does not belong to this record) → 404, without audit", async () => {
+    const { cliente: client } = fakeSupabase({
       error: { code: "P0002", message: "telefone_extra_indisponivel" },
     });
-    vi.mocked(createClient).mockResolvedValue(cliente as never);
+    vi.mocked(createClient).mockResolvedValue(client as never);
     const { POST } = await import("./route");
 
-    const res = await POST(req(), CONTEXTO);
+    const response = await POST(req(), context);
 
-    expect(res.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 });

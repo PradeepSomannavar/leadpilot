@@ -1,36 +1,36 @@
 #!/usr/bin/env bash
-# ── install.sh: o portão de memória da #1955 decide ANTES de construir (#2631) ─
+# ── install.sh: #1955 memory gate decides BEFORE building (#2631) ─
 #
-# O DEFEITO: os dois scripts do kit decidiam diferente na MESMA falha. Quando o
-# `docker compose up -d` morre porque a imagem do `app` não veio (registro fora
-# do ar, tag ainda publicando, arquitetura da VPS diferente da das imagens
-# publicadas), o `update.sh` consultava `build_local_permitido` — o portão da
-# #1955 — e RECUSAVA construir sem resposta do registro; o `install.sh` chamava
-# `construir_aqui_e_subir` direto, sem o portão, e uma instalação nova gastava
-# a memória da VPS no `next-build` (OOM) com o registro fora. A assimetria foi
-# registrada na triagem do #2517.
+# THE DEFECT: the two kit scripts decided differently on the SAME failure.
+# When `docker compose up -d` dies because `app`'s image did not arrive
+# (registration down, tag still publishing, VPS architecture different from
+# that of the published images), `update.sh` consulted
+# `build_local_permitido` — the gate of #1955 — and REFUSED to build without a
+# response from the registry; `install.sh` called `construir_aqui_e_subir`
+# directly, without the gate, and a new installation used up the VPS memory on
+# `next-build` (OOM) with the registration out. Asymmetry was recorded in the #2517 triage.
 #
-# O QUE ESTE ARQUIVO PROVA — o install.sh de ponta a ponta, com docker, curl,
-# crontab e uname substituídos por dublês (nenhum contêiner sobe, nenhum arquivo
-# fora do sandbox):
+# WHAT THIS FILE PROVES — the install.sh end to end,
+# with docker, curl, crontab and uname replaced by doubles
+# (no containers going up, no files outside the sandbox):
 #
-#   1. PORTÃO FECHADO: a sonda do registro não responde E o `up -d` falhou →
-#      o install NÃO constrói. Morre (RC 1) com a mensagem própria da
-#      instalação, que diz o que não respondeu, o que fazer em seguida e como
-#      construir de propósito — e o `docker-compose.build.yml` nunca é tocado.
-#   2. PORTÃO ABERTO: o registro responde E o `up -d` falhou → constrói aqui.
-#      É a recuperação de arquitetura do #1060/#1143 e ela não pode sumir.
-#   3. O ESCAPE DE PROPÓSITO: registro fora + DESKCOMM_BUILD_LOCAL=1 → o pedido
-#      humano abre o portão e o install constrói.
-#   4. A ESPERA é a mesma do update.sh: a sonda que o portão faz é a função
-#      compartilhada `veredito_das_imagens_da_release`, e ela corre sob
-#      `com_prazo 20` por imagem — um resolver travado não prende a instalação.
+#   1. GATE CLOSED: registry probe does not respond AND `up -d` failed →
+#      install does NOT build. It dies (RC 1) with the installation's own
+#      message, which says what didn't respond, what to do next and how to
+#      build on purpose — and `docker-compose.build.yml` is never touched.
+#   2. GATE OPEN: registry responds And `up -d` failed → build here.
+#      It is the recovery of the #1060/#1143 architecture and it cannot disappear.
+#   3. THE PURPOSE ESCAPE: record out + DESKCOMM_BUILD_LOCAL=1 → the order
+#      human opens the gate and install builds.
+#   4. WAITING is the same as update.sh: the probe that the gate makes is the function
+#      shared `veredito_das_imagens_da_release`, and it runs under
+#      `com_prazo 20` per image — a stuck resolver does not arrest the installation.
 #
-# Os dois lados são o espelho do que o update.sh já tem (tests/shell/
-# atualizacao-preflight-e-rollback.test.sh e update-guard.test.sh exercitam o
-# mesmo portão no outro script).
+# The two sides are a mirror of what update.sh already has
+# (tests/shell/ atualizacao-preflight-e-rollback.test.sh and
+# update-guard.test.sh exercise the same gate in the other script).
 #
-# NÃO prova nada sobre uma VPS de verdade: nenhum contêiner sobe.
+# It DOES NOT prove anything about a real VPS: no container goes up.
 #
 #   bash tests/shell/install-portao-do-build.test.sh
 set -uo pipefail
@@ -44,19 +44,19 @@ fi
 trap '[ "${DK_KEEP:-0}" = 1 ] || rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando de verificação...>
+check() {  # check <description> <check command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 
-# ── Dublês ───────────────────────────────────────────────────────────────────
+# ── test doubles ───────────────────────────────── ──────────────────────────────────
 REAL_UNAME="$(command -v uname)"
 mkdir -p "$WORK/bin"
-# docker: registra TODA chamada.
-#   REGISTRO_FORA=1  → a sonda `buildx imagetools inspect` falha (registro fora);
-#   UP_D_FORA=1      → o `up -d` do passo 9 falha (imagem do app ausente);
-#   o overlay `docker-compose.build.yml` SEMPRE responde: é o que o
-#   `construir_aqui_e_subir` chama, e ele só é alcançado com o portão aberto.
-# O gatilho é a VARIÁVEL, nunca o texto do erro — é o mesmo critério do kit.
+# docker: records EVERY call.
+#   REGISTRO_FORA=1 → probe `buildx imagetools inspect` fails (registry unavailable);
+#   UP_D_FORA=1 → `up -d` from step 9 fails (app image missing);
+#   the `docker-compose.build.yml` overlay ALWAYS responds: that's what the
+#   `construir_aqui_e_subir` calls, and it is only reached with the gate open. The
+# trigger is the VARIABLE, never the error text — it is the same criteria as the kit.
 cat > "$WORK/bin/docker" <<'STUB'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -81,9 +81,9 @@ case "${1:-}" in
 esac
 exit 0
 STUB
-# curl: o pré-voo das imagens publicadas (ghcr_status) responde 200 — o caso
-# fechado é do REGISTRO, e ele é simulado pela sonda do portão acima, que é
-# quem decide construir.
+# curl: the pre-flight of the published images (ghcr_status) answers 200 — the case
+# closed is from the REGISTRY, and it is simulated by the
+# probe at the gate above, which is the one who decides to build.
 cat > "$WORK/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 case "$*" in
@@ -93,7 +93,7 @@ case "$*" in
   *)               printf 200 ;;
 esac
 STUB
-# crontab: nunca o da máquina de quem roda.
+# crontab: never that of the machine that runs it.
 cat > "$WORK/bin/crontab" <<'STUB'
 #!/usr/bin/env bash
 case "${1:-}" in
@@ -115,7 +115,7 @@ mkjwt() {
   printf 'eyJhbG...NiJ9.%s.assinatura' "$payload"
 }
 
-# rodar <nome do caso> [VAR=valor do docker...] → OUT, DOCKERLOG, RC
+# rodar <case name> [VAR=value of docker...] → OUT, DOCKERLOG, RC
 rodar() {
   local caso="$1"; shift
   local raiz="$WORK/$caso" proj="$WORK/$caso/crm"
@@ -141,9 +141,9 @@ ENV
       bash hostgator-setup-kit/install.sh --yes
   ) 2>&1 < /dev/null | sed -E 's/\x1b\[[0-9;]*m//g' > "$OUT" || RC=$?
 }
-# O overlay do build local entrou no log? (é a prova de que CONSTRUIU)
+# Did the local build overlay enter the log? (it's proof that IT BUILT)
 construiu() { grep -q 'docker-compose.build.yml' "$DOCKERLOG"; }
-# O portão foi CONSULTADO? (a sonda do registro aparece no log do docker)
+# Has the gate been CONSULTED? (log probe appears in docker's log)
 sondou_o_registro() { grep -q 'buildx imagetools inspect' "$DOCKERLOG"; }
 
 echo "── 1. PORTÃO FECHADO: o registro não responde → o install.sh NÃO constrói"
@@ -153,11 +153,11 @@ check "o portão foi consultado antes de decidir (a sonda do registro rodou)" so
 check "NÃO constrói: o overlay docker-compose.build.yml nunca é chamado" \
   eval '! construiu'
 check "e o aviso de construção do construir_aqui_e_subir nem aparece" \
-  bash -c "! grep -q 'Vou construir as três imagens aqui' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "I'll build the three images here" "$OUT"
 check "a mensagem é a da INSTALAÇÃO e diz que foi o registro que não respondeu" \
-  grep -q 'o registro de imagens não respondeu' "$OUT"
+  grep -qF "the image registry didn't respond for version" "$OUT"
 check "ela diz o que fazer em seguida (rodar de novo em alguns minutos)" \
-  grep -q 'de novo em alguns minutos' "$OUT"
+  grep -qF 'Run this install.sh again in a few minutes.' "$OUT"
 check "e ensina a saída de propósito, com DESKCOMM_BUILD_LOCAL=1" \
   grep -q 'DESKCOMM_BUILD_LOCAL=1 bash hostgator-setup-kit/install.sh --yes' "$OUT"
 
@@ -169,11 +169,11 @@ check "CONSTRÓI: o overlay docker-compose.build.yml build foi chamado" \
   grep -q 'docker-compose.build.yml' "$DOCKERLOG"
 check "terminou com 0" [ "$RC" -eq 0 ]
 check "chegou à tela final (controle: a instalação inteira rodou)" \
-  grep -q 'Instalação concluída' "$OUT"
+  grep -qF 'Installation complete!' "$OUT"
 check "e diz em português que as imagens saíram daqui" \
-  grep -q 'construídas aqui nesta VPS' "$OUT"
+  grep -qF 'were built here on this VPS' "$OUT"
 check "nunca passou pela recusa da #2631" \
-  bash -c "! grep -q 'o registro de imagens não respondeu' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "the image registry didn't respond for version" "$OUT"
 
 echo
 echo "── 3. O ESCAPE DE PROPÓSITO: registro fora, mas quem opera pediu com DESKCOMM_BUILD_LOCAL=1"
@@ -182,13 +182,13 @@ check "o pedido humano abre o portão mesmo sem resposta do registro" \
   grep -q 'docker-compose.build.yml' "$DOCKERLOG"
 check "terminou com 0" [ "$RC" -eq 0 ]
 check "não caiu na recusa" \
-  bash -c "! grep -q 'o registro de imagens não respondeu' '$OUT'"
+  bash -c '! grep -qF "$1" "$2"' _ "the image registry didn't respond for version" "$OUT"
 
 echo
 echo "── 4. A espera é a MESMA do update.sh (a sonda corre sob com_prazo 20)"
-# O portão é função de _common.sh, compartilhada: quem o chama herda o prazo.
-# Sem o prazo a sonda do registro prenderia a instalação num resolver saturado
-# — foi o que prendeu o healthcheck no passo "▶ Containers" (#1955).
+# The gate is a function of _common.sh, shared: whoever calls it inherits the
+# deadline. Without the deadline, the registry probe would trap the installation in a
+# saturated resolver — that's what stuck healthcheck in step "▶ Containers" (#1955).
 check "a sonda das quatro imagens roda sob com_prazo (o mesmo prazo do update.sh)" \
   grep -q 'com_prazo 20 docker buildx imagetools inspect' "$REPO_ROOT/hostgator-setup-kit/_common.sh"
 check "e as quatro imagens foram sondadas nesta instalação recusada" \
@@ -200,11 +200,11 @@ INSTALL="$REPO_ROOT/hostgator-setup-kit/install.sh"
 linha_up="$(grep -n 'if ! dc up -d; then' "$INSTALL" | head -1 | cut -d: -f1)"
 linha_portao="$(grep -n 'if ! build_local_permitido' "$INSTALL" | head -1 | cut -d: -f1)"
 linha_build="$(grep -n 'if construir_aqui_e_subir' "$INSTALL" | head -1 | cut -d: -f1)"
-# Sem o portão no arquivo `linha_portao` fica VAZIA e um `test -lt` com operando
-# vazio imprime "integer expression expected" no stderr — o resultado continua ✗,
-# mas é um ruído do instrumento no meio da prova, e prova que reclama do próprio
-# instrumento é prova que ninguém lê. A ordem curto-circuita: só compara NÚMEROS
-# quando os três existem.
+# Without the gate, the file `linha_portao` is EMPTY and a `test -lt` with an
+# empty operand prints "integer expression expected" on stderr — the result
+# remains ✗, but it is a noise from the instrument in the middle of the proof,
+# and proof that complains about the instrument itself is proof that no one
+# reads. The order short-circuits: it only compares NUMBERS when all three exist.
 ordem_do_portao() {
   [ -n "$linha_up" ] && [ -n "$linha_portao" ] && [ -n "$linha_build" ] || return 1
   [ "$linha_up" -lt "$linha_portao" ] && [ "$linha_portao" -lt "$linha_build" ]

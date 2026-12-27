@@ -1,64 +1,65 @@
-# Anatomia do prompt final — e os anti-padrões medidos no código
+# Anatomy of the final prompt — and anti-patterns measured in code
 
-## O que o motor monta a cada resposta (v1.17.0)
+## What the engine assembles for each response (v1.17.0)
 
-**Sistema (estável, em cache):** regras de compliance da plataforma (apresentar-se como assistente
-virtual, não fingir humano, não pedir dado sensível, não inventar preço, mensagens curtas, emoji
-com parcimônia) → **o prompt do agente** (a versão publicada) → memória da organização (documento
-+ aprendizados ativos) → índice de skills → blocos fixos (nunca narrar problema interno; abrir caso
-antes de prometer humano; nunca confirmar agenda sem usar a ferramenta).
+**System (stable, cached):** platform compliance rules (identify as a virtual assistant, do not
+pretend to be human, do not ask for sensitive data, do not invent prices, keep messages short, use
+emoji sparingly) → **the agent prompt** (published version) → organization memory (document +
+active learnings) → skill index → fixed blocks (never narrate internal problems; open a case before
+promising a human; never confirm an appointment without using the tool).
 
-**Usuário (por cliente, volátil):** checkpoint anterior (compromissos, objeções, próxima ação),
-resumo acumulado, estado no funil, índice de notas, compromissos, contexto do lead, a mensagem
-atual, "agora é…", corpo das skills que casaram por palavra-chave, dica do classificador de
-etapa, dica de divisão de mensagem.
+**User (per customer, volatile):** previous checkpoint (commitments, objections, next action),
+accumulated summary, pipeline state, notes index, appointments, lead context, current message,
+"agora é…", bodies of skills matched by keyword, stage-classifier hint, and message-splitting hint.
 
-**Saída — onze portões, nesta ordem:** STOP, LGPD, ritmo de envio, janela de 24 h, cópia
-repetida, promessa fora da tabela, promessa semântica, promessa sem caso aberto, vocabulário
-interno, agenda sem ferramenta, aviso de IA. O veto volta ao modelo como erro de ensino — ele
-tenta de novo; cada tentativa custa.
+**Output — eleven guardrails, in this order:** STOP, LGPD, sending pace, 24-hour window, repeated
+copy, promise outside the table, semantic promise, promise without an open case, internal
+vocabulary, calendar without tool use, AI notice. A veto returns to the model as a teaching error;
+it retries, and every attempt has a cost.
 
-**Chamadas por turno:** ao menos duas (o turno e o checkpoint) com o **mesmo** sistema. Prompt
-grande dobra o custo. Temperatura, comprimento e idioma **não** são botões por agente — é texto.
+**Calls per turn:** at least two (the turn and the checkpoint) using the **same** system. A large
+prompt doubles the cost. Temperature, length, and language are **not** per-agent controls—they are
+text.
 
-## O que o prompt controla
+## What the prompt controls
 
-Persona e contexto do negócio; diagnóstico antes da oferta; qualificação; o que dizer em cada
-situação; quando usar uma capacidade (pelo que ela faz, nunca pelo nome); limites por situação;
-tom, tamanho, uma pergunta por vez; o que registrar para o retorno.
+Persona and business context; diagnosis before an offer; qualification; what to say in each
+situation; when to use a capability (by what it does, never by name); situation-specific limits;
+tone, length, one question at a time; what to record for follow-up.
 
-## Anti-padrões medidos (cada um tem um defeito real por trás)
+## Measured anti-patterns (each has a real defect behind it)
 
-| anti-padrão | o que acontece | o conserto |
+| Anti-pattern | What happens | Fix |
 |---|---|---|
-| "Encaminhe ao gerente Fulano tudo que não souber" | o modelo responde "vou confirmar com o Fulano" **em vez de usar a agenda**; medido num agente real | limite só a situações que nenhuma capacidade cobre; nomeie situações, não pessoas |
-| "USE as ferramentas", "chame `update_lead_state`", "mantenha a casa em ordem" | prompt na voz de operador vazou jargão em 30% dos turnos; na voz de atendimento, 0% — com as mesmas ferramentas | fale do que a capacidade faz ("ofereça horários", "consulte os materiais") |
-| "lead", "etapa qualified", "webhook", "admin", "uuid" | veto de vocabulário interno; o prompt é a origem | vocabulário do cliente (paciente, consulta, pedido) |
-| "não invente preço", "apresente-se como assistente", "respeite STOP", "não mande de madrugada" | já é portão; só gasta contexto | corte |
-| "a equipe vai verificar e retorna" sem abrir caso | veto de promessa sem caso | "se precisar de uma pessoa, abra um caso e diga que alguém retorna" (o motor exige o caso) |
-| desconto ou prazo no prompt acima da tabela de promessas | veto de promessa | alinhe com a tabela; sem tabela, o portão não age — crie a tabela |
-| preço e prazo em texto quando há catálogo/materiais | duas fontes de verdade; o modelo escolhe uma | "consulte os materiais antes de responder preço, prazo, política" |
-| `{{nome}}`, `{{empresa}}` | o motor não substitui placeholders; injeta contexto por conta própria | texto direto |
-| "resuma no fim", "leia o histórico antes de repetir a pergunta", "que dia é hoje" | já vem no contexto de cada turno | corte |
-| um único bloco de 3 mil palavras | custo dobrado por turno, atenção diluída | mova conteúdo situacional para skills do produto (corpo só entra no assunto) |
-| instruir "mover o lead" num agente sem funil na versão | capacidade que o agente não tem naquele turno | confira `pipeline_ids` e capacidades da versão antes de instruir |
+| "Encaminhe ao gerente Fulano tudo que não souber" | the model says "vou confirmar com o Fulano" **instead of using the calendar**; measured on a real agent | limit this to situations no capability covers; name situations, not people |
+| "USE as ferramentas", "chame `update_lead_state`", "mantenha a casa em ordem" | operator-style prompts leaked jargon in 30% of turns; customer-service-style prompts leaked 0%, using the same tools | describe what the capability does ("ofereça horários", "consulte os materiais") |
+| "lead", "etapa qualified", "webhook", "admin", "uuid" | internal-vocabulary veto; the prompt is the source | use the customer's vocabulary (patient, appointment, order) |
+| "não invente preço", "apresente-se como assistente", "respeite STOP", "não mande de madrugada" | already enforced by a guardrail; only wastes context | remove it |
+| "a equipe vai verificar e retorna" without opening a case | promise-without-case veto | "se precisar de uma pessoa, abra um caso e diga que alguém retorna" (the engine requires the case) |
+| discount or deadline in the prompt that exceeds the promise table | promise veto | align with the table; if there is no table, the guardrail cannot act—create one |
+| prices and deadlines in text when a catalog/materials exist | two sources of truth; the model chooses one | "consulte os materiais antes de responder preço, prazo, política" |
+| `{{nome}}`, `{{empresa}}` | the engine does not replace placeholders; it injects context itself | use direct text |
+| "resuma no fim", "leia o histórico antes de repetir a pergunta", "que dia é hoje" | already included in each turn's context | remove it |
+| one 3,000-word block | doubled cost per turn and diluted attention | move situational content into product skills (the body is included only when relevant) |
+| instructing the agent to "mover o lead" when its version has no pipeline | the agent lacks that capability for the turn | check `pipeline_ids` and the version's capabilities before giving the instruction |
 
-## Checklist de revisão (marque cada linha com o trecho do prompt)
+## Review checklist (mark each item with the relevant prompt excerpt)
 
-1. Identidade em uma frase: quem, para quem, o que o negócio faz.
-2. Diagnóstico: 2-4 perguntas, uma por vez, antes de qualquer oferta.
-3. Decisão: "se X, faça Y" para os 3-5 caminhos mais comuns.
-4. Situações do nicho: objeção de preço, "vou pensar", fora do escopo, urgência.
-5. Capacidades pelo que fazem; nenhuma pelo nome.
-6. Limites por situação; passagem para humano por situação, não por pessoa.
-7. Estilo: tamanho, uma pergunta, emoji.
-8. Nada que seja portão do motor; nada com jargão; nada com placeholder.
-9. Tamanho: cabe em uma tela? Se não, o que vai para skill do produto?
+1. Identity in one sentence: who you are, who you serve, what the business does.
+2. Diagnosis: 2–4 questions, one at a time, before any offer.
+3. Decision: "if X, do Y" for the 3–5 most common paths.
+4. Niche-specific situations: price objection, "vou pensar", out of scope, urgency.
+5. Capabilities described by function, never by name.
+6. Situation-specific limits; hand off based on the situation, not a named person.
+7. Style: length, one question, emoji.
+8. Nothing already enforced by the engine; no jargon; no placeholders.
+9. Length: does it fit on one screen? If not, what belongs in a product skill?
 
-## Skills do produto — o lugar do conteúdo condicional
+## Product skills — where conditional content belongs
 
-Um roteiro situacional (objeção de preço, reativação depois de 30 dias, agendamento) vira uma
-skill da organização: índice sempre presente, corpo só quando a palavra-chave aparece ou, se a skill
-tiver `any_tags`, quando a conversa ou o contato tem uma dessas etiquetas. Corpo
-curto e imperativo, palavras-chave em português sem acento (a normalização remove), no máximo
-200 linhas. Skills de plataforma `agendamento` e `objecao-preco` já valem para todos.
+A situational script (price objection, reactivation after 30 days, appointment booking) becomes an
+organization skill: its index is always present, while its body is included only when the keyword
+appears or, if the skill has `any_tags`, when the conversation or contact has one of those tags.
+Keep the body short and imperative, use unaccented Portuguese keywords (normalization removes
+accents), and stay within 200 lines. Platform skills `agendamento` and `objecao-preco` already
+apply to everyone.

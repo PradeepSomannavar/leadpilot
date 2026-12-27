@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { env } from "@/lib/env";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+import { translatePlanLimit } from "@/lib/billing/limits";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import {
   SOCIAL_NETWORKS,
@@ -18,11 +18,11 @@ import { listSocialAccounts, socialRequest, SocialError } from "@/lib/channels/s
 import {
   readSocialIntegration,
   configureSocialIntegration,
-  desvincularPerfilSocial,
+  unlinkSocialProfile,
   socialChannels,
   connectSocialInbox,
   disconnectSocialAccount,
-  ressincronizarAssinaturaSocial,
+  resynchronizeSocialSubscription,
 } from "@/lib/channels/social/store";
 
 export const dynamic = "force-dynamic";
@@ -43,8 +43,8 @@ const inputSchema = z.discriminatedUnion("action", [
     })
     .strict(),
   z.object({ action: z.literal("inbox"), account_id: z.string().regex(/^[a-f0-9]{24}$/) }).strict(),
-  // Ressincroniza a URL da assinatura de webhook pela origem atual, sem arquivar
-  // o canal nem criar um novo (#2863). Mesmo account_id das demais ações.
+  // Resyncs the webhook subscription URL using the current origin, without archiving
+  // the channel or creating a new one (#2863). Same account_id as the other actions.
   z.object({ action: z.literal("resync"), account_id: z.string().regex(/^[a-f0-9]{24}$/) }).strict(),
   z
     .object({ action: z.literal("health"), account_id: z.string().regex(/^[a-f0-9]{24}$/) })
@@ -61,7 +61,7 @@ const inputSchema = z.discriminatedUnion("action", [
 function publicBase(): string {
   const url = new URL(env.NEXT_PUBLIC_APP_URL);
   if (url.protocol !== "https:" || url.hostname === "placeholder.invalid")
-    throw new SocialError("Configure o endereço público da instalação.", 422);
+    throw new SocialError("Set the installation's public address.", 422);
   return url.origin;
 }
 function failure(error: unknown, requestId: string) {
@@ -69,7 +69,7 @@ function failure(error: unknown, requestId: string) {
     "social_unavailable",
     error instanceof SocialError
       ? error.message
-      : "Não foi possível concluir a operação nas redes sociais. Tente novamente.",
+      : "Couldn't complete the operation on social networks. Try again.",
     error instanceof SocialError ? error.status : 502,
     { requestId, headers },
   );
@@ -83,11 +83,11 @@ export async function GET() {
     const config = await readSocialIntegration(db, auth.org.orgId);
     const channels = await socialChannels(db, auth.org.orgId);
     const accounts = config ? await listSocialAccounts(config.key, config.profileId) : [];
-    const contaNoPerfil = new Set(accounts.map((a) => a._id));
-    // Sem integração não há perfil para comparar: tudo órfão seria ruído, e a
-    // tela de vincular já cobre esse estado. A lista só existe com perfil.
+    const accountInProfile = new Set(accounts.map((a) => a._id));
+    // Without an integration, there's no profile to compare against: every orphan would be noise, and the
+    // link-account screen already covers this state. The list only exists with a profile.
     const orfaos = config
-      ? channels.filter((c) => !contaNoPerfil.has(c.accountId))
+      ? channels.filter((c) => !accountInProfile.has(c.accountId))
       : [];
     return ok(
       {
@@ -106,11 +106,8 @@ export async function GET() {
             inbox_supported: inboxSupported(a.platform),
             channel: channels.find((c) => c.accountId === a._id) ?? null,
           })),
-        // Canal ativo cuja conta saiu do perfil (removida e recriada no
-        // provedor, ou perfil trocado por fora): a faixa do topo o lê e o
-        // cartão mostra o novo — sem esta lista a linha é inalcançável e a
-        // faixa é eterna. A exclusão usa a ação disconnect (sem remover a
-        // conta): apaga a assinatura no provedor, arquiva e fecha os avisos.
+        // Active channel whose account left the profile (removed and recreated at the
+        // provider, or the profile changed externally):
         orphaned_channels: orfaos.map((c) => ({
             channel_id: c.id,
             account_id: c.accountId,
@@ -130,17 +127,17 @@ export async function POST(req: Request) {
   if (support) return support;
   const auth = await requireRole("admin", { requestId, resource: "social_connections" });
   if (!auth.ok) return auth.response;
-  if (await mfaEmDivida())
-    return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, {
+  if (await isMfaOutstanding())
+    return fail("mfa_required", "Confirm two-step verification.", 403, {
       requestId,
       headers,
     });
   const parsed = inputSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_error", "Confira os dados da conexão.", 400, { requestId, headers });
+    return fail("validation_error", "Check the connection details.", 400, { requestId, headers });
   const limit = await checkRateLimit(`social-connect:${auth.org.orgId}`, 20, 60);
   if (!limit.allowed)
-    return fail("rate_limited", "Aguarde um minuto antes de tentar novamente.", 429, {
+    return fail("rate_limited", "Wait a minute before trying again.", 429, {
       requestId,
       headers: { ...headers, "Retry-After": "60" },
     });
@@ -162,7 +159,7 @@ export async function POST(req: Request) {
     } else if (body.action === "inbox") {
       result = await connectSocialInbox(db, auth.org.orgId, body.account_id, publicBase());
     } else if (body.action === "resync") {
-      result = await ressincronizarAssinaturaSocial(
+      result = await resynchronizeSocialSubscription(
         db,
         auth.org.orgId,
         body.account_id,
@@ -176,14 +173,14 @@ export async function POST(req: Request) {
         body.remove_account,
       );
     } else if (body.action === "unlink") {
-      result = await desvincularPerfilSocial(db, auth.org.orgId);
+      result = await unlinkSocialProfile(db, auth.org.orgId);
     } else {
       const config = await readSocialIntegration(db, auth.org.orgId);
-      if (!config) throw new SocialError("Configure a integração primeiro.", 422);
+      if (!config) throw new SocialError("Set up the integration first.", 422);
       if (body.action === "health") {
         const accounts = await listSocialAccounts(config.key, config.profileId);
         if (!accounts.some((a) => a._id === body.account_id))
-          throw new SocialError("Conta não encontrada neste perfil.", 404);
+          throw new SocialError("Account not found in this profile.", 404);
         const health = z
           .object({
             status: z.string(),
@@ -215,7 +212,7 @@ export async function POST(req: Request) {
         .parse(await socialRequest(config.key, `connect/${body.platform}?${query}`));
       const url = new URL(connection.authUrl);
       if (url.protocol !== "https:" || url.username || url.password)
-        throw new SocialError("Endereço de autorização inválido.");
+        throw new SocialError("Invalid authorization address.");
       result = { auth_url: url.toString() };
     }
     void audit({
@@ -243,9 +240,9 @@ export async function POST(req: Request) {
     });
     return ok(result, { requestId, headers });
   } catch (error) {
-    const limite = traduzirLimiteDoPlano(error, auth.user.idioma);
-    if (limite)
-      return fail(limite.code, limite.message, 409, { requestId, headers, details: limite.details });
+    const limit = translatePlanLimit(error, auth.user.idioma);
+    if (limit)
+      return fail(limit.code, limit.message, 409, { requestId, headers, details: limit.details });
     return failure(error, requestId);
   }
 }

@@ -1,70 +1,31 @@
-/**
- * GET /api/v1/agenda/horarios-livres — os horários que dá para oferecer.
- *
- * A rota é fina de propósito: ela busca, monta e devolve. Toda a REGRA mora em
- * função pura e testável — `lerJornadaDoBanco` (a travessia do jsonb),
- * `ocupadosDoDono` (o que ocupa) e `horariosLivres` (o motor). Rota que decide
- * regra é rota que ninguém consegue testar sem subir um banco.
- *
- * ─── Os dois fusos, e por que não podem se encostar ───────────────────────
- *
- * A REGRA vale no fuso da jornada (`attendant_availability.schedule.timezone`);
- * a APRESENTAÇÃO é escolha de quem exibe (`user_metadata.timezone`, DECISÃO 4).
- * Esta rota devolve **instantes** e o fuso da regra ao lado — nunca hora de
- * parede. Formatar aqui obrigaria a escolher um fuso, e a escolha erraria por
- * uma hora para quem está em Manaus, num jeito que passa em todo teste.
- *
- * ─── Escopo ───────────────────────────────────────────────────────────────
- *
- * Client user-scoped (cookie session), e MESMO ASSIM toda query filtra
- * `organization_id` explicitamente. Não é redundância à toa: a RLS é a defesa
- * que vale, e o filtro é a que sobra se uma policy for afrouxada — as cinco
- * tabelas são tenant-aware, e o `CLAUDE.md` cobra o filtro explícito em toda
- * query que as cruza. O `organization_id` vem do cookie validado, NUNCA da
- * query string.
- *
- * O caso concreto que isso cobre: `attendant_availability` seria buscada só por
- * `user_id`, e `user_id` chega pela query (`owner_user_id`). Sem o filtro de
- * org, uma policy frouxa deixaria consultar a agenda de alguém de outro tenant.
- *
- * Read-only ⇒ sem audit (invariante 3 cobra audit em MUTAÇÃO).
- *
- * Piso `viewer`: consultar horário livre é o menor privilégio que existe nesta
- * feature — quem só olha a agenda precisa ver o que está livre.
- */
+/** GET /api/v1/agenda/horarios-livres — times that can be offered. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import {
-  horariosLivresDaOrg,
-  MAXIMO_DE_DIAS,
-  type CodigoDeRecusaDaConsulta,
-} from "@/lib/agenda/consulta";
-import { DURACAO_MAXIMA_MIN, DURACAO_MINIMA_MIN } from "@/lib/agenda/duracao-escolhida";
+  organizationAvailableSlots,
+  MAX_DAYS,
+  type AvailabilityRejectionCode,
+} from "@/lib/calendar/query";
+import { MAX_DURATION_MIN, MIN_DURATION_MIN } from "@/lib/calendar/duration-selected";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate as translateText } from "@/lib/i18n/dicionario";
 
 const querySchema = z.object({
   event_type_id: z.string().uuid(),
   owner_user_id: z.string().uuid().optional(),
   de: z.string().datetime({ offset: true }),
   ate: z.string().datetime({ offset: true }),
-  /**
-   * A duração escolhida para este atendimento, em minutos (issue #3709).
-   *
-   * A faixa é a MESMA dos moldes (`lib/agenda/duracao-escolhida.ts`). Recusar
-   * um valor fora dela aqui é o que impede a tela de pedir 3 minutos e receber
-   * uma lista que a escrita vai barrar depois.
-   */
+  /** The duration selected for this appointment, in minutes (issue #3709). */
   duracao_minutos: z.coerce
     .number()
     .int()
-    .min(DURACAO_MINIMA_MIN)
-    .max(DURACAO_MAXIMA_MIN)
+    .min(MIN_DURATION_MIN)
+    .max(MAX_DURATION_MIN)
     .optional(),
 });
 
@@ -73,7 +34,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("viewer", { requestId, resource: "agenda" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const translate = (text: string) => translateText(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const url = new URL(req.url);
@@ -85,82 +46,77 @@ export async function GET(req: NextRequest): Promise<Response> {
     duracao_minutos: url.searchParams.get("duracao_minutos") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", t("Consulta inválida."), 422, {
+    return fail("validation_failed", translate("Invalid query."), 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
   }
 
   const de = new Date(parsed.data.de);
-  const ate = new Date(parsed.data.ate);
-  if (ate.getTime() <= de.getTime()) {
-    return fail("validation_failed", t("O fim do período precisa ser depois do começo."), 422, {
+  const endDate = new Date(parsed.data.ate);
+  if (endDate.getTime() <= de.getTime()) {
+    return fail("validation_failed", translate("The end of the period must be after the start."), 422, {
       requestId,
     });
   }
-  if (ate.getTime() - de.getTime() > MAXIMO_DE_DIAS * 86_400_000) {
-    return fail("validation_failed", t(`O período não pode passar de ${MAXIMO_DE_DIAS} dias.`), 422, {
+  if (endDate.getTime() - de.getTime() > MAX_DAYS * 86_400_000) {
+    return fail("validation_failed", translate(`The period can't be longer than ${MAX_DAYS} days.`), 422, {
       requestId,
     });
   }
 
   const supabase = await createClient();
 
-  // O miolo mora em `lib/agenda/consulta.ts` porque as ferramentas MCP precisam
-  // do MESMO cálculo sem ter request nem cookie. Duas coletas dariam à IA e à
-  // tela respostas diferentes sobre o mesmo horário.
-  const consulta = await horariosLivresDaOrg(supabase, activeOrg.orgId, {
+  // The core logic lives in `lib/calendar/query.ts` because MCP tools need the
+  // SAME calculation without a request or cookie.
+  const availabilityResult = await organizationAvailableSlots(supabase, activeOrg.orgId, {
     eventTypeId: parsed.data.event_type_id,
     eventTypeSlug: null,
     ownerUserId: parsed.data.owner_user_id ?? null,
     de,
-    ate,
+    ate: endDate,
     agora: new Date(),
-    // A duração escolhida na tela; ausente = a do serviço. O motor usa o valor
-    // para exigir o tamanho certo livre em cada slot (issue #3709).
+    // The duration selected on screen; absent = the service's duration. The
+    // engine uses it to require enough free time in each slot (issue #3709).
     duracaoMin: parsed.data.duracao_minutos ?? null,
   });
 
-  if (!consulta.ok) {
-    // O consumidor desta rota é a TELA DO OPERADOR, então vai o motivo com o
-    // nome do campo. Quem fala com o cliente final (as ferramentas MCP) usa
-    // `motivoParaCliente` — dois campos para a escolha ser explícita.
-    const status: Record<CodigoDeRecusaDaConsulta, { codigo: string; http: number }> = {
+  if (!availabilityResult.ok) {
+    // This route is consumed by the OPERATOR SCREEN, so include the reason
+    // with the field name.
+    const status: Record<AvailabilityRejectionCode, { codigo: string; http: number }> = {
       tipo_desconhecido: { codigo: "not_found", http: 404 },
       tipo_desativado: { codigo: "validation_failed", http: 422 },
       sem_responsavel: { codigo: "validation_failed", http: 422 },
       jornada_mal_configurada: { codigo: "validation_failed", http: 422 },
       erro_interno: { codigo: "internal_error", http: 500 },
     };
-    const { codigo, http } = status[consulta.codigo];
-    return fail(codigo, t(consulta.motivoParaOperador), http, { requestId });
+    const { codigo, http } = status[availabilityResult.codigo];
+    return fail(codigo, translate(availabilityResult.motivoParaOperador), http, { requestId });
   }
 
   return ok(
     {
-      slots: consulta.slots.map((s) => ({
+      slots: availabilityResult.slots.map((s) => ({
         inicio: s.inicio.toISOString(),
         fim: s.fim.toISOString(),
       })),
-      fuso_da_regra: consulta.fusoDaRegra,
-      // "Não publiquei meus horários" e "não tenho vaga" chegam como a mesma
-      // lista vazia se a tela não puder distingui-los (DECISÃO 1.1).
-      publicou_horarios: consulta.publicouHorarios,
-      // O fuso não foi escolhido por ninguém: veio do default. A tela precisa
-      // poder pedir que a pessoa confirme, porque a IA oferece horário com ele.
-      fuso_suposto: consulta.fusoSuposto,
-      // Fechado na ação, aberto na informação: o horário fica bloqueado, e a
-      // tela pode dizer desde quando a agenda conectada parou de atualizar.
-      fontes_defasadas: consulta.fontesDefasadas,
-      google_cobertura_parcial: consulta.googleCoberturaParcial,
-      // Diferente de `fontes_defasadas`: lá a conexão já trouxe eventos e parou
-      // de atualizar; aqui ela nunca trouxe nada, e a grade pode estar mentindo
-      // por inteiro. Sai da mesma função que serve às ferramentas MCP, para a
-      // tela e a IA nunca discordarem sobre o mesmo horário.
-      agenda_externa_nunca_lida: consulta.agendaExternaNuncaLida,
-      ...(consulta.servico ? { servico: consulta.servico } : {}),
+      fuso_da_regra: availabilityResult.fusoDaRegra,
+      // "I haven't published my hours" and "I have no availability" both look
+      // like the same empty list unless the screen can distinguish them (DECISION 1.1).
+      publicou_horarios: availabilityResult.publicouHorarios,
+      // No one selected this timezone: it came from the default. The screen
+      // needs to ask the person to confirm it, because the AI offers times in it.
+      fuso_suposto: availabilityResult.fusoSuposto,
+      // Fail closed for actions, but expose the information: the time stays
+      // blocked, and the screen can show when the connected calendar stopped updating.
+      fontes_defasadas: availabilityResult.fontesDefasadas,
+      google_cobertura_parcial: availabilityResult.googleCoberturaParcial,
+      // Unlike `fontes_defasadas`: there, the connection previously returned
+      // events and then stopped updating;
+      agenda_externa_nunca_lida: availabilityResult.agendaExternaNuncaLida,
+      ...(availabilityResult.servico ? { servico: availabilityResult.servico } : {}),
     },
     { requestId },
   );
 }
-

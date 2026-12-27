@@ -1,10 +1,10 @@
--- manifest: **A resposta a caso obsoleto não abre em dobro quando a rota e o worker escrevem no mesmo instante (issue #880, a fatia que a 0491 e a 0527 deixaram).** `avisarRespostaDeCasoObsoleto` (`lib/atendimento/aviso-caso-obsoleto.ts`) deduplica por (organização, kind, conversa) com `insert ... where not exists`, e há dois escritores sem lock em comum: a rota síncrona `POST /api/v1/ai/cases/[id]/reply` (transação explícita) e o worker (`workers/agent-worker/main.ts`, pool). Índice único parcial `agent_inbox_job_dead_conversa_aberto_unico` em `(organization_id, kind, ref_id)` `where status = 'open' and kind = 'job_dead' and ref_kind = 'conversation'` — só a família da conversa entra: `job_dead` de job/cron é registro de ocorrência (na fila, `dead` é terminal), e receber índice mudaria o desfecho de inserts crus que rodam dentro de transações. `status` fora da chave: a linha resolvida sai do índice e a reabertura continua. Cópias abertas repetidas são RESOLVIDAS antes do índice (fica a mais antiga; nenhuma é apagada — régua da 0064). O gravador transacional isola o aviso em savepoint: `23505` não pode derrubar a resolução do caso com o `commit`. Gates: `tests/invariants/job-dead-da-conversa-nao-abre-em-dobro.test.ts`, `tests/invariants/job-dead-da-conversa-atualizacao-resolve-copias.test.ts` e `tests/invariants/resposta-de-caso-obsoleto-sobrevive-a-aviso-repetido.test.ts`. Aditiva e idempotente; apêndice no fim do `baseline.sql`.
+-- manifest: **A resposta a caso obsoleto não abre em dobro quando a rota e o worker escrevem no mesmo instante (issue #880, a fatia que a 0491 e a 0527 deixaram).** `avisarRespostaDeCasoObsoleto` (`lib/customer-service/notice-case-obsoleto.ts`) deduplica por (organização, kind, conversa) com `insert ... where not exists`, e há dois escritores sem lock em comum: a rota síncrona `POST /api/v1/ai/cases/[id]/reply` (transação explícita) e o worker (`workers/agent-worker/main.ts`, pool). Índice único parcial `agent_inbox_job_dead_conversa_aberto_unico` em `(organization_id, kind, ref_id)` `where status = 'open' and kind = 'job_dead' and ref_kind = 'conversation'` — só a família da conversa entra: `job_dead` de job/cron é registro de ocorrência (na fila, `dead` é terminal), e receber índice mudaria o desfecho de inserts crus que rodam dentro de transações. `status` fora da chave: a linha resolvida sai do índice e a reabertura continua. Cópias abertas repetidas são RESOLVIDAS antes do índice (fica a mais antiga; nenhuma é apagada — régua da 0064). O gravador transacional isola o aviso em savepoint: `23505` não pode derrubar a resolução do caso com o `commit`. Gates: `tests/invariants/job-dead-of-the-conversation-not-opens-in-double.test.ts`, `tests/invariants/job-dead-of-the-conversation-update-resolve-copias.test.ts` e `tests/invariants/reply-of-case-obsoleto-survives-to-notice-repeated.test.ts`. Aditiva e idempotente; apêndice no fim do `baseline.sql`.
 -- 0538: o aviso de resposta a caso obsoleto (`job_dead` com ref de conversa)
 -- não abre em dobro quando a rota e o worker escrevem no mesmo instante
 -- (issue #880, a fatia que a 0491 e a 0527 deixaram de fora).
 --
 -- O dedupe é uma PERGUNTA e uma ESCRITA separadas: `avisarRespostaDeCasoObsoleto`
--- (`lib/atendimento/aviso-caso-obsoleto.ts`) usa
+-- (`lib/customer-service/notice-case-obsoleto.ts`) usa
 -- `insertInboxItem(..., 'kind_e_ref')`, cuja guarda é
 -- `insert ... select ... where not exists` — e dois escritores chegam por
 -- caminhos que NÃO compartilham lock:
@@ -46,7 +46,7 @@
 -- `23505` a deixa em estado abortado — o `commit` viraria ROLLBACK silencioso e a
 -- resposta que o humano acabou de registrar se perderia. Quem isola o aviso é um
 -- savepoint em `registrarRespostaDeCasoObsoleto`
--- (`lib/atendimento/aviso-caso-obsoleto.ts`), não o índice: o banco diz "já
+-- (`lib/customer-service/notice-case-obsoleto.ts`), não o índice: o banco diz "já
 -- existe"; o savepoint garante que isso não é perda.
 --
 -- Idempotente: `if not exists` no índice e `row_number()` que casa zero linhas na

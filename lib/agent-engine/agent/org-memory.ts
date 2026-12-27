@@ -1,38 +1,16 @@
-/**
- * Memória Geral da Org (Fase 1 do épico harness — spec 2026-07-23).
- *
- * Doc-mãe versionado+ponteiro (mesmo padrão do playbook 0004) + entradas de
- * aprendizado (manual | flywheel aprovado | agent, via MCP). Resolvida no início de CADA run —
- * sem cache de processo, de propósito: publicar ⇒ próximo turno já vê.
- * O bloco renderizado entra no PREFIXO ESTÁVEL: determinístico byte-a-byte
- * para a mesma versão+entradas VIGENTES (ordem estável por created_at, id).
- *
- * ─── Prazo de validade (#2369) ─────────────────────────────────────────────
- *
- * Uma entrada pode ter `valid_until` (data de calendário): programação da
- * semana, promoção do mês, cardápio do dia. Vencida, ela deixa de ser
- * carregada — é o que impede o prompt de sexta continuar anunciando a atração
- * na terça seguinte só porque ninguém lembrou de arquivar. `null` (todas as
- * entradas anteriores a esta coluna) continua valendo para sempre.
- *
- * "Vencida" é decidida no FUSO DA ORGANIZAÇÃO, e não em UTC: às 23h de domingo
- * em São Paulo ainda é domingo (`dataIsoNoFuso`, a mesma régua do
- * `valid_until` de proposta, D8). E o prefixo deixa de ser determinístico "para
- * sempre": ele muda quando o dia vira — de propósito, e é a virada do dia que
- * faz a programação velha sair do prompt.
- */
+
 import type pg from 'pg';
 
-import { dataIsoNoFuso } from '@/lib/propostas/data-no-fuso';
-import { fusoUtilizavel } from '@/lib/tempo/fusos';
+import { isoDateInTimeZone } from '@/lib/proposals/date-in-time-zone';
+import { isUsableTimeZone } from '@/lib/time/time-zones';
 
 export interface OrgMemoryEntry {
   id: string;
   title: string;
   body: string;
-  /** `YYYY-MM-DD` no fuso da organização; `null` = sem prazo. */
+
   valid_until: string | null;
-  /** Quem escreveu: `manual`, `flywheel` (aprovado por pessoa) ou `agent` (a própria IA). */
+
   source?: string;
 }
 
@@ -41,20 +19,16 @@ export interface LoadedOrgMemory {
   entries: OrgMemoryEntry[];
 }
 
-/**
- * A entrada vale no próprio dia do prazo e depois dele: `valid_until` é o
- * ÚLTIMO dia válido. Comparação de strings ISO — a mesma régua de
- * `dentroDaValidade` em `proposals/[id]/send`.
- */
-export function entradaVigente(entry: { valid_until: string | null }, hoje: string): boolean {
-  return entry.valid_until === null || entry.valid_until >= hoje;
+
+export function activeEntry(entry: { valid_until: string | null }, today: string): boolean {
+  return entry.valid_until === null || entry.valid_until >= today;
 }
 
-export function entradasVigentes<T extends { valid_until: string | null }>(
+export function activeEntries<T extends { valid_until: string | null }>(
   entries: readonly T[],
-  hoje: string,
+  todayLocal: string,
 ): T[] {
-  return entries.filter((entry) => entradaVigente(entry, hoje));
+  return entries.filter((entry) => activeEntry(entry, todayLocal));
 }
 
 export async function loadOrgMemory(
@@ -68,10 +42,8 @@ export async function loadOrgMemory(
      where p.organization_id = $1`,
     [tenantId],
   );
-  // O fuso vem na MESMA consulta (é a organização da entrada): uma ida ao banco
-  // a menos por turno, e a data sai em TEXTO — o driver converte `date` em
-  // `Date` à meia-noite local, e aí a comparação de calendário compararia
-  // instantes.
+
+
   const { rows: entryRows } = await db.query<OrgMemoryEntry & { fuso: string | null }>(
     `select e.id, e.title, e.body, e.source,
             to_char(e.valid_until, 'YYYY-MM-DD') as valid_until,
@@ -82,24 +54,20 @@ export async function loadOrgMemory(
       order by e.created_at asc, e.id asc`,
     [tenantId],
   );
-  const hoje = dataIsoNoFuso(deps.agora ?? new Date(), fusoUtilizavel(entryRows[0]?.fuso));
-  const entries = entradasVigentes(entryRows, hoje).map(({ fuso: _fuso, ...entry }) => entry);
+  const todayLocal2 = isoDateInTimeZone(deps.agora ?? new Date(), isUsableTimeZone(entryRows[0]?.fuso));
+  const entries = activeEntries(entryRows, todayLocal2).map(({ fuso: _timeZone, ...entry }) => entry);
   return { content: docRows[0]?.content ?? null, entries };
 }
 
-/**
- * Só as entradas que uma PESSOA escreveu ou aprovou. O lastro comercial
- * (`guardrails/lastro-comercial.ts`) não aceita como registro da empresa o que o
- * próprio agente anotou: no prompt elas continuam.
- */
-export function memoriaEscritaPorPessoas(mem: LoadedOrgMemory): LoadedOrgMemory {
+
+export function humanWrittenMemory(mem: LoadedOrgMemory): LoadedOrgMemory {
   return { ...mem, entries: mem.entries.filter((e) => e.source === 'manual' || e.source === 'flywheel') };
 }
 
-/** Bloco do prefixo estável — '' quando a org não tem memória (zero custo). */
+
 export function renderOrgMemory(mem: LoadedOrgMemory): string {
   if (mem.content === null && mem.entries.length === 0) return '';
-  const parts: string[] = ['=== memória da organização (regras e aprendizados — valem para TODO atendimento) ==='];
+  const parts: string[] = ['=== organization memory (rules and learnings — they apply to EVERY conversation) ==='];
   if (mem.content !== null) parts.push(mem.content.trim());
   if (mem.entries.length > 0) {
     parts.push('--- aprendizados ---');
@@ -108,7 +76,7 @@ export function renderOrgMemory(mem: LoadedOrgMemory): string {
   return parts.join('\n');
 }
 
-/** Ordem canônica do prefixo: playbook → memória da org → índice de skills. */
+
 export function composeSystemPrompt(input: {
   playbookPrompt: string;
   orgMemoryBlock: string;
@@ -118,7 +86,8 @@ export function composeSystemPrompt(input: {
   if (input.orgMemoryBlock !== '') blocks.push(input.orgMemoryBlock);
   if (input.skillIndex !== '') {
     blocks.push(
-      `=== skills (índice — o corpo carrega no turno quando a situação dispara) ===\n${input.skillIndex}`,
+      `=== skills (index — the body loads in the turn when the situation triggers it) ===
+${input.skillIndex}`,
     );
   }
   return blocks.join('\n\n');

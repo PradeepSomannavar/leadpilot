@@ -1,0 +1,50 @@
+"use server";
+
+/** SAVE THE "DEAL DATES" LAYER PREFERENCE (#4436, item 1). */
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
+import { loadAuthUser } from "@/lib/auth/server";
+import { CHAVE_DA_CAMADA, type LayerChoice } from "@/lib/calendar/layer-preference";
+import { layerSelectionSchema } from "@/lib/schemas/calendar";
+import { supportWriteError } from "@/lib/impersonate/support";
+import { logger } from "@/lib/logger";
+import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Codes, not sentences: the screen translates them (pt-BR/es), as with the other
+ * settings actions.
+ */
+export type LayerChoiceError = "sessao" | "somente_leitura" | "validacao" | "falha";
+
+export type LayerChoiceResponse =
+  { ok: true; escolha: LayerChoice } | { ok: false; erro: LayerChoiceError };
+
+export async function setDealDatesLayer(
+  entrada: LayerChoice,
+): Promise<LayerChoiceResponse> {
+  // A Server Action is a public endpoint: the parameter type does not reach the server.
+  const parsed = layerSelectionSchema.safeParse(entrada);
+  if (!parsed.success) return { ok: false, erro: "validacao" };
+
+  const user = await loadAuthUser();
+  if (!user) return { ok: false, erro: "sessao" };
+  if (supportWriteError(user.support)) return { ok: false, erro: "somente_leitura" };
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.updateUser({
+    data: { [CHAVE_DA_CAMADA]: parsed.data },
+  });
+  // #3696: `getUser` is briefly cached; another tab (or the next render of the
+  // Calendar RSC) would read stale metadata and turn the layer off again.
+  invalidateUser(user.id);
+  if (error) {
+    logger.error("[camada-datas] updateUser falhou", {
+      user_id: user.id,
+      error: error.message,
+    });
+    return { ok: false, erro: "falha" };
+  }
+
+  // No `revalidatePath`: Calendar is `force-dynamic`, and the next load reads the
+  // metadata invalidated above. No cached page contains this preference.
+  return { ok: true, escolha: parsed.data };
+}

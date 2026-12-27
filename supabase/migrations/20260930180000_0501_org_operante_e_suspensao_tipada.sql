@@ -1,5 +1,5 @@
 -- 0501 — A SUSPENSÃO QUE SUSPENDE: org operante, suspensão tipada e estado só pelo servidor
---        (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §2.1, §2.5, §2.6, §3.1)
+--        (spec docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md §2.1, §2.5, §2.6, §3.1)
 --
 -- ── A causa ───────────────────────────────────────────────────────────────────
 -- Suspender uma organização só tirava a pessoa da tela. A rota fazia leitura,
@@ -381,7 +381,7 @@ begin
     values (p_org, 'org_reativada', 'warn',
             'A conta foi reativada — há conversas para revisar',
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             case when v_conversas = 1
               then '1 conversa recebeu mensagem enquanto a conta estava suspensa.'
               else format('%s conversas receberam mensagem enquanto a conta estava suspensa.', v_conversas)

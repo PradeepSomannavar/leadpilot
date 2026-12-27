@@ -22,7 +22,7 @@ function wrap(ui: React.ReactNode) {
   return <QueryClientProvider client={new QueryClient()}>{ui}</QueryClientProvider>;
 }
 
-// Radix DropdownMenuTrigger abre no `pointerdown` (não `click`).
+
 function openTrigger(btn: HTMLElement) {
   fireEvent.pointerDown(btn, { button: 0, ctrlKey: false, pointerId: 1 });
 }
@@ -34,13 +34,13 @@ beforeEach(() => {
 });
 
 describe("SnoozeButton", () => {
-  it("sem lembrete ativo: abre o dropdown e 'Em 3 horas' chama a mutation com duration_hours:3", async () => {
+  it("without active reminder: open the dropdown and 'In 3 hours' calls the mutation with duration_hours:3", async () => {
     postMock.mockResolvedValue({ data: { snooze_until: "2026-07-22T12:00:00.000Z" } });
 
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={null} />));
 
-    openTrigger(screen.getByRole("button", { name: /lembrar/i }));
-    fireEvent.click(await screen.findByText("Em 3 horas"));
+    openTrigger(screen.getByRole("button", { name: /Remind/i }));
+    fireEvent.click(await screen.findByText("In 3 hours"));
 
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/conversations/conv-1/snooze", {
@@ -49,32 +49,32 @@ describe("SnoozeButton", () => {
     );
   });
 
-  it("com lembrete ativo (futuro): mostra estado ativo e 'Cancelar lembrete' chama o DELETE", async () => {
+  it("with active reminder (future): shows active status and 'Cancel reminder' calls DELETE", async () => {
     deleteMock.mockResolvedValue(undefined);
     const futureIso = new Date(Date.now() + 3_600_000).toISOString();
 
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={futureIso} />));
 
-    expect(screen.getByRole("button", { name: /lembrete ativo/i })).toBeInTheDocument();
-    openTrigger(screen.getByRole("button", { name: /lembrete ativo/i }));
-    fireEvent.click(await screen.findByText("Cancelar lembrete"));
+    expect(screen.getByRole("button", { name: /Active reminder/i })).toBeInTheDocument();
+    openTrigger(screen.getByRole("button", { name: /Active reminder/i }));
+    fireEvent.click(await screen.findByText("Cancel reminder"));
 
     await waitFor(() =>
       expect(deleteMock).toHaveBeenCalledWith("/api/v1/conversations/conv-1/snooze"),
     );
   });
 
-  it("disabled prop desabilita o botão", () => {
+  it("disabled prop disables the button", () => {
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={null} disabled />));
-    expect(screen.getByRole("button", { name: /lembrar/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Remind/i })).toBeDisabled();
   });
 
-  it("erro na mutation chama showApiError", async () => {
+  it("error in mutation calls showApiError", async () => {
     postMock.mockRejectedValue(new Error("falhou"));
 
     render(wrap(<SnoozeButton conversationId="conv-1" snoozeUntil={null} />));
-    openTrigger(screen.getByRole("button", { name: /lembrar/i }));
-    fireEvent.click(await screen.findByText("Em 1 hora"));
+    openTrigger(screen.getByRole("button", { name: /Remind/i }));
+    fireEvent.click(await screen.findByText("In 1 hour"));
 
     await waitFor(() => expect(showApiErrorMock).toHaveBeenCalled());
   });

@@ -18,8 +18,8 @@ interface Props {
   };
 }
 
-/** Custo por turno costuma ficar abaixo de um centavo: duas casas mostrariam US$ 0,00. */
-function formatCentsUSDFino(cents: number): string {
+/** Cost per turn is usually less than a cent: two decimal places would show US$ 0,00. */
+function formatPreciseUsdCents(cents: number): string {
   return (cents / 100).toLocaleString("pt-BR", {
     style: "currency",
     currency: "USD",
@@ -83,11 +83,9 @@ export function UsageDashboardClient({ agents, initial }: Props) {
   };
 
   const q = useAiUsage(filters);
-  // As opções de "Tipo de uso" vêm da mesma consulta SEM o filtro de tipo: o
-  // `by_kind` da consulta filtrada só tem o tipo escolhido, e a lista encolheria
-  // para ele. Sem filtro de tipo a chave é a mesma e o react-query não repete a ida.
-  const semTipo = useAiUsage({ ...filters, invocation_kind: undefined });
-  const kinds = Object.keys(semTipo.data?.by_kind ?? {});
+  // The "Usage type" options come from the same query WITHOUT the type filter:
+  const withoutType = useAiUsage({ ...filters, invocation_kind: undefined });
+  const kinds = Object.keys(withoutType.data?.by_kind ?? {});
 
   return (
     <div className="flex flex-col gap-6">
@@ -102,42 +100,42 @@ export function UsageDashboardClient({ agents, initial }: Props) {
         <>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <StatCard
-              label={t("Custo no período")}
-              // DÓLAR: esta tela mostrava o MESMO número em duas moedas — o card de
-              // orçamento logo acima em US$ e este StatCard em R$, dois centímetros abaixo.
+              label={t("Cost in the period")}
+              // DOLLARS: this screen showed the SAME number in two currencies: the
+              // budget card above in US$ and this StatCard in R$, two centimeters below.
               value={formatCentsUSD(q.data.totals.cost_cents)}
             />
             {/*
-              Este card se chamava "Atendimentos com IA" e contava linhas de
-              `llm_calls` — CHAMADAS ao modelo. Um turno do agente faz várias
-              (ferramentas, classificadores), então o número inflava o volume de
-              atendimento. Os turnos têm o card ao lado.
+              This card was called "AI customer service" and counted
+              `llm_calls` rows: model CALLS. One agent turn makes several
+              (tools, classifiers), so the count overstated customer service
+              volume. The neighboring card counts turns.
             */}
             <StatCard
-              label={t("Chamadas de IA")}
+              label={t("AI calls")}
               value={q.data.totals.invocations.toLocaleString("pt-BR")}
-              hint={t("cada resposta do agente pode fazer várias")}
+              hint={t("each agent reply can make several")}
             />
             {/*
-              Turno = um job distinto com chamada `agent_turn` ou `followup_turn`
-              (o follow-up, migration 9097) que deu certo, e
-              o custo dele é o do job inteiro mesmo com filtro. `llm_calls.job_id`
-              vira null quando a poda da fila apaga o job, então o turno antigo
-              deixa de contar — o hint diz isso em vez de esconder.
+              Turn = a distinct job with a successful `agent_turn` or `followup_turn`
+              call (follow-up, migration 9097), and
+              its cost is the entire job's cost even with a filter. `llm_calls.job_id`
+              becomes null when queue cleanup deletes the job, so old turns
+              no longer count. The hint states that instead of hiding it.
             */}
             <StatCard
-              label={t("Turnos do agente")}
+              label={t("Agent turns")}
               value={q.data.totals.agent_turns.toLocaleString("pt-BR")}
               hint={
                 q.data.totals.avg_cost_per_turn_cents === null
-                  ? t("sem turnos no período")
-                  : `${t("custo médio por turno:")} ${formatCentsUSDFino(q.data.totals.avg_cost_per_turn_cents)} · ${t("conta só os turnos que a fila ainda guarda (padrão: 90 dias)")}`
+                  ? t("no turns in the period")
+                  : `${t("average cost per turn:")} ${formatPreciseUsdCents(q.data.totals.avg_cost_per_turn_cents)} · ${t("only counts the turns the queue still keeps (default: 90 days)")}`
               }
             />
             <StatCard
-              label={t("Taxa de cache")}
-              // Sem chamada cacheável no recorte não há o que medir: "0%" leria
-              // como cache quebrado, o falso alarme que o #4362 tira da tela.
+              label={t("Cache rate")}
+              // With no cacheable calls in this slice there is nothing to measure: "0%" would look
+              // like a broken cache, the false alarm #4362 removes from the screen.
               value={
                 q.data.totals.cacheable_invocations === 0
                   ? "—"
@@ -147,33 +145,33 @@ export function UsageDashboardClient({ agents, initial }: Props) {
               }
               hint={
                 q.data.totals.cacheable_invocations === 0
-                  ? t("nenhuma chamada no período passa do tamanho que o provedor guarda em cache")
+                  ? t("no call in the period exceeds the size the provider keeps in cache")
                   : t(
-                      "do texto das chamadas que o provedor guarda em cache (entrada ≥ 1.024 tokens); as menores ficam fora da conta",
+                      "of the call text the provider keeps in cache (input ≥ 1,024 tokens); smaller ones are left out of the count",
                     )
               }
             />
             <StatCard
-              label={t("Passaram para uma pessoa")}
+              label={t("Passed to a person")}
               value={`${(q.data.totals.handoff_rate * 100).toFixed(2)}%`}
-              hint={t("quanto mais alto, mais a IA precisou de ajuda")}
+              hint={t("the higher, the more help the AI needed")}
             />
             {/*
-              "p95" quer dizer: em 95 das 100 chamadas o tempo foi ATÉ isso. É a
-              medida honesta (a média esconde os casos ruins), mas o rótulo não
-              pode ser a sigla. E é o tempo de UMA chamada ao modelo — um turno
-              do agente encadeia várias, então isto não é o tempo que o cliente
-              esperou pela resposta. O rótulo antigo, "Tempo de resposta",
-              prometia o segundo e media o primeiro.
+              "p95" means 95 out of 100 calls took NO LONGER than this. It is an
+              honest measure (averages hide the slow cases), but the label should not
+              be the acronym. It measures ONE model call. An agent turn chains
+              several calls together, so this is not how long the customer
+              waited for a reply. The old "Response time" label
+              promised the latter and measured the former.
             */}
             <StatCard
-              label={t("Tempo de uma chamada à IA")}
+              label={t("Time for one AI call")}
               value={`${(q.data.totals.p95_latency_ms / 1000).toLocaleString("pt-BR", {
                 maximumFractionDigits: 1,
               })} s`}
-              hint={`${t("a maioria responde em")} ${(
+              hint={`${t("most respond in")} ${(
                 q.data.totals.p50_latency_ms / 1000
-              ).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s; ${t("este é o pior caso comum")}`}
+              ).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} s; ${t("this is the common worst case")}`}
             />
           </div>
 

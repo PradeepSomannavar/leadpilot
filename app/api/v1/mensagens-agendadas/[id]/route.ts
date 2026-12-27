@@ -1,10 +1,6 @@
 /**
- * PATCH  /api/v1/mensagens-agendadas/[id] — edita um agendamento pendente
- *        (texto, horário e o que fazer com o número fora do ar).
- * DELETE /api/v1/mensagens-agendadas/[id] — cancela um agendamento pendente.
- *
- * As duas conferem pela SESSÃO que o agendamento é visível (a policy exige a
- * conversa visível) antes de escrever com o service role.
+ * PATCH  /api/v1/mensagens-agendadas/[id] — edits a pending scheduled message
+ * (text, time, and what to do if the number is offline). …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -15,22 +11,22 @@ import { audit } from "@/lib/audit";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { editarAgendamentoSchema, horarioNoFuturo } from "@/lib/agendamento-mensagem/schema";
+import { editScheduledMessageSchema, isTimeInFuture } from "@/lib/scheduled-messages/schema";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Filtro do UPDATE: o cron não está com o agendamento nas mãos. Editar ou cancelar
- * no meio do envio deixaria a linha dizendo uma coisa e a mensagem outra.
+ * UPDATE filter: the cron does not currently hold the scheduled message. Editing or
+ * canceling mid-send would leave the row and the sent message out of sync.
  */
-function semEnvioEmCurso(): string {
+function notSending(): string {
   return `claimed_until.is.null,claimed_until.lt.${new Date().toISOString()}`;
 }
 
-/** O agendamento existe, é desta organização e a sessão enxerga a conversa dele? */
-async function visivelPelaSessao(id: string, orgId: string): Promise<boolean | "erro"> {
-  const sessao = await createClient();
-  const { data, error } = await sessao
+/** Does the scheduled message exist, belong to this organization, and have a conversation visible to the session? */
+async function visibleToSession(id: string, orgId: string): Promise<boolean | "erro"> {
+  const sessionClient = await createClient();
+  const { data, error } = await sessionClient
     .from("mensagens_agendadas")
     .select("id")
     .eq("id", id)
@@ -47,24 +43,24 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const auth = await requireRole("agent", { requestId, resource: "mensagens_agendadas" });
   if (!auth.ok) return auth.response;
   const { id } = await ctx.params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "id inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "invalid id.", 422, { requestId });
 
-  const parsed = editarAgendamentoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = editScheduledMessageSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Confira os campos do agendamento.", 422, {
+    return fail("validation_failed", "Check the scheduling fields.", 422, {
       requestId,
       details: parsed.error.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     });
   }
   const v = parsed.data;
-  if (!horarioNoFuturo(v.scheduled_at)) {
-    return fail("validation_failed", "Escolha um horário no futuro.", 422, { requestId, details: { motivo: "horario_no_passado" } });
+  if (!isTimeInFuture(v.scheduled_at)) {
+    return fail("validation_failed", "Choose a time in the future.", 422, { requestId, details: { motivo: "horario_no_passado" } });
   }
 
   const orgId = auth.org.orgId;
-  const visivel = await visivelPelaSessao(id, orgId);
-  if (visivel === "erro") return fail("internal_error", "Erro ao ler o agendamento.", 500, { requestId });
-  if (!visivel) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  const visible = await visibleToSession(id, orgId);
+  if (visible === "erro") return fail("internal_error", "Error reading the scheduled message.", 500, { requestId });
+  if (!visible) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   const { data, error } = await createAdminClient()
     .from("mensagens_agendadas")
@@ -78,11 +74,11 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     .eq("id", id)
     .eq("organization_id", orgId)
     .eq("status", "agendada")
-    .or(semEnvioEmCurso())
+    .or(notSending())
     .select("id, scheduled_at, status")
     .maybeSingle();
-  if (error) return fail("internal_error", "Não consegui salvar a edição.", 500, { requestId });
-  if (!data) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  if (error) return fail("internal_error", "Couldn't save the edit.", 500, { requestId });
+  if (!data) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   void audit({
     action: "scheduled_message.updated",
@@ -103,12 +99,12 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
   const auth = await requireRole("agent", { requestId, resource: "mensagens_agendadas" });
   if (!auth.ok) return auth.response;
   const { id } = await ctx.params;
-  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "id inválido.", 422, { requestId });
+  if (!z.uuid().safeParse(id).success) return fail("validation_failed", "invalid id.", 422, { requestId });
 
   const orgId = auth.org.orgId;
-  const visivel = await visivelPelaSessao(id, orgId);
-  if (visivel === "erro") return fail("internal_error", "Erro ao ler o agendamento.", 500, { requestId });
-  if (!visivel) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  const visible = await visibleToSession(id, orgId);
+  if (visible === "erro") return fail("internal_error", "Error reading the scheduled message.", 500, { requestId });
+  if (!visible) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   const { data, error } = await createAdminClient()
     .from("mensagens_agendadas")
@@ -116,10 +112,10 @@ export async function DELETE(_req: NextRequest, ctx: { params: Promise<{ id: str
     .eq("id", id)
     .eq("organization_id", orgId)
     .eq("status", "agendada")
-    .or(semEnvioEmCurso())
+    .or(notSending())
     .select("id");
-  if (error) return fail("internal_error", "Não consegui cancelar o agendamento.", 500, { requestId });
-  if (!data?.length) return fail("not_found", "Agendamento não encontrado, já terminado ou saindo agora.", 404, { requestId });
+  if (error) return fail("internal_error", "I couldn't cancel the schedule.", 500, { requestId });
+  if (!data?.length) return fail("not_found", "Scheduled message not found, already finished or going out now.", 404, { requestId });
 
   void audit({
     action: "scheduled_message.cancelled",

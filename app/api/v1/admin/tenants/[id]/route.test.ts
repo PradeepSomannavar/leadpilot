@@ -4,17 +4,6 @@ import { NextRequest } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * GET /api/v1/admin/tenants/[id] — cabeçalho do tenant no painel de plataforma.
- *
- * O contador de LGPD filtrava `status = 'pending'`, valor que não existe em
- * `lgpd_requests_status_check` (received/processing/completed/failed/expired):
- * era sempre 0, e a tela jurava que o tenant não devia nada à LGPD.
- *
- * O dublê abaixo aplica o filtro sobre linhas com status do vocabulário REAL —
- * é isso que faz o teste reprovar um predicado que compara com valor imaginado.
- */
-
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdmin: vi.fn(),
@@ -38,7 +27,7 @@ const ORG = {
   settings: {},
 };
 
-/** Linhas de lgpd_requests com status do vocabulário real do CHECK. */
+/** lgpd_requests rows using statuses from the actual CHECK constraint. */
 const LGPD_ROWS = [
   { status: "received" },
   { status: "processing" },
@@ -46,21 +35,21 @@ const LGPD_ROWS = [
   { status: "failed" },
 ];
 
-type Filtro =
+type Filter =
   | { kind: "eq"; col: string; val: unknown }
   | { kind: "not_in"; col: string; vals: string[] };
 
 function lgpdBuilder() {
-  const filtros: Filtro[] = [];
+  const appliedFilters: Filter[] = [];
   const builder = {
     select: () => builder,
     eq: (col: string, val: unknown) => {
-      filtros.push({ kind: "eq", col, val });
+      appliedFilters.push({ kind: "eq", col, val });
       return builder;
     },
     not: (col: string, op: string, list: string) => {
       if (op !== "in") throw new Error(`operador não simulado: ${op}`);
-      filtros.push({
+      appliedFilters.push({
         kind: "not_in",
         col,
         vals: list.replace(/^\(|\)$/g, "").split(","),
@@ -69,7 +58,7 @@ function lgpdBuilder() {
     },
     then(resolve: (v: { count: number; error: null }) => unknown) {
       const count = LGPD_ROWS.filter((row) =>
-        filtros.every((f) => {
+        appliedFilters.every((f) => {
           if (f.col === "organization_id") return true;
           if (f.kind === "eq") return row.status === f.val;
           return !f.vals.includes(row.status);
@@ -81,7 +70,7 @@ function lgpdBuilder() {
   return builder;
 }
 
-function contadorVazio() {
+function emptyCounter() {
   const builder: Record<string, unknown> = {};
   for (const m of ["select", "eq", "gte", "is", "not", "limit", "order"]) {
     builder[m] = () => builder;
@@ -95,7 +84,7 @@ function contadorVazio() {
 function makeAdminStub() {
   return {
     from: (table: string) =>
-      table === "lgpd_requests" ? lgpdBuilder() : contadorVazio(),
+      table === "lgpd_requests" ? lgpdBuilder() : emptyCounter(),
   };
 }
 
@@ -109,7 +98,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/admin/tenants/[id]", () => {
-  it("conta como pendente o que o banco realmente grava (received/processing)", async () => {
+  it("counts the statuses actually stored by the database (received/processing) as pending", async () => {
     const { GET } = await import("./route");
     const res = await GET(
       new NextRequest(`http://localhost/api/v1/admin/tenants/${ORG_ID}`),

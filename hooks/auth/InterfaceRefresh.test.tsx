@@ -4,14 +4,14 @@ const mocks = vi.hoisted(() => ({ refresh: vi.fn(), realtime: vi.fn(), toast: vi
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: mocks.refresh }) }));
 vi.mock("sonner", () => ({ toast: { info: mocks.toast, warning: mocks.aviso } }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({ useRealtimeChannel: mocks.realtime }));
-vi.mock("@/lib/auth/recarregar-aba", () => ({ recarregarAba: mocks.recarregar }));
+vi.mock("@/lib/auth/reload-tab", () => ({ reloadTab: mocks.recarregar }));
 import { InterfaceRefresh } from "./InterfaceRefresh";
 const a = { orgId: "a", name: "A", role: "agent" as const, interface_settings: { preset: "completa" as const } };
 const fetcher = vi.fn();
 beforeEach(() => { vi.clearAllMocks(); vi.stubGlobal("fetch", fetcher); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const response = (org: string, preset = "simplificada") => ({ ok: true, json: async () => ({ data: { organization_id: org, signature: JSON.stringify({ preset }) } }) });
-it("invalidações durante leitura antiga provocam uma releitura fresca, sem esperar polling", async () => {
+it("invalidation during a stale read triggers a fresh read without waiting for polling", async () => {
   let resolveOld!: (value: ReturnType<typeof response>) => void;
   fetcher.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }))
     .mockResolvedValueOnce(response("a"));
@@ -28,10 +28,10 @@ it("invalidações durante leitura antiga provocam uma releitura fresca, sem esp
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(mocks.toast).toHaveBeenCalledOnce();
 });
-it("invalidação pendente de A não relê nem interfere na consulta em voo de B", async () => {
-  let resolveA!: (value: ReturnType<typeof response>) => void;
+it("pending invalidation for A does not reread or interfere with B's in-flight query", async () => {
+  let resolveThe!: (value: ReturnType<typeof response>) => void;
   let resolveB!: (value: ReturnType<typeof response>) => void;
-  fetcher.mockReturnValueOnce(new Promise(resolve => { resolveA = resolve; }))
+  fetcher.mockReturnValueOnce(new Promise(resolve => { resolveThe = resolve; }))
     .mockReturnValueOnce(new Promise(resolve => { resolveB = resolve; }))
     .mockResolvedValueOnce(response("b"));
   const view = render(<InterfaceRefresh userId="user" org={a} support={false} />);
@@ -41,7 +41,7 @@ it("invalidação pendente de A não relê nem interfere na consulta em voo de B
   });
   view.rerender(<InterfaceRefresh userId="user" org={{ ...a, orgId: "b" }} support={false} />);
   await act(async () => { mocks.realtime.mock.lastCall![0].onChange({}); });
-  await act(async () => { resolveA(response("a")); });
+  await act(async () => { resolveThe(response("a")); });
   await act(async () => { mocks.realtime.mock.lastCall![0].onChange({}); });
   expect(fetcher).toHaveBeenCalledTimes(2);
   expect(mocks.refresh).not.toHaveBeenCalled();
@@ -49,7 +49,7 @@ it("invalidação pendente de A não relê nem interfere na consulta em voo de B
   await waitFor(() => expect(mocks.refresh).toHaveBeenCalledOnce());
   expect(fetcher).toHaveBeenCalledTimes(3);
 });
-it("desmontar descarta a invalidação pendente sem nova consulta ou refresh", async () => {
+it("unmounting discards pending invalidation without another query or refresh", async () => {
   let resolveOld!: (value: ReturnType<typeof response>) => void;
   fetcher.mockReturnValueOnce(new Promise(resolve => { resolveOld = resolve; }));
   const view = render(<InterfaceRefresh userId="user" org={a} support={false} />);
@@ -62,7 +62,7 @@ it("desmontar descarta a invalidação pendente sem nova consulta ou refresh", a
   expect(fetcher).toHaveBeenCalledOnce();
   expect(mocks.refresh).not.toHaveBeenCalled();
 });
-it("evento é só invalidação: relê contexto autenticado e refresh preserva documento", async () => {
+it("an event only invalidates: rereads authenticated context and refresh preserves the document", async () => {
   fetcher.mockResolvedValue(response("a"));
   render(<InterfaceRefresh userId="user" org={a} support={false} />);
   await act(async () => { mocks.realtime.mock.lastCall![0].onChange({ interface_settings: { preset: "fake" } }); });
@@ -70,7 +70,7 @@ it("evento é só invalidação: relê contexto autenticado e refresh preserva d
   expect(mocks.refresh).toHaveBeenCalledOnce();
   expect(mocks.toast).toHaveBeenCalled();
 });
-it("resposta atrasada de A não atualiza contexto após trocar para B", async () => {
+it("a delayed response from A does not update context after switching to B", async () => {
   let resolve!: (v: unknown) => void;
   fetcher.mockReturnValue(new Promise(r => { resolve = r; }));
   const view = render(<InterfaceRefresh userId="user" org={a} support={false} />);
@@ -79,7 +79,7 @@ it("resposta atrasada de A não atualiza contexto após trocar para B", async ()
   await act(async () => { resolve(response("a")); });
   expect(mocks.refresh).not.toHaveBeenCalled();
 });
-it("foco cobre evento perdido, suporte não assina nem consulta preferência de membro", async () => {
+it("focus covers lost events; support neither subscribes nor queries member preferences", async () => {
   fetcher.mockResolvedValue(response("a"));
   const view = render(<InterfaceRefresh userId="user" org={a} support={false} />);
   await act(async () => { window.dispatchEvent(new Event("focus")); });
@@ -90,11 +90,7 @@ it("foco cobre evento perdido, suporte não assina nem consulta preferência de 
   await act(async () => { window.dispatchEvent(new Event("focus")); });
   expect(fetcher).not.toHaveBeenCalled();
 });
-it("#2335 — a sessão mudou em outra aba: AVISA, sem refresh silencioso nem recarga sozinha", async () => {
-  // Mesmo cookie, duas abas: alguém trocou para "b" no seletor da outra aba,
-  // então o servidor já responde por "b" enquanto ESTA aba continua com a prop
-  // "a" (props fixas durante a vida do documento). A linha 50 da main só agia
-  // quando os dois eram IGUAIS — a divergência passava em branco.
+it("#2335 — a session change in another tab NOTIFIES, without silent refresh or automatic reload", async () => {
   fetcher.mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -109,18 +105,14 @@ it("#2335 — a sessão mudou em outra aba: AVISA, sem refresh silencioso nem re
   await act(async () => { mocks.realtime.mock.lastCall![0].onChange({}); });
 
   await waitFor(() => expect(mocks.aviso).toHaveBeenCalledOnce());
-  const [mensagem, opcoes] = mocks.aviso.mock.calls[0]!;
-  expect(mensagem).toContain("organização diferente da sessão");
-  expect(mensagem).toContain("(A → B)");
-  expect(opcoes.id).toBe("org-divergente");
-  expect(opcoes.action.label).toBe("Recarregar");
-  // Recarregar aqui apagaria o formulário em edição (#2313): nada de refresh
-  // RSC mandando dados da outra organização para dentro desta tela, e nada de
-  // location.reload()/assign() sem o pedido de quem está na tela.
+  const [message, options] = mocks.aviso.mock.calls[0]!;
+  expect(message).toContain("This tab is on a different organization than the session.");
+  expect(message).toContain("(A → B)");
+  expect(options.id).toBe("org-divergente");
+  expect(options.action.label).toBe("Reload");
   expect(mocks.refresh).not.toHaveBeenCalled();
   expect(mocks.toast).not.toHaveBeenCalled();
   expect(mocks.recarregar).not.toHaveBeenCalled();
-  // A recarga acontece SÓ quando a pessoa clica no aviso.
-  opcoes.action.onClick();
+  options.action.onClick();
   expect(mocks.recarregar).toHaveBeenCalledOnce();
 });

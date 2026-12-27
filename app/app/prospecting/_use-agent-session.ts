@@ -49,7 +49,7 @@ export function useAgentSetupSession(campaignId: string) {
       if (load !== loadSequence.current) throw cause;
       blocked.current = true;
       if (mounted.current)
-        setError(cause instanceof Error ? cause.message : "Não foi possível carregar a conversa.");
+        setError(cause instanceof Error ? cause.message : "Couldn't load the conversation.");
       throw cause;
     }
   }, [accept, campaignId]);
@@ -88,7 +88,7 @@ export function useAgentSetupSession(campaignId: string) {
       } catch (cause) {
         blocked.current = true;
         if (mounted.current)
-          setError(cause instanceof Error ? cause.message : "Não foi possível salvar a conversa.");
+          setError(cause instanceof Error ? cause.message : "Couldn't save the conversation.");
         throw cause;
       }
     })();

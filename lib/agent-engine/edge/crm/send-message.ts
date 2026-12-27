@@ -1,14 +1,14 @@
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
-import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/agenda/meet-delivery';
+import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/calendar/meet-delivery';
 import type { JobClaim } from '../../queue/claim';
-import { assertAgendaEffectPg } from '@/lib/agenda/efeito';
-import { AgendaPuladoError } from '@/lib/agenda/escolha-no-envio';
-import { escolhaDoFluxoPg } from '@/lib/agenda/escolha-no-envio-leitura';
-import { AgendaDeferredError } from '@/lib/agenda/protecao-followup';
-import { StaleServiceBoundaryError } from '@/lib/atendimento/fronteira';
-import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/atendimento/fronteira-server';
-import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
+import { assertCalendarEffectPg } from '@/lib/calendar/effect';
+import { CalendarSkipError } from '@/lib/calendar/choice-in-send';
+import { flowChoicePg } from '@/lib/calendar/choice-in-send-read';
+import { CalendarDeferredError } from '@/lib/calendar/protection-followup';
+import { StaleServiceBoundaryError } from '@/lib/customer-service/fronteira';
+import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/customer-service/fronteira-server';
+import { parseServiceBoundary } from '@/lib/customer-service/fronteira';
 /**
  * Borda de saída pós-fusão: envio de mensagem SEMPRE via `sendMessageHandler` do
  * próprio app (app/api/v1/messages/_handler.ts) — o handler insere a linha
@@ -28,8 +28,8 @@ import { parseServiceBoundary } from '@/lib/atendimento/fronteira';
  *      rotaciona o id (tentativa lógica nova).
  */
 import { sendWithLedger, pgSendLedger, type SendOutcome } from './send-ledger';
-import { registrarCustoDeVoz, resolverCaminhoDeVoz, VozLedgerTerminalError } from './send-voice';
-import type { FormatoDaVoz } from '@/lib/ai/voz/formato';
+import { recordVoiceCost, resolveVoicePath, VoiceLedgerTerminalError } from './send-voice';
+import type { VoiceFormat } from '@/lib/ai/voice/format';
 import { logger } from '@/lib/logger';
 export type { SendOutcome, SendLedgerStatus } from './send-ledger';
 
@@ -41,9 +41,9 @@ import type { Queryable } from '../../queue/queue';
 import { cancelJob, rescheduleJob, type JobRow } from '../../queue/queue';
 import { cancelPendingCronsForLead } from '../../cron/scheduler';
 import { CrmTransportError, type CrmEdgeConfig } from './mcp-client';
-import type { TipoDeMidiaComLegenda } from '@/lib/messaging/media/midia-com-legenda';
+import type { MediaTypeWithCaption } from '@/lib/messaging/media/media-with-legenda';
 
-/** Erro de negócio não classificado do handler (ex.: conversa inexistente) — ledger fica 'requested'. */
+
 export class SendToolError extends Error {
   constructor(message: string) {
     super(message);
@@ -57,20 +57,15 @@ export interface SendMessageInput {
   tenantId: string;
   leadId: string | null;
   jobId: string;
-  /** Posição da mensagem no turno (1..n) — com jobId forma a identidade da intenção. */
+
   seq: number;
   conversationId: string;
   body: string;
-  /**
-   * Presente = envio de TEMPLATE. O `body` continua sendo o texto RENDERIZADO — é
-   * ele que entra no hash de idempotência e é ele que os gates de conteúdo avaliaram.
-   * Trocar a chave por "nome do template" faria dois envios com valores diferentes
-   * colidirem no ledger e o segundo virar `already_sent` sem ter saído.
-   */
+
   template?: { name: string; language: string; values: Record<string, string> };
   /**
    * Presente = esta mensagem sai como NOTA DE VOZ (Fase 6a do plano de voz,
-   * `docs/superpowers/plans/2026-10-29-voz-elevenlabs.md`), não texto.
+   * `docs/superpowers/plans/2026-10-29-voice-elevenlabs.md`), não texto.
    *
    * `body` SEGUE sendo o texto FALADO (não o original escrito pelo agente) —
    * é ele que entra no hash de idempotência do ledger, pela mesma razão do
@@ -87,8 +82,8 @@ export interface SendMessageInput {
     apiKey: string;
     voiceId: string;
     modelId?: string;
-    /** mp3 ou ogg/opus — o que o canal da conversa entrega como nota de voz (`lib/ai/voz/formato.ts`). */
-    formato?: FormatoDaVoz;
+
+    formato?: VoiceFormat;
     /**
      * Grava os bytes no Storage e devolve o path — ver `send-voice.ts`.
      *
@@ -99,52 +94,34 @@ export interface SendMessageInput {
      */
     upload: (audio: Buffer, mimeType: string) => Promise<string>;
   };
-  /**
-   * Presente = o envio sai como MÍDIA e o `body` é a LEGENDA.
-   *
-   * Duas procedências, um caminho só (o handler de envio): `storagePath` é a imagem ou o áudio
-   * que já mora na pasta da conversa (`whatsapp-media/...`, foto de produto — assinada
-   * curta por quem conhece o provider), e `url` é a mídia de um passo automático
-   * (#2734, ampliada pelo #2972 para áudio, vídeo e documento), que o operador
-   * aponta direto e o handler confere antes de buscar.
-   */
+
   media?:
     | {
         storagePath: string;
         mime: string;
-        /** Áudio × imagem do arquivo já no Storage (catálogo). Ausente = imagem. */
+
         kind?: 'audio' | 'image';
-        /** Ausente = imagem (foto do produto). Ver `ChannelSendInput` no contrato do canal. */
-        type?: TipoDeMidiaComLegenda;
-        /** Nome do documento para o cliente; ausente = o basename do arquivo. */
+
+        type?: MediaTypeWithCaption;
+
         filename?: string;
       }
-    | { url: string; mime: string; type: TipoDeMidiaComLegenda };
-  /**
-   * O material da empresa que ESTA mensagem carrega (#4129), quando houver.
-   *
-   * Vai para o `metadata` da linha: é por ele que a conversa sabe o que já
-   * recebeu (freio de 7 dias/3 em 24 h) e que a timeline mostra o documento da
-   * IA sem depender de cruzar o caminho do Storage.
-   */
+    | { url: string; mime: string; type: MediaTypeWithCaption };
+
   materialId?: string;
 }
 
-/**
- * O corpo que o handler de mensagens recebe: texto, template ou mídia da
- * conversa. Exportado para o teste — o tipo decide o caminho no handler, e um
- * `type` errado degrada áudio ou imagem sem ninguém ver.
- */
-export function corpoDoEnvio(
+
+export function sendBody(
   input: SendMessageInput,
   idempotencyKey: string,
-  /** A nota de voz já sintetizada (`input.voz` resolvido); ausente = texto/template/mídia. */
-  voz?: { mediaStoragePath: string; mimeType: string },
+
+  voice?: { mediaStoragePath: string; mimeType: string },
 ): Parameters<typeof sendMessageHandler>[2] {
   return {
     conversation_id: input.conversationId,
-    ...(voz
-      ? { type: 'audio' as const, media_storage_path: voz.mediaStoragePath, media_mime: voz.mimeType }
+    ...(voice
+      ? { type: 'audio' as const, media_storage_path: voice.mediaStoragePath, media_mime: voice.mimeType }
       : input.template
       ? {
           type: 'template' as const,
@@ -155,26 +132,26 @@ export function corpoDoEnvio(
       : input.media
         ? 'url' in input.media
           ? {
-              // #2734 — mídia por URL de um passo automático: o `type` vem decidido
-              // (imagem × vídeo × áudio × documento) e o handler é quem busca e
-              // confere o arquivo.
+
+
+
               type: input.media.type,
               media_url: input.media.url,
               media_mime: input.media.mime,
             }
           : {
-              // Material da empresa (#4129) é documento; foto de produto não
-              // declara `type` e continua saindo como imagem. O `type` errado
-              // manda o PDF como foto — e o WhatsApp não entrega. `kind` é a
-              // marca do áudio/imagem do catálogo (apresentação); os dois
-              // convivem e `type` tem precedência por ser o mais específico.
+
+
+
+
+
               type: input.media.type ?? input.media.kind ?? 'image',
               media_storage_path: input.media.storagePath,
               media_mime: input.media.mime,
               ...(input.media.filename ? { media_filename: input.media.filename } : {}),
             }
         : { type: 'text' as const }),
-    // Foto sem legenda vai sem `body`: o schema do envio pede corpo não vazio.
+
     ...(input.body !== '' || !input.media ? { body: input.body } : {}),
     metadata: {
       idempotency_key: idempotencyKey,
@@ -183,22 +160,17 @@ export function corpoDoEnvio(
   };
 }
 
-/** Fallback do ator ai_agent quando não há agente publicado (cfg.agentActorId). */
+
 export const AGENT_ACTOR_ID = 'agent-engine';
 
-/**
- * Envia UMA mensagem do turno pelo handler do app. Intenção exactly-once,
- * entrega at-least-once: throws (transporte) deixam o ledger em 'requested' —
- * o retry reconcilia pela PK (`messages.id` = chave) antes de reenviar, com
- * `messages.metadata.idempotency_key` só como reserva para linha antiga.
- */
+
 export async function sendTurnMessage(
   db: Queryable,
   cfg: CrmEdgeConfig,
   input: SendMessageInput,
 ): Promise<SendOutcome> {
-  // Antes do ledger, não só no handler: recusada lá dentro, a bolha deixa uma
-  // linha 'requested' que o disjuntor de saúde conta como envio (total_sends).
+
+
   if (input.agentOperation) await assertAgentOperationPg(db, input.agentOperation);
   const { rows: sourceJobs } = await db.query<Pick<JobRow, 'kind' | 'payload'>>(
     'select payload,kind from job_queue where id=$1 and organization_id=$2 and contact_id=$3',
@@ -221,7 +193,7 @@ export async function sendTurnMessage(
   // no contexto a guarda abaixo leria o padrão (`adiar`) e desfaria o que o
   // fluxo publicou — um fluxo em `enviar` seguiria sendo segurado, e um em
   // `nao_enviar` seguiria adiando em vez de registrar o pulo.
-  const enrollmentDoJob =
+  const jobEnrollment =
     typeof sourceJobs[0]?.payload.followup_enrollment_id === 'string'
       ? sourceJobs[0].payload.followup_enrollment_id
       : undefined;
@@ -232,17 +204,17 @@ export async function sendTurnMessage(
           contactId: input.leadId,
           jobId: input.jobId,
           jobClaim: input.jobClaim,
-          enrollmentId: enrollmentDoJob,
+          enrollmentId: jobEnrollment,
           nodeId:
             typeof sourceJobs[0].payload.node_id === 'string'
               ? sourceJobs[0].payload.node_id
               : undefined,
-          ...(enrollmentDoJob
-            ? { escolhaNoEnvio: await escolhaDoFluxoPg(db, input.tenantId, enrollmentDoJob) }
+          ...(jobEnrollment
+            ? { escolhaNoEnvio: await flowChoicePg(db, input.tenantId, jobEnrollment) }
             : {}),
         }
       : undefined;
-  if (proactiveContext) await assertAgendaEffectPg(db, proactiveContext);
+  if (proactiveContext) await assertCalendarEffectPg(db, proactiveContext);
   let meetingDelivery: MeetingDeliveryContext | undefined;
   if (sourceJobs[0]?.kind === 'transactional_delivery') {
     if (!input.jobClaim) throw new StaleServiceBoundaryError();
@@ -265,17 +237,17 @@ export async function sendTurnMessage(
     if (policy.body !== input.body || policy.conversation_id !== input.conversationId)
       throw new StaleServiceBoundaryError();
   }
-  // ─── Voz (Fase 6a): resolve o ÁUDIO antes do ledger decidir o que fazer ───
-  //
-  // Precisa acontecer ANTES de `sendWithLedger` porque a síntese é cara e
-  // idempotente pela MESMA identidade (job_id, seq) que o ledger usa — ver o
-  // cabeçalho de `send-voice.ts`. `undefined` quando `input.voz` não existe:
-  // nenhum envio de texto passa por aqui, e o resto desta função continua
-  // byte a byte igual ao de antes desta Fase.
-  let vozResolvida: { mediaStoragePath: string; mimeType: string } | undefined;
+
+
+
+
+
+
+
+  let resolvedVoice: { mediaStoragePath: string; mimeType: string } | undefined;
   if (input.voz) {
     try {
-      const r = await resolverCaminhoDeVoz({
+      const r = await resolveVoicePath({
         store: pgSendLedger(db),
         identidade: { tenantId: input.tenantId, leadId: input.leadId, jobId: input.jobId, seq: input.seq },
         textoFalado: input.body,
@@ -287,13 +259,13 @@ export async function sendTurnMessage(
         },
         upload: input.voz.upload,
       });
-      vozResolvida = { mediaStoragePath: r.mediaStoragePath, mimeType: r.mimeType };
-      // Custo entra no orçamento SÓ quando a síntese de fato ACONTECEU agora
-      // — um retry que reusou o path de uma tentativa anterior não pagou o
-      // ElevenLabs de novo, e registrar de novo contaria um gasto que não
-      // existiu, inflando o orçamento da organização por retry.
+      resolvedVoice = { mediaStoragePath: r.mediaStoragePath, mimeType: r.mimeType };
+
+
+
+
       if (r.sintetizouAgora) {
-        registrarCustoDeVoz({
+        recordVoiceCost({
           supabase: cfg.supabase,
           organizationId: input.tenantId,
           jobId: input.jobId,
@@ -302,23 +274,23 @@ export async function sendTurnMessage(
         });
       }
     } catch (err) {
-      // A linha já tinha desfecho TERMINAL antes de chegarmos aqui — não há
-      // síntese a fazer nem envio a tentar; o resultado É esse desfecho.
-      if (err instanceof VozLedgerTerminalError) {
+
+
+      if (err instanceof VoiceLedgerTerminalError) {
         return err.kind === 'already_sent'
           ? { kind: 'already_sent', idempotencyKey: err.key, crmMessageId: err.crmMessageId }
           : { kind: 'blocked', idempotencyKey: err.key };
       }
-      // ⚠️ ACHADO NA REVISÃO, ANTES DA FASE 7: isto já foi `throw err` — e
-      // derrubava o TURNO INTEIRO (o cliente não recebia resposta nenhuma)
-      // quando a falha era do ElevenLabs/Storage (rede, 503, bucket fora),
-      // não do ledger. Contradizia a própria doutrina deste módulo ("voz é
-      // um EXTRA sobre um caminho que já funciona" — ver o cabeçalho de
-      // `voz-do-turno.ts`), que só valia na resolução de CREDENCIAL, antes
-      // de chegar aqui. `vozResolvida` fica `undefined` e o fluxo abaixo
-      // segue como se `input.voz` nunca tivesse existido — `input.body` (o
-      // texto FALADO, já limpo) sai como mensagem de TEXTO normal. O
-      // cliente recebe uma resposta; só não é a voz que seria.
+
+
+
+
+
+
+
+
+
+
       logger.warn('[send-message] síntese de voz falhou — respondendo em texto', {
         organization_id: input.tenantId,
         job_id: input.jobId,
@@ -344,18 +316,18 @@ export async function sendTurnMessage(
           internalMessageId: messageId,
           // Nunca vem do corpo de uma requisição pública (ver o comentário de
           // `aiVoiceDerivedText` em `HandlerCtx`) — só este seam a preenche.
-          ...(input.voz && vozResolvida ? { aiVoiceDerivedText: input.voz.textoOriginal } : {}),
+          ...(input.voz && resolvedVoice ? { aiVoiceDerivedText: input.voz.textoOriginal } : {}),
         },
-        corpoDoEnvio(input, idempotencyKey, vozResolvida),
+        sendBody(input, idempotencyKey, resolvedVoice),
       );
     } catch (err) {
-      // #3813 — o PULO por compromisso não é falha de transporte: quem chama
-      // registra `skipped` com o motivo. Convertê-lo em `CrmTransportError`
-      // ("handler indisponível") mentiria sobre a causa e mandaria o turno
-      // re-tentar um envio que o fluxo decidiu não fazer.
+
+
+
+
       if (
-        err instanceof AgendaPuladoError ||
-        err instanceof AgendaDeferredError ||
+        err instanceof CalendarSkipError ||
+        err instanceof CalendarDeferredError ||
         err instanceof StaleServiceBoundaryError
       )
         throw err;
@@ -363,14 +335,14 @@ export async function sendTurnMessage(
         throw err;
       }
       if (err instanceof ApiError && err.status === 404) {
-        await touchLedgerError(db, input.tenantId, idempotencyKey, 'conversa não encontrada');
-        throw new SendToolError('envio recusado: conversa não encontrada');
+        await touchLedgerError(db, input.tenantId, idempotencyKey, 'conversation not found');
+        throw new SendToolError('sending refused: conversation not found');
       }
-      // Qualquer outra falha (Supabase fora, erro interno do handler): transiente —
-      // o ledger fica 'requested' e o replay reconcilia pela key.
+
+
       const msg = err instanceof Error ? err.message : String(err);
       await touchLedgerError(db, input.tenantId, idempotencyKey, msg);
-      throw new CrmTransportError(`handler de envio indisponível: ${msg.slice(0, 120)}`);
+      throw new CrmTransportError(`sending handler unavailable: ${msg.slice(0, 120)}`);
     }
 
     return message;
@@ -424,7 +396,7 @@ export async function applySendOutcome(
         db,
         job.jobId,
         job.workerId,
-        'envio vetado pelo sink: contato bloqueado (is_blocked) — opt-out irrevogável',
+        'sending vetoed by the sink: contact blocked (is_blocked) — irrevocable opt-out',
         job.jobClaim?.acquired_at,
       );
       if (job.leadId) {
@@ -436,7 +408,7 @@ export async function applySendOutcome(
       const requeued = await rescheduleJob(db, job.jobId, job.workerId, {
         delayMs: knobs.queuedRetryDelayMs,
         acquiredAt: job.jobClaim?.acquired_at,
-        reason: 'sessão do canal fora (resposta queued) — reagendado sem consumir attempts',
+        reason: 'channel session down (response queued) — rescheduled without consuming attempts',
       });
       return { action: 'requeued', job: requeued };
     }

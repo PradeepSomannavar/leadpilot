@@ -1,150 +1,104 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * PUT /api/v1/conversations/[id]/sector — a FILA de uma conversa (migration 9062).
- *
- * ─── Por que esta rota existe ────────────────────────────────────────────────
- *
- * A 0801 entregou setores de atendimento que AGRUPAM: filtram a aba Atendimento
- * da Equipe e não mudam quem recebe as conversas (é o que diz o texto do próprio
- * módulo). Sem uma coluna que ligue conversa → setor, "fila" continua sendo o
- * nome de um filtro. Esta rota grava esse vínculo pelo gesto HUMANO — o agente
- * de IA e as automações entram pela MESMA régua, em
- * `lib/atendimento/setor-da-conversa` (#3881).
- *
- * ─── Por que o destino mora na conversa ─────────────────────────────────────
- *
- * Quem escolhe a fila é o cliente (menu, triagem por IA) ou o operador — e a
- * escolha precisa sobreviver a refresh, realtime e troca de atendente. Guardar
- * a fila em `organizations.settings` (por número) expressaria a vontade do
- * GESTOR, não a escolha de quem está falando com a empresa neste momento. É a
- * diferença entre "este número é do comercial" e "esta pessoa quer o
- * comercial".
- *
- * ─── O que acontece depois de gravar ────────────────────────────────────────
- *
- * Conversa SEM dono volta para a fila de distribuição: o vínculo novo pede um
- * claim, e quem decide quem recebe é `lib/routing/eligibles.ts` com escopo de
- * fila (membro ∧ aberta agora ∧ disponível ∧ com folga). Conversa COM dono não
- * é redistribuída: mudar de fila não tira a conversa de quem já está nela —
- * isso é transferência, e tem caminho próprio (`/transfer`).
- *
- * Módulo `setores` desligado ⇒ 404, igual a toda rota de setor. A conferência
- * fica AQUI, antes de autorizar: módulo desligado não tem regra de papel para
- * responder (é o contrato que `tests/unit/setores-modulo-desligado` mede).
- *
- * ─── A escrita não é mais local (#3881) ─────────────────────────────────────
- *
- * A régua desceu para `definirSetorDaConversa` porque agora são três atores
- * (pessoa, agente de IA, automação). O que é DESTA rota continua aqui: a sessão
- * (é ela que faz a RLS de `conversations` valer para leitura E escrita), o papel
- * mínimo `agent` e a limpeza da fila (`sector_id: null`), que só gente faz.
- * Setor definido por pessoa fica marcado como `manual` em
- * `conversations.metadata.setor_origem` e não é sobrescrito pela IA sem opção
- * explícita.
- */
+/** PUT /api/v1/conversations/[id]/sector — a conversation's QUEUE (migration 9062). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
-import { seSetoresDesligado } from "@/lib/atendimento/setores-modulo";
-import { definirSetorDaConversa } from "@/lib/atendimento/setor-da-conversa";
+import { ifDepartmentsDisabled } from "@/lib/customer-service/sectors-module";
+import { setConversationDepartment } from "@/lib/customer-service/sector-of-the-conversation";
 import { requireRole } from "@/lib/auth/require-role";
 import { conversationSectorSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function PUT(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
-  const moduloDesligado = await seSetoresDesligado(requestId);
-  if (moduloDesligado) return moduloDesligado;
+  const moduleDisabled = await ifDepartmentsDisabled(requestId);
+  if (moduleDisabled) return moduleDisabled;
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
-  const orgId = authz.org.orgId; // fonte confiável (cookie validado), nunca o body
+  const t = (text: string) => translate(text, authz.user.idioma);
+  const orgId = authz.org.orgId; // trusted source (validated cookie), never the body
 
   let input;
   try {
     input = await validateRequest(conversationSectorSchema, req);
-  } catch (err) {
-    if (err instanceof ApiError) {
-      return fail(err.code, err.message, err.status, {
-        details: err.details as Record<string, unknown> | undefined,
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return fail(error.code, error.message, error.status, {
+        details: error.details as Record<string, unknown> | undefined,
         requestId,
       });
     }
-    throw err;
+    throw error;
   }
 
-  // A escrita passa pelo cliente da SESSÃO: quem não enxerga a conversa não
-  // escolhe a fila dela (a RLS de sempre, sem exceção para esta rota), e o
-  // atendente com papel `agent` continua podendo classificar. O de serviço
-  // entra só onde ele já entrava: a lista de setores e o pedido de distribuição.
+  // Write through the SESSION client: anyone who cannot see the conversation
+  // cannot choose its queue (the usual RLS, with no exception for this route), and …
   const supabase = await createClient();
-  const resultado = await definirSetorDaConversa({
+  const result = await setConversationDepartment({
     db: supabase,
     admin: createAdminClient(),
     organizationId: orgId,
     conversationId: id,
     sectorId: input.sector_id,
     origem: "manual",
-    // Gente sempre pode corrigir a classificação — inclusive a que a IA fez.
+    // People can always correct the classification, including one made by AI.
     sobrescreverSetorManual: true,
     ator: { tipo: "user", userId: authz.user.id },
     requestId,
-    // Já conferido acima, antes de autorizar: não pagamos a segunda consulta.
+    // Already checked above, before authorizing: we do not pay for the second query.
     moduloJaConferido: true,
   });
 
-  if (!resultado.ok) {
-    switch (resultado.motivo) {
+  if (!result.ok) {
+    switch (result.motivo) {
       case "conversa_nao_encontrada":
-        return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+        return fail("not_found", t("Conversation not found."), 404, { requestId });
       case "setor_inexistente":
-        return fail("unprocessable_entity", t("Setor inexistente nesta organização."), 422, {
+        return fail("unprocessable_entity", t("Department doesn't exist in this organization."), 422, {
           requestId,
         });
       case "conversa_encerrada":
-        return fail("conflict", t("A conversa está encerrada e não aceita mais setor."), 409, {
+        return fail("conflict", t("The conversation is closed and no longer accepts a department."), 409, {
           requestId,
         });
       case "falha_ao_gravar":
-        return fail("internal_error", resultado.mensagem, 500, { requestId });
+        return fail("internal_error", result.mensagem, 500, { requestId });
       default:
-        // `setor_manual_preservado`, `limpeza_nao_permitida` e `setores_desligados`
-        // não são alcançáveis daqui: origem `manual` e módulo já conferido.
-        return fail("internal_error", resultado.mensagem, 500, { requestId });
+        // `setor_manual_preservado`, `limpeza_nao_permitida` and `setores_desligados`
+        // are not reachable from here: origin `manual` and module already checked.
+        return fail("internal_error", result.mensagem, 500, { requestId });
     }
   }
 
-  // Sem `emit_event` de propósito: nenhuma tela acompanha a fila ao vivo nesta
-  // fatia, e evento sem consumidor é exatamente o que o #3697 tirou da
-  // publicação em tempo real. Quando a fatia 2 (menu/IA e filtro no Inbox)
-  // chegar, o evento nasce junto com quem o escuta.
+  // Intentionally no `emit_event`: no screen follows the queue live in this
+  // slice, and an event without a consumer is exactly what #3697 removed from …
 
-  return ok({ id, sector_id: resultado.para, redistribuiu: resultado.redistribuiu }, { requestId });
+  return ok({ id, sector_id: result.para, redistribuiu: result.redistribuiu }, { requestId });
 }
 
-/** GET /api/v1/conversations/[id]/sector — a fila atual da conversa. */
-export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
+/** GET /api/v1/conversations/[id]/sector — the conversation's current queue. */
+export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
-  const moduloDesligado = await seSetoresDesligado(requestId);
-  if (moduloDesligado) return moduloDesligado;
+  const moduleDisabled = await ifDepartmentsDisabled(requestId);
+  if (moduleDisabled) return moduleDisabled;
 
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
@@ -158,17 +112,17 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", orgId)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", "Conversa não encontrada.", 404, { requestId });
+  if (!data) return fail("not_found", "Conversation not found.", 404, { requestId });
 
   const sectorId = (data as { sector_id: string | null }).sector_id;
   if (!sectorId) return ok({ sector: null }, { requestId });
 
-  const { data: setor } = await createAdminClient()
+  const { data: sector } = await createAdminClient()
     .from("attendant_sectors")
     .select("id, name, schedule")
     .eq("organization_id", orgId)
     .eq("id", sectorId)
     .maybeSingle();
 
-  return ok({ sector: setor ?? { id: sectorId, name: null, schedule: {} } }, { requestId });
+  return ok({ sector: sector ?? { id: sectorId, name: null, schedule: {} } }, { requestId });
 }

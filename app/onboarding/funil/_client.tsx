@@ -6,39 +6,31 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { aplicarQuadro, pularQuadro, type QuadroAtual } from "@/app/actions/onboarding/montarQuadro";
-import { explicacaoDoPasso } from "@/lib/leads/agent-mapping";
-import { MAX_ETAPAS, MIN_ETAPAS, type PropostaDeFunil } from "@/lib/onboarding/proposta-de-funil";
-import { PACOTES } from "@/lib/onboarding/pacotes-de-funil";
-import type { Sugestao } from "@/lib/onboarding/sugerir-funil";
+import { applyBoard, skipBoard, type CurrentBoard } from "@/app/actions/onboarding/buildBoard";
+import { stepExplanation } from "@/lib/leads/agent-mapping";
+import { MAX_STAGES, MIN_STAGES, type PipelineProposal } from "@/lib/onboarding/pipeline-proposal";
+import { PACKAGES } from "@/lib/onboarding/pipeline-packages";
+import type { Suggestion } from "@/lib/onboarding/sugerir-pipeline";
 
-/**
- * O quadro proposto, editável antes de existir.
- *
- * ⚠️ O QUE SE GRAVA É O QUE ESTÁ NA TELA. A proposta viaja de volta no envio, em
- * vez de ser regerada no servidor: um modelo com temperatura devolve um quadro
- * diferente a cada chamada, e a pessoa aprovaria um texto e receberia outro.
- */
-export function QuadroClient({
+/** O quadro proposto, editável antes de existir. */
+export function BoardClient({
   atual,
   sugestao,
 }: {
-  atual: QuadroAtual | null;
-  sugestao: Sugestao;
+  atual: CurrentBoard | null;
+  sugestao: Suggestion;
 }) {
   const t = useT();
-  const inicial: PropostaDeFunil =
+  const inicial: PipelineProposal =
     sugestao.origem === "ia" ? sugestao.proposta : sugestao.pacote.proposta;
 
-  const [quadro, setQuadro] = useState<PropostaDeFunil>(inicial);
+  const [quadro, setQuadro] = useState<PipelineProposal>(inicial);
   const [origem, setOrigem] = useState<"ia" | "pacote">(sugestao.origem);
   const [trocando, setTrocando] = useState(false);
   const [pending, startTransition] = useTransition();
 
   // Coluna sem nome é DESCARTADA por `normalizarProposta` — e descartar em
-  // silêncio o que a pessoa acabou de acrescentar seria a falha calada clássica:
-  // ela clica em salvar, avança, e a coluna simplesmente não existe. Barrar aqui
-  // é o preço de ter o botão "Adicionar coluna".
+  // silêncio o que a pessoa acabou de acrescentar seria a falha calada clássica …
   const semNome = quadro.etapas.some((e) => !e.nome.trim());
 
   function renomear(i: number, nome: string) {
@@ -49,14 +41,7 @@ export function QuadroClient({
     setQuadro((q) => ({ ...q, etapas: q.etapas.filter((_, j) => j !== i) }));
   }
 
-  /**
-   * A coluna nova entra ANTES da primeira coluna de desfecho, não no fim.
-   *
-   * Percorrendo o wizard como dono: a IA propôs sete colunas para uma clínica e
-   * esqueceu "Confirmação da véspera" — que é etapa de trabalho, e no fim da
-   * lista ficaria depois de "Marcou consulta" e "Sumiu ou desistiu". Um quadro
-   * cuja última coluna vem depois do fechamento não é lido como funil.
-   */
+  /** A coluna nova entra ANTES da primeira coluna de desfecho, não no fim. */
   function adicionar() {
     setQuadro((q) => {
       const corte = q.etapas.findIndex((e) => e.passo === "won" || e.passo === "lost");
@@ -68,7 +53,7 @@ export function QuadroClient({
   }
 
   function usarPacote(id: string) {
-    const p = PACOTES.find((x) => x.id === id);
+    const p = PACKAGES.find((x) => x.id === id);
     if (!p) return;
     setQuadro(p.proposta);
     // A origem acompanha: o resumo do onboarding registra de onde o quadro veio,
@@ -88,19 +73,19 @@ export function QuadroClient({
       {sugestao.origem === "ia" ? (
         <p className="rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-sm">
           {t(
-            "Seu funcionário montou este quadro olhando o que você me contou sobre o negócio. Ajuste o que quiser.",
+            "Your employee built this board based on what you told me about the business. Adjust whatever you want.",
           )}
         </p>
       ) : (
         <div className="space-y-2 rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-sm">
           <p>
-            {t("Não consegui pedir uma sugestão para o seu funcionário agora")}
-            {sugestao.porque ? <> — {t(sugestao.porque)}</> : null}. {t("Comecei por um quadro pronto de")}{" "}
+            {t("Couldn't ask your employee for a suggestion right now")}
+            {sugestao.porque ? <> — {t(sugestao.porque)}</> : null}. {t("I started from a ready-made board for")}{" "}
             <strong>{t(sugestao.pacote.comoSeApresenta)}</strong>.
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Isso não trava nada: escolha outro modelo abaixo ou ajuste as colunas na mão. Dá para mudar tudo depois, quando quiser.",
+              "This doesn't lock anything in: choose another template below or adjust the columns by hand. You can change everything later, whenever you want.",
             )}
           </p>
         </div>
@@ -109,7 +94,7 @@ export function QuadroClient({
       <div className="space-y-3 rounded-lg border bg-background p-6">
         <div className="space-y-2">
           <label className="block text-sm font-medium" htmlFor="nome_do_quadro">
-            {t("Nome do quadro")}
+            {t("Board name")}
           </label>
           <Input
             id="nome_do_quadro"
@@ -121,7 +106,7 @@ export function QuadroClient({
 
         <ol className="space-y-2">
           {quadro.etapas.map((etapa, i) => {
-            const explicacao = etapa.passo ? explicacaoDoPasso(etapa.passo) : null;
+            const explicacao = etapa.passo ? stepExplanation(etapa.passo) : null;
             return (
               <li key={i} className="flex items-start gap-2 rounded-md border p-3">
                 <span
@@ -132,15 +117,15 @@ export function QuadroClient({
                 </span>
                 <div className="min-w-0 flex-1 space-y-1">
                   <Input
-                    aria-label={`${t("Nome da coluna")} ${i + 1}`}
+                    aria-label={`${t("Column name")} ${i + 1}`}
                     value={etapa.nome}
                     onChange={(e) => renomear(i, e.target.value)}
                     maxLength={60}
                   />
                   <p className="text-xs text-muted-foreground">
                     {explicacao
-                      ? `${t("Ele move o cliente para cá quando")} ${t(explicacao)}.`
-                      : t("Coluna que só vocês movem — ele não mexe nesta.")}
+                      ? `${t("It moves the client here when")} ${t(explicacao)}.`
+                      : t("A column only you move — it doesn't touch this one.")}
                   </p>
                 </div>
                 {/*
@@ -149,7 +134,7 @@ export function QuadroClient({
                   salvar seria pior do que não oferecer o botão.
                 */}
                 {etapa.passo === "won" || etapa.passo === "lost" ? (
-                  <span className="mt-2 shrink-0 text-xs text-muted-foreground">{t("obrigatória")}</span>
+                  <span className="mt-2 shrink-0 text-xs text-muted-foreground">{t("required")}</span>
                 ) : (
                   <Button
                     type="button"
@@ -157,9 +142,9 @@ export function QuadroClient({
                     size="sm"
                     className="mt-1 shrink-0"
                     onClick={() => remover(i)}
-                    disabled={quadro.etapas.length <= MIN_ETAPAS}
+                    disabled={quadro.etapas.length <= MIN_STAGES}
                   >
-                    {t("Remover")}
+                    {t("Remove")}
                   </Button>
                 )}
               </li>
@@ -173,13 +158,13 @@ export function QuadroClient({
             variant="outline"
             size="sm"
             onClick={adicionar}
-            disabled={quadro.etapas.length >= MAX_ETAPAS}
+            disabled={quadro.etapas.length >= MAX_STAGES}
           >
-            {t("Adicionar coluna")}
+            {t("Add column")}
           </Button>
-          {quadro.etapas.length >= MAX_ETAPAS ? (
+          {quadro.etapas.length >= MAX_STAGES ? (
             <span className="text-xs text-muted-foreground">
-              {MAX_ETAPAS} {t("colunas é o máximo — mais que isso não cabe na tela do celular.")}
+              {MAX_STAGES} {t("columns is the max — any more won't fit on a phone screen.")}
             </span>
           ) : null}
         </div>
@@ -189,13 +174,13 @@ export function QuadroClient({
       {atual && atual.colunas.length > 0 ? (
         <details className="rounded-md border p-3 text-sm">
           <summary className="cursor-pointer text-muted-foreground">
-            {t("O que veio na instalação")} ({atual.nome})
+            {t("What came with the installation")} ({atual.nome})
           </summary>
           <p className="mt-2 text-xs text-muted-foreground">
             {atual.colunas.join(" → ")}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            {t("Este é o quadro padrão, feito para loja online. Ao continuar, ele é substituído pelo de cima.")}
+            {t("This is the default board, made for online stores. If you continue, it'll be replaced by the one above.")}
           </p>
         </details>
       ) : null}
@@ -203,7 +188,7 @@ export function QuadroClient({
       <div className="space-y-3">
         {trocando ? (
           <div className="grid gap-2 sm:grid-cols-2">
-            {PACOTES.map((p) => (
+            {PACKAGES.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -223,7 +208,7 @@ export function QuadroClient({
             onClick={() => setTrocando(true)}
             className="text-sm text-muted-foreground underline underline-offset-2"
           >
-            {t("Prefiro começar de um modelo pronto")}
+            {t("I'd rather start from a ready-made template")}
           </button>
         )}
       </div>
@@ -236,15 +221,15 @@ export function QuadroClient({
           type="button"
           variant="ghost"
           disabled={pending}
-          onClick={() => startTransition(async () => void (await pularQuadro()))}
+          onClick={() => startTransition(async () => void (await skipBoard()))}
         >
-          {t("Pular por enquanto")}
+          {t("Skip for now")}
         </Button>
 
         <div className="flex flex-wrap items-center gap-3">
           {semNome ? (
             <span className="text-xs text-amber-700 dark:text-amber-500">
-              {t("Dê um nome à coluna em branco.")}
+              {t("Give the blank column a name.")}
             </span>
           ) : null}
         <Button
@@ -255,13 +240,13 @@ export function QuadroClient({
               const fd = new FormData();
               fd.set("quadro", JSON.stringify(quadro));
               fd.set("origem", origem);
-              const res = await aplicarQuadro(fd);
+              const res = await applyBoard(fd);
               // Sucesso redireciona no servidor; só o desfecho ruim volta.
               if (res && !res.ok) toast.error(res.erro);
             })
           }
         >
-          {pending ? t("Salvando...") : t("Usar este quadro")}
+          {pending ? t("Saving...") : t("Use this board")}
         </Button>
         </div>
       </div>

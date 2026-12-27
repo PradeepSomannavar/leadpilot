@@ -16,22 +16,12 @@ import {
   type ExtensionManifest,
 } from "./manifest";
 
-/**
- * Os cards de um manifesto DECLARATIVO — que sempre os tem. `crm_cards` virou opcional quando o
- * perfil `data` entrou (um módulo de dados não contribui card), e as fixturas daqui são todas
- * declarativas. Um helper que FALHA ALTO é melhor que `?? []`, que transformaria fixture quebrada em
- * lista vazia e num teste verde sobre nada; e melhor que `!`, que é escape de tipo.
- *
- * O retorno é TIPADO (`CardsDeclarados`). A primeira versão devolvia `unknown[]`, e aí cada card
- * virava `{}` — o `tsc` passou a reclamar de `.action`, `.id` e `.title` em vez de reclamar do
- * opcional. Helper com tipo frouxo troca um erro de tipo por outro.
- */
-type CardsDeclarados = NonNullable<ExtensionManifest["contributions"]["crm_cards"]>;
+type DeclaredCards = NonNullable<ExtensionManifest["contributions"]["crm_cards"]>;
 
-function cardsDeclarados(manifesto: {
-  contributions: { crm_cards?: CardsDeclarados };
-}): CardsDeclarados {
-  const cards = manifesto.contributions.crm_cards;
+function cardsDeclared(manifestLocal: {
+  contributions: { crm_cards?: DeclaredCards };
+}): DeclaredCards {
+  const cards = manifestLocal.contributions.crm_cards;
   if (!cards) throw new Error("fixture declarativa sem crm_cards — o perfil mudou?");
   return cards;
 }
@@ -153,12 +143,12 @@ async function expectCode(run: () => unknown | Promise<unknown>, code: Extension
   }
 }
 
-describe("manifesto declarativo", () => {
-  it("faz parse do contrato completo", () => {
+describe("declarative manifest", () => {
+  it("parses the complete contract", () => {
     expect(parseManifest(manifestBytes())).toEqual(manifest);
   });
 
-  it("recusa propriedades desconhecidas inclusive em estruturas internas", async () => {
+  it("rejects unknown properties, including nested structures", async () => {
     await expectCode(
       () =>
         parseManifest(
@@ -172,13 +162,13 @@ describe("manifesto declarativo", () => {
   });
 
   it.each(["01.2.3", "1.02.3", "1.2.03", "1.2.3-beta", "v1.2.3"])(
-    "recusa versão instável ou não canônica %s",
+    "rejects unstable or noncanonical versions %s",
     (version) => {
       expect(() => parseManifest(manifestBytes({ ...manifest, version }))).toThrow(ExtensionError);
     },
   );
 
-  it("limita SemVer a 64 caracteres, como a API de instalação", () => {
+  it("caps SemVer at 64 characters, matching installation API", () => {
     const sixtyFour = `1.${"1".repeat(60)}.1`;
     expect(sixtyFour).toHaveLength(64);
     expect(parseManifest(manifestBytes({ ...manifest, version: sixtyFour })).version).toBe(
@@ -189,8 +179,8 @@ describe("manifesto declarativo", () => {
     ).toThrow(ExtensionError);
   });
 
-  it("aplica limites comuns de cards, blocos e textos", () => {
-    const card = cardsDeclarados(manifest)[0]!;
+  it("applies shared card, block and text limits", () => {
+    const card = cardsDeclared(manifest)[0]!;
     expect(() =>
       parseManifest(
         manifestBytes({
@@ -214,16 +204,16 @@ describe("manifesto declarativo", () => {
     ["barra, que muda o caminho da URL", "passo/../outro"],
     ["vazio", ""],
     ["gigante", "a".repeat(20_000)],
-  ])("recusa id de card com %s", async (_caso, id) => {
-    // O id vai para a URL do guia (`?card=`) e para o data-testid. Texto livre aqui
-    // rendia link de 20 kB (431 no servidor) e id que não identifica nada.
+  ])("rejects card ids containing %s", async (_caseValue, id) => {
+
+
     await expectCode(
       () =>
         parseManifest(
           manifestBytes({
             ...manifest,
             contributions: {
-              crm_cards: [{ ...cardsDeclarados(manifest)[0]!, id }],
+              crm_cards: [{ ...cardsDeclared(manifest)[0]!, id }],
             },
           }),
         ),
@@ -231,8 +221,8 @@ describe("manifesto declarativo", () => {
     );
   });
 
-  it("recusa dois cards com o mesmo id", async () => {
-    const card = cardsDeclarados(manifest)[0]!;
+  it("rejects duplicate card ids", async () => {
+    const card = cardsDeclared(manifest)[0]!;
     await expectCode(
       () =>
         parseManifest(
@@ -242,7 +232,7 @@ describe("manifesto declarativo", () => {
     );
   });
 
-  it.each(["", "   ", "\n\t"])("recusa texto localizado vazio %j sem normalizar bytes", (title) => {
+  it.each(["", "   ", "\n\t"])("rejects empty localized text %j without normalizing bytes", (title) => {
     expect(() =>
       parseManifest(
         manifestBytes({
@@ -253,7 +243,7 @@ describe("manifesto declarativo", () => {
     ).toThrow(ExtensionError);
   });
 
-  it("expõe schema estrito de configuração", () => {
+  it("exposes strict configuration schema", () => {
     expect(
       configurationSchema.safeParse({ density: "compact", show_description: false }).success,
     ).toBe(true);
@@ -263,13 +253,13 @@ describe("manifesto declarativo", () => {
     ).toBe(false);
   });
 
-  it("localiza e indica fallback para pt-BR", () => {
+  it("localizes and indicates pt-BR fallback", () => {
     const text = { "pt-BR": "Olá", es: "Hola" };
     expect(localize(text, "es")).toEqual({ text: "Hola", fallback: false });
     expect(localize(text, "en-US")).toEqual({ text: "Olá", fallback: true });
   });
 
-  it("informa incompatibilidade por formato, perfil, API, permissão, dependência e capacidade", () => {
+  it("reports format, profile, API, permission, dependency and capability incompatibility", () => {
     expect(checkCompatibility(manifest)).toEqual({ compatible: true, reason: null });
     expect(checkCompatibility(entryFor(manifestBytes()))).toEqual({
       compatible: true,
@@ -284,20 +274,17 @@ describe("manifesto declarativo", () => {
     expect(checkCompatibility({ ...manifest, host_api: { min: 3, max: 4 } }).reason).toBe(
       "host_api_unsupported",
     );
-    // ADR-0003, D4: o host passou a 2, e a janela do manifesto é FECHADA — quem declarou
-    // atender só até 1 disse até onde garantia, e deixa de ser atendido. É comportamento
-    // desejado, não regressão; o que a gestão não pode fazer é deixar isso mudo na tela.
     expect(checkCompatibility({ ...manifest, host_api: { min: 1, max: 1 } }).reason).toBe(
       "host_api_unsupported",
     );
     // Cobertura: usar uma porta sem declarar a permissão dela esconde de quem aceita a
     // extensão exatamente o que a tela existe para mostrar.
-    const semCobertura = structuredClone(manifest);
-    cardsDeclarados(semCobertura)[0]!.action.capability = "inbox.open";
-    expect(checkCompatibility(semCobertura).reason).toBe("permission_unsupported");
+    const withoutCoverage = structuredClone(manifest);
+    cardsDeclared(withoutCoverage)[0]!.action.capability = "inbox.open";
+    expect(checkCompatibility(withoutCoverage).reason).toBe("permission_unsupported");
     // E com a permissão declarada, a mesma porta passa.
     expect(
-      checkCompatibility({ ...semCobertura, permissions: ["navigation.inbox"] }).compatible,
+      checkCompatibility({ ...withoutCoverage, permissions: ["navigation.inbox"] }).compatible,
     ).toBe(true);
     expect(checkCompatibility({ ...manifest, permissions: ["tasks.write"] } as never).reason).toBe(
       "permission_unsupported",
@@ -307,7 +294,7 @@ describe("manifesto declarativo", () => {
     );
     const capability = structuredClone(manifest);
     (
-      cardsDeclarados(capability)[0]!.action as {
+      cardsDeclared(capability)[0]!.action as {
         capability: string;
       }
     ).capability = "tasks.delete";
@@ -315,8 +302,8 @@ describe("manifesto declarativo", () => {
   });
 });
 
-describe("catálogo e artefato", () => {
-  it("faz parse do catálogo com origem exata", () => {
+describe("catalog and artifact", () => {
+  it("parses catalogs with exact origin", () => {
     const bytes = manifestBytes();
     const catalog = {
       format_version: 1,
@@ -333,7 +320,7 @@ describe("catálogo e artefato", () => {
     "https://catalog.example.test?revision=1",
     "https://catalog.example.test#fragment",
     "HTTPS://catalog.example.test",
-  ])("recusa origem que não seja a origem exata: %s", (origin) => {
+  ])("rejects nonexact origins: %s", (origin) => {
     const artifact = manifestBytes();
     expect(() =>
       parseCatalog(
@@ -349,7 +336,7 @@ describe("catálogo e artefato", () => {
     ).toThrow(ExtensionError);
   });
 
-  it("recusa identidade repetida no catálogo", () => {
+  it("rejects repeated catalog identities", () => {
     const artifact = manifestBytes();
     const repeated = entryFor(artifact);
     expect(() =>
@@ -366,7 +353,7 @@ describe("catálogo e artefato", () => {
     ).toThrow(ExtensionError);
   });
 
-  it("alinha o teto de revisão aos nove dígitos persistidos", () => {
+  it("aligns revision cap with nine persisted digits", () => {
     const artifact = manifestBytes();
     const catalog = (revision: number) =>
       encoder.encode(
@@ -381,7 +368,7 @@ describe("catálogo e artefato", () => {
     expect(() => parseCatalog(catalog(1_000_000_000))).toThrow(ExtensionError);
   });
 
-  it("revalida o snapshot JSONB sem reaplicar o teto dos bytes externos", () => {
+  it("revalidates JSONB snapshots without reapplying external-byte limits", () => {
     const admittedBytes = catalogAtTransportLimit();
     const snapshot = parseCatalog(admittedBytes);
     expect(encoder.encode(JSON.stringify(snapshot)).byteLength).toBeGreaterThan(
@@ -390,7 +377,7 @@ describe("catálogo e artefato", () => {
     expect(validateCatalogSnapshot(snapshot)).toEqual(snapshot);
   });
 
-  it("mantém o teto dos bytes externos no documento de catálogo", () => {
+  it("retains external-byte cap for catalog documents", () => {
     const atLimit = catalogAtTransportLimit();
     expect(parseCatalog(atLimit).entries).toHaveLength(EXTENSION_LIMITS.catalogEntries);
     const aboveLimit = new Uint8Array(atLimit.byteLength + 1);
@@ -401,7 +388,7 @@ describe("catálogo e artefato", () => {
     );
   });
 
-  it("mantém schema e limites estruturais ao revalidar JSONB", async () => {
+  it("retains schema and structural limits when revalidating JSONB", async () => {
     const artifact = manifestBytes();
     const snapshot = {
       format_version: 1,
@@ -423,7 +410,7 @@ describe("catálogo e artefato", () => {
     );
   });
 
-  it("recusa surrogate alto no fim de string do snapshot, como o parser externo", async () => {
+  it("rejects trailing high surrogates in snapshots, matching external parser", async () => {
     const artifact = manifestBytes();
     const snapshot = {
       format_version: 1,
@@ -441,7 +428,7 @@ describe("catálogo e artefato", () => {
     await expectCode(() => validateCatalogSnapshot(snapshot), "extension_invalid_package");
   });
 
-  it("valida tamanho, hash, identidade e metadados espelhados", async () => {
+  it("validates size, hash, identity and mirrored metadata", async () => {
     const bytes = manifestBytes();
     await expect(validateArtifact(bytes, entryFor(bytes))).resolves.toEqual(manifest);
     await expectCode(
@@ -457,7 +444,7 @@ describe("catálogo e artefato", () => {
       "extension_invalid_package",
     );
     await expectCode(
-      // Precisa DIVERGIR do manifesto (que declara {1,2}) para provar o espelhamento.
+
       () => validateArtifact(bytes, entryFor(bytes, { host_api: { min: 1, max: 3 } })),
       "extension_invalid_package",
     );

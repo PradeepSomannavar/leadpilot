@@ -74,10 +74,10 @@ export function AgentPreview({
       if (mounted.current)
         setError(
           controller.current?.signal.aborted
-            ? t("A espera foi interrompida. O teste já enviado pode continuar no provedor.")
+            ? t("The wait was interrupted. The test that was already sent may continue with the provider.")
             : cause instanceof Error
               ? cause.message
-              : t("Não foi possível testar o agente."),
+              : t("We couldn't test the agent."),
         );
     } finally {
       controller.current = null;
@@ -90,16 +90,16 @@ export function AgentPreview({
   }
 
   return (
-    <section aria-label={t("Testar como cliente")} className="space-y-4 p-4">
+    <section aria-label={t("Test as a client")} className="space-y-4 p-4">
       <div>
-        <h3 className="font-semibold">{t("Experimente a conversa antes de publicar")}</h3>
+        <h3 className="font-semibold">{t("Try the conversation before publishing")}</h3>
         <p className="mt-1 text-sm text-muted-foreground">
           {t(
-            "Escreva como um cliente. O teste usa um rascunho pausado e consome créditos de IA, sem enviar mensagens aos seus contatos.",
+            "Write as a client. The test uses a paused draft and uses AI credits, without sending messages to your contacts.",
           )}
         </p>
       </div>
-      <Label htmlFor="agent-preview-message">{t("Mensagem do cliente para o teste")}</Label>
+      <Label htmlFor="agent-preview-message">{t("Client message for the test")}</Label>
       <Textarea
         id="agent-preview-message"
         value={input}
@@ -107,7 +107,7 @@ export function AgentPreview({
         rows={3}
         disabled={!!pending || disabled}
         onChange={(event) => setInput(event.target.value)}
-        placeholder={t("Tenho interesse, mas preciso entender como isso ajudaria minha empresa.")}
+        placeholder={t("I'm interested, but I need to understand how this would help my business.")}
       />
       <div className="flex flex-wrap gap-2">
         <Button
@@ -116,14 +116,14 @@ export function AgentPreview({
           onClick={() => void test()}
         >
           {pending === "prepare"
-            ? t("Preparando rascunho…")
+            ? t("Preparing draft…")
             : pending === "test"
-              ? t("Testando resposta…")
-              : t("Testar resposta")}
+              ? t("Testing response…")
+              : t("Test response")}
         </Button>
         {pending === "test" && (
           <Button type="button" variant="outline" onClick={() => controller.current?.abort()}>
-            {t("Parar de esperar")}
+            {t("Stop waiting")}
           </Button>
         )}
       </div>
@@ -135,15 +135,15 @@ export function AgentPreview({
       {result && (
         <div
           className="space-y-3 rounded-xl border bg-muted/30 p-4 text-sm"
-          aria-label={t("Resultado da simulação")}
+          aria-label={t("Simulation result")}
         >
-          <p className="font-medium">{t("Resposta de teste")}</p>
+          <p className="font-medium">{t("Test response")}</p>
           <p className="whitespace-pre-wrap">
-            {result.final_text || t("O agente não produziu uma resposta para esta mensagem.")}
+            {result.final_text || t("The agent didn't produce a response for this message.")}
           </p>
           {result.stub && (
             <p>
-              {t("Resposta de um provedor de teste controlado; nenhuma IA externa foi chamada.")}
+              {t("Response from a controlled test provider; no external AI was called.")}
             </p>
           )}
           {result.warnings?.map((item, index) => (
@@ -165,14 +165,14 @@ export function AgentPreview({
             !result.guardrails.passou &&
             result.guardrails.termos.length > 0 && (
               <p className="text-destructive">
-                {t("Revise a resposta: ela contém termos internos do sistema.")}{" "}
+                {t("Review the response: it contains internal system terms.")}{" "}
                 {result.guardrails.termos.join(", ")}
               </p>
             )}
           {!!result.guardrails?.naoAvaliados.length && (
             <details className="text-xs text-muted-foreground">
               <summary className="cursor-pointer">
-                {t("Verificações que dependem de uma conversa real")}
+                {t("Checks that depend on a real conversation")}
               </summary>
               <ul className="mt-2 space-y-1">
                 {result.guardrails.naoAvaliados.map((item) => (
@@ -183,7 +183,7 @@ export function AgentPreview({
           )}
           <p className="text-xs text-muted-foreground">
             {t(
-              "Cada teste avalia uma mensagem. Ações sobre contatos e envios não são executados nesta simulação.",
+              "Each test evaluates one message. Actions on contacts and sends aren't executed in this simulation.",
             )}
           </p>
         </div>
@@ -193,7 +193,7 @@ export function AgentPreview({
           className="block text-sm underline"
           href={`/app/ai/agents/${agent.agent.id}#voice-assistant`}
         >
-          {t("Configurar assistente de voz neste rascunho")}
+          {t("Set up voice assistant on this draft")}
         </Link>
       )}
     </section>

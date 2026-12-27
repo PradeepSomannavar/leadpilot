@@ -1,11 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/pause (manager+) — segura o
- * follow-up sem matá-lo. O enrollment sai do relógio (`paused_manual`, sem
- * `next_eval_at`), então `fn_claim_due_followup_enrollments` deixa de vê-lo, e
- * a caminhada fica exatamente onde estava.
- *
- * A regra e a corrida contra o motor estão em `lib/followup/intervencao.ts`.
+ * POST /api/v1/ai/followups/enrollments/:id/pause (manager+) — holds the
+ * follow-up without ending it.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -13,13 +9,13 @@ import type { NextRequest } from "next/server";
 import { ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { pausaEnrollment } from "@/lib/followup/intervencao";
-import { respostaDaFalha } from "@/lib/followup/intervencao-resposta";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { pauseEnrollment } from "@/lib/followup/intervencao";
+import { failureResponse } from "@/lib/followup/intervencao-reply";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { validaIdDaRota } from "../_id";
+import { validateRouteId } from "../_id";
 
 export const dynamic = "force-dynamic";
 
@@ -31,19 +27,19 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  const invalido = validaIdDaRota(id, requestId);
+  const invalido = validateRouteId(id, requestId);
   if (invalido) return invalido;
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
   const { user, org } = authz;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
-  const resultado = await pausaEnrollment(
+  const result = await pauseEnrollment(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
   );
-  if (!resultado.ok) return respostaDaFalha(resultado, requestId, t);
+  if (!result.ok) return failureResponse(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.paused",
@@ -52,8 +48,8 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     resourceType: "followup_enrollment",
     resourceId: id,
     requestId,
-    metadata: { previous_status: resultado.enrollment.status, node_id: resultado.enrollment.current_node_id },
+    metadata: { previous_status: result.enrollment.status, node_id: result.enrollment.current_node_id },
   });
 
-  return ok({ id, status: resultado.status_novo, next_eval_at: resultado.next_eval_at }, { requestId });
+  return ok({ id, status: result.status_novo, next_eval_at: result.next_eval_at }, { requestId });
 }

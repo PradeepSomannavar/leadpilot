@@ -1,13 +1,6 @@
 "use client";
 
-/**
- * O formulário da conexão com o Google Ads.
- *
- * Diferente do irmão da Meta: não há campo de token. A credencial (refresh
- * token) chega pelo botão "Conectar com Google", que manda o admin para o
- * consentimento do Google (`/api/v1/plataformas-de-anuncio/google/connect`) —
- * esta tela só grava PARA ONDE reportar depois que a autorização já existe.
- */
+/** O formulário da conexão com o Google Ads. */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -19,33 +12,33 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { EstadoDaConexaoGoogle } from "@/lib/plataformas-de-anuncio/google/estado-da-conexao";
+import type { GoogleConnectionState } from "@/lib/ad-platforms/google/connection-state";
 import {
-  CATEGORIAS_DE_CONVERSAO,
-  type CategoriaDeConversao,
-  type ModoDeValorDaVenda,
-} from "@/lib/conversoes/regras-google";
+  CONVERSION_CATEGORIES,
+  type ConversionCategory,
+  type SaleValueMode,
+} from "@/lib/conversions/google-rules";
 
-import { CriarAcaoNoGoogle } from "./_criarAcaoGoogle";
+import { CreateGoogleAction } from "./_createActionGoogle";
 
-const MODOS_DE_VALOR: Array<{ valor: ModoDeValorDaVenda; rotulo: string }> = [
-  { valor: "quando_houver", rotulo: "Enviar a venda; o valor vai quando estiver preenchido" },
-  { valor: "obrigatorio", rotulo: "Só enviar venda com valor preenchido" },
-  { valor: "nunca", rotulo: "Enviar a venda sempre sem valor" },
+const MODOS_DE_VALOR: Array<{ valor: SaleValueMode; rotulo: string }> = [
+  { valor: "quando_houver", rotulo: "Send the sale; the value is sent when it's filled in" },
+  { valor: "obrigatorio", rotulo: "Only send sales with a value filled in" },
+  { valor: "nunca", rotulo: "Always send the sale without a value" },
 ];
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
-  validation_failed: "Confira os campos: algum valor não está no formato esperado.",
-  unauthenticated: "Sua sessão expirou. Entre de novo.",
-  forbidden_tenant: "Você não está em nenhuma organização ativa.",
-  forbidden_role: "Só um administrador da organização pode mudar esta conexão.",
-  mfa_required: "Confirme o segundo fator para salvar esta mudança.",
-  erro_ao_gravar: "Não consegui gravar agora. Tente de novo em instantes.",
+  validation_failed: "Check the fields: some value is not in the expected format.",
+  unauthenticated: "Your session expired. Sign in again.",
+  forbidden_tenant: "You're not in any active organization.",
+  forbidden_role: "Only an organization admin can change this connection.",
+  mfa_required: "Confirm your second factor to save this change.",
+  erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-export function FormularioDeConversoesGoogle({
+export function GoogleConversionsForm({
   estado,
   idioma,
   configurado,
@@ -53,7 +46,7 @@ export function FormularioDeConversoesGoogle({
   dataManagerConfigurado = false,
   podeCriarAcao = false,
 }: {
-  estado: EstadoDaConexaoGoogle;
+  estado: GoogleConnectionState;
   /** Developer token na instalação — libera "Criar no Google". */
   podeCriarAcao?: boolean;
   idioma: Idioma;
@@ -63,7 +56,7 @@ export function FormularioDeConversoesGoogle({
   falta: string[];
   dataManagerConfigurado?: boolean;
 }) {
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
@@ -71,13 +64,13 @@ export function FormularioDeConversoesGoogle({
   const [loginCustomerId, setLoginCustomerId] = useState(estado.loginCustomerId ?? "");
   const [conversionActionId, setConversionActionId] = useState(estado.conversionActionId ?? "");
   const [habilitada, setHabilitada] = useState(estado.habilitada);
-  const [modoDeValor, setModoDeValor] = useState<ModoDeValorDaVenda>(
+  const [modoDeValor, setModoDeValor] = useState<SaleValueMode>(
     estado.modoDeValorDaVenda ?? "obrigatorio",
   );
-  const [categoriaDaVenda, setCategoriaDaVenda] = useState<CategoriaDeConversao>(
-    (CATEGORIAS_DE_CONVERSAO.some((c) => c.valor === estado.categoriaDaVenda)
+  const [categoriaDaVenda, setCategoriaDaVenda] = useState<ConversionCategory>(
+    (CONVERSION_CATEGORIES.some((c) => c.valor === estado.categoriaDaVenda)
       ? estado.categoriaDaVenda
-      : "PURCHASE") as CategoriaDeConversao,
+      : "PURCHASE") as ConversionCategory,
   );
   const [enviarTelefone, setEnviarTelefone] = useState(estado.enviarTelefone ?? false);
 
@@ -100,21 +93,17 @@ export function FormularioDeConversoesGoogle({
       });
 
       if (resultado.ok) {
-        toast.success(t("Conexão salva."));
+        toast.success(t("Connection saved."));
         router.refresh();
         return;
       }
-      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Não consegui salvar agora."));
+      toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "I couldn't save right now."));
     });
   }
 
   /*
    * Sem as credenciais da INSTALAÇÃO, o botão não existe — mesmo quando a
-   * organização já conectou antes: sem elas o envio recusa toda venda
-   * (`conversions.ts`), e mostrar o formulário diria que está tudo de pé. O
-   * molde é o cartão da Agenda (`CartaoDaConexaoGoogle`): não é "você não
-   * pode", é "esta instalação ainda não tem", e quem lê pode repassar o que
-   * falta a quem instalou.
+   * organização já conectou antes:
    */
   if (!configurado) {
     return (
@@ -126,22 +115,22 @@ export function FormularioDeConversoesGoogle({
               className="text-sm underline"
               href="/api/v1/plataformas-de-anuncio/google/connect?api=data_manager"
             >
-              {t("Autorizar nova integração do Google")}
+              {t("Authorize new Google integration")}
             </a>
           )}
           <p className="text-sm text-muted-foreground">
             {t(
-              "Enviar conversões para o Google Ads ainda não está disponível nesta instalação — não é nada que você tenha feito. Quem instalou o sistema precisa configurar",
+              "Sending conversions to Google Ads isn't available on this installation yet — it's nothing you did. Whoever installed the system needs to set up",
             )}
             {falta.length > 0 ? (
               <>
                 {" "}
                 <span data-testid="google-ads-o-que-falta" className="font-mono text-xs">
-                  {falta.join(` ${t("e")} `)}
+                  {falta.join(` ${t("and")} `)}
                 </span>
               </>
             ) : (
-              ` ${t("as credenciais")}`
+              ` ${t("the credentials")}`
             )}
           </p>
         </div>
@@ -159,16 +148,16 @@ export function FormularioDeConversoesGoogle({
               className="text-sm underline"
               href="/api/v1/plataformas-de-anuncio/google/connect?api=data_manager"
             >
-              {t("Autorizar nova integração do Google")}
+              {t("Authorize new Google integration")}
             </a>
           )}
           <p className="text-sm text-muted-foreground">
             {t(
-              "Autorize o acesso à conta de anúncios do Google. Depois de autorizar, você informa aqui qual conta e qual ação de conversão recebem as vendas.",
+              "Authorize access to the Google Ads account. After authorizing, tell us here which account and which conversion action will receive the sales.",
             )}
           </p>
           <a href={linkDeConexao}>
-            <Button type="button">{t("Conectar com Google")}</Button>
+            <Button type="button">{t("Connect with Google")}</Button>
           </a>
         </div>
       </Card>
@@ -181,8 +170,8 @@ export function FormularioDeConversoesGoogle({
         <p className="text-sm text-muted-foreground">
           {t(
             api === "data_manager"
-              ? "Integração atual: Data Manager. Ative a Data Manager API no projeto Google Cloud usado na autorização. A confirmação pode levar alguns minutos."
-              : "Integração anterior do Google Ads. Novas contas podem precisar autorizar a Data Manager API.",
+              ? "Current integration: Data Manager. Enable the Data Manager API in the Google Cloud project used for authorization. Confirmation may take a few minutes."
+              : "Previous Google Ads integration. New accounts may need to authorize the Data Manager API.",
           )}
         </p>
         <div className="flex items-center justify-between">
@@ -192,16 +181,16 @@ export function FormularioDeConversoesGoogle({
               className="text-sm underline"
               href="/api/v1/plataformas-de-anuncio/google/connect?api=data_manager"
             >
-              {t("Autorizar nova integração do Google")}
+              {t("Authorize new Google integration")}
             </a>
           )}
           <a href={linkDeConexao} className="text-xs underline underline-offset-2">
-            {t("Reconectar")}
+            {t("Reconnect")}
           </a>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="google_customer_id">{t("Conta de anúncios (Customer ID)")}</Label>
+          <Label htmlFor="google_customer_id">{t("Ads account (Customer ID)")}</Label>
           <Input
             id="google_customer_id"
             inputMode="numeric"
@@ -210,12 +199,12 @@ export function FormularioDeConversoesGoogle({
             placeholder="123-456-7890"
           />
           <p className="text-xs text-muted-foreground">
-            {t("10 dígitos. Com ou sem hífen — tanto faz, a gente limpa.")}
+            {t("10 digits. With or without hyphens — either way, we'll clean it up.")}
           </p>
         </div>
 
         <div className="flex flex-col gap-2">
-          <Label htmlFor="google_login_customer_id">{t("Conta de gerente (opcional)")}</Label>
+          <Label htmlFor="google_login_customer_id">{t("Manager account (optional)")}</Label>
           <Input
             id="google_login_customer_id"
             inputMode="numeric"
@@ -224,15 +213,15 @@ export function FormularioDeConversoesGoogle({
             placeholder="123-456-7890"
           />
           <p className="text-xs text-muted-foreground">
-            {t("Preencha só se você acessa a conta acima através de uma conta MCC/gerente.")}
+            {t("Fill this in only if you access the account above through an MCC/manager account.")}
           </p>
         </div>
 
         <fieldset className="flex flex-col gap-4 rounded-md border p-4">
-          <legend className="px-1 text-sm font-medium">{t("Venda (negócio ganho)")}</legend>
+          <legend className="px-1 text-sm font-medium">{t("Sale (won deal)")}</legend>
           <div className="flex flex-col gap-2">
             <Label htmlFor="google_conversion_action_id">
-              {t("Ação de conversão da venda (ID)")}
+              {t("Sale conversion action (ID)")}
             </Label>
             <div className="flex gap-2">
               <Input
@@ -242,7 +231,7 @@ export function FormularioDeConversoesGoogle({
                 onChange={(e) => setConversionActionId(e.target.value.replace(/\D/g, ""))}
                 placeholder="123456789"
               />
-              <CriarAcaoNoGoogle
+              <CreateGoogleAction
                 idioma={idioma}
                 habilitado={podeCriarAcao && estado.temRefreshToken && Boolean(estado.customerId)}
                 nome="Venda"
@@ -253,19 +242,19 @@ export function FormularioDeConversoesGoogle({
             </div>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Recebe a compra quando o negócio é marcado como ganho. Deixe vazio se você só quer enviar etapas do funil.",
+                "Receives the purchase when the deal is marked as won. Leave it empty if you only want to send pipeline stages.",
               )}
             </p>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="google_purchase_category">{t("Categoria da conversão")}</Label>
+            <Label htmlFor="google_purchase_category">{t("Conversion category")}</Label>
             <select
               id="google_purchase_category"
               className="rounded-md border bg-background p-2 text-sm"
               value={categoriaDaVenda}
-              onChange={(e) => setCategoriaDaVenda(e.target.value as CategoriaDeConversao)}
+              onChange={(e) => setCategoriaDaVenda(e.target.value as ConversionCategory)}
             >
-              {CATEGORIAS_DE_CONVERSAO.map((c) => (
+              {CONVERSION_CATEGORIES.map((c) => (
                 <option key={c.valor} value={c.valor}>
                   {t(c.rotulo)}
                 </option>
@@ -273,12 +262,12 @@ export function FormularioDeConversoesGoogle({
             </select>
           </div>
           <div className="flex flex-col gap-2">
-            <Label htmlFor="google_purchase_value_mode">{t("Valor do negócio")}</Label>
+            <Label htmlFor="google_purchase_value_mode">{t("Deal value")}</Label>
             <select
               id="google_purchase_value_mode"
               className="rounded-md border bg-background p-2 text-sm"
               value={modoDeValor}
-              onChange={(e) => setModoDeValor(e.target.value as ModoDeValorDaVenda)}
+              onChange={(e) => setModoDeValor(e.target.value as SaleValueMode)}
             >
               {MODOS_DE_VALOR.map((m) => (
                 <option key={m.valor} value={m.valor}>
@@ -288,7 +277,7 @@ export function FormularioDeConversoesGoogle({
             </select>
             <p className="text-xs text-muted-foreground">
               {t(
-                "Com o valor, o Google pode otimizar por receita e não só por volume. Venda sem valor vai sem valor — nunca como zero.",
+                "With the value, Google can optimize for revenue and not just volume. A sale with no value is sent with no value — never as zero.",
               )}
             </p>
           </div>
@@ -302,11 +291,11 @@ export function FormularioDeConversoesGoogle({
           />
           <div>
             <Label htmlFor="google_send_hashed_phone">
-              {t("Enviar o telefone do contato criptografado")}
+              {t("Send the contact's phone number encrypted")}
             </Label>
             <p className="text-xs text-muted-foreground">
               {t(
-                "O telefone vai em SHA-256, nunca em claro, e ajuda o Google a ligar a conversão a quem clicou no anúncio. É dado pessoal: ligue só se a sua política de privacidade cobre esse uso.",
+                "The phone number is sent in SHA-256, never in plain text, and helps Google link the conversion to whoever clicked the ad. It's personal data: turn it on only if your privacy policy covers this use.",
               )}
             </p>
           </div>
@@ -314,11 +303,11 @@ export function FormularioDeConversoesGoogle({
 
         <div className="flex items-center gap-3">
           <Switch id="google_enabled" checked={habilitada} onCheckedChange={setHabilitada} />
-          <Label htmlFor="google_enabled">{t("Enviar conversões para o Google Ads")}</Label>
+          <Label htmlFor="google_enabled">{t("Send conversions to Google Ads")}</Label>
         </div>
 
         <Button type="submit" disabled={!podeSalvar || isPending}>
-          {isPending ? t("Salvando...") : t("Salvar")}
+          {isPending ? t("Saving...") : t("Save")}
         </Button>
       </form>
     </Card>

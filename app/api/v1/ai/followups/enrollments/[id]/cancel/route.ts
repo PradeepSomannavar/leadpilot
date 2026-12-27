@@ -1,14 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/cancel (manager+) — encerra um
- *   enrollment VIVO (active|waiting_reply|paused_handoff|paused_manual|
- *   coletando|dormente) manualmente pela fila. 409 `already_terminal` se já
- *   tiver encerrado (completed/cancelled/dead) — cancelar 2x não é erro
- *   operacional, mas também não deve reescrever o desfecho de um enrollment que
- *   já fechou por conta própria.
- *
- * Promessas (`cron_jobs`) NÃO são canceláveis por aqui — fora de escopo desta
- *   task; só enrollments do motor.
+ * POST /api/v1/ai/followups/enrollments/:id/cancel (manager+) — closes a
+ * LIVE enrollment (active|waiting_reply|paused_handoff|paused_manual| …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -16,28 +9,16 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { statusCancelavel } from "@/lib/followup/vocabulario";
+import { statusCancelavel } from "@/lib/followup/vocabulary";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-// `paused_manual` (0145) é cancelável: quem pausou tem o direito de desistir sem
-// ter de retomar antes só para poder encerrar — retomar reagendaria o próximo
-// passo, e entre o retomar e o cancelar o motor poderia mandar a mensagem.
-// `coletando` (0394) é o roteiro de atendimento em andamento: quem opera pode
-// encerrá-lo pela fila — antes, a rota devolvia 409 como se já tivesse acabado.
-// `dormente` (0308) é a espera longa pela vaga do contato: a fila o mostra como
-// vivo e oferece o botão de cancelar, então quem opera precisa poder desistir de
-// uma espera de dias. O cancelamento grava `status = 'cancelled'` com
-// `next_eval_at = null`, e o claim do despertar só busca `dormente` — a espera
-// cancelada não volta a acordar.
-//
-// A lista mora em `STATUS_CANCELAVEIS` (#3434) porque era escrita à mão em três
-// lugares e o dossiê ficou para trás justamente nesta mudança do #3263: rota,
-// fila e dossiê agora leem a MESMA constante.
+// `paused_manual` (0145) is cancellable: whoever paused has the right to give up without
+// having to resume first just to be able to finish — resuming would reschedule the next …
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
@@ -48,12 +29,12 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -64,10 +45,10 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Enrollment não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Enrollment not found."), 404, { requestId });
 
   if (!statusCancelavel(existing.status)) {
-    return fail("already_terminal", t("Enrollment já está encerrado."), 409, { requestId });
+    return fail("already_terminal", t("Enrollment is already closed."), 409, { requestId });
   }
 
   const { data: updated, error: updErr } = await supabase

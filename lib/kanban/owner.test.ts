@@ -1,7 +1,3 @@
-/**
- * 0070 — resolução do dono do negócio (humano | agente | ninguém).
- * Fonte única do card, do filtro e (waves 5-7) do dossiê e do radar.
- */
 import { describe, it, expect } from "vitest";
 
 import { resolveLeadOwner } from "./owner";
@@ -49,9 +45,6 @@ describe("resolveLeadOwner", () => {
     ).toEqual({ kind: "ai", name: "Agente Sem Versão", agentVersion: null });
   });
 
-  // Regressão: o board resolve o dono SEM filtrar is_active/archived_at. Se
-  // alguém voltar a resolver o nome pela lista de agentes atribuíveis (o
-  // picker), este caso quebra — que é exatamente o ponto.
   it("lead de agente DESATIVADO continua exibindo nome e não vira '? Agente'", () => {
     expect(
       resolveLeadOwner(

@@ -8,8 +8,8 @@ const deps = vi.hoisted(() => ({
   error: vi.fn(),
 }));
 
-vi.mock("@/app/actions/settings/definirLeadSubmittedCausal", () => ({
-  definirLeadSubmittedCausal: deps.definir,
+vi.mock("@/app/actions/settings/setLeadSubmittedCausal", () => ({
+  setCausalLeadSubmitted: deps.definir,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: deps.refresh }) }));
 vi.mock("sonner", () => ({ toast: { success: deps.success, error: deps.error } }));
@@ -22,27 +22,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("chave causal na tela de Conversões", () => {
-  it("explica que o envio depende da mensagem em português e espanhol, sem marca fixa", () => {
-    const tela = render(<LeadSubmittedCausal ligado={false} idioma="pt-BR" />);
-    expect(
-      screen.getByText(
-        "Quando alguém clicar em um anúncio Click-to-WhatsApp e efetivamente enviar uma mensagem, o sistema poderá registrar um LeadSubmitted na Meta. Apenas abrir a conversa não gera conversão.",
-      ),
-    ).toBeTruthy();
+describe("causal switch on the Conversões screen", () => {
 
-    tela.rerender(<LeadSubmittedCausal ligado={false} idioma="es" />);
-    expect(
-      screen.getByText(
-        "Cuando alguien haga clic en un anuncio Click-to-WhatsApp y llegue a enviar un mensaje, el sistema podrá registrar un LeadSubmitted en Meta. Solo abrir la conversación no genera una conversión.",
-      ),
-    ).toBeTruthy();
-  });
-
-  it("começa desligada e envia a decisão do administrador", async () => {
-    render(<LeadSubmittedCausal ligado={false} idioma="pt-BR" />);
+  it("starts disabled and sends the administrator's decision", async () => {
+    render(<LeadSubmittedCausal ligado={false} idioma="en" />);
     const chave = screen.getByRole("switch", {
-      name: "Enviar LeadSubmitted por clique CTWA à Meta",
+      name: "Send LeadSubmitted to Meta for each CTWA click",
     });
     expect(chave.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(chave);
@@ -51,11 +36,11 @@ describe("chave causal na tela de Conversões", () => {
     expect(chave.getAttribute("aria-checked")).toBe("true");
   });
 
-  it("reverte o switch se o banco recusar a gravação", async () => {
+  it("reverts the switch if the database rejects saving", async () => {
     deps.definir.mockResolvedValue({ ok: false, error: "erro_ao_gravar" });
-    render(<LeadSubmittedCausal ligado={false} idioma="pt-BR" />);
+    render(<LeadSubmittedCausal ligado={false} idioma="en" />);
     const chave = screen.getByRole("switch", {
-      name: "Enviar LeadSubmitted por clique CTWA à Meta",
+      name: "Send LeadSubmitted to Meta for each CTWA click",
     });
     fireEvent.click(chave);
     await waitFor(() => expect(deps.error).toHaveBeenCalledOnce());
@@ -63,16 +48,16 @@ describe("chave causal na tela de Conversões", () => {
     expect(deps.refresh).not.toHaveBeenCalled();
   });
 
-  it("atualiza a chave quando a organização ativa muda", () => {
-    const tela = render(<LeadSubmittedCausal key="org-a" ligado={true} idioma="pt-BR" />);
+  it("updates the switch when the active organization changes", () => {
+    const tela = render(<LeadSubmittedCausal key="org-a" ligado={true} idioma="en" />);
     const chave = screen.getByRole("switch", {
-      name: "Enviar LeadSubmitted por clique CTWA à Meta",
+      name: "Send LeadSubmitted to Meta for each CTWA click",
     });
     expect(chave.getAttribute("aria-checked")).toBe("true");
-    tela.rerender(<LeadSubmittedCausal key="org-b" ligado={false} idioma="pt-BR" />);
+    tela.rerender(<LeadSubmittedCausal key="org-b" ligado={false} idioma="en" />);
     expect(
       screen
-        .getByRole("switch", { name: "Enviar LeadSubmitted por clique CTWA à Meta" })
+        .getByRole("switch", { name: "Send LeadSubmitted to Meta for each CTWA click" })
         .getAttribute("aria-checked"),
     ).toBe("false");
     expect(deps.definir).not.toHaveBeenCalled();

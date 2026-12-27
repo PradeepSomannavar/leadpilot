@@ -1,30 +1,30 @@
-# Design — Inbox Multimodal + Agente de Vendas (épico em 6 ondas)
+# Design — Inbox Multimodal + Sales Agent (epic in 6 waves)
 
 **Data:** 2026-07-21
-**Status:** Aprovado (design mestre). Cada onda gera seu próprio plano de implementação.
-**Escopo:** Upgrade do Inbox + Agente de IA: mídia multimodal ponta a ponta, composer estilo WhatsApp, split de mensagens do agente e toolkit do vendedor.
+**Status:** Approved (master design). Each wave generates its own implementation plan.
+**Scope:** Inbox Upgrade + AI Agent: end-to-end multimodal media, WhatsApp style composer, agent message split and seller toolkit.
 
 ---
 
-## Contexto (estado atual do código)
+## Context (current state of the code)
 
-- **Ingestão** (`lib/waha/ingest.ts:229`): grava só a `media_url` hospedada pelo WAHA. Nunca baixa o binário nem sobe pro Supabase Storage. As colunas `media_storage_path` e `media_size_bytes` de `messages` existem mas nunca são preenchidas.
-- **Envio** (`app/api/v1/messages/_handler.ts:245`): o schema Zod já aceita `media_url`/`media_mime`, mas o handler descarta a mídia e envia só texto. `WahaClient` (`lib/waha/client.ts`) só tem `sendMessage` → `/api/sendText`.
-- **UI** (`components/inbox/MessageBubble.tsx`): mídia vira `MediaPlaceholder` (ícone + label). `Composer.tsx` é só texto; botão de anexo existe desabilitado; sem emoji, sem gravação de áudio.
-- **Agente** (agent-engine/"Vendaval", ativo em produção via `workers/agent-worker/main.ts`): mídia chega ao modelo como o literal `[image]`/`[audio]` (`lib/agent-engine/edge/crm/get-lead-context.ts:184`). Multi-bolha já é fisicamente possível (múltiplas chamadas da tool `send_message` por turno, cada uma passando pelo pacing anti-ban).
-- **Abstração de canal**: `lib/agent-engine/channel-adapter.ts` já foi desenhada pra trocar WAHA pela Meta Cloud API sem tocar o runtime do agente. Cobre só o lado do agente; o caminho REST do inbox chama WAHA direto.
+- **Intake** (`lib/waha/ingest.ts:229`): records only `media_url` hosted by WAHA. Never download the binary or upload it to Supabase Storage. The columns `media_storage_path` and `media_size_bytes` of `messages` exist but are never populated.
+- **Sending** (`app/api/v1/messages/_handler.ts:245`): the Zod schema already accepts `media_url`/`media_mime`, but the handler discards the media and only sends text. `WahaClient` (`lib/waha/client.ts`) only has `sendMessage` → `/api/sendText`.
+- **UI** (`components/inbox/MessageBubble.tsx`): media becomes `MediaPlaceholder` (icon + label). `Composer.tsx` is just text; attachment button is disabled; no emoji, no audio recording.
+- **Agent** (agent-engine/"Vendaval", active in production via `workers/agent-worker/main.ts`): media arrives at the model as the literal `[image]`/`[audio]` (`lib/agent-engine/edge/crm/get-lead-context.ts:184`). Multi-bubble is already physically possible (multiple `send_message` tool calls per turn, each one going through anti-ban pacing).
+- **Channel abstraction**: `lib/agent-engine/channel-adapter.ts` was already designed to exchange WAHA for Meta Cloud API without touching the agent runtime. Covers only the agent side; the inbox REST path calls WAHA directly.
 
-## Decisões registradas
+## Recorded decisions
 
-1. **Transcrição plugável, API como default.** Interface `TranscriptionProvider`; default = API speech-to-text (Whisper/Groq, BYOK como os demais providers); `mlx-whisper` como backend opcional para self-host em Apple Silicon (MLX não roda na VPS Linux de produção).
-2. **Vídeo atrás de flag por agente, off por default** (caminho mais caro: ffmpeg + frames + transcrição).
-3. **Execução: ondas 0→5 em sequência**, cada uma com spec/plano próprio, sem repriorização no meio.
+1. **Pluggable transcription, API as default.** Interface `TranscriptionProvider`; default = speech-to-text API (Whisper/Groq, BYOK like other providers); `mlx-whisper` as optional backend for self-host on Apple Silicon (MLX does not run on production Linux VPS).
+2. **Video behind flag by agent, off by default** (most expensive way: ffmpeg + frames + transcription).
+3. **Execution: waves 0→5 in sequence**, each with its own spec/plan, without reprioritization in between.
 
 ---
 
-## Onda 0 — Fundação: mídia normalizada e persistida
+## Wave 0 — Foundation: normalized and persisted media
 
-O ponto único de adaptação para a futura API oficial da Meta é o normalizador por provider:
+The single point of adaptation for the future Meta official API is the provider normalizer:
 
 ```
 WAHA webhook ──┐
@@ -32,76 +32,76 @@ WAHA webhook ──┐
 Meta webhook ──┘      (futuro)
 ```
 
-- **Interface `MediaSource`** em `lib/messaging/media/`: `fetchMedia(ref) → { buffer, mime, filename? }`. Impl. WAHA baixa da `mediaUrl`; impl. Meta (futura) baixa via `media_id` + Graph API. O resto do sistema só conhece o `MediaObject` normalizado (`storage_path`, `mime`, `kind`, `size`, `filename`).
-- **Fluxo assíncrono**: ingestão continua leve (grava `media_url` como hoje) e emite `media.persist_requested` no `event_log`. Worker consome, baixa o binário, sobe pro bucket privado `whatsapp-media` em `{org_id}/{conversation_id}/{message_id}.{ext}`, preenche `media_storage_path` + `media_size_bytes`. Estado em `metadata.media_status` (`pending` → `stored` | `failed`) com retry.
-- **Acesso do frontend**: `GET /api/v1/messages/{id}/media` valida auth/org e devolve signed URL (TTL 1h). Fallback: se o binário ainda não está no Storage, proxy/fallback pra URL do WAHA. A UI nunca consome URL do WAHA diretamente.
-- Migrations: doutrina do repo (arquivo versionado + apêndice idempotente no `baseline.sql` + linha no MANIFEST).
+- **Interface `MediaSource`** on `lib/messaging/media/`: `fetchMedia(ref) → { buffer, mime, filename? }`. Impl. WAHA low of `mediaUrl`; impl. Meta (future) download via `media_id` + Graph API. The rest of the system only knows the normalized `MediaObject` (`storage_path`, `mime`, `kind`, `size`, `filename`).
+- **Asynchronous flow**: ingestion remains light (writes `media_url` like today) and outputs `media.persist_requested` at `event_log`. Worker consumes, downloads the binary, goes up to the private bucket `whatsapp-media` in `{org_id}/{conversation_id}/{message_id}.{ext}`, fills in `media_storage_path` + `media_size_bytes`. Status at `metadata.media_status` (`pending` → `stored` | `failed`) with retry.
+- **Frontend access**: `GET /api/v1/messages/{id}/media` validates auth/org and returns signed URL (TTL 1h). Fallback: if the binary is not yet in Storage, proxy/fallback to the WAHA URL. The UI never consumes WAHA's URL directly.
+- Migrations: repo doctrine (versioned file + idempotent appendix in `baseline.sql` + line in MANIFEST).
 
-## Onda 1 — Renderização real na UI
+## Wave 1 — Actual UI rendering
 
-`MessageBubble` ganha `MediaRenderer` por tipo, substituindo o placeholder:
+`MessageBubble` gets `MediaRenderer` by type, replacing the placeholder:
 
-- **Imagem**: thumbnail na bolha + lightbox no clique.
-- **Vídeo**: `<video controls>` com poster.
-- **Áudio/PTT**: player estilo WhatsApp — play/pause, progresso, velocidade 1x/1.5x/2x.
-- **Figurinha**: inline ~128px, sem bolha.
-- **Documento**: card com nome, tamanho, botão de download.
+- **Image**: thumbnail in the bubble + lightbox on click.
+- **Video**: `<video controls>` with poster.
+- **Audio/PTT**: WhatsApp style player — play/pause, progress, speed 1x/1.5x/2x.
+- **Sticker**: inline ~128px, no bubble.
+- **Document**: card with name, size, download button.
 
-Signed URLs obtidas do endpoint da Onda 0, cacheadas via React Query com staleTime menor que o TTL. Só leitura — sem mudança de backend além da Onda 0.
+Signed URLs obtained from the Wave 0 endpoint, cached via React Query with staleTime less than the TTL. Read only — no backend changes beyond Wave 0.
 
 ## Onda 2 — Composer estilo WhatsApp
 
-- **Botão "+"**: menu de anexos (foto/vídeo, documento). Upload → endpoint próprio → Storage → envio referencia o `storage_path`. Preview com caption antes de enviar.
-- **Gravação de áudio**: `MediaRecorder` (opus), UX WhatsApp — gravar com timer, cancelar, enviar como PTT.
-- **Emoji picker**: biblioteca lazy-loaded (carrega só ao abrir), com busca, categorias e recentes.
-- **Backend**: `WahaClient` ganha `sendImage`/`sendVideo`/`sendFile`/`sendVoice`; `sendMessageHandler` para de descartar mídia. Payload outbound passa pelo formato normalizado (mesma costura que servirá a Meta).
-- Regras existentes preservadas: mídia sobe pro Storage primeiro e o WAHA recebe URL (nunca base64 inline).
+- **Button "+"**: attachment menu (photo/video, document). Upload → own endpoint → Storage → sending references `storage_path`. Preview with caption before sending.
+- **Audio recording**: `MediaRecorder` (opus), UX WhatsApp — record with timer, cancel, send as PTT.
+- **Emoji picker**: lazy-loaded library (loads only when opened), with search, categories and recents.
+- **Backend**: `WahaClient` wins `sendImage`/`sendVideo`/`sendFile`/`sendVoice`; `sendMessageHandler` stop discarding media. Outbound payload goes through the standard format (same seam that will serve Meta).
+- Existing rules preserved: media goes to Storage first and WAHA receives URL (never base64 inline).
 
-## Onda 3 — Agente multimodal
+## Wave 3 — Multimodal agent
 
-**Requisito central: MODEL-AGNÓSTICO.** O agente deve funcionar com Claude, OpenAI e Gemini — e ser universal, de forma que qualquer modelo novo plugado no sistema funcione sem código novo. A arquitetura tem DUAS camadas:
+**Central requirement: MODEL-AGNOSTIC.** The agent must work with Claude, OpenAI and Gemini — and be universal, so that any new model plugged into the system works without new code. The architecture has TWO layers:
 
-1. **Camada universal (funciona com QUALQUER modelo, presente ou futuro) — derivado textual.** Um worker de derivação roda após a persistência da mídia e grava `media_derived_text` na linha de `messages`. Áudio→transcrição, PDF/documento→texto extraído, imagem→descrição por visão, vídeo→transcrição da faixa + descrição de frames. Como o derivado é **texto puro**, ele entra no contexto do agente (histórico + turno) e QUALQUER modelo o lê — é a garantia de universalidade. `get-lead-context.ts` troca `[image]`/`[audio]` pelo derivado.
+1. **Universal layer (works with ANY model, present or future) — textual derivative.** A derivation worker runs after media persistence and writes `media_derived_text` to the line of `messages`. Audio→transcription, PDF/document→extracted text, image→visual description, video→track transcription + frame description. As the derivative is **pure text**, it enters the agent's context (history + turn) and ANY model reads it — it is the guarantee of universality. `get-lead-context.ts` exchanges `[image]`/`[audio]` for the derivative.
 
-2. **Camada de aprimoramento (por-modelo, capability-gated) — parte nativa.** Para a mídia do turno CORRENTE, se o modelo configurado é conhecido por aceitar a modalidade nativamente, anexa-se também a content part nativa da AI SDK (`{type:'image', image}` / `{type:'file', data, mediaType}`) para fidelidade máxima. O seam `run-model-call.ts` já passa `ModelMessage[]` cru e a AI SDK v7 normaliza as parts para Claude/OpenAI/Gemini — ponto de injeção único: `inbound-turn.ts` (onde nasce `openingMessages`). Modelo desconhecido → sem parte nativa, o derivado já cobre (nunca quebra).
+2. **Enhancement layer (per-model, capability-gated) — native part.** For the CURRENT turn media, if the configured model is known to support the modality natively, also attach the native AI SDK content part (`{type:'image', image}` / `{type:'file', data, mediaType}`) for maximum fidelity. The `run-model-call.ts` seam already passes raw `ModelMessage[]` and the AI SDK v7 normalizes the parts to Claude/OpenAI/Gemini — single injection point: `inbound-turn.ts` (where `openingMessages` is born). Unknown model → without native part, the derivative already covers (never breaks).
 
-**Peças da universalidade:**
-- **Provider registry** (`lib/agent-engine/edge/llm/providers.ts`): registrar `openai` e `google` ao lado de `anthropic` (uma linha cada; deps `@ai-sdk/{openai,google}` já instaladas). BYOK (`ai_provider_credentials`) já aceita os três no check.
-- **Capability registry** (novo, declarativo): mapa por provider/prefixo de modelo → `{ image, pdf }`. Default conservador (modelo desconhecido = só derivado). Estender = uma linha; nunca quebra por construção.
-- **`TranscriptionProvider` plugável** (decisão 1): default = API speech-to-text via credencial BYOK (OpenAI Whisper / Groq); `mlx-whisper` opcional em Apple Silicon. O derivado é texto → alimenta qualquer modelo de chat.
-- **Derivação usa a mesma resolução BYOK** (`resolveOrgLlmConfig`) e o capability map p/ escolher um modelo de visão do tenant — model-agnóstica de ponta a ponta.
+**Universality parts:**
+- **Provider registry** (`lib/agent-engine/edge/llm/providers.ts`): register `openai` and `google` next to `anthropic` (one line each; deps `@ai-sdk/{openai,google}` already installed). BYOK (`ai_provider_credentials`) already accepts all three at check.
+- **Capability registry** (new, declarative): map by provider/template prefix → `{ image, pdf }`. Conservative default (unknown model = derived only). Extend = one line; never breaks by construction.
+- **`TranscriptionProvider` pluggable** (decision 1): default = speech-to-text API via BYOK credential (OpenAI Whisper / Groq); `mlx-whisper` optional on Apple Silicon. The derivative is text → feeds any chat template.
+- **Derivation uses the same BYOK** (`resolveOrgLlmConfig`) resolution and capability map to choose a tenant view model — end-to-end model-agnostic.
 
-| Tipo | Camada universal (derivado) | Aprimoramento nativo (se capaz) |
+| Type | Universal layer (derived) | Native enhancement (if capable) |
 |---|---|---|
-| Imagem | Descrição por visão (modelo do tenant) | `{type:'image'}` no turno |
-| PDF | Texto extraído | `{type:'file'}` no turno |
-| Áudio/PTT | Transcrição (`TranscriptionProvider`) | — (nenhum provider aceita áudio nativo no chat hoje; derivado é o caminho) |
-| Vídeo | Flag por agente, off default (decisão 2): ffmpeg → faixa de áudio (transcrição) + N frames (descrição) → derivado | — |
+| Image | Description by view (tenant model) | `{type:'image'}` on shift |
+| PDF | Extracted text | `{type:'file'}` on shift |
+| Audio/PTT | Transcript (`TranscriptionProvider`) | — (no provider accepts native audio in chat today; derivative is the way) |
+| Video | Flag by agent, off default (decision 2): ffmpeg → audio track (transcription) + N frames (description) → derived | — |
 
-Corrida derivado × turno: aguardar com timeout curto; se estourar, o turno segue com o que houver (placeholder/parcial) e o derivado completo entra no próximo turno. Flag por-agente `multimodal_input` (nativo on/off) e `video_frames_enabled` em `ai_agent_versions`.
+Derived run × turn: wait with short timeout; if it bursts, the turn continues with whatever is available (placeholder/partial) and the complete derivative enters the next turn. Per-agent flag `multimodal_input` (native on/off) and `video_frames_enabled` on `ai_agent_versions`.
 
-## Onda 4 — Split de mensagens configurável
+## Wave 4 — Configurable message split
 
 - Config em `ai_agent_versions`: `split_messages: boolean` (+ estilo/tamanho alvo).
-- Consumo no turno: instrução no prompt para responder via múltiplas chamadas `send_message` curtas. O pacing anti-ban existente já espaça cada envio com jitter humano.
-- Fallback determinístico: textão acima de N caracteres é quebrado por parágrafo/sentença no handler da tool antes da entrega; cada parte passa individualmente pelo `before_send`.
-- Zero infra nova.
+- Shift consumption: prompt instruction to respond via multiple short `send_message` calls. Existing anti-ban pacing already spaces each send with human jitter.
+- Deterministic fallback: text over N characters is broken by paragraph/sentence in the tool handler before delivery; each part passes individually through `before_send`.
+- Zero new infrastructure.
 
-## Onda 5 — Toolkit do vendedor
+## Wave 5 — Seller Toolkit
 
-- **Templates de script**: tabela `message_templates` (RLS por org; `owner_user_id` preenchido = pessoal, `null` = compartilhado da org) com título, corpo, atalho e variáveis (`{{nome}}`, `{{primeiro_nome}}`). Na conversa: `/` no composer abre busca instantânea; CRUD completo em settings.
-- **Resposta rascunhada pela IA**: draft aparece no composer, humano edita/aprova antes de enviar.
-- **Notas internas**: anotações na conversa visíveis só pro time.
-- **Lembrete/snooze**: "avisar se o lead não responder em X horas".
-- Backlog (fora deste épico): mensagens agendadas, enquetes, GIFs no picker.
+- **Script templates**: table `message_templates` (RLS per org; `owner_user_id` populated = personal, `null` = shared from org) with title, body, shortcut and variables (`{{nome}}`, `{{primeiro_nome}}`). In conversation: `/` in composer opens instant search; Full CRUD in settings.
+- **Response drafted by AI**: draft appears in composer, human edits/approves before sending.
+- **Internal notes**: notes in the conversation visible only to the team.
+- **Reminder/snooze**: "warn if lead doesn't respond in X hours."
+- Backlog (outside this epic): scheduled messages, polls, GIFs in picker.
 
 ---
 
 ## Transversal (Definition of Done por onda)
 
-- `typecheck`/`lint`/testes verdes; RLS testada em toda tabela nova; audit log em mutações; Zod em todo input externo.
-- **Prova visível obrigatória**: teste real com Playwright em conta real a cada passo. Proibido reportar "funcionou" sem evidência observada (screenshot/output). O critério é "funcionou BEM" — experiência ruim identificada é bug e se corrige antes de reportar. Medidas de front por ferramenta (getBoundingClientRect/getComputedStyle), não a olho.
-- **Handoff doc do épico** (`HANDOFF-inbox-multimodal.md` na raiz): lido no início de toda sessão, alimentado + commitado a cada avanço, teste, bug e correção.
-- Referências de mercado (WhatsApp Web, Intercom etc.) como âncora de UX quando houver dúvida de comportamento.
-- Toda mudança de schema: migration versionada + apêndice no `baseline.sql` + MANIFEST.
-- Nada de HTTP em trigger Postgres — side effects sempre via `event_log` + worker.
+- `typecheck`/`lint`/green tests; RLS tested on every new table; audit log on mutations; Zod on all external input.
+- **Mandatory visible test**: real test with Playwright in a real account at each step. Forbidden to report "it worked" without observed evidence (screenshot/output). The criterion is "it worked WELL" — a bad experience identified is a bug and is corrected before reporting. Front measurements by tool (getBoundingClientRect/getComputedStyle), not by eye.
+- **Handoff epic doc** (`HANDOFF-inbox-multimodal.md` at the root): read at the beginning of every session, fed + committed with each advancement, test, bug and correction.
+- Market references (WhatsApp Web, Intercom, etc.) as a UX anchor when there is doubt about behavior.
+- Every schema change: versioned migration + appendix in `baseline.sql` + MANIFEST.
+- No HTTP in trigger Postgres — side effects always via `event_log` + worker.

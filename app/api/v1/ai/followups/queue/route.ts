@@ -1,35 +1,13 @@
-/**
- * GET /api/v1/ai/followups/queue — fila unificada (any member): UNION de
- *   `followup_enrollments` (estado vivo do motor) + `cron_jobs` (promessas
- *   `schedule_followup`, kind='at' + job_kind='followup_turn'). Union feita em
- *   app-code (2 queries + merge), não SQL nativo — schema-simples o bastante
- *   pra não justificar uma function nova; ver nota de ordenação/cursor abaixo.
- *
- * Ordenação: (next_fire_at asc, nulls last, id asc) — terminal/disparado
- *   (next_eval_at ou next_run_at null) vai pro fim. Cursor = a chave de
- *   ordenação da última linha emitida (`{next_fire_at, id}`), aplicada a
- *   AMBAS as fontes na próxima página (seek pagination).
- *
- * Correção da paginação sobre união: cada página busca `limit+1` linhas de
- *   CADA fonte (já filtradas pelo cursor), concatena e reordena — o clássico
- *   "k-way merge lookahead": a (limit+1)-ésima menor linha GLOBAL está
- *   garantida dentro do top-(limit+1) de pelo menos uma das janelas
- *   individuais, então essa janela é suficiente pra decidir `has_more` e o
- *   próximo cursor sem pular nem duplicar linha entre páginas.
- *
- * `status`/`pointer_id` só existem pra enrollment — quando setados, a fonte
- *   de promessas é pulada (nenhuma promessa tem esses atributos, então
- *   nenhuma promessa poderia bater no filtro mesmo se buscada).
- */
+/** GET /api/v1/ai/followups/queue — unified queue (any member): */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { statusDaPromessaNaFila } from "@/lib/followup/retorno";
+import { queuedPromiseStatus } from "@/lib/followup/return";
 import { createClient } from "@/lib/supabase/server";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { contactLabel } from "@/lib/contacts/contact-label";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -73,7 +51,7 @@ interface ContactRow {
 
 function resolveContactName(c: ContactRow | null): string {
   if (!c) return "Contato removido";
-  return rotuloDoContato(c);
+  return contactLabel(c);
 }
 
 function embedded<T>(v: T | T[] | null): T | null {
@@ -85,7 +63,7 @@ export interface QueueRow {
   id: string;
   contact: { id: string; name: string };
   flow_name: string | null;
-  /** Agente publicado que armou o fluxo (Task 8.6); null p/ promessas e enrollments sem agente pinado. */
+  /** Published agent that armed the flow (Task 8.6); null for promises and enrollments without a pinned agent. */
   agent_name: string | null;
   node_or_reason: string;
   next_fire_at: string | null;
@@ -93,7 +71,7 @@ export interface QueueRow {
   detail: string | null;
 }
 
-/** Linha de enrollment (com embeds de contato/fluxo/agente) → QueueRow. Pura p/ teste. */
+/** Enrollment row (with contact/flow/agent embeds) → QueueRow. Pure for testing. */
 export function enrollmentToQueueRow(e: {
   id: string;
   contact_id: string;
@@ -121,7 +99,7 @@ export function enrollmentToQueueRow(e: {
   };
 }
 
-/** Chave de ordenação/seek: null (infinito) sempre vem por último. */
+/** Sort/seek key: null (infinite) always comes last. */
 function sortCompare(a: { next_fire_at: string | null; id: string }, b: { next_fire_at: string | null; id: string }): number {
   if (a.next_fire_at === null && b.next_fire_at === null) return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   if (a.next_fire_at === null) return 1;
@@ -136,49 +114,45 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "followup_queue" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const sp = req.nextUrl.searchParams;
   const status = sp.get("status");
   if (status !== null && !ENROLLMENT_STATUSES.includes(status as (typeof ENROLLMENT_STATUSES)[number])) {
-    return fail("invalid_request", t("status inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid status."), 400, { requestId });
   }
   const pointerId = sp.get("pointer_id");
   const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (pointerId !== null && !UUID_RX.test(pointerId)) {
-    return fail("invalid_request", t("pointer_id inválido."), 400, { requestId });
+    return fail("invalid_request", t("invalid pointer_id."), 400, { requestId });
   }
   const q = sp.get("q")?.trim() || null;
   const cursorRaw = sp.get("cursor");
   const cursor = cursorRaw ? decodeCursor(cursorRaw) : null;
   if (cursorRaw && !cursor) {
-    return fail("invalid_request", t("cursor inválido."), 400, { requestId });
+    return fail("invalid_request", t("invalid cursor."), 400, { requestId });
   }
-  const limitParam = Number(sp.get("limit") ?? "20");
-  const limit = Number.isFinite(limitParam) ? Math.min(100, Math.max(1, Math.trunc(limitParam))) : 20;
+  const rawLimit = Number(sp.get("limit") ?? "20");
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.trunc(rawLimit))) : 20;
 
   const supabase = await createClient();
 
-  // `q` resolve pra um conjunto de contact_ids ANTES das 2 queries (mesma
-  // filtragem aplicada às duas fontes). Sem match → resultado vazio direto.
+  // `q` resolves to a set of contact_ids BEFORE the 2 queries (same
+  // filtering applied to both sources). No match → empty result straight away.
   let contactIds: string[] | null = null;
   if (q) {
-    // Mesmo escape de %/_ de conversations/_handler.ts (LIKE wildcards literais).
-    // Diferente de lá (um `.ilike()` fluente só), aqui os 3 termos vão dentro de
-    // um `.or()` cru — vírgula/parêntese são delimitadores do PRÓPRIO DSL do
-    // `.or()`, então também são removidos (não só escapados) pra um termo de
-    // busca nunca injetar uma condição extra na string do filtro.
+    // Same %/_ escape as conversations/_handler.ts (literal LIKE wildcards).
     const safeQ = q.replace(/[%_]/g, (m) => `\\${m}`).replace(/[,()]/g, " ");
     const { data: matches, error: cErr } = await supabase
       .from("contacts")
       .select("id")
       .eq("organization_id", activeOrg.orgId)
       .or(`name.ilike.%${safeQ}%,display_name.ilike.%${safeQ}%,phone_number.ilike.%${safeQ}%`)
-      .limit(500); // ponytail: fila é escala MVP; sobe se virar hot path
+      .limit(500); // ponytail: the queue is MVP scale; scale up if it becomes a hot path
     if (cErr) return fail("internal_error", cErr.message, 500, { requestId });
-    // Ficha cujo telefone EXTRA casa o termo também entra: a busca acima olha só o
-    // principal. Mesmo critério de texto, filtrado por organização e pela lápide.
+    // A record whose EXTRA phone matches the term also enters: the search above looks only at the
+    // primary one. Same text criterion, filtered by organization and by the tombstone.
     const { data: extras, error: eErr } = await supabase
       .from("contact_phones")
       .select("contact_id, contacts!inner(id)")
@@ -201,7 +175,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const skipPromises = status !== null || pointerId !== null;
 
-  // --- fonte 1: enrollments ---
+  // --- source 1: enrollments ---
   let enrollQuery = supabase
     .from("followup_enrollments")
     .select(
@@ -226,7 +200,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         : enrollQuery.is("next_eval_at", null).gt("id", cursor.id);
   }
 
-  // --- fonte 2: promessas (cron_jobs kind='at' + job_kind='followup_turn') ---
+  // --- source 2: promises (cron_jobs kind='at' + job_kind='followup_turn') ---
   let promiseQuery = supabase
     .from("cron_jobs")
     .select(
@@ -270,11 +244,9 @@ export async function GET(req: NextRequest): Promise<Response> {
       agent_name: null,
       node_or_reason: payload.reason ?? "—",
       next_fire_at: j.next_run_at,
-      // `enabled=false` significava DUAS coisas — disparou ou alguém desmarcou —
-      // e a fila chamava as duas de "concluída". Com o cancelamento pela tela
-      // (0102), isso viraria uma mentira frequente: a pessoa clicaria em cancelar
-      // e leria "concluída", como se o cliente tivesse recebido a mensagem.
-      status: statusDaPromessaNaFila(j),
+      // `enabled=false` meant TWO things — it fired or someone unmarked it —
+      // and the queue called both "completed".
+      status: queuedPromiseStatus(j),
       detail: payload.promise ?? null,
     };
   });

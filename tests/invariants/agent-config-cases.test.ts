@@ -3,17 +3,6 @@ import pg from "pg";
 
 import { loadPublishedAgentConfig } from "@/lib/agent-engine/agent/agent-config";
 
-/**
- * Wave 3a (spec 15 §4) — `casesEnabled` no config publicado. Cobertura mínima do
- * seam de config (real Postgres via TEST_DB_CONTAINER, mesmo mecanismo de
- * human-cases.test.ts): `cases_enabled=true` publicado → `casesEnabled===true`;
- * ausente/false → default false. O gating das tools open_human_case/
- * provide_case_update DENTRO do turno (runAgentTurn) não tem seam de teste
- * isolável sem harness pesado (não existe inbound-turn.test.ts no repo — nem
- * para handoff/multimodal, gating equivalentes já existentes) — a asserção de
- * presença-no-turno fica para o E2E da Wave 6.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:db` (scripts/test-db.sh)");
@@ -71,7 +60,7 @@ beforeAll(async () => {
      values ($1, $2, 'Agente sem casos', 'system') on conflict (id) do nothing`,
     [AGENT_OFF, ORG],
   );
-  // cases_enabled OMITIDO de propósito — cobre o default da coluna (false).
+
   await pool.query(
     `insert into ai_agent_versions
        (id, organization_id, agent_id, version_number, system_prompt, provider, model, channel_session_id, status)
@@ -86,14 +75,14 @@ afterAll(async () => {
   await pool.end();
 });
 
-describe("wave 3a — casesEnabled no config publicado", () => {
-  it("casesEnabled=true quando ai_agent_versions.cases_enabled=true", async () => {
+describe("wave 3a — casesEnabled in published config", () => {
+  it("casesEnabled=true when ai_agent_versions.cases_enabled=true", async () => {
     const config = await loadPublishedAgentConfig(pool, ORG, SESSION_ON);
     expect(config).not.toBeNull();
     expect(config?.casesEnabled).toBe(true);
   });
 
-  it("casesEnabled=false (default da coluna) quando não setado na publicação", async () => {
+  it("casesEnabled=false (column default) when not set in publication", async () => {
     const config = await loadPublishedAgentConfig(pool, ORG, SESSION_OFF);
     expect(config).not.toBeNull();
     expect(config?.casesEnabled).toBe(false);

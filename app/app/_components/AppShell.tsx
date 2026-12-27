@@ -2,135 +2,113 @@
 import { useEffect, type ReactNode } from "react";
 import { Sidebar } from "@/components/shell/Sidebar";
 import { TopBar } from "@/components/shell/TopBar";
-import { BarraInferior } from "@/components/shell/BarraInferior";
-import { BarraDeProgressoNavegacao } from "@/components/shell/BarraDeProgressoNavegacao";
-import { useSinalDePresenca } from "@/hooks/atendimento/useSinalDePresenca";
+import { BottomBar } from "@/components/shell/BottomBar";
+import { NavigationProgressBar } from "@/components/shell/ProgressNavigationBar";
+import { usePresenceSignal } from "@/hooks/customer-service/usePresenceSignal";
 import { useInboundMessageAlerts } from "@/hooks/notifications/useInboundMessageAlerts";
 import { useInboundCallAlerts } from "@/hooks/calls/useInboundCallAlerts";
 import { useCrmAlerts } from "@/hooks/notifications/useCrmAlerts";
 import { useNotifyOpenFromServiceWorker } from "@/lib/notifications/notify_open";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { estiloDaReserva, useOcupacaoDoRodape } from "@/lib/ui/rodape-ocupado";
+import { reservedSpaceStyle, useFooterOccupancy } from "@/lib/ui/footer-busy";
 
 interface AppShellProps {
   sidebarCollapsed: boolean;
   /**
-   * A pessoa pode atender (agent+)? Vem do papel resolvido no layout, e não de
-   * uma consulta desta casca.
-   *
-   * Só quem atende emite o sinal de presença: o roster que a tela Equipe mostra
-   * é agent+, e a rota do sinal exige o mesmo papel. `viewer` batendo colheria
-   * 403 a cada minuto em nome de ninguém.
+   * Can this person handle customer service (agent+)? Use the role resolved in the layout, not
+   * a query from this shell.
    */
   podeAtender: boolean;
   children: ReactNode;
 }
 
-export function AppShell({ sidebarCollapsed, podeAtender, children }: AppShellProps) {
+export function AppShell({ sidebarCollapsed, podeAtender: canProvideService, children }: AppShellProps) {
   useInboundMessageAlerts();
   useInboundCallAlerts();
   useCrmAlerts();
   useNotifyOpenFromServiceWorker();
-  // O SW em todo /app, e não só depois da permissão de avisos: é ele que
-  // responde a página neutra quando a navegação cai sem rede (ADR-0006, D4),
-  // e é aqui que a versão nova dele substitui a antiga depois de um deploy.
-  // Sem contexto seguro (http://IP) a função devolve null e nada acontece.
+  // Run the SW throughout /app, not just after notification permission is granted:
   useEffect(() => {
     void ensureNotifyServiceWorker();
   }, []);
-  // O SINAL DE PRESENÇA (issue #996) sai daqui porque presença é "esta aba
-  // está aberta" — não "a pessoa está na tela Equipe". Quem atende passa o dia
-  // no Inbox e na Agenda; um emissor amarrado à tela de gestão diria que só o
-  // gerente está presente.
-  useSinalDePresenca(podeAtender);
-  // O que as peças fixas do rodapé declararam ocupar agora (issue #1305). Sem
-  // chamada nenhuma é ZERO, e aí o `<main>` fica exatamente como sempre foi —
-  // o `p-6` inteiro é rodapé. Com o painel de chamada na tela, é ele que
-  // decide a faixa que o conteúdo perde, e ninguém mais mede isso por fora.
-  const ocupacaoDoRodape = useOcupacaoDoRodape();
+  // The PRESENCE SIGNAL (issue #996) starts here because presence means "this tab
+  // is open", not "the person is on the Team page".
+  usePresenceSignal(canProvideService);
+  // The space the fixed footer components say they currently occupy (issue #1305).
+  const footerOccupancy = useFooterOccupancy();
   return (
     /*
-      `min-h-dvh`, e não `min-h-screen`: `100vh` no celular é a janela com a
-      barra de endereço RECOLHIDA, um valor que o navegador nunca corrige.
-      Enquanto a barra está visível — que é o estado em que a página abre — a
-      casca mede mais que a janela, e o fundo da tela fica sempre um pouco
-      além do alcance, com a página nascendo rolável sem ter conteúdo para
-      rolar. `dvh` é a altura dinâmica, que acompanha a barra aparecendo e
-      sumindo. Princípio 2 de `docs/design-system/screen-flow/07-responsive-strategy.md`,
-      escrito em abril de 2026 e aplicado em 6 lugares de 33 até aqui.
-
-      Menos `--faixas-de-cima` (publicada por `FaixasDeCima`): as faixas do
-      topo ficam ACIMA da casca, e sem o desconto o documento media a tela
-      mais a faixa — rolável justo quando o WhatsApp está desconectado.
-    */
+     * `min-h-dvh`, not `min-h-screen`: `100vh` on mobile is the viewport with the
+     * address bar COLLAPSED, a value the browser never corrects. …
+     */
     <div className="flex min-h-[calc(100dvh-var(--faixas-de-cima,0px))] w-full bg-background">
-      <BarraDeProgressoNavegacao />
+      <NavigationProgressBar />
       <div className="hidden md:block">
         <Sidebar collapsed={sidebarCollapsed} />
       </div>
       {/*
-        `min-w-0` é o que permite a coluna de conteúdo ENCOLHER. Um flex item
-        nasce com `min-width: auto`, ou seja, nunca fica menor que o conteúdo —
-        então qualquer bloco largo (uma fila de abas, uma tabela) empurrava a
-        PÁGINA INTEIRA para o lado em vez de rolar dentro da própria caixa, e o
-        conteúdo sumia sem nada indicando que existia.
+        `min-w-0` lets the content column SHRINK. A flex item
+        starts with `min-width: auto`, so it is never narrower than its content.
+        Any wide block (a row of tabs, a table) pushed the WHOLE PAGE sideways
+        instead of scrolling within its own container, and the content
+        disappeared with no indication that it existed.
 
-        Medido em 390x844 no detalhe do agente, que tem seis abas: a página
-        estourava 476px na horizontal; com esta classe, 212px — o que sobra é o
-        cabeçalho, presente também em telas que não têm abas (a lista de agentes
-        estoura 236px). Isolado ancestral por ancestral: é este o que decide.
+        Measured at 390x844 on the agent detail page, which has six tabs: the page
+        overflowed by 476px horizontally; with this class, 212px. The remaining
+        overflow comes from the header, also present on pages without tabs (the agent list
+        overflows by 236px). Checked each ancestor separately: this is the one that matters.
       */}
       {/*
-        Sem `md:ml-*`: a barra voltou a ocupar lugar na linha (ver o comentário
-        em `Sidebar.tsx`), então o que sobra para esta coluna é exatamente o que
-        ela não usou. A margem existia para compensar uma barra `fixed`, e era a
-        SEGUNDA medida da mesma coisa — a que discordava e deixava a barra por
-        cima da lista.
+        No `md:ml-*`: the sidebar takes up space in the row again (see the comment
+        in `Sidebar.tsx`), so this column gets exactly the space the sidebar
+        did not use. The margin compensated for a `fixed` sidebar and was a
+        SECOND measurement of the same thing; it disagreed and left the sidebar
+        on top of the list.
       */}
       <div className="flex min-h-[calc(100dvh-var(--faixas-de-cima,0px))] min-w-0 flex-1 flex-col">
         <TopBar />
         {/*
-          O RODAPÉ DESCONTA O QUE AS PEÇAS FIXAS OCUPAM (issue #1305).
+          THE FOOTER ALLOWS FOR SPACE TAKEN BY FIXED COMPONENTS (issue #1305).
 
-          `estiloDaReserva` devolve `undefined` quando não há peça registrada —
-          nenhum estilo, e aí quem responde pela faixa de baixo é a classe
-          `pb-area-segura` —, e um `padding-bottom` que consome
-          `--rodape-ocupado` quando há. O que ele descontou está também no
-          atributo `data-rodape-ocupado`: é por ali que o gate mede esta faixa
-          sem depender de o jsdom computar `var()` (ele não computa), e é o que
-          aparece no inspetor quando alguém pergunta quanto o rodapé perdeu.
+          `estiloDaReserva` returns `undefined` when no component is registered:
+          no inline style, leaving the bottom area to `pb-area-segura`. With a
+          component present, it returns `padding-bottom` using
+          `--rodape-ocupado`. The reserved space is also in the
+          `data-rodape-ocupado` attribute: the gate measures the area there
+          because jsdom cannot evaluate `var()`. It is also visible
+          in the inspector when someone asks how much space the footer gave up.
 
-          `p-4 sm:p-6`: 24px de margem em cada lado de uma tela de 360px come
-          13% da largura útil. O `AdminShell` já usava este par — aqui a casca
-          do tenant passa a usar o mesmo.
+          `p-4 sm:p-6`: 24px of margin on both sides of a 360px screen takes
+          13% of the usable width. `AdminShell` already used this pair; now the
+          tenant shell uses it too.
 
-          `pb-area-segura` é o piso da faixa de baixo quando NÃO há peça fixa:
-          `max(var(--space-6), env(safe-area-inset-bottom))`. Sem ela, no iOS em
-          tela cheia o fim do conteúdo ficava atrás do indicador de home — e com
-          peça fixa quem cobre isso é o terceiro termo do `max()` do contrato.
+          `pb-area-segura` sets the minimum bottom space when there is NO fixed component:
+          `max(var(--space-6), env(safe-area-inset-bottom))`. Without it, on iOS
+          in fullscreen, the end of the content was behind the home indicator. With a
+          fixed component, the third term of the contract's `max()` handles that.
         */}
         <main
           className="flex-1 overflow-auto p-4 pb-area-segura sm:p-6"
-          style={estiloDaReserva(ocupacaoDoRodape)}
-          data-rodape-ocupado={ocupacaoDoRodape}
+          style={reservedSpaceStyle(footerOccupancy)}
+          data-rodape-ocupado={footerOccupancy}
         >
           {children}
         </main>
       </div>
       {/*
-        A BARRA DE ABAS DO CELULAR, irmã do `<main>` e não filha dele.
+        THE MOBILE TAB BAR is a sibling of `<main>`, not its child.
 
-        Ela é `fixed`, então o lugar na árvore não decide onde ela desenha — mas
-        decide duas coisas que importam. Dentro do `<main>`, que tem
-        `overflow-auto`, ela entraria no contexto de rolagem do conteúdo; e o
-        `<main>` é justamente quem DESCONTA a faixa que ela ocupa, pelo contrato
-        de `rodape-ocupado`. Peça que mora dentro de quem a desconta é a receita
-        do laço.
+        It is `fixed`, so its place in the tree does not determine where it is drawn, but
+        it determines two things that matter. Inside `<main>`, which has
+        `overflow-auto`, it would join the content's scroll context. And
+        `<main>` RESERVES the space the tab bar takes up, under the
+        `rodape-ocupado` contract. Putting the bar inside the element that reserves its
+        space would create a feedback loop.
 
-        Ela própria se esconde acima de `md` — o mesmo corte em que a barra
-        lateral aparece, logo acima.
+        The bar hides itself above `md`, the same breakpoint where the
+        sidebar just above it appears.
       */}
-      <BarraInferior />
+      <BottomBar />
     </div>
   );
 }

@@ -29,33 +29,31 @@ import { Signpost, Plus, Warning } from "@/lib/ui/icons";
 import { usePermission } from "@/hooks/auth/AuthProvider";
 import { useRouters, useCreateRouter, type RouterListItem } from "@/hooks/ai/useRouters";
 import type { ChannelSessionLite } from "../agents/[id]/_components/AgentForm";
-import { rotuloDoEstadoDoCanal } from "@/lib/channels/estado";
+import { channelStateLabel } from "@/lib/channels/state";
 import { useT } from "@/hooks/i18n/useT";
-import type { NumeroSemRoteador } from "./estado-dos-numeros";
+import type { NumberWithoutRouter } from "./numbers-state";
 
 interface Props {
   initialState: { routers: RouterListItem[] };
   channelSessions: ChannelSessionLite[];
   /**
-   * #4340 — números que recebem conversas e NÃO têm roteador nenhum. A leitura
-   * do servidor os calcula (`estado-dos-numeros.ts`); aqui eles ganham o
-   * aviso. Antes desta fatia o número novo, depois da troca, não aparecia em
-   * lugar nenhum e as conversas dele caíam no agente principal em silêncio.
+   * #4340 — numbers that receive conversations and have NO router. The server
+   * calculates these (`estado-dos-numeros.ts`).
    */
-  numerosSemRoteador?: NumeroSemRoteador[];
+  numerosSemRoteador?: NumberWithoutRouter[];
 }
 
 function channelLabel(
   sessions: ChannelSessionLite[],
   id: string,
-  t: (texto: string) => string = (texto) => texto,
+  t: (text: string) => string = (text) => text,
 ): string {
   const s = sessions.find((c) => c.id === id);
-  if (!s) return t("Número removido");
+  if (!s) return t("Number removed");
   return s.phone_number ? `${s.display_name} · ${s.phone_number}` : s.display_name;
 }
 
-export function RoutersClient({ initialState, channelSessions, numerosSemRoteador = [] }: Props) {
+export function RoutersClient({ initialState, channelSessions, numerosSemRoteador: numbersWithoutRouter = [] }: Props) {
   const t = useT();
   const { data } = useRouters(initialState);
   const routers = data?.routers ?? [];
@@ -67,7 +65,7 @@ export function RoutersClient({ initialState, channelSessions, numerosSemRoteado
       <div className="flex sm:justify-end">
         {canManagePerm && (
           <Button onClick={() => setCreateOpen(true)} className="w-full sm:w-auto">
-            <Plus /> {t("Novo roteador")}
+            <Plus /> {t("New router")}
           </Button>
         )}
       </div>
@@ -77,12 +75,12 @@ export function RoutersClient({ initialState, channelSessions, numerosSemRoteado
           <Signpost size={32} className="text-muted-foreground" aria-hidden />
           <p className="max-w-md text-sm text-muted-foreground">
             {t(
-              "Um roteador entende o que o cliente quer e entrega a conversa para o agente certo — um número de vendas fala com quem quer comprar, um de suporte com quem já é cliente, tudo no mesmo WhatsApp. Crie um para o seu número e escolha quais agentes ele aciona.",
+              "A router understands what the customer wants and hands the conversation to the right agent — a sales number talks to people who want to buy, a support number to people who are already customers, all on the same WhatsApp. Create one for your number and choose which agents it triggers.",
             )}
           </p>
           {canManagePerm && (
             <Button onClick={() => setCreateOpen(true)}>
-              <Plus /> {t("Criar meu primeiro roteador")}
+              <Plus /> {t("Create my first router")}
             </Button>
           )}
         </Card>
@@ -97,7 +95,7 @@ export function RoutersClient({ initialState, channelSessions, numerosSemRoteado
                       {r.name}
                     </h3>
                     <Badge variant={r.is_active ? "success" : "neutral"} className="shrink-0 text-xs">
-                      {r.is_active ? t("ativo") : t("inativo")}
+                      {r.is_active ? t("active") : t("inactive")}
                     </Badge>
                   </div>
                   <p className="truncate text-xs text-muted-foreground">
@@ -105,8 +103,8 @@ export function RoutersClient({ initialState, channelSessions, numerosSemRoteado
                   </p>
                   <p className="text-xs text-muted-foreground">
                     {r.member_count === 0
-                      ? t("Sem intenções configuradas")
-                      : `${r.member_count} ${r.member_count === 1 ? t("intenção") : t("intenções")}`}
+                      ? t("No intents configured")
+                      : `${r.member_count} ${r.member_count === 1 ? t("intent") : t("intents")}`}
                   </p>
                 </Card>
               </Link>
@@ -115,18 +113,18 @@ export function RoutersClient({ initialState, channelSessions, numerosSemRoteado
         </ul>
       )}
 
-      {numerosSemRoteador.length > 0 && (
+      {numbersWithoutRouter.length > 0 && (
         <Card className="flex flex-col gap-2 border-amber-500/40 bg-amber-500/5 p-4" data-testid="numeros-sem-roteador">
           <p className="flex items-center gap-2 text-sm font-medium text-amber-700 dark:text-amber-400">
-            <Warning size={16} aria-hidden /> {t("Números sem roteador")}
+            <Warning size={16} aria-hidden /> {t("Numbers without a router")}
           </p>
           <p className="text-xs text-muted-foreground">
             {t(
-              "As conversas destes números caem no agente principal do número — nenhum roteador decide a intenção delas, então elas não aparecem como roteadas. Crie um roteador para cada número que deve escolher o agente pelo que o cliente quer.",
+              "Conversations on these numbers fall to the number's main agent — no router decides their intent, so they don't show up as routed. Create a router for each number that should pick the agent based on what the customer wants.",
             )}
           </p>
           <ul className="flex flex-col gap-1 text-sm">
-            {numerosSemRoteador.map((numero) => (
+            {numbersWithoutRouter.map((numero) => (
               <li key={numero.id}>{numero.rotulo}</li>
             ))}
           </ul>
@@ -164,7 +162,7 @@ function CreateRouterDialog({
       { name, channel_session_id: channelSessionId },
       {
         onSuccess: (res) => {
-          toast.success(t("Roteador criado — agora escolha as intenções."));
+          toast.success(t("Router created — now choose the intents."));
           onOpenChange(false);
           nextRouter.push(`/app/ai/routers/${res.id}`);
         },
@@ -179,59 +177,59 @@ function CreateRouterDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Novo roteador")}</DialogTitle>
+          <DialogTitle>{t("New router")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Escolha o número de WhatsApp que ele vai atender. Depois de criado, você define as intenções e para qual agente cada uma vai.",
+              "Choose the WhatsApp number it will handle. Once it's created, you'll set the intents and which agent each one goes to.",
             )}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1">
-            <Label htmlFor="router-name">{t("Nome")}</Label>
+            <Label htmlFor="router-name">{t("Name")}</Label>
             <Input
               id="router-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t("Ex.: Roteador de vendas")}
+              placeholder={t("E.g.: Sales router")}
               maxLength={120}
               autoFocus
               required
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="router-channel">{t("Número de WhatsApp")}</Label>
+            <Label htmlFor="router-channel">{t("WhatsApp number")}</Label>
             <Select value={channelSessionId || undefined} onValueChange={setChannelSessionId}>
               <SelectTrigger id="router-channel">
-                <SelectValue placeholder={t("Selecione um número")} />
+                <SelectValue placeholder={t("Select a number")} />
               </SelectTrigger>
               <SelectContent>
                 {channelSessions.map((s) => (
                   <SelectItem key={s.id} value={s.id}>
-                    {/* Mesmo JSX do editor de agente, e o mesmo defeito: o
-                        estado saía cru. Consertar só um lado deixaria o outro. */}
+                    {/* Same JSX as the agent editor, same defect: the
+                        state appeared raw. Fixing only one side would leave the other broken. */}
                     {s.display_name}
                     {s.phone_number ? ` · ${s.phone_number}` : ""} ·{" "}
-                    {rotuloDoEstadoDoCanal(s.status, t)}
+                    {channelStateLabel(s.status, t)}
                   </SelectItem>
                 ))}
                 {channelSessions.length === 0 ? (
                   <SelectItem value="__none__" disabled>
-                    {t("Nenhum número conectado")}
+                    {t("No number connected")}
                   </SelectItem>
                 ) : null}
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              {t("Só é possível ter um roteador ativo por número.")}
+              {t("You can only have one active router per number.")}
             </p>
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={!valid || create.isPending}>
-              {create.isPending ? t("Criando…") : t("Criar roteador")}
+              {create.isPending ? t("Creating…") : t("Create router")}
             </Button>
           </DialogFooter>
         </form>

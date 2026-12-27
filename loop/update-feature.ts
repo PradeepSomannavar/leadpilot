@@ -1,21 +1,3 @@
-// update-feature.ts — a ÚNICA porta de escrita do loop em plan/features.json.
-//
-// Uso: node loop/update-feature.ts --id G1-01 --passes true --verification '<json>'
-//
-// Altera SOMENTE os campos "passes" e "verification" da feature indicada.
-// Qualquer outra mutação do plano é ato humano (DESKCOMM_GOV_PLAN_EDIT=1) —
-// e o pre-commit (loop/hooks/validate-features.sh) revalida o diff de qualquer forma.
-//
-// Notas de runtime (decisão documentada):
-// - Corpo em sintaxe CommonJS, num arquivo .ts — roda direto em
-//   Node >= 22.18 (type-stripping default; CJS porque o package.json do repo não
-//   declara "type"). Em Node 22.6-22.17: node --experimental-strip-types.
-//   Escolhido assim para manter o comando canônico `node loop/update-feature.ts`
-//   (documentado no plano) funcionando sem transpiler.
-// - Escrita com JSON.stringify(plan, null, 2): formatação canônica estável. A
-//   PRIMEIRA execução normaliza arrays compactados à mão (ex.: depends_on em uma
-//   linha) — reformat único, semanticamente idêntico (o pre-commit compara via
-//   jq -S); todas as execuções seguintes produzem diff mínimo.
 
 const { readFileSync, writeFileSync } = require("node:fs");
 const { join } = require("node:path");
@@ -44,7 +26,6 @@ function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-// --- parse da CLI (só as 3 flags; qualquer outra coisa é recusada) ---
 const FLAGS = ["--id", "--passes", "--verification"] as const;
 type Flag = (typeof FLAGS)[number];
 
@@ -90,7 +71,6 @@ if (verificationRaw !== undefined) {
   }
 }
 
-// --- leitura, mutação cirúrgica, escrita com formatação estável ---
 let plan: Plan;
 try {
   plan = JSON.parse(readFileSync(FEATURES_PATH, "utf8"));

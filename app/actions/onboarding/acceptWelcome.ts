@@ -27,22 +27,22 @@ export type AcceptWelcomeResult =
     };
 
 export async function acceptWelcome(formData: FormData): Promise<AcceptWelcomeResult> {
-  // A aba de boas-vindas foi aberta para UMA organização; é ela que este
-  // submit deve atingir, mesmo que a org ativa tenha mudado em outra aba.
-  const orgIdDaAba = String(formData.get("organization_id") ?? "").trim() || undefined;
+  // The welcome tab was opened for ONE organization; this submission must
+  // target it even if the active organization changed in another tab.
+  const tabOrgId = String(formData.get("organization_id") ?? "").trim() || undefined;
 
-  if (!orgIdDaAba || !z.string().uuid().safeParse(orgIdDaAba).success)
+  if (!tabOrgId || !z.string().uuid().safeParse(tabOrgId).success)
     return { ok: false, error: "organization_changed" };
 
   let ctx;
   try {
-    ctx = await requireOnboardingCtx(orgIdDaAba);
+    ctx = await requireOnboardingCtx(tabOrgId);
   } catch (err) {
     if (err instanceof OnboardingError) return { ok: false, error: err.code as never };
     throw err;
   }
 
-  if (ctx.orgId !== orgIdDaAba) return { ok: false, error: "organization_changed" };
+  if (ctx.orgId !== tabOrgId) return { ok: false, error: "organization_changed" };
 
   const raw = {
     display_name: String(formData.get("display_name") ?? "").trim(),
@@ -77,31 +77,16 @@ export async function acceptWelcome(formData: FormData): Promise<AcceptWelcomeRe
     );
   } catch (err) {
     if (err instanceof OnboardingError) {
-      // #2146: a recusa está certa — a organização já terminou o wizard em
-      // OUTRA aba e nada pode ser gravado —, só a tela estava errada. Qualquer
-      // `OnboardingError` virava `db_error`, então a pessoa via
-      // "Falha: db_error" com o detalhe "Organização já configurada." — um
-      // erro de banco que não aconteceu. Quem chegou aqui já está
-      // configurado: em vez de devolver um código que a tela exibe como
-      // falha, segue direto para a caixa de entrada, que era para onde o
-      // onboarding o levaria em seguida. Todos os OUTROS códigos seguem com
-      // o mapeamento de antes, sem mudança nenhuma.
+      // #2146: the rejection is correct — the organization already finished the
+      // wizard in ANOTHER tab, so nothing can be saved. Only the screen was wrong.
       if (err.code === "org_ja_configurada") redirect("/app/inbox");
       return { ok: false, error: "db_error", details: err.message };
     }
     throw err;
   }
 
-  // MEDIDO percorrendo o wizard: o cabeçalho continuava dizendo "Minha Empresa"
-  // (o nome que o instalador deixa) durante TODO o resto do onboarding, mesmo
-  // com o banco já gravado com o nome novo. O layout do onboarding é
-  // compartilhado entre os passos e o App Router não o re-renderiza numa
-  // navegação dentro da mesma árvore — então ele servia o nome do primeiro
-  // render até um recarregamento completo.
-  //
-  // A pessoa acabou de dizer como se chama o negócio dela e o sistema seguia
-  // chamando-o de outra coisa. Invalidar o layout é o que faz o nome novo
-  // aparecer no passo seguinte.
+  // OBSERVED while walking through the wizard: the header kept saying "Minha Empresa"
+  // (the name left by the installer) for ALL remaining onboarding steps, even …
   revalidatePath("/onboarding", "layout");
 
   await audit({
@@ -110,9 +95,8 @@ export async function acceptWelcome(formData: FormData): Promise<AcceptWelcomeRe
     organizationId: ctx.orgId,
     resourceType: "organization",
     resourceId: ctx.orgId,
-    // O ramo NÃO entra no audit: é texto livre que o dono escreveu, e o audit
-    // é append-only com retenção de 5 anos — nada que a anonimização da LGPD
-    // não alcance depois deve cair lá por conveniência de diagnóstico.
+    // The business sector does NOT go into the audit log: it is free text entered by
+    // the owner, and the log is append-only with 5-year retention — LGPD anonymization cannot …
     metadata: { display_name: input.display_name, timezone: input.timezone },
   });
 

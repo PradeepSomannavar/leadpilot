@@ -1,144 +1,144 @@
-# Wave 1 — CORE 1 · a IA é dona do negócio · 2026-07-24
+# Wave 1 — CORE 1 · AI owns the business · 2026-07-24
 
-Evidência produzida por **@QAVivo** via `tests/capture-wave-1.ts` (navegador próprio,
-viewport 1440×900, dev server 3020). Navegação **100% por clique**; toda atribuição foi
-feita pelo menu do card, como um usuário faria.
+Evidence produced by **@QAVivo** via `tests/capture-wave-1.ts` (own browser,
+viewport 1440×900, dev server 3020). Navigation **100% per click**; every assignment was
+made through the card menu, as a user would do.
 
-**Rodada final — resultado: 11 PASS / 1 FALHA de 12 itens. A falha, nomeada:**
+**Final round — result: 11 PASS / 1 FAIL out of 12 items. The failure, named:**
 
-- **`5` — `axe-core: nested-interactive`.** Esperado 0 violações *serious*; obtido 11
-  nós. **Herdada da `main`**, provada por git; aceita como dívida a pagar na Wave 2.
+- **`5` — `axe-core: nested-interactive`.** Expected 0 *serious* violations; obtained 11
+  us. **Inherited from `main`**, proved by git; accepted as debt payable in Wave 2.
 
-O item **`2.2` (separador segregando agentes dos humanos) fechou VERDE** — 0 separadores
-entre o último humano e o primeiro agente, depois do refactor do seletor para lista única.
+The item **`2.2` (tab separating agents from humans) closed GREEN** — 0 tabs
+between the last human and the first agent, after refactoring the selector to single list.
 
-### Contra qual código estas capturas rodaram
+### Against what code did these captures run?
 
 | | |
 |---|---|
-| `HEAD` na captura | `c38cbe7` — *refactor(crm-vivo): seletor de responsável em lista única, com o avatar do card* |
-| Cadeia | `c38cbe7` → `c7ce4ec` (helper `resolveOwnerPatch`) → `b247537` (CORE 1) → `3b4c193` (base) |
-| Helper incluído? | `git merge-base --is-ancestor c7ce4ec HEAD` → **sim** |
-| Working tree | `FilterBar.tsx`, `owner-patch.ts`, `_handler.ts` **limpos** — a captura equivale ao commit, não a um estado intermediário de disco |
+| `HEAD` in capture | `c38cbe7` — *refactor(crm-vivo): responsible selector in a single list, with the card's avatar* |
+| Chain | `c38cbe7` → `c7ce4ec` (helper `resolveOwnerPatch`) → `b247537` (CORE 1) → `3b4c193` (base) |
+| Helper included? | `git merge-base --is-ancestor c7ce4ec HEAD` → **yes** |
+| Working tree | `FilterBar.tsx`, `owner-patch.ts`, `_handler.ts` **clean** — capture equates to commit, not an intermediate disk state |
 
-O refactor **não** piorou o axe: `nested-interactive` seguia com **11 nós antes e 11 depois**.
-Se o `OwnerBadge` dentro do `DropdownMenuItem` tivesse criado interativo aninhado, a
-contagem teria subido. Não subiu.
+The refactor **didn't** make the ax worse: `nested-interactive` continued with **11 nodes before and 11 after**.
+If `OwnerBadge` inside `DropdownMenuItem` had created nested interactive, the
+count would have gone up. It didn't go up.
 
-### Declaração: uma asserção foi alterada nesta mesma rodada
+### Statement: an assertion was changed in this same round
 
-Mudar teste e vê-lo ficar verde na mesma execução não pode passar calado.
+Changing a test and seeing it turn green in the same execution cannot go unnoticed.
 
-- **O que mudou:** a detecção do item 2.2 identificava humano por texto **exato**
-  (`^E2E Admin$`). Com o seletor em lista única, cada item passa a renderizar o
-  `OwnerBadge` junto do nome — o texto virou `EAE2E Admin`. Com a regra antiga, nenhum
-  humano seria encontrado e o 2.2 daria *"não deu para medir"*: **vermelho por engano**,
-  culpando o autor por um acerto.
-- **O que NÃO mudou:** o critério. Continua *"conte os `[role=separator]` **entre** o
-  último humano e o primeiro agente, em ordem de DOM, e exija **zero**"*. O conserto foi
-  no localizador que alimenta o critério, não no critério.
+- **What changed:** the detection of item 2.2 identified human by **exact** text
+  (`^E2E Admin$`). With the selector in a single list, each item starts to render the
+  `OwnerBadge` next to the name — the text became `EAE2E Admin`. With the old rule, none
+  human would be found and 2.2 would give *"couldn't measure"*: **red by mistake**,
+  blaming the author for a hit.
+- **What has NOT changed:** the criteria. Continued *"count the `[role=separator]` **between** the
+  last human and first agent, in DOM order, and require **zero**"*. The repair was
+  in the locator that feeds the criterion, not in the criterion.
 
-Os **4 cenários da §7 passaram**, mais os dois casos de tooltip e a paridade de avatar.
+The **4 scenarios from §7 passed**, plus the two tooltip cases and avatar parity.
 
-> Placar sempre colado ao item que faltou. Contagem sem o nome da falha é onde falha
-> some — regra do regente, adotada.
+> Scoreboard always attached to the missing item. Counting without the fault name is where it fails
+> some — regent's rule, adopted.
 
-### O item 2.2 nasceu de uma fraqueza deste próprio arquivo de teste
+### Item 2.2 was born from a weakness in this test file itself
 
-A asserção original do cenário 2 era: *"existe item humano **e** existe item agente no
-mesmo menu"*. Um `DropdownMenuSeparator` segregando os agentes **passaria** por ela — ou
-seja, o teste carimbaria exatamente o que o regente reprovou duas vezes na revisão manual.
+The original assertion of scenario 2 was: *"there is a human item **and** there is an agent item in the
+same menu"*. A `DropdownMenuSeparator` segregating the agents would **pass** through it — or
+In other words, the test would stamp exactly what the conductor failed twice in the manual review.
 
-O item 2.2 percorre o menu em **ordem de DOM**, localiza o último humano e o primeiro
-agente, e conta os `[role="separator"]` **entre** eles. Zero = lista mesma de verdade.
+Item 2.2 cycles through the menu in **DOM order**, finds the last human and the first
+agent, and count the `[role="separator"]` **among** them. Zero = real same list.
 
-Reprovação manual virou **gate automático**: quando o separador sair, o item fica verde
-sozinho; se alguém reintroduzir daqui a três meses, ele reprova sem depender de ninguém
-lembrar.
+Manual disapproval became **automatic gate**: when the separator exits, the item turns green
+alone; if someone reintroduces it in three months, he will fail without depending on anyone
+remember.
 
-## Cenários da §7
+## §7 Scenarios
 
-| # | Cenário | Resultado | Evidência |
+| # | Scenario | Result | Evidence |
 |---|---|---|---|
-| 1 | Dono-agente do seed **com** versão publicada | **PASS** — `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24`, sem emoji, sem badge "AI" | `wave-1-cenario-1-agente-com-versao.png` |
-| 1.2 | Dono-agente **sem** versão publicada — borda que o regente pediu | **PASS** — tooltip `Bot Padrão E2E`, **sem ` · v` pendurado**, sem `undefined`/`null`/`NaN` | `wave-1-cenario-1-agente-sem-versao.png` |
-| 1.3 | Agente é **par** do humano (§5): mesmo tamanho e peso | **PASS** — agente `24×24 peso 600` **==** humano `24×24 peso 600` | medido via `getBoundingClientRect` + `getComputedStyle` |
-| 1.1 | Atribuir a agente **pela UI** | **PASS** — card vira vazado com anel, tooltip correto | `wave-1-cenario-1-card-agente.png` |
-| 2 | Filtro "Responsável" lista agentes **junto** dos humanos | **PASS** — menu: `Todos · Sem responsável · Eu · E2E Admin · E2E Agent · Lia — AgendaPlus v24` | `wave-1-cenario-2-filtro-aberto.png` |
-| 2.1 | Filtrar por `Lia — AgendaPlus` devolve **só** os leads dela | **PASS** — Rogério (Lia) visível; **Caio (outro agente) sumiu**; lead humano sumiu | `wave-1-cenario-2-filtrado-por-agente.png` |
-| 3 | Transferir **agente→humano**, persiste após reload | **PASS** — após `reload()`: `preenchido=true`, `aria="Responsável: E2E Manager"` | `wave-1-cenario-3-dono-humano.png` |
-| 3.1 | Transferir **humano→agente**, persiste após reload | **PASS** — após `reload()`: `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24` | `wave-1-cenario-3-dono-agente.png` |
-| 4 | `viewer` **não** consegue reatribuir | **PASS** — o botão de ações **nem existe** para o viewer | `wave-1-cenario-4-viewer.png` |
-| 6 | Fixture devolvido a "Sem responsável" **pela própria UI** | **PASS** | — |
+| 1 | Seed owner-agent **with** published version | **PASS** — `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24`, no emoji, no "AI" badge | `wave-1-scenario-1-agent-with-version.png` |
+| 1.2 | Owner-agent **no** published version — border requested by the conductor | **PASS** — tooltip `Bot Padrão E2E`, **no ` · v` hanging**, no `undefined`/`null`/`NaN` | `wave-1-scenario-1-agent-without-version.png` |
+| 1.3 | Agent is **peer** to human (§5): same size and weight | **PASS** — agent `24×24 peso 600` **==** human `24×24 peso 600` | measured via `getBoundingClientRect` + `getComputedStyle` |
+| 1.1 | Assign agent **via UI** | **PASS** — card becomes hollow with ring, correct tooltip | `wave-1-scenario-1-card-agent.png` |
+| 2 | "Responsible" filter lists agents **alongside** humans | **PASS** — menu: `Todos · Sem responsável · Eu · E2E Admin · E2E Agent · Lia — AgendaPlus v24` | `wave-1-scenario-2-filter-open.png` |
+| 2.1 | Filtering by `Lia — AgendaPlus` returns **only** her leads | **PASS** — Rogério (Lia) visible; **Caio (another agent) disappeared**; human lead disappeared | `wave-1-scenario-2-filtered-by-agent.png` |
+| 3 | Transfer **agent→human**, persists after reload | **PASS** — after `reload()`: `preenchido=true`, `aria="Responsável: E2E Manager"` | `wave-1-scenario-3-owner-human.png` |
+| 3.1 | Transfer **human→agent**, persists after reload | **PASS** — after `reload()`: `vazadoComAnel=true`, tooltip `Lia — AgendaPlus · v24` | `wave-1-scenario-3-owner-agent.png` |
+| 4 | `viewer` **cannot** reassign | **PASS** — the action button **does not even exist** for the viewer | `wave-1-scenario-4-viewer.png` |
+| 6 | Fixture returned to "No responsible" **by UI itself** | **PASS** | — |
 
-> O cenário 2.1 discrimina **entre agentes**, não só agente-vs-humano: filtrar pela Lia
-> esconde o lead do `Bot Padrão E2E`. Filtro que só separasse "IA" de "humano" passaria
-> num teste mais frouxo e estaria errado.
+> Scenario 2.1 discriminates **between agents**, not just agent-vs-human: filter by Lia
+> hides the lead from `Bot Padrão E2E`. Filter that only separated "AI" from "human" would pass
+> in a looser test and it would be wrong.
 
-## Dois defeitos MEUS de instrumentação, corrigidos no caminho
+## Two MY instrumentation defects, fixed along the way
 
-Nenhum era do produto — mas os dois produziriam resultado enganoso:
+Neither was from the product — but both would produce misleading results:
 
-1. **`getByRole("heading")` parou de resolver.** O card é `role="button"` (drag handle do
-   dnd) e, pela regra ARIA de *children presentational*, o `<h3>` de dentro **perde** o
-   papel de heading assim que o dnd hidrata. O locator funcionava por **corrida**:
-   resolvia antes da hidratação. Trocado por ancoragem no container `[data-rfd-draggable-id]`.
-2. **`networkidle` não bastava.** O board monta os cards depois; o script chegou a ver
-   **0 cards** e ia acusar board vazio. Trocado por espera determinística pelo primeiro
-   card — nunca por `sleep` fixo, que só transforma o erro em intermitência.
+1. **`getByRole("heading")` stopped resolving.** The card is `role="button"` (drag handle of the
+   dnd) and, by the ARIA rule of *presentational children*, the `<h3>` inside **loses** the
+   heading paper once the dnd moisturizes. The locator worked by **running**:
+   resolved before hydration. Swapped for anchoring in container `[data-rfd-draggable-id]`.
+2. **`networkidle` wasn't enough.** The board assembles the cards later; the script came to see
+   **0 cards** and it would report an empty board. Swapped for deterministic waiting for the first
+   card — never use a fixed `sleep`, which only turns the error into an intermittency.
 
-## axe-core — a única falha, e por que ela não é da Wave 1
+## axe-core — the only flaw, and why it's not from Wave 1
 
-`serious: nested-interactive` — 11 nós, um por card.
+`serious: nested-interactive` — 11 nodes, one per card.
 
-O nó acusado é o **próprio container arrastável**: `div[role="button"]` do
-`@hello-pangea/dnd` contendo o botão `Ações do lead`. Controle interativo dentro de
-controle interativo.
+The accused node is the **dragable container** itself: `div[role="button"]` of the
+`@hello-pangea/dnd` containing the button `Ações do lead`. Interactive control within
+interactive control.
 
-**Prova de que é herdado, não introduzido:**
+**Proof that it is inherited, not introduced:**
 
-1. `git cat-file -e origin/main:components/kanban/KanbanCardActions.tsx` → o arquivo **já
-   existia** na base;
-2. `git show origin/main:components/kanban/KanbanCard.tsx` → o `dragHandleProps`
-   (`role="button"`) e o `<KanbanCardActions>` dentro dele **já conviviam** na `main`;
+1. `git cat-file -e origin/main:components/kanban/KanbanCardActions.tsx` → the file **already
+   existed** at the base;
+2. `git show origin/main:components/kanban/KanbanCard.tsx` → `dragHandleProps`
+   (`role="button"`) and the `<KanbanCardActions>` inside him **already lived** together at `main`;
 3. `git diff origin/main -- components/kanban/KanbanCard.tsx | grep -E '^[+-].*(button|onClick|role=|tabIndex)'` →
-   **nenhuma linha**. A Wave 1 não adicionou um único elemento interativo ao card.
+   **no lines**. Wave 1 did not add a single interactive element to the card.
 
-Logo o critério da §7 ("axe sem violação **nova**") está **cumprido**.
+Therefore, the criterion in §7 ("ax without **new** violation") is **fulfilled**.
 
-**Mas é dívida real, não desculpa:** para quem navega por teclado, cada card é um botão
-cheio de botões. A Wave 2 reconstrói o card — é ali que isso se paga, de graça.
+**But it's a real debt, not an excuse:** for those who navigate via keyboard, each card is a button
+full of buttons. Wave 2 rebuilds the card — that's where it pays for itself, for free.
 
-## Teste do metro — honesto
+## Metro test — honest
 
-Olhando `wave-1-board-com-agente.png` a um metro:
+Looking at `wave-1-board-with-agent.png` from one meter:
 
-- **Dono: agora dá.** Círculo **vazado com anel** (agente) contra **disco preenchido**
-  (humano), mesmo diâmetro e mesma posição. A distinção é **geométrica**, então
-  sobrevive ao daltonismo. Nenhum emoji, nenhum badge colorido, nenhum gradiente — a §5
-  foi respeitada à risca.
-- **Ressalva:** o disco humano tem contraste baixo (verde claro sobre branco). A um metro
-  ambos leem como "círculo claro"; o que separa é a **borda**, não o preenchimento.
-  Funciona, mas é a leitura mais frágil do card. Vale endurecer na Wave 2.
-- **Quem pede atenção: continua não dando.** "Bruno Tavares" (150h parado) e
-  "Helena Marques" (480h parada e sem dono) seguem idênticos aos saudáveis. Inalterado
-  em relação à Wave 0 — é o buraco que a Wave 2 e o CORE 5 fecham.
+- **Owner: now it works.** Circle **hollowed with ring** (agent) against **filled disc**
+(human), same diameter and same position. The distinction is **geometric**, so
+  remains usable with color blindness. No emoji, no colored badge, no gradient — §5
+was strictly followed.
+- **Caveat:** the human disk has low contrast (light green on white). One meter away
+both read as "light circle"; what separates is the **border**, not the padding.
+It works, but it's the most fragile reading of the card. It's worth toughening up in Wave 2.
+- **Whoever asks for attention: still doesn't give it.** "Bruno Tavares" (150h stopped) and
+"Helena Marques" (480h stopped and without an owner) remains identical to the healthy ones. Unchanged
+in relation to Wave 0 — it is the hole that Wave 2 and CORE 5 close.
 
-## Correção de um achado meu que estava ERRADO
+## Correction of a finding of mine that was WRONG
 
-Na primeira rodada eu registrei que dois leads (`Rogério Paiva`, `Caio Ribeiro`) estavam
-com dono-agente por **deriva de fixture**, vinda de teste manual.
+In the first round I registered that two leads (`Rogério Paiva`, `Caio Ribeiro`) were
+with owner-agent by **fixture derivative**, coming from manual testing.
 
 **Estava errado, nas duas pontas:**
 
-1. Os donos-agente são **seed intencional** — o regente estendeu `scripts/seed-crm-vivo.ts`
-   com o bloco da Wave 1, resolvendo o agente **por nome** (não por uuid, para sobreviver
-   a um clone).
-2. Aquele seed **já escreve o trio** `owner_kind` / `owner_user_id` / `owner_agent_id` no
-   mesmo UPDATE (linhas 332-333) **e já checa o `error`** da resposta (linhas 353-354).
+1. Agent-owners are **intentional seed** — ruler extended `scripts/seed-crm-live.ts`
+with the Wave 1 block, resolving the agent **by name** (not by uuid, to survive
+to a clone).
+2. That seed **already writes the trio** `owner_kind` / `owner_user_id` / `owner_agent_id` on
+same UPDATE (lines 332-333) **and already checks the `error`** of the response (lines 353-354).
 
-Eu havia lido a versão anterior do arquivo. Conclusão errada, registrada e desfeita.
+I had read the previous version of the file. Wrong conclusion, registered and undone.
 
-**O que do achado SOBREVIVE:** `scripts/seed-e2e-kanban.ts` continua sem checar o `error`
-do UPDATE (linhas 58-62) — e foi ele, não o outro, que causou o vermelho na linha de base
-da Wave 0. Esse conserto continua de pé.
+**What of the find SURVIVES:** `scripts/seed-e2e-kanban.ts` continues without checking `error`
+from the UPDATE (lines 58-62) — and it was this, not the other, that caused the red in the baseline
+from Wave 0. This fix still stands.

@@ -2,7 +2,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { agendaSettingsSchema, agendaSettingsWriteSchema } from "@/lib/schemas/settings";
+import { calendarSettingsSchema, calendarSettingsWriteSchema } from "@/lib/schemas/settings";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 
@@ -18,8 +18,8 @@ export async function GET() {
     .eq("id", auth.org.orgId)
     .single();
   if (error)
-    return fail("internal_error", "Não foi possível carregar os prazos.", 500, { requestId });
-  return ok(agendaSettingsSchema.parse(data.settings?.agenda), { requestId });
+    return fail("internal_error", "Couldn't load the deadlines.", 500, { requestId });
+  return ok(calendarSettingsSchema.parse(data.settings?.agenda), { requestId });
 }
 export async function PATCH(req: Request) {
   const supportDenied = await requireSupportWrite();
@@ -27,9 +27,9 @@ export async function PATCH(req: Request) {
   const requestId = randomUUID();
   const auth = await requireRole("manager", { requestId, resource: "agenda" });
   if (!auth.ok) return auth.response;
-  const parsed = agendaSettingsWriteSchema.safeParse(await req.json().catch(() => null));
+  const parsed = calendarSettingsWriteSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_failed", "Confira os prazos de confirmação e proteção.", 422, {
+    return fail("validation_failed", "Check the confirmation and protection deadlines.", 422, {
       requestId,
     });
   const { data, error } = await (
@@ -38,7 +38,7 @@ export async function PATCH(req: Request) {
   if (error)
     return fail(
       error.code === "42501" ? "forbidden" : "internal_error",
-      "Não foi possível alterar os prazos desta organização.",
+      "Couldn't change this organization's deadlines.",
       error.code === "42501" ? 403 : 500,
       { requestId },
     );

@@ -43,17 +43,12 @@ export function AnonymizeDialog({ contactId, open, onOpenChange }: Props) {
         contact_id: contactId,
         justification: justification.trim(),
       });
-      // Três desfechos, e o do meio existia sem nome: uma cascata retomada —
-      // leads e atividades redigidas AGORA, num contato cujo `is_anonymized` já
-      // era verdadeiro — dizia "Contato já estava anonimizado.", que é a frase
-      // que descreve o DEFEITO. O toast afirmava que nada tinha acontecido no
-      // exato momento em que a redação pendente acabara de acontecer.
       if (res.data.action === "resumed") {
-        toast.success(t("Anonimização retomada: o que faltava foi redigido agora."));
+        toast.success(t("Anonymization resumed: what was missing has now been redacted."));
       } else if (res.data.action === "already_anonymized") {
-        toast.info(t("Contato já estava anonimizado, e não faltava nada."));
+        toast.info(t("Contact was already anonymized, and nothing was missing."));
       } else {
-        toast.success(t("Contato anonimizado."));
+        toast.success(t("Contact anonymized."));
       }
       reset();
       onOpenChange(false);
@@ -71,10 +66,10 @@ export function AnonymizeDialog({ contactId, open, onOpenChange }: Props) {
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle className="text-error-fg">{t("Anonimizar contato (LGPD)")}</DialogTitle>
+          <DialogTitle className="text-error-fg">{t("Anonymize contact (LGPD)")}</DialogTitle>
           <DialogDescription>
             {t(
-              "Esta ação é irreversível. O nome será substituído por \"Cliente Anonimizado #N\", email, telefone e documento serão limpos, e atividades terão conteúdo redigido.",
+              "This action is irreversible. The name will be replaced with \"Cliente Anonimizado #N\", email, phone and document will be cleared, and activities will have their content redacted.",
             )}
           </DialogDescription>
         </DialogHeader>
@@ -82,38 +77,38 @@ export function AnonymizeDialog({ contactId, open, onOpenChange }: Props) {
         {step === 1 ? (
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="anon-justif">{t("Justificativa (mínimo 10 caracteres)")}</Label>
+              <Label htmlFor="anon-justif">{t("Justification (minimum 10 characters)")}</Label>
               <Textarea
                 id="anon-justif"
                 value={justification}
                 onChange={(e) => setJustification(e.target.value)}
-                placeholder={t("Ex.: Solicitação formal do titular via email em DD/MM/YYYY")}
+                placeholder={t("E.g.: Formal request from the data subject via email on DD/MM/YYYY")}
                 rows={4}
               />
               <p className="text-xs text-muted-foreground">
-                {justification.trim().length}/10 {t("caracteres mínimos")}
+                {justification.trim().length}/10 {t("minimum characters")}
               </p>
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => handleOpenChange(false)}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
               <Button
                 variant="destructive"
                 onClick={() => setStep(2)}
                 disabled={justification.trim().length < 10}
               >
-                {t("Continuar")}
+                {t("Continue")}
               </Button>
             </DialogFooter>
           </div>
         ) : (
           <div className="space-y-4">
             <div className="rounded-md border border-error-fg/30 bg-error-bg p-3 text-sm text-error-fg">
-              {t("Para confirmar, digite")} <strong>{CONFIRM_TEXT}</strong> {t("abaixo.")}
+              {t("To confirm, type")} <strong>{CONFIRM_TEXT}</strong> {t("below.")}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="anon-confirm">{t("Confirmação")}</Label>
+              <Label htmlFor="anon-confirm">{t("Confirmation")}</Label>
               <Input
                 id="anon-confirm"
                 value={confirm}
@@ -124,14 +119,14 @@ export function AnonymizeDialog({ contactId, open, onOpenChange }: Props) {
             </div>
             <DialogFooter>
               <Button variant="ghost" onClick={() => setStep(1)} disabled={anon.isPending}>
-                {t("Voltar")}
+                {t("Back")}
               </Button>
               <Button
                 variant="destructive"
                 onClick={handleSubmit}
                 disabled={confirm !== CONFIRM_TEXT || anon.isPending}
               >
-                {anon.isPending ? t("Anonimizando…") : t("Anonimizar permanentemente")}
+                {anon.isPending ? t("Anonymizing…") : t("Anonymize permanently")}
               </Button>
             </DialogFooter>
           </div>

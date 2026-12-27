@@ -1,33 +1,22 @@
-/**
- * Seed E2E kanban fixtures: 2 leads na pipeline default ("Pedidos") da org de
- * teste — um COM responsável (agent) e um SEM. Alimenta o e2e do filtro por
- * responsável (G3-03) e a evidência de UI (card com owner + card sem dono).
- *
- * Idempotente: upsert por (organization_id, title). Depende de
- * .e2e-creds.json já existir (rode scripts/seed-e2e-credentials.ts antes).
- * Grava o bloco `kanban` (pipeline_id, stage_id, lead ids) em .e2e-creds.json.
- *
- * Run: npx tsx scripts/seed-e2e-kanban.ts
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/test-env";
 
-// `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-kanban", credenciais);
+// `process.env` VENCE o `.env.local` (ver scripts/lib/test-env.ts).
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-kanban", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -62,10 +51,7 @@ async function upsertLead(
     .eq("organization_id", orgId)
     .eq("title", title)
     .maybeSingle();
-  // 0070: `crm_leads_owner_kind_coherence` exige o trio coerente. Zerar só
-  // `owner_user_id` é rejeitado com 23514 — e um UPDATE sem checagem de erro
-  // falharia EM SILÊNCIO, deixando o fixture contaminado e o e2e vermelho sem
-  // causa aparente. Foi exatamente o que aconteceu na linha de base da Wave 0.
+  // 0070: `crm_leads_owner_kind_coherence` exige o trio coerente.
   const owner = {
     owner_user_id: ownerUserId,
     owner_agent_id: null,

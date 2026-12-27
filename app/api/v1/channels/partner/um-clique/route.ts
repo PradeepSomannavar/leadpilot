@@ -1,16 +1,4 @@
-/**
- * POST /api/v1/channels/partner/um-clique — o número oficial conectado com um clique.
- *
- *   { acao: "iniciar", coexistencia } → { url } da página de cadastro, ou a
- *     conexão já concluída quando o perfil da organização já tem o número;
- *   { acao: "concluir", estado, account_id, profile_id | erro } → a volta,
- *     entregue pela tela depois da ponte de `/auth/partner-return/…`.
- *
- * Como a rota irmã, não sabe com quem fala: o fluxo inteiro mora em
- * `lib/channels/conexao-um-clique.ts`. Aqui ficam só as guardas — papel de dono
- * (conectar move dinheiro: o número entra na fatura do provedor da instalação),
- * verificação em duas etapas, limite de tentativas — e a auditoria.
- */
+/** POST /api/v1/channels/partner/um-clique — connect the official number with one click. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
@@ -19,32 +7,32 @@ import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { isMfaOutstanding } from "@/lib/auth/server";
+import { outputBranding } from "@/lib/branding/exit";
 import {
-  ErroDaConexaoUmClique,
-  concluirConexaoUmClique,
-  iniciarConexaoUmClique,
-  type ContextoDaConexao,
-} from "@/lib/channels/conexao-um-clique";
-import { traduzirLimiteDoPlano } from "@/lib/cobranca/limites";
+  OneClickConnectionError,
+  completeOneClickConnection,
+  startOneClickConnection,
+  type ConnectionContext,
+} from "@/lib/channels/one-click-connection";
+import { translatePlanLimit } from "@/lib/billing/limits";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { partnerEndpoint } from "@/lib/channels/connect";
 import {
-  basePublicaConfiguradaDaInstalacao,
-  enderecoDaPropriaMaquina,
-} from "@/lib/webhooks/url-publica";
+  configuredInstallationPublicBase,
+  localMachineAddress,
+} from "@/lib/webhooks/public-url";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const headers = { "Cache-Control": "no-store" };
 
-const corpoSchema = z.discriminatedUnion("acao", [
+const bodySchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("iniciar"), coexistencia: z.boolean() }).strict(),
   z
     .object({
@@ -66,46 +54,45 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "channels_partner" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
-  if (await mfaEmDivida()) {
-    return fail("mfa_required", t("Confirme a verificação em duas etapas."), 403, {
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (await isMfaOutstanding()) {
+    return fail("mfa_required", t("Confirm two-step verification."), 403, {
       requestId,
       headers,
     });
   }
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Confira os dados da conexão."), 400, {
+    return fail("validation_failed", t("Check the connection details."), 400, {
       requestId,
       headers,
     });
   }
   const orgId = authz.org.orgId;
-  const limite = await checkRateLimit(`partner-um-clique:${orgId}`, 20, 60);
-  if (!limite.allowed) {
-    return fail("rate_limited", t("Aguarde um minuto antes de tentar novamente."), 429, {
+  const rateLimit = await checkRateLimit(`partner-um-clique:${orgId}`, 20, 60);
+  if (!rateLimit.allowed) {
+    return fail("rate_limited", t("Wait a minute before trying again."), 429, {
       requestId,
       headers: { ...headers, "Retry-After": "60" },
     });
   }
 
-  // O webhook ÚNICO entrega os eventos de todas as organizações: o endereço
-  // dele vem só da configuração da instalação, nunca de quem fez o pedido. A
-  // própria máquina só vale com o provedor também nela (o dublê das provas).
-  const publicBase = basePublicaConfiguradaDaInstalacao({
-    aceitarMaquinaLocal: enderecoDaPropriaMaquina(partnerEndpoint()),
+  // The SINGLE webhook delivers events for all organizations: its address
+  // comes only from the installation's configuration, never from whoever made the request.
+  const publicBase = configuredInstallationPublicBase({
+    aceitarMaquinaLocal: localMachineAddress(partnerEndpoint()),
   });
   if (!publicBase) {
     return fail(
       "base_publica_nao_configurada",
-      t("O endereço público desta instalação não está configurado. Quem administra a instalação precisa definir NEXT_PUBLIC_APP_URL com o endereço pelo qual ela é acessada."),
+      t("This installation's public address isn't configured. Whoever manages the installation needs to set NEXT_PUBLIC_APP_URL to the address it's accessed by."),
       503,
       { requestId, headers },
     );
   }
 
   const admin = createAdminClient();
-  const ctx: ContextoDaConexao = {
+  const ctx: ConnectionContext = {
     organizationId: orgId,
     organizationNome: authz.org.name,
     userId: authz.user.id,
@@ -114,64 +101,64 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     agora: new Date(),
     publicBase,
   };
-  const corpo = parsed.data;
+  const body = parsed.data;
 
   try {
-    if (corpo.acao === "iniciar") {
-      const marca = await marcaDaSaida(orgId);
-      const inicio = await iniciarConexaoUmClique(admin, ctx, {
-        coexistencia: corpo.coexistencia,
-        marca: marca.nome,
-        cor: marca.accent,
+    if (body.acao === "iniciar") {
+      const branding = await outputBranding(orgId);
+      const start = await startOneClickConnection(admin, ctx, {
+        coexistencia: body.coexistencia,
+        marca: branding.nome,
+        cor: branding.accent,
       });
-      if (inicio.tipo === "pagina") return ok({ url: inicio.url }, { requestId, headers });
-      auditarConexao(
+      if (start.tipo === "pagina") return ok({ url: start.url }, { requestId, headers });
+      auditConnection(
         requestId,
         ctx,
-        inicio.channelSessionId,
-        inicio.webhookRegistrado,
+        start.channelSessionId,
+        start.webhookRegistrado,
         "perfil_ja_tinha_o_numero",
       );
-      return ok(paraResposta(inicio), { requestId, headers });
+      return ok(toResponse(start), { requestId, headers });
     }
-    const concluida = await concluirConexaoUmClique(admin, ctx, {
-      estado: corpo.estado,
-      accountId: corpo.account_id,
-      profileId: corpo.profile_id,
-      erro: corpo.erro,
+    const completed = await completeOneClickConnection(admin, ctx, {
+      estado: body.estado,
+      accountId: body.account_id,
+      profileId: body.profile_id,
+      erro: body.erro,
     });
-    auditarConexao(
+    auditConnection(
       requestId,
       ctx,
-      concluida.channelSessionId,
-      concluida.webhookRegistrado,
+      completed.channelSessionId,
+      completed.webhookRegistrado,
       "volta_da_meta",
     );
-    return ok(paraResposta(concluida), { requestId, headers });
-  } catch (erro) {
-    if (erro instanceof ErroDaConexaoUmClique) {
-      return fail(erro.code, t(erro.message), erro.status, {
+    return ok(toResponse(completed), { requestId, headers });
+  } catch (error) {
+    if (error instanceof OneClickConnectionError) {
+      return fail(error.code, t(error.message), error.status, {
         requestId,
         headers,
-        details: erro.details,
+        details: error.details,
       });
     }
-    const limiteDoPlano = traduzirLimiteDoPlano(erro, authz.user.idioma);
-    if (limiteDoPlano) {
-      return fail(limiteDoPlano.code, limiteDoPlano.message, 409, {
+    const planLimit = translatePlanLimit(error, authz.user.idioma);
+    if (planLimit) {
+      return fail(planLimit.code, planLimit.message, 409, {
         requestId,
         headers,
-        details: limiteDoPlano.details,
+        details: planLimit.details,
       });
     }
     logger.warn("[channels.partner.um-clique] conexão não concluída", {
       organization_id: orgId,
-      acao: corpo.acao,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      acao: body.acao,
+      erro: error instanceof Error ? error.message : String(error),
     });
     return fail(
       "upstream_unavailable",
-      t("Não foi possível concluir a conexão. Tente novamente."),
+      t("We couldn't complete the connection. Try again."),
       502,
       {
         requestId,
@@ -181,7 +168,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 }
 
-function paraResposta(c: {
+function toResponse(c: {
   channelSessionId: string;
   phoneNumber: string | null;
   displayName: string;
@@ -196,11 +183,11 @@ function paraResposta(c: {
   };
 }
 
-function auditarConexao(
+function auditConnection(
   requestId: string,
-  ctx: ContextoDaConexao,
+  ctx: ConnectionContext,
   channelSessionId: string,
-  webhookRegistrado: boolean,
+  webhookRegistered: boolean,
   origem: "volta_da_meta" | "perfil_ja_tinha_o_numero",
 ) {
   void audit({
@@ -214,7 +201,7 @@ function auditarConexao(
       canal: "parceiro",
       modo: "um_clique",
       origem,
-      webhook: webhookRegistrado ? "registrado" : "falhou",
+      webhook: webhookRegistered ? "registrado" : "falhou",
     },
   });
 }

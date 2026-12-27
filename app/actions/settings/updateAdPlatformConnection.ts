@@ -1,47 +1,18 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-/**
- * Conectar a conta de anúncios para receber as vendas de volta — pela tela.
- *
- * ─── O que isto fecha (invariante 6 da doutrina de restrição de canal) ──────
- *
- * "Nenhum mecanismo de backend pode depender de estado configurável que não
- * tenha tela para ver, tela para mudar, e caminho visível de falha." O handler
- * de conversões nasceria violando isso: sem esta tela ele seria operável só por
- * quem sabe dar UPDATE numa tabela, que é o mesmo que não existir — a lição
- * cara da #144, onde rodízio e visibilidade existiam INTEIROS e um contribuidor
- * abriu issue pedindo a feature que já estava construída.
- *
- * ─── Por que admin da ORGANIZAÇÃO, e não platform admin ─────────────────────
- *
- * O oposto de `updateGoogleOAuth.ts`, e de propósito. Lá o objeto é a
- * INSTALAÇÃO (o `redirect_uri` sai do `NEXT_PUBLIC_APP_URL`). Aqui o objeto é a
- * CONTA DE ANÚNCIOS de um negócio: numa agência que hospeda dois clientes, cada
- * um tem o seu dataset, e exigir platform admin faria o dono do próprio tráfego
- * depender de quem hospeda para uma decisão que é dele.
- *
- * ─── NUNCA em claro ─────────────────────────────────────────────────────────
- *
- * Se `fn_encrypt_oauth` não puder cifrar, o save RECUSA. Cair para texto puro
- * trocaria "não dá para configurar" por "está configurado e desprotegido", e o
- * segundo não tem sintoma. Mesma decisão de `updateGoogleOAuth.ts` e de
- * `app/api/v1/channels/official/route.ts`.
- *
- * O token escreve na conta de anúncios do cliente: vazá-lo deixa terceiro
- * injetar conversão falsa e envenenar o otimizador de quem paga a mídia.
- */
+/** Connects the ad account to receive sales back — through the screen. */
 export type UpdateAdPlatformConnectionResult =
   | { ok: true }
   | {
@@ -59,23 +30,17 @@ export type UpdateAdPlatformConnectionResult =
 
 const entradaSchema = z.object({
   /**
-   * Só `meta_ads`. `google_ads` fica FORA do enum porque a credencial dele não
-   * é colada: chega pelo OAuth, e o cadastro de para onde reportar mora em
-   * `updateGoogleAdsConnection.ts`.
+   * Only `meta_ads`. `google_ads` stays OUT of the enum because its credential is not
+   * pasted:
    */
   platform: z.literal("meta_ads"),
-  dataset_id: z.string().trim().min(5).max(64).regex(/^\d+$/, "só dígitos"),
+  dataset_id: z.string().trim().min(5).max(64).regex(/^\d+$/, "digits only"),
   /**
-   * OPCIONAL: permite corrigir o dataset sem redigitar o token, que a tela nunca
-   * mostra de volta. Vazio = "mantenha o que está gravado", NUNCA "apague" — um
-   * salvamento distraído não pode derrubar o reporte de vendas.
-   *
-   * Para PARAR de enviar existe o switch `enabled`, que pausa e preserva a
-   * credencial. Remover a conexão de vez ainda não tem caminho pela tela (ver a
-   * lacuna anotada em `app/app/settings/conversoes/_form.tsx`).
+   * OPTIONAL: lets the dataset be corrected without retyping the token, which the screen never
+   * shows back.
    */
   access_token: z.string().trim().min(20).max(1000).optional(),
-  /** Enquanto preenchido, os eventos vão como teste e não contam. */
+  /** While filled in, events are sent as tests and do not count. */
   test_event_code: z.string().trim().max(64).nullable().optional(),
   enabled: z.boolean(),
 });
@@ -95,16 +60,16 @@ export async function updateAdPlatformConnection(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  // Depois do papel, pelo mesmo motivo de `updateMarcaDaOrganizacao.ts`: quem
-  // nem tem o papel recebe a verdade sobre ele, não uma cobrança de segundo fator.
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  // After the role check, for the same reason as `updateMarcaDaOrganizacao.ts`: users
+  // without the role learn the truth about it, not a second-factor challenge.
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
-  const valores: Record<string, unknown> = {
+  const values: Record<string, unknown> = {
     organization_id: activeOrg.orgId,
     platform: parsed.data.platform,
     dataset_id: parsed.data.dataset_id,
@@ -114,19 +79,16 @@ export async function updateAdPlatformConnection(
   };
 
   if (parsed.data.access_token) {
-    const cifrado = await encryptWebhookSecret(admin, parsed.data.access_token);
-    if (!cifrado) return { ok: false, error: "cifra_indisponivel" };
-    valores.access_token_encrypted = cifrado;
+    const encrypted = await encryptWebhookSecret(admin, parsed.data.access_token);
+    if (!encrypted) return { ok: false, error: "cifra_indisponivel" };
+    values.access_token_encrypted = encrypted;
   }
 
-  // `upsert` e não `update`: a linha não existe em quem nunca conectou, e um
-  // `update` casaria zero linhas devolvendo SUCESSO — a tela diria "salvo" e nada
-  // seria gravado. É o modo de falha que a #144 mediu em `organizations`, e a
-  // defesa é não escrever a query que o permite. O `onConflict` é o índice único
-  // `(organization_id, platform)` da 0204.
+  // `upsert`, not `update`: the row does not exist for someone who never connected, and an
+  // `update` would match zero rows while returning SUCCESS — the screen would say "saved" and nothing …
   const { error } = await admin
     .from("ad_platform_connections")
-    .upsert(valores, { onConflict: "organization_id,platform" });
+    .upsert(values, { onConflict: "organization_id,platform" });
 
   if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
 
@@ -138,13 +100,13 @@ export async function updateAdPlatformConnection(
     resourceType: "ad_platform_connections",
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       platform: parsed.data.platform,
       enabled: parsed.data.enabled,
-      // O QUE mudou, jamais o valor. O dataset id pode ir (é identificador, não
-      // segredo); o token não entra nem em metadata.
+      // WHAT changed, never the value. The dataset ID may appear (it is an identifier, not
+      // a secret); the token never enters metadata.
       dataset_id: parsed.data.dataset_id,
       token_trocado: Boolean(parsed.data.access_token),
       em_teste: Boolean(parsed.data.test_event_code?.trim()),

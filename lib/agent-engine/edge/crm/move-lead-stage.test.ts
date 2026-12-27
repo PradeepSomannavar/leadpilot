@@ -6,7 +6,7 @@ const cfg = { supabase: {} as never };
 const db = {} as never;
 
 describe('mirrorLeadStageToCrm', () => {
-  it('move o card quando o pipeline declara destino para o passo', async () => {
+  it("moves the card when the pipeline declares a destination for the step", async () => {
     const sync = vi.fn().mockResolvedValue({
       moveu: true, motivo: 'movido', leadId: 'lead-1', stageName: 'Negociação',
     });
@@ -18,13 +18,13 @@ describe('mirrorLeadStageToCrm', () => {
     );
 
     expect(r).toEqual({ ok: true });
-    // O `leadId` do engine É o contact_id do CRM — trocar isso move o card errado.
+
     expect(sync).toHaveBeenCalledWith(cfg.supabase, {
       organizationId: 'org-1', contactId: 'contato-1', passo: 'negotiating',
     });
   });
 
-  it('respeita os funis da versão publicada — sem funil autorizado o card não se move', async () => {
+  it("respects the published version pipelines: no authorized pipeline means no card movement", async () => {
     const sync = vi.fn().mockResolvedValue({
       moveu: false, motivo: 'fora_do_escopo', detalhe: 'nenhum funil liberado para este assistente',
     });
@@ -41,7 +41,7 @@ describe('mirrorLeadStageToCrm', () => {
     expect(r).toMatchObject({ ok: false, reason: 'fora_do_escopo' });
   });
 
-  it('leva ao sincronizador somente os funis que o agente publicado pode alterar', async () => {
+  it("passes only pipelines that the published agent may modify to the synchronizer", async () => {
     const sync = vi.fn().mockResolvedValue({ moveu: true, motivo: 'movido' });
 
     const r = await mirrorLeadStageToCrm(
@@ -57,7 +57,7 @@ describe('mirrorLeadStageToCrm', () => {
     });
   });
 
-  it('estágio já ocupado é sucesso, não falha', async () => {
+  it("an already occupied stage is success, not failure", async () => {
     const sync = vi.fn().mockResolvedValue({ moveu: false, motivo: 'ja_esta_la' });
     const r = await mirrorLeadStageToCrm(
       db, cfg as never, { tenantId: 'o', leadId: 'c', toStage: 'won' }, { sync },
@@ -66,9 +66,9 @@ describe('mirrorLeadStageToCrm', () => {
   });
 
   it.each(['sem_mapeamento', 'sem_negocio', 'ambiguo'])(
-    'motivo %s vira not_configured (warn-only, sem item de inbox)',
-    async (motivo) => {
-      const sync = vi.fn().mockResolvedValue({ moveu: false, motivo });
+    "reason %s becomes not_configured (warn-only, no inbox item)",
+    async (reason) => {
+      const sync = vi.fn().mockResolvedValue({ moveu: false, motivo: reason });
       const r = await mirrorLeadStageToCrm(
         db, cfg as never, { tenantId: 'o', leadId: 'c', toStage: 'qualified' }, { sync },
       );
@@ -77,9 +77,9 @@ describe('mirrorLeadStageToCrm', () => {
     },
   );
 
-  it('banco fora vira crm_unavailable — indisponibilidade NÃO pode virar estado normal', async () => {
-    // O defeito que este teste fixa: o supabase-js não lança em falha de rede,
-    // então o motor devolvia "sem_negocio" e o card parado parecia rotina.
+  it("database downtime becomes crm_unavailable: unavailability must NOT become normal state", async () => {
+
+
     const sync = vi.fn().mockResolvedValue({
       moveu: false, motivo: 'indisponivel', detalhe: 'TypeError: fetch failed',
     });
@@ -90,7 +90,7 @@ describe('mirrorLeadStageToCrm', () => {
     expect(MIRROR_WARN_ONLY.has('crm_unavailable')).toBe(false); // abre inbox
   });
 
-  it('falha de escrita vira crm_error, nunca sucesso', async () => {
+  it("a write failure becomes crm_error, never success", async () => {
     const sync = vi.fn().mockResolvedValue({
       moveu: false, motivo: 'falha_de_escrita', detalhe: 'deadlock detected',
     });
@@ -101,7 +101,7 @@ describe('mirrorLeadStageToCrm', () => {
     expect(MIRROR_WARN_ONLY.has('crm_error')).toBe(false); // abre inbox
   });
 
-  it('humano moveu o card antes: rótulo próprio, warn-only (sem inbox) e não é not_configured', async () => {
+  it("a human moved the card first: distinct label, warn-only (no inbox), not not_configured", async () => {
     const sync = vi.fn().mockResolvedValue({ moveu: false, motivo: 'conflito_humano' });
     const r = await mirrorLeadStageToCrm(
       db, cfg as never, { tenantId: 'o', leadId: 'c', toStage: 'won' }, { sync },
@@ -110,7 +110,7 @@ describe('mirrorLeadStageToCrm', () => {
     expect(MIRROR_WARN_ONLY.has('human_conflict')).toBe(true); // sem ruído de inbox
   });
 
-  it('motivo desconhecido não vira warn-only silencioso', async () => {
+  it("an unknown reason does not silently become warn-only", async () => {
     const sync = vi.fn().mockResolvedValue({ moveu: false, motivo: 'inventado' });
     const r = await mirrorLeadStageToCrm(
       db, cfg as never, { tenantId: 'o', leadId: 'c', toStage: 'won' }, { sync },
@@ -118,7 +118,7 @@ describe('mirrorLeadStageToCrm', () => {
     expect(r).toMatchObject({ ok: false, reason: 'crm_error' });
   });
 
-  it('erro da sincronização vira crm_error e NUNCA lança', async () => {
+  it("a synchronization error becomes crm_error and NEVER throws", async () => {
     const sync = vi.fn().mockRejectedValue(new Error('supabase fora'));
     const r = await mirrorLeadStageToCrm(
       db, cfg as never, { tenantId: 'o', leadId: 'c', toStage: 'won' }, { sync },

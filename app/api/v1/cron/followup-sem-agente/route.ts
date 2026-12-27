@@ -1,47 +1,4 @@
-/**
- * O FLUXO PUBLICADO QUE NUNCA VAI DISPARAR.
- *
- * Um gatilho automático de follow-up cujo grafo pede IA (silêncio, etapa,
- * caso, cliente voltou, lead criado, falta a compromisso) só cria inscrição se algum
- * agente PUBLICADO tem o ponteiro em `followup.flow_pointer_ids` —
- * `lib/followup/agent-followup-gate.ts`. Grafo só de texto fixo / template
- * NÃO pede agente: o enrollment nasce com `agent_id` nulo. A recuperação de
- * falta (`appointment_no_show`) ainda exige o vínculo no SQL
- * (`fn_appointment_recover`); este cron continua avisando aquele kind.
- *
- * Faltando esse vínculo, todo produtor sai por `pointers_armados = 0` **em
- * silêncio**. O fluxo aparece `active` na tela, com versão publicada e gatilho
- * configurado, e nenhum contato é reengajado: sem erro, sem log que alguém leia,
- * sem linha em tabela nenhuma. Quem publicou acha que ligou o follow-up, e a
- * descoberta acontece semanas depois — quando alguém pergunta por que ninguém
- * recebeu mensagem.
- *
- * É o invariante 6 do Sistema Vivo: o `return` mudo em cima de estado
- * configurável. E ficou mais fácil de cair depois da galeria de modelos
- * (`lib/followup/modelos/`), que instala um fluxo em dois cliques sem passar
- * pela tela do agente — a galeria AVISA que falta esse passo, mas aviso que
- * aparece uma vez, na hora de instalar, não alcança quem fechou a aba.
- *
- * ═══ POR QUE ELE TAMBÉM FECHA O AVISO ═══
- *
- * Esta rodada RECONCILIA, não só denuncia: fluxo desarmado abre aviso, fluxo que
- * ganhou agente FECHA o que estava aberto. Sem a segunda metade, quem consertasse
- * ficaria com um aviso permanente pedindo algo já feito — e aviso que não some
- * quando o problema some é a maneira mais rápida de ensinar a equipe a ignorar a
- * Central. É o laço do invariante 7: o que abriu tem quem feche.
- *
- * Por isso não há teto de insistência como no `case-stale-watcher`: ali cada
- * cobrança é uma mensagem nova sobre o mesmo caso; aqui é UM aviso por fluxo,
- * que fica aberto enquanto o defeito durar e some sozinho quando ele acabar.
- *
- * ═══ O QUE ELE NÃO OLHA ═══
- *
- * `manual` e `webhook` ficam de fora — funcionam sem agente nenhum
- * (`lib/followup/enroll.ts` segue com `agent_id = null`). Texto fixo dos
- * gatilhos automáticos também: avisar seria alarme falso. A lista de kinds
- * candidatos é `GATILHOS_QUE_EXIGEM_AGENTE`; o grafo publicado decide se o
- * aviso sai. `appointment_no_show` ainda avisa sempre — o SQL não leu o grafo.
- */
+/** THE PUBLISHED FLOW THAT WILL NEVER TRIGGER. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -49,32 +6,32 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
   createSupabaseFollowupGateDb,
-  exigeAgente,
-  fluxoPedeAgente,
+  requiresAgent,
+  flowRequiresAgent,
   type FollowupGateDb,
 } from "@/lib/followup/agent-followup-gate";
 
 export const dynamic = "force-dynamic";
 
-/** Teto por rodada. Roda de hora em hora; o que sobrar volta na seguinte. */
-const LIMITE_DA_VARREDURA = 500;
+/** Cap per run. Runs hourly; whatever is left comes back on the next one. */
+const SWEEP_LIMIT = 500;
 
 const KIND = "followup_sem_agente";
 
-/** O gatilho em português — o aviso não mostra `stage_change` a ninguém. */
-const COMO_DISPARA: Record<string, string> = {
-  silence: "depois de um tempo sem o contato responder",
-  stage_change: "quando um negócio entra numa etapa do funil",
-  case_opened: "quando um atendimento é aberto",
-  appointment_no_show: "quando alguém confirma que o contato não compareceu",
-  inbound_after_silence: "quando o contato volta a escrever depois de um tempo sem falar",
-  lead_created: "quando um negócio nasce",
+/** The trigger in plain words — the notice never shows `stage_change` to anyone. */
+const HOW_IT_TRIGGERS: Record<string, string> = {
+  silence: "after a while without the contact replying",
+  stage_change: "when a deal enters a pipeline stage",
+  case_opened: "when a conversation is opened",
+  appointment_no_show: "when someone confirms the contact didn't show up",
+  inbound_after_silence: "when the contact writes again after a while without talking",
+  lead_created: "when a deal is created",
 };
 
-interface PonteiroDesarmado {
+interface UnarmedPointer {
   id: string;
   organization_id: string;
   name: string;
@@ -82,28 +39,25 @@ interface PonteiroDesarmado {
   active_version_id: string | null;
 }
 
-export function corpoDoAviso(nome: string, kind: string): string {
-  const quando = COMO_DISPARA[kind] ?? "pelo gatilho configurado";
+export function noticeBody(name: string, kind: string): string {
+  const when = HOW_IT_TRIGGERS[kind] ?? "by the configured trigger";
   return (
-    `O fluxo «${nome}» está publicado e dispararia ${quando} — mas nenhum agente publicado ` +
-    `arma ele, e por isso nenhum contato entra. Abra IA › Agentes, escolha o agente que ` +
-    `atende esse número, marque «${nome}» em "follow-ups que arma" e publique a versão. ` +
-    `Este aviso se resolve sozinho quando o vínculo existir.`
+    `The «${name}» flow is published and would trigger ${when} — but no published agent arms it, so no contact enters. Open AI › Agents, choose the agent that serves this number, check «${name}» under "follow-ups it arms" and publish the version. This warning resolves itself once the link exists.`
   );
 }
 
-/** Sem grafo (ou grafo ilegível) falha fechado: o aviso continua sendo o certo. */
-function ponteiroAindaPedeAgente(graph: unknown | undefined): boolean {
+/** No graph (or an unreadable graph) fails closed: the notice is still the right one. */
+function pointerStillNeedsAgent(graph: unknown | undefined): boolean {
   if (graph == null || typeof graph !== "object") return true;
   const nodes = (graph as { nodes?: unknown }).nodes;
   if (!Array.isArray(nodes)) return true;
-  return fluxoPedeAgente({ nodes });
+  return flowRequiresAgent({ nodes });
 }
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
@@ -113,42 +67,40 @@ async function handle(req: NextRequest): Promise<Response> {
     .from("followup_flow_pointers")
     .select("id, organization_id, name, trigger_config, active_version_id")
     .eq("status", "active")
-    .limit(LIMITE_DA_VARREDURA);
+    .limit(SWEEP_LIMIT);
 
   if (error) {
     logger.error("[followup-sem-agente] consulta falhou", { error: error.message, requestId });
-    return fail("internal_error", "Falha ao buscar fluxos publicados.", 500, { requestId });
+    return fail("internal_error", "Failed to fetch published flows.", 500, { requestId });
   }
 
-  // O recorte por kind acontece AQUI, e não no PostgREST, para o vocabulário
-  // viver num lugar só (`GATILHOS_QUE_EXIGEM_AGENTE`). Uma lista repetida num
-  // filtro `trigger_config->>kind=in.(...)` divergiria no primeiro gatilho novo.
-  const candidatos: PonteiroDesarmado[] = (data ?? []).flatMap((linha) => {
-    const cfg = linha.trigger_config as { kind?: unknown } | null;
+  // The cut by kind happens HERE, and not in PostgREST, so the vocabulary
+  // lives in one place (`GATILHOS_QUE_EXIGEM_AGENTE`).
+  const candidates: UnarmedPointer[] = (data ?? []).flatMap((row) => {
+    const cfg = row.trigger_config as { kind?: unknown } | null;
     const kind = typeof cfg?.kind === "string" ? cfg.kind : "manual";
-    return exigeAgente(kind)
+    return requiresAgent(kind)
       ? [{
-          id: linha.id as string,
-          organization_id: linha.organization_id as string,
-          name: linha.name as string,
+          id: row.id as string,
+          organization_id: row.organization_id as string,
+          name: row.name as string,
           kind,
-          active_version_id: typeof linha.active_version_id === "string" ? linha.active_version_id : null,
+          active_version_id: typeof row.active_version_id === "string" ? row.active_version_id : null,
         }]
       : [];
   });
 
-  // Uma leitura de agentes por ORGANIZAÇÃO, não por fluxo: `loadEnabled…` varre
-  // as versões publicadas da org inteira, e uma clínica com quatro modelos
-  // instalados pagaria a mesma varredura quatro vezes por rodada.
+  // One agent read per ORGANIZATION, not per flow: `loadEnabled…` scans
+  // the whole org's published versions, and a clinic with four models …
   const gateDb: FollowupGateDb = createSupabaseFollowupGateDb(admin);
-  const armadosPorOrg = new Map<string, Set<string>>();
-  for (const orgId of new Set(candidatos.map((c) => c.organization_id))) {
+  const armedByOrg = new Map<string, Set<string>>();
+  for (const orgId of new Set(candidates.map((c) => c.organization_id))) {
     try {
-      const agentes = await gateDb.loadEnabledPublishedFollowupAgents(orgId);
-      armadosPorOrg.set(orgId, new Set(agentes.flatMap((a) => a.pointerIds)));
+      const agents = await gateDb.loadEnabledPublishedFollowupAgents(orgId);
+      armedByOrg.set(orgId, new Set(agents.flatMap((a) => a.pointerIds)));
     } catch (err) {
-      // Organização que falhou não vira "desarmada": sem a leitura dos agentes
-      // não se sabe nada, e abrir aviso no escuro é pior que não avisar.
+      // An organization that failed doesn't become "unarmed": without the agent read
+      // nothing is known, and opening a notice in the dark is worse than not notifying.
       logger.error("[followup-sem-agente] agentes da organização não puderam ser lidos", {
         organization_id: orgId,
         error: err instanceof Error ? err.message : String(err),
@@ -157,21 +109,21 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-  const grafosPorVersao = new Map<string, unknown>();
-  const versaoIds = [...new Set(candidatos.map((c) => c.active_version_id).filter((id): id is string => id !== null))];
-  if (versaoIds.length > 0) {
-    const { data: versoes, error: erroGrafo } = await admin
+  const graphsByVersion = new Map<string, unknown>();
+  const versionIds = [...new Set(candidates.map((c) => c.active_version_id).filter((id): id is string => id !== null))];
+  if (versionIds.length > 0) {
+    const { data: versions, error: graphError } = await admin
       .from("followup_flow_versions")
       .select("id, graph")
-      .in("id", versaoIds);
-    if (erroGrafo) {
+      .in("id", versionIds);
+    if (graphError) {
       logger.error("[followup-sem-agente] grafos publicados não puderam ser lidos", {
-        error: erroGrafo.message,
+        error: graphError.message,
         requestId,
       });
     } else {
-      for (const v of versoes ?? []) {
-        grafosPorVersao.set(v.id as string, (v as { graph: unknown }).graph);
+      for (const v of versions ?? []) {
+        graphsByVersion.set(v.id as string, (v as { graph: unknown }).graph);
       }
     }
   }
@@ -180,35 +132,35 @@ async function handle(req: NextRequest): Promise<Response> {
   let jaAbertos = 0;
   let fechados = 0;
 
-  for (const ponteiro of candidatos) {
-    const armados = armadosPorOrg.get(ponteiro.organization_id);
-    if (!armados) continue; // leitura de agentes falhou; tenta na rodada seguinte
+  for (const pointer of candidates) {
+    const armed = armedByOrg.get(pointer.organization_id);
+    if (!armed) continue; // the agent read failed; try again on the next run
 
-    const { data: avisoAberto } = await admin
+    const { data: openNotice } = await admin
       .from("agent_inbox_items")
       .select("id")
-      .eq("organization_id", ponteiro.organization_id)
+      .eq("organization_id", pointer.organization_id)
       .eq("kind", KIND)
-      .eq("ref_id", ponteiro.id)
+      .eq("ref_id", pointer.id)
       .eq("status", "open")
       .maybeSingle();
 
-    const armadoPorAgente = armados.has(ponteiro.id);
-    const pedeAgente =
-      ponteiro.kind === "appointment_no_show" ||
-      ponteiroAindaPedeAgente(grafosPorVersao.get(ponteiro.active_version_id ?? ""));
-    if (armadoPorAgente || !pedeAgente) {
-      // Vínculo apareceu, ou o grafo é só texto fixo: o aviso perdeu o assunto.
-      if (!avisoAberto) continue;
-      const { error: erroFechar } = await admin
+    const armedByAgent = armed.has(pointer.id);
+    const needsAgent =
+      pointer.kind === "appointment_no_show" ||
+      pointerStillNeedsAgent(graphsByVersion.get(pointer.active_version_id ?? ""));
+    if (armedByAgent || !needsAgent) {
+      // The link appeared, or the graph is only fixed text: the notice lost its subject.
+      if (!openNotice) continue;
+      const { error: closeError } = await admin
         .from("agent_inbox_items")
         .update({ status: "resolved" })
-        .eq("id", avisoAberto.id)
-        .eq("organization_id", ponteiro.organization_id);
-      if (erroFechar) {
+        .eq("id", openNotice.id)
+        .eq("organization_id", pointer.organization_id);
+      if (closeError) {
         logger.error("[followup-sem-agente] aviso não pôde ser fechado", {
-          pointer_id: ponteiro.id,
-          error: erroFechar.message,
+          pointer_id: pointer.id,
+          error: closeError.message,
           requestId,
         });
         continue;
@@ -217,29 +169,28 @@ async function handle(req: NextRequest): Promise<Response> {
       continue;
     }
 
-    if (avisoAberto) {
+    if (openNotice) {
       jaAbertos += 1;
       continue;
     }
 
-    const { error: erroAviso } = await admin.from("agent_inbox_items").insert({
-      organization_id: ponteiro.organization_id,
+    const { error: noticeError } = await admin.from("agent_inbox_items").insert({
+      organization_id: pointer.organization_id,
       kind: KIND,
-      // `warn` e não `critical`: nada está fora do ar, e o vermelho é para o que
-      // está. Mas também não é `info` — há gente que devia estar sendo
-      // reengajada e não está, e isso pede uma ação de alguém.
+      // `warn` and not `critical`: nothing is down, and red is for what
+      // is.
       severity: "warn",
-      title: `O follow-up «${ponteiro.name}» não está disparando`,
-      body: corpoDoAviso(ponteiro.name, ponteiro.kind),
+      title: `The «${pointer.name}» follow-up isn't triggering`,
+      body: noticeBody(pointer.name, pointer.kind),
       ref_kind: "followup_flow",
-      ref_id: ponteiro.id,
+      ref_id: pointer.id,
     });
 
-    if (erroAviso) {
+    if (noticeError) {
       logger.error("[followup-sem-agente] aviso não foi aberto", {
-        pointer_id: ponteiro.id,
-        organization_id: ponteiro.organization_id,
-        error: erroAviso.message,
+        pointer_id: pointer.id,
+        organization_id: pointer.organization_id,
+        error: noticeError.message,
         requestId,
       });
       continue;
@@ -247,20 +198,19 @@ async function handle(req: NextRequest): Promise<Response> {
     abertos += 1;
   }
 
-  // Rodada que não mexeu em nada NÃO é mutação e não audita (CLAUDE.md §Audit
-  // log, vigiado por `cron-audita-so-quando-ha-efeito.test.ts`). Fechar aviso É
-  // efeito: alguém consertou, e o histórico tem de registrar que o sistema viu.
+  // A run that changed nothing is NOT a mutation and isn't audited (CLAUDE.md §Audit
+  // log, watched by `cron-audita-so-quando-ha-efeito.test.ts`).
   if (abertos > 0 || fechados > 0) {
     await audit({
       action: "ai.followup_sem_agente_reconciliado",
       resourceType: "followup_flow_pointer",
       requestId,
-      metadata: { abertos, fechados, examinados: candidatos.length },
+      metadata: { abertos, fechados, examinados: candidates.length },
     });
   }
 
   return ok(
-    { examinados: candidatos.length, abertos, fechados, ja_abertos: jaAbertos },
+    { examinados: candidates.length, abertos, fechados, ja_abertos: jaAbertos },
     { requestId },
   );
 }

@@ -1,25 +1,10 @@
-/**
- * GET /api/v1/metrics/funil — a rota da análise do funil (issue #1750).
- *
- * Dados fixados, sem banco: a rota devolve conversão com amostra, mediana de
- * dias que declara ser mediana, ganho × perda por origem com valor por moeda e
- * a contra-métrica no MESMO corpo. Caso sem dado responde vazio explicando —
- * nunca NaN, nunca 0 fingindo medição.
- *
- * O falso NÃO é ingênuo (issue #2548): ele impõe o `max_rows = 1000` do
- * PostgREST — um `.limit(5000)` devolveria 1000 linhas caladas e o `truncado`
- * nunca ligaria — aplica os filtros no dataset de cada tabela (é assim que as
- * duas leituras de `crm_leads`, criados e encerrados, se separam) e só devolve
- * `count` quando a rota pede `exact`. Sem este teto o corte não aparece no
- * teste nenhum.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import { temNaN } from "@/lib/metrics/funil";
+import { hasNaN } from "@/lib/metrics/pipeline";
 import { createClient } from "@/lib/supabase/server";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -27,43 +12,30 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const JANELA = "?from=2026-09-01T00:00:00.000Z&to=2026-10-01T00:00:00.000Z";
-const URL = `http://localhost/api/v1/metrics/funil${JANELA}`;
+const WINDOW = "?from=2026-09-01T00:00:00.000Z&to=2026-10-01T00:00:00.000Z";
+const URL = `http://localhost/api/v1/metrics/funil${WINDOW}`;
 
-/**
- * `supabase/config.toml` → `max_rows = 1000` (e é o padrão do Supabase
- * Cloud): o PostgREST corta a RESPOSTA nesse tanto, sem erro, mesmo com
- * `.limit()` maior. É este número que o falso aplica em TODA leitura.
- */
 const MAX_ROWS = 1000;
-/** O teto declarado na rota: 5 páginas de 1000 = 5000. */
-const PAGINAS_MAXIMAS = 5;
+/** The ceiling declared in the route: 5 pages of 1000 = 5000. */
+const MAX_PAGES = 5;
 
-function usuario(): AuthUser {
+function fakeUser(): AuthUser {
   return {
     id: USER_ID,
     email: "a@example.com",
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR",
+    idioma: "en",
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   } as AuthUser;
 }
 
-type Linha = Record<string, unknown>;
-type Resposta = { data: unknown; error: { message: string } | null };
+type Row = Record<string, unknown>;
+type RpcResult = { data: unknown; error: { message: string } | null };
 
-/**
- * Query builder mínimo com a régua do SERVIDOR.
- *
- * Cada tabela tem um dataset de linhas; os filtros são aplicados nele (é
- * assim que a leitura de `created_at` e a de `closed_at` se separam sem
- * `.or()`), `range` fatia o dataset e TODA resposta é cortada em `MAX_ROWS`.
- * `count` só vem quando a rota pede `exact` na primeira página.
- */
-function fakeSupabase(dados: Record<string, Linha[]>, rpc: Resposta, erroEm?: string) {
-  const consultas: Array<{
+function fakeSupabase(dataset: Record<string, Row[]>, rpc: RpcResult, errorAt?: string) {
+  const queries: Array<{
     tabela: string;
     filtros: Array<[string, unknown]>;
     ordens: string[];
@@ -72,95 +44,95 @@ function fakeSupabase(dados: Record<string, Linha[]>, rpc: Resposta, erroEm?: st
   }> = [];
 
   const client = {
-    from(tabela: string) {
-      const registro = {
-        tabela,
+    from(table: string) {
+      const record = {
+        tabela: table,
         filtros: [] as Array<[string, unknown]>,
         ordens: [] as string[],
         faixas: [] as Array<[number, number]>,
         contou: false,
       };
-      consultas.push(registro);
+      queries.push(record);
 
-      const filtros: Array<(linha: Linha) => boolean> = [];
+      const filters: Array<(row: Row) => boolean> = [];
       let pediuCount = false;
 
-      const executar = (faixa: [number, number] | null): Resposta & { count: number | null } => {
-        if (erroEm === tabela) return { data: null, count: null, error: { message: "falhou" } };
-        const base = (dados[tabela] ?? []).filter((l) => filtros.every((f) => f(l)));
-        const fatia = faixa ? base.slice(faixa[0], faixa[1] + 1) : base;
+      const executar = (range: [number, number] | null): RpcResult & { count: number | null } => {
+        if (errorAt === table) return { data: null, count: null, error: { message: "falhou" } };
+        const base = (dataset[table] ?? []).filter((l) => filters.every((f) => f(l)));
+        const slice = range ? base.slice(range[0], range[1] + 1) : base;
         return {
-          data: fatia.slice(0, MAX_ROWS),
+          data: slice.slice(0, MAX_ROWS),
           count: pediuCount ? base.length : null,
           error: null,
         };
       };
 
       const builder: Record<string, unknown> = {};
-      builder.select = (_colunas: string, opcoes?: { count?: string }) => {
-        pediuCount = opcoes?.count === "exact";
-        registro.contou = pediuCount;
+      builder.select = (_columns: string, options?: { count?: string }) => {
+        pediuCount = options?.count === "exact";
+        record.contou = pediuCount;
         return builder;
       };
-      builder.eq = (coluna: string, valor: unknown) => {
-        registro.filtros.push([coluna, valor]);
-        // Coluna ausente no dataset (ex.: `organization_id` de teste) não filtra.
-        filtros.push((l) => !(coluna in l) || l[coluna] === valor);
+      builder.eq = (column: string, value: unknown) => {
+        record.filtros.push([column, value]);
+        // A column missing from the dataset (e.g. a test `organization_id`) doesn't filter.
+        filters.push((l) => !(column in l) || l[column] === value);
         return builder;
       };
-      builder.gte = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} >=`, valor]);
-        filtros.push(
+      builder.gte = (column: string, value: unknown) => {
+        record.filtros.push([`${column} >=`, value]);
+        filters.push(
           (l) =>
-            l[coluna] !== null && l[coluna] !== undefined && String(l[coluna]) >= String(valor),
+            l[column] !== null && l[column] !== undefined && String(l[column]) >= String(value),
         );
         return builder;
       };
-      builder.lt = (coluna: string, valor: unknown) => {
-        registro.filtros.push([`${coluna} <`, valor]);
-        filtros.push(
-          (l) => l[coluna] !== null && l[coluna] !== undefined && String(l[coluna]) < String(valor),
+      builder.lt = (column: string, value: unknown) => {
+        record.filtros.push([`${column} <`, value]);
+        filters.push(
+          (l) => l[column] !== null && l[column] !== undefined && String(l[column]) < String(value),
         );
         return builder;
       };
-      builder.order = (coluna: string) => {
-        registro.ordens.push(coluna);
+      builder.order = (column: string) => {
+        record.ordens.push(column);
         return builder;
       };
-      builder.range = (inicio: number, fim: number) => {
-        registro.faixas.push([inicio, fim]);
-        return Promise.resolve(executar([inicio, fim]));
+      builder.range = (start: number, end: number) => {
+        record.faixas.push([start, end]);
+        return Promise.resolve(executar([start, end]));
       };
-      // O caminho de quem NÃO paginou (e o da sabotagem): também cortado em 1000.
+      // The path of whoever did NOT paginate (and the sabotage's): also cut at 1000.
       builder.limit = (n: number) => {
-        const resposta = executar(null);
+        const response = executar(null);
         return Promise.resolve({
-          ...resposta,
-          data: ((resposta.data as Linha[] | null) ?? []).slice(0, Math.min(n, MAX_ROWS)),
+          ...response,
+          data: ((response.data as Row[] | null) ?? []).slice(0, Math.min(n, MAX_ROWS)),
         });
       };
       builder.then = (
-        ok?: (v: Resposta & { count: number | null }) => unknown,
-        erro?: (e: unknown) => unknown,
-      ): Promise<unknown> => Promise.resolve(executar(null)).then(ok, erro);
+        ok?: (v: RpcResult & { count: number | null }) => unknown,
+        error?: (e: unknown) => unknown,
+      ): Promise<unknown> => Promise.resolve(executar(null)).then(ok, error);
       return builder;
     },
     rpc: () => Promise.resolve(rpc),
   };
-  return { consultas, client };
+  return { consultas: queries, client };
 }
 
-const ETAPAS: Linha[] = [
-  { id: "A", name: "Contato", pipeline_id: "f1", position: 1 },
-  { id: "B", name: "Proposta", pipeline_id: "f1", position: 2 },
+const STAGES: Row[] = [
+  { id: "A", name: "Contact", pipeline_id: "f1", position: 1 },
+  { id: "B", name: "Proposal", pipeline_id: "f1", position: 2 },
 ];
-const FUNIS: Linha[] = [{ id: "f1", name: "Vendas", position: 1 }];
-const RPC_OK: Resposta = {
+const PIPELINES: Row[] = [{ id: "f1", name: "Sales", position: 1 }];
+const RPC_OK: RpcResult = {
   data: { cliente: { turnos_p50: 6, turnos_p90: 12, descadastros: 2 } },
   error: null,
 };
 
-function lead(id: string, parcial: Record<string, unknown>): Linha {
+function lead(id: string, partial: Record<string, unknown>): Row {
   return {
     id,
     pipeline_id: "f1",
@@ -171,25 +143,25 @@ function lead(id: string, parcial: Record<string, unknown>): Linha {
     currency: null,
     created_at: "2026-09-10T12:00:00.000Z",
     closed_at: null,
-    ...parcial,
+    ...partial,
   };
 }
 
-function atividade(leadId: string, quando: string): Linha {
+function activity(leadId: string, when: string): Row {
   return {
     lead_id: leadId,
     payload: { from_stage_id: "A", to_stage_id: "B" },
-    performed_at: quando,
+    performed_at: when,
   };
 }
 
-/** Fixture feliz: 4 nasceram em A, 3 passaram para B; 2 ganhos fecharam. */
-function alegria(): Record<string, Linha[]> {
+/** Happy fixture: 4 were born in A, 3 moved to B; 2 wins closed. */
+function happyDataset(): Record<string, Row[]> {
   return {
     crm_lead_activities: [
-      atividade("l1", "2026-09-12T10:00:00.000Z"),
-      atividade("l2", "2026-09-13T10:00:00.000Z"),
-      atividade("l3", "2026-09-14T10:00:00.000Z"),
+      activity("l1", "2026-09-12T10:00:00.000Z"),
+      activity("l2", "2026-09-13T10:00:00.000Z"),
+      activity("l3", "2026-09-14T10:00:00.000Z"),
     ],
     crm_leads: [
       lead("l1", { stage_id: "B" }),
@@ -205,8 +177,8 @@ function alegria(): Record<string, Linha[]> {
         created_at: "2026-09-01T00:00:00.000Z",
         closed_at: "2026-09-03T00:00:00.000Z",
       }),
-      // g1 e g2 aparecem NAS DUAS leituras (criado e encerrado na janela): o
-      // resultado é unido por id, então a origem não pode contá-los duas vezes.
+      // g1 and g2 appear in BOTH reads (created and closed in the window): the
+      // result is joined by id, so the source can't count them twice.
       lead("g2", {
         status: "won",
         stage_id: "W",
@@ -217,20 +189,20 @@ function alegria(): Record<string, Linha[]> {
         closed_at: "2026-09-05T00:00:00.000Z",
       }),
     ],
-    crm_stages: ETAPAS,
-    crm_pipelines: FUNIS,
+    crm_stages: STAGES,
+    crm_pipelines: PIPELINES,
   };
 }
 
-async function chamar(): Promise<Response> {
+async function call(): Promise<Response> {
   const { GET } = await import("./route");
   return GET(new NextRequest(URL));
 }
 
-function permitido(): void {
+function allowed(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: usuario(),
+    user: fakeUser(),
     org: { orgId: ORG_ID, name: "Org", role: "manager" },
   } as never);
 }
@@ -240,16 +212,16 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/metrics/funil", () => {
-  it("devolve conversão com amostra, mediana de dias e ganho × perda por origem", async () => {
-    permitido();
-    const { consultas, client } = fakeSupabase(alegria(), RPC_OK);
+  it("returns conversion with sample, median days and win × loss by source", async () => {
+    allowed();
+    const { consultas: queries, client } = fakeSupabase(happyDataset(), RPC_OK);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
 
-    const conversao = corpo.conversao as {
+    const conversion = body.conversao as {
       etapas: Array<{
         etapa: { id: string };
         entraram: number;
@@ -258,22 +230,22 @@ describe("GET /api/v1/metrics/funil", () => {
         amostra: number;
       }>;
     };
-    const a = conversao.etapas.find((l) => l.etapa.id === "A");
+    const a = conversion.etapas.find((l) => l.etapa.id === "A");
     expect(a?.entraram).toBe(4);
     expect(a?.passaram).toBe(3);
     expect(a?.taxa).toBe(0.75);
     expect(a?.amostra).toBe(4);
 
-    const dias = corpo.dias_ate_fechar as {
+    const days = body.dias_ate_fechar as {
       medida: string;
       mediana: number | null;
       amostra: number;
     };
-    expect(dias.medida).toBe("mediana");
-    expect(dias.mediana).toBe(3);
-    expect(dias.amostra).toBe(2);
+    expect(days.medida).toBe("mediana");
+    expect(days.mediana).toBe(3);
+    expect(days.amostra).toBe(2);
 
-    const origem = corpo.origem as {
+    const origem = body.origem as {
       linhas: Array<{ origem: string; status: string; quantidade: number; por_moeda: unknown[] }>;
       valor_por_moeda: boolean;
     };
@@ -282,34 +254,34 @@ describe("GET /api/v1/metrics/funil", () => {
       "instagram:open",
       "site:won",
     ]);
-    // Dedup: g1 veio das DUAS leituras e conta uma vez só.
+    // Dedup: g1 came from BOTH reads and counts only once.
     expect(origem.linhas.find((l) => l.status === "won")?.quantidade).toBe(2);
     expect(origem.linhas.find((l) => l.status === "won")?.por_moeda).toEqual([
       { moeda: "BRL", quantidade: 2, valor_cents: 210_00 },
     ]);
 
-    const contra = corpo.contra_metrica as {
+    const counter = body.contra_metrica as {
       turnos: { p50: number | null } | null;
       opt_outs: { quantidade: number | null } | null;
       nota: string;
     };
-    expect(contra.turnos?.p50).toBe(6);
-    expect(contra.opt_outs?.quantidade).toBe(2);
-    expect(contra.nota).toContain("turnos até o desfecho");
+    expect(counter.turnos?.p50).toBe(6);
+    expect(counter.opt_outs?.quantidade).toBe(2);
+    expect(counter.nota).toContain("the conversion rate is published together with the cost of pushing it — turns until the outcome and opt-outs.");
 
-    expect(corpo.truncado).toBe(false);
-    expect(corpo.vazio).toBeNull();
-    expect(temNaN(corpo)).toBe(false);
+    expect(body.truncado).toBe(false);
+    expect(body.vazio).toBeNull();
+    expect(hasNaN(body)).toBe(false);
 
-    // Janela aplicada em TODAS as leituras, com a coluna certa em cada uma.
-    const atividades = consultas.find((c) => c.tabela === "crm_lead_activities");
-    expect(atividades?.filtros).toEqual([
+    // Window applied in ALL reads, with the right column in each.
+    const activities = queries.find((c) => c.tabela === "crm_lead_activities");
+    expect(activities?.filtros).toEqual([
       ["organization_id", ORG_ID],
       ["type", "stage_changed"],
       ["performed_at >=", "2026-09-01T00:00:00.000Z"],
       ["performed_at <", "2026-10-01T00:00:00.000Z"],
     ]);
-    const leads = consultas.filter((c) => c.tabela === "crm_leads");
+    const leads = queries.filter((c) => c.tabela === "crm_leads");
     expect(leads).toHaveLength(2);
     expect(leads[0]?.filtros.map((f) => f[0])).toEqual([
       "organization_id",
@@ -321,97 +293,97 @@ describe("GET /api/v1/metrics/funil", () => {
       "closed_at >=",
       "closed_at <",
     ]);
-    expect(consultas).toHaveLength(5);
+    expect(queries).toHaveLength(5);
   });
 
-  it("lê 1.200 linhas inteiras apesar do teto de 1.000 do PostgREST (issue #2548)", async () => {
-    permitido();
+  it("reads all 1,200 rows despite PostgREST's 1,000 ceiling (issue #2548)", async () => {
+    allowed();
     const N = 1200;
-    const { consultas, client } = fakeSupabase(
+    const { consultas: queries, client } = fakeSupabase(
       {
         crm_lead_activities: Array.from({ length: N }, (_, i) =>
-          atividade(`x${i}`, "2026-09-12T10:00:00.000Z"),
+          activity(`x${i}`, "2026-09-12T10:00:00.000Z"),
         ),
         crm_leads: Array.from({ length: N }, (_, i) => lead(`x${i}`, { stage_id: "B" })),
-        crm_stages: ETAPAS,
-        crm_pipelines: FUNIS,
+        crm_stages: STAGES,
+        crm_pipelines: PIPELINES,
       },
       RPC_OK,
     );
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
 
-    // Com `.limit(LIMITE)` isto seria 1000 (o servidor corta em max_rows).
-    const conversao = corpo.conversao as {
+    // With `.limit(LIMIT)` this would be 1000 (the server cuts at max_rows).
+    const conversion = body.conversao as {
       etapas: Array<{ etapa: { id: string }; entraram: number; passaram: number }>;
     };
-    const a = conversao.etapas.find((l) => l.etapa.id === "A");
+    const a = conversion.etapas.find((l) => l.etapa.id === "A");
     expect(a?.entraram).toBe(N);
     expect(a?.passaram).toBe(N);
-    // Página 2 veio CURTA (200 linhas) e ainda assim não é fim: o fim veio do count.
-    expect(corpo.truncado).toBe(false);
-    expect(temNaN(corpo)).toBe(false);
+    // Page 2 came back SHORT (200 rows) and still isn't the end: the end came from the count.
+    expect(body.truncado).toBe(false);
+    expect(hasNaN(body)).toBe(false);
 
-    const paginas = consultas
+    const pages = queries
       .filter((c) => c.tabela === "crm_lead_activities")
       .map((c) => c.faixas[0]);
-    expect(paginas).toEqual([
+    expect(pages).toEqual([
       [0, 999],
       [1000, 1999],
     ]);
-    const ordens = consultas.filter((c) => c.tabela === "crm_lead_activities").map((c) => c.ordens);
-    expect(ordens).toEqual([
+    const orders = queries.filter((c) => c.tabela === "crm_lead_activities").map((c) => c.ordens);
+    expect(orders).toEqual([
       ["performed_at", "id"],
       ["performed_at", "id"],
     ]);
-    // `count` exato SÓ na primeira página — é ele que prova o fim.
+    // Exact `count` ONLY on the first page — it's what proves the end.
     expect(
-      consultas.filter((c) => c.tabela === "crm_lead_activities").map((c) => c.contou),
+      queries.filter((c) => c.tabela === "crm_lead_activities").map((c) => c.contou),
     ).toEqual([true, false]);
 
-    const criados = consultas.filter(
+    const created = queries.filter(
       (c) => c.tabela === "crm_leads" && c.filtros.some((f) => f[0] === "created_at >="),
     );
-    expect(criados.map((c) => c.faixas[0])).toEqual([
+    expect(created.map((c) => c.faixas[0])).toEqual([
       [0, 999],
       [1000, 1999],
     ]);
-    expect(criados.map((c) => c.ordens[0])).toEqual(["created_at", "created_at"]);
-    const encerrados = consultas.filter(
+    expect(created.map((c) => c.ordens[0])).toEqual(["created_at", "created_at"]);
+    const closed = queries.filter(
       (c) => c.tabela === "crm_leads" && c.filtros.some((f) => f[0] === "closed_at >="),
     );
-    expect(encerrados).toHaveLength(1);
-    expect(encerrados[0]?.ordens).toEqual(["closed_at", "id"]);
+    expect(closed).toHaveLength(1);
+    expect(closed[0]?.ordens).toEqual(["closed_at", "id"]);
   });
 
-  it("acima do teto de 5.000 linhas responde truncado: true", async () => {
-    permitido();
-    const N = PAGINAS_MAXIMAS * 1000 + 1;
-    const { consultas, client } = fakeSupabase(
+  it("above the 5,000-row ceiling responds truncado: true", async () => {
+    allowed();
+    const N = MAX_PAGES * 1000 + 1;
+    const { consultas: queries, client } = fakeSupabase(
       {
         crm_lead_activities: Array.from({ length: N }, (_, i) =>
-          atividade(`x${i}`, "2026-09-12T10:00:00.000Z"),
+          activity(`x${i}`, "2026-09-12T10:00:00.000Z"),
         ),
         crm_leads: [lead("x0", { stage_id: "B" })],
-        crm_stages: ETAPAS,
-        crm_pipelines: FUNIS,
+        crm_stages: STAGES,
+        crm_pipelines: PIPELINES,
       },
       RPC_OK,
     );
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
 
-    expect(corpo.truncado).toBe(true);
-    const paginas = consultas
+    expect(body.truncado).toBe(true);
+    const pages = queries
       .filter((c) => c.tabela === "crm_lead_activities")
       .map((c) => c.faixas[0]);
-    expect(paginas).toEqual([
+    expect(pages).toEqual([
       [0, 999],
       [1000, 1999],
       [2000, 2999],
@@ -420,37 +392,37 @@ describe("GET /api/v1/metrics/funil", () => {
     ]);
   });
 
-  it("erro numa das leituras paginadas vira 500 apontando a tabela", async () => {
-    permitido();
+  it("an error in one of the paginated reads becomes 500 pointing at the table", async () => {
+    allowed();
     const { client } = fakeSupabase({ crm_lead_activities: [] }, RPC_OK, "crm_leads");
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(500);
-    const erro = (await res.json()) as { error: { code?: string; message: string } };
-    expect(erro.error.message).toContain("crm_leads");
+    const error = (await res.json()) as { error: { code?: string; message: string } };
+    expect(error.error.message).toContain("crm_leads");
   });
 
-  it("conta a passagem gravada como { de, para } (agente, handoff, agenda)", async () => {
-    permitido();
-    const fila = alegria();
-    // l3 movido pela IA: lib/leads/agent-stage-sync.ts grava `{ de, para }`.
-    fila.crm_lead_activities = [
-      atividade("l1", "2026-09-12T10:00:00.000Z"),
-      atividade("l2", "2026-09-13T10:00:00.000Z"),
+  it("counts the transition written as { de, para } (agent, handoff, schedule)", async () => {
+    allowed();
+    const queue = happyDataset();
+    // l3 moved by the AI: lib/leads/agent-stage-sync.ts writes `{ de, para }`.
+    queue.crm_lead_activities = [
+      activity("l1", "2026-09-12T10:00:00.000Z"),
+      activity("l2", "2026-09-13T10:00:00.000Z"),
       {
         lead_id: "l3",
         payload: { passo_do_agente: "qualificou", de: "A", para: "B" },
         performed_at: "2026-09-14T10:00:00.000Z",
       },
     ];
-    const { client } = fakeSupabase(fila, RPC_OK);
+    const { client } = fakeSupabase(queue, RPC_OK);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
-    const conversao = corpo.conversao as {
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const conversion = body.conversao as {
       etapas: Array<{
         etapa: { id: string };
         entraram: number;
@@ -458,64 +430,64 @@ describe("GET /api/v1/metrics/funil", () => {
         taxa: number | null;
       }>;
     };
-    const a = conversao.etapas.find((l) => l.etapa.id === "A");
+    const a = conversion.etapas.find((l) => l.etapa.id === "A");
     expect(a?.passaram).toBe(3);
     expect(a?.taxa).toBe(0.75);
   });
 
-  it("sem dado nenhum: devolve vazio explicando, com números nulos e sem NaN", async () => {
-    permitido();
+  it("no data at all: returns empty explaining, with null numbers and no NaN", async () => {
+    allowed();
     const { client } = fakeSupabase(
       {
         crm_lead_activities: [],
         crm_leads: [],
-        crm_stages: ETAPAS,
-        crm_pipelines: FUNIS,
+        crm_stages: STAGES,
+        crm_pipelines: PIPELINES,
       },
       { data: { cliente: { turnos_p50: null, turnos_p90: null, descadastros: 0 } }, error: null },
     );
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
 
-    const vazio = corpo.vazio as { motivo: string } | null;
-    expect(vazio?.motivo).toContain("sem dado");
-    expect((corpo.conversao as { etapas: unknown[] }).etapas).toEqual([]);
-    expect((corpo.dias_ate_fechar as { mediana: number | null }).mediana).toBeNull();
-    expect((corpo.origem as { linhas: unknown[] }).linhas).toEqual([]);
-    expect(temNaN(corpo)).toBe(false);
+    const empty = body.vazio as { motivo: string } | null;
+    expect(empty?.motivo).toContain("This is 'no data', not 'zero conversion' — the rate stays null until a sample arrives.");
+    expect((body.conversao as { etapas: unknown[] }).etapas).toEqual([]);
+    expect((body.dias_ate_fechar as { mediana: number | null }).mediana).toBeNull();
+    expect((body.origem as { linhas: unknown[] }).linhas).toEqual([]);
+    expect(hasNaN(body)).toBe(false);
   });
 
-  it("falha na RPC de contra-métrica não derruba a rota: vem null com a razão", async () => {
-    permitido();
+  it("a counter-metric RPC failure doesn't bring the route down: it comes null with the reason", async () => {
+    allowed();
     const { client } = fakeSupabase(
       {
         crm_lead_activities: [],
         crm_leads: [],
-        crm_stages: ETAPAS,
-        crm_pipelines: FUNIS,
+        crm_stages: STAGES,
+        crm_pipelines: PIPELINES,
       },
       { data: null, error: { message: "RPC indisponível" } },
     );
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
-    const contra = corpo.contra_metrica as { turnos: unknown; nota: string };
-    expect(contra.turnos).toBeNull();
-    expect(contra.nota).toContain("não medida");
-    expect(temNaN(corpo)).toBe(false);
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const counter = body.contra_metrica as { turnos: unknown; nota: string };
+    expect(counter.turnos).toBeNull();
+    expect(counter.nota).toContain("Counter-metric not measured in this response:");
+    expect(hasNaN(body)).toBe(false);
   });
 
-  // ─── As duas parcelas do período (fatia 2, item 1, da #3602) ──────────────
+  // ─── The two parts of the period (slice 2, item 1, of #3602) ──────────────
 
-  it("devolve vendido único (R$ 3.000) e recorrência nova (R$ 500/mês) SEPARADOS", async () => {
-    permitido();
-    const dados = alegria();
-    dados.crm_leads = [
+  it("returns one-off sold (R$ 3,000) and new recurrence (R$ 500/month) SEPARATED", async () => {
+    allowed();
+    const dataset = happyDataset();
+    dataset.crm_leads = [
       lead("g1", {
         status: "won",
         stage_id: "W",
@@ -527,7 +499,7 @@ describe("GET /api/v1/metrics/funil", () => {
         created_at: "2026-09-01T00:00:00.000Z",
         closed_at: "2026-09-03T00:00:00.000Z",
       }),
-      // O segundo ganho da janela não tem recorrência: entra no único.
+      // The window's second win has no recurrence: it enters the one-off.
       lead("g2", {
         status: "won",
         stage_id: "W",
@@ -538,18 +510,18 @@ describe("GET /api/v1/metrics/funil", () => {
         closed_at: "2026-09-05T00:00:00.000Z",
       }),
     ];
-    const { client } = fakeSupabase(dados, RPC_OK);
+    const { client } = fakeSupabase(dataset, RPC_OK);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
+    const res = await call();
     expect(res.status).toBe(200);
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
 
-    // Antes do conserto o bloco não existia: a matriz por origem somava só
-    // `value_cents` e a recorrência nova do mês não aparecia em número nenhum.
-    expect(corpo).toHaveProperty("valores_do_periodo");
+    // Before the fix the block didn't exist: the source matrix summed only
+    // `value_cents` and the month's new recurrence didn't appear in any number.
+    expect(body).toHaveProperty("valores_do_periodo");
 
-    const valores = corpo.valores_do_periodo as {
+    const values = body.valores_do_periodo as {
       moeda: string | null;
       moeda_mista: boolean;
       unico: { centavos: number | null; negocios: number };
@@ -557,46 +529,46 @@ describe("GET /api/v1/metrics/funil", () => {
       negocios_com_recorrencia: number;
       truncado: boolean;
     };
-    expect(valores.unico.centavos).toBe(300_000);
-    expect(valores.unico.negocios).toBe(2);
-    expect(valores.recorrente_mensal.centavos).toBe(50_000);
-    expect(valores.recorrente_mensal.negocios).toBe(1);
-    expect(valores.negocios_com_recorrencia).toBe(1);
-    expect(valores.moeda).toBe("BRL");
-    expect(valores.truncado).toBe(false);
+    expect(values.unico.centavos).toBe(300_000);
+    expect(values.unico.negocios).toBe(2);
+    expect(values.recorrente_mensal.centavos).toBe(50_000);
+    expect(values.recorrente_mensal.negocios).toBe(1);
+    expect(values.negocios_com_recorrencia).toBe(1);
+    expect(values.moeda).toBe("BRL");
+    expect(values.truncado).toBe(false);
 
-    // A fronteira: nada somado — nem campo, nem valor.
-    expect(valores).not.toHaveProperty("total");
-    expect(valores).not.toHaveProperty("total_centavos");
-    expect(JSON.stringify(corpo)).not.toContain("350000");
-    expect(temNaN(corpo)).toBe(false);
+    // The boundary: nothing summed — neither field nor value.
+    expect(values).not.toHaveProperty("total");
+    expect(values).not.toHaveProperty("total_centavos");
+    expect(JSON.stringify(body)).not.toContain("350000");
+    expect(hasNaN(body)).toBe(false);
   });
 
-  it("retrocompatível: sem recorrência o único é o de sempre e a recorrência é zero", async () => {
-    permitido();
-    const { client } = fakeSupabase(alegria(), RPC_OK);
+  it("backward compatible: without recurrence the one-off is the usual and the recurrence is zero", async () => {
+    allowed();
+    const { client } = fakeSupabase(happyDataset(), RPC_OK);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
-    const valores = corpo.valores_do_periodo as {
+    const res = await call();
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const values = body.valores_do_periodo as {
       unico: { centavos: number | null; negocios: number };
       recorrente_mensal: { centavos: number | null; negocios: number };
       negocios_com_recorrencia: number;
     };
-    // A fixture da alegria soma 120,00 + 90,00 nos dois ganhos — o mesmo número
-    // que a matriz por origem já mostrava. Nada muda para quem não usa o campo.
-    expect(valores.unico.centavos).toBe(210_00);
-    expect(valores.unico.negocios).toBe(2);
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    expect(valores.recorrente_mensal.negocios).toBe(0);
-    expect(valores.negocios_com_recorrencia).toBe(0);
+    // The happy fixture sums 120.00 + 90.00 across the two wins — the same number
+    // the source matrix already showed. Nothing changes for whoever doesn't use the field.
+    expect(values.unico.centavos).toBe(210_00);
+    expect(values.unico.negocios).toBe(2);
+    expect(values.recorrente_mensal.centavos).toBe(0);
+    expect(values.recorrente_mensal.negocios).toBe(0);
+    expect(values.negocios_com_recorrencia).toBe(0);
   });
 
-  it("período respeitado: ganho FORA da janela não conta em nenhuma das duas parcelas", async () => {
-    permitido();
-    const dados = alegria();
-    dados.crm_leads = [
+  it("period respected: a win OUTSIDE the window counts in neither of the two parts", async () => {
+    allowed();
+    const dataset = happyDataset();
+    dataset.crm_leads = [
       lead("g4", {
         status: "won",
         stage_id: "W",
@@ -618,23 +590,23 @@ describe("GET /api/v1/metrics/funil", () => {
         closed_at: "2026-09-10T00:00:00.000Z",
       }),
     ];
-    const { client } = fakeSupabase(dados, RPC_OK);
+    const { client } = fakeSupabase(dataset, RPC_OK);
     vi.mocked(createClient).mockResolvedValue(client as never);
 
-    const res = await chamar();
-    const corpo = ((await res.json()) as { data: Record<string, unknown> }).data;
-    const valores = corpo.valores_do_periodo as {
+    const res = await call();
+    const body = ((await res.json()) as { data: Record<string, unknown> }).data;
+    const values = body.valores_do_periodo as {
       unico: { centavos: number | null; negocios: number };
       recorrente_mensal: { centavos: number | null };
       negocios_com_recorrencia: number;
     };
-    expect(valores.unico.centavos).toBe(200_000);
-    expect(valores.unico.negocios).toBe(1);
-    expect(valores.recorrente_mensal.centavos).toBe(0);
-    expect(valores.negocios_com_recorrencia).toBe(0);
+    expect(values.unico.centavos).toBe(200_000);
+    expect(values.unico.negocios).toBe(1);
+    expect(values.recorrente_mensal.centavos).toBe(0);
+    expect(values.negocios_com_recorrencia).toBe(0);
   });
 
-  it("leitura recusada para quem não é agent", async () => {
+  it("read refused for a non-agent", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Papel insuficiente.", 403, {}),

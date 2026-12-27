@@ -2,16 +2,16 @@
 
 React hooks compartilhados (Client Components).
 
-A popular conforme as specs:
+To be populated according to the specs:
 
-- `useSupabaseRealtime.ts` — subscribe a `postgres_changes` filtrado por tenant
-- `useToast.ts` — notificações
+- `useSupabaseRealtime.ts` — subscribe to `postgres_changes` filtered by tenant
+- `useToast.ts` — notifications
 - `useDebouncedCallback.ts`
-- `useTenant.ts` — contexto do tenant atual (lê de cookie/header validado pelo server)
-- `useFeatureFlag.ts` — flags simples por tenant (ex: ai_handoff_enabled)
+- `useTenant.ts` — current tenant context (reads from server-validated cookie/header)
+- `useFeatureFlag.ts` — simple per-tenant flags (e.g.: ai_handoff_enabled)
 
-Convenções:
+Conventions:
 
-- Sempre `"use client"` no topo
-- Validar input com Zod onde aplicável
-- Cleanup explícito em `useEffect` (canais Realtime, listeners, timers)
+- Always `"use client"` on top
+- Validate input with Zod where applicable
+- Cleanup explicit in `useEffect` (Realtime channels, listeners, timers)

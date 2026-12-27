@@ -17,7 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CampoComVariaveis } from "@/components/variaveis/CampoComVariaveis";
+import { FieldWithVariables } from "@/components/variables/FieldWithVariables";
 import {
   Dialog,
   DialogContent,
@@ -28,17 +28,17 @@ import {
 } from "@/components/ui/dialog";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import type { GrupoDeRespostas, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
-import { lerRespostaRapida } from "@/lib/inbox/resposta-rapida";
+import type { ReplyGroup, MessageTemplate } from "@/hooks/inbox/useMessageTemplates";
+import { readQuickReply } from "@/lib/inbox/quick-reply";
 import { useUploadTemplateMedia } from "@/hooks/templates/useUploadTemplateMedia";
 import {
-  MAXIMO_DE_MIDIAS,
-  TAMANHO_MAXIMO_DA_MIDIA,
-  TAMANHO_MAXIMO_DO_AUDIO,
-  ehMidiaDeAudio,
-  midiaDeAudioDe,
-  type MidiaDeTemplate,
-} from "@/lib/templates/midias";
+  MAX_MEDIA,
+  MAX_MEDIA_SIZE,
+  MAX_AUDIO_SIZE,
+  isAudioMedia,
+  audioMediaFrom,
+  type TemplateMedia,
+} from "@/lib/templates/media";
 
 const TEMPLATES_KEY = ["message-templates"];
 
@@ -49,10 +49,9 @@ interface Props {
   template?: MessageTemplate | null;
   /**
    * Os grupos da organização (#3245). Vazio = o recurso não existe para esta
-   * empresa, e o campo de grupo NEM APARECE — o "opcional" chega até o
-   * formulário: quem nunca criou grupo vê o formulário de sempre.
+   * empresa, e o campo de grupo NEM APARECE — o "opcional" chega até o …
    */
-  grupos?: GrupoDeRespostas[];
+  grupos?: ReplyGroup[];
 }
 
 /** O valor do seletor para "sem grupo" — o Radix não aceita item de valor vazio. */
@@ -74,8 +73,8 @@ interface UpdateInput {
   title: string;
   body: string;
   shortcut: string | null;
-  midias?: MidiaDeTemplate[];
-  midias_esperadas: MidiaDeTemplate[];
+  midias?: TemplateMedia[];
+  midias_esperadas: TemplateMedia[];
   /** "Mostrar na barra do Inbox" (#3282). */
   mostrar_na_barra?: boolean;
   /** O grupo (#3245): `null` desvincula. */
@@ -85,37 +84,6 @@ interface UpdateInput {
 /**
  * O FORMULÁRIO DA RESPOSTA RÁPIDA (#3009 sobre a tela da #2526/#2833) — texto,
  * imagem e áudio, cada um OPCIONAL e combinável.
- *
- * ─── O que mudou, e por quê ─────────────────────────────────────────────────
- *
- * Havia um seletor de TIPO ("Texto" ou "Áudio") que era um modo do formulário:
- * no modo texto a mensagem era `required` e não havia campo de áudio; no modo
- * áudio não havia texto nem imagem. O preço disso, medido contra o que a #3009
- * pede: só imagem não existia (o texto era obrigatório) e NENHUMA combinação
- * com áudio existia — texto+áudio, imagem+áudio e texto+imagem+áudio.
- *
- * Agora são três seções independentes, na mesma tela, e o que o operador
- * preencher é o que a resposta leva. O dado não mudou de forma: `body` é o
- * texto e `midias` é a lista de arquivos (imagem OU áudio), como desde a #2526 —
- * o que mudou é que o formulário deixou de impor UM modo.
- *
- * Quem diz se o conjunto é uma resposta rápida válida é `lerRespostaRapida`
- * (`lib/inbox/resposta-rapida.ts`): a MESMA régua que a barra do Inbox desenha
- * e que o envio consulta. Sem ela, três seções independentes permitiriam salvar
- * uma resposta sem nada — o botão que não prepara nada.
- *
- * ─── A ordem das escritas, que continua importando ──────────────────────────
- *
- *   CRIAR    primeiro o template, depois os arquivos: a rota de upload precisa
- *            do id. Falha de confirmação conserva a linha: um upload pode ter
- *            persistido mesmo sem entregar a resposta ao formulário. O diálogo
- *            fecha para que outro clique não crie uma segunda resposta.
- *   EDITAR   o áudio NOVO substitui o antigo pela mesma rota, inclusive no teto
- *            de cinco, sem apagar o que funcionava antes do sucesso. As
- *            imagens sobem DEPOIS do PATCH que remove (o teto de 5 vale a cada
- *            upload — #2526). "Sai" é medido contra o que o FORM conhece, não
- *            contra a prop `template`: no retry depois de um upload que falhou,
- *            o form já sabe que a imagem removida saiu.
  */
 export function TemplateFormDialog({ open, onOpenChange, canShare, template, grupos = [] }: Props) {
   const t = useT();
@@ -138,15 +106,8 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   /**
    * A LISTA persistida da resposta rápida e as mudanças ainda pendentes:
    * motivo:
-   *
-   *  `midiasGravadas` o snapshot completo, atualizado pela resposta de CADA
-   *              escrita. Áudio/preview e o próximo CAS leem essa mesma lista.
-   *  `removidas` o que o operador tirou NESTA edição: nada sai do bucket antes
-   *              do Salvar — cancelar tem de devolver o template inteiro.
-   *  `novas`     os arquivos escolhidos, que só sobem no Salvar (a rota gera o
-   *              caminho e devolve a lista gravada).
    */
-  const [midiasGravadas, setMidiasGravadas] = React.useState<MidiaDeTemplate[]>([]);
+  const [midiasGravadas, setMidiasGravadas] = React.useState<TemplateMedia[]>([]);
   const [removidas, setRemovidas] = React.useState<string[]>([]);
   const [novas, setNovas] = React.useState<File[]>([]);
 
@@ -159,7 +120,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   });
   const update = useMutation({
     mutationFn: async ({ id, ...input }: UpdateInput) =>
-      apiClient.patch<{ data: MessageTemplate & { midias: MidiaDeTemplate[] } }>(`/api/v1/message-templates/${id}`, input),
+      apiClient.patch<{ data: MessageTemplate & { midias: TemplateMedia[] } }>(`/api/v1/message-templates/${id}`, input),
     onError: showApiError,
     onSuccess: () => qc.invalidateQueries({ queryKey: TEMPLATES_KEY }),
   });
@@ -168,9 +129,9 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
 
   /** A LISTA da linha, na ordem gravada — a posição é a URL da prévia. */
   const listaDa = midiasGravadas;
-  const gravadas = midiasGravadas.filter((m) => !ehMidiaDeAudio(m));
+  const gravadas = midiasGravadas.filter((m) => !isAudioMedia(m));
   /** A entrada de áudio do recurso editado, se houver (#2833). */
-  const audioAtual = midiaDeAudioDe(listaDa);
+  const audioAtual = audioMediaFrom(listaDa);
 
   const urlsNovas = React.useMemo(() => novas.map((file) => URL.createObjectURL(file)), [novas]);
   React.useEffect(
@@ -191,30 +152,23 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     setGrupoId(template?.grupo_id ?? SEM_GRUPO);
     setArquivo(null);
     setRemoverAudio(false);
-    setMidiasGravadas((template?.midias ?? []) as MidiaDeTemplate[]);
+    setMidiasGravadas((template?.midias ?? []) as TemplateMedia[]);
     setRemovidas([]);
     setNovas([]);
   }, [open, template]);
 
   const mantidas = gravadas.filter((m) => !removidas.includes(m.storage_path));
-  const outrosAudios = midiasGravadas.filter((m) => ehMidiaDeAudio(m) && m.storage_path !== audioAtual?.storage_path);
+  const outrosAudios = midiasGravadas.filter((m) => isAudioMedia(m) && m.storage_path !== audioAtual?.storage_path);
   const audiosFinais = outrosAudios.length + (arquivo || (audioAtual && !removerAudio) ? 1 : 0);
   /**
    * O TETO DE 5 MÍDIAS (#2526) conta TUDO o que a resposta leva. Desde a #3009 o
-   * áudio é uma mídia como as imagens, não um modo à parte: 5 imagens + 1 áudio
-   * estouraria o CHECK do banco, e a tela tem de dizer isso ANTES do upload.
-   * Áudio escolhido para TROCAR o atual ocupa uma vaga, não duas.
+   * áudio é uma mídia como as imagens, não um modo à parte:
    */
   const total = mantidas.length + novas.length + audiosFinais;
-  const estourou = total > MAXIMO_DE_MIDIAS;
+  const estourou = total > MAX_MEDIA;
 
-  /**
-   * O preview da mídia JÁ gravada sai da própria rota de leitura. O índice é a
-   * POSIÇÃO na linha — inclusive quando há uma entrada de áudio antes das
-   * imagens: `gravadas` filtra o áudio, mas a rota serve por posição na lista
-   * do banco.
-   */
-  function urlDaGravada(midia: MidiaDeTemplate): string {
+  /** O preview da mídia JÁ gravada sai da própria rota de leitura. */
+  function urlDaGravada(midia: TemplateMedia): string {
     const indice = listaDa.findIndex((m) => m.storage_path === midia.storage_path);
     return `/api/v1/message-templates/${template?.id}/midias/${indice}`;
   }
@@ -226,11 +180,11 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
       // A MESMA régua da rota (que confere pela ASSINATURA dos bytes): aqui é
       // só o aviso honesto antes do upload, não a autorização.
       if (!/^image\/(jpeg|png)$/.test(file.type)) {
-        toast.error(t("A imagem precisa ser JPG ou PNG."));
+        toast.error(t("The image must be JPG or PNG."));
         continue;
       }
-      if (file.size > TAMANHO_MAXIMO_DA_MIDIA) {
-        toast.error(t("A imagem precisa ter até 5 MB."));
+      if (file.size > MAX_MEDIA_SIZE) {
+        toast.error(t("The image must be under 5 MB."));
         continue;
       }
       aceitas.push(file);
@@ -247,18 +201,17 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     // Aviso antes do upload; quem decide é a rota, pelos bytes. O teto é o do
     // ÁUDIO (16 MB), não o da imagem.
     if (!/^audio\//.test(file.type)) {
-      toast.error(t("O arquivo precisa ser de áudio."));
+      toast.error(t("The file must be audio."));
       return;
     }
     // M4A (o padrão do gravador do iPhone e do Mac) e WebM a rota recusa com
-    // 415. Recusar AQUI, antes de o template existir, é o que impede a criação
-    // de deixar uma resposta rápida sem o conteúdo que o operador escolheu.
+    // 415.
     if (/^audio\/(mp4|x-m4a|m4a|webm)$/.test(file.type)) {
-      toast.error(t("O áudio precisa ser OGG, MP3, AAC, AMR ou WAV."));
+      toast.error(t("The audio must be OGG, MP3, AAC, AMR or WAV."));
       return;
     }
-    if (file.size > TAMANHO_MAXIMO_DO_AUDIO) {
-      toast.error(t("O áudio precisa ter até 16 MB."));
+    if (file.size > MAX_AUDIO_SIZE) {
+      toast.error(t("The audio must be up to 16 MB."));
       return;
     }
     setArquivo(file);
@@ -268,12 +221,9 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     e.preventDefault();
     /**
      * A RÉGUA, ANTES DE QUALQUER ESCRITA (#3009). As três seções são opcionais,
-     * então o formulário pode chegar aqui sem conteúdo nenhum — e salvar isso
-     * criaria o botão que não prepara nada na barra do Inbox. A contagem sai dos
-     * CAMPOS (no cadastro o template ainda não existe; um arquivo escolhido
-     * ainda é `File`) e a pergunta é a mesma que a barra e o envio fazem.
+     * então o formulário pode chegar aqui sem conteúdo nenhum — e salvar isso …
      */
-    const leitura = lerRespostaRapida({
+    const leitura = readQuickReply({
       texto: body,
       imagens: mantidas.length + novas.length,
       audios: audiosFinais,
@@ -286,14 +236,13 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     try {
       if (isEdit) {
         let persistidas = midiasGravadas;
-        const receberLista = (lista: MidiaDeTemplate[]) => {
+        const receberLista = (lista: TemplateMedia[]) => {
           persistidas = lista;
           setMidiasGravadas(lista);
         };
         let audioPendente = arquivo;
         // A troca é uma única escrita da lista pela rota de upload, mesmo no
-        // teto5. Recusa anterior à escrita conserva a versão anterior; perda
-        // da confirmação exige recarregar, sem apagar objetos por hipótese.
+        // teto5. Recusa anterior à escrita conserva a versão anterior;
         if (audioPendente && audioAtual) {
           receberLista(await upload.mutateAsync({
             templateId: template.id,
@@ -339,7 +288,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           }));
           setNovas((atual) => atual.filter((f) => f !== file));
         }
-        toast.success(t("Resposta rápida atualizada."));
+        toast.success(t("Quick reply updated."));
       } else {
         const criado = await create.mutateAsync({
           title,
@@ -350,9 +299,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           grupo_id: grupoId === SEM_GRUPO ? null : grupoId,
         });
         // A partir daqui o template JÁ existe: deixar o diálogo aberto faria o
-        // próximo clique criar um segundo. O `finally` fecha mesmo quando o
-        // upload falha — a mídia que não subiu entra pela edição, que é onde
-        // ela aparece de qualquer forma.
+        // próximo clique criar um segundo.
         const subir = [...novas, ...(arquivo ? [arquivo] : [])];
         let persistidas = criado.data.midias ?? [];
         try {
@@ -362,16 +309,15 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
             });
           }
         } catch (erro) {
-          toast.error(t("A resposta já foi criada. Confira a lista antes de tentar novamente."));
+          toast.error(t("The reply has already been created. Check the list before trying again."));
           throw erro;
         } finally {
           // Ausência de confirmação não prova ausência de conteúdo. Inclusive
-          // um 409 pode ter preservado a mídia de outro escritor. Sem rollback
-          // atômico comprovado, conservar é preferível a apagar essa referência.
+          // um 409 pode ter preservado a mídia de outro escritor.
           qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
           onOpenChange(false);
         }
-        toast.success(t("Resposta rápida criada."));
+        toast.success(t("Quick reply created."));
       }
       onOpenChange(false);
     } catch {
@@ -383,19 +329,19 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{isEdit ? t("Editar resposta rápida") : t("Nova resposta rápida")}</DialogTitle>
+          <DialogTitle>{isEdit ? t("Edit quick reply") : t("New quick reply")}</DialogTitle>
           <DialogDescription>
-            {t("Respostas rápidas: o texto cai no campo editável do Inbox; a imagem e o áudio entram na fila de anexos, com prévia, e você revisa antes de enviar.")}
+            {t("Quick replies: the text lands in the Inbox's editable field; the image and the audio go to the attachment queue with a preview, and you review before sending.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="tpl-title">{t("Título")}</Label>
+            <Label htmlFor="tpl-title">{t("Title")}</Label>
             <Input
               id="tpl-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder={t("Saudação inicial")}
+              placeholder={t("Initial greeting")}
               minLength={1}
               maxLength={80}
               required
@@ -411,19 +357,19 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
             catálogo; antes esta tela não oferecia nada e o operador tinha de
             adivinhar o token.
           */}
-          <CampoComVariaveis
+          <FieldWithVariables
             id="tpl-body"
-            rotulo={t("Mensagem")}
+            rotulo={t("Message")}
             fonte="inbox"
             valor={body}
             onChange={setBody}
-            placeholder={t("Oi {{primeiro_nome}}, tudo bem?")}
+            placeholder={t("Hi {{primeiro_nome}}, how are you?")}
             linhas={5}
             maxLength={4096}
-            ajuda={t("Texto, imagem e áudio são opcionais: preencha o que a resposta leva.")}
+            ajuda={t("Text, image and audio are optional: fill in what the reply carries.")}
           />
           <p className="text-xs text-muted-foreground">
-            {t('Para não depender do dado, ponha um texto de reserva: {{primeiro_nome|"aluno"}}.')}
+            {t('To avoid depending on the data, add fallback text: {{primeiro_nome|"student"}}.')}
           </p>
           {/*
             AS IMAGENS (#2526) — o operador carrega as dele, sem depender do
@@ -431,9 +377,9 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
             dele: o que entra na conversa tem de ser o que ele viu aqui.
           */}
           <div className="space-y-2">
-            <Label htmlFor="tpl-midias">{t("Imagens (opcional)")}</Label>
+            <Label htmlFor="tpl-midias">{t("Images (optional)")}</Label>
             <p className="text-xs text-muted-foreground">
-              {t("JPG ou PNG, até 5 MB por imagem. A imagem vai junto com o texto.")}
+              {t("JPG or PNG, up to 5 MB each. The image goes with the text.")}
             </p>
             {(mantidas.length > 0 || novas.length > 0) && (
               <ul className="flex flex-wrap gap-2">
@@ -441,13 +387,13 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                   <li key={midia.storage_path} className="relative">
                     <img
                       src={urlDaGravada(midia)}
-                      alt={t("Imagem da resposta rápida")}
+                      alt={t("Quick reply image")}
                       className="size-16 rounded-md border border-border object-cover"
                     />
                     <button
                       type="button"
                       onClick={() => setRemovidas((atual) => [...atual, midia.storage_path])}
-                      aria-label={t("Remover imagem")}
+                      aria-label={t("Remove image")}
                       className="absolute -right-1.5 -top-1.5 rounded-full border border-border bg-background p-0.5 text-muted-foreground hover:text-foreground"
                     >
                       <X className="size-3" aria-hidden />
@@ -458,13 +404,13 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                   <li key={`${file.name}-${i}`} className="relative">
                     <img
                       src={urlsNovas[i]}
-                      alt={t("Prévia da imagem")}
+                      alt={t("Image preview")}
                       className="size-16 rounded-md border border-border object-cover"
                     />
                     <button
                       type="button"
                       onClick={() => setNovas((atual) => atual.filter((_, j) => j !== i))}
-                      aria-label={t("Remover imagem")}
+                      aria-label={t("Remove image")}
                       className="absolute -right-1.5 -top-1.5 rounded-full border border-border bg-background p-0.5 text-muted-foreground hover:text-foreground"
                     >
                       <X className="size-3" aria-hidden />
@@ -491,11 +437,11 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                 htmlFor="tpl-midias"
                 className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-input px-3 py-1.5 text-sm hover:bg-muted"
               >
-                {t("Adicionar imagem")}
+                {t("Add image")}
               </Label>
               {estourou && (
                 <p className="text-xs text-destructive">
-                  {t("Cada resposta rápida tem no máximo 5 mídias.")}
+                  {t("Each quick reply has at most 5 media items.")}
                 </p>
               )}
             </div>
@@ -507,7 +453,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
             `midias`, gravada pela MESMA rota das imagens.
           */}
           <div className="space-y-2">
-            <Label htmlFor="tpl-audio">{t("Arquivo de áudio")}</Label>
+            <Label htmlFor="tpl-audio">{t("Audio file")}</Label>
             <Input
               id="tpl-audio"
               type="file"
@@ -522,21 +468,21 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                 preload="none"
                 src={urlDaGravada(audioAtual)}
                 className="h-9 w-full"
-                aria-label={t("Áudio da resposta rápida")}
+                aria-label={t("Quick reply audio")}
               />
             )}
             {audioAtual && !arquivo && (
               <Button type="button" variant="ghost" size="sm" disabled={pending}
                 onClick={() => setRemoverAudio((atual) => !atual)}>
-                {removerAudio ? t("Desfazer remoção do áudio") : t("Remover áudio")}
+                {removerAudio ? t("Undo audio removal") : t("Remove audio")}
               </Button>
             )}
             <p className="text-xs text-muted-foreground">
               {removerAudio && !arquivo
-                ? t("O áudio será removido ao salvar.")
+                ? t("The audio will be removed when saving.")
                 : audioAtual && !arquivo
-                  ? t("Áudio carregado nesta edição. Escolha outro arquivo para substituir.")
-                  : t("O áudio fica na biblioteca e entra no Inbox na fila de anexos, como o `/`.")}
+                  ? t("Audio uploaded in this edit. Choose another file to replace it.")
+                  : t("The audio stays in the library and enters the Inbox in the attachment queue, like `/`.")}
             </p>
           </div>
           {/* O GRUPO (#3245) — campo só existe quando a organização tem grupo.
@@ -544,13 +490,13 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
               vale também para o desenho, não só para o dado. */}
           {grupos.length > 0 && (
             <div className="space-y-2">
-              <Label htmlFor="tpl-grupo">{t("Grupo (opcional)")}</Label>
+              <Label htmlFor="tpl-grupo">{t("Group (optional)")}</Label>
               <Select value={grupoId} onValueChange={setGrupoId}>
                 <SelectTrigger id="tpl-grupo">
-                  <SelectValue placeholder={t("Sem grupo")} />
+                  <SelectValue placeholder={t("No group")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={SEM_GRUPO}>{t("Sem grupo")}</SelectItem>
+                  <SelectItem value={SEM_GRUPO}>{t("No group")}</SelectItem>
                   {grupos.map((grupo) => (
                     <SelectItem key={grupo.id} value={grupo.id}>
                       {grupo.name}
@@ -559,17 +505,17 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                {t("Organize as respostas por etapa da venda. Sem grupo, ela continua na lista de sempre.")}
+                {t("Organize replies by sales stage. Without a group, it stays in the usual list.")}
               </p>
             </div>
           )}
           <div className="space-y-2">
-            <Label htmlFor="tpl-shortcut">{t("Atalho (opcional)")}</Label>
+            <Label htmlFor="tpl-shortcut">{t("Shortcut (optional)")}</Label>
             <Input
               id="tpl-shortcut"
               value={shortcut}
               onChange={(e) => setShortcut(e.target.value)}
-              placeholder={t("oi")}
+              placeholder={t("hi")}
               maxLength={40}
             />
           </div>
@@ -581,7 +527,7 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                 onCheckedChange={setShared}
                 disabled={isEdit}
               />
-              <Label htmlFor="tpl-shared">{t("Compartilhar com a equipe")}</Label>
+              <Label htmlFor="tpl-shared">{t("Share with the team")}</Label>
             </div>
           )}
           {/*
@@ -598,18 +544,18 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                 checked={mostrarNaBarra}
                 onCheckedChange={setMostrarNaBarra}
               />
-              <Label htmlFor="tpl-na-barra">{t("Mostrar na barra do Inbox")}</Label>
+              <Label htmlFor="tpl-na-barra">{t("Show in the Inbox bar")}</Label>
             </div>
             <p className="text-xs text-muted-foreground">
-              {t("Desmarcado, a resposta sai da barra do Inbox e continua no atalho /.")}
+              {t("When unchecked, the reply leaves the Inbox bar and stays available through the / shortcut.")}
             </p>
           </div>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={pending || estourou}>
-              {isEdit ? t("Salvar") : t("Criar resposta rápida")}
+              {isEdit ? t("Save") : t("Create quick reply")}
             </Button>
           </DialogFooter>
         </form>

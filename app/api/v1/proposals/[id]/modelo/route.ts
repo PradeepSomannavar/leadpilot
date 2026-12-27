@@ -7,11 +7,11 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { resolverModelo } from "@/lib/propostas/modelos/resolver";
-import { lerSecoesEditadas } from "@/lib/propostas/documento/documento-da-proposta";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
-import { resolverAvisoDeRevisaoSeProntaOuEncerrada } from "@/lib/propostas/aviso-de-revisao";
+import { translate } from "@/lib/i18n/dicionario";
+import { resolveTemplate } from "@/lib/proposals/templates/resolver";
+import { readEditedSections } from "@/lib/proposals/document/proposal-document";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
+import { resolveReviewNoticeIfReadyOrClosed } from "@/lib/proposals/review-notice";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -30,24 +30,24 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabled = await ifProposalsDisabled(authz.org.orgId, requestId);
+  if (disabled) return disabled;
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = patchSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const admin = createAdminClient();
-  const { data: proposta } = await admin
+  const { data: proposal } = await admin
     .from("crm_proposals")
     .select("id, status, template_slug, secoes_editadas")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
-  if ((proposta as { status: string }).status !== "rascunho") {
-    return fail("proposal_context_stale", t("Só é possível trocar o modelo de uma proposta em rascunho."), 409, { requestId });
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  if ((proposal as { status: string }).status !== "rascunho") {
+    return fail("proposal_context_stale", t("You can only change the template of a draft proposal."), 409, { requestId });
   }
 
   if (parsed.data.template_slug === null) {
@@ -56,22 +56,22 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
       .update({ template_slug: null, template_version: null })
       .eq("organization_id", authz.org.orgId)
       .eq("id", id);
-    if (error) return fail("internal_error", t("Falha ao remover o modelo."), 500, { requestId });
+    if (error) return fail("internal_error", t("Failed to remove the template."), 500, { requestId });
     return ok({ template_slug: null }, { requestId });
   }
 
-  const modelo = await resolverModelo(admin, authz.org.orgId, parsed.data.template_slug);
-  if (!modelo) return fail("validation_failed", t("Modelo não encontrado."), 422, { requestId });
+  const template = await resolveTemplate(admin, authz.org.orgId, parsed.data.template_slug);
+  if (!template) return fail("validation_failed", t("Template not found."), 422, { requestId });
 
-  // §6.1 da spec de 21/09: trocar o modelo com rascunho em andamento perde o
-  // texto ajustado à mão — por isso exige confirmação explícita.
-  const atual = proposta as { template_slug: string | null; secoes_editadas: unknown };
-  const trocaDeModelo = atual.template_slug !== null && atual.template_slug !== modelo.slug;
-  const temReescrita = Object.keys(lerSecoesEditadas(atual.secoes_editadas)).length > 0;
-  if (trocaDeModelo && temReescrita && parsed.data.descartar_reescritas !== true) {
+  // §6.1 of the 21/09 spec: changing the template on an active draft loses
+  // manually edited text, so require explicit confirmation.
+  const current = proposal as { template_slug: string | null; secoes_editadas: unknown };
+  const templateChange = current.template_slug !== null && current.template_slug !== template.slug;
+  const hasRewritten = Object.keys(readEditedSections(current.secoes_editadas)).length > 0;
+  if (templateChange && hasRewritten && parsed.data.descartar_reescritas !== true) {
     return fail(
       "proposal_context_stale",
-      t("Esta proposta tem seções reescritas à mão. Confirme o descarte para trocar o modelo."),
+      t("This proposal has sections rewritten by hand. Confirm discarding them to change the template."),
       409,
       { requestId },
     );
@@ -80,16 +80,16 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const { error } = await admin
     .from("crm_proposals")
     .update({
-      template_slug: modelo.slug,
-      template_version: modelo.version,
+      template_slug: template.slug,
+      template_version: template.version,
       template_slug_sugerido: null,
-      ...(trocaDeModelo ? { secoes_editadas: null } : {}),
+      ...(templateChange ? { secoes_editadas: null } : {}),
     })
     .eq("organization_id", authz.org.orgId)
     .eq("id", id);
-  if (error) return fail("internal_error", t("Falha ao confirmar o modelo."), 500, { requestId });
+  if (error) return fail("internal_error", t("Failed to confirm the template."), 500, { requestId });
 
-  void resolverAvisoDeRevisaoSeProntaOuEncerrada(admin, authz.org.orgId, id);
+  void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, id);
 
   void audit({
     action: "proposal.modelo_confirmado",
@@ -98,8 +98,8 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "crm_proposals",
     resourceId: id,
     requestId,
-    metadata: { template_slug: modelo.slug, template_version: modelo.version, descartou_reescritas: trocaDeModelo && temReescrita },
+    metadata: { template_slug: template.slug, template_version: template.version, descartou_reescritas: templateChange && hasRewritten },
   });
 
-  return ok({ template_slug: modelo.slug, template_version: modelo.version }, { requestId });
+  return ok({ template_slug: template.slug, template_version: template.version }, { requestId });
 }

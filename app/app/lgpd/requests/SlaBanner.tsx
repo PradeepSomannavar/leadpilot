@@ -27,8 +27,8 @@ export function SlaBanner({ requests }: SlaBannerProps) {
         <Warning size={18} weight="fill" className="shrink-0 text-red-600 dark:text-red-400" aria-hidden />
         <span>
           <strong>{critical.length}</strong>{" "}
-          {t(critical.length === 1 ? "solicitação crítica" : "solicitações críticas")} —{" "}
-          {t("SLA vencido ou inferior a 2 dias. Ação imediata requerida.")}
+          {t(critical.length === 1 ? "critical request" : "critical requests")} —{" "}
+          {t("SLA expired or under 2 days. Immediate action required.")}
         </span>
       </div>
     );
@@ -43,8 +43,8 @@ export function SlaBanner({ requests }: SlaBannerProps) {
         <Warning size={18} weight="fill" className="shrink-0 text-yellow-600 dark:text-yellow-400" aria-hidden />
         <span>
           <strong>{warning.length}</strong>{" "}
-          {t(warning.length === 1 ? "solicitação em alerta" : "solicitações em alerta")} —{" "}
-          {t("mais de 50% do prazo consumido.")}
+          {t(warning.length === 1 ? "request on alert" : "requests on alert")} —{" "}
+          {t("more than 50% of the deadline consumed.")}
         </span>
       </div>
     );

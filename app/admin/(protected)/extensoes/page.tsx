@@ -3,60 +3,25 @@ import { notFound } from "next/navigation";
 
 import { Card } from "@/components/ui/card";
 import { loadAuthUser } from "@/lib/auth/server";
-import { tagDeIdioma } from "@/lib/i18n/datas";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
+import { tagDeIdioma } from "@/lib/i18n/dates";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export const metadata = { title: "Extensões da instalação" };
+export const metadata = { title: "Installation extensions" };
 export const dynamic = "force-dynamic";
 
-/**
- * AS EXTENSÕES, VISTAS DE QUEM É DONO DO SERVIDOR.
- *
- * ── O que esta tela existe para responder ───────────────────────────────────
- *
- * "Que extensões este servidor conhece, de onde elas vieram, e quem as está
- * usando?" Hoje isso não tinha tela: as três perguntas se respondiam com SSH e
- * SQL, ou não se respondiam.
- *
- * A tela da EMPRESA (`/app/extensions`) mostra o que aquela organização
- * instalou e configura o que ela vê. Mas o CATÁLOGO — de onde as extensões vêm,
- * em que revisão, admitido por quem — é da INSTALAÇÃO inteira: a tabela
- * `extension_catalogs` não tem `organization_id`. Era a mesma divisão errada
- * que o DEC-009 achou no e-mail: um assunto da instalação morando no menu da
- * empresa, onde o dono do servidor precisa entrar numa organização qualquer
- * para enxergá-lo.
- *
- * ── Por que SÓ LEITURA, e isso é decisão ────────────────────────────────────
- *
- * Admitir catálogo e instalar extensão continuam onde estão, na tela da
- * empresa, com os recibos e o desfazer que aquele fluxo já tem. Duplicar o
- * gesto de escrita aqui criaria dois caminhos para a mesma operação — e o que
- * falta ao dono do servidor não é um segundo botão, é a VISÃO que ele nunca
- * teve. Quando o fluxo de admissão mudar de lugar, ele muda uma vez.
- *
- * ── Por que `createAdminClient()` sem filtro de organização ─────────────────
- *
- * As três tabelas lidas aqui ou não têm `organization_id` (`extension_catalogs`,
- * `extension_installations`) ou são lidas para CONTAR organizações
- * (`organization_extensions`) — que é justamente a pergunta da instalação. O
- * gate é o papel: `is_platform_admin`, e `notFound()` para o resto, como as
- * vizinhas deste diretório.
- */
+/** EXTENSIONS, AS SEEN BY THE SERVER OWNER. */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
-  const idioma = normalizarIdioma(usuario.locale);
-  const t = (s: string) => traduzir(s, idioma);
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
+  const idioma = normalizeLanguage(user.locale);
+  const t = (s: string) => translate(s, idioma);
 
   const db = createAdminClient();
-  const [catalogos, instalacoes, vinculos] = await Promise.all([
+  const [catalogs, installations, links] = await Promise.all([
     db.from("extension_catalogs").select("id,origin,revision,digest,admitted_at").order("admitted_at", { ascending: false }),
-    // Remoção aqui é soft delete: a linha fica, com `removed_at` preenchido. Sem
-    // este filtro a tela chamaria de "instalada" uma extensão que o operador já
-    // removeu — e contaria os vínculos dela junto. A irmã de produção
-    // (`lib/extensions/service.ts`) filtra no banco pelo mesmo motivo.
+    // Removal here is a soft delete: the row remains with `removed_at` set.
     db
       .from("extension_installations")
       .select("id,publisher,name,version,installed_at")
@@ -65,15 +30,15 @@ export default async function Page() {
     db.from("organization_extensions").select("installation_id,enabled"),
   ]);
 
-  const porInstalacao = new Map<string, { ligadas: number; total: number }>();
-  for (const v of vinculos.data ?? []) {
-    const atual = porInstalacao.get(v.installation_id) ?? { ligadas: 0, total: 0 };
-    atual.total += 1;
-    if (v.enabled) atual.ligadas += 1;
-    porInstalacao.set(v.installation_id, atual);
+  const byInstallation = new Map<string, { ligadas: number; total: number }>();
+  for (const v of links.data ?? []) {
+    const current = byInstallation.get(v.installation_id) ?? { ligadas: 0, total: 0 };
+    current.total += 1;
+    if (v.enabled) current.ligadas += 1;
+    byInstallation.set(v.installation_id, current);
   }
 
-  const dataLegivel = (iso: string) =>
+  const readableDate = (iso: string) =>
     new Date(iso).toLocaleDateString(tagDeIdioma(idioma), {
       day: "2-digit",
       month: "short",
@@ -83,35 +48,35 @@ export default async function Page() {
   return (
     <div className="space-y-6" data-testid="tela-extensoes-da-instalacao">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Extensões da instalação")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Installation extensions")}</h1>
         <p className="mt-1 max-w-2xl text-sm text-text-muted">
           {t(
-            "O que este servidor conhece, de onde veio e quem está usando. Instalar e configurar continua sendo feito dentro de cada empresa.",
+            "What this server knows, where it came from, and who is using it. Installing and configuring is still done inside each company.",
           )}
         </p>
       </div>
 
       <Card className="p-5">
-        <h2 className="text-base font-semibold">{t("De onde vêm as extensões")}</h2>
+        <h2 className="text-base font-semibold">{t("Where extensions come from")}</h2>
         <p className="text-sm text-text-muted">
-          {t("O catálogo admitido neste servidor. É a origem que o instalador aceita.")}
+          {t("The catalog allowed on this server. It's the source the installer accepts.")}
         </p>
         <div className="mt-3 space-y-3">
-          {(catalogos.data ?? []).length === 0 ? (
+          {(catalogs.data ?? []).length === 0 ? (
             <p data-testid="extensoes-sem-catalogo" className="text-sm text-text-muted">
               {t(
-                "Nenhum catálogo admitido ainda — enquanto não houver, não há extensão para instalar.",
+                "No catalog allowed yet — until there is one, there's no extension to install.",
               )}
             </p>
           ) : (
-            (catalogos.data ?? []).map((c) => (
+            (catalogs.data ?? []).map((c) => (
               <div key={c.id} data-testid={`catalogo-${c.id}`} className="text-sm">
                 <p className="font-medium break-all">{c.origin}</p>
                 <p className="text-xs text-text-muted">
-                  {t("Revisão")} {c.revision} · {t("admitido em")} {dataLegivel(c.admitted_at)} ·{" "}
-                  {/* Os 12 primeiros do digest: identifica a revisão numa conversa de suporte
-                      sem virar uma parede de 64 caracteres na tela. */}
-                  {t("impressão digital")} {c.digest.slice(0, 12)}
+                  {t("Review")} {c.revision} · {t("allowed on")} {readableDate(c.admitted_at)} ·{" "}
+                  {/* The first 12 characters of the digest: identifies the revision in a support
+                      conversation without becoming a 64-character wall on the screen. */}
+                  {t("fingerprint")} {c.digest.slice(0, 12)}
                 </p>
               </div>
             ))
@@ -120,18 +85,18 @@ export default async function Page() {
       </Card>
 
       <Card className="p-5">
-        <h2 className="text-base font-semibold">{t("Instaladas neste servidor")}</h2>
+        <h2 className="text-base font-semibold">{t("Installed on this server")}</h2>
         <p className="text-sm text-text-muted">
-          {t("Cada extensão é instalada uma vez no servidor e ligada por empresa.")}
+          {t("Each extension is installed once on the server and turned on per company.")}
         </p>
         <div className="mt-3 space-y-3">
-          {(instalacoes.data ?? []).length === 0 ? (
+          {(installations.data ?? []).length === 0 ? (
             <p data-testid="extensoes-sem-instalacao" className="text-sm text-text-muted">
-              {t("Nenhuma extensão instalada ainda.")}
+              {t("No extensions installed yet.")}
             </p>
           ) : (
-            (instalacoes.data ?? []).map((e) => {
-              const uso = porInstalacao.get(e.id) ?? { ligadas: 0, total: 0 };
+            (installations.data ?? []).map((e) => {
+              const usage = byInstallation.get(e.id) ?? { ligadas: 0, total: 0 };
               return (
                 <div key={e.id} data-testid={`extensao-${e.publisher}-${e.name}`} className="text-sm">
                   <p className="font-medium">
@@ -139,15 +104,15 @@ export default async function Page() {
                     <span className="font-normal text-text-muted">v{e.version}</span>
                   </p>
                   <p className="text-xs text-text-muted">
-                    {/* A contagem separa LIGADA de apenas vinculada: uma extensão
-                        presente em dez empresas e ligada em nenhuma é um dado
-                        diferente de "ninguém instalou", e some se a tela contar só
-                        vínculos. */}
-                    {uso.total === 0
-                      ? t("Nenhuma empresa usa esta extensão")
-                      : `${uso.ligadas} ${t("de")} ${uso.total} ${t("empresa(s) com ela ligada")}`}
+                    {/* The count separates ON from merely linked: an extension
+                        present in ten companies and on in none is a different
+                        piece of data from "nobody installed it", and it disappears if the screen counts only
+                        links. */}
+                    {usage.total === 0
+                      ? t("No company uses this extension")
+                      : `${usage.ligadas} ${t("of")} ${usage.total} ${t("company(ies) with it turned on")}`}
                     {" · "}
-                    {t("instalada em")} {dataLegivel(e.installed_at)}
+                    {t("installed on")} {readableDate(e.installed_at)}
                   </p>
                 </div>
               );
@@ -157,13 +122,13 @@ export default async function Page() {
       </Card>
 
       <p className="text-sm text-text-muted">
-        {t("Para instalar ou configurar uma extensão, entre na empresa:")}{" "}
+        {t("To install or configure an extension, go into the company:")}{" "}
         <Link
           href="/app/extensions"
           data-testid="ponteiro-extensoes-da-empresa"
           className="font-medium text-text underline underline-offset-4"
         >
-          {t("Extensões da empresa →")}
+          {t("Company extensions →")}
         </Link>
       </p>
     </div>

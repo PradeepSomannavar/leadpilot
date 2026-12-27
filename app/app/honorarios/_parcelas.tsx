@@ -1,22 +1,15 @@
 "use client";
-/**
- * Parcelas de um contrato de honorários — o calendário de pagamento.
- *
- * Pagar NÃO cria uma tabela de "pagamento" própria do módulo (DIRC "integrar"):
- * a rota cria um `financial_entries` do caixa núcleo e liga por
- * `financial_entry_id`. Por isso pagar pede uma CONTA, a mesma lista do
- * catálogo financeiro usada em Faturamento.
- */
+/** Fee agreement installments — the payment schedule. */
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { useMoedaDaOrgAtiva } from "@/hooks/auth/AuthProvider";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
 import { Button } from "@/components/ui/button";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { apiClient } from "@/lib/api/client";
-import { MOEDA_PADRAO, formatCents, parseReaisToCents } from "@/lib/money";
+import { DEFAULT_CURRENCY, formatCents, parseCurrencyToCents } from "@/lib/money";
 import { randomId } from "@/lib/random-id";
 
 type Parcela = {
@@ -25,7 +18,7 @@ type Parcela = {
   numero: number;
   vencimento: string;
   valor_cents: number;
-  /** A moeda da própria parcela (#3379): a da organização quando ela nasceu. */
+  /** The installment's own currency (#3379): the organization's currency when it was created. */
   currency: string;
   financial_entry_id: string | null;
   status: "pendente" | "pago";
@@ -33,98 +26,96 @@ type Parcela = {
 
 type Conta = { id: string; name: string };
 
-export function Parcelas({
-  contratoId,
-  podeGerenciar,
+export function Installments({
+  contratoId: agreementId,
+  podeGerenciar: canManage,
 }: {
   contratoId: string;
   podeGerenciar: boolean;
 }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const languageTag = useLanguageTag();
   const qc = useQueryClient();
-  const [contaId, setContaId] = useState("");
+  const [accountId, setAccountId] = useState("");
 
-  const parcelas = useQuery({
-    queryKey: ["honorarios", "parcelas", contratoId],
+  const installments = useQuery({
+    queryKey: ["honorarios", "parcelas", agreementId],
     queryFn: async () =>
       (
         await apiClient.get<{ data: Parcela[] }>(
-          `/api/v1/honorarios/contratos/${contratoId}/parcelas`,
+          `/api/v1/honorarios/contratos/${agreementId}/parcelas`,
         )
       ).data,
   });
 
-  const contas = useQuery({
+  const accounts = useQuery({
     queryKey: ["financeiro", "catalogo", "contas"],
     queryFn: async () => (await apiClient.get<{ data: Conta[] }>("/api/v1/financeiro/catalogo/contas")).data,
-    enabled: podeGerenciar,
+    enabled: canManage,
   });
 
-  const recarregar = () =>
-    qc.invalidateQueries({ queryKey: ["honorarios", "parcelas", contratoId] });
+  const reload = () =>
+    qc.invalidateQueries({ queryKey: ["honorarios", "parcelas", agreementId] });
 
-  const criar = useMutation({
-    mutationFn: (corpo: Record<string, unknown>) =>
-      apiClient.post(`/api/v1/honorarios/contratos/${contratoId}/parcelas`, corpo),
-    onSuccess: recarregar,
+  const create = useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      apiClient.post(`/api/v1/honorarios/contratos/${agreementId}/parcelas`, body),
+    onSuccess: reload,
     onError: showApiError,
   });
 
-  // Uma chave por (parcela, conta) enquanto o pagamento não termina: o segundo
-  // clique, ou o retry depois de a rede cair, leva a MESMA chave e o servidor
-  // devolve o recibo do primeiro em vez de lançar de novo no caixa.
-  const chavesDoPagamento = useRef(new Map<string, string>());
-  const chaveDoPagamento = (id: string) => {
-    const alvo = `${id}:${contaId}`;
-    let chave = chavesDoPagamento.current.get(alvo);
-    if (!chave) {
-      chave = randomId();
-      chavesDoPagamento.current.set(alvo, chave);
+  // One key per (installment, account) until payment finishes:
+  const paymentKeys = useRef(new Map<string, string>());
+  const paymentKey = (id: string) => {
+    const target = `${id}:${accountId}`;
+    let key = paymentKeys.current.get(target);
+    if (!key) {
+      key = randomId();
+      paymentKeys.current.set(target, key);
     }
-    return chave;
+    return key;
   };
 
-  const pagar = useMutation({
+  const pay = useMutation({
     mutationFn: (id: string) =>
       apiClient.post(
         `/api/v1/honorarios/parcelas/${id}/pagar`,
-        { account_id: contaId },
-        { idempotencyKey: chaveDoPagamento(id) },
+        { account_id: accountId },
+        { idempotencyKey: paymentKey(id) },
       ),
-    onSuccess: (_resposta, id) => {
-      chavesDoPagamento.current.delete(`${id}:${contaId}`);
-      return recarregar();
+    onSuccess: (_response, id) => {
+      paymentKeys.current.delete(`${id}:${accountId}`);
+      return reload();
     },
     onError: showApiError,
   });
 
-  const lista = parcelas.data ?? [];
-  const proximoNumero = lista.reduce((max, p) => Math.max(max, p.numero), 0) + 1;
+  const list = installments.data ?? [];
+  const nextNumber = list.reduce((max, p) => Math.max(max, p.numero), 0) + 1;
 
   return (
     <section className="rounded-md border border-border p-3">
-      <h2 className="mb-2 text-sm font-semibold">{t("Parcelas")}</h2>
+      <h2 className="mb-2 text-sm font-semibold">{t("Installments")}</h2>
 
-      {podeGerenciar ? (
-        <FormularioDeParcela
-          proximoNumero={proximoNumero}
-          criando={criar.isPending}
-          onCriar={(corpo) => criar.mutate(corpo)}
+      {canManage ? (
+        <InstallmentForm
+          proximoNumero={nextNumber}
+          criando={create.isPending}
+          onCriar={(body) => create.mutate(body)}
         />
       ) : null}
 
-      {podeGerenciar ? (
+      {canManage ? (
         <label className="mb-2 flex flex-col gap-1 text-xs text-text-muted">
-          {t("Conta para receber o pagamento")}
+          {t("Account to receive the payment")}
           <select
-            value={contaId}
+            value={accountId}
             data-testid="parcela-conta"
-            onChange={(e) => setContaId(e.target.value)}
+            onChange={(e) => setAccountId(e.target.value)}
             className="w-64 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
           >
-            <option value="">{t("Escolha")}</option>
-            {(contas.data ?? []).map((c) => (
+            <option value="">{t("Choose")}</option>
+            {(accounts.data ?? []).map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -133,31 +124,31 @@ export function Parcelas({
         </label>
       ) : null}
 
-      {lista.length === 0 ? (
-        <p className="text-sm text-text-muted">{t("Nenhuma parcela ainda.")}</p>
+      {list.length === 0 ? (
+        <p className="text-sm text-text-muted">{t("No installments yet.")}</p>
       ) : (
         <table className="w-full text-sm">
           <tbody>
-            {lista.map((p) => (
+            {list.map((p) => (
               <tr key={p.id} className="border-b border-border/60" data-testid={`parcela-${p.id}`}>
                 <td className="py-1 text-text-muted">#{p.numero}</td>
-                <td className="py-1">{new Date(p.vencimento).toLocaleDateString(tagDoIdioma)}</td>
+                <td className="py-1">{new Date(p.vencimento).toLocaleDateString(languageTag)}</td>
                 <td className="py-1 text-right tabular-nums">
                   {formatCents(p.valor_cents, p.currency)}
                 </td>
                 <td className="py-1 text-right text-xs text-text-muted">
-                  {p.status === "pago" ? t("pago") : t("pendente")}
+                  {p.status === "pago" ? t("paid") : t("pending")}
                 </td>
                 <td className="w-24 py-1 text-right">
-                  {podeGerenciar && p.status === "pendente" ? (
+                  {canManage && p.status === "pendente" ? (
                     <button
                       type="button"
-                      disabled={!contaId || pagar.isPending}
-                      onClick={() => pagar.mutate(p.id)}
+                      disabled={!accountId || pay.isPending}
+                      onClick={() => pay.mutate(p.id)}
                       className="text-xs text-accent disabled:opacity-50"
                       data-testid={`pagar-parcela-${p.id}`}
                     >
-                      {t("Pagar")}
+                      {t("Pay")}
                     </button>
                   ) : null}
                 </td>
@@ -170,78 +161,75 @@ export function Parcelas({
   );
 }
 
-function FormularioDeParcela({
-  proximoNumero,
-  criando,
-  onCriar,
+function InstallmentForm({
+  proximoNumero: nextNumber,
+  criando: creating,
+  onCriar: onCreate,
 }: {
   proximoNumero: number;
   criando: boolean;
-  onCriar: (corpo: Record<string, unknown>) => void;
+  onCriar: (body: Record<string, unknown>) => void;
 }) {
   const t = useT();
-  const [numero, setNumero] = useState(String(proximoNumero));
-  const [vencimento, setVencimento] = useState("");
-  const [valor, setValor] = useState("");
+  const [number, setNumber] = useState(String(nextNumber));
+  const [dueDate, setDueDate] = useState("");
+  const [amount, setAmount] = useState("");
 
-  // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
-  // é mil e trezentos. O leitor de sessão é a mesma coluna
-  // (`organizations.currency`) que `moedaDaOrganizacao` lê no servidor para
-  // GRAVAR a parcela (#3379) — a régua de quem digita e a unidade da linha são a
-  // mesma, senão o número sai certo e o rótulo errado.
-  const moeda = useMoedaDaOrgAtiva() ?? MOEDA_PADRAO;
-  const cents = parseReaisToCents(valor, moeda);
-  const pode = !criando && Number(numero) > 0 && vencimento !== "" && cents !== null;
+  // The organization's currency governs the entered amount (#3367): in dollars, `1,300`
+  // is one thousand three hundred.
+  const currency = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
+  const cents = parseCurrencyToCents(amount, currency);
+  const canSubmit = !creating && Number(number) > 0 && dueDate !== "" && cents !== null;
 
   return (
     <form
       className="mb-3 flex flex-wrap items-end gap-2 border-b border-border pb-3"
       onSubmit={(e) => {
         e.preventDefault();
-        if (!pode) return;
-        onCriar({ numero: Number(numero), vencimento, valor_cents: cents });
-        setNumero(String(proximoNumero + 1));
-        setVencimento("");
-        setValor("");
+        if (!canSubmit) return;
+        onCreate({ numero: Number(number), vencimento: dueDate, valor_cents: cents });
+        setNumber(String(nextNumber + 1));
+        setDueDate("");
+        setAmount("");
       }}
     >
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Número")}
+        {t("Number")}
         <input
-          value={numero}
+          value={number}
           type="number"
           min={1}
           data-testid="parcela-numero"
-          onChange={(e) => setNumero(e.target.value)}
+          onChange={(e) => setNumber(e.target.value)}
           className="w-16 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         />
       </label>
 
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Vencimento")}
+        {t("Due date")}
         <input
           type="date"
-          value={vencimento}
+          value={dueDate}
           data-testid="parcela-vencimento"
-          onChange={(e) => setVencimento(e.target.value)}
+          onChange={(e) => setDueDate(e.target.value)}
           className="rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         />
       </label>
 
       <label className="flex flex-col gap-1 text-xs text-text-muted">
-        {t("Valor")}
+        {t("Value")}
         <input
-          value={valor}
+          value={amount}
           inputMode="decimal"
           placeholder="0,00"
           data-testid="parcela-valor"
-          onChange={(e) => setValor(e.target.value)}
+          onChange={(e) => setAmount(e.target.value)}
           className="w-28 rounded-md border border-border bg-surface-elevated p-2 text-sm text-text"
         />
       </label>
 
-      <Button type="submit" disabled={!pode} data-testid="criar-parcela">
-        {t("Adicionar parcela")}
+      <Button type="submit" disabled={!canSubmit} data-testid="criar-parcela">
+        {t("Add installment")}
       </Button>
     </form>
   );

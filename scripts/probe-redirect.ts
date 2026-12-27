@@ -1,13 +1,12 @@
-/**
- * Faz login real via Supabase no app local e segue os redirects pra ver onde a
- * sessão pra `email` cai quando vai pra /app/inbox.
- * Run: npx tsx scripts/probe-redirect.ts <email> <password>
- */
+
+
+
+
 import { createClient } from "@supabase/supabase-js";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
 async function main() {
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   const email = process.argv[2] ?? "demo@deskcomm.com.br";
   const password = process.argv[3] ?? "Demo!Live2026";
 
@@ -25,7 +24,7 @@ async function main() {
   const projectRef = new URL(env.NEXT_PUBLIC_SUPABASE_URL!).hostname.split(".")[0];
   const cookieName = `sb-${projectRef}-auth-token`;
   const session = data.session;
-  // ssr usa cookie chunked json — vamos fingir um base64 simples (pode falhar)
+
   const cookieValue = encodeURIComponent(
     JSON.stringify({
       access_token: session.access_token,

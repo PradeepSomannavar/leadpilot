@@ -1,0 +1,45 @@
+import { cleanup, render, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+
+import { TenantOverview } from "@/components/admin/tenants/TenantOverview";
+import type { TenantCounts, TenantOrganization } from "@/hooks/useTenantDetail";
+
+const ORG: TenantOrganization = {
+  id: "33333333-3333-4333-8333-333333333333",
+  slug: "acme",
+  display_name: "Acme",
+  legal_name: null,
+  cnpj: null,
+  status: "active",
+  onboarded_at: null,
+  suspended_at: null,
+  created_at: "2026-01-01T12:00:00.000Z",
+  settings: { plan: "pro" },
+
+  country: null,
+  timezone: null,
+  locale: null,
+  currency: null,
+  media_retention_days: null,
+  media_retention_enforced: true,
+  dpo_email: null,
+  privacy_policy_url: null,
+};
+const COUNTS: TenantCounts = {
+  user_count: 1, conversations_count: 0, messages_count: 0, leads_count: 0, orders_count: 0,
+  lgpd_requests_pending: 0, ai_invocations_30d: 0, waha_sessions_count: 0,
+};
+const INTEGRATIONS = { nuvemshop_status: null, nuvemshop_connected_at: null };
+afterEach(cleanup);
+
+describe("TenantOverview — the Plan badge and billing key", () => {
+  it("off (default): the old label badge remains the same", () => {
+    const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRATIONS} />);
+    expect(within(container).getByText("Plan").nextElementSibling?.textContent).toBe("pro");
+  });
+
+  it("⭐ on: no 'Plan' line in the overview", () => {
+    const { container } = render(<TenantOverview organization={ORG} counts={COUNTS} integrations={INTEGRATIONS} cobrancaLigada />);
+    expect(within(container).queryByText("Plan")).toBeNull();
+  });
+});

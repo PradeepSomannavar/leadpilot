@@ -1,16 +1,3 @@
-/**
- * O pedido que ninguém decidiu solta o horário — e só ele.
- *
- * O que este arquivo protege, em ordem de gravidade:
- *
- * 1. Cancelar um compromisso CONFIRMADO seria o pior desfecho possível desta
- *    rota: cliente com horário marcado perde o horário sozinho, sem ninguém
- *    saber. Por isso a guarda aparece duas vezes (na leitura e no UPDATE) e
- *    tem teste nas duas.
- * 2. O prazo é POR ORGANIZAÇÃO. Um corte único no SQL seria mais simples e
- *    aplicaria o prazo errado a metade dos tenants.
- * 3. Rodada sem efeito não audita (lei do CLAUDE.md).
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -21,22 +8,22 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const ORG_RAPIDA = "11111111-1111-4111-8111-111111111111";
+const FAST_ORG = "11111111-1111-4111-8111-111111111111";
 const ORG_LENTA = "22222222-2222-4222-8222-222222222222";
 
-const hAtras = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
 
-/** Captura o que o UPDATE recebeu, incluindo os filtros encadeados. */
-function admin(pendentes: Array<Record<string, unknown>>, capturado: Record<string, unknown>) {
+/** Captures what the UPDATE received, including the chained filters. */
+function admin(pendingRows: Array<Record<string, unknown>>, capturado: Record<string, unknown>) {
   return {
-    from(tabela: string) {
-      if (tabela === "organizations") {
+    from(table: string) {
+      if (table === "organizations") {
         return {
           select: () => ({
             in: async () => ({
               data: [
-                { id: ORG_RAPIDA, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440, pending_expires_after_minutes: 60 } } },
-                // Sem o campo: cai no default de 1440 (24h).
+                { id: FAST_ORG, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440, pending_expires_after_minutes: 60 } } },
+                // Without the field: it falls back to the default of 1440 (24h).
                 { id: ORG_LENTA, settings: { agenda: { confirmation_delay_minutes: 10, unknown_protection_minutes: 1440 } } },
               ],
             }),
@@ -49,7 +36,7 @@ function admin(pendentes: Array<Record<string, unknown>>, capturado: Record<stri
           eq: (col: string, val: string) => {
             capturado.selectEq = { col, val };
             return {
-              order: () => ({ limit: async () => ({ data: pendentes, error: null }) }),
+              order: () => ({ limit: async () => ({ data: pendingRows, error: null }) }),
             };
           },
         }),
@@ -83,17 +70,17 @@ function req() {
 beforeEach(() => vi.clearAllMocks());
 
 describe("agenda-expira-pendentes", () => {
-  it("expira o que passou do prazo DAQUELA organização, e mantém o resto", async () => {
+  it("expires what went past THAT organization's deadline, and keeps the rest", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
         [
-          // 2h de vida numa org com prazo de 1h → expira.
-          { id: "a", organization_id: ORG_RAPIDA, created_at: hAtras(2), starts_at: hAtras(-48) },
-          // 2h de vida numa org com prazo de 24h (default) → fica.
-          { id: "b", organization_id: ORG_LENTA, created_at: hAtras(2), starts_at: hAtras(-48) },
-          // 30h de vida na org lenta → expira.
-          { id: "c", organization_id: ORG_LENTA, created_at: hAtras(30), starts_at: hAtras(-48) },
+          // 2h of life in an org with a 1h deadline → expires.
+          { id: "a", organization_id: FAST_ORG, created_at: hoursAgo(2), starts_at: hoursAgo(-48) },
+          // 2h of life in an org with a 24h deadline (default) → stays.
+          { id: "b", organization_id: ORG_LENTA, created_at: hoursAgo(2), starts_at: hoursAgo(-48) },
+          // 30h of life in the slow org → expires.
+          { id: "c", organization_id: ORG_LENTA, created_at: hoursAgo(30), starts_at: hoursAgo(-48) },
         ],
         capturado,
       ) as never,
@@ -106,11 +93,11 @@ describe("agenda-expira-pendentes", () => {
     expect(capturado.ids).toEqual(["a", "c"]);
   });
 
-  it("a leitura pede só pendentes, e o UPDATE repete a guarda", async () => {
+  it("the read asks only for pending rows, and the UPDATE repeats the guard", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [{ id: "a", organization_id: ORG_RAPIDA, created_at: hAtras(5), starts_at: hAtras(-48) }],
+        [{ id: "a", organization_id: FAST_ORG, created_at: hoursAgo(5), starts_at: hoursAgo(-48) }],
         capturado,
       ) as never,
     );
@@ -118,20 +105,20 @@ describe("agenda-expira-pendentes", () => {
     const { POST } = await import("./route");
     await POST(req());
 
-    // Se alguém confirmar entre a leitura e a escrita, o UPDATE não alcança a
-    // linha. Sem este `.eq` o compromisso recém-confirmado seria cancelado.
+    // If someone confirms between the read and the write, the UPDATE doesn't reach the
+    // row. Without this `.eq` the just-confirmed appointment would be cancelled.
     expect(capturado.selectEq).toEqual({ col: "status", val: "pending" });
     expect(capturado.updateEq).toEqual({ col: "status", val: "pending" });
     expect((capturado.patch as Record<string, string>).status).toBe("cancelled");
-    // A constraint real exige cancelled_at com status cancelled (o 500 de produção).
+    // The real constraint requires cancelled_at with status cancelled (the production 500).
     expect((capturado.patch as Record<string, string>).cancelled_at).toEqual(expect.any(String));
   });
 
-  it("rodada que não expirou nada NÃO audita", async () => {
+  it("a run that expired nothing does NOT audit", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [{ id: "b", organization_id: ORG_LENTA, created_at: hAtras(1), starts_at: hAtras(-48) }],
+        [{ id: "b", organization_id: ORG_LENTA, created_at: hoursAgo(1), starts_at: hoursAgo(-48) }],
         capturado,
       ) as never,
     );
@@ -143,11 +130,11 @@ describe("agenda-expira-pendentes", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("rodada que expirou audita", async () => {
+  it("a run that expired something audits", async () => {
     const capturado: Record<string, unknown> = {};
     vi.mocked(createAdminClient).mockReturnValue(
       admin(
-        [{ id: "a", organization_id: ORG_RAPIDA, created_at: hAtras(9), starts_at: hAtras(-48) }],
+        [{ id: "a", organization_id: FAST_ORG, created_at: hoursAgo(9), starts_at: hoursAgo(-48) }],
         capturado,
       ) as never,
     );
@@ -160,7 +147,7 @@ describe("agenda-expira-pendentes", () => {
     );
   });
 
-  it("sem o segredo, 403 — e não lê nada", async () => {
+  it("without the secret, 403 — and it reads nothing", async () => {
     vi.mocked(createAdminClient).mockReturnValue(admin([], {}) as never);
     const { POST } = await import("./route");
     const res = await POST(new NextRequest("http://localhost/x"));

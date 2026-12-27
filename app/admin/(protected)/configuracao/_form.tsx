@@ -3,94 +3,83 @@
 import Link from "next/link";
 import { useState } from "react";
 
-import { CampoEditavel, Origem } from "@/components/admin/CampoDaInstalacao";
+import { EditableField, SourceBadge } from "@/components/admin/InstallationField";
 import { Card } from "@/components/ui/card";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import type { MotivoDeDiagnostico } from "@/lib/instalacao/catalogo";
+import type { DiagnosticReason } from "@/lib/installation/catalog";
 
-import type { LinhaDaTela } from "./page";
+import type { DisplayRow } from "./page";
 
-interface Grupo {
+interface Group {
   grupo: string;
   titulo: string;
   resumo: string;
-  linhas: LinhaDaTela[];
-  /**
-   * Para onde foi o que NÃO está aqui.
-   *
-   * A chave do serviço externo de e-mail saiu desta tela para `/admin/email`
-   * (DEC-009). Sem este ponteiro, quem procurar por ela aqui — onde ela esteve —
-   * conclui que ela sumiu, e "sumiu" é o que o operador entende por "não dá
-   * mais para configurar". O ponteiro é o custo de ter mudado o lugar.
-   */
+  linhas: DisplayRow[];
+  /** Where to find what is NOT configured here. */
   ponteiro?: { href: string; texto: string };
 }
 
-const MOTIVO_CURTO: Record<MotivoDeDiagnostico, string> = {
-  de_partida: "Necessária para o sistema ligar",
-  chave_mestra: "É a chave que protege as outras",
-  gravada_na_montagem: "Gravada quando o programa foi montado",
-  pareada_com_conteiner: "Tem um par em outro programa do servidor",
-  lida_no_boot_de_outro_processo: "Lida por outro programa ao ligar",
+const SHORT_REASON: Record<DiagnosticReason, string> = {
+  de_partida: "Required for the system to start",
+  chave_mestra: "It's the key that protects the others",
+  gravada_na_montagem: "Recorded when the program was built",
+  pareada_com_conteiner: "Has a match in another program on the server",
+  lida_no_boot_de_outro_processo: "Read by another program at startup",
 };
 
-function CampoDeDiagnostico({ linha, idioma }: { linha: LinhaDaTela; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
-  const [aberto, setAberto] = useState(false);
-  const { definicao, estado } = linha;
+function DiagnosticField({ linha: row, idioma }: { linha: DisplayRow; idioma: Idioma }) {
+  const t = (s: string) => translate(s, idioma);
+  const [open, setOpen] = useState(false);
+  const { definicao: definition, estado: state } = row;
 
   return (
     <div className="space-y-2 border-t border-border/60 py-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <span className="text-sm font-medium">{t(definicao.rotulo)}</span>
-        <Origem fonte={estado.fonte} idioma={idioma} />
+        <span className="text-sm font-medium">{t(definition.rotulo)}</span>
+        <SourceBadge fonte={state.fonte} idioma={idioma} />
       </div>
-      <p className="text-sm text-text-muted">{t(definicao.explicacao)}</p>
+      <p className="text-sm text-text-muted">{t(definition.explicacao)}</p>
 
-      {estado.configurado && definicao.natureza === "segredo" && (
+      {state.configurado && definition.natureza === "segredo" && (
         <p className="text-xs text-text-muted">
-          {t("Guardado, terminando em")} ••••{estado.last4 ?? ""}
+          {t("Saved, ending in")} ••••{state.last4 ?? ""}
         </p>
       )}
 
       {/*
-        O porquê fica atrás de um clique, não escondido: quem só confere o estado
-        não precisa ler; quem quer trocar precisa, e a resposta está aqui em vez
-        de num fórum. Campo de texto seria pior que ausência — aceitaria e não
-        faria nada.
+        The why stays behind a click, not hidden: whoever only checks the state
+        does not need to read; whoever wants to change it does, and the answer is here instead
+        of in a forum. A text field would be worse than absence — it would accept input and do
+        nothing.
       */}
       <button
         type="button"
-        onClick={() => setAberto((v) => !v)}
-        aria-expanded={aberto}
-        // `py-1.5` não é estética: sem ele o alvo de toque fica abaixo de 24px de
-        // altura e vira difícil de acertar no celular. Medido pela própria
-        // bateria E2E (`getBoundingClientRect`), que reprovou 9 destes botões.
-        // `inline-flex` porque um `<button>` inline não aplica padding vertical
-        // na caixa — o padding sai, a ALTURA não muda, e a medição continua
-        // reprovando com o CSS "corrigido".
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        // `py-1.5` is not aesthetic: without it, the touch target is under 24px
+        // tall and becomes difficult to tap on a phone.
         className="inline-flex items-center py-1.5 text-xs font-medium text-text-muted underline underline-offset-2 hover:text-foreground"
       >
-        {definicao.motivo ? t(MOTIVO_CURTO[definicao.motivo]) : t("Não se troca por aqui")}
+        {definition.motivo ? t(SHORT_REASON[definition.motivo]) : t("Can't be changed here")}
         {" · "}
-        {aberto ? t("ocultar") : t("por quê?")}
+        {open ? t("hide") : t("why?")}
       </button>
 
-      {aberto && definicao.comoTrocar && (
+      {open && definition.comoTrocar && (
         <p className="rounded-md bg-muted/50 p-3 text-sm text-text-muted">
-          {t(definicao.comoTrocar)}
+          {t(definition.comoTrocar)}
         </p>
       )}
     </div>
   );
 }
 
-export function PainelDeConfiguracao({ grupos, idioma }: { grupos: Grupo[]; idioma: Idioma }) {
-  const t = (s: string) => traduzir(s, idioma);
+export function SettingsDashboard({ grupos: groups, idioma }: { grupos: Group[]; idioma: Idioma }) {
+  const t = (s: string) => translate(s, idioma);
   return (
     <div className="space-y-6">
-      {grupos.map((g) => (
+      {groups.map((g) => (
         <Card key={g.grupo} className="p-5">
           <div className="mb-1">
             <h2 className="text-base font-semibold">{t(g.titulo)}</h2>
@@ -108,11 +97,11 @@ export function PainelDeConfiguracao({ grupos, idioma }: { grupos: Grupo[]; idio
             </p>
           ) : null}
           <div className="mt-3">
-            {g.linhas.map((linha) =>
-              linha.definicao.controle === "edita" ? (
-                <CampoEditavel key={linha.definicao.chave} linha={linha} idioma={idioma} />
+            {g.linhas.map((row) =>
+              row.definicao.controle === "edita" ? (
+                <EditableField key={row.definicao.chave} linha={row} idioma={idioma} />
               ) : (
-                <CampoDeDiagnostico key={linha.definicao.chave} linha={linha} idioma={idioma} />
+                <DiagnosticField key={row.definicao.chave} linha={row} idioma={idioma} />
               ),
             )}
           </div>

@@ -31,9 +31,7 @@ interface DeleteTenantDialogProps {
 
 /**
  * A exclusão DEFINITIVA de um tenant. Três travas na tela, espelhando as do
- * servidor: o tenant já está suspenso (o botão só existe nesse estado), o admin
- * digita o identificador exato e escreve o motivo. A tela diz o que some, o que
- * fica e que não há volta — não "tem certeza?".
+ * servidor:
  */
 export function DeleteTenantDialog({
   open,
@@ -69,13 +67,13 @@ export function DeleteTenantDialog({
             r.canais.filter((c) => c.desfecho === "falhou").length +
             (r.voz === "falhou" ? 1 : 0) +
             (r.nuvemshop === "falhou" ? 1 : 0);
-          toast.success(t("Tenant excluído."), {
+          toast.success(t("Tenant deleted."), {
             description: [
-              `${t("Logins removidos")}: ${r.usuarios.removidos.length}`,
-              `${t("Logins mantidos (pertencem a outra empresa ou são referenciados)")}: ${r.usuarios.mantidos.length}`,
-              `${t("Arquivos removidos")}: ${r.arquivos.removidos}/${r.arquivos.encontrados}`,
+              `${t("Logins removed")}: ${r.usuarios.removidos.length}`,
+              `${t("Logins kept (they belong to another company or are referenced)")}: ${r.usuarios.mantidos.length}`,
+              `${t("Files removed")}: ${r.arquivos.removidos}/${r.arquivos.encontrados}`,
               falhasExternas > 0
-                ? `${t("Integrações externas que não responderam")}: ${falhasExternas}`
+                ? `${t("External integrations that didn't respond")}: ${falhasExternas}`
                 : null,
             ]
               .filter(Boolean)
@@ -85,7 +83,7 @@ export function DeleteTenantDialog({
           router.push("/admin/tenants");
         },
         onError: (err: Error) => {
-          toast.error(t("A exclusão não foi concluída"), { description: err.message });
+          toast.error(t("The deletion wasn't completed"), { description: err.message });
         },
       },
     );
@@ -100,24 +98,24 @@ export function DeleteTenantDialog({
     >
       <AlertDialogContent className="max-w-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Excluir tenant definitivamente")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Permanently delete tenant")}</AlertDialogTitle>
           <AlertDialogDescription asChild>
             <div className="space-y-3 text-sm">
               <p className="font-medium text-destructive">
-                {t("Esta ação é irreversível. Não há como recuperar o tenant depois.")}
+                {t("This action is irreversible. There's no way to recover the tenant afterwards.")}
               </p>
               <p>
-                {t("Serão apagados")}: {counts.user_count} {t("vínculos de usuário")},{" "}
-                {counts.conversations_count} {t("conversas")}, {counts.messages_count}{" "}
-                {t("mensagens")}, {counts.leads_count} {t("leads")}{" "}
-                {t("e todos os demais dados de")} <strong>{displayName}</strong>{" "}
+                {t("Will be deleted")}: {counts.user_count} {t("user links")},{" "}
+                {counts.conversations_count} {t("conversations")}, {counts.messages_count}{" "}
+                {t("messages")}, {counts.leads_count} {t("leads")}{" "}
+                {t("and all other data of")} <strong>{displayName}</strong>{" "}
                 {t(
-                  "— arquivos, agentes, integrações e configurações. As sessões de WhatsApp são desconectadas.",
+                  "— files, agents, integrations and settings. WhatsApp sessions are disconnected.",
                 )}
               </p>
               <p>
                 {t(
-                  "Ficam guardados: o registro de auditoria da exclusão e o resumo dos pedidos LGPD atendidos. Logins que só pertenciam a este tenant são removidos; quem participa de outra empresa continua.",
+                  "Kept: the audit record of the deletion and the summary of LGPD requests handled. Logins that belonged only to this tenant are removed; anyone who is part of another company stays.",
                 )}
               </p>
             </div>
@@ -127,7 +125,7 @@ export function DeleteTenantDialog({
         <div className="space-y-4 py-1">
           <div className="space-y-2">
             <Label htmlFor="delete-reason">
-              {t("Motivo da exclusão")}{" "}
+              {t("Reason for deletion")}{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 ({motivo.length}/500)
               </span>
@@ -138,12 +136,12 @@ export function DeleteTenantDialog({
               onChange={(e) => setMotivo(e.target.value)}
               rows={3}
               maxLength={500}
-              placeholder={t("Ex.: contrato encerrado a pedido do cliente (mínimo 10 caracteres)")}
+              placeholder={t("E.g.: contract ended at the customer's request (minimum 10 characters)")}
             />
           </div>
           <div className="space-y-2">
             <Label htmlFor="delete-confirm">
-              {t("Para confirmar, digite o identificador do tenant")}:{" "}
+              {t("To confirm, type the tenant identifier")}:{" "}
               <code className="rounded-md bg-muted px-1 py-0.5 text-xs">{slug}</code>
             </Label>
             <Input
@@ -159,14 +157,14 @@ export function DeleteTenantDialog({
 
         <AlertDialogFooter>
           <AlertDialogCancel onClick={fechar} disabled={excluir.isPending}>
-            {t("Cancelar")}
+            {t("Cancel")}
           </AlertDialogCancel>
           <Button
             variant="destructive"
             onClick={confirmar}
             disabled={!confere || !motivoOk || excluir.isPending}
           >
-            {excluir.isPending ? t("Excluindo…") : t("Excluir definitivamente")}
+            {excluir.isPending ? t("Deleting…") : t("Delete permanently")}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

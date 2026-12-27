@@ -1,7 +1,3 @@
-/**
- * O toast do lote parcial concorda em número (#2484, F3). A prova pela tela do
- * #2913 mediu "1 atualizados, 1 recusados.".
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -10,25 +6,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiClient } from "@/lib/api/client";
 
-import { useBulkContacts, type RelatorioDoLote } from "./useBulkContacts";
+import { useBulkContacts, type BulkReport } from "./useBulkContacts";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), warning: vi.fn() } }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("@/components/feedback/ApiErrorToast", () => ({ showApiError: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: { post: vi.fn() } }));
 
-function relatorio(feitos: number, recusados: number): { data: RelatorioDoLote } {
-  const resultados = [
-    ...Array.from({ length: feitos }, (_, i) => ({ id: `f-${i}`, feito: true })),
-    ...Array.from({ length: recusados }, (_, i) => ({ id: `r-${i}`, feito: false, motivo: "Fora." })),
+function report(completed: number, refused: number): { data: BulkReport } {
+  const results = [
+    ...Array.from({ length: completed }, (_, i) => ({ id: `f-${i}`, feito: true })),
+    ...Array.from({ length: refused }, (_, i) => ({ id: `r-${i}`, feito: false, motivo: "Fora." })),
   ];
   return {
-    data: { acao: "tag", teto: 100, total: feitos + recusados, feitos, recusados, resultados },
+    data: { acao: "tag", teto: 100, total: completed + refused, feitos: completed, recusados: refused, resultados: results },
   };
 }
 
-async function rodar(feitos: number, recusados: number) {
-  vi.mocked(apiClient.post).mockResolvedValueOnce(relatorio(feitos, recusados));
+async function run(completed: number, refused: number) {
+  vi.mocked(apiClient.post).mockResolvedValueOnce(report(completed, refused));
   const qc = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
@@ -41,16 +37,16 @@ async function rodar(feitos: number, recusados: number) {
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("toast do lote parcial", () => {
-  it("1 e 1: singular dos dois lados", async () => {
-    expect(await rodar(1, 1)).toBe("1 atualizado, 1 recusado.");
+describe("partial batch toast", () => {
+  it("1 and 1: singular on both sides", async () => {
+    expect(await run(1, 1)).toBe("1 updated, 1 rejected.");
   });
 
-  it("2 e 3: plural dos dois lados", async () => {
-    expect(await rodar(2, 3)).toBe("2 atualizados, 3 recusados.");
+  it("2 and 3: plural on both sides", async () => {
+    expect(await run(2, 3)).toBe("2 updated, 3 rejected.");
   });
 
-  it("0 e 1: zero leva o plural", async () => {
-    expect(await rodar(0, 1)).toBe("0 atualizados, 1 recusado.");
+  it("0 and 1: zero uses plural", async () => {
+    expect(await run(0, 1)).toBe("0 updated, 1 rejected.");
   });
 });

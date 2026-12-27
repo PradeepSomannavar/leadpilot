@@ -1,8 +1,8 @@
 import type * as SocialClient from "@/lib/channels/social/client";
 import { beforeEach, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => {
-  // publicBase() exige uma origem https válida; sem `.env` no CI o default é
-  // http://localhost:3000 e a ação `resync` recusaria antes de chamar a store.
+  // publicBase() requires a valid https origin; without `.env` in CI, the default is
+  // http://localhost:3000 and the `resync` action would refuse before calling the store.
   process.env.NEXT_PUBLIC_APP_URL = "https://crm.test";
   return {
     role: vi.fn(),
@@ -20,7 +20,7 @@ const h = vi.hoisted(() => {
   };
 });
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.role }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: h.mfa }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: h.mfa }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.support }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
@@ -28,11 +28,11 @@ vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: h.limit }));
 vi.mock("@/lib/channels/social/store", () => ({
   readSocialIntegration: h.read,
   configureSocialIntegration: h.configure,
-  desvincularPerfilSocial: h.unlink,
+  unlinkSocialProfile: h.unlink,
   socialChannels: h.channels,
   connectSocialInbox: vi.fn(),
   disconnectSocialAccount: h.disconnect,
-  ressincronizarAssinaturaSocial: h.resync,
+  resynchronizeSocialSubscription: h.resync,
 }));
 vi.mock("@/lib/channels/social/client", async (original) => ({
   ...(await original<typeof SocialClient>()),
@@ -174,11 +174,11 @@ it("unlinks the profile under the trusted tenant and audits without secrets", as
   );
   expect(JSON.stringify(h.audit.mock.calls)).not.toContain("secret-input");
 });
-it("ressincroniza o webhook sob o tenant confiável, com a origem atual, e audita o desfecho", async () => {
+it("resynchronizes the webhook under the trusted tenant with the current origin and audits the outcome", async () => {
   h.resync.mockResolvedValue({ channel_id: "ch", resynced: true });
   const response = await call({ action: "resync", account_id: "a".repeat(24) });
   expect(response.status).toBe(200);
-  // publicBase() do env de teste: a ação grava a assinatura pela origem ATUAL.
+  // publicBase() for the test env: the action saves the subscription using the CURRENT origin.
   expect(h.resync).toHaveBeenCalledWith({}, "trusted", "a".repeat(24), "https://crm.test");
   expect(h.audit).toHaveBeenCalledWith(
     expect.objectContaining({

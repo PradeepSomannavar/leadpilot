@@ -6,16 +6,15 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { publishFirstVersion } from "@/lib/ai/agents/first-publication";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { ehProvedorSuportado } from "@/lib/ai/pontos/provedores";
+import { isSupportedProvider } from "@/lib/ai/points/providers";
 const input = z.object({
   channel_id: z.uuid(),
-  // Só quem CONVERSA: o Jev tem chave cadastrável, mas escolhido como cérebro
-  // do agente todo turno morreria. Antes era qualquer texto, barrado só de
-  // raspão (catálogo sem linha e o credential_provider_mismatch da RPC).
-  provider: z.string().min(1).max(80).refine(ehProvedorSuportado),
+  // Only one that CONVERSES: Jev can have a registered key, but choosing it as the
+  // agent's brain would make every turn fail.
+  provider: z.string().min(1).max(80).refine(isSupportedProvider),
   model: z.string().min(1).max(200),
   credential_id: z.uuid().nullable(),
 });
@@ -28,7 +27,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const { id } = await ctx.params,
     parsed = input.safeParse(await req.json().catch(() => null));
   if (!z.uuid().safeParse(id).success || !parsed.success)
-    return fail("validation_failed", "Escolha canal, modelo e credencial.", 422, { requestId });
+    return fail("validation_failed", "Choose the channel, model and credential.", 422, { requestId });
   const admin = createAdminClient();
   const { data: agent } = await admin
     .from("ai_agents")
@@ -37,7 +36,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     .eq("id", id)
     .maybeSingle();
   if (!agent || agent.kind === "mcp_agent" || agent.archived_at)
-    return fail("not_found", "Agente legado indisponível.", 404, { requestId });
+    return fail("not_found", "Legacy agent unavailable.", 404, { requestId });
   if (agent.published_version_id) {
     await recordLegacyNotice(admin,auth.org.orgId,id,'pronto');
     return ok({ published: true }, { requestId });
@@ -49,21 +48,21 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     .eq("agent_id", id)
     .limit(2);
   if (error)
-    return fail("internal_error", "Não foi possível conferir as versões.", 500, { requestId });
+    return fail("internal_error", "Couldn't check the versions.", 500, { requestId });
   if (
     versions?.length &&
     !(versions.length === 1 && versions[0]?.provisioning_origin === "legacy_reconciliation")
   )
     return fail(
       "existing_version_requires_review",
-      "Já existe uma versão. Revise e publique essa versão no editor.",
+      "A version already exists. Review and publish that version in the editor.",
       409,
       { requestId },
     );
   const p = parsed.data;
-  // O canal já é conferido contra a organização em `publishFirstVersion`.
-  const escopo = await validarEscopoDaVersao(admin, auth.org.orgId, { credential_id: p.credential_id, provider: p.provider });
-  if (!escopo.ok) return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+  // The channel is already checked against the organization in `publishFirstVersion`.
+  const escopo = await validateVersionScope(admin, auth.org.orgId, { credential_id: p.credential_id, provider: p.provider });
+  if (!escopo.ok) return fail(scopeCode(escopo), scopeMessage(escopo), 422, { requestId });
   const result = await publishFirstVersion(
       admin,
       auth.org.orgId,

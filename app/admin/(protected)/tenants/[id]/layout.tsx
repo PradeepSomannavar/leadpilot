@@ -6,12 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { CaretLeft } from "@/lib/ui/icons";
 import { TabNav } from "./_tab-nav";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 
-// ---------------------------------------------------------------------------
 // Status badge helpers (same palette as TenantsTable)
-// ---------------------------------------------------------------------------
 
 const STATUS_VARIANTS: Record<string, "success" | "info" | "warning" | "error" | "neutral"> = {
   active: "success",
@@ -21,15 +19,13 @@ const STATUS_VARIANTS: Record<string, "success" | "info" | "warning" | "error" |
 };
 
 const STATUS_LABELS: Record<string, string> = {
-  active: "Ativo",
+  active: "Active",
   onboarding: "Onboarding",
-  suspended: "Suspenso",
-  redacted: "Redigido",
+  suspended: "Suspended",
+  redacted: "Anonymized",
 };
 
-// ---------------------------------------------------------------------------
 // Sub-nav tabs definition
-// ---------------------------------------------------------------------------
 
 interface TabItem {
   label: string;
@@ -38,17 +34,15 @@ interface TabItem {
 }
 
 const TABS: TabItem[] = [
-  { label: "Visão Geral", href: "", disabled: false },
-  { label: "Saúde", href: "/health", disabled: false },
-  { label: "Agente", href: "/agent", disabled: false },
-  { label: "Equipe", href: "/team", disabled: true },
+  { label: "Overview", href: "", disabled: false },
+  { label: "Health", href: "/health", disabled: false },
+  { label: "Agent", href: "/agent", disabled: false },
+  { label: "Team", href: "/team", disabled: true },
   { label: "Uso", href: "/usage", disabled: true },
 ];
 
-// ---------------------------------------------------------------------------
 // Layout (Server Component — requirePlatformAdmin already handled by outer
 // (protected) layout, but we call it here for the org load context)
-// ---------------------------------------------------------------------------
 
 interface TenantLayoutProps {
   children: ReactNode;
@@ -59,7 +53,7 @@ export default async function TenantDetailLayout({ children, params }: TenantLay
   // Auth check — outer (protected)/layout.tsx already guards, but we need
   // org data server-side for the header. requirePlatformAdmin is cheap (cached).
   const { user } = await requirePlatformAdmin();
-  const idioma = normalizarIdioma((user.user_metadata?.locale as string | undefined) ?? null);
+  const idioma = normalizeLanguage((user.user_metadata?.locale as string | undefined) ?? null);
 
   const { id } = await params;
   const admin = createAdminClient();
@@ -80,7 +74,7 @@ export default async function TenantDetailLayout({ children, params }: TenantLay
         className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
       >
         <CaretLeft size={14} aria-hidden />
-        {traduzir("Tenants", idioma)}
+        {translate("Tenants", idioma)}
       </Link>
 
       {/* Header */}
@@ -94,7 +88,7 @@ export default async function TenantDetailLayout({ children, params }: TenantLay
           )}
           {org?.status && (
             <Badge variant={STATUS_VARIANTS[org.status] ?? "neutral"}>
-              {traduzir(STATUS_LABELS[org.status] ?? org.status, idioma)}
+              {translate(STATUS_LABELS[org.status] ?? org.status, idioma)}
             </Badge>
           )}
         </div>

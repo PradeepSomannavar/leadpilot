@@ -3,12 +3,12 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { atualizarBloqueioAteAssumir } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateLockUntilTakeover } from "@/app/actions/settings/updateCompanyInterface";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
-import { lerInterface } from "@/lib/navigation/interface";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
+import { readInterface } from "@/lib/navigation/interface";
 
 interface Props {
   /** O que está gravado hoje em `organizations.interface_settings`. */
@@ -17,31 +17,22 @@ interface Props {
 
 /**
  * O bloqueio da caixa de mensagem até assumir (#3012), em
- * Configurações → Empresa — o mesmo cartão de preferências da ORGANIZAÇÃO que já
- * grava `interface_settings`.
- *
- * A regra viaja na preferência que já existe (nenhum schema novo). Este cartão
- * manda SÓ a chave (`atualizarBloqueioAteAssumir`), e o servidor a troca dentro
- * do que está gravado: mandar o objeto lido na montagem desfaria a escolha de
- * menu feita logo acima depois que a página abriu — as duas moram no mesmo campo.
- *
- * Ligada, vale para a EMPRESA toda: não é preferência de um vínculo, e não
- * concede nem tira acesso. Desligada é o padrão de quem nunca abriu esta tela.
+ * Configurações → Empresa — o mesmo cartão de preferências da ORGANIZAÇÃO que já …
  */
-export function InboxDaEmpresaForm({ initial }: Props) {
+export function CompanyInboxForm({ initial }: Props) {
   const t = useT();
-  const [ligado, setLigado] = useState(() => lerInterface(initial).settings.bloquearAteAssumir === true);
+  const [ligado, setLigado] = useState(() => readInterface(initial).settings.bloquearAteAssumir === true);
   const [isPending, startTransition] = useTransition();
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await atualizarBloqueioAteAssumir(ligado);
+      const resultado = await updateLockUntilTakeover(ligado);
       if (resultado.ok) {
-        toast.success(t("Bloqueio da caixa de mensagem salvo."));
+        toast.success(t("Message box lock saved."));
         return;
       }
-      if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
-      toast.error(t("Não foi possível salvar o bloqueio da caixa de mensagem."));
+      if (resultado.error === "mfa_required") return goToMfaChallenge();
+      toast.error(t("We couldn't save the message box lock."));
     });
   }
 
@@ -50,7 +41,7 @@ export function InboxDaEmpresaForm({ initial }: Props) {
       <h2 className="text-sm font-medium">{t("Inbox")}</h2>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Regras de atendimento que valem para esta empresa inteira. Não mudam permissões: papel e acesso continuam decidindo o que cada pessoa alcança.",
+          "Support rules that apply to this whole company. They don't change permissions: role and access still decide what each person can reach.",
         )}
       </p>
       <label className="flex items-start gap-2 text-sm">
@@ -61,16 +52,16 @@ export function InboxDaEmpresaForm({ initial }: Props) {
           className="mt-1"
         />
         <span>
-          {t("Bloquear a caixa de mensagem até o atendente assumir a conversa")}
+          {t("Lock the message box until an agent takes over the conversation")}
           <span className="block text-xs text-muted-foreground">
             {t(
-              "Com a opção ligada, quem abre uma conversa sem responsável não consegue digitar nem enviar até clicar em Assumir. O botão Assumir continua sempre visível, e quem já assumiu continua respondendo normalmente.",
+              "With this option on, anyone who opens a conversation without an owner can't type or send until they click Take over. The Take over button is always visible, and whoever already took over keeps replying normally.",
             )}
           </span>
         </span>
       </label>
       <Button type="button" size="sm" disabled={isPending} onClick={salvar}>
-        {t("Aplicar regras de atendimento")}
+        {t("Apply service rules")}
       </Button>
     </Card>
   );

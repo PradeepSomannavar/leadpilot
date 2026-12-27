@@ -1,15 +1,6 @@
 /**
- * PATCH /api/v1/admin/cobranca/planos/[id] — editar, marcar como plano do
- * cadastro, arquivar e desarquivar (spec da cobrança do revendedor §2.2, §7g).
- *
- * Preço e intervalo NÃO mudam enquanto houver assinatura apontando para o
- * plano (em `plano_id` ou `plano_agendado_id`): 409 `plano_com_assinantes`,
- * "arquive e crie outro". Nome, limites, dias de teste e o padrão do cadastro
- * mudam sempre. Limite novo vale para quem já assina: é a alavanca de "limite
- * errado: edita o plano" (§13).
- *
- * `arquivado: true` grava `arquivado_em`: o plano sai do cadastro e da troca, e
- * quem já assina segue nele. Dois planos do cadastro → 409 `state_conflict`.
+ * PATCH /api/v1/admin/cobranca/planos/[id] — edit, mark as the sign-up plan,
+ * archive, or unarchive (reseller billing spec §2.2, §7g).
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -18,16 +9,16 @@ import { z } from "zod";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { COLUNAS_DO_PLANO, edicaoDoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { PLAN_COLUMNS, editPlanSchema } from "@/lib/schemas/billing-plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-interface PlanoAtual {
+interface CurrentPlan {
   id: string;
   preco_cents: number;
   intervalo: string;
@@ -41,69 +32,69 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
   const { id } = await params;
-  // O id entra no filtro `.or()` abaixo como TEXTO: só uuid passa daqui.
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(id).success) {
-    return fail("not_found", "Plano não encontrado", 404, { requestId });
+  // The ID enters the `.or()` filter below as TEXT: only UUIDs pass this point.
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(id).success) {
+    return fail("not_found", "Plan not found", 404, { requestId });
   }
 
-  const corpo = edicaoDoPlanoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Edição de plano inválida", 400, { requestId, details: corpo.error.flatten() });
+  const body = editPlanSchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Invalid plan edit", 400, { requestId, details: body.error.flatten() });
   }
 
-  const { data: lido, error: erroDeLeitura } = await admin
+  const { data: readResult, error: readError } = await admin
     .from("cobranca_planos")
     .select("id, preco_cents, intervalo, arquivado_em")
     .eq("id", id)
     .maybeSingle();
-  if (erroDeLeitura) return fail("internal_error", "Não foi possível ler o plano", 500, { requestId });
-  const atual = lido as PlanoAtual | null;
-  if (!atual) return fail("not_found", "Plano não encontrado", 404, { requestId });
+  if (readError) return fail("internal_error", "Couldn't read the plan", 500, { requestId });
+  const current = readResult as CurrentPlan | null;
+  if (!current) return fail("not_found", "Plan not found", 404, { requestId });
 
-  const { arquivado, ...campos } = corpo.data;
-  const mudaACobranca =
-    (campos.preco_cents !== undefined && campos.preco_cents !== Number(atual.preco_cents)) ||
-    (campos.intervalo !== undefined && campos.intervalo !== atual.intervalo);
-  if (mudaACobranca) {
-    // ponytail: conferido na rota, sem gatilho. Uma atribuição que entre entre
-    // esta contagem e o UPDATE passa; gatilho em cobranca_planos se isso aparecer.
+  const { arquivado: archived, ...fields } = body.data;
+  const changesBilling =
+    (fields.preco_cents !== undefined && fields.preco_cents !== Number(current.preco_cents)) ||
+    (fields.intervalo !== undefined && fields.intervalo !== current.intervalo);
+  if (changesBilling) {
+    // Checked in the route, without a trigger. An assignment inserted between
+    // this count and the UPDATE can pass; add a cobranca_planos trigger if this occurs.
     const { count, error } = await admin
       .from("cobranca_assinaturas")
       .select("organization_id", { count: "exact", head: true })
       .or(`plano_id.eq.${id},plano_agendado_id.eq.${id}`);
-    if (error) return fail("internal_error", "Não foi possível conferir os assinantes", 500, { requestId });
+    if (error) return fail("internal_error", "Couldn't check the subscribers", 500, { requestId });
     if ((count ?? 0) > 0) {
       return fail(
         "plano_com_assinantes",
-        "Este plano tem assinantes: o preço e o intervalo não mudam mais. Arquive-o e crie outro.",
+        "This plan has subscribers: its price and interval can no longer change. Archive it and create another.",
         409,
         { requestId, details: { assinantes: count } },
       );
     }
   }
 
-  const agora = new Date().toISOString();
-  const arquivadoEm =
-    arquivado === undefined ? {} : { arquivado_em: arquivado ? (atual.arquivado_em ?? agora) : null };
+  const now = new Date().toISOString();
+  const archivedAt =
+    archived === undefined ? {} : { arquivado_em: archived ? (current.arquivado_em ?? now) : null };
   const { data: plano, error } = await admin
     .from("cobranca_planos")
-    .update({ ...campos, ...arquivadoEm, updated_at: agora, updated_by: adminCtx.user.id })
+    .update({ ...fields, ...archivedAt, updated_at: now, updated_by: adminCtx.user.id })
     .eq("id", id)
-    .select(COLUNAS_DO_PLANO)
+    .select(PLAN_COLUMNS)
     .single();
   if (error?.code === "23505") {
-    return fail("state_conflict", "Já existe um plano do cadastro. Desmarque o outro antes.", 409, { requestId });
+    return fail("state_conflict", "There's already a sign-up plan. Unmark the other one first.", 409, { requestId });
   }
-  if (error || !plano) return fail("internal_error", "Não foi possível salvar o plano", 500, { requestId });
+  if (error || !plano) return fail("internal_error", "Couldn't save the plan", 500, { requestId });
 
-  const arquivou = arquivado === true && atual.arquivado_em === null;
+  const arquivou = archived === true && current.arquivado_em === null;
   void audit({
     action: arquivou ? "cobranca.plano_arquivado" : "cobranca.plano_salvo",
     actorUserId: adminCtx.user.id,
@@ -112,7 +103,7 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     resourceType: "cobranca_plano",
     resourceId: id,
     requestId,
-    metadata: { ...corpo.data },
+    metadata: { ...body.data },
   });
   return ok(plano, { requestId });
 }

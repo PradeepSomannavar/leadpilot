@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { RequestsTable } from "./RequestsTable";
 
 export const dynamic = "force-dynamic";
@@ -19,14 +19,14 @@ export default async function LgpdRequestsPage() {
   if (!isAllowed) redirect("/app");
 
   const idioma = user.idioma;
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   return (
     <div className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Solicitações LGPD")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("LGPD requests")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Anonimizações e solicitações de dados de titulares. Apenas admins.")}
+          {t("Anonymizations and data subject requests. Admins only.")}
         </p>
       </header>
       <RequestsTable />

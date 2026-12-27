@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/automation-rules — lista as regras de automação da org ativa.
- * POST /api/v1/automation-rules — cria uma regra. is_active NUNCA aceito no
- *   create (schema não tem o campo) — regra nasce pausada (default FALSE do banco).
+ * GET /api/v1/automation-rules — lists the active organization's automation rules.
+ * POST /api/v1/automation-rules — creates a rule.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -11,20 +10,20 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  MENSAGEM_CAMPO_DE_DATA_DO_CONTATO,
-  campoDoGatilhoDeDataEhDoContato,
-} from "@/lib/automation/campo-do-gatilho-de-data";
+  CONTACT_DATE_FIELD_MESSAGE,
+  isDateTriggerFieldOnContact,
+} from "@/lib/automation/field-of-date-trigger";
 import {
-  CAMPO_DO_MOTIVO_DA_PERDA,
-  acoesDePerdaSemMotivo,
-  lerEtapasDasAcoes,
-  mensagemDaEtapaDePerdaSemMotivo,
-} from "@/lib/automation/motivo-da-perda-na-acao";
+  LOSS_REASON_FIELD,
+  lossActionsWithoutReason,
+  readActionStages,
+  lostStageWithoutReasonMessage,
+} from "@/lib/automation/loss-reason-in-action";
 import { createAutomationRuleSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptRuleActionSecrets } from "@/lib/webhooks/secrets";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -51,7 +50,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "automation_rules" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown = {};
@@ -62,18 +61,18 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const parsed = createAutomationRuleSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("invalid_request", t("Dados inválidos."), 400, {
+    return fail("invalid_request", t("Invalid data."), 400, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
 
-  // Secrets de call_webhook nunca ficam em claro no jsonb (migration 0041).
+  // call_webhook secrets are never stored in plaintext in jsonb (migration 0041).
   const safeActions = await encryptRuleActionSecrets(createAdminClient(), parsed.data.actions);
   if (safeActions === null) {
     return fail(
       "encryption_unavailable",
-      t("Não foi possível guardar o segredo do webhook com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave. Enquanto isso, você pode criar a ação sem segredo."),
+      t("Couldn't securely save the webhook secret: this installation's encryption key isn't active. Whoever administers the server can fix it by running update.sh, which generates and activates the key. In the meantime, you can create the action without a secret."),
       422,
       { requestId },
     );
@@ -81,21 +80,17 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // ── A ETAPA DE PERDA EXIGE MOTIVO — RECUSADA NO CADASTRO (#4297) ───────────
-  //
-  // A ação não tinha como informar o motivo, então a regra que apontava para a
-  // etapa de perda era SALVA e falhava em toda execução (o #917 recusa mover
-  // sem motivo). A pergunta é da porta: a etapa de destino fecha o negócio como
-  // perdido e a ação não diz por quê?
-  const etapasDaRegra = await lerEtapasDasAcoes(supabase, activeOrg.orgId, parsed.data.actions);
-  if ("erro" in etapasDaRegra) return fail("internal_error", etapasDaRegra.erro, 500, { requestId });
-  const semMotivo = acoesDePerdaSemMotivo(parsed.data.actions, etapasDaRegra.etapas);
-  if (semMotivo.length > 0) {
+  // The action had no way to provide the reason, so a rule pointing to a loss
+  // stage was SAVED and failed on every execution (#917 rejects moving …
+  const stagesByRuleAction = await readActionStages(supabase, activeOrg.orgId, parsed.data.actions);
+  if ("erro" in stagesByRuleAction) return fail("internal_error", stagesByRuleAction.erro, 500, { requestId });
+  const missingLossReason = lossActionsWithoutReason(parsed.data.actions, stagesByRuleAction.etapas);
+  if (missingLossReason.length > 0) {
     return fail(
       "invalid_request",
-      t(mensagemDaEtapaDePerdaSemMotivo(semMotivo.map((achado) => achado.etapa), authz.user.idioma)),
+      t(lostStageWithoutReasonMessage(missingLossReason.map((finding) => finding.etapa), authz.user.idioma)),
       422,
-      { requestId, details: { campo: CAMPO_DO_MOTIVO_DA_PERDA } },
+      { requestId, details: { campo: LOSS_REASON_FIELD } },
     );
   }
 
@@ -109,18 +104,18 @@ export async function POST(req: NextRequest): Promise<Response> {
       .maybeSingle();
     if (sourceError) return fail("internal_error", sourceError.message, 500, { requestId });
     if (!source) {
-      return fail("invalid_request", t("A fonte escolhida não pertence a esta empresa."), 422, { requestId });
+      return fail("invalid_request", t("The selected source does not belong to this company."), 422, { requestId });
     }
   }
-  const campoDeData = await campoDoGatilhoDeDataEhDoContato(
+  const dateField = await isDateTriggerFieldOnContact(
     supabase,
     activeOrg.orgId,
     parsed.data.trigger_event,
     parsed.data.trigger_config,
   );
-  if ("erro" in campoDeData) return fail("internal_error", campoDeData.erro, 500, { requestId });
-  if (campoDeData.doContato) {
-    return fail("invalid_request", t(MENSAGEM_CAMPO_DE_DATA_DO_CONTATO), 422, { requestId });
+  if ("erro" in dateField) return fail("internal_error", dateField.erro, 500, { requestId });
+  if (dateField.doContato) {
+    return fail("invalid_request", t(CONTACT_DATE_FIELD_MESSAGE), 422, { requestId });
   }
   const { data: created, error: insErr } = await supabase
     .from("automation_rules")
@@ -131,9 +126,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       trigger_event: parsed.data.trigger_event,
       conditions: parsed.data.conditions,
       actions: safeActions,
-      // O gatilho de data do funil (#989) precisa que a regra guarde o funil, o
-      // campo e o N assinado — sem isso a varredura não sabe onde olhar. Os
-      // outros gatilhos gravam o objeto vazio do default.
+      // The pipeline date trigger (#989) needs the rule to store the pipeline,
+      // field, and signed N — without these, the scan does not know where to look.
       trigger_config: parsed.data.trigger_config ?? {},
     })
     .select("*")

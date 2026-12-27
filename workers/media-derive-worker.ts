@@ -1,27 +1,25 @@
-/**
- * Consome `media.derive_requested`: baixa a mídia persistida (Onda 0), gera o
- * derivado textual model-agnóstico (transcrição/visão/pdf) e grava em
- * messages.media_derived_text. Camada UNIVERSAL da Onda 3 — o texto alimenta
- * qualquer modelo de chat. Retry/backoff delegados ao drain (padrão do repo).
- */
+
+
+
+
 import { generateText } from "ai";
 import type pg from "pg";
 
 import { extractPdfText } from "@/lib/ai/rag/extractors/pdf";
-import { provedorDaChamada } from "@/lib/ai/log-invocation";
-import { visaoEmVigor } from "@/lib/ai/pontos/capacidade-em-vigor";
-import { PONTO_TRANSCRICAO_DE_AUDIO, PONTO_VISAO_DE_IMAGEM } from "@/lib/ai/pontos/registro";
+import { callProvider } from "@/lib/ai/log-invocation";
+import { effectiveVision } from "@/lib/ai/points/capability-in-effective";
+import { AUDIO_TRANSCRIPTION_POINT, IMAGE_VISION_POINT } from "@/lib/ai/points/record";
 import { costCents, type TokenUsage } from "@/lib/agent-engine/edge/llm/pricing";
-import { custoDoModeloForaDoMotor } from "@/lib/agent-engine/edge/llm/pricing-do-catalogo";
+import { modelCostOutsideEngine } from "@/lib/agent-engine/edge/llm/catalog-pricing";
 import {
-  aplicarOrcamento,
+  applyBudget,
   LlmBudgetExceededError,
-  normalizarErro,
-  tetoDeSaida,
-  tetoDeSaidaDaOrganizacao,
+  normalizeError,
+  outputCap,
+  organizationOutputCap,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { normalizarChaveDeOrcamento } from "@/lib/agent-engine/edge/llm/orcamento";
-import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
+import { normalizeBudgetKey } from "@/lib/agent-engine/edge/llm/budget";
+import { installationBudgetKey } from "@/lib/installation/behavior";
 import {
   resolveOrgLlmConfig,
   type LlmEdgeConfig,
@@ -33,69 +31,64 @@ import { env } from "@/lib/env";
 import type { EventRow, HandlerResult } from "@/lib/event-log/dispatcher";
 import { deriveMediaText, type DeriveDeps } from "@/lib/messaging/media/derive";
 import { isMediaPathInOrganization } from "@/lib/messaging/media/upload-validation";
-import { MARCADOR_NAO_LIDA, TIPOS_DERIVAVEIS } from "@/lib/messaging/media/derivable";
+import { UNREAD_MARKER, DERIVABLE_TYPES } from "@/lib/messaging/media/derivable";
 import { deriveVideoText } from "@/lib/messaging/media/video-derive";
 import {
-  decidirTranscricao,
-  type DecisaoDeTranscricao,
-  type OrigemDaTranscricao,
-} from "@/lib/messaging/media/escada-de-transcricao";
+  decideTranscription,
+  type TranscriptionDecision,
+  type TranscriptionOrigin,
+} from "@/lib/messaging/media/transcricao-ladder";
 import { TranscriptionTooLargeError, type TranscriptionProvider } from "@/lib/messaging/media/transcription";
 import { logger } from "@/lib/logger";
-import { validarParProvedorModelo } from "@/lib/ai/par-provedor-modelo";
-import { reagirAConclusaoDeDerivacao } from "@/lib/escalacao/handoff-tecnico";
+import { validateProviderModelPair } from "@/lib/ai/pair-provider-template";
+import { reactToReferralCompletion } from "@/lib/escalation/technical-handoff";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { motivoDaRecusaDeDestino } from "@/lib/automation/destinos-internos-autorizados";
-import { DETALHE_TECNICO } from "@/lib/event-log/aviso-de-evento-morto";
-import { MENSAGEM_REDIGIDA } from "@/lib/lgpd/cascata";
-import { lerPessoalDaConversa } from "@/lib/contacts/contato-pessoal";
-import { avaliarPedidosFalados } from "@/workers/media-derive-worker.pedidos";
+import { destinationRejectionReason } from "@/lib/automation/internal-destinations-authorized";
+import { TECHNICAL_DETAIL } from "@/lib/event-log/dead-letter-event-notice";
+import { REDACTED_MESSAGE } from "@/lib/lgpd/cascata";
+import { readConversationPersonalStatus } from "@/lib/contacts/personal-contact";
+import { evaluateSpokenRequests } from "@/workers/media-derive-worker.requests";
 
 export const MEDIA_DERIVE_CONSUMER_KEY = "media_derive_v1";
-const DRAIN_MAX_ATTEMPTS = 5; // espelho de lib/event-log/drain.ts
+const DRAIN_MAX_ATTEMPTS = 5;
 
-// Lista compartilhada com o drain do turno — ver lib/messaging/media/derivable.ts.
 
-// ponytail: singleton lazy — o drain só nos dá o admin client; resolveOrgLlmConfig
-// exige pg.Pool direto. Sem pool global no processo Next.js, então criamos um sob
-// demanda (nunca no import). `pg.Pool` só conecta na primeira query — se
-// SUPABASE_DB_URL faltar, o erro aparece ali (capturado pelo try/catch abaixo),
-// não na construção.
-let _pool: pg.Pool | null = null;
+
+
+
+let pool: pg.Pool | null = null;
 function derivePool(): pg.Pool {
-  if (!_pool) _pool = createPool(process.env.SUPABASE_DB_URL ?? "");
-  return _pool;
+  if (!pool) pool = createPool(process.env.SUPABASE_DB_URL ?? "");
+  return pool;
 }
 
 interface MessageRow {
   id: string;
   organization_id: string;
-  /** A conversa da mensagem: é onde o handoff da #2210 deixa a sua marca. */
+
   conversation_id: string;
   type: string;
   media_mime: string | null;
   media_storage_path: string | null;
   media_derived_status: string | null;
-  /**
-   * Onde o motivo do `failed` mora: sem ele o operador vê o estado sem a causa.
-   * É também o marcador da retenção (migration 0557, #1534): `media_status='expired'`
-   * separa "arquivo que ainda vai chegar" de "arquivo que a política já retirou".
-   */
+
+
+
+
   metadata: Record<string, unknown> | null;
-  /** Só a mensagem ENTRADA do cliente vira pedido (#2233) — ver o guard lá embaixo. */
+
   direction: string | null;
-  /** Áudio do atendente não é pedido nenhum: `user` e `external_device` são gente. */
+
   sent_via: string | null;
-  /** Quando a mensagem entrou, para `aConversaAgora` comparar com o handoff. */
+
   created_at: string | null;
 }
 
-/**
- * Os `sent_via` de quem é PESSOA (mesma lista da consulta da #2210: quem
- * responde do inbox ou do celular). Um áudio mandado pelo atendente não é
- * pedido de nada — é conversa nossa entrando no histórico.
- */
-const ENVIADO_POR_PESSOA: ReadonlySet<string> = new Set(["user", "external_device"]);
+
+
+
+
+const SENT_BY_PERSON: ReadonlySet<string> = new Set(["user", "external_device"]);
 
 export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> {
   const consumer_key = MEDIA_DERIVE_CONSUMER_KEY;
@@ -116,10 +109,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   const msg = data as MessageRow | null;
   if (!msg) return { consumer_key, status: "skipped", detail: "no media" };
 
-  // Desistir DE PROPÓSITO grava `skipped` (terminal em DERIVACAO_TERMINADA).
-  // Sem a marca, a linha ficava com status null para sempre e o drain do turno,
-  // que espera a mídia da CONVERSA, segurava a resposta do texto seguinte até o
-  // teto de 120s por uma leitura que nunca ia acontecer.
+
   const markSkipped = async (detail: string): Promise<HandlerResult> => {
     try {
       const { error } = await admin.from("messages")
@@ -127,73 +117,44 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
         .eq("id", msg.id).eq("organization_id", msg.organization_id);
       if (!error) return { consumer_key, status: "skipped", detail };
     } catch {
-      // O dreno precisa tentar de novo; a causa externa não vai para o recibo.
+
     }
     return { consumer_key, status: "error", detail: "skip_status_update_failed" };
   };
 
-  // A linha é da org do evento; o objeto apontado por ela ainda precisa ser.
-  // O admin ignora a RLS do Storage: marque só a desistência terminal antes
-  // de baixar, resolver credencial ou derivar; falha da marca pede nova tentativa.
+
+
   if (msg.media_storage_path && !isMediaPathInOrganization(msg.media_storage_path, row.organization_id)) {
     return markSkipped("invalid_media_path");
   }
 
-  // A retenção já retirou esta mídia (migration 0557, #1534): não há o que
-  // derivar e, principalmente, nada a baixar do provedor — o `media_storage_path`
-  // foi anulado junto, mas o DETALHE tem de dizer o motivo real, senão o turno
-  // seguinte esperaria 120s por uma leitura que a política proibiu.
+
+
   if (msg.metadata?.media_status === "expired") return markSkipped("expired by retention");
 
   if (!msg.media_storage_path) return markSkipped("no media");
   if (msg.media_derived_status === "ready") return { consumer_key, status: "skipped", detail: "already derived" };
 
-  // ⚠️ CONTATO PESSOAL (spec 21) NÃO É LEITURA DE IA — #3592.
-  //
-  // A marca tira o contato da operação inteira: a conversa fechada, o
-  // follow-up, a campanha e a prospecção param, o RAG esquece, e a entrada de
-  // mensagem pula os efeitos. A derivação de mídia era o único caminho que
-  // olhava só a mensagem — baixava o arquivo do bucket e mandava o áudio
-  // (transcrição), a foto (visão), o vídeo (quadros) ou o documento ao
-  // provedor. Dois custos, e o segundo não se paga com dinheiro: token da
-  // organização em conteúdo que ninguém da operação vai ler, e a vida privada
-  // de alguém indo parar num terceiro — exatamente o que a marca promete
-  // evitar. O arquivo CONTINUA salvo e tocável na conversa; o que não nasce é
-  // o `media_derived_text`.
-  //
-  // A régua é uma só (`contacts.is_personal`, via
-  // `lib/contacts/contato-pessoal.ts`): este worker só conhece a conversa, e
-  // resolver o dono aqui dentro com um SELECT próprio criaria a segunda régua
-  // que divergiria na primeira condição nova. O corte vem DEPOIS do
-  // `already derived` de propósito: rebaixar `ready` para `skipped` sem apagar
-  // o texto faria a linha mentir sobre o próprio estado.
-  //
-  // `skipped` é TERMINAL no dreno do turno (`DERIVACAO_TERMINADA`): sem a
-  // marca, o drain da conversa esperaria o teto de 120s por uma leitura que
-  // ninguém vai fazer.
-  const donoDaMidia = await lerPessoalDaConversa(admin, {
+
+  const ownerOfMedia = await readConversationPersonalStatus(admin, {
     organizationId: msg.organization_id,
     conversationId: msg.conversation_id,
   });
-  // Falha de leitura FECHA O GASTO em vez de abrir. Na entrada de mensagem a
-  // mesma dúvida segue o fluxo (a mensagem já está gravada; falhar ali viraria
-  // 500 para o provider) — aqui a política é a inversa e é de propósito: sem
-  // saber de quem é o arquivo, mandar o áudio de alguém a um terceiro é o dano
-  // que não tem desfazer, e o dreno ainda tem cinco tentativas para a leitura
-  // voltar. A causa vai para o log; o recibo do evento leva um código estável.
-  if (donoDaMidia.erro) {
+
+
+  if (ownerOfMedia.erro) {
     logger.warn("[media-derive] leitura de is_personal falhou; a mídia não vai ao provedor", {
       organization_id: msg.organization_id,
       conversation_id: msg.conversation_id,
-      detail: donoDaMidia.erro,
+      detail: ownerOfMedia.erro,
     });
     return { consumer_key, status: "error", detail: "personal_check_failed" };
   }
-  if (donoDaMidia.pessoal) return markSkipped("contato pessoal");
+  if (ownerOfMedia.pessoal) return markSkipped("contato pessoal");
 
-  if (!TIPOS_DERIVAVEIS.has(msg.type)) return { consumer_key, status: "skipped", detail: `type ${msg.type}` };
-  // Vídeo é opt-in (custo: ffmpeg + N chamadas de visão): só deriva se algum agente
-  // publicado da org tem video_frames_enabled=true (flag da migration 0058).
+  if (!DERIVABLE_TYPES.has(msg.type)) return { consumer_key, status: "skipped", detail: `type ${msg.type}` };
+
+
   if (msg.type === "video") {
     const { data: flag } = await admin
       .from("ai_agent_versions")
@@ -206,45 +167,27 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     if (!flag) return markSkipped("video_frames_disabled");
   }
 
-  /** O que o operador chama de "isto" — o aviso não pode falar em `msg.type`. */
-  const rotuloDoTipo =
+
+  const labelType =
     ({ image: "imagem", audio: "áudio", document: "documento", video: "vídeo" } as Record<
       string,
       string
     >)[msg.type] ?? "mídia";
 
-  // Grava o MARCADOR junto do `failed`, e é o que separa "o agente não sabe que
-  // existe arquivo" de "o agente sabe que não conseguiu ler".
-  //
-  // Sem ele, `get-lead-context` cai no marcador de tipo — `[documento]` — que
-  // diz que veio um arquivo e não diz que a leitura falhou. Medido numa VPS em
-  // produção (17/09): um PDF de catálogo, sem camada de texto, falhou no
-  // extrator; o agente recebeu `[documento]` e respondeu ao cliente que o
-  // material "parece ser de distribuidora/promocional" — uma afirmação sobre um
-  // conteúdo que ele nunca leu. As RECUSAS já entregavam este marcador há
-  // tempos (`MARCADOR_NAO_LIDA`, seis caminhos); só a falha permanente não
-  // entregava, e é justamente a que erra por invenção em vez de silêncio.
-  //
-  // O turno que já rodou não volta atrás — o dreno tem teto de espera. O que
-  // isto conserta é todo turno seguinte da conversa, que lê o histórico.
-  //
-  // O `motivo` é o item 2 da #2171: "ninguém tentou" e "tentou e não deu"
-  // eram o MESMO nulo, e o drain nem chegava aqui — ele desistia no teto de
-  // 8 minutos com a coluna ainda nula. Agora todo desfecho terminal da
-  // derivação é `failed` + a razão, gravada em `metadata.media_derived_motivo`,
-  // que é o que o operador lê antes de sair mexendo em Provedores de IA.
-  const markFailed = async (motivo: string) => {
+
+
+  const markFailed = async (reason: string) => {
     return admin.from("messages")
       .update({
-        media_derived_text: MARCADOR_NAO_LIDA,
+        media_derived_text: UNREAD_MARKER,
         media_derived_status: "failed",
-        metadata: { ...(msg.metadata ?? {}), media_derived_motivo: motivo },
+        metadata: { ...(msg.metadata ?? {}), media_derived_motivo: reason },
       })
       .eq("id", msg.id).eq("organization_id", msg.organization_id)
-      // A mesma guarda LGPD do caminho `ready` (#1991): `metadata` aqui é a
-      // foto lida no começo, e a anonimização que acontecer no meio a zera —
-      // regravá-la devolveria à linha redigida o que a cascata apagou.
-      .filter("body", "isdistinct", MENSAGEM_REDIGIDA);
+
+
+
+      .filter("body", "isdistinct", REDACTED_MESSAGE);
   };
 
   try {
@@ -252,71 +195,43 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     if (dl.error || !dl.data) throw new Error(`storage_download_failed: ${dl.error?.message ?? "no_data"}`);
     const buffer = Buffer.from(await dl.data.arrayBuffer());
 
-    // Credencial BYOK da org p/ visão (imagem).
+
     const llmCfg: LlmEdgeConfig = {
       anthropicApiKey: process.env.ANTHROPIC_API_KEY,
       openaiApiKey: process.env.OPENAI_API_KEY,
-      // Sem esta linha, a instalação que escolheu OpenRouter no install.sh (a
-      // primeira opção do menu) não tem chave nenhuma que este seam aceite:
-      // toda derivação de mídia lança LlmNotConfiguredError ANTES de chegar ao
-      // aviso, e o desfecho é 5 tentativas, media_derived_status='failed' e
-      // ZERO avisos na Central — só um logger.error no log do contêiner.
+
+
       openrouterApiKey: process.env.OPENROUTER_API_KEY,
       cacheTtl: "1h",
     };
 
-    // ─── O painel de provedores manda AQUI também ────────────────────────────
-    //
-    // `visao_de_imagem` está no registro de pontos, sem `fixo`, e fora dos
-    // pontos governados pela versão publicada — ou seja, a tela o oferece como
-    // editável. Enquanto este worker resolvia só pela config da organização, o
-    // operador escolhia um modelo com visão, a tela dizia "salvo", a linha
-    // entrava em `ai_purpose_bindings` e a descrição de imagem seguia usando o
-    // modelo padrão. É textualmente a classe de defeito que
-    // `lib/ai/gateway-binding.ts` declara ter vindo matar — três pontos foram
-    // fechados e este ficou igual.
-    //
-    // ⚠️ Resolver primeiro o padrão da organização falha quando a org não tem
-    // credencial padrão (ex.: onboarding com google/gemini sem chave), mesmo com
-    // `visao_de_imagem` configurado e ativo com OpenAI/Anthropic (#1591). Por
-    // isso, tentamos primeiro o binding de visão; se ele não existir ou falhar,
-    // caímos no padrão da organização.
-    const bindingDaVisao = await lerBindingDoPonto(admin, row.organization_id, "visao_de_imagem");
-    // A `base_url` do binding de visão, para descer até o factory do provedor.
-    //
-    // ⚠️ O ponto `visao_de_imagem` aceita um endpoint próprio (é o que o painel
-    // de Provedores oferece), e o TURNO DO AGENTE já o honra: `run-model-call`
-    // chama `factory(config.apiKey, model, decisao.baseUrl ?? undefined)`. Aqui
-    // a chamada era `factory(llm.apiKey, llm.defaultModel ?? "")`, sem o
-    // terceiro argumento — então quem apontava o binding para um gateway
-    // compatível via o factory cair no OPENROUTER_ENDPOINT e a derivação falhar
-    // (ou pior: ir para a internet com a chave do operador), enquanto o mesmo
-    // binding funcionava no chat. Um caminho só: a base_url lida aqui é a mesma
-    // que o turno usa.
-    let baseUrlDaVisao: string | null = null;
-    let llm: Awaited<ReturnType<typeof resolveOrgLlmConfig>> | null = null;
-    // De onde veio o MODELO que vai sair (binding do ponto ou padrão da org) —
-    // é metade do log estruturado da chamada (issue #2377).
-    let origemDoModelo = "padrao";
 
-    if (bindingDaVisao) {
+
+    const bindingOfView = await lerBindingDoPonto(admin, row.organization_id, "visao_de_imagem");
+
+    let baseUrlOfView: string | null = null;
+    let llm: Awaited<ReturnType<typeof resolveOrgLlmConfig>> | null = null;
+
+
+    let originTemplate = "padrao";
+
+    if (bindingOfView) {
       try {
-        const comBinding = await resolveOrgLlmConfig(derivePool(), llmCfg, row.organization_id, {
-          provider: bindingDaVisao.provider,
-          credentialId: bindingDaVisao.credential_id,
+        const withBinding = await resolveOrgLlmConfig(derivePool(), llmCfg, row.organization_id, {
+          provider: bindingOfView.provider,
+          credentialId: bindingOfView.credential_id,
         });
-        llm = { ...comBinding, defaultModel: bindingDaVisao.model_id };
-        origemDoModelo = "binding";
-        // Só vale se a credencial do binding resolveu: no catch abaixo o worker
-        // volta para o padrão da org, e aí o endpoint do padrão é o correto.
-        baseUrlDaVisao = bindingDaVisao.base_url;
+        llm = { ...withBinding, defaultModel: bindingOfView.model_id };
+        originTemplate = "binding";
+
+
+        baseUrlOfView = bindingOfView.base_url;
       } catch (err) {
-        // Binding apontando para provedor sem chave não pode derrubar a
-        // derivação inteira: cai no padrão da organização e AVISA, que é o
-        // desfecho que deixa rastro em vez de silêncio.
+
+
         logger.warn("[media-derive] binding de visão sem credencial utilizável; usando o padrão da org", {
           organization_id: row.organization_id,
-          provider: bindingDaVisao.provider,
+          provider: bindingOfView.provider,
           error: err instanceof Error ? err.message : String(err),
         });
       }
@@ -326,41 +241,23 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
       llm = await resolveOrgLlmConfig(derivePool(), llmCfg, row.organization_id);
     }
 
-    // ─── DE QUEM É O OUVIDO: a escada, não a árvore de if (#2171) ──────────
-    //
-    // O comentário antigo — "a transcrição é SEMPRE do Whisper (api.openai.com),
-    // então precisa de uma chave OpenAI" — era verdadeiro, e é justamente o
-    // defeito: uma organização rodando Gemini com a chave do Google validada
-    // recebia o áudio, não transcrevia, e a falha ficava MUDA. O ponto fixo
-    // `transcricao_de_audio` só fala o protocolo da OpenAI; quem fala o
-    // protocolo do modelo de conversa é a escada em
-    // `lib/messaging/media/escada-de-transcricao.ts`, e é ela quem decide o
-    // degrau. Aqui só se monta a entrada dela.
-    //
-    // O 401 de 09/2025 (chave da Anthropic indo para api.openai.com) continua
-    // tratado: o degrau OpenAI só usa a chave do chat quando o chat É OpenAI;
-    // fora disso resolve a credencial OpenAI à parte (`chaveOpenai` abaixo).
-    // Só áudio e vídeo têm quem transcreva: imagem e documento não precisam
-    // desta pergunta, e fazê-la à toa resolveria o padrão da organização numa
-    // leitura de foto que nunca vai usar o degrau (o teste #1591 cobre justamente
-    // que o binding de visão não dispare uma resolução que ninguém pediu).
-    const precisaTranscricao = msg.type === "audio" || msg.type === "video";
-    let conversa: Awaited<ReturnType<typeof resolveOrgLlmConfig>> | null = llm;
-    if (precisaTranscricao && bindingDaVisao) {
-      // O `llm` acima é o binding de VISÃO. O degrau 3 pede o modelo de
-      // CONVERSA — o padrão da organização, resolvido sem override. Pode não
-      // existir credencial padrão nenhuma; aí o degrau simplesmente não existe
-      // e a escada devolve `nada` com o motivo, em vez de um nulo mudo.
+
+
+    const needsTranscription = msg.type === "audio" || msg.type === "video";
+    let conversation: Awaited<ReturnType<typeof resolveOrgLlmConfig>> | null = llm;
+    if (needsTranscription && bindingOfView) {
+
+
       try {
-        conversa = await resolveOrgLlmConfig(derivePool(), llmCfg, row.organization_id);
+        conversation = await resolveOrgLlmConfig(derivePool(), llmCfg, row.organization_id);
       } catch {
-        conversa = null;
+        conversation = null;
       }
     }
 
-    // Thunk, não valor: a credencial OpenAI só é LIDA se o serviço de
-    // transcrição da instalação (degrau 1) não valer.
-    const chaveOpenai = async (): Promise<string | null> => {
+
+
+    const keyOpenai = async (): Promise<string | null> => {
       if (llm.provider === "openai") return llm.apiKey;
       try {
         const oa = await resolveOrgLlmConfig(derivePool(), llmCfg, row.organization_id, {
@@ -368,28 +265,21 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
         });
         return oa.apiKey;
       } catch {
-        return null; // sem credencial e sem chave da instalação: nenhum degrau OpenAI
+        return null;
       }
     };
 
-    // A escada roda SEMPRE: `deps.transcriber` existe para todo tipo (vídeo
-    // também transcreve), e antes da escada ele era montado sem condicional.
-    // O que é condicional é a PERGUNTA ao modelo de conversa — só áudio e
-    // vídeo precisam de quem ouça, e uma leitura de foto não pode custar uma
-    // resolução de credencial que ninguém pediu (o teste #1591 aperta exatamente
-    // isso: o binding de visão resolve, e mais nada).
-    const decisao: DecisaoDeTranscricao = await decidirTranscricao({
+
+
+    const decision: TranscriptionDecision = await decideTranscription({
       conversa:
-        precisaTranscricao && conversa
-          ? { provider: conversa.provider, apiKey: conversa.apiKey, modelId: conversa.defaultModel }
+        needsTranscription && conversation
+          ? { provider: conversation.provider, apiKey: conversation.apiKey, modelId: conversation.defaultModel }
           : null,
-      chaveOpenai,
-      // Degrau 0: o Scribe que a organização escolheu no painel. Binding
-      // apontando para ElevenLabs sem chave utilizável NÃO derruba a derivação —
-      // a escada segue para o degrau seguinte e o log diz por quê, a mesma
-      // regra do binding de visão acima.
+      chaveOpenai: keyOpenai,
+
       elevenlabsEscolhido: async () => {
-        if (!precisaTranscricao) return null;
+        if (!needsTranscription) return null;
         const binding = await lerBindingDoPonto(admin, row.organization_id, "transcricao_de_audio");
         if (binding?.provider !== "elevenlabs") return null;
         try {
@@ -409,134 +299,78 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     });
     logger.info("[media-derive] transcrição resolvida", {
       organization_id: row.organization_id,
-      origem: decisao.origem,
-      motivo: decisao.motivo,
+      origem: decision.origem,
+      motivo: decision.motivo,
     });
 
-    // ─── `nada` é uma RESPOSTA, não um silêncio ─────────────────────────────
-    //
-    // Antes: sem chave OpenAI o worker gravava um texto-marcador e seguia —
-    // `media_derived_status` acabava em `ready` (ou ficava nulo, quando o
-    // degrau falhava antes). Agora, para áudio sem quem transcreva, o desfecho
-    // é terminal e com causa: `failed` + motivo, que é o item 2 da #2171.
-    if (msg.type === "audio" && !decisao.transcriber) {
-      await markFailed(decisao.motivo);
-      await avisarMidiaNaoLida(
+
+
+    if (msg.type === "audio" && !decision.transcriber) {
+      await markFailed(decision.motivo);
+      await warnMediaNotRead(
         msg.organization_id,
-        rotuloDoTipo,
-        decisao.motivo,
-        "Cadastre a chave do provedor de conversa da organização (Provedores de IA) ou a chave OpenAI que transcreve — depois disso a próxima nota de voz volta a virar texto.",
+        labelType,
+        decision.motivo,
+        "Add the organization's conversation provider key (AI Providers) or the OpenAI key that transcribes — after that the next voice note turns into text again.",
       );
-      return { consumer_key, status: "ok", detail: `transcricao_indisponivel: ${decisao.origem}` };
+      return { consumer_key, status: "ok", detail: `transcricao_indisponivel: ${decision.origem}` };
     }
 
-    // ─── A chave de QUEM vai para o endereço de QUEM ────────────────────────
-    //
-    // `resolveOrgLlmConfig` cai na chave da INSTALAÇÃO (`.env`) quando a
-    // organização não tem credencial própria ativa e validada — é o último
-    // degrau da escada em `credentials.ts`. O endereço, por outro lado, é
-    // escolhido por quem administra a ORGANIZAÇÃO, no painel de Provedores.
-    // Juntando os dois, a chave que paga a conta de todas as empresas da
-    // instalação sai para um endereço que uma delas escolheu. `motivoDaRecusaDeDestino`
-    // não tem nada a dizer sobre isso: ele recusa destino INTERNO, e este caso é
-    // um destino externo perfeitamente público.
-    //
-    // Decisão 22-a do dono do produto: endereço próprio exige chave própria.
-    // Com endereço da organização e chave da instalação, a leitura é RECUSADA
-    // com aviso na Central, em vez de a chave sair. Quem cadastra a credencial
-    // da própria empresa segue funcionando — que é o caminho que o produto já
-    // oferece na mesma tela. O turno do agente aplica o mesmo corte no seam
-    // (`run-model-call.ts`).
-    //
-    // A origem vem do RESOLVEDOR, que é quem sabe qual degrau da escada
-    // escolheu a chave. Até aqui ela era deduzida comparando o plaintext com as
-    // chaves do `.env` — uma segunda cópia da escada, que o chat não tinha e que
-    // divergiria no primeiro degrau novo.
-    const chaveEhDaInstalacao = llm.origemDaChave === "chave_da_instalacao";
 
-    // O 5º argumento é a `base_url` do binding: o factory precisa dela para não
-    // cair no endpoint padrão do provedor (ver o comentário lá em cima).
-    const deps = buildDeriveDeps(llm, decisao, row.organization_id, admin, baseUrlDaVisao, chaveEhDaInstalacao, origemDoModelo);
+
+    const keyIsOfInstallation = llm.origemDaChave === "chave_da_instalacao";
+
+
+
+    const deps = buildDeriveDeps(llm, decision, row.organization_id, admin, baseUrlOfView, keyIsOfInstallation, originTemplate);
 
     const text = await deriveMediaText(msg.type, buffer, msg.media_mime ?? "application/octet-stream", deps);
 
-    // ─── Transcrição que veio VAZIA também é `failed` + motivo (#2171) ──────
-    //
-    // Um provedor que responde 200 sem nada fazia o worker gravar `ready` com
-    // `media_derived_text=''`: o turno seguia sem a mensagem, o operador via
-    // "pronto" no painel e ninguém sabia por quê. Silêncio pro cliente com
-    // status de sucesso é pior que o nulo — era o mesmo defeito de olhar.
+
+
     if (msg.type === "audio" && !text.trim()) {
-      const motivo =
-        `o modelo devolveu a transcrição do áudio vazia (${decisao.origem}: ${decisao.motivo})`;
-      await markFailed(motivo);
-      await avisarMidiaNaoLida(
+      const reason =
+        `the model returned an empty audio transcription (${decision.origem}: ${decision.motivo})`;
+      await markFailed(reason);
+      await warnMediaNotRead(
         msg.organization_id,
-        rotuloDoTipo,
-        motivo,
-        "O provedor respondeu sem texto. Confira o modelo em Provedores de IA: se ele aceita áudio mas devolve vazio, troque por outro modelo com capacidade audio.",
+        labelType,
+        reason,
+        "The provider responded without text. Check the model in AI Providers: if it accepts audio but returns empty, switch to another model with audio capability.",
       );
       return { consumer_key, status: "ok", detail: "transcricao_vazia" };
     }
 
-    // ─── LGPD: nunca gravar transcrição em mensagem já redigida (#1991) ────
-    //
-    // A anonimização apaga o body (vira `'[mensagem anonimizada]'`) e zera a
-    // mídia. Se a virada acontece ENTRE a leitura desta mensagem e esta
-    // gravação, a linha já está redigida — e este UPDATE regravaria o
-    // `media_derived_text` que a cascata LGPD mandou zerar (a varredura diária
-    // do passo 9 só alcança em D+1). A guarda `body IS DISTINCT FROM '[...]'`
-    // faz o PostgREST casar ZERO linhas; conferimos o resultado para não
-    // devolver "ok" sobre uma escrita que o banco recusou.
-    //
-    // `isdistinct`, nunca `neq`: áudio sem legenda tem body NULL, e
-    // `NULL <> '...'` é NULL — o `neq` recusaria TODA nota de voz.
-    const { data: gravados, error: erroDaGravacao } = await admin
+
+
+    const { data: recorded, error: errorOfRecording } = await admin
       .from("messages")
       .update({ media_derived_text: text, media_derived_status: "ready" })
       .eq("id", msg.id)
       .eq("organization_id", msg.organization_id)
-      .filter("body", "isdistinct", MENSAGEM_REDIGIDA)
+      .filter("body", "isdistinct", REDACTED_MESSAGE)
       .select("id");
-    if (erroDaGravacao) return { consumer_key, status: "error", detail: erroDaGravacao.message };
-    if (!gravados || gravados.length === 0) {
+    if (errorOfRecording) return { consumer_key, status: "error", detail: errorOfRecording.message };
+    if (!recorded || recorded.length === 0) {
       return { consumer_key, status: "skipped", detail: "message_redacted" };
     }
-    // #2210 — o texto chegou. Se o turno já tiver rodado SEM ele e tiver
-    // passado a conversa para humano por "não há transcrição de texto", é aqui
-    // que a falha transitória deixa de ser permanente: a reação corrige o
-    // motivo gravado (o banco já o desmentiu), devolve pela MESMA função do
-    // botão "Devolver ao automático" e reenfileira o turno tardio.
-    await reagirAConclusaoDeDerivacao(admin, {
+
+
+    await reactToReferralCompletion(admin, {
       organizationId: msg.organization_id,
       conversationId: msg.conversation_id,
       messageId: msg.id,
       requestId: row.id,
     });
-    // ─── O pedido DITO no áudio, agora que ele virou texto (#2233) ──────────
-    //
-    // A cascata da onda 3 sobre a transcrição — a regra de hoje e, só onde ela
-    // disse não, o Jev —, que é o que faz um "não quero mais receber" falado
-    // ser tratado como o escrito. Aqui e não na ingestão: o `body` do áudio
-    // chegou vazio, e é o caminho que grava o bloqueio quem não o enxergava.
-    //
-    // Só ÁUDIO, só ENTRADA e nunca áudio do atendente (`user` /
-    // `external_device`): imagem e documento derivam DESCRIÇÃO, não fala, e
-    // rolar a regra sobre "o cliente mandou um comprovante" seria caçar
-    // palavra em texto que ninguém disse. A mensagem redigida já ficou de fora
-    // em cima: a gravação acima só escreve quando `body` não é a linha
-    // anonimizada (#1991 / #2191), e é depois dela que este caminho roda.
-    //
-    // Nada aqui bloqueia, passa, cala ou responde — só o aviso na Central
-    // (ver `./media-derive-worker.pedidos.ts`), e uma falha vira log: o áudio
-    // já virou texto, que era o que a derivação existia para conseguir.
+
+
     if (
       msg.type === "audio" &&
       msg.direction === "inbound" &&
-      !ENVIADO_POR_PESSOA.has(msg.sent_via ?? "") &&
+      !SENT_BY_PERSON.has(msg.sent_via ?? "") &&
       text.trim() !== ""
     ) {
-      await avaliarPedidosFalados(admin, {
+      await evaluateSpokenRequests(admin, {
         organizationId: msg.organization_id,
         messageId: msg.id,
         conversationId: msg.conversation_id,
@@ -547,16 +381,16 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     return { consumer_key, status: "ok" };
   } catch (err) {
     if (err instanceof TranscriptionTooLargeError) {
-      const motivo = "o áudio excede o limite de 25 MB da transcrição pela OpenRouter e não foi enviado ao serviço";
+      const reason = "the audio exceeds OpenRouter's 25 MB transcription limit and wasn't sent to the service";
       try {
-        const { error } = await markFailed(motivo);
+        const { error } = await markFailed(reason);
         if (error) return { consumer_key, status: "error", detail: "failed_status_update_failed" };
       } catch {
         return { consumer_key, status: "error", detail: "failed_status_update_failed" };
       }
-      await avisarMidiaNaoLida(
-        msg.organization_id, rotuloDoTipo, motivo,
-        "Envie um áudio menor, de até 25 MB, para que o conteúdo possa ser transcrito.",
+      await warnMediaNotRead(
+        msg.organization_id, labelType, reason,
+        "Send a smaller audio, up to 25 MB, so the content can be transcribed.",
       );
       return { consumer_key, status: "skipped", detail: "transcription_audio_too_large" };
     }
@@ -564,46 +398,15 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
     if (row.attempts >= DRAIN_MAX_ATTEMPTS - 1) {
       logger.error("[media-derive] failed permanently", { message_id: msg.id, detail });
       await markFailed(
-        `a derivação da ${rotuloDoTipo} falhou em todas as tentativas: ${detail.slice(0, 200)}`,
+        `the derivation of ${labelType} failed on every attempt: ${detail.slice(0, 200)}`,
       );
-      // ─── E AVISA. Desistir calado era o desfecho mais comum ────────────────
-      //
-      // As recusas que este worker já sabia explicar — modelo sem visão,
-      // provedor indisponível, falta de chave da OpenAI para transcrever —
-      // abrem `midia_nao_lida` lá embaixo, e por isso pareciam cobrir o
-      // assunto. Não cobriam: o que estoura como EXCEÇÃO (credencial recusada,
-      // modelo que a conta não pode usar, tempo esgotado, e também o download
-      // do Storage que falhou) cai aqui, marcava `failed` e não dizia nada.
-      //
-      // Medido numa VPS em produção (org real, 14/09): quatro imagens JPEG com
-      // `media_derived_status='failed'`, os quatro eventos mortos em
-      // `event_log` com "The model `claude-sonnet-5` does not exist or you do
-      // not have access to it" — e a Central com ZERO avisos de mídia.
-      //
-      // O QUE A CENTRAL MOSTRA NESTA TENTATIVA: dois avisos, não um. Este
-      // handler devolve `error` na tentativa em que `drainEventLog` desiste
-      // (`row.attempts + 1 >= 5`, o mesmo limiar de `DRAIN_MAX_ATTEMPTS`), e o
-      // dreno abre `event_dead` para o evento morto. Cada um só abre se não
-      // houver outro da mesma família aberto na organização — então, numa pane,
-      // são no máximo um de cada. O `event_dead` diz que um processamento
-      // parou; este diz o que fazer (a orientação da política aponta
-      // Provedores de IA).
-      //
-      // O marcador de "não consegui interpretar" agora É gravado por
-      // `markFailed` — a consequência é a mesma das recusas dali em diante. O
-      // que continua valendo é o turno que já correu: ele seguiu sem o texto,
-      // dentro do teto de espera do dreno do agent-engine, e por isso a frase
-      // fala do PRÓXIMO turno, não do que passou.
-      //
-      // O `detail` entra porque é a frase do PROVEDOR, e é ela que distingue
-      // "chave errada" de "modelo que sua conta não assina" — duas ações
-      // diferentes para quem opera. Mas entra no FIM, como detalhe técnico:
-      // é inglês de API, e quem lê a Central não programa.
-      await avisarMidiaNaoLida(
+
+
+      await warnMediaNotRead(
         msg.organization_id,
-        rotuloDoTipo,
-        "a leitura deu erro em todas as tentativas, ao abrir o arquivo ou ao chamar o provedor de IA",
-        "O conteúdo do arquivo não chegou ao agente. Da próxima mensagem em diante ele sabe que houve um arquivo que não deu para ler, e responde avisando em vez de supor o que estava nele.",
+        labelType,
+        "reading failed on every attempt, when opening the file or calling the AI provider",
+        "The file's content didn't reach the agent. From the next message on it knows there was a file it couldn't read, and replies saying so instead of guessing what was in it.",
         detail.slice(0, 200),
       );
     }
@@ -611,12 +414,7 @@ export async function deriveMessageMedia(row: EventRow): Promise<HandlerResult> 
   }
 }
 
-/**
- * Lê o binding de um ponto. Fora do `gateway-binding.ts` de propósito: aquele
- * módulo devolve um `LanguageModel` pronto do SDK, e aqui o que se precisa é do
- * par provider/modelo/credencial para alimentar `resolveOrgLlmConfig`, que é
- * quem sabe decifrar a chave BYOK desta organização.
- */
+
 async function lerBindingDoPonto(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -654,30 +452,21 @@ async function lerBindingDoPonto(
 
 function buildDeriveDeps(
   llm: Pick<OrgLlmConfig, "provider" | "apiKey" | "defaultModel" | "orcamento" | "orcamentoIndisponivelPorque" | "origemDaChave" | "params">,
-  decisao: DecisaoDeTranscricao,
+  decision: TranscriptionDecision,
   orgId: string,
   admin: ReturnType<typeof createAdminClient>,
-  // Endpoint próprio do binding de visão, quando houver. `null` = usa o padrão
-  // do provedor, que é o comportamento do turno do agente sem `baseUrl`.
-  baseUrlDaVisao: string | null = null,
-  chaveEhDaInstalacao = false,
-  // De onde veio o MODELO (issue #2377): o log da recusa de par precisa dizer
-  // se veio do binding do ponto ou do padrao da organizacao.
-  origemDoModelo = "padrao",
+
+
+  baseUrlOfView: string | null = null,
+  keyIsOfInstallation = false,
+
+
+  originTemplate = "padrao",
 ): DeriveDeps {
   const registry = createDefaultRegistry();
-  // Thunk, não consulta: nada vai ao banco até a visão ser de fato perguntada,
-  // e num provedor direto `visaoEmVigor` nem pergunta.
-  //
-  // ⚠️ Por que a consulta é escrita aqui, e também em `media-parts.ts`, em vez de
-  // morar num helper compartilhado: casar o client do Supabase contra a interface
-  // estreita de um helper faz o checador estourar em TS2589 ("type instantiation
-  // is excessively deep") — é o parser de colunas do PostgREST, não uma
-  // incompatibilidade real. E ele estoura de forma DESIGUAL: `tsc --noEmit`
-  // passava e o `next build` reprovava, no mesmo arquivo e na mesma linha, o que
-  // torna o helper uma armadilha que só aparece no CI. O que precisava ser único
-  // é a REGRA, e ela é: `visaoEmVigor` decide, aqui e em `media-parts.ts`.
-  const catalogo = async (): Promise<boolean | null> => {
+
+
+  const catalog = async (): Promise<boolean | null> => {
     const { data } = await admin
       .from("ai_models")
       .select("supports_vision")
@@ -687,14 +476,9 @@ function buildDeriveDeps(
       .maybeSingle();
     return data?.supports_vision ?? null;
   };
-  // O gate de orçamento do seam, não uma cópia: mesmo veredito, mesmo item
-  // `budget_exceeded` na Central, mesma linha `orcamento_esgotado` em
-  // Execuções. Vale para toda chamada de LLM cobrada por token que este
-  // worker faz — a visão e o degrau 4 da transcrição (o modelo de conversa da
-  // organização). Os serviços dos degraus 1 a 3 conservam o comportamento
-  // anterior, sem este gate de LLM. O custo informado pela OpenRouter pode
-  // entrar na soma de gastos; sua ausência continua null, sem estimativa.
-  const barradoPeloTeto = async (d: {
+
+
+  const blockedByCeiling = async (d: {
     tipo: "imagem" | "áudio";
     oQueNaoSaiu: string;
     purpose: string;
@@ -703,14 +487,14 @@ function buildDeriveDeps(
     origem: string;
   }): Promise<boolean> => {
     try {
-      await aplicarOrcamento({
+      await applyBudget({
         db: derivePool(),
         organizationId: orgId,
         orcamentoDaConfig: llm.orcamento,
         orcamentoIndisponivelPorque: llm.orcamentoIndisponivelPorque,
-        // A mesma chave efetiva do seam: a tela de admin vence, o `.env` é o piso.
-        chave: chaveDeOrcamentoDaInstalacao(normalizarChaveDeOrcamento(env.AI_BUDGET_ENFORCEMENT)),
-        // O teto do PLANO só vincula a chave da instalação (cobrança do revendedor §5).
+
+        chave: installationBudgetKey(normalizeBudgetKey(env.AI_BUDGET_ENFORCEMENT)),
+
         origemDaChave: llm.origemDaChave,
         purpose: d.purpose,
         provider: d.provider,
@@ -722,327 +506,264 @@ function buildDeriveDeps(
       return false;
     } catch (err) {
       if (!(err instanceof LlmBudgetExceededError)) throw err;
-      await avisarMidiaNaoLida(
+      await warnMediaNotRead(
         orgId,
         d.tipo,
-        `o limite de gasto com IA deste mês foi atingido e a IA está configurada para parar nele, então ${d.oQueNaoSaiu} ao provedor`,
-        "Enquanto o limite valer, a IA também não responde: as conversas vão para a fila de atendimento humano.",
+        `this month's AI spending limit was reached and the AI is set to stop at it, so ${d.oQueNaoSaiu} to the provider`,
+        "While the limit applies, the AI doesn't reply either: conversations go to the human support queue.",
         undefined,
-        "Para resolver, suba o limite ou desligue a parada em Uso de IA › Orçamento.",
+        "To fix it, raise the limit or turn off the stop in AI Usage › Budget.",
       );
       return true;
     }
   };
   const describeImage: DeriveDeps["describeImage"] = async (buffer, mime) => {
-    // ⚠️ A resposta é resolvida AQUI, não na montagem das deps, porque num
-    // roteador ela depende do catálogo e a consulta é assíncrona. Antes disto
-    // a pergunta ia direto ao registro, que num roteador responde pelo prefixo
-    // do fabricante: `openai/gpt-3.5-turbo` era dado como capaz de ver, a
-    // chamada de visão saía e o aviso ao operador nunca abria.
-    const visao = await visaoEmVigor({
+
+
+    const view = await effectiveVision({
       provider: llm.provider,
       modelId: llm.defaultModel ?? "",
-      catalogo,
+      catalogo: catalog,
     });
-    const visionCapable = visao.enxerga;
-    // ─── Falha VISÍVEL, não string vazia ────────────────────────────────────
-    //
-    // Antes daqui, modelo sem visão devolvia "" e pronto: o cliente mandava a
-    // foto do produto ou o comprovante, o agente respondia como se nada tivesse
-    // chegado, e não havia erro, log nem aviso em lugar nenhum. Para quem
-    // instalou, o produto parecia estar ignorando o cliente de propósito.
-    //
-    // Agora o texto derivado DIZ que a mídia não pôde ser lida — o agente passa
-    // a saber que recebeu algo que não consegue interpretar, em vez de achar
-    // que a mensagem veio vazia — e um aviso abre na Central para o operador
-    // poder agir (invariante 7 da doutrina do Sistema Vivo: todo laço se fecha).
+    const visionCapable = view.enxerga;
+
+
     if (!visionCapable) {
-      // "não sei" e "não consegue" são estados diferentes, e o aviso precisa
-      // dizer qual é. Um modelo que este registro não conhece cai em
-      // `{image:false}` por conservadorismo — afirmar ao operador que ele "não
-      // enxerga imagens" seria gravar uma alegação que ninguém verificou (e
-      // era o que acontecia com todo modelo da OpenRouter).
-      const motivo = visao.sabemos
-        ? `o modelo ${llm.defaultModel ?? "configurado"} não enxerga imagens`
-        : `não sei se o modelo ${llm.defaultModel ?? "configurado"} enxerga imagens, ` +
-          `então não arrisquei enviar a foto — escolha um modelo do catálogo em Agente de IA → Provedores`;
-      await avisarMidiaNaoLida(orgId, "imagem", motivo);
-      return MARCADOR_NAO_LIDA;
+
+
+      const reason = view.sabemos
+        ? `the model ${llm.defaultModel ?? "configurado"} doesn't see images`
+        : `I don't know whether the model ${llm.defaultModel ?? "configurado"} sees images, so I didn't risk sending the photo — choose a model from the catalog in AI Agent → Providers`;
+      await warnMediaNotRead(orgId, "imagem", reason);
+      return UNREAD_MARKER;
     }
-    // O endereço é escolhido por quem administra a instalação (o campo de
-    // endereço do binding) e a chamada leva a chave do provedor no cabeçalho:
-    // sem esta recusa, um destino interno — o metadata da nuvem, o Postgres do
-    // compose — recebe credencial da instalação e ainda pode devolver resposta
-    // forjada ao agente. Mesma recusa das saídas de webhook, e antes de a
-    // chave sair daqui.
-    // Endereço escolhido pela organização + chave da instalação: a recusa vem
-    // ANTES da checagem de destino, porque aqui nem o endereço mais público do
-    // mundo torna a saída aceitável — o que está errado é de quem é a chave.
-    if (baseUrlDaVisao && chaveEhDaInstalacao) {
-      await avisarMidiaNaoLida(
+
+
+    if (baseUrlOfView && keyIsOfInstallation) {
+      await warnMediaNotRead(
         orgId,
         "imagem",
-        "o endereço de IA configurado para esta empresa só é usado com a credencial dela: cadastre a chave da empresa em Agente de IA e Provedores, ou tire o endereço próprio para voltar ao provedor padrão da instalação",
+        "the AI address set for this company is only used with its own credential: add the company's key in AI Agent and Providers, or remove the custom address to go back to the installation's default provider",
       );
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
-    if (baseUrlDaVisao) {
-      const recusa = await motivoDaRecusaDeDestino(baseUrlDaVisao, "organizacao");
-      if (recusa) {
-        await avisarMidiaNaoLida(
+    if (baseUrlOfView) {
+      const refusal = await destinationRejectionReason(baseUrlOfView, "organizacao");
+      if (refusal) {
+        await warnMediaNotRead(
           orgId,
           "imagem",
-          "o endereço configurado para a visão não foi aceito como destino, então não enviei a imagem nem a chave para lá — confira o endereço do provedor em Agente de IA e Provedores; endereço escolhido pela empresa não pode apontar para a rede interna do servidor",
+          "the address set for vision wasn't accepted as a destination, so I didn't send the image or the key there — check the provider's address in AI Agent and Providers; an address chosen by the company can't point to the server's internal network",
           undefined,
-          recusa,
+          refusal,
         );
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
     }
     const factory = registry[llm.provider];
     if (!factory) {
-      await avisarMidiaNaoLida(orgId, "imagem", `o provedor ${llm.provider} não está disponível nesta instalação`);
-      return MARCADOR_NAO_LIDA;
+      await warnMediaNotRead(orgId, "imagem", `the provider ${llm.provider} isn't available on this installation`);
+      return UNREAD_MARKER;
     }
-    // ─── O PAR ANTES DE ENVIAR A FOTO ──────────────────────────────────────
-    //
-    // Caminho especializado: era um dos que falhavam sozinhos enquanto o
-    // atendimento de texto ia bem, porque o `default_model` resolvido aqui
-    // podia ser um id da Anthropic sobre o provedor da OpenAI (issue #2377).
-    // A recusa abre o MESMO aviso da Central das outras de mídia — o operador
-    // vê o motivo em vez de o worker tentar de novo até esgotar — e o log leva
-    // provedor, modelo, propósito e origem da configuração.
-    const parDaVisao = validarParProvedorModelo(llm.provider, llm.defaultModel ?? "");
-    if (!parDaVisao.valido) {
+
+
+    const pairOfView = validateProviderModelPair(llm.provider, llm.defaultModel ?? "");
+    if (!pairOfView.valido) {
       logger.warn("ia: par provedor+modelo recusado antes da chamada", {
         organization_id: orgId,
         purpose: "visao_de_imagem",
         provider: llm.provider,
         model: llm.defaultModel ?? "",
-        origem_da_configuracao: origemDoModelo,
-        motivo: parDaVisao.motivo,
+        origem_da_configuracao: originTemplate,
+        motivo: pairOfView.motivo,
       });
-      await avisarMidiaNaoLida(orgId, "imagem", parDaVisao.motivo);
-      return MARCADOR_NAO_LIDA;
+      await warnMediaNotRead(orgId, "imagem", pairOfView.motivo);
+      return UNREAD_MARKER;
     }
-    const modelo = llm.defaultModel ?? "";
-    // ─── O TETO DE GASTO, ANTES DE SAIR BYTE ───────────────────────────────
-    //
-    // A visão grava custo em `llm_calls` e soma no gasto do mês, mas chama o
-    // provedor fora do `runModelCall` — então o "Parar a IA ao chegar no
-    // limite" barrava o atendimento e deixava a foto seguir saindo, paga.
-    // Fica depois de `validarParProvedorModelo` pela razão do seam: a recusa
-    // grava o modelo em `llm_calls` (`model text not null`), e antes dessa
-    // validação o nome não é confiável — gravar um valor inventado numa tabela
-    // de auditoria é pior que a linha faltando. De quebra, não se consulta o
-    // gasto de uma chamada que a configuração já impediu.
+    const template = llm.defaultModel ?? "";
+
+
     if (
-      await barradoPeloTeto({
+      await blockedByCeiling({
         tipo: "imagem",
-        oQueNaoSaiu: "a foto não foi enviada",
-        purpose: PONTO_VISAO_DE_IMAGEM,
+        oQueNaoSaiu: "the photo wasn't sent",
+        purpose: IMAGE_VISION_POINT,
         provider: llm.provider,
-        model: modelo,
-        origem: origemDoModelo,
+        model: template,
+        origem: originTemplate,
       })
     ) {
-      return MARCADOR_NAO_LIDA;
+      return UNREAD_MARKER;
     }
-    const inicio = Date.now();
-    let res: Awaited<ReturnType<typeof generateText>>;
+    const start = Date.now();
+    let response: Awaited<ReturnType<typeof generateText>>;
     try {
-      res = await generateText({
-        model: factory(llm.apiKey, modelo, baseUrlDaVisao ?? undefined),
+      response = await generateText({
+        model: factory(llm.apiKey, template, baseUrlOfView ?? undefined),
         messages: [
           {
             role: "user",
             content: [
-              { type: "text", text: "Descreva objetivamente esta imagem em 1-2 frases, em português, para um atendente de vendas entender o que o cliente enviou." },
-              // AI SDK v7: file part com mediaType (o antigo image part é deprecated).
+              { type: "text", text: "Objectively describe this image in 1-2 sentences, in English, so a sales agent understands what the customer sent." },
+
               { type: "file", data: buffer, mediaType: mime.split(";")[0]! },
             ],
           },
         ],
-        // Sem teto, a OpenRouter reserva o MÁXIMO do modelo contra o saldo da
-        // chave e recusa com crédito baixo. O mesmo teto das respostas do
-        // agente: o que a organização configurou, ou 4096, muito acima da
-        // saída medida (máx. 182 tokens).
-        maxOutputTokens: tetoDeSaida(tetoDeSaidaDaOrganizacao(llm.params), undefined),
+
+
+        maxOutputTokens: outputCap(organizationOutputCap(llm.params), undefined),
       });
     } catch (err) {
-      registrarChamadaDeMidia(admin, orgId, () =>
-        linhaDeFalha(err, { purpose: PONTO_VISAO_DE_IMAGEM, provider: llm.provider, model: modelo, inicio }),
+      recordCallOfMedia(admin, orgId, () =>
+        rowOfFailure(err, { purpose: IMAGE_VISION_POINT, provider: llm.provider, model: template, inicio: start }),
       );
       throw err;
     }
-    registrarChamadaDeMidia(admin, orgId, () => {
-      const latency_ms = Date.now() - inicio;
-      const uso = {
-        inputTokens: res.usage.inputTokens ?? 0,
-        outputTokens: res.usage.outputTokens ?? 0,
-        cacheReadTokens: res.usage.inputTokenDetails.cacheReadTokens ?? 0,
-        cacheWriteTokens: res.usage.inputTokenDetails.cacheWriteTokens ?? 0,
+    recordCallOfMedia(admin, orgId, () => {
+      const latency_ms = Date.now() - start;
+      const use = {
+        inputTokens: response.usage.inputTokens ?? 0,
+        outputTokens: response.usage.outputTokens ?? 0,
+        cacheReadTokens: response.usage.inputTokenDetails.cacheReadTokens ?? 0,
+        cacheWriteTokens: response.usage.inputTokenDetails.cacheWriteTokens ?? 0,
       };
-      const linhaCom = (cost_cents: number | null): ChamadaDeMidia => ({
-        purpose: PONTO_VISAO_DE_IMAGEM,
+      const rowWith = (cost_cents: number | null): CallOfMedia => ({
+        purpose: IMAGE_VISION_POINT,
         provider: llm.provider,
-        model: modelo,
-        input_tokens: uso.inputTokens,
-        output_tokens: uso.outputTokens,
-        cache_read_tokens: uso.cacheReadTokens,
-        cache_write_tokens: uso.cacheWriteTokens,
+        model: template,
+        input_tokens: use.inputTokens,
+        output_tokens: use.outputTokens,
+        cache_read_tokens: use.cacheReadTokens,
+        cache_write_tokens: use.cacheWriteTokens,
         cost_cents,
         latency_ms,
       });
-      // A mesma régua do seam: tabela estática primeiro; o catálogo da instalação só
-      // quando ela não conhece o modelo — e depois de o texto já ter voltado.
-      return custoComCatalogo(modelo, llm.provider, uso, linhaCom);
+
+
+      return costWithCatalog(template, llm.provider, use, rowWith);
     });
-    return res.text;
+    return response.text;
   };
-  // Sem chave OpenAI não há como transcrever: devolver string vazia é honesto
-  // (o derivado fica vazio e o marcador "[áudio]" continua valendo) e evita o
-  // loop de 401 que retentava a cada drain.
-  const semTranscricao: DeriveDeps["transcriber"] = {
+
+
+  const withoutTranscription: DeriveDeps["transcriber"] = {
     transcribe: async () => {
-      // Mesma razão da visão: devolver "" fazia o agente responder ao áudio
-      // como se ele não existisse. O aviso é o que dá ao operador a chance
-      // de cadastrar a chave — sem ele, o sintoma é indistinguível de "o
-      // agente é ruim".
-      await avisarMidiaNaoLida(orgId, "áudio", "falta uma chave da OpenAI para transcrever");
-      return MARCADOR_NAO_LIDA;
+
+
+      await warnMediaNotRead(orgId, "áudio", "an OpenAI key is missing to transcribe");
+      return UNREAD_MARKER;
     },
   };
-  // O endereço do serviço de transcrição vem do .env da instalação e a chamada
-  // leva a chave no cabeçalho: mesma recusa do endereço da visão, e antes de a
-  // chave sair daqui.
-  const transcriberDeServico = (
-    servico: NonNullable<DeriveDeps["transcriber"]>,
+
+
+  const transcriberOfService = (
+    service: NonNullable<DeriveDeps["transcriber"]>,
   ): DeriveDeps["transcriber"] => ({
     transcribe: async (audio, mime) => {
-      const enderecoDoServico = env.TRANSCRIPTION_BASE_URL;
-      const recusa = enderecoDoServico
-        ? await motivoDaRecusaDeDestino(enderecoDoServico, "instalacao")
+      const addressDoService = env.TRANSCRIPTION_BASE_URL;
+      const refusal = addressDoService
+        ? await destinationRejectionReason(addressDoService, "instalacao")
         : null;
-      if (recusa) {
-        await avisarMidiaNaoLida(
+      if (refusal) {
+        await warnMediaNotRead(
           orgId,
           "áudio",
-          "o endereço configurado para a transcrição não foi aceito como destino, então não enviei o áudio nem a chave para lá — confira TRANSCRIPTION_BASE_URL; se o serviço roda na rede interna, quem administra a instalação libera o endereço em Administração › Destinos internos",
+          "the address set for transcription wasn't accepted as a destination, so I didn't send the audio or the key there — check TRANSCRIPTION_BASE_URL; if the service runs on the internal network, whoever administers the installation allows the address in Administration › Internal destinations",
           undefined,
-          recusa,
+          refusal,
         );
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
-      return servico.transcribe(audio, mime);
+      return service.transcribe(audio, mime);
     },
   });
-  // As três chaves da transcrição vêm do `env` — a MESMA régua do app
-  // (`lib/env.ts`), não do `process.env` cru: o schema é quem dá o default e
-  // quem recusa valor malformado, e uma leitura paralela aqui divergiria no dia
-  // em que a régua mudasse — sem ninguém ver, porque este arquivo roda no
-  // worker, não no Next. Não é dependência nova: o worker já carrega o módulo
-  // por `lib/supabase/admin`.
-  // ─── O degrau que a ESCADA escolheu, com a recusa onde ela vale ──────────
-  //
-  // Só o degrau 1 (o serviço de transcrição do `.env`) aponta para um
-  // endereço configurado à mão — por isso é o único que ainda passa pela
-  // recusa de destino interno antes da chave sair. Os degraus 2, 3 e 4 vão para
-  // o endereço público do provedor com a chave da própria organização.
-  // `semTranscricao` continua sendo o fallback de quem não é áudio (vídeo e
-  // imagem têm o caminho deles), porque o degrau 5 `nada` já foi tratado no
-  // corpo do handler — lá em cima, com `failed` + motivo.
-  //
-  // Todo degrau que transcreve passa por `comCustoRegistrado`: a chamada paga
-  // vira linha em `llm_calls`, sucesso ou falha. O provedor do serviço da
-  // instalação com endereço próprio não é sabido — chute viraria estatística.
-  const comCusto = (servico: TranscriptionProvider): TranscriptionProvider =>
-    comCustoRegistrado(servico, {
+
+
+  const withCost = (service: TranscriptionProvider): TranscriptionProvider =>
+    withCostRegistered(service, {
       admin,
       orgId,
       provider:
-        decisao.origem === "servico_da_instalacao" && env.TRANSCRIPTION_BASE_URL
+        decision.origem === "servico_da_instalacao" && env.TRANSCRIPTION_BASE_URL
           ? "desconhecido"
-          : decisao.anuncio.provider,
-      model: decisao.anuncio.modelId ?? "desconhecido",
-      origem: decisao.origem,
+          : decision.anuncio.provider,
+      model: decision.anuncio.modelId ?? "desconhecido",
+      origem: decision.origem,
     });
-  // O degrau 4 é o modelo de conversa da organização: chamada de LLM cobrada
-  // por token, então passa pelo teto antes de o áudio sair, como a visão.
-  const transcriberDoModelo = (servico: TranscriptionProvider): TranscriptionProvider => ({
+
+
+  const transcriberTemplate = (service: TranscriptionProvider): TranscriptionProvider => ({
     transcribe: async (audio, mime) => {
       if (
-        await barradoPeloTeto({
+        await blockedByCeiling({
           tipo: "áudio",
-          oQueNaoSaiu: "o áudio não foi enviado",
-          purpose: PONTO_TRANSCRICAO_DE_AUDIO,
-          provider: decisao.anuncio.provider,
-          model: decisao.anuncio.modelId ?? "",
-          origem: decisao.origem,
+          oQueNaoSaiu: "the audio wasn't sent",
+          purpose: AUDIO_TRANSCRIPTION_POINT,
+          provider: decision.anuncio.provider,
+          model: decision.anuncio.modelId ?? "",
+          origem: decision.origem,
         })
       ) {
-        return MARCADOR_NAO_LIDA;
+        return UNREAD_MARKER;
       }
-      return servico.transcribe(audio, mime);
+      return service.transcribe(audio, mime);
     },
   });
-  const transcriber: DeriveDeps["transcriber"] = !decisao.transcriber
-    ? semTranscricao
-    : decisao.origem === "servico_da_instalacao"
-      ? transcriberDeServico(comCusto(decisao.transcriber))
-      : decisao.origem === "modelo_da_organizacao"
-        ? transcriberDoModelo(comCusto(decisao.transcriber))
-        : comCusto(decisao.transcriber);
+  const transcriber: DeriveDeps["transcriber"] = !decision.transcriber
+    ? withoutTranscription
+    : decision.origem === "servico_da_instalacao"
+      ? transcriberOfService(withCost(decision.transcriber))
+      : decision.origem === "modelo_da_organizacao"
+        ? transcriberTemplate(withCost(decision.transcriber))
+        : withCost(decision.transcriber);
   return {
     transcriber,
     describeImage,
     extractPdf: extractPdfText,
-    // Onda 3.1: vídeo → ffmpeg (áudio+frames) reusando transcrição e visão da org.
+
     deriveVideo: (buffer) => deriveVideoText(buffer, { transcriber, describeImage }),
   };
 }
 
-/** A linha de `llm_calls` de uma chamada deste worker, sem a organização. */
-interface ChamadaDeMidia {
-  purpose: typeof PONTO_VISAO_DE_IMAGEM | typeof PONTO_TRANSCRICAO_DE_AUDIO;
+
+interface CallOfMedia {
+  purpose: typeof IMAGE_VISION_POINT | typeof AUDIO_TRANSCRIPTION_POINT;
   provider: string;
   model: string;
   input_tokens: number;
   output_tokens: number;
   cache_read_tokens: number;
   cache_write_tokens: number;
-  /** null = preço desconhecido; 0 diria "grátis" à tela de uso e ao teto. */
+
   cost_cents: number | null;
   latency_ms: number;
-  /**
-   * Na transcrição, o degrau da escada que ouviu o áudio. É o que separa a
-   * ausência de custo informado por serviço (degraus 1 a 3) do preço de LLM
-   * desconhecido (degrau 4), que acende o aviso.
-   */
-  origem_da_escolha?: OrigemDaTranscricao;
-  /** Ausente = `ok`. */
+
+
+
+
+  origem_da_escolha?: TranscriptionOrigin;
+
   status?: "erro";
   error_code?: string;
   error_message?: string;
   http_status?: number | null;
 }
 
-/**
- * A linha de uma chamada que SAIU e falhou no provedor. Sem ela a tabela que
- * explica ficava vazia justo no caso que precisa de explicação (a mesma lição
- * de `registrarFalha` em `run-model-call.ts`, cuja classificação é reusada para
- * as duas telas darem o mesmo nome ao mesmo erro).
- */
-function linhaDeFalha(
+
+
+
+
+function rowOfFailure(
   err: unknown,
   d: {
-    purpose: ChamadaDeMidia["purpose"];
+    purpose: CallOfMedia["purpose"];
     provider: string;
     model: string;
     inicio: number;
-    origem?: OrigemDaTranscricao;
+    origem?: TranscriptionOrigin;
   },
-): ChamadaDeMidia {
+): CallOfMedia {
   return {
     purpose: d.purpose,
     provider: d.provider,
@@ -1055,54 +776,40 @@ function linhaDeFalha(
     cost_cents: null,
     latency_ms: Date.now() - d.inicio,
     status: "erro",
-    ...normalizarErro(err),
+    ...normalizeError(err),
   };
 }
 
-/**
- * Grava em `llm_calls` uma chamada que JÁ saiu — visão, transcrição e os frames
- * de vídeo, que passam pelas mesmas deps —, deu certo ou falhou. Sem esta linha
- * o gasto de mídia ficava fora da tela de uso e do teto de orçamento, que leem
- * `llm_calls`, e a falha ficava fora de Execuções.
- *
- * Insert direto, não `logInvocation`: o `InvocationKind` de lá espelha o CHECK
- * de `ai_invocations` (invariante de vocabulário), e `llm_calls.purpose` não
- * tem CHECK. Fire-and-forget: a linha de custo nunca derruba a derivação — e
- * por isso a montagem também fica dentro do try.
- *
- * O provedor EFETIVO do binding já vinha informado por quem chama (a visão
- * passa `llm.provider`) e continua vindo — o que muda é que ele atravessa a
- * MESMA régua dos outros dois escritores (`provedorDaChamada`, #3098), para a
- * coluna não voltar a ser preenchida por caminhos diferentes: o ponto de visão
- * de imagem era o outro citado na issue como atribuído à OpenRouter por causa
- * da barra no id do modelo.
- */
-function registrarChamadaDeMidia(
+
+
+
+
+function recordCallOfMedia(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
-  montar: () => ChamadaDeMidia | Promise<ChamadaDeMidia>,
+  build: () => CallOfMedia | Promise<CallOfMedia>,
 ): void {
-  const avisoDeMontagem = (err: unknown) => {
+  const noticeAssembly = (err: unknown) => {
     logger.warn("[media-derive] não consegui montar a linha de custo", {
       organization_id: orgId,
       error: err instanceof Error ? err.message : String(err),
     });
   };
-  const gravar = (linha: ChamadaDeMidia) => {
+  const write = (rowLocal: CallOfMedia) => {
     try {
       void Promise.resolve(
         admin.from("llm_calls").insert({
           organization_id: orgId,
           status: "ok",
-          ...linha,
-          provider: provedorDaChamada(linha.provider, linha.model),
+          ...rowLocal,
+          provider: callProvider(rowLocal.provider, rowLocal.model),
         }),
       ).then(
         ({ error }) => {
           if (error) {
             logger.warn("[media-derive] o banco recusou a linha de custo", {
               organization_id: orgId,
-              purpose: linha.purpose,
+              purpose: rowLocal.purpose,
               error: error.message,
             });
           }
@@ -1110,174 +817,150 @@ function registrarChamadaDeMidia(
         (err: unknown) => {
           logger.warn("[media-derive] não consegui gravar a linha de custo", {
             organization_id: orgId,
-            purpose: linha.purpose,
+            purpose: rowLocal.purpose,
             error: err instanceof Error ? err.message : String(err),
           });
         },
       );
     } catch (err) {
-      avisoDeMontagem(err);
+      noticeAssembly(err);
     }
   };
-  let montada: ChamadaDeMidia | Promise<ChamadaDeMidia>;
+  let mounted: CallOfMedia | Promise<CallOfMedia>;
   try {
-    montada = montar();
+    mounted = build();
   } catch (err) {
-    avisoDeMontagem(err);
+    noticeAssembly(err);
     return;
   }
-  // Linha síncrona grava NA HORA, como sempre; só a que espera o catálogo vai
-  // para a cadeia que ninguém espera — o texto da mídia nunca depende dela.
-  if (montada instanceof Promise) void montada.then(gravar, avisoDeMontagem);
-  else gravar(montada);
+
+
+  if (mounted instanceof Promise) void mounted.then(write, noticeAssembly);
+  else write(mounted);
 }
 
-/**
- * O custo de uma chamada de mídia cobrada por token, pela MESMA régua do seam
- * (`run-model-call.ts`): a tabela estática do motor primeiro; quando ela não conhece
- * o modelo (provedor personalizado, modelo de catálogo), o preço do catálogo da
- * instalação. Síncrono quando a tabela resolve — o INSERT sai na hora, como antes
- * —, e uma promessa só no caso do catálogo. `custoDoModeloForaDoMotor` nunca
- * rejeita: banco fora do ar vira custo nulo com aviso.
- */
-function custoComCatalogo(
+
+
+
+
+function costWithCatalog(
   model: string,
   provider: string,
-  uso: TokenUsage,
-  linhaCom: (cost_cents: number | null) => ChamadaDeMidia,
-): ChamadaDeMidia | Promise<ChamadaDeMidia> {
-  const doMotor = costCents(model, uso);
-  if (doMotor !== null) return linhaCom(doMotor);
-  return custoDoModeloForaDoMotor(derivePool(), { model, provider, usage: uso, log: logger }).then(linhaCom);
+  use: TokenUsage,
+  rowWith: (cost_cents: number | null) => CallOfMedia,
+): CallOfMedia | Promise<CallOfMedia> {
+  const doEngine = costCents(model, use);
+  if (doEngine !== null) return rowWith(doEngine);
+  return modelCostOutsideEngine(derivePool(), { model, provider, usage: use, log: logger }).then(rowWith);
 }
 
-/**
- * Embrulha o provedor que de fato chama o serviço pago. As recusas (sem chave,
- * destino não aceito, teto de gasto) ficam FORA deste embrulho, então não
- * gravam linha de custo.
- *
- * Dois tipos de cobrança passam aqui. O modelo de conversa (degrau 4) é LLM
- * cobrado por token e devolve o uso (`transcribeMedindo`): a linha leva tokens
- * e o custo pela régua do seam — a tabela de preços e, quando ela não conhece o
- * modelo, o catálogo da instalação —, nulo só quando nenhum dos dois o conhece.
- * O serviço `/v1/audio/transcriptions` (degraus 1 a 3) usa o custo informado
- * pela API: o `usage.cost` em USD da OpenRouter, ou a duração que a OpenAI
- * cobra (`usage.seconds` do `whisper-1`) vezes o preço por minuto. Sem esse
- * dado, fica null; não se estima preço por tokens nem se inventa zero.
- */
-function comCustoRegistrado(
-  servico: TranscriptionProvider,
+
+
+
+
+function withCostRegistered(
+  service: TranscriptionProvider,
   ctx: {
     admin: ReturnType<typeof createAdminClient>;
     orgId: string;
     provider: string;
     model: string;
-    origem: OrigemDaTranscricao;
+    origem: TranscriptionOrigin;
   },
 ): TranscriptionProvider {
   return {
     transcribe: async (audio, mime) => {
-      const inicio = Date.now();
-      let texto: string;
-      let uso: TokenUsage | null = null;
-      let custoInformado: number | null | undefined;
+      const start = Date.now();
+      let textLocal: string;
+      let use: TokenUsage | null = null;
+      let costInformed: number | null | undefined;
       try {
-        if (servico.transcribeMedindo) {
-          ({ texto, uso, custoCents: custoInformado } = await servico.transcribeMedindo(audio, mime));
+        if (service.transcribeMedindo) {
+          ({ texto: textLocal, uso: use, custoCents: costInformed } = await service.transcribeMedindo(audio, mime));
         } else {
-          texto = await servico.transcribe(audio, mime);
+          textLocal = await service.transcribe(audio, mime);
         }
       } catch (err) {
-        // Limite recusado antes do fetch não é chamada paga nem falha da API.
+
         if (err instanceof TranscriptionTooLargeError) throw err;
-        registrarChamadaDeMidia(ctx.admin, ctx.orgId, () =>
-          linhaDeFalha(err, {
-            purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+        recordCallOfMedia(ctx.admin, ctx.orgId, () =>
+          rowOfFailure(err, {
+            purpose: AUDIO_TRANSCRIPTION_POINT,
             provider: ctx.provider,
             model: ctx.model,
-            inicio,
+            inicio: start,
             origem: ctx.origem,
           }),
         );
         throw err;
       }
-      registrarChamadaDeMidia(ctx.admin, ctx.orgId, () => {
-        const latency_ms = Date.now() - inicio;
-        const linhaCom = (cost_cents: number | null): ChamadaDeMidia => ({
-          purpose: PONTO_TRANSCRICAO_DE_AUDIO,
+      recordCallOfMedia(ctx.admin, ctx.orgId, () => {
+        const latency_ms = Date.now() - start;
+        const rowWith = (cost_cents: number | null): CallOfMedia => ({
+          purpose: AUDIO_TRANSCRIPTION_POINT,
           provider: ctx.provider,
           model: ctx.model,
           origem_da_escolha: ctx.origem,
-          input_tokens: uso?.inputTokens ?? 0,
-          output_tokens: uso?.outputTokens ?? 0,
-          cache_read_tokens: uso?.cacheReadTokens ?? 0,
-          cache_write_tokens: uso?.cacheWriteTokens ?? 0,
+          input_tokens: use?.inputTokens ?? 0,
+          output_tokens: use?.outputTokens ?? 0,
+          cache_read_tokens: use?.cacheReadTokens ?? 0,
+          cache_write_tokens: use?.cacheWriteTokens ?? 0,
           cost_cents,
           latency_ms,
         });
-        // Custo informado pelo serviço (USD da OpenRouter, duração cobrada pela
-        // OpenAI) vence; o modelo de conversa (degrau 4) vai pela régua do seam.
-        if (custoInformado !== undefined) return linhaCom(custoInformado);
-        return uso ? custoComCatalogo(ctx.model, ctx.provider, uso, linhaCom) : linhaCom(null);
+
+
+        if (costInformed !== undefined) return rowWith(costInformed);
+        return use ? costWithCatalog(ctx.model, ctx.provider, use, rowWith) : rowWith(null);
       });
-      return texto;
+      return textLocal;
     },
   };
 }
 
-// Mora em lib/messaging/media/derivable.ts (sem import nenhum) porque o balão
-// da inbox também precisa dele para não exibir o aviso como transcrição.
-export { MARCADOR_NAO_LIDA };
 
-/**
- * Abre UM aviso na Central por organização enquanto o problema durar.
- *
- * Um aviso por mensagem inundaria a Central numa operação com volume — e
- * Central inundada é Central que ninguém abre, que é como o alerta morre. A
- * condição de não-duplicar é a mesma que `budget_exceeded` já usa: enquanto
- * houver item aberto do mesmo kind, recusas novas não criam outro.
- *
- * Fire-and-forget: falhar ao avisar não pode derrubar a derivação da mídia.
- */
-/**
- * O título e o corpo do aviso `midia_nao_lida`. Primeiro o que houve e o que
- * fazer, em português; a frase crua do provedor, quando existe, no fim e
- * rotulada (`DETALHE_TECNICO`) — mesma regra do aviso de evento morto.
- */
-export function textoDoAvisoDeMidiaNaoLida(aviso: {
+
+export { UNREAD_MARKER };
+
+
+
+
+
+
+export function unreadMediaNoticeText(notice: {
   tipo: string;
   motivo: string;
   consequencia: string;
   detalheTecnico?: string;
-  /** Quando a saída não é modelo nem chave (ex.: o teto de gasto), o padrão mandaria o operador ao lugar errado. */
+
   paraResolver?: string;
 }): { title: string; body: string } {
   return {
-    title: `O agente não conseguiu ler ${aviso.tipo} que o cliente enviou`,
+    title: `The agent couldn't read ${notice.tipo} that the customer sent`,
     body:
-      `Motivo: ${aviso.motivo}. ${aviso.consequencia} ` +
-      (aviso.paraResolver ??
-        `Para resolver, ajuste o modelo desse ponto em Agente de IA → Provedores, ou cadastre a chave necessária em Credenciais.`) +
-      (aviso.detalheTecnico ? ` ${DETALHE_TECNICO} ${aviso.detalheTecnico}` : ""),
+      `Motivo: ${notice.motivo}. ${notice.consequencia} ` +
+      (notice.paraResolver ??
+        `To fix it, adjust that point's model in AI Agent → Providers, or add the needed key in Credentials.`) +
+      (notice.detalheTecnico ? ` ${TECHNICAL_DETAIL} ${notice.detalheTecnico}` : ""),
   };
 }
 
-async function avisarMidiaNaoLida(
+async function warnMediaNotRead(
   organizationId: string,
-  tipo: string,
-  motivo: string,
-  /**
-   * O que aconteceu com o atendimento. O padrão vale para as recusas, que
-   * entregam o marcador ao agente; a falha permanente não entrega nada.
-   */
-  consequencia = "Enquanto isso, o agente responde avisando que não conseguiu abrir o arquivo.",
-  /** A frase crua do provedor ou do armazenamento, quando houver — vai no fim, rotulada. */
-  detalheTecnico?: string,
-  paraResolver?: string,
+  type: string,
+  reason: string,
+
+
+
+
+  consequencia = "Meanwhile, the agent replies saying it couldn't open the file.",
+
+  detailTechnical?: string,
+  toResolve?: string,
 ): Promise<void> {
   try {
     const admin = createAdminClient();
-    const { data: jaAberto } = await admin
+    const { data: alreadyOpen } = await admin
       .from("agent_inbox_items")
       .select("id")
       .eq("organization_id", organizationId)
@@ -1285,30 +968,18 @@ async function avisarMidiaNaoLida(
       .eq("status", "open")
       .limit(1)
       .maybeSingle();
-    if (jaAberto) return;
+    if (alreadyOpen) return;
 
-    // `warn`, não `warning`: o CHECK de `agent_inbox_items.severity` aceita
-    // info|warn|critical. Com o valor errado o INSERT era recusado com 23514 —
-    // e o aviso NUNCA abria. A Central ficava vazia exatamente no caso que esta
-    // função existe para tornar visível.
+
+
     const { error } = await admin.from("agent_inbox_items").insert({
       organization_id: organizationId,
       kind: "midia_nao_lida",
       severity: "warn",
-      ...textoDoAvisoDeMidiaNaoLida({ tipo, motivo, consequencia, detalheTecnico, paraResolver }),
+      ...unreadMediaNoticeText({ tipo: type, motivo: reason, consequencia, detalheTecnico: detailTechnical, paraResolver: toResolve }),
     });
-    // E o retorno é CONFERIDO. O supabase-js devolve `{ error }` em vez de
-    // lançar, então o `catch` abaixo era inalcançável para erro de banco: a
-    // recusa era engolida, o worker devolvia "ok" e nada era logado. Um aviso
-    // que falha em silêncio é pior que aviso nenhum — ele faz o próximo
-    // diagnóstico começar da premissa errada.
-    //
-    // `23505` é a EXCEÇÃO, e não é recusa: é o índice único parcial da 0527
-    // fazendo o trabalho dele. O `select` acima é uma pergunta sem trava, então
-    // dois workers derivando mídia no mesmo instante podem os dois ler "não
-    // existe"; quem chega segundo ao índice perde a corrida, e isso quer dizer
-    // exatamente o que o aviso quer — já existe um aberto. Logar isso como aviso
-    // de banco seria alarme falso em cima de um alarme correto.
+
+
     if (error && error.code !== "23505") {
       logger.warn("[media-derive] o banco recusou o aviso de mídia não lida", {
         organization_id: organizationId,

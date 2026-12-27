@@ -1,0 +1,114 @@
+"use client";
+/**
+ * "Baixar lista" do cartão da campanha: as duas listas da mesma rota
+ * (`GET /api/v1/prospecting/:id/exportar?quem=`).
+ */
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { apiClient } from "@/lib/api/client";
+import { useT } from "@/hooks/i18n/useT";
+import type { ListChoice, ListSummary } from "@/lib/prospecting/export";
+
+type Resumo = ListSummary & { truncada?: boolean };
+
+/** Os valores de `?quem=` (`LISTAS` em `lib/prospecting/export.ts`). */
+const SO_AS_NAO_ABORDADAS: ListChoice = "nao_abordadas";
+const TODAS: ListChoice = "todas";
+
+function ehResumo(x: unknown): x is Resumo {
+  if (!x || typeof x !== "object") return false;
+  const r = x as Record<string, unknown>;
+  return (
+    typeof r.nao_abordadas === "number" &&
+    typeof r.todas === "number" &&
+    !!r.fora_da_lista &&
+    typeof r.fora_da_lista === "object"
+  );
+}
+
+export function DownloadList({ campaignId }: { campaignId: string }) {
+  const t = useT();
+  const [aberto, setAberto] = useState(false);
+  const resumo = useQuery({
+    queryKey: ["prospecting-lista", campaignId],
+    queryFn: async () => {
+      const resposta = await apiClient.get<{ data: unknown }>(
+        `/api/v1/prospecting/${campaignId}/exportar?resumo=1`,
+      );
+      if (!ehResumo(resposta.data)) throw new Error("invalid summary");
+      return resposta.data;
+    },
+    enabled: aberto,
+    staleTime: 0,
+    retry: false,
+  });
+  // A contagem que vale agora: a desta abertura, já recebida e sem erro.
+  const contagem = !resumo.isFetching && !resumo.isError ? resumo.data : undefined;
+  const fora = contagem
+    ? Object.values(contagem.fora_da_lista).reduce((soma, n) => soma + n, 0)
+    : 0;
+
+  function item(quem: ListChoice, rotulo: string, quantas: number | undefined) {
+    const texto = quantas === undefined ? rotulo : `${rotulo} (${quantas})`;
+    // Só vira link com a contagem na mão e maior que zero. Lista vazia seria só
+    // o cabeçalho (a rota recusa com 422);
+    if (quantas === undefined || quantas === 0)
+      return (
+        <DropdownMenuItem disabled data-testid={`baixar-lista-${quem}`}>
+          {texto}
+        </DropdownMenuItem>
+      );
+    return (
+      <DropdownMenuItem asChild>
+        <a
+          data-testid={`baixar-lista-${quem}`}
+          download
+          href={`/api/v1/prospecting/${campaignId}/exportar?quem=${quem}`}
+        >
+          {texto}
+        </a>
+      </DropdownMenuItem>
+    );
+  }
+
+  return (
+    <DropdownMenu onOpenChange={setAberto}>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" data-testid="baixar-lista">
+          {t("Download list")}
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+        {item(SO_AS_NAO_ABORDADAS, t("Only the ones not contacted"), contagem?.nao_abordadas)}
+        {item(TODAS, t("All"), contagem?.todas)}
+        {resumo.isFetching && (
+          <p className="px-2 py-1.5 text-xs text-muted-foreground">{t("Counting the companies…")}</p>
+        )}
+        {resumo.isError && !resumo.isFetching && (
+          <p role="alert" className="px-2 py-1.5 text-xs text-muted-foreground">
+            {t("We couldn't count the companies. Close and reopen the menu to try again.")}
+          </p>
+        )}
+        {fora > 0 && (
+          <p data-testid="baixar-lista-fora" className="px-2 py-1.5 text-xs text-muted-foreground">
+            {fora === 1
+              ? t(
+                  "1 company is left out of both lists because it asked to stop, is a personal contact or had its data deleted.",
+                )
+              : `${fora} ${t(
+                  "companies are left out of both lists because they asked to stop, are personal contacts or had their data deleted.",
+                )}`}
+          </p>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

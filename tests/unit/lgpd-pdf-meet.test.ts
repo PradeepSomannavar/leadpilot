@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, join, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { renderLgpdPdf } from "@/lib/lgpd/pdf-renderer";
@@ -93,7 +93,7 @@ async function rendered(data: ExportPayload) {
     join(
       dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json")),
       "standard_fonts",
-    ) + sep;
+    ).replaceAll("\\", "/") + "/";
   const task = getDocument({ data: new Uint8Array(bytes), standardFontDataUrl: fonts });
   const document = await task.promise;
   try {
@@ -109,16 +109,16 @@ async function rendered(data: ExportPayload) {
   }
 }
 
-// O que responde ao titular é o byte, não a árvore React: um motor de renderização
-// novo pode mudar o formato do arquivo sem que nenhum teste da árvore perceba.
-it("os bytes entregues são um PDF: começam com o cabeçalho %PDF- e têm páginas", async () => {
+
+
+it("the delivered bytes are a PDF: they start with the header %PDF- and have pages", async () => {
   const pdf = await rendered(payload());
-  const cabecalho = Buffer.from(pdf.bytes.subarray(0, 5)).toString("latin1");
-  expect(cabecalho).toBe("%PDF-");
+  const header = Buffer.from(pdf.bytes.subarray(0, 5)).toString("latin1");
+  expect(header).toBe("%PDF-");
   expect(pdf.pages).toBeGreaterThan(0);
 });
 
-it("PDF efetivamente entregue contém registros, datas, estados e controlador sem material privado", async () => {
+it("Effectively delivered PDF contains records, dates, states and controller without private material", async () => {
   const data = payload();
   Object.assign(data.meeting_deliveries[0]!, {
     payload: { authorization: "SEGREDO-DO-JOB" },
@@ -126,23 +126,23 @@ it("PDF efetivamente entregue contém registros, datas, estados e controlador se
   });
   const pdf = await rendered(data);
   for (const value of [
-    "Entregas de links de reunião",
-    "Avisos sobre compromissos",
+    "Meeting link deliveries",
+    "Notifications about appointments",
     "envio-pendente",
     "envio-concluido",
     "compromisso-confirmado",
-    "Pendente",
-    "Processamento concluído",
+    "Pending",
+    "Processing completed",
     "aviso-aberto",
     "aviso-resolvido",
     "Reagendar consulta",
     "Paciente pediu outro horario.",
     "Horario confirmado",
-    "Aberto",
-    "Resolvido",
+    "Open",
+    "Resolved",
     "02/01/2030",
     "03/01/2030",
-    "Controlador: Bem Viver Servicos Medicos LTDA",
+    "Controller: Bem Viver Servicos Medicos LTDA",
     "encarregado@bemviver.test",
   ])
     expect(pdf.text).toContain(value);
@@ -150,11 +150,11 @@ it("PDF efetivamente entregue contém registros, datas, estados e controlador se
     "SEGREDO-DO-JOB",
     "CLAIM-PRIVADO",
     "MARCA_DO_REVENDEDOR_NAO_USAR",
-    "Link enviado",
+    "Link sent",
     "DeskcommCRM",
   ])
     expect(pdf.text).not.toContain(value);
-  // Artefatos opcionais do runner; o teste funciona em qualquer checkout/CI.
+
   const evidence = process.env.MEET_PDF_EVIDENCE_PATH;
   if (evidence) {
     writeFileSync(evidence, pdf.bytes);
@@ -162,7 +162,7 @@ it("PDF efetivamente entregue contém registros, datas, estados e controlador se
   }
 });
 
-it("arrays vazios ou ausentes em payload legado não criam seções nem quebram o PDF", async () => {
+it("empty or missing arrays in legacy payload do not create sections or break the PDF", async () => {
   for (const arrays of [[], undefined]) {
     const data = {
       ...payload(),
@@ -171,13 +171,13 @@ it("arrays vazios ou ausentes em payload legado não criam seções nem quebram 
       appointment_notices: arrays,
     } as unknown as ExportPayload;
     const pdf = await rendered(data);
-    expect(pdf.text).toContain("Controlador: Bem Viver Servicos Medicos LTDA");
-    expect(pdf.text).not.toContain("Entregas de links de reunião");
-    expect(pdf.text).not.toContain("Avisos sobre compromissos");
+    expect(pdf.text).toContain("Controller: Bem Viver Servicos Medicos LTDA");
+    expect(pdf.text).not.toContain("Meeting link deliveries");
+    expect(pdf.text).not.toContain("Notifications about appointments");
   }
 });
 
-it("quebra de páginas conserva todos os avisos e o controlador nas páginas seguintes", async () => {
+it("Page break keeps all warnings and the controller on the following pages", async () => {
   const data = payload();
   data.appointment_notices = Array.from({ length: 24 }, (_, n) => ({
     ...data.appointment_notices[0]!,
@@ -188,5 +188,5 @@ it("quebra de páginas conserva todos os avisos e o controlador nas páginas seg
   const pdf = await rendered(data);
   expect(pdf.pages).toBeGreaterThan(1);
   for (const notice of data.appointment_notices) expect(pdf.text).toContain(notice.title);
-  expect(pdf.text.match(/Controlador: Bem Viver Servicos Medicos LTDA/g)).toHaveLength(pdf.pages);
+  expect(pdf.text.match(/Controller: Bem Viver Servicos Medicos LTDA/g)).toHaveLength(pdf.pages);
 });

@@ -39,19 +39,19 @@ export function SegmentError({ error, reset, segment }: SegmentErrorProps) {
   return (
     <main className="flex min-h-[60vh] items-center justify-center p-8">
       <Card className="w-full max-w-md p-8 text-center">
-        <h1 className="text-xl font-semibold">{t("Algo deu errado")}</h1>
+        <h1 className="text-xl font-semibold">{t("Something went wrong")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Tente novamente em instantes. Se persistir, contate o suporte com o ID abaixo.")}
+          {t("Try again in a moment. If it persists, contact support with the ID below.")}
         </p>
         <div className="mt-4 break-all rounded-md bg-muted px-3 py-2 font-mono text-xs">
           ID: {displayId}
         </div>
         <div className="mt-4 flex justify-center gap-2">
           <Button type="button" variant="outline" onClick={copyId}>
-            {copied ? t("Copiado!") : t("Copiar ID")}
+            {copied ? t("Copied!") : t("Copy ID")}
           </Button>
           <Button type="button" onClick={() => reset()}>
-            {t("Tentar de novo")}
+            {t("Try again")}
           </Button>
         </div>
       </Card>

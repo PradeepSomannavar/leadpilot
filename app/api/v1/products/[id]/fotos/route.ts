@@ -1,15 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/products/:id/fotos — sobe UMA foto (multipart `file`) e a põe no fim.
- * PUT  /api/v1/products/:id/fotos — `{ fotos: string[] }`: reordena e remove.
- *
- * Ideia de @vgamkt, a partir do #1130: o produto ganha foto, e o agente de IA a
- * manda junto quando apresenta o produto (`send_message` com `produto_codigo`).
- *
- * O arquivo vai para `catalog-photos` pelo service role (o bucket não tem policy
- * nenhuma); é o `requireRole("manager")` daqui que autoriza. O caminho é gerado
- * AQUI, nunca aceito do cliente — e o PUT só aceita caminhos que já estão na
- * linha. Regras e tetos em `lib/catalogo/fotos.ts`.
+ * POST /api/v1/products/:id/fotos — uploads ONE photo (multipart `file`) and appends it.
+ * PUT  /api/v1/products/:id/fotos — `{ fotos: string[] }`: reorders and removes photos.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -17,28 +9,28 @@ import { z } from "zod";
 
 import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  BUCKET_DAS_FOTOS,
-  conferirNovaOrdem,
-  extensaoDe,
-  farejarTipo,
-  MAXIMO_DE_FOTOS,
-  TAMANHO_MAXIMO_DA_FOTO,
-} from "@/lib/catalogo/fotos";
-import { apagarDoBucket } from "@/lib/catalogo/fotos-no-bucket";
-import { traduzir } from "@/lib/i18n/dicionario";
+  PHOTO_BUCKET,
+  verifyNewOrder,
+  extensionOf,
+  sniffType,
+  MAX_PHOTOS,
+  MAX_PHOTO_SIZE,
+} from "@/lib/catalog/photos";
+import { deleteFromBucket } from "@/lib/catalog/photos-in-bucket";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const ordemSchema = z.object({ fotos: z.array(z.string().min(1).max(300)).max(MAXIMO_DE_FOTOS) });
+const photoOrderSchema = z.object({ fotos: z.array(z.string().min(1).max(300)).max(MAX_PHOTOS) });
 
-/** As fotos gravadas HOJE, lidas pela sessão do usuário (RLS + org do cookie). */
-async function fotosAtuais(orgId: string, id: string): Promise<string[] | null> {
+/** Currently stored photos, read in the user's session (RLS + organization from the cookie). */
+async function readCurrentPhotos(orgId: string, id: string): Promise<string[] | null> {
   const supabase = await createClient();
   const { data } = await supabase
     .from("catalog_products")
@@ -49,11 +41,11 @@ async function fotosAtuais(orgId: string, id: string): Promise<string[] | null> 
   return data ? ((data as { fotos: string[] | null }).fotos ?? []) : null;
 }
 
-async function gravarFotos(orgId: string, id: string, fotos: string[]): Promise<boolean> {
+async function savePhotos(orgId: string, id: string, photos: string[]): Promise<boolean> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("catalog_products")
-    .update({ fotos })
+    .update({ fotos: photos })
     .eq("organization_id", orgId)
     .eq("id", id)
     .select("id")
@@ -71,57 +63,56 @@ export async function POST(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
   const { id } = await params;
 
-  const atuais = await fotosAtuais(orgId, id);
-  if (atuais === null) return fail("not_found", t("Produto não encontrado."), 404, { requestId });
-  if (atuais.length >= MAXIMO_DE_FOTOS) {
-    return fail("validation_failed", t("Cada produto tem no máximo 5 fotos."), 422, { requestId });
+  const currentPhotos = await readCurrentPhotos(orgId, id);
+  if (currentPhotos === null) return fail("not_found", t("Product not found."), 404, { requestId });
+  if (currentPhotos.length >= MAX_PHOTOS) {
+    return fail("validation_failed", t("Each product can have up to 5 photos."), 422, { requestId });
   }
 
-  // O teto vale também para o envio sem tamanho declarado; o file.size abaixo
-  // continua sendo o check autoritativo da foto.
-  const corpo = await lerCorpoComTeto(req, TAMANHO_MAXIMO_DA_FOTO + 1_048_576, {
+  // The limit also applies when the upload declares no size; file.size below
+  // is still the authoritative check for the photo.
+  const body = await readSizeLimitedBody(req, MAX_PHOTO_SIZE + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("A foto precisa ter até 5 MB."),
+    acimaDoTeto: t("The photo must be up to 5 MB."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return fail("validation_failed", t("Campo 'file' (multipart) obrigatório."), 422, { requestId });
+    return fail("validation_failed", t("'file' field (multipart) is required."), 422, { requestId });
   }
-  if (file.size > TAMANHO_MAXIMO_DA_FOTO) {
-    return fail("payload_too_large", t("A foto precisa ter até 5 MB."), 413, { requestId });
+  if (file.size > MAX_PHOTO_SIZE) {
+    return fail("payload_too_large", t("The photo must be up to 5 MB."), 413, { requestId });
   }
   const bytes = new Uint8Array(await file.arrayBuffer());
-  const tipo = farejarTipo(bytes);
-  if (!tipo) {
-    return fail("unsupported_media_type", t("A foto precisa ser JPG ou PNG."), 415, {
+  const mimeType = sniffType(bytes);
+  if (!mimeType) {
+    return fail("unsupported_media_type", t("The photo must be JPG or PNG."), 415, {
       requestId,
       details: { content_type_declarado: file.type || null },
     });
   }
 
-  const caminho = `${orgId}/${id}/${randomUUID()}.${extensaoDe(tipo)}`;
-  const { error: erroUp } = await createAdminClient()
-    .storage.from(BUCKET_DAS_FOTOS)
-    .upload(caminho, bytes, { contentType: tipo, upsert: false });
-  if (erroUp) {
-    logger.error("[produtos/fotos] upload falhou", { detalhe: erroUp.message, requestId });
-    return fail("internal_error", "Erro ao subir a foto.", 500, { requestId });
+  const path = `${orgId}/${id}/${randomUUID()}.${extensionOf(mimeType)}`;
+  const { error: uploadError } = await createAdminClient()
+    .storage.from(PHOTO_BUCKET)
+    .upload(path, bytes, { contentType: mimeType, upsert: false });
+  if (uploadError) {
+    logger.error("[produtos/fotos] upload falhou", { detalhe: uploadError.message, requestId });
+    return fail("internal_error", "Error uploading the photo.", 500, { requestId });
   }
 
-  // ponytail: ler-e-gravar sem trava — dois uploads no MESMO segundo para o
-  // MESMO produto podem perder um caminho (o arquivo fica órfão no bucket, o
-  // produto segue íntegro). Se virar queixa, `array_append` numa RPC.
-  const fotos = [...atuais, caminho];
-  if (!(await gravarFotos(orgId, id, fotos))) {
-    await apagarDoBucket(orgId, id, [caminho], requestId);
-    return fail("internal_error", "Erro ao salvar a foto.", 500, { requestId });
+  // ponytail: read and write without a lock — simultaneous uploads to the
+  // SAME product can lose one path and leave its file orphaned in the bucket.
+  const photos = [...currentPhotos, path];
+  if (!(await savePhotos(orgId, id, photos))) {
+    await deleteFromBucket(orgId, id, [path], requestId);
+    return fail("internal_error", "Error saving the photo.", 500, { requestId });
   }
 
   await audit({
@@ -133,7 +124,7 @@ export async function POST(
     requestId,
   });
 
-  return ok({ fotos }, { requestId });
+  return ok({ fotos: photos }, { requestId });
 }
 
 export async function PUT(
@@ -146,31 +137,31 @@ export async function PUT(
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
   const { id } = await params;
 
-  const parsed = ordemSchema.safeParse(await req.json().catch(() => null));
+  const parsed = photoOrderSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
 
-  const atuais = await fotosAtuais(orgId, id);
-  if (atuais === null) return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+  const currentPhotos = await readCurrentPhotos(orgId, id);
+  if (currentPhotos === null) return fail("not_found", t("Product not found."), 404, { requestId });
 
-  const conferida = conferirNovaOrdem(atuais, parsed.data.fotos);
-  if (!conferida.ok) {
-    // A tela está atrás do banco (outra aba mexeu) ou o corpo foi forjado.
-    return fail("conflict", t("As fotos mudaram. Recarregue a página."), 409, { requestId });
+  const orderCheck = verifyNewOrder(currentPhotos, parsed.data.fotos);
+  if (!orderCheck.ok) {
+    // The UI is stale (another tab made changes), or the body was forged.
+    return fail("conflict", t("The photos changed. Reload the page."), 409, { requestId });
   }
 
-  if (!(await gravarFotos(orgId, id, parsed.data.fotos))) {
-    return fail("internal_error", "Erro ao salvar as fotos.", 500, { requestId });
+  if (!(await savePhotos(orgId, id, parsed.data.fotos))) {
+    return fail("internal_error", "Error saving the photos.", 500, { requestId });
   }
-  await apagarDoBucket(orgId, id, conferida.removidas, requestId);
+  await deleteFromBucket(orgId, id, orderCheck.removidas, requestId);
 
   await audit({
     organizationId: orgId,

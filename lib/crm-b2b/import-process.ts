@@ -1,18 +1,14 @@
-/**
- * Processador de import companies/people/contacts.
- * NÃO cria crm_leads. Reusa normalizePhoneBR. Dedup por regras da Fase 1.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
 import {
-  MENSAGEM_DE_CNPJ_INVALIDO,
+  INVALID_CNPJ_MESSAGE,
   normalizeCnpj,
   normalizePersonName,
 } from "@/lib/crm-b2b/normalize";
 import { applyMapping, type MappingField, type SheetMatrix } from "@/lib/crm-b2b/spreadsheet";
 import { normalizePhoneBR } from "@/lib/webhooks/inbound";
-import { contatosDonosDosExtras } from "@/lib/channels/contato-por-telefone";
+import { contactsOwningExtras } from "@/lib/channels/contact-by-phone";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { logger } from "@/lib/logger";
 
@@ -36,7 +32,7 @@ export interface ProcessImportResult {
 
 type CompanyCacheKey = string; // normalized_cnpj OR __name__:normalized trade/legal
 type PersonCacheKey = string; // companyId + '|' + normalized_name
-type PessoaDoLote = { id: string; vinculada: boolean };
+type PersonOfBatch = { id: string; vinculada: boolean };
 
 export async function processCompaniesPeopleImport(
   supabase: SB,
@@ -56,7 +52,7 @@ export async function processCompaniesPeopleImport(
     .eq("organization_id", organizationId);
 
   const companyByKey = new Map<CompanyCacheKey, string>();
-  const personByKey = new Map<PersonCacheKey, PessoaDoLote>();
+  const personByKey = new Map<PersonCacheKey, PersonOfBatch>();
   const companiesToEnrich = new Set<string>();
 
   let successful = 0;
@@ -136,11 +132,6 @@ export async function processCompaniesPeopleImport(
   }
 
   if (enrich && companiesToEnrich.size > 0) {
-    // Não bloqueia o lote: falha de enriquecimento fica no status da empresa.
-    // UMA consulta por vez: disparar todas juntas mandava até 2.000 pedidos
-    // simultâneos à BrasilAPI, que é pública e limita por origem.
-    // ponytail: fila em memória do processo; um worker em event_log se o
-    // reinício no meio do lote (empresa presa em `pending`) aparecer medido.
     void (async () => {
       for (const companyId of companiesToEnrich) {
         await enrichCompanyFromBrasilApi(supabase, { organizationId, companyId });
@@ -178,7 +169,7 @@ async function processOneRow(
     userId: string;
     mapped: Record<MappingField, string>;
     companyByKey: Map<string, string>;
-    personByKey: Map<PersonCacheKey, PessoaDoLote>;
+    personByKey: Map<PersonCacheKey, PersonOfBatch>;
     companiesToEnrich: Set<string>;
   },
 ): Promise<{
@@ -193,24 +184,20 @@ async function processOneRow(
   const { organizationId, userId, mapped } = ctx;
   const phoneE164 = mapped.phone ? normalizePhoneBR(mapped.phone) : null;
   const normalizedCnpj = mapped.cnpj ? normalizeCnpj(mapped.cnpj) : null;
-  // Documento informado e inválido não é ausência: cair no cache por nome
-  // juntaria empresas distintas e seus contatos sem avisar (#3497).
   if (mapped.cnpj.trim() && !normalizedCnpj) {
-    return { status: "failed", error: MENSAGEM_DE_CNPJ_INVALIDO, normalizedCnpj: null };
+    return { status: "failed", error: INVALID_CNPJ_MESSAGE, normalizedCnpj: null };
   }
   const personName = mapped.person_name.trim();
   const trade =
     mapped.trade_name.trim() || mapped.company_name.trim() || mapped.legal_name.trim() || "";
   const legal = mapped.legal_name.trim() || mapped.company_name.trim() || trade;
 
-  // Linha sem nada útil
   if (!trade && !legal && !normalizedCnpj && !personName && !phoneE164) {
-    return { status: "failed", error: "Linha vazia — sem empresa, pessoa ou telefone." };
+    return { status: "failed", error: "Empty row — no company, person or phone." };
   }
 
-  // Telefone inválido quando informado
   if (mapped.phone.trim() && !phoneE164) {
-    return { status: "failed", error: "Telefone inválido.", phoneE164: null, normalizedCnpj };
+    return { status: "failed", error: "Invalid phone number.", phoneE164: null, normalizedCnpj };
   }
 
   // --- Company ---
@@ -249,7 +236,7 @@ async function processOneRow(
         if (error || !created) {
           return {
             status: "failed",
-            error: error?.message ?? "falha ao criar empresa",
+            error: error?.message ?? "failed to create the company",
             normalizedCnpj,
           };
         }
@@ -258,7 +245,6 @@ async function processOneRow(
       }
       ctx.companyByKey.set(cacheKey, companyId);
     } else {
-      // Sem CNPJ: agrupa só dentro do lote pelo nome (não dedupa no banco por nome).
       const { data: created, error } = await supabase
         .from("companies")
         .insert({
@@ -271,7 +257,7 @@ async function processOneRow(
         .select("id")
         .single();
       if (error || !created) {
-        return { status: "failed", error: error?.message ?? "falha ao criar empresa" };
+        return { status: "failed", error: error?.message ?? "failed to create the company" };
       }
       companyId = created.id as string;
       ctx.companyByKey.set(cacheKey, companyId);
@@ -283,8 +269,8 @@ async function processOneRow(
   if (personName) {
     const nName = normalizePersonName(personName) ?? personName.toLowerCase();
     const pKey = `${companyId ?? "none"}|${nName}`;
-    let pessoa = ctx.personByKey.get(pKey);
-    if (!pessoa) {
+    let person = ctx.personByKey.get(pKey);
+    if (!person) {
       const { data: created, error } = await supabase
         .from("people")
         .insert({
@@ -299,18 +285,17 @@ async function processOneRow(
       if (error || !created) {
         return {
           status: "failed",
-          error: error?.message ?? "falha ao criar pessoa",
+          error: error?.message ?? "failed to create the person",
           companyId,
           normalizedCnpj,
         };
       }
-      pessoa = { id: created.id as string, vinculada: false };
-      ctx.personByKey.set(pKey, pessoa);
+      person = { id: created.id as string, vinculada: false };
+      ctx.personByKey.set(pKey, person);
     }
-    personId = pessoa.id;
+    personId = person.id;
 
-    // A pessoa já gravada pode ser reutilizada mesmo se o vínculo falhar.
-    if (companyId && !pessoa.vinculada) {
+    if (companyId && !person.vinculada) {
       const { error } = await supabase.from("company_people").upsert(
         {
           organization_id: organizationId,
@@ -331,14 +316,14 @@ async function processOneRow(
         });
         return {
           status: "failed",
-          error: "Falha ao vincular a pessoa à empresa.",
+          error: "Failed to link the person to the company.",
           companyId,
           personId,
           phoneE164,
           normalizedCnpj,
         };
       }
-      pessoa.vinculada = true;
+      person.vinculada = true;
     }
   }
 
@@ -361,18 +346,16 @@ async function processOneRow(
       }
     }
 
-    // Sem principal com o número: a ficha que o tem como EXTRA é o mesmo contato.
-    // Sem isto, o insert abaixo bateria no 23505 e a linha viraria "conflito".
     if (!existing) {
-      const donaId = (await contatosDonosDosExtras(supabase, organizationId, [phoneE164])).get(
+      const ownerId = (await contactsOwningExtras(supabase, organizationId, [phoneE164])).get(
         canonicalPhoneBR(phoneE164),
       );
-      if (donaId) {
+      if (ownerId) {
         const { data } = await supabase
           .from("contacts")
           .select("id, person_id")
           .eq("organization_id", organizationId)
-          .eq("id", donaId)
+          .eq("id", ownerId)
           .is("is_merged_into", null)
           .maybeSingle();
         if (data) existing = data as { id: string; person_id: string | null };
@@ -383,7 +366,7 @@ async function processOneRow(
       if (existing.person_id && personId && existing.person_id !== personId) {
         return {
           status: "conflict",
-          error: "Telefone já vinculado a outra pessoa.",
+          error: "Phone already linked to another person.",
           companyId,
           personId,
           contactId: existing.id,
@@ -401,7 +384,7 @@ async function processOneRow(
       }
     } else {
       if (!phoneE164) {
-        return { status: "failed", error: "Telefone obrigatório para criar contact." };
+        return { status: "failed", error: "Phone required to create a contact." };
       }
       const { data: created, error } = await supabase
         .from("contacts")
@@ -423,7 +406,7 @@ async function processOneRow(
         if (error?.code === "23505") {
           return {
             status: "conflict",
-            error: "Telefone já cadastrado (outro envio chegou antes).",
+            error: "Phone already registered (another submission arrived first).",
             companyId,
             personId,
             phoneE164,
@@ -432,7 +415,7 @@ async function processOneRow(
         }
         return {
           status: "failed",
-          error: error?.message ?? "falha ao criar contact",
+          error: error?.message ?? "failed to create the contact",
           companyId,
           personId,
           phoneE164,
@@ -443,9 +426,8 @@ async function processOneRow(
     }
   }
 
-  // Sucesso parcial: só empresa/pessoa sem telefone também conta
   if (!companyId && !personId && !contactId) {
-    return { status: "failed", error: "Nada a importar na linha.", phoneE164, normalizedCnpj };
+    return { status: "failed", error: "Nothing to import in the row.", phoneE164, normalizedCnpj };
   }
 
   return {

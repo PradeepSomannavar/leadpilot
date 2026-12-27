@@ -1,49 +1,49 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { marcaDaSaida } = vi.hoisted(() => ({ marcaDaSaida: vi.fn() }));
-vi.mock("@/lib/branding/saida", () => ({ marcaDaSaida }));
-// Mantém a leitura isolada se o manifest também consumir o ícone configurado.
-vi.mock("@/lib/branding/instalacao", () => ({
-  marcaDaInstalacao: vi.fn().mockResolvedValue(null),
+const { marcaDaSaida: brandOfOutput } = vi.hoisted(() => ({ marcaDaSaida: vi.fn() }));
+vi.mock("@/lib/branding/exit", () => ({ outputBranding: brandOfOutput }));
+
+vi.mock("@/lib/branding/installation", () => ({
+  installationBranding: vi.fn().mockResolvedValue(null),
 }));
-// A descrição segue o Accept-Language; fora de uma requisição, cabeçalho vazio.
+
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 
 import manifest, { dynamic } from "@/app/manifest";
 
 beforeEach(() => {
-  marcaDaSaida.mockReset();
+  brandOfOutput.mockReset();
 });
 
-describe("nome do app instalado acompanha a instalação em runtime", () => {
-  it("impede prerender com a marca de quem construiu a imagem", () => {
+describe("name of the installed app accompanies the installation at runtime", () => {
+  it("prevents us from committing to the brand of those who built the image", () => {
     expect(dynamic).toBe("force-dynamic");
   });
 
-  it("lê nome e nome curto da marca da instalação, sem escolher organização", async () => {
-    marcaDaSaida.mockResolvedValue({ nome: "Central de atendimento" });
-    const atual = await manifest();
-    expect(atual.name).toBe("Central de atendimento");
-    expect(atual.short_name).toBe("Central de atendimento");
-    expect(marcaDaSaida).toHaveBeenCalledWith(null);
+  it("reads name and short name of the facility brand, without choosing organization", async () => {
+    brandOfOutput.mockResolvedValue({ nome: "Central de atendimento" });
+    const current = await manifest();
+    expect(current.name).toBe("Central de atendimento");
+    expect(current.short_name).toBe("Central de atendimento");
+    expect(brandOfOutput).toHaveBeenCalledWith(null);
   });
 
-  it("nova leitura acompanha troca de nome, preservando a identidade de navegação", async () => {
-    marcaDaSaida.mockResolvedValueOnce({ nome: "Central anterior" });
-    const antes = await manifest();
-    marcaDaSaida.mockResolvedValueOnce({ nome: "Central atual" });
-    const depois = await manifest();
-    expect(antes.name).toBe("Central anterior");
-    expect(depois.name).toBe("Central atual");
-    expect(depois.short_name).toBe("Central atual");
-    expect(depois.start_url).toBe(antes.start_url);
-    expect(depois.scope).toBe(antes.scope);
+  it("new reading accompanies name change, preserving navigation identity", async () => {
+    brandOfOutput.mockResolvedValueOnce({ nome: "Central anterior" });
+    const before = await manifest();
+    brandOfOutput.mockResolvedValueOnce({ nome: "Central atual" });
+    const after = await manifest();
+    expect(before.name).toBe("Central anterior");
+    expect(after.name).toBe("Central atual");
+    expect(after.short_name).toBe("Central atual");
+    expect(after.start_url).toBe(before.start_url);
+    expect(after.scope).toBe(before.scope);
   });
 
-  it("declara cor de fundo e de tema da régua, sem media query (o manifest não aceita)", async () => {
-    marcaDaSaida.mockResolvedValue({ nome: "Central" });
-    const atual = await manifest();
-    expect(atual.background_color).toMatch(/^#[0-9a-f]{6}$/i);
-    expect(atual.theme_color).toBe(atual.background_color);
+  it("declares background and theme color of the ruler, without media query (the manifest does not accept it)", async () => {
+    brandOfOutput.mockResolvedValue({ nome: "Central" });
+    const current = await manifest();
+    expect(current.background_color).toMatch(/^#[0-9a-f]{6}$/i);
+    expect(current.theme_color).toBe(current.background_color);
   });
 });

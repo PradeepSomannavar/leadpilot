@@ -1,37 +1,16 @@
-/**
- * O agente publicado de um tenant — a única leitura que faltava para a carteira.
- *
- * ─── Por que esta rota existe ──────────────────────────────────────────────
- *
- * `admin/usage` já entrega custo por cliente e `admin/tenants/[id]/health` já
- * entrega saúde (inclusive gasto de IA contra o teto). Nenhuma das duas responde
- * a pergunta que o operador faz antes de falar com o cliente: *qual agente está
- * publicado nele, e em que versão*. Sem isso a carteira lista clientes sem dizer
- * se estão atendendo.
- *
- * ─── Por que não reusa o MCP ───────────────────────────────────────────────
- *
- * O catálogo de tools é escopado por organização do token — ele responde pelo
- * tenant, não pela carteira. A visão de plataforma é outra pergunta e outra
- * guarda (`requirePlatformAdmin`), e é por isso que ela vive em `admin/`.
- *
- * ─── O que ele NÃO faz ─────────────────────────────────────────────────────
- *
- * Não publica, não edita, não duplica. É leitura. A escrita desta capacidade é
- * a fase B da spec 19 e ainda não existe — de propósito.
- */
+/** A tenant's published agent — the last read the client portfolio needed. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const paramsSchema = z.object({ id: z.string().uuid() });
 
-/** A versão que o motor executa. `draft` nunca aparece aqui como publicada. */
+/** The version the engine runs. A `draft` never appears here as published. */
 export interface TenantAgentVersion {
   id: string;
   version_number: number;
@@ -51,9 +30,8 @@ export interface TenantAgent {
   priority: number;
   published_version_id: string | null;
   /**
-   * `null` quando o agente não tem publicada — e isso é um valor de verdade,
-   * não um erro: um agente em rascunho é exatamente o que o operador precisa
-   * ver na carteira antes de dizer ao cliente que está no ar.
+   * `null` when the agent has no published version — a valid value,
+   * not an error:
    */
   published_version: TenantAgentVersion | null;
 }
@@ -70,7 +48,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const parsed = paramsSchema.safeParse(await params);
@@ -84,9 +62,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 
   const admin = createAdminClient();
 
-  // O tenant existe? Sem esta pergunta, organização inexistente devolveria
-  // "lista vazia" — que a tela leria como "cliente sem agente" em vez de
-  // "cliente que não existe".
+  // Check that the tenant exists. Otherwise a missing organization would
+  // return an empty list, which the screen would read as "client has no agent".
   const { data: org, error: orgError } = await admin
     .from("organizations")
     .select("id")
@@ -99,8 +76,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return fail("not_found", "Organization not found", 404, { requestId });
   }
 
-  // `archived_at is null` porque agente arquivado não atende — e listá-lo faria
-  // o operador anunciar ao cliente um agente que não responde ninguém.
+  // `archived_at is null` because an archived agent serves no one. Listing it
+  // would lead the operator to announce an agent that doesn't reply to anyone.
   const { data: agents, error: agentsError } = await admin
     .from("ai_agents")
     .select("id, name, kind, is_active, is_default, priority, published_version_id")
@@ -111,7 +88,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return fail("db_error", "Failed to fetch agents", 500, { requestId });
   }
 
-  const idsDeVersao = [
+  const versionIds = [
     ...new Set(
       (agents ?? [])
         .map((a) => a.published_version_id as string | null)
@@ -119,25 +96,24 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     ),
   ];
 
-  const versoes: Record<string, TenantAgentVersion> = {};
-  if (idsDeVersao.length > 0) {
-    // O `eq("organization_id")` aqui não é redundante: com service role, o
-    // isolamento é responsabilidade desta rota. Sem ele, um id de versão
-    // vazado de outra organização seria servido como se fosse deste cliente.
-    const { data: linhas, error: versoesError } = await admin
+  const versions: Record<string, TenantAgentVersion> = {};
+  if (versionIds.length > 0) {
+    // `eq("organization_id")` is not redundant: with the service role, this
+    // route is responsible for tenant isolation.
+    const { data: rows, error: versionsError } = await admin
       .from("ai_agent_versions")
       .select("id, version_number, status, provider, model, published_at, provisioning_origin")
       .eq("organization_id", orgId)
-      .in("id", idsDeVersao);
-    if (versoesError) {
+      .in("id", versionIds);
+    if (versionsError) {
       return fail("db_error", "Failed to fetch agent versions", 500, { requestId });
     }
-    for (const linha of linhas ?? []) {
-      versoes[linha.id as string] = linha as TenantAgentVersion;
+    for (const row of rows ?? []) {
+      versions[row.id as string] = row as TenantAgentVersion;
     }
   }
 
-  const lista: TenantAgent[] = (agents ?? []).map((a) => {
+  const agentsWithVersions: TenantAgent[] = (agents ?? []).map((a) => {
     const id = a.published_version_id as string | null;
     return {
       id: a.id as string,
@@ -147,12 +123,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
       is_default: a.is_default as boolean,
       priority: a.priority as number,
       published_version_id: id,
-      published_version: id ? (versoes[id] ?? null) : null,
+      published_version: id ? (versions[id] ?? null) : null,
     };
   });
 
-  // Toda leitura de `admin/` é auditada neste repo, e o motivo vale aqui: o
-  // operador acabou de olhar o agente que atende os clientes de outra pessoa.
+  // Every `admin/` read is audited in this repo, and the rationale applies here:
+  // the operator just viewed the agent that serves another tenant's customers.
   void audit({
     action: "platform_admin.tenant_agents_viewed",
     actorUserId: adminCtx.user.id,
@@ -162,8 +138,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     resourceType: "organization",
     resourceId: orgId,
     requestId,
-    metadata: { agents: lista.length },
+    metadata: { agents: agentsWithVersions.length },
   });
 
-  return ok<TenantAgentsResponse>({ organization_id: orgId, agents: lista }, { requestId });
+  return ok<TenantAgentsResponse>({ organization_id: orgId, agents: agentsWithVersions }, { requestId });
 }

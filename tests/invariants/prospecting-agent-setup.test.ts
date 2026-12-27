@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { seedGov, GOV_ADMIN } from "./gov-helpers";
 vi.mock("@/lib/audit", () => ({ audit: vi.fn().mockResolvedValue(undefined) }));
 vi.mock("@/lib/ai/runtime/agent", () => ({
-  chaveDePlataforma: (provider: string) => (provider === "openai" ? "test-key-never-sent" : null),
+  platformKey: (provider: string) => (provider === "openai" ? "test-key-never-sent" : null),
 }));
 import { setupProspectingAgent } from "@/lib/prospecting/agent-setup";
 import { prospectingAgentSetupSchema } from "@/lib/prospecting/agent-setup-schema";
@@ -331,7 +331,7 @@ it("publishes through the canonical function, retries the same agent and leaves 
   expect(counts).toEqual({ candidates: 0, messages: 0, agents: 1 });
   await expect(
     setupProspectingAgent(pool, admin, f.context, { ...f.input, request_id: randomUUID() }),
-  ).rejects.toThrow("Use o agente existente");
+  ).rejects.toThrow("Use the existing agent");
 });
 
 it("enables router continuity only with explicit choice, preserving fallback, config and members across retry", async () => {
@@ -349,7 +349,7 @@ it("enables router continuity only with explicit choice, preserving fallback, co
   );
   const second = { ...f.input, request_id: randomUUID(), name: "Second" };
   await expect(setupProspectingAgent(pool, admin, f.context, second)).rejects.toThrow(
-    "Ative a continuidade",
+    "Turn on the agent's continuity",
   );
   expect(
     (await pool.query("select count(*)::int as n from ai_agents where organization_id=$1", [f.org]))

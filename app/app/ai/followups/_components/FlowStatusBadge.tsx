@@ -3,9 +3,9 @@ import { useT } from "@/hooks/i18n/useT";
 import type { FollowupFlowStatus } from "@/hooks/followup/useFollowupFlows";
 
 const LABEL: Record<FollowupFlowStatus, string> = {
-  draft: "Rascunho",
-  active: "Ativo",
-  disabled: "Desativado",
+  draft: "Draft",
+  active: "Active",
+  disabled: "Disabled",
 };
 
 const VARIANT: Record<FollowupFlowStatus, "neutral" | "success" | "warning"> = {

@@ -21,28 +21,28 @@ export function AgentSetupSummary({
 }) {
   const t = useT();
   const fields = [
-    [t("Como vai abordar"), draft.instruction],
-    [t("Quando qualificar"), draft.qualification],
-    [t("Conexão de saída"), channel],
-    [t("Funil"), pipeline],
-    [t("Etapa inicial"), initialStage],
-    [t("Etapa de qualificados"), qualifiedStage],
+    [t("How it will approach"), draft.instruction],
+    [t("When to qualify"), draft.qualification],
+    [t("Outbound connection"), channel],
+    [t("Pipeline"), pipeline],
+    [t("Initial stage"), initialStage],
+    [t("Qualified stage"), qualifiedStage],
   ];
   const filled = fields.filter(([, value]) => !!value).length;
   return (
     <section
-      aria-label={t("Resumo do agente")}
+      aria-label={t("Agent summary")}
       className="min-w-0 space-y-4 rounded-xl border bg-muted/20 p-4 text-sm"
     >
       <div>
         <p className="text-xs font-medium text-muted-foreground">
           {filled === fields.length
-            ? t("Pronto para testar e publicar")
-            : t("Seu agente está tomando forma")}
+            ? t("Ready to test and publish")
+            : t("Your agent is taking shape")}
         </p>
-        <h3 className="mt-1 text-lg font-semibold break-words">{draft.name || t("Novo agente")}</h3>
+        <h3 className="mt-1 text-lg font-semibold break-words">{draft.name || t("New agent")}</h3>
         <p className="mt-1 text-xs text-muted-foreground">
-          {filled} {t("de")} {fields.length} {t("definições preenchidas")}
+          {filled} {t("of")} {fields.length} {t("settings filled in")}
         </p>
       </div>
       <dl className="space-y-3">
@@ -50,13 +50,13 @@ export function AgentSetupSummary({
           <div key={label}>
             <dt className="font-medium">{label}</dt>
             <dd className="mt-1 break-words whitespace-pre-wrap text-muted-foreground">
-              {value || t("Vamos definir na conversa")}
+              {value || t("Let's define it in the conversation")}
             </dd>
           </div>
         ))}
       </dl>
       <p className="text-xs text-muted-foreground">
-        {t("Permissões: consultar contatos e atualizar negócios no funil escolhido.")}
+        {t("Permissions: look up contacts and update deals in the selected pipeline.")}
       </p>
       {children}
     </section>

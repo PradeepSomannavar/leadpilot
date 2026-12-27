@@ -1,70 +1,55 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
 import { signOut } from "@/app/actions/auth/signOut";
 
-export const metadata = { title: "Acesso revogado" };
+export const metadata = { title: "Access revoked" };
 
-/**
- * Tela terminal de quem TINHA acesso e não tem mais.
- *
- * Irmã de `/account-suspended` — mesmo formato, mesma razão de existir: um
- * estado bloqueado precisa de uma tela que o nomeie. Antes desta, quem tinha o
- * vínculo revogado caía em `/app` com a casca vazia e a frase *"Você não tem
- * nenhuma organização ativa. Configure sua organização ou aceite um convite"*,
- * com um link para criar uma empresa própria. Medido em 2026-09-10 numa
- * instalação real: a pessoa não é uma visitante nova, é alguém de quem o acesso
- * foi retirado, e oferecer criação de tenant ali é transformar uma revogação
- * numa porta de entrada.
- *
- * Não há e-mail de suporte aqui de propósito: quem revogou foi o administrador
- * DA ORGANIZAÇÃO, e é com ele que se resolve — mandar a pessoa escrever para o
- * suporte do produto seria o mesmo defeito que `/account-suspended` já pagou.
- */
-export default async function AcessoRevogadoPage() {
-  // Rota fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
+/** Terminal screen for someone who HAD access but no longer does. */
+export default async function AccessRevokedPage() {
+  // This route is outside the `app/app/layout.tsx` tree and does not use its `IdiomaProvider`, so
+  // it resolves the locale directly, like `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = normalizarIdioma(
+  const locale = normalizeLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
 
   return (
-    <IdiomaProvider locale={idioma}>
+    <IdiomaProvider locale={locale}>
       <main className="flex min-h-screen items-center justify-center p-8">
         <Card className="w-full max-w-md space-y-4 p-8 text-center">
-          <h1 className="text-2xl font-semibold">{traduzir("Acesso revogado", idioma)}</h1>
+          <h1 className="text-2xl font-semibold">{translate("Access revoked", locale)}</h1>
           <p className="text-sm text-muted-foreground">
-            {traduzir(
-              "Seu acesso a esta organização foi retirado. Se você acredita que isso é um engano, fale com quem administra a empresa — só ela pode devolvê-lo.",
-              idioma,
+            {translate(
+              "Your access to this organization has been removed. If you believe this is a mistake, talk to whoever administers the company — only they can restore it.",
+              locale,
             )}
           </p>
           {/*
-            A tela era um BECO. Medido em produção em 2026-09-10: quem foi
-            revogado e recebeu convite novo entra pelo login, cai aqui antes de
-            conseguir usar o convite, e encontra só o botão Sair — com o link
-            válido no bolso e nenhuma indicação de que ele funciona.
+            This screen was a DEAD END. Observed in production on 2026-09-10: someone whose
+            access was revoked and who received a new invitation signs in, lands here before
+            they can use the invitation, and sees only the Log out button — with a valid link
+            in hand and no indication that it works.
 
-            O endereço do convite fica FORA da área trancada (ele está em
-            `lib/auth/public-paths.ts`), então abrir o link daqui funciona. O que
-            faltava era alguém dizer isso.
+            The invitation URL is OUTSIDE the restricted area (it is in
+            `lib/auth/public-paths.ts`), so opening the link from here works. All that
+            was missing was someone saying so.
           */}
           <p className="rounded-md border border-amber-300/60 bg-amber-50 px-4 py-3 text-sm dark:border-amber-500/30 dark:bg-amber-950/20">
-            {traduzir(
-              "Recebeu um convite novo? Abra o link que chegou no seu e-mail — ele funciona mesmo com esta tela aberta, e devolve o seu acesso.",
-              idioma,
+            {translate(
+              "Got a new invite? Open the link that arrived in your email — it works even with this screen open, and it restores your access.",
+              locale,
             )}
           </p>
           <form action={signOut}>
             <Button type="submit" className="w-full">
-              {traduzir("Sair", idioma)}
+              {translate("Log out", locale)}
             </Button>
           </form>
         </Card>

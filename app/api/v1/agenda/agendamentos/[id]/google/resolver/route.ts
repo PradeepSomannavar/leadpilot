@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
-import { googleRpc } from "@/lib/agenda/google/sync-store";
+import { googleRpc } from "@/lib/calendar/google/sync-store";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
@@ -19,6 +19,6 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     return ok({ pending: true }, { requestId });
   } catch (e) {
     const stale = e instanceof Error && "code" in e && (e.code === "PT409" || e.code === "40001");
-    return fail(stale ? "conflict" : "forbidden", stale ? "O compromisso mudou. Atualize a comparação antes de decidir." : "Esta decisão pertence ao responsável pelo compromisso.", stale ? 409 : 403, { requestId });
+    return fail(stale ? "conflict" : "forbidden", stale ? "The appointment changed. Refresh the comparison before deciding." : "This decision belongs to whoever is responsible for the appointment.", stale ? 409 : 403, { requestId });
   }
 }

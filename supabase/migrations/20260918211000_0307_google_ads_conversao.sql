@@ -15,7 +15,7 @@
 -- access token do Google seria guardar algo que expira antes da próxima
 -- venda fechar. O refresh token é de longa duração (só expira se revogado), e
 -- o transporte troca ele por um access token novo A CADA ENVIO —
--- `lib/plataformas-de-anuncio/google/token.ts` faz essa troca, não esta
+-- `lib/ad-platforms/google/token.ts` faz essa troca, não esta
 -- migration.
 --
 -- ─── Os três identificadores, e por que nenhum vem do OAuth ────────────────
@@ -29,7 +29,7 @@
 --
 -- Sem CHECK cruzando `platform` com estas colunas: mesma folga que
 -- `dataset_id`/`access_token_encrypted` já têm para a Meta — a completude é
--- responsabilidade de `lib/plataformas-de-anuncio/credenciais.ts`, não do
+-- responsabilidade de `lib/ad-platforms/credentials.ts`, não do
 -- schema, porque o que conta como "completo" varia por plataforma.
 
 alter table public.ad_platform_connections

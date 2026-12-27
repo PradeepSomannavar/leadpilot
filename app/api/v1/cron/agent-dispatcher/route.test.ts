@@ -1,13 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Fase 0 (convergência, spec 2026-07-23): dispatch nativo aposentado — a rota
- * cron é NO-OP permanente em QUALQUER valor de AGENT_DISPATCH_CONSUMER
- * ('engine' ou 'native'). O agent-worker (drain) é o único consumidor de
- * ai_agent.dispatch_requested. O dispatcher nativo (`dispatchAgents`) e a rota
- * interna do runner legado foram removidos; o que este cron devolve segue igual.
- */
-
 const auditMock = vi.fn().mockResolvedValue(undefined);
 const envMock: Record<string, unknown> = {
   INTERNAL_CRON_SECRET: "cron-secret",

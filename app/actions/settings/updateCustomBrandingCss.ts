@@ -4,27 +4,20 @@ import { headers } from "next/headers";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { escritaDeAdminOuRecusa } from "@/lib/auth/escritaDeAdminOuRecusa";
+import { requireAdminWriteOrReject } from "@/lib/auth/adminOuRejectionWrite";
 import { loadAuthUser } from "@/lib/auth/server";
 import {
-  CHAVE_CSS_PERSONALIZADO,
-  CHAVE_CSS_PERSONALIZADO_ESCURO,
-  invalidarCssPersonalizadoDaInstalacao,
-  validarCssPersonalizado,
-} from "@/lib/branding/css-personalizado";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
-import { gravarPelaTela } from "@/lib/instalacao/config";
+  CUSTOM_CSS_KEY,
+  CUSTOM_DARK_CSS_KEY,
+  invalidateInstallationCustomCss,
+  validateCustomCss,
+} from "@/lib/branding/custom-css";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
+import { saveFromScreen } from "@/lib/installation/config";
 
 export type UpdateCustomBrandingCssResult = { ok: true } | { ok: false; error: string };
 
-/**
- * O CSS personalizado tem DUAS folhas (#4463): a do tema claro e a do escuro.
- *
- * As duas são validadas ANTES de qualquer escrita — se o escuro estiver
- * inválido, o claro também não é gravado. Gravar metade deixaria a marca pela
- * metade e a pessoa sem saber qual campo corrigir. A entrada é objeto, e não
- * string, justamente para que os dois campos não possam ser confundidos.
- */
+/** Custom CSS has TWO stylesheets (#4463): light theme and dark theme. */
 const EntradaCss = z.object({
   claro: z.string().max(16_384),
   escuro: z.string().max(16_384),
@@ -33,51 +26,51 @@ const EntradaCss = z.object({
 export async function updateCustomBrandingCss(
   input: unknown,
 ): Promise<UpdateCustomBrandingCssResult> {
-  // Permissão ANTES de olhar a entrada: quem não pode gravar recebe a recusa,
-  // nunca as mensagens do validador (que descrevem o que ele aceita).
-  const escrita = await escritaDeAdminOuRecusa();
-  if (!escrita.ok) {
+  // Check permission BEFORE inspecting input: users who cannot write get the
+  // rejection, never validator messages (which describe what it accepts).
+  const writeCheck = await requireAdminWriteOrReject();
+  if (!writeCheck.ok) {
     return {
       ok: false,
       error:
-        escrita.error === "mfa_required"
-          ? "Confirme a verificação em duas etapas."
-          : "Esta ação exige acesso completo à instalação.",
+        writeCheck.error === "mfa_required"
+          ? "Confirm two-step verification."
+          : "This action requires full access to the installation.",
     };
   }
-  const { user } = escrita.ctx;
-  const usuarioAtual = await loadAuthUser();
-  if (usuarioAtual?.support) {
-    return { ok: false, error: "Saia do acompanhamento administrativo antes de mudar a marca." };
+  const { user } = writeCheck.ctx;
+  const currentUser = await loadAuthUser();
+  if (currentUser?.support) {
+    return { ok: false, error: "Leave administrative monitoring before changing the brand." };
   }
 
   const parsed = EntradaCss.safeParse(input);
-  if (!parsed.success) return { ok: false, error: "Informe CSS como texto de até 16 KB." };
+  if (!parsed.success) return { ok: false, error: "Enter CSS as text of up to 16 KB." };
 
   const entrada = parsed.data;
-  const claroSemEspacos = entrada.claro.trim();
-  const escuroSemEspacos = entrada.escuro.trim();
-  const validacaoClara = validarCssPersonalizado(claroSemEspacos, "claro");
-  if (validacaoClara.erro) return { ok: false, error: validacaoClara.erro };
-  const validacaoEscura = validarCssPersonalizado(escuroSemEspacos, "escuro");
-  if (validacaoEscura.erro) return { ok: false, error: validacaoEscura.erro };
+  const trimmedLight = entrada.claro.trim();
+  const trimmedDark = entrada.escuro.trim();
+  const lightValidation = validateCustomCss(trimmedLight, "claro");
+  if (lightValidation.erro) return { ok: false, error: lightValidation.erro };
+  const darkValidation = validateCustomCss(trimmedDark, "escuro");
+  if (darkValidation.erro) return { ok: false, error: darkValidation.erro };
 
-  const gravacaoClara = await gravarPelaTela(CHAVE_CSS_PERSONALIZADO, claroSemEspacos, {
+  const lightWrite = await saveFromScreen(CUSTOM_CSS_KEY, trimmedLight, {
     ehSegredo: false,
     ator: user.id,
   });
-  if (!gravacaoClara.ok) {
-    return { ok: false, error: "Não foi possível gravar o CSS no banco da instalação." };
+  if (!lightWrite.ok) {
+    return { ok: false, error: "We couldn't save the CSS to the installation database." };
   }
-  const gravacaoEscura = await gravarPelaTela(CHAVE_CSS_PERSONALIZADO_ESCURO, escuroSemEspacos, {
+  const darkWrite = await saveFromScreen(CUSTOM_DARK_CSS_KEY, trimmedDark, {
     ehSegredo: false,
     ator: user.id,
   });
-  // O claro já foi gravado: a invalidação também vale para esta saída, senão a
-  // folha antiga ficaria 30 s no memo enquanto o escuro novo entrava.
-  invalidarCssPersonalizadoDaInstalacao();
-  if (!gravacaoEscura.ok) {
-    return { ok: false, error: "Não foi possível gravar o CSS no banco da instalação." };
+  // The light stylesheet has already been saved: invalidate on this exit too,
+  // or the old stylesheet would stay memoized for 30 seconds while the new dark one loads.
+  invalidateInstallationCustomCss();
+  if (!darkWrite.ok) {
+    return { ok: false, error: "We couldn't save the CSS to the installation database." };
   }
 
   const hdrs = await headers();
@@ -87,17 +80,17 @@ export async function updateCustomBrandingCss(
     resourceType: "platform_branding",
     resourceId: null,
     requestId: hdrs.get("x-request-id"),
-    ip: ipDoCliente(hdrs),
+    ip: clientIpFromHeaders(hdrs),
     userAgent: hdrs.get("user-agent"),
     actingAsPlatformAdmin: true,
     metadata: {
       fields_changed: ["custom_css", "custom_css_dark"],
-      css_bytes: new TextEncoder().encode(claroSemEspacos).byteLength,
-      css_rules: validacaoClara.regras,
-      css_declarations: validacaoClara.declaracoes,
-      css_dark_bytes: new TextEncoder().encode(escuroSemEspacos).byteLength,
-      css_dark_rules: validacaoEscura.regras,
-      css_dark_declarations: validacaoEscura.declaracoes,
+      css_bytes: new TextEncoder().encode(trimmedLight).byteLength,
+      css_rules: lightValidation.regras,
+      css_declarations: lightValidation.declaracoes,
+      css_dark_bytes: new TextEncoder().encode(trimmedDark).byteLength,
+      css_dark_rules: darkValidation.regras,
+      css_dark_declarations: darkValidation.declaracoes,
     },
   });
 

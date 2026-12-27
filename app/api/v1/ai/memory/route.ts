@@ -1,12 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F1) — memória geral da org (spec harness, migration
- * 0067): documento versionado (versões imutáveis + ponteiro, mesmo padrão de
- * `ai_agents`/`ai_agent_versions`) e entradas de aprendizado (manual/flywheel).
- *
- * GET: estado completo para a tela — documento ativo, histórico de versões e
- * entradas não-propostas. POST: publica conteúdo novo como versão e move o
- * ponteiro (o clique É o gate humano — mesmo padrão de publish de agente).
+ * Visible Operation Epic (F1) — general org memory (harness spec, migration
+ * 0067):
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -16,8 +11,8 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { publicarMemoriaDaOrg } from "@/lib/ai/memoria-da-org";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { publishOrgMemory } from "@/lib/ai/organization-memory";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +22,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
@@ -37,11 +32,10 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .select("version_id")
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  // #4171 — o ponteiro é a única fonte de "existe versão ativa". Engolir o erro
-  // devolvia `document: null` e a tela dizia "Nenhuma versão publicada ainda"
-  // para um banco que não respondeu. Mesmo desenho das leituras abaixo.
+  // #4171 — the pointer is the only source of "an active version exists". Swallowing the error
+  // returned `document:
   if (pointerErr) {
-    return fail("internal_error", t("Erro ao carregar a memória."), 500, { requestId });
+    return fail("internal_error", t("Error loading the memory."), 500, { requestId });
   }
 
   let document: {
@@ -52,26 +46,26 @@ export async function GET(_req: NextRequest): Promise<Response> {
   } | null = null;
 
   if (pointer?.version_id) {
-    const { data: ver, error: verErr } = await admin
+    const { data: version, error: versionErr } = await admin
       .from("org_memory_versions")
       .select("id, version_number, content, created_at")
       .eq("id", pointer.version_id as string)
       .eq("organization_id", org.orgId)
       .maybeSingle();
-    if (verErr) {
+    if (versionErr) {
       return fail(
         "internal_error",
-        t("Erro ao carregar a versão ativa da memória."),
+        t("Error loading the active memory version."),
         500,
         { requestId },
       );
     }
-    if (ver) {
+    if (version) {
       document = {
-        version_id: ver.id as string,
-        version_number: ver.version_number as number,
-        content: ver.content as string,
-        created_at: ver.created_at as string,
+        version_id: version.id as string,
+        version_number: version.version_number as number,
+        content: version.content as string,
+        created_at: version.created_at as string,
       };
     }
   }
@@ -82,7 +76,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .eq("organization_id", org.orgId)
     .order("version_number", { ascending: false });
   if (versionsErr) {
-    return fail("internal_error", t("Erro ao carregar versões da memória."), 500, { requestId });
+    return fail("internal_error", t("Error loading memory versions."), 500, { requestId });
   }
 
   const { data: entries, error: entriesErr } = await admin
@@ -92,7 +86,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .neq("status", "proposed")
     .order("created_at", { ascending: false });
   if (entriesErr) {
-    return fail("internal_error", t("Erro ao carregar entradas da memória."), 500, { requestId });
+    return fail("internal_error", t("Error loading memory entries."), 500, { requestId });
   }
 
   return ok({ document, versions: versions ?? [], entries: entries ?? [] }, { requestId });
@@ -105,13 +99,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   const body = await req.json().catch(() => null);
   const parsed = postSchema.safeParse(body);
   if (!parsed.success) {
-    return fail("validation_failed", t("content é obrigatório."), 422, {
+    return fail("validation_failed", t("content is required."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -119,28 +113,28 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const admin = createAdminClient();
 
-  const pub = await publicarMemoriaDaOrg(admin, org.orgId, authUser.id, parsed.data.content);
+  const pub = await publishOrgMemory(admin, org.orgId, authUser.id, parsed.data.content);
   if (!pub.ok) {
     return fail(
       "internal_error",
       pub.erro === "versao"
-        ? t("Erro ao publicar versão da memória.")
-        : t("Erro ao ativar a versão da memória."),
+        ? t("Error publishing memory version.")
+        : t("Error activating the memory version."),
       500,
       { requestId },
     );
   }
-  const ver = { id: pub.versionId, version_number: pub.versionNumber };
+  const version = { id: pub.versionId, version_number: pub.versionNumber };
 
   await audit({
     action: "ai.org_memory_published",
     actorUserId: authUser.id,
     organizationId: org.orgId,
     resourceType: "org_memory_versions",
-    resourceId: ver.id as string,
+    resourceId: version.id as string,
     requestId,
-    metadata: { version_number: ver.version_number },
+    metadata: { version_number: version.version_number },
   });
 
-  return ok({ version_id: ver.id, version_number: ver.version_number }, { requestId });
+  return ok({ version_id: version.id, version_number: version.version_number }, { requestId });
 }

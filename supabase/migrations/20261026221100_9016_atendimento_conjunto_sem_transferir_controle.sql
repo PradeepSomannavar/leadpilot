@@ -7,7 +7,7 @@ do $conversations_select$ begin
   -- main também: escopo resolvido em conjunto por fn_conversation_scope(), ANTES
   -- do scan. A forma antiga do PR (fn_can_view_conversation por linha) fazia o
   -- planner voltar a chamar a função por candidata — reprovado por
-  -- tests/invariants/escopo-da-conversa-avaliado-uma-vez.test.ts (#2848 sobre o
+  -- tests/invariants/scope-of-the-conversation-evaluated-once.test.ts (#2848 sobre o
   -- conserto #3090). A política abaixo é a da main (58213) + o ramo participante.
   drop policy if exists "conversations_select" on public.conversations;
   create policy "conversations_select" on public.conversations

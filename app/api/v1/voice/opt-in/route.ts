@@ -1,35 +1,4 @@
-/**
- * GET/PUT /api/v1/voice/opt-in — a chamada de voz desta organização está ligada?
- *
- * ═══ O QUE ESTA ROTA LIGA, E POR QUE ELA EXISTE ═══
- *
- * A chamada de voz (spec 18) vincula um SEGUNDO APARELHO ao mesmo número de
- * WhatsApp que já atende, por um caminho que não é o oficial. O risco não é o
- * aparelho ser desconectado — é a CONTA ser bloqueada, e com ela o canal onde a
- * empresa vende.
- *
- * Antes desta rota a única trava era "ninguém escaneou o QR ainda", e a aba
- * aparecia para todo admin de toda instalação. Isso não é opt-in: é a decisão
- * sendo tomada por quem nunca foi perguntado.
- *
- * ═══ DUAS PERGUNTAS, NÃO UMA ═══
- *
- * `WACALLS_API_BASE_URL` responde CAPACIDADE (o serviço está de pé?), a linha
- * em `org_voice_calls` responde CONSENTIMENTO (esta organização aceita?). A
- * combinação é `&&`, e o argumento inteiro está em `lib/voice/opt-in.ts`. O GET
- * devolve as duas separadas de propósito: sem isso a tela diria "desligada" e
- * mandaria o admin clicar um botão que não resolveria nada quando o problema é
- * a instalação.
- *
- * ═══ CLIENT DE SESSÃO, NÃO SERVICE ROLE ═══
- *
- * `org_voice_calls` tem `org_voice_calls_select`/`org_voice_calls_admin_write`
- * via `fn_user_org_ids()` + `fn_role_at_least` (migration 0234), então a RLS já
- * faz a tenancy E o papel. Service role aqui trocaria uma garantia do banco por
- * um filtro manual — a vizinhança do anti-pattern 10 do CLAUDE.md. O filtro por
- * `organization_id` continua explícito no SQL porque o usuário pode pertencer a
- * mais de uma organização, e a RLS deixaria passar as duas.
- */
+/** GET/PUT /api/v1/voice/opt-in — is this organization's voice calling on? */
 import type { NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -39,13 +8,13 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { env } from "@/lib/env";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/lib/supabase/server";
-import { despareaVoz } from "@/lib/voice/desparear";
-import { lerEscolhaDaOrg } from "@/lib/voice/guarda";
-import { estadoDaVoz, instalacaoOfereceVoz } from "@/lib/voice/opt-in";
+import { unpairVoice } from "@/lib/voice/desparear";
+import { readOrganizationSelection } from "@/lib/voice/guard";
+import { voiceState, doesInstallationOfferVoice } from "@/lib/voice/opt-in";
 import { getWacallsClient, wacallsFriendlyError } from "@/lib/wacalls/client";
 
 export const dynamic = "force-dynamic";
@@ -59,35 +28,28 @@ export async function GET(): Promise<Response> {
 
   const db = await createClient();
 
-  // Falha FECHADA na informação de estado: dizer "ligada" porque a leitura
-  // estourou faria a tela oferecer parear um número cujo consentimento ninguém
-  // conseguiu confirmar.
-  let escolha, riscoAceitoEm;
+  // Fails CLOSED on the state information: saying "on" because the read
+  // blew up would make the UI offer pairing a number whose consent nobody …
+  let escolha, riskAcceptedAt;
   try {
-    ({ escolha, riscoAceitoEm } = await lerEscolhaDaOrg(db, org.orgId));
+    ({ escolha, riscoAceitoEm: riskAcceptedAt } = await readOrganizationSelection(db, org.orgId));
   } catch (err) {
     return fail("read_failed", err instanceof Error ? err.message : String(err), 500, {
       requestId,
     });
   }
 
-  const estado = estadoDaVoz(escolha, instalacaoOfereceVoz(env.WACALLS_API_BASE_URL));
+  const state = voiceState(escolha, doesInstallationOfferVoice(env.WACALLS_API_BASE_URL));
 
   return ok(
-    { ...estado, riscoAceitoEm, podeEditar: roleAtLeast(org.role, "admin") },
+    { ...state, riscoAceitoEm: riskAcceptedAt, podeEditar: roleAtLeast(org.role, "admin") },
     { requestId },
   );
 }
 
-const corpoDoPut = z.object({
+const putBodySchema = z.object({
   enabled: z.boolean(),
-  /**
-   * Ligar exige aceitar o risco EXPLICITAMENTE, no mesmo corpo.
-   *
-   * Não é cerimônia: é o que separa "o admin leu o que pode acontecer com a
-   * conta" de "alguém chamou a rota". Desligar nunca exige nada — pôr atrito
-   * para sair de uma decisão de risco é o desenho errado.
-   */
+  /** Turning it on requires accepting the risk EXPLICITLY, in the same body. */
   riscoAceito: z.boolean().optional(),
 });
 
@@ -99,37 +61,36 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const authz = await requireRole("admin", { requestId, resource: "org_voice_calls" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
-  const parsed = corpoDoPut.safeParse(await req.json().catch(() => null));
+  const parsed = putBodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, {
+    return fail("invalid_body", t("invalid body"), 422, {
       requestId,
       details: parsed.error.issues,
     });
   }
-  const corpo = parsed.data;
+  const body = parsed.data;
 
-  if (corpo.enabled && !corpo.riscoAceito) {
+  if (body.enabled && !body.riscoAceito) {
     return fail(
       "voice_risco_nao_aceito",
       t(
-        "Para ligar a chamada de voz é preciso aceitar o risco de vincular um segundo aparelho ao seu número.",
+        "To turn on voice calling, you need to accept the risk of linking a second device to your number.",
       ),
       422,
       { requestId },
     );
   }
 
-  // Ligar num ambiente sem o serviço grava uma escolha que não vira capacidade
-  // nenhuma, e a tela mostraria "ligada" com o botão de parear devolvendo 503.
-  // Recusar aqui é dizer a verdade uma vez, em vez de mentir e falhar depois.
-  if (corpo.enabled && !instalacaoOfereceVoz(env.WACALLS_API_BASE_URL)) {
+  // Turning it on in an environment without the service saves a choice that becomes no
+  // capability at all, and the UI would show "on" with the pair button returning 503. …
+  if (body.enabled && !doesInstallationOfferVoice(env.WACALLS_API_BASE_URL)) {
     return fail(
       "voice_indisponivel_na_instalacao",
       t(
-        "A chamada de voz não está disponível neste servidor. Quem administra a instalação precisa ligá-la antes.",
+        "Voice calling isn't available on this server. Whoever administers the installation needs to enable it first.",
       ),
       503,
       { requestId },
@@ -138,31 +99,21 @@ export async function PUT(req: NextRequest): Promise<Response> {
 
   const db = await createClient();
 
-  // ═══ DESLIGAR DESCONECTA DE VERDADE ═══
-  //
-  // Gravar `enabled=false` e parar aí esconderia a aba e deixaria o segundo
-  // aparelho vinculado ao número, do lado do WhatsApp, para sempre — o
-  // interruptor viraria um rótulo sobre nada, e o risco que ele existe para
-  // encerrar continuaria correndo.
-  //
-  // Vem ANTES da escrita de propósito: se o WaCalls falhar, a organização
-  // continua marcada como ligada e a pessoa vê o erro. O contrário — gravar
-  // "desligada" e falhar em desconectar — deixaria a tela dizendo que o risco
-  // acabou com o aparelho ainda lá.
-  let aparelhoDesconectado = false;
-  if (!corpo.enabled) {
+  // ═══ TURNING IT OFF REALLY DISCONNECTS ═══
+  let deviceDisconnected = false;
+  if (!body.enabled) {
     const wacalls = getWacallsClient();
     if (wacalls) {
       try {
-        const resultado = await despareaVoz(db, wacalls, org.orgId);
-        aparelhoDesconectado = resultado.desapareado;
-        if (resultado.desapareado) {
+        const result = await unpairVoice(db, wacalls, org.orgId);
+        deviceDisconnected = result.desapareado;
+        if (result.desapareado) {
           void audit({
             action: "voice.session_unpaired",
             actorUserId: user.id,
             organizationId: org.orgId,
             resourceType: "channel_session",
-            resourceId: resultado.channelSessionId,
+            resourceId: result.channelSessionId,
             requestId,
             metadata: { origem: "desligou_a_feature" },
           });
@@ -176,23 +127,23 @@ export async function PUT(req: NextRequest): Promise<Response> {
         return fail("wacalls_error", wacallsFriendlyError(err), 502, { requestId });
       }
     }
-    // `wacalls === null` (instalação sem o serviço) NÃO bloqueia o desligamento:
-    // não há a quem pedir o logout, e impedir a organização de registrar que não
-    // quer mais a feature seria prendê-la na decisão por causa da configuração
-    // de outra pessoa.
+    // `wacalls === null` (installation without the service) does NOT block turning it off:
+    // there is nobody to ask for the logout, and stopping the organization from recording that it
+    // no longer wants the feature would trap it in the decision because of someone
+    // else's configuration.
   }
 
-  const agora = new Date().toISOString();
-  const { data: gravado, error } = await db
+  const nowIso = new Date().toISOString();
+  const { data: saved, error } = await db
     .from("org_voice_calls")
     .upsert(
       {
         organization_id: org.orgId,
-        enabled: corpo.enabled,
-        // Desligar não apaga quem aceitou: o rastro de que alguém autorizou
-        // aquilo um dia é o que responde "quem foi" depois de um bloqueio.
-        ...(corpo.enabled ? { risco_aceito_em: agora, risco_aceito_por: user.id } : {}),
-        updated_at: agora,
+        enabled: body.enabled,
+        // Turning it off does not erase whoever accepted: the trace that someone authorized
+        // it one day is what answers "who it was" after a block.
+        ...(body.enabled ? { risco_aceito_em: nowIso, risco_aceito_por: user.id } : {}),
+        updated_at: nowIso,
       },
       { onConflict: "organization_id" },
     )
@@ -200,12 +151,12 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("save_failed", error.message, 500, { requestId });
-  if (!gravado) {
-    // Upsert que casa zero linhas devolve SUCESSO no PostgREST — a tela diria
-    // "salvo" sem nada ter sido gravado. Mesmo cuidado da rota de guardrails.
+  if (!saved) {
+    // An upsert matching zero rows returns SUCCESS in PostgREST — the UI would say
+    // "saved" without anything being saved. Same care as the guardrails route.
     return fail(
       "save_failed",
-      t("nada foi gravado — verifique as permissões da organização"),
+      t("nothing was saved — check the organization's permissions"),
       500,
       { requestId },
     );
@@ -216,15 +167,12 @@ export async function PUT(req: NextRequest): Promise<Response> {
     actorUserId: user.id,
     organizationId: org.orgId,
     resourceType: "org_voice_calls",
-    // A chave é a própria organização — não há uuid de recurso a referenciar.
+    // The key is the organization itself — there is no resource uuid to reference.
     resourceId: null,
     requestId,
-    metadata: { enabled: corpo.enabled },
+    metadata: { enabled: body.enabled },
   });
 
-  // `aparelhoDesconectado` viaja porque a TELA não pode inventá-lo. Sem este
-  // campo ela diria "e o aparelho foi desconectado" também no caso em que não
-  // havia serviço a quem pedir o logout — uma frase tranquilizadora sobre algo
-  // que não aconteceu, exatamente onde o assunto é risco.
-  return ok({ ...gravado, aparelhoDesconectado }, { requestId });
+  // `aparelhoDesconectado` travels along because the UI must not invent it.
+  return ok({ ...saved, aparelhoDesconectado: deviceDisconnected }, { requestId });
 }

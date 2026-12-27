@@ -1,18 +1,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 
-/**
- * Entrada do canal intermediado.
- *
- * Este é o módulo que DESTRAVA o envio: o `conversationId` do provider não se
- * deriva do contato — ele o inventa e o entrega aqui. Sem lê-lo e gravá-lo,
- * responder dentro da janela de 24h fica impossível.
- *
- * Metade dos casos abaixo prova o que o parser tem que RECUSAR. Um webhook que
- * aceita o que não devia escreve lixo no banco de quem instalou, e ninguém
- * descobre até a conversa errada aparecer no inbox.
- */
-import { extrairAtribuicaoMeta } from "@/lib/channels/atribuicao-de-anuncio-oficial";
+import { extractMetaAttribution } from "@/lib/channels/official-ad-attribution";
 import {
   parseZernioInbound,
   resolveZernioIdentity,
@@ -21,7 +10,7 @@ import {
 } from "@/lib/channels/zernio/webhook";
 
 const SECRET = "s3cr3t";
-const firmar = (corpo: string) => createHmac("sha256", SECRET).update(corpo, "utf8").digest("hex");
+const firmar = (body: string) => createHmac("sha256", SECRET).update(body, "utf8").digest("hex");
 
 const payload = (over: Record<string, unknown> = {}, msg: Record<string, unknown> = {}) => ({
   id: "evt_1",
@@ -44,62 +33,62 @@ const payload = (over: Record<string, unknown> = {}, msg: Record<string, unknown
 });
 
 describe("assinatura", () => {
-  const corpo = JSON.stringify(payload());
+  const body = JSON.stringify(payload());
 
-  it("aceita a assinatura correta", () => {
-    expect(verifyZernioSignature(corpo, firmar(corpo), SECRET)).toBe(true);
+  it("accepts the correct signature", () => {
+    expect(verifyZernioSignature(body, firmar(body), SECRET)).toBe(true);
   });
 
-  it("aceita o prefixo sha256=", () => {
-    expect(verifyZernioSignature(corpo, `sha256=${firmar(corpo)}`, SECRET)).toBe(true);
+  it("accepts the prefix sha256=", () => {
+    expect(verifyZernioSignature(body, `sha256=${firmar(body)}`, SECRET)).toBe(true);
   });
 
-  it("recusa corpo adulterado — é o ponto inteiro da assinatura", () => {
-    expect(verifyZernioSignature(corpo + " ", firmar(corpo), SECRET)).toBe(false);
+  it("refuses adulterated body — that's the whole point of the signature", () => {
+    expect(verifyZernioSignature(body + " ", firmar(body), SECRET)).toBe(false);
   });
 
-  it("recusa assinatura de outro segredo", () => {
-    const outra = createHmac("sha256", "outro").update(corpo).digest("hex");
-    expect(verifyZernioSignature(corpo, outra, SECRET)).toBe(false);
+  it("refuses to sign another secret", () => {
+    const other = createHmac("sha256", "outro").update(body).digest("hex");
+    expect(verifyZernioSignature(body, other, SECRET)).toBe(false);
   });
 
-  it("SEM segredo configurado recusa — não é 'passa', é 'não dá para verificar'", () => {
-    // Deixar passar transformaria a rota num endpoint público que escreve no
-    // banco de quem instalou.
-    expect(verifyZernioSignature(corpo, firmar(corpo), "")).toBe(false);
+  it("NO secret configured refuses — it's not 'pass', it's 'can't verify'", () => {
+
+
+    expect(verifyZernioSignature(body, firmar(body), "")).toBe(false);
   });
 
-  it("sem header recusa", () => {
-    expect(verifyZernioSignature(corpo, null, SECRET)).toBe(false);
+  it("no header refuse", () => {
+    expect(verifyZernioSignature(body, null, SECRET)).toBe(false);
   });
 
-  it("assinatura de tamanho errado devolve false em vez de lançar", () => {
-    // `timingSafeEqual` lança com buffers de tamanhos diferentes, e um throw
-    // aqui viraria 500 em vez de 401 — o atacante aprenderia pelo status.
-    expect(() => verifyZernioSignature(corpo, "abcd", SECRET)).not.toThrow();
-    expect(verifyZernioSignature(corpo, "abcd", SECRET)).toBe(false);
-    expect(verifyZernioSignature(corpo, "", SECRET)).toBe(false);
+  it("wrong size signature returns false instead of casting", () => {
+
+
+    expect(() => verifyZernioSignature(body, "abcd", SECRET)).not.toThrow();
+    expect(verifyZernioSignature(body, "abcd", SECRET)).toBe(false);
+    expect(verifyZernioSignature(body, "", SECRET)).toBe(false);
   });
 });
 
-describe("parse — o que ACEITA", () => {
-  it("lê a thread do provider, que é o que destrava o envio livre", () => {
+describe("parse — what you ACCEPT", () => {
+  it("reads the provider thread, which is what unlocks free sending", () => {
     expect(parseZernioInbound(payload())?.conversationId).toBe("6a76a2dc4b8fe115e5f6c300");
   });
 
-  it("usa o platformMessageId (wamid) como chave de idempotência", () => {
+  it("uses platformMessageId (wamid) as idempotence key", () => {
     expect(parseZernioInbound(payload())?.externalId).toBe("wamid.ABC");
   });
 
-  it("cai no id do provider quando não há wamid", () => {
+  it("falls on the provider id when there is no wamid", () => {
     expect(parseZernioInbound(payload({}, { platformMessageId: null }))?.externalId).toBe("m_1");
   });
 
-  it("lê a conta que recebeu — casa com a sessão", () => {
+  it("read the bill you received — match the session", () => {
     expect(parseZernioInbound(payload())?.accountId).toBe("6a3572a15f7d1751ab117832");
   });
 
-  it("descarta anexo sem url em vez de guardar entrada quebrada", () => {
+  it("discard attachment without url instead of saving broken input", () => {
     const r = parseZernioInbound(
       payload({}, { attachments: [{ type: "image", url: "https://x/1" }, { type: "image" }, null] }),
     );
@@ -107,60 +96,55 @@ describe("parse — o que ACEITA", () => {
   });
 });
 
-describe("mensagem de SAÍDA — enviada de fora do CRM", () => {
-  // A primeira versão descartava tudo que era `outgoing` para não duplicar os
-  // envios do próprio CRM. O efeito colateral: mensagem mandada do celular do
-  // operador, ou por outra plataforma na mesma conta, NUNCA aparecia — e o
-  // histórico do cliente ficava pela metade sem nada avisando. A duplicação já
-  // estava resolvida pelo unique de `external_id`.
-  const saida = (extra: Record<string, unknown> = {}) =>
+describe("OUT message — sent from outside the CRM", () => {
+  const output = (extra: Record<string, unknown> = {}) =>
     payload(
       {
         event: "message.sent",
-        conversation: { id: "conv", participantId: "595985321822", participantName: "Cliente" },
+        conversation: { id: "conv", participantId: "595985321822", participantName: "Client" },
         ...extra,
       },
       {
         direction: "outgoing",
-        // No payload REAL de saída o `sender` é a EMPRESA.
+
         sender: { id: "1228579850334037", name: "MP wp", phoneNumber: "+1 939-230-1037" },
       },
     );
 
-  it("é aceita, com direção outbound", () => {
-    expect(parseZernioInbound(saida())?.direction).toBe("outbound");
+  it("is accepted, with outbound direction", () => {
+    expect(parseZernioInbound(output())?.direction).toBe("outbound");
   });
 
-  it("o contato é o PARTICIPANTE, não o remetente — que na saída somos nós", () => {
-    // Usar o `sender` criaria um contato com o número da própria empresa, e
-    // toda conversa de saída viraria conversa com a gente mesmo.
-    const r = parseZernioInbound(saida());
+  it("the contact is the PARTICIPANT, not the sender — which at the exit is us", () => {
+
+
+    const r = parseZernioInbound(output());
     expect(r?.identity.anchor).toEqual({ kind: "phone", value: "+595985321822" });
     expect(r?.identity.phone).not.toBe("+1 939-230-1037");
   });
 
-  it("normaliza o telefone do participante — senão o MESMO cliente vira dois contatos", () => {
-    // A entrada traz `+595991733685`; a conversa traz o MESMO número sem o `+`.
-    // Sem normalizar, uma âncora seria `phone:+595…` e a outra `phone:595…`.
-    const entrada = parseZernioInbound(
-      payload({}, { sender: { phoneNumber: "+595985321822", name: "Cliente" } }),
+  it("normalizes the participant's telephone number — otherwise the SAME customer becomes two contacts", () => {
+
+
+    const entry = parseZernioInbound(
+      payload({}, { sender: { phoneNumber: "+595985321822", name: "Client" } }),
     );
-    const saidaR = parseZernioInbound(saida());
-    expect(saidaR?.identity.anchor?.value).toBe(entrada?.identity.anchor?.value);
-    expect(saidaR?.identity.anchor?.value).toBe("+595985321822");
+    const outputR = parseZernioInbound(output());
+    expect(outputR?.identity.anchor?.value).toBe(entry?.identity.anchor?.value);
+    expect(outputR?.identity.anchor?.value).toBe("+595985321822");
   });
 });
 
-describe("eventos de DESFECHO", () => {
+describe("FINISHING events", () => {
   const status = (event: string, over: Record<string, unknown> = {}) =>
     parseZernioInbound(payload({ event, ...over }, { direction: "outgoing" }));
 
-  it("delivered e read viram atualização, não mensagem nova", () => {
+  it("delivered and read saw an update, not a new message", () => {
     expect(status("message.delivered")).toMatchObject({ kind: "status", status: "delivered" });
     expect(status("message.read")).toMatchObject({ kind: "status", status: "read" });
   });
 
-  it("failed carrega a explicação da plataforma — é o que diz o que fazer", () => {
+  it("failed loads the platform explanation — it tells you what to do", () => {
     const r = status("message.failed", {
       error: { code: 131047, title: "Re-engagement message", explanation: "A janela fechou." },
     });
@@ -169,16 +153,16 @@ describe("eventos de DESFECHO", () => {
     expect(r?.errorReason).toContain("A janela fechou.");
   });
 
-  it("message.sent é mensagem NOVA, não só desfecho — é o que faz o envio externo aparecer", () => {
+  it("message.sent is NEW message, not just outcome — it's what makes the external send appear", () => {
     expect(status("message.sent")?.kind).toBe("message");
   });
 
-  it("carrega a HORA do desfecho (statusAt), não a de chegada do webhook", () => {
+  it("loads the TIME of the outcome (statusAt), not the TIME of arrival of the webhook", () => {
     expect(
       status("message.read", { statusAt: "2026-09-24T14:24:23.000Z", timestamp: "2026-09-24T14:24:30.706Z" })
         ?.statusAt,
     ).toBe("2026-09-24T14:24:23.000Z");
-    // sem statusAt, o carimbo do evento é a melhor aproximação que existe
+
     expect(status("message.delivered", { timestamp: "2026-09-24T16:10:38.088Z" })?.statusAt).toBe(
       "2026-09-24T16:10:38.088Z",
     );
@@ -186,9 +170,9 @@ describe("eventos de DESFECHO", () => {
   });
 });
 
-describe("clique em anúncio (Clique para o WhatsApp)", () => {
-  // A FORMA do evento real (24/09/2026): o `referral` mora em `metadata`, no nível
-  // do evento — não na mensagem. Valores sintéticos; as chaves são as que chegaram.
+describe("click ad (Click for WhatsApp)", () => {
+
+
   const referral = {
     body: "Frete grátis para todo o país",
     headline: "FRETE GRÁTIS",
@@ -202,42 +186,38 @@ describe("clique em anúncio (Clique para o WhatsApp)", () => {
     welcome_message: { text: "Olá" },
   };
 
-  it("lê o referral de metadata — é onde o Zernio o entrega", () => {
+  it("reads the metadata referral — this is where Zernio delivers it", () => {
     const r = parseZernioInbound(payload({ metadata: { referral } }));
     expect(r?.referral).toEqual(referral);
-    expect(extrairAtribuicaoMeta(r?.referral)).toMatchObject({
+    expect(extractMetaAttribution(r?.referral)).toMatchObject({
       sourceId: "ARAkZ_sintetico",
       adId: "120200000000000001",
       titulo: "FRETE GRÁTIS",
     });
   });
 
-  it("segue lendo as posições da Cloud API (mensagem e raiz) quando metadata não traz", () => {
+  it("continues reading the Cloud API positions (message and root) when metadata does not show", () => {
     expect(parseZernioInbound(payload({}, { referral }))?.referral).toEqual(referral);
     expect(parseZernioInbound(payload({ referral }))?.referral).toEqual(referral);
   });
 
-  it("mensagem que não veio de anúncio segue sem referral", () => {
+  it("message that did not come from an advertisement remains without referral", () => {
     expect(parseZernioInbound(payload({ metadata: {} }))?.referral).toBeNull();
   });
 });
 
-describe("pino de localização — as coordenadas vêm no webhook", () => {
-  // A FORMA medida em 27/10/2026 no log de entregas do provedor (30 dias, 50
-  // pinos): `metadata.location` no nível do EVENTO, ao lado do `referral`, com
-  // `latitude`/`longitude` numéricos — 43 só com eles, 7 também com `name` e
-  // `address`. Valores públicos aqui, nunca o pino de um cliente.
-  const pino = (location: unknown, texto = "📍 Location") =>
-    payload({ metadata: { location } }, { text: texto });
+describe("location pin — coordinates come in the webhook", () => {
+  const pin = (location: unknown, text = "📍 Location") =>
+    payload({ metadata: { location } }, { text: text });
 
-  it("⭐ lê latitude e longitude de metadata.location", () => {
-    const r = parseZernioInbound(pino({ latitude: -23.5855, longitude: -46.6094 }));
+  it("⭐ reads latitude and longitude from metadata.location", () => {
+    const r = parseZernioInbound(pin({ latitude: -23.5855, longitude: -46.6094 }));
     expect(r?.location).toEqual({ latitude: -23.5855, longitude: -46.6094 });
   });
 
-  it("lugar com nome: nome e endereço viram `nome` e `endereco`", () => {
+  it("place with name: name and address become `nome` and `endereco`", () => {
     const r = parseZernioInbound(
-      pino({ latitude: -23.5855, longitude: -46.6094, name: "Museu do Ipiranga", address: "Ipiranga, São Paulo, SP" }, "📍 Museu do Ipiranga"),
+      pin({ latitude: -23.5855, longitude: -46.6094, name: "Museu do Ipiranga", address: "Ipiranga, São Paulo, SP" }, "📍 Museu do Ipiranga"),
     );
     expect(r?.location).toEqual({
       latitude: -23.5855,
@@ -247,73 +227,73 @@ describe("pino de localização — as coordenadas vêm no webhook", () => {
     });
   });
 
-  it("o eco de saída com o pino em message.metadata também é lido", () => {
+  it("the output echo with the pin in message.metadata is also read", () => {
     const r = parseZernioInbound(
       payload({ event: "message.sent" }, { direction: "outgoing", metadata: { location: { latitude: 1.5, longitude: 2.5 } } }),
     );
     expect(r?.location).toEqual({ latitude: 1.5, longitude: 2.5 });
   });
 
-  it("sem pino, sem coordenadas inválidas e sem evento de desfecho: a chave nem aparece", () => {
+  it("no pin, no invalid coordinates and no outcome event: the key does not even appear", () => {
     expect(parseZernioInbound(payload())).not.toHaveProperty("location");
-    expect(parseZernioInbound(pino({ latitude: 0, longitude: 0 }))).not.toHaveProperty("location");
-    expect(parseZernioInbound(pino({ latitude: "x", longitude: null }))).not.toHaveProperty("location");
+    expect(parseZernioInbound(pin({ latitude: 0, longitude: 0 }))).not.toHaveProperty("location");
+    expect(parseZernioInbound(pin({ latitude: "x", longitude: null }))).not.toHaveProperty("location");
     expect(
       parseZernioInbound(payload({ event: "message.delivered", metadata: { location: { latitude: 1, longitude: 2 } } })),
     ).not.toHaveProperty("location");
   });
 });
 
-describe("parse — o que RECUSA", () => {
-  const recusa = (p: unknown) => expect(parseZernioInbound(p)).toBeNull();
+describe("parsis — what REFUSES", () => {
+  const refusal = (p: unknown) => expect(parseZernioInbound(p)).toBeNull();
 
-  it("evento que não é de mensagem nem de desfecho", () => recusa(payload({ event: "post.published" })));
-  it("outra plataforma — DM de outra rede não é conversa de WhatsApp", () =>
-    recusa(payload({}, { platform: "instagram" })));
-  it("sem conversationId — sem thread não há o que endereçar depois", () =>
-    recusa(payload({}, { conversationId: null })));
-  it("sem nenhum id de mensagem — não há chave de idempotência", () =>
-    recusa(payload({}, { platformMessageId: null, id: null })));
-  it("payload que não é objeto", () => {
-    recusa(null);
-    recusa("texto");
-    recusa([1, 2]);
+  it("event that is neither a message nor an outcome", () => refusal(payload({ event: "post.published" })));
+  it("another platform — DM from another network is not a WhatsApp conversation", () =>
+    refusal(payload({}, { platform: "instagram" })));
+  it("without conversationId — without thread there is nothing to address later", () =>
+    refusal(payload({}, { conversationId: null })));
+  it("without any message id — there is no idempotence key", () =>
+    refusal(payload({}, { platformMessageId: null, id: null })));
+  it("payload that is not object", () => {
+    refusal(null);
+    refusal("texto");
+    refusal([1, 2]);
   });
 });
 
-describe("identidade — o rollout que quebra quem só lê telefone", () => {
-  it("prefere o BSUID: é a âncora que sobrevive a trocar de número", () => {
+describe("identity — the rollout that breaks those who only read telephones", () => {
+  it("prefers BSUID: it is the anchor that survives changing numbers", () => {
     const i = resolveZernioIdentity({ phoneNumber: "+595991733685", businessScopedUserId: "BS_1" });
     expect(i.anchor).toEqual({ kind: "bsuid", value: "BS_1" });
   });
 
-  it("cai no telefone quando não há BSUID — o caso comum hoje", () => {
+  it("crashes on phone when there is no BSUID — the common case today", () => {
     const i = resolveZernioIdentity({ phoneNumber: "+595991733685" });
     expect(i.anchor).toEqual({ kind: "phone", value: "+595991733685" });
   });
 
-  it("quem usa username SEM telefone continua identificável pelo BSUID", () => {
-    // A doc é explícita: desde abril/2026 há quem escreva sem expor telefone.
-    // Ler só o telefone funcionaria hoje e criaria contato órfão amanhã.
+  it("whoever uses a username WITHOUT a phone number remains identifiable by BSUID", () => {
+
+
     const i = resolveZernioIdentity({ whatsappUsername: "@jane", businessScopedUserId: "BS_2" });
     expect(i.phone).toBeNull();
     expect(i.anchor).toEqual({ kind: "bsuid", value: "BS_2" });
   });
 
-  it("username NUNCA vira âncora — a própria doc avisa que não é estável", () => {
+  it("username NEVER becomes an anchor — the doc itself warns that it is not stable", () => {
     const i = resolveZernioIdentity({ whatsappUsername: "@jane" });
     expect(i.username).toBe("@jane");
     expect(i.anchor).toBeNull();
   });
 
-  it("sem identidade utilizável devolve anchor null, não um contato anônimo", () => {
+  it("no usable identity returns anchor null, not an anonymous contact", () => {
     expect(resolveZernioIdentity({}).anchor).toBeNull();
     expect(resolveZernioIdentity(null).anchor).toBeNull();
   });
 });
 
-describe("mídia", () => {
-  it("a url do anexo é endpoint AUTENTICADO — sem Bearer devolve 401", () => {
+describe("media", () => {
+  it("attachment url is AUTHENTICATED endpoint — no Bearer returns 401", () => {
     const init = zernioMediaFetchInit("sk_x") as { headers: Record<string, string> };
     expect(init.headers.Authorization).toBe("Bearer sk_x");
   });

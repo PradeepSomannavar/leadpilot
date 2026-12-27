@@ -22,7 +22,7 @@ const entry: CatalogEntry = {
   host_api: { min: 1, max: 2 },
   permissions: ["navigation.tasks"],
   display: {
-    title: { "pt-BR": "Tarefas" },
+    title: { "pt-BR": "Tasks" },
     summary: { "pt-BR": "Guia" },
     category: "productivity",
     icon: "ListChecks",

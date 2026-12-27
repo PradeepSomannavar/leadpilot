@@ -2,53 +2,53 @@
 
 > **Source of truth:** `app/design/README.md`, `app/design/lib/tokens.ts`
 
-## Filosofia
+## Philosophy
 
-O DeskcommCRM é uma ferramenta operacional para **atendentes que ficam 8 horas por dia em frente à tela**. Toda decisão visual passa por esse filtro: o que reduz fadiga, o que acelera leitura, o que sustenta foco.
+DeskcommCRM is an operational tool for **attendants who spend 8 hours a day in front of the screen**. Every visual decision goes through this filter: what reduces fatigue, what speeds up reading, what sustains focus.
 
-Por isso a direção é **soft-tech / calmo**:
+That's why the direction is **soft-tech / calm**:
 
-- **Soft** — neutros greige (warm-gray), nunca slate/zinc; acentos baixos em saturação; sombras em cor neutra, não preto puro.
-- **Tech** — tipografia precisa, dados em mono tabular, hierarquia disciplinada, microinterações com propósito.
-- **Calmo** — sem decoração, sem celebração, sem AI-sparkle, sem gradientes. Confiança vem de consistência, não de efeito.
+- **Soft** — greige (warm-gray) neutrals, never slate/zinc; accents low in saturation; shadows in a neutral color, not pure black.
+- **Tech** — precise typography, mono tabular data, disciplined hierarchy, purposeful microinteractions.
+- **Calm** — no decoration, no celebration, no AI-sparkle, no gradients. Confidence comes from consistency, not effect.
 
-A meta secundária é **não parecer genérico**. 80% dos CRMs SaaS atuais convergem para o mesmo molde (Inter + Lucide + slate + accent indigo + glassmorphism). DeskcommCRM diverge intencionalmente em todas essas escolhas.
+The secondary meta is **not to look generic**. 80% of today's CRMs SaaS converge on the same mold (Inter + Lucide + slate + accent indigo + glassmorphism). DeskcommCRM intentionally diverges in all of these choices.
 
-## Princípios canônicos
+## Canonical principles
 
-Quando duas decisões parecem igualmente boas, esta lista é a tiebreaker:
+When two decisions seem equally good, this list is the tiebreaker:
 
-1. **Clarity > decoration.** Se um elemento não comunica, ele sai. Sombras decorativas, gradients, ícones que repetem o label — fora.
-2. **Calm > vibrant.** Saturação alta cansa; contraste calibrado é mais legível que contraste máximo. Nenhum accent passa de stop 600 em áreas grandes.
-3. **Consistency > novelty.** Uma escolha boa repetida 100 vezes é melhor que 100 escolhas únicas. Componentes têm variants finitos e nomeados.
-4. **Accessibility > aesthetic.** WCAG AA é piso, não teto. Atkinson Hyperlegible foi escolhida pela disambiguação de glifos. Focus rings sempre 2px visíveis.
-5. **Intentional density.** Aerada é default; densidade só comprime quando o conteúdo justifica (tabela de dados). Whitespace não é desperdício, é respiração.
+1. **Clarity > decoration.** If an element doesn't communicate, it leaves. Decorative shadows, gradients, icons that repeat the label — out.
+2. **Calm > vibrant.** High saturation is tiring; Calibrated contrast is more readable than maximum contrast. No accent goes beyond stop 600 in large areas.
+3. **Consistency > novelty.** A good choice repeated 100 times is better than 100 unique choices. Components have finite and named variants.
+4. **Accessibility > aesthetic.** WCAG AA is floor, not ceiling. Atkinson Hyperlegible was chosen for glyph disambiguation. Focus rings always 2px visible.
+5. **Intentional density.** Aerated is default; density only compresses when the content justifies it (data table). Whitespace is not waste, it is breathing.
 
-## Estrutura da documentação
+## Documentation structure
 
-Os 11 arquivos desta pasta dividem o sistema em camadas:
+The 11 files in this folder divide the system into layers:
 
-- **00–01** — fundação (filosofia + tokens primitivos).
-- **02–05** — primitivos visuais (cor, tipo, densidade, ícone).
-- **06** — composição (componentes).
-- **07–08** — comportamento (motion, voz).
-- **09** — guard-rails (anti-patterns).
+- **00–01** — foundation (philosophy + primitive tokens).
+- **02–05** — visual primitives (color, type, density, icon).
+- **06** — composition (components).
+- **07–08** — behavior (motion, voice).
+- **09** — guardrails (anti-patterns).
 
-Leia 00 → 09 sequencial uma vez. Depois consulte por demanda via tabela do `README.md`.
+Read 00 → 09 sequentially once. Then consult on demand via the `README.md` table.
 
-## Versionamento
+## Versioning
 
-- **v1.0 — locked em 2026-04-28.** As 5 escolhas (Sage, Atkinson, Aerada, Phosphor, IBM Plex Mono) estão fechadas até v2.0. PRs que tentem trocar uma delas precisam de RFC.
-- Patches são aceitos para: novos ícones, novos exemplos de microcopy, ajustes de hex em ±2 pontos de luminosidade quando WCAG falhar, novos componentes derivados.
-- Histórico de mudanças vai em `CHANGELOG.md` quando houver primeira mudança.
+- **v1.0 — locked on 2026-04-28.** The 5 choices (Sage, Atkinson, Aerada, Phosphor, IBM Plex Mono) are closed until v2.0. PRs who try to change one of them need RFC.
+- Patches are accepted for: new icons, new microcopy examples, hex adjustments by ±2 brightness stops when WCAG fails, new derived components.
+- Change history goes to `CHANGELOG.md` when there is the first change.
 
-## Referências
+## References
 
-A linguagem do DeskcommCRM toma emprestado partes específicas (não estética inteira) de quatro produtos:
+DeskcommCRM's language borrows specific parts (not entire aesthetics) from four products:
 
-- **Arc browser** — sidebar como "casa", microinterações de hover com propósito espacial, paleta neutra com 1 accent destacado.
-- **Notion** — densidade aerada (row 56 / gap 24), tipografia humanista grande, hierarquia por peso e tamanho mais que por cor.
-- **Things 3** — calma absoluta, ausência de ornamento, ícones com peso próprio, mono para dados (datas, contadores).
-- **Mercury (banking)** — confiança operacional via consistência, paleta greige, números em tabular nums, tom de voz sóbrio em microcopy.
+- **Arc browser** — sidebar as "home", hover microinteractions with spatial purpose, neutral palette with 1 highlighted accent.
+- **Notion** — airy density (row 56 / gap 24), large humanist typography, hierarchy by weight and size rather than color.
+- **Things 3** — absolute calm, lack of ornament, icons with their own weight, mono for data (dates, counters).
+- **Mercury (banking)** — operational confidence via consistency, greige palette, numbers in tabular nums, sober tone of voice in microcopy.
 
-O que **não** importamos: o Geist sans da Vercel/Linear (saturação de mercado), o roxo Linear (overuse), o glass do Mercury (mais tarefa que valor), os gradientes do Arc.
+What we **don't** care about: Geist sans Vercel/Linear (market saturation), Linear purple (overuse), Mercury's glass (more task than value), Arc's gradients.

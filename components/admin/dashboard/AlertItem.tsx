@@ -16,7 +16,7 @@ const KIND_ICONS: Record<AlertKind, ElementType> = {
 const KIND_LABELS: Record<AlertKind, string> = {
   waha_ban: "WAHA",
   lgpd_at_risk: "LGPD",
-  ai_budget: "IA Budget",
+  ai_budget: "AI Budget",
   tenant_pending_overflow: "Overflow",
 };
 
@@ -39,9 +39,9 @@ export function AlertItem({ alert }: AlertItemProps) {
 
   const severityLabel =
     alert.severity === "critical"
-      ? t("Crítico")
+      ? t("Critical")
       : alert.severity === "warning"
-        ? t("Atenção")
+        ? t("Warning")
         : t("Info");
 
   return (

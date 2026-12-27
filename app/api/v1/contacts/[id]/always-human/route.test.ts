@@ -15,22 +15,10 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "22222222-2222-4222-8222-222222222222";
-const OUTRO = "33333333-3333-4333-8333-333333333333";
+const CONTACT = "22222222-2222-4222-8222-222222222222";
+const OTHER = "33333333-3333-4333-8333-333333333333";
 
-/**
- * Contato "sempre atendimento humano" (issue 2379) — a rota usa o admin client,
- * então quem prova o filtro por organização é este arquivo.
- *
- * ─── SABOTAGEM ─────────────────────────────────────────────────────────────
- * - Trocar `"manager"` por `"agent"`: o caso do 403 acusa.
- * - Tirar `.eq("organization_id", orgId)` da leitura e do update: o caso
- *   "id de outra org" acusa (o contato da outra org seria marcado).
- * - Pôr `display_name` no metadata da auditoria: o caso "sem nome" acusa.
- * - Fazer o desmarcar limpar `force_human`: o caso do DELETE acusa.
- */
-
-interface LinhaContato {
+interface ContactRow {
   id: string;
   organization_id: string;
   display_name: string | null;
@@ -38,20 +26,20 @@ interface LinhaContato {
   force_human: boolean;
 }
 
-let contatos: LinhaContato[];
-let falharUpdate = false;
+let contacts: ContactRow[];
+let failUpdate = false;
 
-const contexto = (id = CONTATO) => ({ params: Promise.resolve({ id }) });
-const req = (method: "POST" | "DELETE") =>
-  new NextRequest(`http://localhost/api/v1/contacts/${CONTATO}/always-human`, { method });
+const context = (id = CONTACT) => ({ params: Promise.resolve({ id }) });
+const request = (method: "POST" | "DELETE") =>
+  new NextRequest(`http://localhost/api/v1/contacts/${CONTACT}/always-human`, { method });
 
 function fakeQuery() {
   let patch: Record<string, unknown> | null = null;
-  const filtros: Record<string, unknown> = {};
-  // Sem filtro de organização, o fake casa só pelo id — é o que deixa a
-  // sabotagem do filtro aparecer como contato de outra org alterado.
-  const casa = (c: LinhaContato) =>
-    c.id === filtros["id"] && (!("organization_id" in filtros) || c.organization_id === filtros["organization_id"]);
+  const filters: Record<string, unknown> = {};
+  // Without an organization filter, the fake matches by id alone — this lets
+  // filter sabotage show up as a contact from another organization being changed.
+  const matches = (c: ContactRow) =>
+    c.id === filters["id"] && (!("organization_id" in filters) || c.organization_id === filters["organization_id"]);
   const q = {
     select: () => q,
     update: (p: Record<string, unknown>) => {
@@ -59,17 +47,17 @@ function fakeQuery() {
       return q;
     },
     eq: (k: string, v: unknown) => {
-      filtros[k] = v;
+      filters[k] = v;
       return q;
     },
     maybeSingle: async () => {
-      const linha = contatos.find(casa);
+      const row = contacts.find(matches);
       if (patch) {
-        if (falharUpdate) return { data: null, error: { message: "boom" } };
-        if (!linha) return { data: null, error: null };
-        Object.assign(linha, patch);
+        if (failUpdate) return { data: null, error: { message: "boom" } };
+        if (!row) return { data: null, error: null };
+        Object.assign(row, patch);
       }
-      return { data: linha ? { ...linha } : null, error: null };
+      return { data: row ? { ...row } : null, error: null };
     },
   };
   return q;
@@ -77,15 +65,15 @@ function fakeQuery() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  contatos = [
-    { id: CONTATO, organization_id: ORG, display_name: "Mello", ai_opt_out: false, force_human: false },
-    { id: OUTRO, organization_id: "99999999-9999-4999-8999-999999999999", display_name: "Alheio", ai_opt_out: false, force_human: false },
+  contacts = [
+    { id: CONTACT, organization_id: ORG, display_name: "Mello", ai_opt_out: false, force_human: false },
+    { id: OTHER, organization_id: "99999999-9999-4999-8999-999999999999", display_name: "Alheio", ai_opt_out: false, force_human: false },
   ];
-  falharUpdate = false;
+  failUpdate = false;
   vi.mocked(loadAuthUser).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
-    user: { id: ORG, idioma: "pt-BR" },
+    user: { id: ORG, idioma: "en" },
     org: { orgId: ORG, role: "manager" },
   } as Awaited<ReturnType<typeof requireRole>>);
   vi.mocked(createAdminClient).mockReturnValue({
@@ -94,81 +82,81 @@ beforeEach(() => {
   vi.mocked(audit).mockResolvedValue(undefined);
 });
 
-const meu = () => contatos[0]!;
+const myContact = () => contacts[0]!;
 
-describe("contato sempre atendimento humano (issue 2379)", () => {
-  it("só gerente e dono marcam — atendente recebe 403 sem tocar o banco", async () => {
+describe("always-human contact (issue 2379)", () => {
+  it("only managers and owners can mark — agents receive 403 without touching the database", async () => {
     vi.mocked(requireRole).mockResolvedValue({ ok: false, response: fail("forbidden", "Acesso negado.", 403) });
-    const resposta = await POST(req("POST"), contexto());
-    expect(resposta.status).toBe(403);
+    const response = await POST(request("POST"), context());
+    expect(response.status).toBe(403);
     expect(requireRole).toHaveBeenCalledWith("manager", expect.objectContaining({ resource: "contacts" }));
     expect(createAdminClient).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("suporte readonly nega o POST e o DELETE antes do service role", async () => {
+  it("read-only support denies POST and DELETE before service-role access", async () => {
     vi.mocked(loadAuthUser).mockResolvedValue({
       id: ORG,
       is_platform_admin: true,
       support: { organization_id: ORG, status: "active", access_mode: "support_readonly" },
     } as Awaited<ReturnType<typeof loadAuthUser>>);
-    expect((await POST(req("POST"), contexto())).status).toBe(403);
-    expect((await DELETE(req("DELETE"), contexto())).status).toBe(403);
+    expect((await POST(request("POST"), context())).status).toBe(403);
+    expect((await DELETE(request("DELETE"), context())).status).toBe(403);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("id fora do formato de uuid morre em 422, sem tocar o banco", async () => {
-    expect((await POST(req("POST"), contexto("nao-e-uuid"))).status).toBe(422);
+  it("an ID that is not a UUID returns 422 without touching the database", async () => {
+    expect((await POST(request("POST"), context("nao-e-uuid"))).status).toBe(422);
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it("id de outra org não marca — 404, nada alterado, nada auditado", async () => {
-    const resposta = await POST(req("POST"), contexto(OUTRO));
-    expect(resposta.status).toBe(404);
-    expect(contatos[1]).toMatchObject({ ai_opt_out: false, force_human: false });
+  it("an ID from another organization is not marked — 404, nothing changed or audited", async () => {
+    const response = await POST(request("POST"), context(OTHER));
+    expect(response.status).toBe(404);
+    expect(contacts[1]).toMatchObject({ ai_opt_out: false, force_human: false });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("marcar liga a marca E a trava, e audita sem o nome do contato", async () => {
-    const resposta = await POST(req("POST"), contexto());
-    expect(resposta.status).toBe(200);
-    expect(meu()).toMatchObject({ ai_opt_out: true, force_human: true });
+  it("marking enables the flag AND the lock, and audits without the contact's name", async () => {
+    const response = await POST(request("POST"), context());
+    expect(response.status).toBe(200);
+    expect(myContact()).toMatchObject({ ai_opt_out: true, force_human: true });
     expect(audit).toHaveBeenCalledTimes(1);
-    const chamada = vi.mocked(audit).mock.calls[0]![0];
-    expect(chamada).toMatchObject({
+    const auditCall = vi.mocked(audit).mock.calls[0]![0];
+    expect(auditCall).toMatchObject({
       action: "contacts.always_human_marked",
       organizationId: ORG,
       resourceType: "contact",
-      resourceId: CONTATO,
+      resourceId: CONTACT,
     });
-    expect(JSON.stringify(chamada.metadata)).toContain(CONTATO);
-    expect(JSON.stringify(chamada.metadata)).not.toContain("Mello");
+    expect(JSON.stringify(auditCall.metadata)).toContain(CONTACT);
+    expect(JSON.stringify(auditCall.metadata)).not.toContain("Mello");
   });
 
-  it("marcar de novo não reaudita, mas cura a marca pela metade (trava solta)", async () => {
-    meu().ai_opt_out = true;
-    const resposta = await POST(req("POST"), contexto());
-    expect(resposta.status).toBe(200);
-    expect(meu().force_human).toBe(true);
+  it("marking again does not re-audit, but repairs a partial flag (unlocked)", async () => {
+    myContact().ai_opt_out = true;
+    const response = await POST(request("POST"), context());
+    expect(response.status).toBe(200);
+    expect(myContact().force_human).toBe(true);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("desmarcar limpa só a marca: NÃO devolve o atendimento", async () => {
-    Object.assign(meu(), { ai_opt_out: true, force_human: true });
-    const resposta = await DELETE(req("DELETE"), contexto());
-    expect(resposta.status).toBe(200);
-    expect(meu()).toMatchObject({ ai_opt_out: false, force_human: true });
+  it("unmarking clears only the flag: it does NOT return the conversation", async () => {
+    Object.assign(myContact(), { ai_opt_out: true, force_human: true });
+    const response = await DELETE(request("DELETE"), context());
+    expect(response.status).toBe(200);
+    expect(myContact()).toMatchObject({ ai_opt_out: false, force_human: true });
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "contacts.always_human_unmarked" }));
   });
 
-  it("desmarcar quem não estava marcado não audita", async () => {
-    expect((await DELETE(req("DELETE"), contexto())).status).toBe(200);
+  it("unmarking a contact that was not marked is not audited", async () => {
+    expect((await DELETE(request("DELETE"), context())).status).toBe(200);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("falha do banco vira 500 e NÃO audita sucesso", async () => {
-    falharUpdate = true;
-    expect((await POST(req("POST"), contexto())).status).toBe(500);
+  it("a database failure returns 500 and does NOT audit success", async () => {
+    failUpdate = true;
+    expect((await POST(request("POST"), context())).status).toBe(500);
     expect(audit).not.toHaveBeenCalled();
   });
 });

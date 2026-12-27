@@ -1,40 +1,40 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { CopiarLinkDePagamento } from "@/components/admin/cobranca/CopiarLinkDePagamento";
+import { CopyPaymentLink } from "@/components/admin/billing/CopyPaymentLink";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
-import { toleranciaDias } from "@/lib/cobranca/configuracao";
-import { ROTULO_DO_ERRO, ROTULO_DO_ESTADO } from "@/lib/cobranca/rotulos";
-import { leituraAtrasada, lerVisaoGeral, montarChecklist } from "@/lib/cobranca/visao-geral";
-import type { ErroDeLeitura, EstadoDaAssinatura } from "@/lib/cobranca/vocabulario";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { normalizarIdioma } from "@/lib/i18n/idiomas";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { COLUNAS_DO_PLANO } from "@/lib/schemas/cobranca-plano";
+import { gracePeriodDays } from "@/lib/billing/settings";
+import { ERROR_LABEL, STATE_LABEL } from "@/lib/billing/labels";
+import { delayedReading, readOverview, buildChecklist } from "@/lib/billing/overview";
+import type { ReadError, SubscriptionState } from "@/lib/billing/vocabulary";
+import { translate } from "@/lib/i18n/dicionario";
+import { normalizeLanguage } from "@/lib/i18n/idiomas";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { PLAN_COLUMNS } from "@/lib/schemas/billing-plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { AbasDaCobranca } from "./_abas";
-import { ABAS_DA_COBRANCA, type AbaDaCobranca } from "./_abas-lista";
-import { ConexaoDaCobranca } from "./_conexao";
-import { PlanosDaInstalacao, type PlanoDaTela } from "./_planos";
-import { ReguaDaCobranca } from "./_regua";
-import { FaixaDoModoDeTeste, VisaoGeral } from "./_visao-geral";
+import { BillingTabs } from "./_tabs";
+import { BILLING_TABS, type BillingTab } from "./_tabs-list";
+import { BillingConnection } from "./_connection";
+import { InstallationPlans, type DisplayPlan } from "./_plans";
+import { BillingDunningSchedule } from "./_dunning-schedule";
+import { TestModeBanner, Overview } from "./_overview";
 
-export const metadata = { title: "Cobrança — Admin Plataforma" };
+export const metadata = { title: "Billing — Platform Admin" };
 export const dynamic = "force-dynamic";
 
-interface ClienteDaTela {
+interface ScreenClient {
   id: string;
   display_name: string;
   cobranca_assinaturas: {
     plano_id: string;
     plano_agendado_id: string | null;
-    estado: EstadoDaAssinatura;
+    estado: SubscriptionState;
     trial_ate: string | null;
     prazo_extra_ate: string | null;
     proximo_vencimento: string | null;
     relida_em: string | null;
-    ultimo_erro: ErroDeLeitura | null;
+    ultimo_erro: ReadError | null;
     provedor: string | null;
     vencida_desde: string | null;
     link_de_pagamento: string | null;
@@ -42,80 +42,77 @@ interface ClienteDaTela {
 }
 
 /**
- * /admin/cobranca (spec da cobrança do revendedor §9), em abas: Visão geral
- * (checklist, saúde, problemas), Conexão, Régua, Planos e Clientes. Chave
- * desligada → 404. Dar prazo, isentar e trocar plano moram no card do tenant
- * (o "Abrir" leva lá, Divergência 45); a lista tem o que recupera receita já:
- * "Em atraso desde" e "Copiar link de pagamento". Leitura que falha LANÇA.
+ * /admin/cobranca (reseller billing spec §9), organized into tabs: Overview
+ * (checklist, health, issues), Connection, Dunning schedule, Plans, and Customers.
  */
-export default async function CobrancaPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { user } = await requirePlatformAdmin();
-  const idioma = normalizarIdioma((user.user_metadata?.locale as string | undefined) ?? null);
-  const t = (texto: string) => traduzir(texto, idioma);
+  const idioma = normalizeLanguage((user.user_metadata?.locale as string | undefined) ?? null);
+  const t = (text: string) => translate(text, idioma);
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) notFound();
-  const { aba } = await searchParams;
-  const inicial: AbaDaCobranca = ABAS_DA_COBRANCA.find((a) => a === aba) ?? "visao-geral";
+  if (!(await isModuleEnabled(admin, "cobranca"))) notFound();
+  const { aba: requestedTab } = await searchParams;
+  const initialTab: BillingTab = BILLING_TABS.find((a) => a === requestedTab) ?? "visao-geral";
 
-  const [planos, clientes, visao, tolerancia] = await Promise.all([
-    admin.from("cobranca_planos").select(COLUNAS_DO_PLANO).order("nome"),
+  const [plansResult, clientsResult, overview, graceDays] = await Promise.all([
+    admin.from("cobranca_planos").select(PLAN_COLUMNS).order("nome"),
     admin
       .from("organizations")
       .select(
         "id, display_name, cobranca_assinaturas!inner(plano_id, plano_agendado_id, estado, trial_ate, prazo_extra_ate, proximo_vencimento, relida_em, ultimo_erro, provedor, vencida_desde, link_de_pagamento)",
       )
       .order("display_name"),
-    lerVisaoGeral(admin),
-    toleranciaDias(),
+    readOverview(admin),
+    gracePeriodDays(),
   ]);
-  if (planos.error || clientes.error) {
-    throw new Error(`cobrança: leitura falhou (${planos.error?.code ?? clientes.error?.code})`);
+  if (plansResult.error || clientsResult.error) {
+    throw new Error(`billing: read failed (${plansResult.error?.code ?? clientsResult.error?.code})`);
   }
-  const lista = (planos.data ?? []) as PlanoDaTela[];
-  const nomeDoPlano = new Map(lista.map((p) => [p.id, p.nome]));
-  const pagantes = (clientes.data ?? []) as unknown as ClienteDaTela[];
+  const plans = (plansResult.data ?? []) as DisplayPlan[];
+  const planNameById = new Map(plans.map((p) => [p.id, p.nome]));
+  const pagantes = (clientsResult.data ?? []) as unknown as ScreenClient[];
   const data = new Intl.DateTimeFormat(idioma, { dateStyle: "short" });
-  const quando = (v: string | null) => (v ? data.format(new Date(v)) : "—");
-  const agora = new Date();
+  const formatDate = (v: string | null) => (v ? data.format(new Date(v)) : "—");
+  const now = new Date();
 
-  const clientesDaTela =
+  const clientsPanel =
     pagantes.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{t("Nenhuma empresa paga ainda. Atribua um plano no painel da empresa, em Tenants.")}</p>
+      <p className="text-sm text-muted-foreground">{t("No paying companies yet. Assign a plan in the company's panel, under Tenants.")}</p>
     ) : (
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-muted-foreground">
-              <th className="py-2 pr-4 font-medium">{t("Empresa")}</th>
-              <th className="pr-4 font-medium">{t("Plano")}</th>
-              <th className="pr-4 font-medium">{t("Situação")}</th>
-              <th className="pr-4 font-medium">{t("Próximo vencimento")}</th>
-              <th className="pr-4 font-medium">{t("Em atraso desde")}</th>
-              <th className="pr-4 font-medium">{t("Última leitura")}</th>
-              <th className="pr-4 font-medium">{t("Problema")}</th>
-              <th><span className="sr-only">{t("Abrir")}</span></th>
+              <th className="py-2 pr-4 font-medium">{t("Business")}</th>
+              <th className="pr-4 font-medium">{t("Plan")}</th>
+              <th className="pr-4 font-medium">{t("Status")}</th>
+              <th className="pr-4 font-medium">{t("Next due date")}</th>
+              <th className="pr-4 font-medium">{t("Overdue since")}</th>
+              <th className="pr-4 font-medium">{t("Last read")}</th>
+              <th className="pr-4 font-medium">{t("Issue")}</th>
+              <th><span className="sr-only">{t("Open")}</span></th>
             </tr>
           </thead>
           <tbody>
             {pagantes.map((c) => {
               const a = c.cobranca_assinaturas;
-              const atrasada = a.provedor !== null && leituraAtrasada(a.relida_em, agora, 26);
+              const isStale = a.provedor !== null && delayedReading(a.relida_em, now, 26);
               return (
                 <tr key={c.id} className="border-t">
                   <td className="py-2 pr-4">{c.display_name}</td>
                   <td className="pr-4">
-                    {nomeDoPlano.get(a.plano_id) ?? "—"}
-                    {a.plano_agendado_id && ` → ${nomeDoPlano.get(a.plano_agendado_id) ?? "—"}`}
+                    {planNameById.get(a.plano_id) ?? "—"}
+                    {a.plano_agendado_id && ` → ${planNameById.get(a.plano_agendado_id) ?? "—"}`}
                   </td>
-                  <td className="pr-4">{t(ROTULO_DO_ESTADO[a.estado])}</td>
-                  <td className="pr-4">{quando(a.estado === "trial" ? a.trial_ate : a.proximo_vencimento)}</td>
-                  <td className={a.estado === "em_atraso" ? "pr-4 text-error-fg" : "pr-4"}>{a.estado === "em_atraso" ? quando(a.vencida_desde) : "—"}</td>
-                  <td className={atrasada ? "pr-4 text-error-fg" : "pr-4"}>{a.provedor ? quando(a.relida_em) : "—"}</td>
-                  <td className="pr-4">{a.ultimo_erro ? t(ROTULO_DO_ERRO[a.ultimo_erro]) : "—"}</td>
+                  <td className="pr-4">{t(STATE_LABEL[a.estado])}</td>
+                  <td className="pr-4">{formatDate(a.estado === "trial" ? a.trial_ate : a.proximo_vencimento)}</td>
+                  <td className={a.estado === "em_atraso" ? "pr-4 text-error-fg" : "pr-4"}>{a.estado === "em_atraso" ? formatDate(a.vencida_desde) : "—"}</td>
+                  <td className={isStale ? "pr-4 text-error-fg" : "pr-4"}>{a.provedor ? formatDate(a.relida_em) : "—"}</td>
+                  <td className="pr-4">{a.ultimo_erro ? t(ERROR_LABEL[a.ultimo_erro]) : "—"}</td>
                   <td className="py-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      {a.link_de_pagamento && <CopiarLinkDePagamento link={a.link_de_pagamento} />}
-                      <Link href={`/admin/tenants/${c.id}`} className="underline">{t("Abrir")}</Link>
+                      {a.link_de_pagamento && <CopyPaymentLink link={a.link_de_pagamento} />}
+                      <Link href={`/admin/tenants/${c.id}`} className="underline">{t("Open")}</Link>
                     </div>
                   </td>
                 </tr>
@@ -129,20 +126,20 @@ export default async function CobrancaPage({ searchParams }: { searchParams: Pro
   return (
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Cobrança dos seus clientes")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Billing your customers")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Os planos que você vende e as empresas que pagam. Empresa sem plano é isenta: não paga e não tem limites.")}
+          {t("The plans you sell and the companies that pay. A company without a plan is exempt: it doesn't pay and has no limits.")}
         </p>
       </header>
-      <FaixaDoModoDeTeste modo={visao.modo} idioma={idioma} />
-      <AbasDaCobranca
-        inicial={inicial}
+      <TestModeBanner modo={overview.modo} idioma={idioma} />
+      <BillingTabs
+        inicial={initialTab}
         paineis={{
-          "visao-geral": <VisaoGeral dados={visao} checklist={montarChecklist(visao)} idioma={idioma} agora={agora} />,
-          conexao: <ConexaoDaCobranca provedor={visao.provedor} modo={visao.modo} last4={visao.chaveLast4} urlDoWebhook={visao.urlDoWebhook} />,
-          regua: <ReguaDaCobranca tolerancia={tolerancia} />,
-          planos: <PlanosDaInstalacao planos={lista} />,
-          clientes: clientesDaTela,
+          "visao-geral": <Overview dados={overview} checklist={buildChecklist(overview)} idioma={idioma} agora={now} />,
+          conexao: <BillingConnection provedor={overview.provedor} modo={overview.modo} last4={overview.chaveLast4} urlDoWebhook={overview.urlDoWebhook} />,
+          regua: <BillingDunningSchedule tolerancia={graceDays} />,
+          planos: <InstallationPlans planos={plans} />,
+          clientes: clientsPanel,
         }}
       />
     </div>

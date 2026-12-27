@@ -4,20 +4,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ingestMetaInbound } from "@/lib/channels/meta/ingest";
 import type { InboundMessageEvent } from "@/lib/channels/meta/webhook";
 
-const estado = vi.hoisted(() => ({
+const state = vi.hoisted(() => ({
   insert: null as Record<string, unknown> | null,
   rpcs: [] as Array<{ name: string; args: Record<string, unknown> }>,
 }));
 
-vi.mock("@/lib/channels/contato-por-telefone", () => ({
-  encontrarContatoPorTelefone: async () => null,
+vi.mock("@/lib/channels/contact-by-phone", () => ({
+  findContactByPhone: async () => null,
 }));
 
-vi.mock("@/lib/channels/pos-entrada", () => ({
-  aplicarEfeitosPosEntrada: async () => undefined,
+vi.mock("@/lib/channels/post-entry", () => ({
+  applyPostInboundEffects: async () => undefined,
 }));
 
-function adminFalso(): SupabaseClient {
+function adminFalse(): SupabaseClient {
   const from = (table: string) => {
     if (table === "channel_sessions") {
       const chain: Record<string, unknown> = {
@@ -38,7 +38,7 @@ function adminFalso(): SupabaseClient {
       };
       return {
         insert: (payload: Record<string, unknown>) => {
-          estado.insert = payload;
+          state.insert = payload;
           return { select: () => terminal };
         },
       };
@@ -48,7 +48,7 @@ function adminFalso(): SupabaseClient {
   };
 
   const rpc = async (name: string, args: Record<string, unknown>) => {
-    estado.rpcs.push({ name, args });
+    state.rpcs.push({ name, args });
     if (name === "fn_upsert_wa_contact") return { data: "contact-1", error: null };
     if (name === "fn_upsert_wa_conversation") {
       return { data: "conversation-1", error: null };
@@ -59,13 +59,13 @@ function adminFalso(): SupabaseClient {
   return { from, rpc } as unknown as SupabaseClient;
 }
 
-const EVENTO_COM_MIDIA: InboundMessageEvent = {
+const EVENT_WITH_MEDIA: InboundMessageEvent = {
   kind: "inbound_message",
   wabaId: "waba-1",
   phoneNumberId: "phone-1",
   externalId: "wamid.MEDIA",
   from: "5519999999999",
-  profileName: "Cliente",
+  profileName: "Client",
   sentAt: new Date("2026-09-11T12:00:00.000Z"),
   type: "image",
   text: null,
@@ -78,13 +78,13 @@ const EVENTO_COM_MIDIA: InboundMessageEvent = {
 };
 
 beforeEach(() => {
-  estado.insert = null;
-  estado.rpcs = [];
+  state.insert = null;
+  state.rpcs = [];
 });
 
-describe("ingestão oficial de mídia", () => {
-  it("guarda um ponteiro recuperável e solicita a persistência dos bytes", async () => {
-    const outcome = await ingestMetaInbound(adminFalso(), EVENTO_COM_MIDIA, {
+describe("official media intake", () => {
+  it("stores a recoverable pointer and requests persistence of bytes", async () => {
+    const outcome = await ingestMetaInbound(adminFalse(), EVENT_WITH_MEDIA, {
       organizationId: "org-1",
     });
 
@@ -93,12 +93,12 @@ describe("ingestão oficial de mídia", () => {
       messageId: "message-1",
       conversationId: "conversation-1",
     });
-    expect(estado.insert).toMatchObject({
+    expect(state.insert).toMatchObject({
       type: "image",
       media_url: "meta-media:987654321",
       media_mime: "image/jpeg",
     });
-    expect(estado.rpcs).toContainEqual({
+    expect(state.rpcs).toContainEqual({
       name: "emit_event",
       args: {
         p_event_type: "media.persist_requested",

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { readExtensionBody } from "./http";
-import { EXTENSION_CAPABILITIES } from "./capacidades";
+import { EXTENSION_CAPABILITIES } from "./capabilities";
 import { configurationSchema } from "./manifest";
 import { parseStrictJson } from "./strict-json";
 
@@ -16,12 +16,12 @@ export const installRequestSchema = z
       .string()
       .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/)
       .max(64),
-    // Revisão da instalação que a tela exibiu; `null` quando ela não viu linha para a identidade.
-    // Obrigatória: sem ela, uma aba antiga trocaria de versão ou desfaria uma remoção em silêncio.
+
+
     expected_installation_revision: installationRevision.nullable(),
   })
   .strict();
-/** Corpo de "Desfazer a última troca" e de "Remover da instalação". */
+
 export const installationChangeRequestSchema = z
   .object({ expected_installation_revision: installationRevision })
   .strict();
@@ -34,14 +34,8 @@ export const configureRequestSchema = z
   .strict();
 export const openRequestSchema = z
   .object({
-    // O VOCABULÁRIO INTEIRO, não o literal antigo. Este campo ficou para trás quando a ADR-0003
-    // ampliou as capacidades: o manifesto passou a aceitar seis portas, o mapa do host passou a
-    // resolver as seis, e ESTE schema continuou exigindo `tasks.open`. Efeito no produto: uma
-    // extensão com porta nova instalava, aparecia, mas o botão dela NÃO ABRIA NADA — o servidor
-    // recusava o pedido antes de chegar ao resolvedor.
-    //
-    // Nenhum teste de unidade pegou, porque todos exercitavam o manifesto e o mapa; o caminho
-    // HTTP completo só é percorrido pela prova em tela, e foi ela que achou.
+
+
     capability: z.enum(EXTENSION_CAPABILITIES),
     expected_revision: z.number().int().positive(),
     card_id: slug,

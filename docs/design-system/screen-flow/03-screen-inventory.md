@@ -15,7 +15,7 @@ date: 2026-04-28
 > que existe e o plano não previu, estão medidos em **[Reconciliação com o disco](#reconciliação-com-o-disco)**,
 > no fim do arquivo. Quem quiser saber quais telas o produto TEM hoje lê
 > `lib/navigation/registry.ts` — esse é o registro vivo, obrigatório por tela e vigiado por
-> `tests/unit/navegacao-completude.test.ts`.
+> `tests/unit/navigation-completeness.test.ts`.
 
 ## Convenção
 
@@ -204,7 +204,7 @@ date: 2026-04-28
 ## Resumo
 
 Contados, não estimados. Os `~` saíram: os números abaixo são derivados das tabelas acima
-por `scripts/inventario-de-telas.ts` e vigiados por `tests/unit/inventario-de-telas.test.ts`
+por `scripts/screen-inventory.ts` e vigiados por `tests/unit/screen-inventory.test.ts`
 — mexer numa tabela sem mexer aqui reprova o `verify`.
 
 - **Total de telas únicas**: 95 (algumas têm sub-states relevantes mas mesma rota)
@@ -217,7 +217,7 @@ por `scripts/inventario-de-telas.ts` e vigiados por `tests/unit/inventario-de-te
 
 ## Reconciliação com o disco
 
-**Passada de 2026-08-14, `214f47f0`.** Instrumento: `pnpm exec tsx scripts/inventario-de-telas.ts`
+**Passada de 2026-08-14, `214f47f0`.** Instrumento: `pnpm exec tsx scripts/screen-inventory.ts`
 (rotas do disco = `app/**/page.tsx`, com `(grupo)` removido; nome de segmento dinâmico
 ignorado na comparação, porque o plano escreve `[conversationId]` onde o disco tem `[id]`).
 
@@ -229,7 +229,7 @@ meses de construção. É defeito quando ninguém escreve, e era esse o estado a
 ### Planejado e ainda não construído (42 rotas)
 
 Catraca: esta lista **só encolhe**. Rota daqui que passar a existir no disco reprova
-`tests/unit/inventario-de-telas.test.ts` até ser apagada — é assim que a lista não vira
+`tests/unit/screen-inventory.test.ts` até ser apagada — é assim que a lista não vira
 ficção. Acrescentar linha nova é legítimo (o plano pode crescer); deixar linha curada é que
 não.
 
@@ -295,7 +295,7 @@ são alcançáveis e foram implementadas por outro mecanismo do Next — ou por 
 apagado:** exigir linha no doc para toda página nova criaria uma segunda lista de telas
 mantida à mão, parseada por regex, espelhando um disco que muda toda semana. O registro
 obrigatório por tela já existe e é `lib/navigation/registry.ts` — vigiado por
-`tests/unit/navegacao-completude.test.ts`, que reprova tela que existe mas em que só se
+`tests/unit/navigation-completeness.test.ts`, que reprova tela que existe mas em que só se
 chega digitando a URL. Congelar um plano `version: 0.1` como espelho perpétuo do disco
 transformaria artefato histórico em superfície de manutenção.
 

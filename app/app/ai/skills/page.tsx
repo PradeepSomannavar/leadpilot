@@ -3,12 +3,12 @@ import { redirect } from "next/navigation";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { temPonteiroCanonico } from "@/lib/ai/skills/ponteiro-canonico";
-import { temVersaoNovaNoCatalogo } from "@/lib/ai/skills/versao-nova-catalogo";
-import { compararSkill, type ComparativoEntrada } from "@/lib/ai/skills/comparativo";
+import { hasCanonicalPointer } from "@/lib/ai/skills/pointer-canonical";
+import { hasNewCatalogVersion } from "@/lib/ai/skills/new-version-catalog";
+import { compareSkill, type ComparisonInput } from "@/lib/ai/skills/comparativo";
 import type { SkillsState } from "@/hooks/ai/useSkills";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { agentesComListaPropria } from "@/lib/ai/skills/skills-do-agente";
+import { translate } from "@/lib/i18n/dicionario";
+import { agentsWithOwnLists } from "@/lib/ai/skills/skills-agent";
 import { SkillsClient } from "./_client";
 
 export const dynamic = "force-dynamic";
@@ -29,8 +29,8 @@ export default async function SkillsPage() {
     admin.from("skill_pointers").select("name, version_id").is("organization_id", null),
   ]);
 
-  const orgRows = (orgPointers ?? []).filter(temPonteiroCanonico);
-  const platformRows = (platformPointers ?? []).filter(temPonteiroCanonico);
+  const orgRows = (orgPointers ?? []).filter(hasCanonicalPointer);
+  const platformRows = (platformPointers ?? []).filter(hasCanonicalPointer);
   const versionIds = [...new Set([...orgRows, ...platformRows].map((p) => p.version_id))];
 
   const { data: versionsRaw } =
@@ -42,40 +42,39 @@ export default async function SkillsPage() {
       : { data: [] };
   const versionById = new Map((versionsRaw ?? []).map((v) => [v.id, v]));
 
-  // Mesma régua do GET /api/v1/ai/skills (temVersaoNovaNoCatalogo), por name,
-  // para o aviso de versão nova vir pronto no primeiro paint (SSR) — não só
-  // depois do refetch da rota.
+  // Same rule as GET /api/v1/ai/skills (temVersaoNovaNoCatalogo), by name,
+  // so the new-version notice is ready at first paint (SSR), not just …
   const platformVersionByName = new Map(platformRows.map((p) => [p.name, p.version_id]));
 
   const installed: SkillsState["installed"] = orgRows.map((p) => {
     const v = versionById.get(p.version_id);
     const forked = v?.forked_from_version_id;
-    const plataforma = platformVersionByName.get(p.name);
-    const versaoNova = temVersaoNovaNoCatalogo(forked, plataforma);
-    // Comparativo (o que mudou) entre a cópia da org e a versão atual do catálogo —
-    // mesma régua do GET /api/v1/ai/skills, para vir pronto no primeiro paint (SSR).
-    const versaoCatalogo = plataforma ? versionById.get(plataforma) : undefined;
-    let comparativo: ReturnType<typeof compararSkill> | null = null;
-    if (versaoNova && v && versaoCatalogo && v.matcher && versaoCatalogo.matcher) {
-      const orgEntrada: ComparativoEntrada = {
+    const platform = platformVersionByName.get(p.name);
+    const newVersion = hasNewCatalogVersion(forked, platform);
+    // Comparison (what changed) between the organization's copy and the current catalog version:
+    // same rule as GET /api/v1/ai/skills, ready at first paint (SSR).
+    const catalogVersion = platform ? versionById.get(platform) : undefined;
+    let comparison: ReturnType<typeof compareSkill> | null = null;
+    if (newVersion && v && catalogVersion && v.matcher && catalogVersion.matcher) {
+      const inputOrg: ComparisonInput = {
         description: v.description,
         body: v.body ?? "",
         matcher: v.matcher,
       };
-      const catalogoEntrada: ComparativoEntrada = {
-        description: versaoCatalogo.description,
-        body: versaoCatalogo.body ?? "",
-        matcher: versaoCatalogo.matcher,
+      const catalogInput: ComparisonInput = {
+        description: catalogVersion.description,
+        body: catalogVersion.body ?? "",
+        matcher: catalogVersion.matcher,
       };
-      comparativo = compararSkill(orgEntrada, catalogoEntrada);
+      comparison = compareSkill(inputOrg, catalogInput);
     }
     return {
       name: p.name,
       description: v?.description ?? "",
       version_id: p.version_id,
       source: (forked ? "catalog" : "manual") as "catalog" | "manual",
-      versao_nova_catalogo: versaoNova,
-      comparativo,
+      versao_nova_catalogo: newVersion,
+      comparativo: comparison,
       updated_at: p.updated_at,
     };
   });
@@ -88,18 +87,18 @@ export default async function SkillsPage() {
   const initialState: SkillsState = {
     installed,
     catalog,
-    agentes_com_lista_propria: await agentesComListaPropria(admin, activeOrg.orgId),
+    agentes_com_lista_propria: await agentsWithOwnLists(admin, activeOrg.orgId),
   };
-  const idioma = user.idioma;
+  const language = user.idioma;
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Skills da IA", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("AI Skills", language)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
-            "Habilidades especializadas que seus agentes carregam só quando a conversa pede — instale prontas do catálogo ou envie a sua.",
-            idioma,
+          {translate(
+            "Specialized skills your agents load only when the conversation calls for them — install ready-made ones from the catalog or upload your own.",
+            language,
           )}
         </p>
       </header>

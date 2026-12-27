@@ -1,39 +1,27 @@
-/**
- * O CARTÃO DO ACERVO oferece ABRIR O MATERIAL (#3059).
- *
- * A ação de ler o conteúdo não existia: o cartão só tinha "Ver o que ele
- * aprendeu" (os pedaços do índice), e a equipe mantinha um sistema externo para
- * consultar o que já estava guardado aqui. O que este arquivo mede é a porta:
- * com endereço, o cartão linka; SEM endereço, ele não promete nada — controle
- * que não leva a lugar nenhum gasta a confiança de quem clicou, e o cartão é
- * usado em telas que não são o acervo.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { SourceRow } from "@/hooks/ai/useKnowledgeSources";
 
 import { KnowledgeSourceCard } from "./KnowledgeSourceCard";
 
 vi.mock("next/link", () => ({
-  // Props repassadas: o dublê que só conhece `href`/`children` apaga o
-  // `data-testid` do link e o teste passa a medir o dublê, não o cartão.
-  default: ({ href, children, ...resto }: { href: string; children: unknown }) => (
-    <a href={typeof href === "string" ? href : ""} {...(resto as object)}>
+  default: ({ href, children, ...rest }: { href: string; children: unknown }) => (
+    <a href={typeof href === "string" ? href : ""} {...(rest as object)}>
       {children as never}
     </a>
   ),
 }));
 
-const FONTE = "66666666-6666-4666-8666-666666666666";
+const SOURCE = "66666666-6666-4666-8666-666666666666";
 
 const MATERIAL: SourceRow = {
-  id: FONTE,
+  id: SOURCE,
   agent_id: null,
   organization_id: "22222222-2222-4222-8222-222222222222",
   source_type: "documento",
-  name: "Política de troca",
+  name: "Exchange policy",
   status: "ready",
   last_index_status: "success",
   last_index_error: null,
@@ -46,7 +34,7 @@ const MATERIAL: SourceRow = {
   updated_at: "2026-10-21T12:00:00.000Z",
 };
 
-function montar(href?: string) {
+function mount(href?: string) {
   return render(
     <IdiomaProvider locale="pt-BR">
       <KnowledgeSourceCard
@@ -61,23 +49,22 @@ function montar(href?: string) {
   );
 }
 
-describe("abrir o material pelo cartão (#3059)", () => {
-  it("com endereço, a ação de ler aponta para a página do material", () => {
-    montar("/app/ai/knowledge/sources/" + FONTE);
+describe("Open material from its card (#3059)", () => {
+  it("With an address, the reading action links to the material page", () => {
+    mount("/app/ai/knowledge/sources/" + SOURCE);
 
-    const abrir = screen.getByTestId(`material-abrir-${FONTE}`);
-    expect(abrir.getAttribute("href")).toBe(`/app/ai/knowledge/sources/${FONTE}`);
-    expect(abrir.textContent).toContain("Ler o material");
-    // O nome do material também é porta: quem olha a grade clica no título.
-    expect(screen.getByTestId(`material-abrir-nome-${FONTE}`).getAttribute("href")).toBe(
-      `/app/ai/knowledge/sources/${FONTE}`,
+    const open = screen.getByTestId(`material-abrir-${SOURCE}`);
+    expect(open.getAttribute("href")).toBe(`/app/ai/knowledge/sources/${SOURCE}`);
+    expect(open.textContent).toContain("Read the material");
+    expect(screen.getByTestId(`material-abrir-nome-${SOURCE}`).getAttribute("href")).toBe(
+      `/app/ai/knowledge/sources/${SOURCE}`,
     );
   });
 
-  it("sem endereço, o cartão não oferece a ação", () => {
-    montar();
+  it("Without an address, the card does not offer the action", () => {
+    mount();
 
-    expect(screen.queryByTestId(`material-abrir-${FONTE}`)).toBeNull();
-    expect(screen.getByText("Política de troca")).toBeTruthy();
+    expect(screen.queryByTestId(`material-abrir-${SOURCE}`)).toBeNull();
+    expect(screen.getByText("Exchange policy")).toBeTruthy();
   });
 });

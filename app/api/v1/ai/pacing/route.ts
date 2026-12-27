@@ -1,13 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * Épico Operação Visível (F2ii) — knobs do anti-ban por conexão.
- *
- * GET  → todas as conexões da org com knobs efetivos (override sobre default),
- *        overrides crus, defaults e bounds (a tela explica sem cravar números).
- * PUT  → upsert de channel_knobs para UMA conexão + teto diário em
- *        channel_sessions.daily_message_limit (fonte única — regra dura nº 3).
- *        Campo null = volta ao default conservador do engine.
- */
+/** Visible Operation Epic (F2ii) — anti-ban knobs per connection. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -15,33 +7,32 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { PROVIDERS_DE_MENSAGEM } from "@/lib/channels/capabilities";
+import { translate } from "@/lib/i18n/dicionario";
+import { MESSAGE_PROVIDERS } from "@/lib/channels/capabilities";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { soltarAdiadosDaSessao } from "@/lib/agent-engine/pacing/adiados-da-janela";
+import { releaseSessionDeferredJobs } from "@/lib/agent-engine/pacing/window-adiados";
 import { logger } from "@/lib/logger";
 import {
   pacingKnobsUpdateSchema,
   knobsView,
   effectiveKnobs,
   windowIsValid,
-  WARMUP_PULADO,
+  WARMUP_SKIPPED,
   type ChannelKnobsRow,
 } from "@/lib/ai/pacing-knobs";
 
 export const dynamic = "force-dynamic";
 
 const KNOB_COLUMNS =
-  // As duas janelas entram no SELECT: sem `resposta_*` aqui, a ficha Anti-ban
-  // mostraria 7h-22h como se fosse a janela da resposta — e é a de DISPARO.
+  // Both windows go into the SELECT: without `resposta_*` here, the Anti-ban
+  // sheet would show 7h-22h as if it were the reply window — and it's the SEND one.
   "throttle_ms, jitter_max_ms, window_start_hour, window_end_hour, resposta_start_hour, resposta_end_hour, allow_sunday, prospeccao_dias, timezone, warmup_daily_caps, number_activated_at, atraso_notar_ms, ms_por_caractere, atraso_minimo_ms, atraso_maximo_ms";
 
 /**
- * `organizations.timezone`, para a tela mostrar o fuso em que o motor avalia a
- * janela de quem não escolheu um no número (`fusoDaJanela`). Falha vira `null`
- * e a tela cai no padrão — é exibição, não pode derrubar a ficha.
+ * `organizations.timezone`, for the screen to show the timezone in which the engine evaluates the
+ * window of whoever didn't choose one on the number (`fusoDaJanela`).
  */
-async function lerFusoDaOrganizacao(
+async function readOrganizationTimezone(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,
 ): Promise<string | null> {
@@ -53,29 +44,29 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "channel_knobs" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
   const admin = createAdminClient();
-  const [{ data: sessions, error: sErr }, { data: knobs, error: kErr }, fusoDaOrg] = await Promise.all([
+  const [{ data: sessions, error: sErr }, { data: knobs, error: kErr }, orgTimezone] = await Promise.all([
     admin
       .from("channel_sessions")
       .select("id, waha_session_name, display_name, phone_number, status, daily_message_limit")
       .eq("organization_id", org.orgId)
-      // Canal arquivado foi excluído pelo usuário: não volta como opção aqui.
+      // An archived channel was deleted by the user: it doesn't come back as an option here.
       .is("archived_at", null)
-      // Ritmo de envio é regra de canal de MENSAGEM. A linha de chamada de voz
-      // (spec 18) não dispara nada e não tem intervalo a calibrar.
-      .in("provider", [...PROVIDERS_DE_MENSAGEM])
+      // Sending pace is a MESSAGE channel rule. The voice call row
+      // (spec 18) doesn't fire anything and has no interval to calibrate.
+      .in("provider", [...MESSAGE_PROVIDERS])
       .order("created_at", { ascending: true }),
     admin
       .from("channel_knobs")
       .select(`channel_session_id, ${KNOB_COLUMNS}`)
       .eq("organization_id", org.orgId),
-    lerFusoDaOrganizacao(admin, org.orgId),
+    readOrganizationTimezone(admin, org.orgId),
   ]);
   if (sErr || kErr) {
-    return fail("internal_error", t("Falha ao carregar conexões/knobs."), 500, { requestId });
+    return fail("internal_error", t("Failed to load connections/knobs."), 500, { requestId });
   }
 
   const byuSession = new Map<string, ChannelKnobsRow>(
@@ -83,7 +74,7 @@ export async function GET(): Promise<Response> {
   );
   const items = (sessions ?? []).map((s) => ({
     channel_session: s,
-    ...knobsView(byuSession.get(s.id) ?? null, new Date(), fusoDaOrg),
+    ...knobsView(byuSession.get(s.id) ?? null, new Date(), orgTimezone),
   }));
   return ok({ items }, { requestId });
 }
@@ -95,18 +86,18 @@ export async function PUT(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "channel_knobs" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = pacingKnobsUpdateSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -116,23 +107,16 @@ export async function PUT(req: NextRequest): Promise<Response> {
     daily_message_limit,
     skip_warmup,
     number_activated_at,
-    ...camposDiretos
+    ...directFields
   } = parsed.data;
-  // `skip_warmup` é pergunta da TELA; a coluna guarda a forma que o motor lê.
-  // A tradução mora aqui, num lugar só: a tela não deveria precisar conhecer o
-  // formato dos degraus para dizer "este número já está aquecido".
+  // `skip_warmup` is the SCREEN's question; the column stores the shape the engine reads.
+  // The translation lives here, in a single place:
   const knobFields = {
-    ...camposDiretos,
-    // `null` na data é "não estou declarando", NUNCA "grave nulo": esta é a
-    // única coluna `not null` da tabela, e um null explícito ANULA o
-    // `default now()` em vez de cair nele — 23502, e a ficha inteira deixava de
-    // salvar para quem nunca informou a data (toda instalação nova). Omitindo,
-    // a linha nova nasce com `now()` (idade 0 — o "recém-criado" que a tela
-    // promete) e a linha existente preserva a data que já tem, em vez de
-    // rejuvenescer o número em silêncio de volta ao teto de 20 envios/dia.
+    ...directFields,
+    // `null` on the date means "I'm not declaring it", NEVER "write null":
     ...(number_activated_at != null ? { number_activated_at } : {}),
     ...(skip_warmup !== undefined
-      ? { warmup_daily_caps: skip_warmup ? [...WARMUP_PULADO] : null }
+      ? { warmup_daily_caps: skip_warmup ? [...WARMUP_SKIPPED] : null }
       : {}),
   };
 
@@ -142,20 +126,20 @@ export async function PUT(req: NextRequest): Promise<Response> {
     .select("id")
     .eq("id", channel_session_id)
     .eq("organization_id", org.orgId)
-    // O MESMO filtro do GET, e não por simetria: sem ele a tela sumia com a
-    // conexão excluída e a rota continuava aceitando gravar knobs e teto diário
-    // nela — configuração viva pendurada num canal que não envia mais, à espera
-    // de confundir quem investigar o próximo envio que não saiu.
+    // The SAME filter as the GET, and not for symmetry: without it the screen hid the
+    // deleted connection and the route kept accepting knob and daily cap writes
+    // on it — live configuration hanging on a channel that no longer sends, waiting
+    // to confuse whoever investigates the next send that didn't go out.
     .is("archived_at", null)
     .maybeSingle();
   if (!session) {
-    return fail("session_not_found", t("Conexão não encontrada nesta organização."), 404, {
+    return fail("session_not_found", t("Connection not found in this organization."), 404, {
       requestId,
     });
   }
 
-  // Valida a JANELA RESULTANTE (enviado sobre o estado atual): update parcial
-  // não pode deixar start >= end no efetivo.
+  // Validates the RESULTING WINDOW (sent over the current state): a partial update
+  // can't leave start >= end in the effective value.
   const { data: currentRow } = await admin
     .from("channel_knobs")
     .select(KNOB_COLUMNS)
@@ -185,31 +169,26 @@ export async function PUT(req: NextRequest): Promise<Response> {
   if (!windowIsValid(eff.windowStartHour, eff.windowEndHour)) {
     return fail(
       "validation_failed",
-      `Janela inválida: início (${eff.windowStartHour}h) precisa ser antes do fim (${eff.windowEndHour}h).`,
+      `Invalid window: the start (${eff.windowStartHour}h) must be before the end (${eff.windowEndHour}h).`,
       422,
       { requestId },
     );
   }
-  // A janela da RESPOSTA é validada pelo mesmo par-resultante (0495). Sem isto,
-  // a tela aceitaria `resposta_start_hour=22, end=7`, que o motor traduz em
-  // "nunca responde" — e o operador só descobriria quando o cliente parasse de
-  // receber resposta, que é o sintoma que ele não consegue ligar para a tela.
-  // `0..24` passa por `windowIsValid` (0 < 24): é assim que se declara "responde 24h".
+  // The REPLY window is validated by the same resulting pair (0495).
   if (!windowIsValid(eff.respostaStartHour, eff.respostaEndHour)) {
     return fail(
       "validation_failed",
-      `Janela de resposta inválida: início (${eff.respostaStartHour}h) precisa ser antes do fim (${eff.respostaEndHour}h). Use 0 e 24 para responder a qualquer hora.`,
+      `Invalid reply window: the start (${eff.respostaStartHour}h) must be before the end (${eff.respostaEndHour}h). Use 0 and 24 to reply at any time.`,
       422,
       { requestId },
     );
   }
-  // Atraso humano (0499), pelo mesmo par-resultante: com os dois gravados o
-  // CHECK do banco recusaria e a tela leria um 500 genérico; com só o mínimo
-  // acima do teto padrão, o clamp ignoraria o mínimo sem aviso.
+  // Human delay (0499), by the same resulting pair: with both written the
+  // database CHECK would refuse it and the screen would read a generic 500;
   if (eff.atrasoMinimoMs > eff.atrasoMaximoMs) {
     return fail(
       "validation_failed",
-      `Atraso humano inválido: o mínimo (${eff.atrasoMinimoMs} ms) precisa ser menor ou igual ao máximo (${eff.atrasoMaximoMs} ms).`,
+      `Invalid human delay: the minimum (${eff.atrasoMinimoMs} ms) must be less than or equal to the maximum (${eff.atrasoMaximoMs} ms).`,
       422,
       { requestId },
     );
@@ -225,32 +204,16 @@ export async function PUT(req: NextRequest): Promise<Response> {
       { onConflict: "organization_id,channel_session_id" },
     );
     if (upErr) {
-      // O motivo cru vai em `details`, não na `message` que o operador lê: foi a
-      // ausência dele que transformou um `not null` num diagnóstico de horas —
-      // nem a tela nem o log diziam QUAL campo o banco recusou.
-      return fail("internal_error", t("Falha ao salvar os knobs."), 500, {
+      // The raw reason goes in `details`, not in the `message` the operator reads:
+      return fail("internal_error", t("Failed to save the knobs."), 500, {
         requestId,
         details: { motivo: upErr.message },
       });
     }
 
-    // #3383 — A JANELA MUDA AGORA, NÃO NO PRÓXIMO CONTATO.
-    //
-    // Quem estava na fila esperando a abertura ANTIGA (job adiado pelas 7h
-    // enquanto o administrador abre para 0h–24h) só seria relido quando outro
-    // contato escrevesse — e a mensagem desse contato, pior, viajava de carona
-    // justamente no job adiado (drain: "rajada coalescida em job pendente").
-    // A reavaliação acontece AQUI, no salvar: `soltarAdiadosDaSessao` lê o par
-    // `resposta_start_hour`/`resposta_end_hour` que acabou de ser gravado (a
-    // mesma régua do motor, fuso do tenant) e, se ele está ABERTO, põe
-    // `run_after = now()` nos jobs pendentes dessa conexão.
-    //
-    // Janela fechada = ninguém mexe: o adiamento de hoje segue valendo, com o
-    // MESMO horário que o motor calculou. Falha aqui nunca derruba o PUT — os
-    // knobs já foram salvos, e o próximo contato (ou a abertura no relógio)
-    // completa o serviço com um warn no log.
+    // #3383 — THE WINDOW CHANGES NOW, NOT ON THE NEXT CONTACT.
     try {
-      const soltos = await soltarAdiadosDaSessao(getRequestPool(), {
+      const soltos = await releaseSessionDeferredJobs(getRequestPool(), {
         organizationId: org.orgId,
         channelSessionId: channel_session_id,
       });
@@ -278,7 +241,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       .eq("id", channel_session_id)
       .eq("organization_id", org.orgId);
     if (dlErr) {
-      return fail("internal_error", t("Falha ao salvar o teto diário."), 500, { requestId });
+      return fail("internal_error", t("Failed to save the daily cap."), 500, { requestId });
     }
   }
 
@@ -303,7 +266,7 @@ export async function PUT(req: NextRequest): Promise<Response> {
       ...knobsView(
         (savedRow as unknown as ChannelKnobsRow) ?? null,
         new Date(),
-        await lerFusoDaOrganizacao(admin, org.orgId),
+        await readOrganizationTimezone(admin, org.orgId),
       ),
     },
     { requestId },

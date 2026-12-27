@@ -15,17 +15,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { matchReplyConfigSchema, type IfExists, type MatchReplyBranch, type ReplySaveTo } from "@/lib/followup/graph-schema";
-import { ESPERA_PELA_RESPOSTA, SE_INFORMACAO_JA_EXISTIR } from "@/lib/followup/vocabulario";
-import { camposDoFunil } from "@/lib/leads/campos-do-funil";
+import { WAIT_FOR_RESPONSE, IF_INFORMATION_ALREADY_EXISTS } from "@/lib/followup/vocabulary";
+import { pipelineFields } from "@/lib/leads/pipeline-fields";
 import { Plus, Trash } from "@/lib/ui/icons";
 import { usePipelines } from "@/hooks/webhooks/useWebhookSources";
 
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
-function novoId(usados: ReadonlySet<string>): string {
+function newId(usados: ReadonlySet<string>): string {
   for (let n = 1; ; n++) {
-    const candidato = `br_${n}`;
-    if (!usados.has(candidato)) return candidato;
+    const candidate = `br_${n}`;
+    if (!usados.has(candidate)) return candidate;
   }
 }
 
@@ -43,8 +43,8 @@ export function MatchReplyForm({
   const [ifExists, setIfExists] = useState<IfExists>(config.if_exists ?? "overwrite");
   const [error, setError] = useState<string | null>(null);
   const pipelines = usePipelines();
-  const campos = (pipelines.data?.data ?? []).flatMap((p) => camposDoFunil(p.settings));
-  const camposUnicos = [...new Map(campos.map((c) => [c.key, c])).values()];
+  const fields = (pipelines.data?.data ?? []).flatMap((p) => pipelineFields(p.settings));
+  const uniqueFields = [...new Map(fields.map((c) => [c.key, c])).values()];
 
   const commit = (next: {
     branches: MatchReplyBranch[];
@@ -59,14 +59,14 @@ export function MatchReplyForm({
     };
     const parsed = matchReplyConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Configuração inválida.");
+      setError(parsed.error.issues[0]?.message ?? "Invalid configuration.");
       return;
     }
     setError(null);
     onChange(parsed.data);
   };
 
-  const atualizar = (index: number, patch: Partial<MatchReplyBranch>) => {
+  const update = (index: number, patch: Partial<MatchReplyBranch>) => {
     const next = branches.map((b, i) => (i === index ? { ...b, ...patch } : b));
     setBranches(next);
     commit({ branches: next, graceMin, saveTo, ifExists });
@@ -75,33 +75,33 @@ export function MatchReplyForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label>{t("Regras de texto")}</Label>
+        <Label>{t("Text rules")}</Label>
         {branches.map((branch, index) => (
           <div key={branch.id} className="space-y-2 rounded-md border border-border p-2">
             <Input
-              aria-label={`Rótulo da regra ${index + 1}`}
+              aria-label={`Rule ${index + 1} label`}
               value={branch.label}
-              onChange={(e) => atualizar(index, { label: e.target.value })}
-              placeholder={t("Rótulo")}
+              onChange={(e) => update(index, { label: e.target.value })}
+              placeholder={t("Label")}
             />
             <div className="flex gap-2">
               <Select
                 value={branch.op}
-                onValueChange={(v) => atualizar(index, { op: v as MatchReplyBranch["op"] })}
+                onValueChange={(v) => update(index, { op: v as MatchReplyBranch["op"] })}
               >
-                <SelectTrigger aria-label={`${t("Comparação da regra")} ${index + 1}`}>
+                <SelectTrigger aria-label={`${t("Rule comparison")} ${index + 1}`}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="contains">{t("Contém")}</SelectItem>
-                  <SelectItem value="eq">{t("É igual a")}</SelectItem>
+                  <SelectItem value="contains">{t("Contains")}</SelectItem>
+                  <SelectItem value="eq">{t("Is equal to")}</SelectItem>
                 </SelectContent>
               </Select>
               <Input
-                aria-label={`Texto da regra ${index + 1}`}
+                aria-label={`Rule ${index + 1} text`}
                 value={branch.pattern}
-                onChange={(e) => atualizar(index, { pattern: e.target.value })}
-                placeholder={t("texto a casar")}
+                onChange={(e) => update(index, { pattern: e.target.value })}
+                placeholder={t("text to match")}
               />
               <Button
                 type="button"
@@ -129,22 +129,22 @@ export function MatchReplyForm({
               const usados = new Set(branches.map((b) => b.id));
               const next = [
                 ...branches,
-                { id: novoId(usados), label: "Nova regra", op: "contains" as const, pattern: "ok" },
+                { id: newId(usados), label: "Nova regra", op: "contains" as const, pattern: "ok" },
               ];
               setBranches(next);
               commit({ branches: next, graceMin, saveTo, ifExists });
             }}
           >
-            <Plus size={14} aria-hidden className="mr-1" /> {t("Adicionar regra")}
+            <Plus size={14} aria-hidden className="mr-1" /> {t("Add rule")}
           </Button>
         )}
       </div>
       <div className="space-y-2">
-        <Label htmlFor="match-reply-grace">{t(ESPERA_PELA_RESPOSTA.rotulo)}</Label>
+        <Label htmlFor="match-reply-grace">{t(WAIT_FOR_RESPONSE.rotulo)}</Label>
         <Input
           id="match-reply-grace"
           type="number"
-          min={ESPERA_PELA_RESPOSTA.minimoMinutos}
+          min={WAIT_FOR_RESPONSE.minimoMinutos}
           value={graceMin}
           onChange={(e) => {
             const v = Number(e.target.value);
@@ -152,16 +152,16 @@ export function MatchReplyForm({
             commit({ branches, graceMin: v, saveTo, ifExists });
           }}
         />
-        <p className="text-xs text-text-muted">{ESPERA_PELA_RESPOSTA.ajuda(t)}</p>
+        <p className="text-xs text-text-muted">{WAIT_FOR_RESPONSE.ajuda(t)}</p>
       </div>
       <div className="space-y-2">
-        <Label htmlFor="match-reply-save">{t("Gravar a resposta em")}</Label>
+        <Label htmlFor="match-reply-save">{t("Save the reply to")}</Label>
         <Select
           value={
             saveTo?.kind === "contact_name"
               ? "__contact_name__"
               : saveTo?.kind === "lead_custom"
-                ? camposUnicos.some((c) => c.key === saveTo.key)
+                ? uniqueFields.some((c) => c.key === saveTo.key)
                   ? saveTo.key
                   : "__livre__"
                 : "__none__"
@@ -177,22 +177,22 @@ export function MatchReplyForm({
           }}
         >
           <SelectTrigger id="match-reply-save">
-            <SelectValue placeholder={t("Não gravar")} />
+            <SelectValue placeholder={t("Don't save")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="__none__">{t("Não gravar")}</SelectItem>
-            <SelectItem value="__contact_name__">{t("Nome do contato")}</SelectItem>
-            {camposUnicos.map((c) => (
+            <SelectItem value="__none__">{t("Don't save")}</SelectItem>
+            <SelectItem value="__contact_name__">{t("Contact name")}</SelectItem>
+            {uniqueFields.map((c) => (
               <SelectItem key={c.key} value={c.key}>
                 {c.label} ({c.key})
               </SelectItem>
             ))}
-            <SelectItem value="__livre__">{t("Chave livre (use")} {t("{{volta}}")} {t("no laço)")}</SelectItem>
+            <SelectItem value="__livre__">{t("Free-form key (use")} {t("{{volta}}")} {t("in the loop)")}</SelectItem>
           </SelectContent>
         </Select>
-        {saveTo?.kind === "lead_custom" && !camposUnicos.some((c) => c.key === saveTo.key) && (
+        {saveTo?.kind === "lead_custom" && !uniqueFields.some((c) => c.key === saveTo.key) && (
           <Input
-            aria-label={t("Chave do campo personalizado")}
+            aria-label={t("Custom field key")}
             value={saveTo.key}
             onChange={(e) => {
               const next: ReplySaveTo = { kind: "lead_custom", key: e.target.value };
@@ -203,7 +203,7 @@ export function MatchReplyForm({
         )}
         {saveTo && (
           <div className="space-y-2">
-            <Label htmlFor="match-reply-if-exists">{t(SE_INFORMACAO_JA_EXISTIR.rotulo)}</Label>
+            <Label htmlFor="match-reply-if-exists">{t(IF_INFORMATION_ALREADY_EXISTS.rotulo)}</Label>
             <Select
               value={ifExists}
               onValueChange={(v) => {
@@ -216,16 +216,16 @@ export function MatchReplyForm({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="skip">{t(SE_INFORMACAO_JA_EXISTIR.skip)}</SelectItem>
-                <SelectItem value="overwrite">{t(SE_INFORMACAO_JA_EXISTIR.overwrite)}</SelectItem>
-                <SelectItem value="confirm">{t(SE_INFORMACAO_JA_EXISTIR.confirm)}</SelectItem>
+                <SelectItem value="skip">{t(IF_INFORMATION_ALREADY_EXISTS.skip)}</SelectItem>
+                <SelectItem value="overwrite">{t(IF_INFORMATION_ALREADY_EXISTS.overwrite)}</SelectItem>
+                <SelectItem value="confirm">{t(IF_INFORMATION_ALREADY_EXISTS.confirm)}</SelectItem>
               </SelectContent>
             </Select>
-            <p className="text-xs text-text-muted">{t(SE_INFORMACAO_JA_EXISTIR.ajuda)}</p>
+            <p className="text-xs text-text-muted">{t(IF_INFORMATION_ALREADY_EXISTS.ajuda)}</p>
           </div>
         )}
         <p className="text-xs text-text-muted">
-          {t("Crie os campos em Configurações → Funis. A resposta só grava quando o contato responde (não no timeout).")}
+          {t("Create the fields in Settings → Pipelines. The reply is only saved when the contact responds (not on timeout).")}
         </p>
       </div>
       {error && <p className="text-xs text-error-fg">{error}</p>}

@@ -1,32 +1,32 @@
-# 06 — Componentes
+# 06 — Components
 
-> **Source of truth:** `components/ui/*` (shadcn customizado), `app/design/showcase.css` (`.ds-*` canônicos).
+> **Source of truth:** `components/ui/*` (custom shadcn), `app/design/showcase.css` (`.ds-*` canonicals).
 
-Inventário completo dos componentes de UI do DeskcommCRM. Cada um tem variants finitos, states nomeados e regras de uso. Não fork, não custom-CSS solto: se um componente precisa de variant novo, ele entra aqui.
+Complete inventory of DeskcommCRM UI components. Each has finite variants, named states, and usage rules. No fork, no loose custom-CSS: if a component needs a new variant, it goes here.
 
-## Componentes shadcn instalados
+## Shadcn components installed
 
-Localização: `components/ui/`. Os 14 instalados (ver `ls components/ui/`):
+Location: `components/ui/`. The 14 installed (see `ls components/ui/`):
 
 `avatar` · `badge` · `button` · `card` · `dialog` · `dropdown-menu` · `input` · `label` · `scroll-area` · `separator` · `sheet` · `skeleton` · `sonner` · `tabs` · `textarea`
 
-Próximas adições previstas (não instalados ainda): `tooltip`, `select`, `command`, `popover`, `toggle`, `progress`. Quando chegarem, atualizar este doc.
+Next planned additions (not installed yet): `tooltip`, `select`, `command`, `popover`, `toggle`, `progress`. When they arrive, update this doc.
 
 ---
 
 ## Button
 
-5 variants × 4 states. Altura fixa 36px (não escala com densidade).
+5 variants × 4 states. Fixed height 36px (does not scale with density).
 
-| Variant | bg | fg | Border | Uso |
+| Variant | bg | fg | Border | Usage |
 |---------|----|----|--------|-----|
-| `primary` | `accent` | `accent-fg` | none | Ação principal da view (1 por contexto, idealmente) |
-| `secondary` | `surface-elevated` | `text` | `border` | Ação secundária ao lado da primary |
-| `ghost` | transparent | `text` | none | Ações de toolbar, ícones com hover sutil |
-| `destructive` | `error` | `#fff` | none | Apagar, cancelar definitivamente, ações irreversíveis |
-| `link` | transparent | `accent` | none | Inline em texto, navegação textual |
+| `primary` | `accent` | `accent-fg` | none | Main view action (1 per context, ideally) |
+| `secondary` | `surface-elevated` | `text` | `border` | Secondary action next to the primary |
+| `ghost` | transparent | `text` | none | Toolbar actions, icons with subtle hover |
+| `destructive` | `error` | `#fff` | none | Delete, permanently cancel, irreversible actions |
+| `link` | transparent | `accent` | none | Inline in text, textual navigation |
 
-States: `default`, `hover`, `active`, `disabled`, `focus-visible`. Focus sempre `outline: 2px solid var(--ds-accent)` com `outline-offset: 2px`.
+States: `default`, `hover`, `active`, `disabled`, `focus-visible`. Focus always uses `outline: 2px solid var(--ds-accent)` with `outline-offset: 2px`.
 
 ```tsx
 <Button variant="primary">Salvar</Button>
@@ -34,7 +34,7 @@ States: `default`, `hover`, `active`, `disabled`, `focus-visible`. Focus sempre 
 <Button variant="destructive">Apagar conversa</Button>
 ```
 
-**Regra de composição:** primary à direita em pares (Salvar/Cancelar), com Cancelar como `ghost` (não `secondary`).
+**Composition rule:** right primary in pairs (Save/Cancel), with Cancel as `ghost` (not `secondary`).
 
 ---
 
@@ -45,26 +45,26 @@ Altura 36px. Border `border-thin` default, `border-focus` 2px no focus.
 | Variant/state | Como ativar | Visual |
 |---------------|-------------|--------|
 | `default` | — | border `border`, bg `bg` |
-| `with-icon` | `<Input leadingIcon={<MagnifyingGlass/>}/>` | Padding-left 36px, ícone inserido |
+| `with-icon` | `<Input leadingIcon={<MagnifyingGlass/>}/>` | Padding-left 36px, icon inserted |
 | `error` | `aria-invalid="true"` | border `error`, focus ring `error/18%` |
 | `disabled` | `disabled` | opacity 0.55, cursor not-allowed |
 | `focus` | tab/click | border `accent`, box-shadow `0 0 0 3px var(--ds-accent-soft)` |
 
-Search input usa o mesmo Input com `type="search"` + leading `MagnifyingGlass`. Não há `<SearchInput>` separado.
+Search input uses the same Input with `type="search"` + leading `MagnifyingGlass`. There is no separate `<SearchInput>`.
 
 ---
 
 ## Card
 
-3 variants. Sempre sobre `surface` (white em light, `#1d1c17` em dark).
+3 variants. Always about `surface` (white in light, `#1d1c17` in dark).
 
-| Variant | Border | Hover | Uso |
+| Variant | Border | Hover | Usage |
 |---------|--------|-------|-----|
-| `data` | `1px solid border` | none | Containers estáticos (resumo de cliente, painel de stats) |
-| `interactive` | `1px solid border` | `border-accent` + `translateY(-1px)` + `shadow-sm` | Cards clicáveis (kanban, dashboard tile) |
+| `data` | `1px solid border` | none | Static Containers (Customer Summary, Stats Dashboard) |
+| `interactive` | `1px solid border` | `border-accent` + `translateY(-1px)` + `shadow-sm` | Clickable cards (kanban, dashboard tile) |
 | `elevated` | none | none | Cards sobre fundos coloridos, modals internos |
 
-Composição interna canônica:
+Canonical internal composition:
 
 ```tsx
 <Card>
@@ -83,43 +83,43 @@ Padding: `space-5` (20px) em Aerada. Radius: `radius-md` (12px).
 
 ## Badge
 
-6 variants semânticos. Pill shape (`radius-full`), altura 22px, font-size 11.5–12px.
+6 semantic variants. Pill shape (`radius-full`), height 22px, font-size 11.5–12px.
 
 | Variant | bg | fg | Uso |
 |---------|----|----|-----|
-| `neutral` | `surface-elevated` | `text-muted` | Tag genérica, status default |
-| `accent` | `accent-soft` (`#e4ebe0`) | `accent` | Highlight não-semântico, "novo" |
-| `success` | `success/14%` | `success` | Resolvido, Pago, Entregue |
-| `warning` | `warning/14%` | `warning` | SLA próximo, Aguardando |
-| `error` | `error/14%` | `error` | Vencido, Falhou, Cancelado |
-| `info` | `info/14%` | `info` | Em revisão, Comentário interno |
+| `neutral` | `surface-elevated` | `text-muted` | Generic tag, default status |
+| `accent` | `accent-soft` (`#e4ebe0`) | `accent` | Highlight non-semantic, "new" |
+| `success` | `success/14%` | `success` | Solved, Paid, Delivered |
+| `warning` | `warning/14%` | `warning` | SLA next, Waiting |
+| `error` | `error/14%` | `error` | Expired, Failed, Canceled |
+| `info` | `info/14%` | `info` | Under review, Internal comment |
 
-Suporta dot (`<Badge variant="success" dot>Online</Badge>`) e ícone leading (`<Badge variant="warning"><Warning size={12} /> SLA</Badge>`).
+Supports dot (`<Badge variant="success" dot>Online</Badge>`) and leading icon (`<Badge variant="warning"><Warning size={12} /> SLA</Badge>`).
 
 ---
 
 ## Avatar
 
-4 tamanhos + grupo.
+4 sizes + group.
 
-| Tamanho | px | Uso |
+| Size | px | Usage |
 |---------|----|----|
 | `sm` | 24 | Inline em row densa |
 | `md` | 32 | **Default** — list item, comments |
-| `lg` | 44 | Header de perfil, side-panel |
-| `xl` | 64 | Hero de página de cliente |
+| `lg` | 44 | Profile header, side-panel |
+| `xl` | 64 | Customer Page Hero |
 
-Fallback: iniciais (2 chars max), font-weight 600. Bg `accent-soft`, fg `accent`. Border `1px border` pra separar do bg.
+Fallback: initials (2 chars max), font-weight 600. Bg `accent-soft`, fg `accent`. Border `1px border` to separate it from the background.
 
 Status indicator opcional (`<Avatar status="online" />`): dot 10px no canto inferior-direito, cor `success`/`warning`/`text-muted`.
 
-Group: `<AvatarGroup>` aplica `margin-left: -8px` em todos exceto o primeiro, criando overlap.
+Group: `<AvatarGroup>` applies `margin-left: -8px` to all except the first, creating overlap.
 
 ---
 
 ## Tabs
 
-Underline-style (não pill, não box). Active = `accent` text + `border-bottom-color: accent` (2px).
+Underline-style (not pill, not box). Active = `accent` text + `border-bottom-color: accent` (2px).
 
 ```tsx
 <Tabs defaultValue="open">
@@ -131,7 +131,7 @@ Underline-style (não pill, não box). Active = `accent` text + `border-bottom-c
 </Tabs>
 ```
 
-Padding 10px 16px por tab. Hover: `text` (sai do muted). Border-bottom da TabsList em `border-thin` para criar a "régua".
+Padding 10px 16px per tab. Hover: `text` (exits muted). Border-bottom from TabsList to `border-thin` to create the "ruler".
 
 ---
 
@@ -161,31 +161,31 @@ Estrutura:
 
 ## Sheet
 
-Drawer lateral. Default direita, largura 480px. Animation: slide-in 320ms ease-spring. Usar para:
+Side drawer. Default: right side, 480px wide. Animation: slide-in 320ms ease-spring. Use for:
 - Customer 360 (CRMSidePanel detail)
-- Filtros avançados
-- Edição rápida sem perder contexto da lista
+- Advanced filters
+- Quick editing without losing list context
 
-Se a interação tem mais de 1 step ou exige foco total → use Dialog.
+If the interaction has more than 1 step or requires full focus → use Dialog.
 
 ---
 
-## Tooltip *(não instalado, próximo)*
+## Tooltip *(not installed, next)*
 
-Quando entrar: estilo dark sobre claro (text bg, fg bg-color). Delay 250ms. Font 11.5px. Não use pra texto longo (>40 chars) — vira `Popover`.
+When entering: dark style on light (text bg, fg bg-color). Delay 250ms. Font 11.5px. Don't use it for long text (>40 chars) — it becomes `Popover`.
 
 ---
 
 ## Toast (Sonner)
 
-Wrapper sobre `sonner`. Posição: top-right (canto direito superior). Animation slide-in 320ms ease-spring.
+Wrapper over `sonner`. Position: top-right (top right corner). Animation slide-in 320ms ease-spring.
 
-| Tipo | Cor | Ícone | Duração |
+| Type | Color | Icon | Duration |
 |------|-----|-------|---------|
 | `success` | `success` | `CheckCircle` | 4s |
-| `error` | `error` | `WarningOctagon` | 6s (mais tempo pra ler) |
+| `error` | `error` | `WarningOctagon` | 6s (more time to read) |
 | `info` | `info` | `Info` | 4s |
-| `loading` | `text-muted` | `CircleNotch` (spin) | persistente até resolver |
+| `loading` | `text-muted` | `CircleNotch` (spin) | persistent until resolved |
 
 Action button opcional (Desfazer): `<Toast action={{ label: 'Desfazer', onClick: ... }} />`.
 
@@ -193,7 +193,7 @@ Action button opcional (Desfazer): `<Toast action={{ label: 'Desfazer', onClick:
 
 ## Skeleton
 
-Bg shimmer linear-gradient `surface-elevated → accent-soft → surface-elevated`, animation 1.6s linear infinite. Radius `xs` default, ou matching do componente que substitui.
+Bg shimmer linear-gradient `surface-elevated → accent-soft → surface-elevated`, animation 1.6s linear infinite. Radius `xs` by default, or matching the component it replaces.
 
 ```tsx
 <Skeleton className="h-4 w-32" />              {/* texto */}
@@ -213,23 +213,23 @@ Suporta separator (`<DropdownMenuSeparator>`), label (`<DropdownMenuLabel>`), su
 
 ## ScrollArea
 
-Wrapper sobre Radix ScrollArea. Use SEMPRE em listas longas (inbox, kanban col). Scrollbar custom: 6px width, thumb `border` color, hover `text-muted`.
+Wrapper around Radix ScrollArea. ALWAYS use for long lists (inbox, kanban columns). Custom scrollbar: 6px wide, thumb in `border` color, hover `text-muted`.
 
 ---
 
 ## Separator
 
-`1px solid border`, margin vertical adaptativo (use em containers, não global). Vertical e horizontal disponíveis.
+`1px solid border`, adaptive vertical margin (use in containers, not global). Vertical and horizontal available.
 
 ---
 
 # Componentes custom DeskcommCRM
 
-Componentes específicos do produto. Especificação detalhada em **Spec 04 §6** (`docs/specs/04-presentation.md`); resumo abaixo.
+Product specific components. Detailed specification in **Spec 04 §6** (`docs/specs/04-presentation.md`); summary below.
 
 ## ConversationItem
 
-Item de lista do Inbox. Compõe Avatar + body (title/preview) + meta (timestamp + badge SLA).
+Inbox list item. Composes Avatar + body (title/preview) + meta (timestamp + SLA badge).
 
 ```tsx
 <ConversationItem
@@ -243,54 +243,54 @@ Estados: `default`, `unread` (peso 700 no title + dot accent), `selected` (bg `a
 
 ## ChatThread
 
-Container da thread de mensagens. ScrollArea por dentro, sticky header com Avatar + nome + status, footer com Composer.
+Message thread container. ScrollArea inside, sticky header with Avatar + name + status, footer with Composer.
 
 ## MessageBubble
 
-Bubble de mensagem. 2 direções (`in` / `out`) + ack states.
+Message bubble. 2 directions (`in` / `out`) + ack states.
 
-| Direção | bg | fg | Radius |
+| Direction | bg | fg | Radius |
 |---------|----|----|--------|
-| `in` (cliente) | `surface-elevated` | `text` | `12px` (corner inferior-esquerdo `4px`) |
+| `in` (customer) | `surface-elevated` | `text` | `12px` (bottom-left corner `4px`) |
 | `out` (atendente) | `accent` | `accent-fg` | `12px` (corner inferior-direito `4px`) |
 
 Max-width 70% do thread. Footer interno: timestamp tabular + ack icon (`Check`/`Checks`).
 
 ## KanbanCard (Pedido)
 
-Card draggável (`cursor: grab`). Composição: title (Pedido #) + value (mono) + tags row + footer (owner Avatar + due date).
+Draggable card (`cursor: grab`). Composition: title (Request #) + value (mono) + tags row + footer (owner Avatar + due date).
 
 Hover: `border-accent` + `translateY(-1px)` + `shadow-sm`. Drag state: `cursor: grabbing`, `shadow-lg`, `rotate(1deg)` (sutil).
 
 ## CRMSidePanel (Customer 360)
 
-Sheet lateral com info completa do cliente. Sections: Avatar grande + nome + status, Contact info, Métricas (LTV, n° pedidos), Conversas recentes, Pedidos recentes, Tags.
+Side sheet with complete customer information. Sections: Large avatar + name + status, Contact info, Metrics (LTV, no. orders), Recent conversations, Recent orders, Tags.
 
 ## StatusPill
 
-Variante de Badge especializada para status de conversa/pedido. Sempre com dot leading. Cores mapeadas por estado:
+Specialized Badge variant for conversation/order status. Always with dot leading. Colors mapped by state:
 
 - `aberta` → neutral
 - `respondendo` → info
 - `aguardando` → warning
 - `resolvida` → success
-- `cancelada` → text-muted (sem cor)
+- `cancelada` → text-muted (no color)
 
 ## OwnerAvatar
 
-Avatar (sm/md) com tooltip mostrando nome do owner. Suporta "unassigned" (ícone `UserCircle` em text-muted). Click abre dropdown de reassign.
+Avatar (sm/md) with tooltip showing owner's name. Supports "unassigned" (`UserCircle` icon in text-muted). Click opens reassign dropdown.
 
 ## TagPill
 
-Badge especializada para tags livres (cliente VIP, frete-grátis, etc.). Cor neutra default; usuário pode escolher de palette restrita (5 stops do greige + accent). Suporta close button (`X` 12px) em modo editável.
+Specialized badge for free tags (VIP customer, free shipping, etc.). Default neutral color; user can choose from restricted palette (5 stops of greige + accent). Supports close button (`X` 12px) in editable mode.
 
 ---
 
 # Composition rules
 
-1. **Card encapsula uma unidade lógica.** Nunca aninhe Card em Card. Se precisa de seção interna, use `Separator` ou `CardSection`.
-2. **Header > Body > Footer.** Sempre nessa ordem em Card e Dialog. Actions ficam em Header (canto direito) ou Footer (alinhamento right).
-3. **Botão primary é raro.** 1 por view, idealmente 1 por seção. Se há 3 botões primary visíveis, repense hierarquia.
-4. **Badge não compete com texto.** Use no máx 2 badges adjacentes; se mais, vira lista vertical.
-5. **Modal não chama Modal.** Se um Dialog precisa abrir outro Dialog, repense fluxo (provavelmente é Sheet → Dialog ou wizard).
-6. **Tooltip nunca contém ação.** Tooltip é informação read-only. Se precisa de ação, é Popover.
+1. **Card encapsulates a logical unit.** Never nest Card within Card. If you need an internal section, use `Separator` or `CardSection`.
+2. **Header > Body > Footer.** Always in that order on Card and Dialog. Actions are in Header (right corner) or Footer (right alignment).
+3. **Primary button is rare.** 1 per view, ideally 1 per section. If there are 3 primary buttons visible, rethink hierarchy.
+4. **Badge does not compete with text.** Use a maximum of 2 adjacent badges; if more, it becomes a vertical list.
+5. **Modal doesn't call Modal.** If a Dialog needs to open another Dialog, rethink the flow (it's probably Sheet → Dialog or wizard).
+6. **Tooltip never contains action.** Tooltip is read-only information. If you need action, it's Popover.

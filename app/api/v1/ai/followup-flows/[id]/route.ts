@@ -1,14 +1,9 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET    /api/v1/ai/followup-flows/:id — pointer completo (draft_graph,
- *   trigger_config, handoff_policy) — any org member.
- * PATCH  /api/v1/ai/followup-flows/:id — atualiza campos parciais (manager+).
- *   draft_graph é validado só estruturalmente (flowGraphSchema) — a validação
- *   semântica de publish (reachability, coverage) roda em /publish.
- * DELETE /api/v1/ai/followup-flows/:id — apaga o pointer (manager+). Enrollment
- *   e versões saem no cascade / na ordem abaixo; não dá para desfazer.
+ * GET    /api/v1/ai/followup-flows/:id — full pointer (draft_graph,
+ * trigger_config, handoff_policy) — any org member. …
  */
-import { rascunhoDoFluxo } from "@/lib/followup/rascunho";
+import { flowDraft } from "@/lib/followup/draft";
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -17,7 +12,7 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { patchFollowupFlowSchema } from "@/lib/followup/api-schemas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -32,12 +27,12 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("viewer", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -48,13 +43,10 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!data) return fail("not_found", t("Flow not found."), 404, { requestId });
 
-  // Linhagem de versions (Task 6.2 — builder): o PublishBar precisa saber se
-  // existe versão anterior pra habilitar Rollback. `.limit()` deliberadamente
-  // evitado (não coberto pelo fake DB de tests/api/followup-flows.test.ts);
-  // volume por pointer é baixo (1 insert por publish), então ordenar tudo em
-  // memória é seguro.
+  // Version lineage (Task 6.2 — builder): the PublishBar needs to know whether
+  // a previous version exists to enable Rollback.
   const { data: versionRows, error: versionsErr } = await supabase
     .from("followup_flow_versions")
     .select("id, created_at")
@@ -63,10 +55,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .order("created_at", { ascending: false });
   if (versionsErr) return fail("internal_error", versionsErr.message, 500, { requestId });
 
-  // Rascunho ausente COM versão publicada: a tela abre o que está NO AR. Ver
-  // `lib/followup/rascunho.ts` — um fluxo publicado por fora do construtor
-  // abria vazio, e salvar por cima trocava o fluxo do ar por quase-nada.
-  const draft_graph = await rascunhoDoFluxo(
+  // Draft absent WITH a published version: the screen opens what's LIVE.
+  const draft_graph = await flowDraft(
     supabase,
     data as unknown as { draft_graph: unknown; active_version_id: string | null },
     activeOrg.orgId,
@@ -90,24 +80,24 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = patchFollowupFlowSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -121,7 +111,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   const patch = parsed.data;
   if (Object.keys(patch).length === 0) {
@@ -149,14 +139,14 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   if (updErr || !updated) {
     if (updErr?.code === "23505") {
-      return fail("conflict", t("Já existe um fluxo com este nome."), 409, { requestId });
+      return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
-    // O banco recusa gatilho de relógio em roteiro de atendimento (0394,
-    // `followup_flow_pointers_roteiro_so_manual`): ele começa na conversa.
+    // The database refuses clock triggers in a service script (0394,
+    // `followup_flow_pointers_roteiro_so_manual`): it starts in the conversation.
     if (updErr?.code === "23514") {
       return fail(
         "validation_failed",
-        t("Roteiro de atendimento começa por palavra-gatilho ou pelo roteador, não por gatilho de follow-up."),
+        t("The support script starts with a trigger word or the router, not a follow-up trigger."),
         422,
         { requestId },
       );
@@ -186,12 +176,12 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await requireRole("manager", { requestId, resource: "followup_flows" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org: activeOrg } = authz;
 
   const supabase = await createClient();
@@ -202,10 +192,10 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!existing) return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Flow not found."), 404, { requestId });
 
   // Enrollment referencia version_id; pointer referencia active_version_id.
-  // Soltar o relógio nessa ordem evita 23503 no Postgres.
+  // Releasing the clock in this order avoids 23503 in Postgres.
   const { error: enrErr } = await supabase
     .from("followup_enrollments")
     .delete()
@@ -220,19 +210,19 @@ export async function DELETE(_req: NextRequest, ctx: RouteCtx): Promise<Response
     .eq("organization_id", activeOrg.orgId);
   if (unpinErr) return fail("internal_error", unpinErr.message, 500, { requestId });
 
-  const { error: verErr } = await supabase
+  const { error: versionsError } = await supabase
     .from("followup_flow_versions")
     .delete()
     .eq("pointer_id", id)
     .eq("organization_id", activeOrg.orgId);
-  if (verErr) return fail("internal_error", verErr.message, 500, { requestId });
+  if (versionsError) return fail("internal_error", versionsError.message, 500, { requestId });
 
-  const { error: delErr } = await supabase
+  const { error: deleteError } = await supabase
     .from("followup_flow_pointers")
     .delete()
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId);
-  if (delErr) return fail("internal_error", delErr.message, 500, { requestId });
+  if (deleteError) return fail("internal_error", deleteError.message, 500, { requestId });
 
   void audit({
     action: "followup_flow.deleted",

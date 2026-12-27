@@ -46,9 +46,6 @@ describe("mapInboundPayload", () => {
 });
 
 describe("ruído da plataforma do formulário", () => {
-  // Envio real do JetFormBuilder (2026-09-30), só as chaves — nome/telefone/e-mail
-  // chegam por chave de topo e já eram reconhecidos; o lixo interno é que entrava
-  // no card do lead.
   const jetFormBuilder = {
     name: "Maria Teste",
     phone: "11988887777",

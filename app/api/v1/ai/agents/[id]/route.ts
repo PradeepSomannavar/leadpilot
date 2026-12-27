@@ -1,24 +1,20 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET    /api/v1/ai/agents/:id  — fetch um agent (manager+)
- * PATCH  /api/v1/ai/agents/:id  — atualiza campos (admin)
- * DELETE /api/v1/ai/agents/:id  — soft delete via is_active=false (admin); 409 se is_default
- *
- * organization_id sempre vem do JWT da sessão, nunca do body/path inseguro.
- * Audit: trigger trg_ai_agents_audit grava em audit_log automaticamente.
+ * GET    /api/v1/ai/agents/:id  — fetch an agent (manager+)
+ * PATCH  /api/v1/ai/agents/:id  — update fields (admin) …
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import {
-  CODIGO_NOME_DE_AGENTE_EM_USO,
-  NOME_DE_AGENTE_EM_USO,
-  ehNomeDeAgenteRepetido,
-} from "@/lib/ai/agents/nome-repetido";
-import { traduzir } from "@/lib/i18n/dicionario";
+  AGENT_NAME_IN_USE_CODE,
+  AGENT_NAME_IN_USE,
+  isDuplicateAgentName,
+} from "@/lib/ai/agents/name-repeated";
+import { translate } from "@/lib/i18n/dicionario";
 import {
   agentPatchSchema,
   AGENT_CONFIG_DEFAULTS,
@@ -34,16 +30,14 @@ type RouteCtx = { params: Promise<{ id: string }> };
 
 const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// ---------------------------------------------------------------------------
 // GET
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
 
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -54,7 +48,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -65,18 +59,16 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (error) {
-    return fail("internal_error", "Erro ao buscar agent.", 500, { requestId });
+    return fail("internal_error", "Error fetching agent.", 500, { requestId });
   }
   if (!data) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
   return ok(data, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // PATCH
-// ---------------------------------------------------------------------------
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -86,7 +78,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id } = await ctx.params;
 
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -97,17 +89,17 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
 
   let rawBody: unknown;
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   // Extract priority (mcp_agent-only) before strict-schema parse so we don't
@@ -121,7 +113,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       p < 0 ||
       p > 1000
     ) {
-      return fail("validation_failed", t("priority inválido (0..1000)."), 422, { requestId });
+      return fail("validation_failed", t("Invalid priority (0..1000)."), 422, { requestId });
     }
     priorityPatch = p;
     delete (rawBody as Record<string, unknown>).priority;
@@ -129,7 +121,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const parsed = agentPatchSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -138,7 +130,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const patch = parsed.data;
   const admin = createAdminClient();
 
-  // Carrega o agent atual (filtrando org explicitamente — service role bypassa RLS).
+  // Load the current agent (explicitly filtering by organization — service role bypasses RLS).
   const { data: existing, error: loadErr } = await admin
     .from("ai_agents")
     .select(AGENT_COLUMNS)
@@ -147,50 +139,31 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .maybeSingle();
 
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar agent.", 500, { requestId });
+    return fail("internal_error", "Error loading agent.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
-  // ─── CONTEÚDO DE VERSÃO PUBLICADA NÃO SE EDITA PELO CADASTRO ───────────
-  //
-  // `system_prompt` e `model` existem nas DUAS tabelas. Quando há versão
-  // publicada, é a versão que o motor lê (`agent-config.ts:123`) — gravar em
-  // `ai_agents` devolvia 200, a tela mostrava o texto novo, e o agente seguia
-  // respondendo ao cliente com o prompt anterior. Sem erro em lugar nenhum.
-  //
-  // O banco já sabia disso: `fn_ai_agent_version_content_immutable` recusa
-  // mudar conteúdo de versão publicada com esta mesma frase. Faltava a rota
-  // seguir a mesma regra — falhar FECHADO, e ensinar o caminho.
-  //
-  // Sem versão publicada, `ai_agents.system_prompt` É a fonte legítima (é o que
-  // `workers/ai-response-worker.ts` lê), e continua editável. (issue #456)
-  //
-  // Voz fica fora da regra pelo mesmo critério: `getActiveVoiceAgent` lê
-  // `ai_agents.system_prompt` e ignora a versão, e o editor do ramo de voz em
-  // `page.tsx` grava nesta coluna. Sem a exceção, o agente de voz publicado não
-  // tinha caminho nenhum para mudar o prompt, e a mensagem abaixo apontava uma
-  // versão que o motor de voz nunca executa.
-  const CONTEUDO_DA_VERSAO = ["system_prompt", "model"] as const;
+  // `system_prompt` and `model` exist in BOTH tables. When there is a published
+  // version, it is the version the engine reads (`agent-config.ts:123`) — writing to …
+  const VERSION_CONTENT = ["system_prompt", "model"] as const;
   if (existing.published_version_id != null && existing.channel !== "voice") {
-    const barrados = CONTEUDO_DA_VERSAO.filter((c) => patch[c] !== undefined);
-    if (barrados.length > 0) {
+    const blockedFields = VERSION_CONTENT.filter((field) => patch[field] !== undefined);
+    if (blockedFields.length > 0) {
       return fail(
         "state_conflict",
-        `Este agente tem uma versão publicada, e é ela que o atendimento executa. ` +
-          `Mudança de conteúdo (${barrados.join(", ")}) = versão draft nova; publica. ` +
-          `Edite pela aba Modelo do editor de versões.`,
+        `This agent has a published version, and that's the one support runs. A content change (${blockedFields.join(", ")}) = a new draft version; publish it. Edit it in the Model tab of the version editor.`,
         409,
         {
           requestId,
-          details: { campos: barrados, published_version_id: existing.published_version_id },
+          details: { campos: blockedFields, published_version_id: existing.published_version_id },
         },
       );
     }
   }
 
-  // Build UPDATE payload. Para `config`, faz merge preservando defaults.
+  // Build the UPDATE payload. For `config`, merge while preserving defaults.
   const update: Record<string, unknown> = {};
 
   if (patch.operation_mode !== undefined) update.operation_mode = patch.operation_mode;
@@ -227,17 +200,16 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .single();
 
   if (updErr || !updated) {
-    // O MESMO índice da criação: renomear para um nome que a organização já usa
-    // fura `ai_agents_name_unique` (#3952). 409 com o mesmo código, para a tela
-    // poder marcar o campo em vez de dizer "erro ao atualizar".
-    if (ehNomeDeAgenteRepetido(updErr)) {
-      return fail(CODIGO_NOME_DE_AGENTE_EM_USO, t(NOME_DE_AGENTE_EM_USO), 409, { requestId });
+    // The SAME index as creation: renaming to a name already used by the organization
+    // violates `ai_agents_name_unique` (#3952).
+    if (isDuplicateAgentName(updErr)) {
+      return fail(AGENT_NAME_IN_USE_CODE, t(AGENT_NAME_IN_USE), 409, { requestId });
     }
-    return fail("internal_error", "Erro ao atualizar agent.", 500, { requestId });
+    return fail("internal_error", "Error updating agent.", 500, { requestId });
   }
 
-  // Pausar e alterar o agente que atende clientes, por token ou pela sessão,
-  // deixa rastro com quem fez: o id do TOKEN quando a chamada veio por Bearer.
+  // Pausing or changing the agent serving customers, by token or session,
+  // leaves a trace of who did it: the TOKEN id when the call came via Bearer.
   void audit({
     action: update.paused_at ? "ai_agent.paused" : "ai_agent.updated",
     actorUserId: actor.type === "user" ? actor.id : null,
@@ -252,9 +224,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   return ok(updated, { requestId });
 }
 
-// ---------------------------------------------------------------------------
-// DELETE — soft delete (is_active=false). 409 se is_default=true.
-// ---------------------------------------------------------------------------
+// DELETE — soft delete (is_active=false). 409 if is_default=true.
 
 export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -264,7 +234,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const { id } = await ctx.params;
 
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -275,11 +245,11 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   const admin = createAdminClient();
@@ -292,22 +262,22 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .maybeSingle();
 
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar agent.", 500, { requestId });
+    return fail("internal_error", "Error loading agent.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
   if (existing.is_default) {
     return fail(
       "state_conflict",
-      t("Não é possível desativar o agent default da organização."),
+      t("You can't disable the organization's default agent."),
       409,
       { requestId },
     );
   }
 
-  // mcp_agent: soft archive via archived_at + clear published_version_id (pausa
-  // dispatcher). rag_bot legado mantém comportamento is_active=false.
+  // mcp_agent: soft archive via archived_at + clear published_version_id (pauses
+  // the dispatcher). Legacy rag_bot keeps the is_active=false behavior.
   const isMcp = existing.kind === "mcp_agent";
   const patch: Record<string, unknown> = isMcp
     ? { archived_at: new Date().toISOString(), published_version_id: null, is_active: false }
@@ -320,7 +290,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("organization_id", organizationId);
 
   if (updErr) {
-    return fail("internal_error", "Erro ao desativar agent.", 500, { requestId });
+    return fail("internal_error", "Error deactivating agent.", 500, { requestId });
   }
 
   void audit({

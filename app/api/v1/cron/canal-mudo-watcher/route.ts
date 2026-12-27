@@ -1,30 +1,4 @@
-/**
- * canal-mudo-watcher — o canal que nasce mudo não fica mudo em silêncio.
- *
- * Decisão do dono (doc 11, opção B): o canal de WhatsApp continua nascendo em
- * modo de teste, que é o certo — ninguém recebe resposta automática por
- * acidente durante a configuração —, e o SISTEMA passa a não deixar esquecer.
- *
- * O esquecimento é o defeito inteiro, e o sintoma é o pior possível: as
- * mensagens CHEGAM no Inbox, tudo parece funcionar, e a IA nunca responde. Quem
- * instalou conclui que o produto está quebrado, não que falta um clique. A tela
- * de Conexões já diz "Nenhum número autorizado — a IA não responde ninguém
- * neste canal"; este cron alcança quem não abre Conexões.
- *
- * ── Por que um cron próprio, diário ─────────────────────────────────────────
- *
- * O `channel-health` roda de 5 em 5 minutos e faz uma chamada de REDE por
- * sessão (teto de 50). Esta varredura não fala com ninguém: é leitura de banco,
- * e a régua dela é "alguns dias". Pendurá-la lá custaria 288 varreduras por dia
- * para um estado que muda em dias, e ficaria limitada pelo teto de rede alheio.
- *
- * ── O laço de retorno (DoD 13) ──────────────────────────────────────────────
- *
- * A MESMA rodada que abre o aviso o fecha quando ele deixa de ser verdade:
- * canal que ganhou número, saiu do modo de teste ou foi arquivado tem o aviso
- * resolvido com o motivo no corpo. Aviso que só some no clique de alguém vira
- * lista que ninguém lê — e, aqui, viraria mentira: o canal já responde.
- */
+/** canal-mudo-watcher — a channel that is born mute doesn't stay mute in silence. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -32,35 +6,32 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  avaliarCanal,
-  DIAS_ATE_AVISAR,
-  KIND_CANAL_MUDO,
-  type CanalParaAvaliar,
-  type MotivoDaResolucao,
-} from "@/lib/channels/canal-mudo";
+  evaluateChannel,
+  DAYS_BEFORE_NOTICE,
+  MUTED_CHANNEL_KIND,
+  type ChannelForEvaluation,
+  type ResolutionReason,
+} from "@/lib/channels/muted-channel";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
-/** Teto por rodada. Leitura de banco, sem rede — cabe folgado numa instalação real. */
-const LIMITE = 500;
+/** Cap per run. Database read, no network — fits comfortably in a real installation. */
+const LIMIT = 500;
 
-/** O que o corpo do aviso diz a quem abre a Central. Sem jargão e com a saída. */
-const CORPO_DO_AVISO =
-  "Este canal está em modo de teste e não tem nenhum número autorizado, " +
-  "então a IA não responde a ninguém nele — as mensagens chegam no Inbox e " +
-  "ficam sem resposta automática. Em Conexões, autorize os números de teste " +
-  "ou abra o canal ao público.";
+/** What the notice body tells whoever opens Central. No jargon and with the way out. */
+const NOTICE_BODY =
+  "This channel is in test mode and has no authorized number, so the AI doesn't reply to anyone on it — messages arrive in the Inbox and get no automatic reply. In Connections, authorize the test numbers or open the channel to the public.";
 
-const MOTIVO_LEGIVEL: Record<MotivoDaResolucao, string> = {
-  ganhou_numero: "o canal ganhou número autorizado",
-  saiu_do_modo_de_teste: "o canal saiu do modo de teste",
-  canal_arquivado: "o canal foi arquivado",
+const READABLE_REASON: Record<ResolutionReason, string> = {
+  ganhou_numero: "the channel got an authorized number",
+  saiu_do_modo_de_teste: "the channel left test mode",
+  canal_arquivado: "the channel was archived",
 };
 
-interface AvisoAberto {
+interface OpenNotice {
   id: string;
   ref_id: string | null;
 }
@@ -68,117 +39,119 @@ interface AvisoAberto {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   const admin = createAdminClient();
-  const agora = new Date();
+  const now = new Date();
 
-  // Os avisos abertos vêm ANTES das conexões: eles são a lista do que pode
-  // precisar ser fechado, inclusive de canal que sumiu da varredura (arquivado).
-  const { data: abertosBruto, error: erroAvisos } = await admin
+  // The open notices come BEFORE the connections: they are the list of what may
+  // need closing, including a channel that vanished from the sweep (archived).
+  const { data: openRaw, error: noticesError } = await admin
     .from("agent_inbox_items")
     .select("id, ref_id")
-    .eq("kind", KIND_CANAL_MUDO)
+    .eq("kind", MUTED_CHANNEL_KIND)
     .eq("status", "open")
-    .limit(LIMITE);
+    .limit(LIMIT);
 
-  if (erroAvisos) {
+  if (noticesError) {
     logger.error("[canal-mudo-watcher] leitura dos avisos falhou", {
-      detail: erroAvisos.message,
+      detail: noticesError.message,
       requestId,
     });
-    return fail("internal_error", erroAvisos.message, 500, { requestId });
+    return fail("internal_error", noticesError.message, 500, { requestId });
   }
 
-  const abertos = new Map<string, AvisoAberto>();
-  for (const a of (abertosBruto ?? []) as AvisoAberto[]) {
-    if (a.ref_id !== null) abertos.set(a.ref_id, a);
+  const openNotices = new Map<string, OpenNotice>();
+  for (const a of (openRaw ?? []) as OpenNotice[]) {
+    if (a.ref_id !== null) openNotices.set(a.ref_id, a);
   }
 
-  const { data: canaisBruto, error: erroCanais } = await admin
+  const { data: channelsRaw, error: channelsError } = await admin
     .from("channel_sessions")
     .select("id, organization_id, status, archived_at, last_status_change_at, metadata")
     .is("archived_at", null)
-    .limit(LIMITE);
+    .limit(LIMIT);
 
-  if (erroCanais) {
+  if (channelsError) {
     logger.error("[canal-mudo-watcher] leitura das conexões falhou", {
-      detail: erroCanais.message,
+      detail: channelsError.message,
       requestId,
     });
-    return fail("internal_error", erroCanais.message, 500, { requestId });
+    return fail("internal_error", channelsError.message, 500, { requestId });
   }
 
-  const canais = (canaisBruto ?? []) as CanalParaAvaliar[];
-  let avisados = 0;
-  let resolvidos = 0;
+  const channels = (channelsRaw ?? []) as ChannelForEvaluation[];
+  let notified = 0;
+  let resolved = 0;
 
-  const resolver = async (aviso: AvisoAberto, motivo: MotivoDaResolucao): Promise<void> => {
+  const resolveNotice = async (notice: OpenNotice, motivo: ResolutionReason): Promise<void> => {
     const { data } = await admin
       .from("agent_inbox_items")
       .update({
         status: "resolved",
-        body: `${CORPO_DO_AVISO}\n\nResolvido pelo sistema: ${MOTIVO_LEGIVEL[motivo]}.`,
+        body: `${NOTICE_BODY}
+
+Resolved by the system: ${READABLE_REASON[motivo]}.`,
       })
-      .eq("id", aviso.id)
-      // O `status` no filtro é a trava: duas rodadas simultâneas (cron + curl à
-      // mão) não fecham o mesmo aviso duas vezes nem inflam a contagem.
+      .eq("id", notice.id)
+    // The `status` filter is the lock: two simultaneous runs (cron + manual
+    // curl) neither close the same notice twice nor inflate the count.
       .eq("status", "open")
       .select("id")
       .maybeSingle();
-    if (data) resolvidos++;
+    if (data) resolved++;
   };
 
-  for (const canal of canais) {
-    const desfecho = avaliarCanal(canal, agora);
-    const aberto = abertos.get(canal.id);
-    abertos.delete(canal.id);
+  for (const channel of channels) {
+    const outcome = evaluateChannel(channel, now);
+    const openNotice = openNotices.get(channel.id);
+    openNotices.delete(channel.id);
 
-    if (desfecho.acao === "resolver") {
-      if (aberto) await resolver(aberto, desfecho.motivo);
+    if (outcome.acao === "resolver") {
+      if (openNotice) await resolveNotice(openNotice, outcome.motivo);
       continue;
     }
-    if (desfecho.acao === "aguardar" || aberto) continue;
+    if (outcome.acao === "aguardar" || openNotice) continue;
 
     const { data } = await admin
       .from("agent_inbox_items")
       .insert({
-        organization_id: canal.organization_id,
-        kind: KIND_CANAL_MUDO,
-        // `warn`, não `critical`: nada está quebrado, e o canal foi configurado
-        // assim de propósito. Crítico aqui gastaria o alarme que a Central
-        // reserva para o que já custou dinheiro ou cliente.
+        organization_id: channel.organization_id,
+        kind: MUTED_CHANNEL_KIND,
+        // `warn`, not `critical`: nothing is broken, and the channel was set up
+        // that way on purpose.
         severity: "warn",
-        title: "Este canal está em modo de teste — a IA não responde ninguém",
-        body: `${CORPO_DO_AVISO}\n\nAssim há ${desfecho.diasMudo} dia(s).`,
+        title: "This channel is in test mode — the AI doesn't reply to anyone",
+        body: `${NOTICE_BODY}
+
+It's been like this for ${outcome.diasMudo} day(s).`,
         ref_kind: "channel_session",
-        ref_id: canal.id,
+        ref_id: channel.id,
       })
       .select("id")
       .maybeSingle();
-    if (data) avisados++;
+    if (data) notified++;
   }
 
-  // O que sobrou no mapa é aviso cujo canal não apareceu na varredura: ele foi
-  // arquivado (o filtro acima) ou apagado. Nos dois casos deixou de ser problema.
-  for (const aviso of abertos.values()) await resolver(aviso, "canal_arquivado");
+  // What is left in the map is a notice whose channel didn't show up in the sweep: it was
+  // archived (the filter above) or deleted. Either way it stopped being a problem.
+  for (const notice of openNotices.values()) await resolveNotice(notice, "canal_arquivado");
 
-  // Rodada que não abriu nem fechou nada NÃO é mutação e não ocupa linha na
-  // auditoria: 365 batidas por ano numa instalação que configurou tudo no
-  // primeiro dia seriam 365 linhas dizendo que nada aconteceu.
-  if (avisados > 0 || resolvidos > 0) {
+  // A run that opened or closed nothing is NOT a mutation and doesn't take a line in
+  // auditoria:
+  if (notified > 0 || resolved > 0) {
     void audit({
       action: "channel.canal_mudo_watcher_run",
       organizationId: null,
       bypassedRls: true,
-      metadata: { canais: canais.length, avisados, resolvidos, diasAteAvisar: DIAS_ATE_AVISAR },
+      metadata: { canais: channels.length, avisados: notified, resolvidos: resolved, diasAteAvisar: DAYS_BEFORE_NOTICE },
       requestId,
     });
   }
 
-  return ok({ canais: canais.length, avisados, resolvidos }, { requestId });
+  return ok({ canais: channels.length, avisados: notified, resolvidos: resolved }, { requestId });
 }
 
 export async function GET(req: NextRequest): Promise<Response> {

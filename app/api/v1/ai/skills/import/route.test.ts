@@ -1,13 +1,13 @@
 // @vitest-environment node
 //
-// Multipart real (File/FormData) precisa do realm do Node — jsdom (default do
-// projeto) tem seu próprio File/FormData que corrompe o corpo ao passar pelo
-// parser de multipart do NextRequest (undici). Provado isolando o roundtrip:
-// jsdom FormData.set(nodeFile) coage pra string "[object File]" (Symbol de
-// branding não bate entre realms); com o File global do runtime real (Node), o
-// roundtrip preserva os bytes exatos do zip.
+// Real multipart (File/FormData) needs the Node realm — jsdom (the default for the
+// project) has its own File/FormData that corrupts the body when passing through the
+// NextRequest multipart parser (undici). Proven by isolating the roundtrip:
+// jsdom FormData.set(nodeFile) coerces to the string "[object File]" (branding
+// Symbol doesn't match across realms); with the real runtime's global File (Node), the
+// roundtrip preserves the zip's exact bytes.
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { pedidoComTamanho } from "@/tests/helpers/pedido-com-tamanho";
+import { requestWithSize } from "@/tests/helpers/request-with-size";
 import { NextRequest } from "next/server";
 import { zipSync, strToU8 } from "fflate";
 
@@ -16,14 +16,6 @@ import { audit } from "@/lib/audit";
 import { importSkillPackage } from "@/lib/ai/skills/install";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
-
-/**
- * Task 5 — POST /api/v1/ai/skills/import (multipart .zip):
- *  - zip válido → chama importSkillPackage com org SEMPRE de requireRole (nunca
- *    do form) e responde { name, version_id } sem double-nest; audit ai.skill_imported;
- *  - zip inválido (parseSkillPackage falha) → 422 com o code do parser, sem
- *    chegar a chamar importSkillPackage.
- */
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn(() => ({})) }));
@@ -55,7 +47,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -68,7 +60,7 @@ function mockAuthzOk() {
 function postReq(zipBytes: Uint8Array, filename = "skill.zip") {
   const form = new FormData();
   form.set("file", new File([zipBytes as BlobPart], filename, { type: "application/zip" }));
-  return pedidoComTamanho("http://localhost/api/v1/ai/skills/import", {
+  return requestWithSize("http://localhost/api/v1/ai/skills/import", {
     method: "POST",
     body: form,
   });
@@ -79,7 +71,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/skills/import", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("no auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -90,7 +82,7 @@ describe("POST /api/v1/ai/skills/import", () => {
     expect(importSkillPackage).not.toHaveBeenCalled();
   });
 
-  it("zip válido → importSkillPackage com org de requireRole, responde {name,version_id}, audita", async () => {
+  it("valid zip → importSkillPackage with the requireRole org, responds {name,version_id}, audits", async () => {
     mockAuthzOk();
     vi.mocked(importSkillPackage).mockResolvedValue({ versionId: "ver-1", name: "frete-gratis" });
 
@@ -104,7 +96,7 @@ describe("POST /api/v1/ai/skills/import", () => {
 
     expect(importSkillPackage).toHaveBeenCalledTimes(1);
     const [, input] = vi.mocked(importSkillPackage).mock.calls[0]!;
-    expect(input.organizationId).toBe(ORG_ID); // org SEMPRE de requireRole, nunca do form
+    expect(input.organizationId).toBe(ORG_ID); // org ALWAYS from requireRole, never from the form
     expect(input.pkg.name).toBe("frete-gratis");
 
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
@@ -116,7 +108,7 @@ describe("POST /api/v1/ai/skills/import", () => {
     );
   });
 
-  it("zip inválido (sem SKILL.md) → 422 com o code do parser, sem chamar importSkillPackage", async () => {
+  it("invalid zip (no SKILL.md) → 422 with the parser's code, without calling importSkillPackage", async () => {
     mockAuthzOk();
     const { POST } = await import("./route");
     const res = await POST(await postReq(makeZip({ "leia.txt": "oi" })));
@@ -128,7 +120,7 @@ describe("POST /api/v1/ai/skills/import", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("#4203: pacote embrulhado num diretório de topo → 201, com os caminhos da skill (sem o embrulho)", async () => {
+  it("#4203: package wrapped in a top-level directory → 201, with the skill's paths (without the wrapper)", async () => {
     mockAuthzOk();
     vi.mocked(importSkillPackage).mockResolvedValue({ versionId: "ver-1", name: "frete-gratis" });
 
@@ -150,7 +142,7 @@ describe("POST /api/v1/ai/skills/import", () => {
     expect(input.pkg.files.map((f) => f.path)).toEqual(["references/tabela.md"]);
   });
 
-  it("#4203: ambiguidade (dois diretórios de topo com SKILL.md) → 422 com o MESMO code, sem importar", async () => {
+  it("#4203: ambiguity (two top-level directories with SKILL.md) → 422 with the SAME code, without importing", async () => {
     mockAuthzOk();
     const { POST } = await import("./route");
     const res = await POST(
@@ -170,11 +162,11 @@ describe("POST /api/v1/ai/skills/import", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("#4458: SKILL.md do ecossistema (sem matcher) → 201, com matcher {} entregue ao importador", async () => {
+  it("#4458: ecosystem SKILL.md (no matcher) → 201, with matcher {} delivered to the importer", async () => {
     mockAuthzOk();
     vi.mocked(importSkillPackage).mockResolvedValue({ versionId: "ver-1", name: "reescreve-prosa" });
 
-    const semMatcher = `---
+    const withoutMatcher = `---
 name: reescreve-prosa
 description: Reescreve texto com cara de IA para soar como a pessoa que escreveu.
 license: MIT
@@ -182,7 +174,7 @@ license: MIT
 Reescreva o texto mantendo o que ele diz.`;
 
     const { POST } = await import("./route");
-    const res = await POST(await postReq(makeZip({ "humanizer-main/SKILL.md": semMatcher })));
+    const res = await POST(await postReq(makeZip({ "humanizer-main/SKILL.md": withoutMatcher })));
 
     expect(res.status).toBe(201);
     const [, input] = vi.mocked(importSkillPackage).mock.calls[0]!;
@@ -190,7 +182,7 @@ Reescreva o texto mantendo o que ele diz.`;
     expect(input.pkg.matcher.any_keywords).toBeUndefined();
   });
 
-  it("#4458: matcher inválido (any_keywords: [\"\"]) → 422 nomeando o campo, sem importar", async () => {
+  it("#4458: invalid matcher (any_keywords: [\"\"]) → 422 naming the field, without importing", async () => {
     mockAuthzOk();
     const invalido = `---
 name: frete-gratis
@@ -210,10 +202,10 @@ corpo`;
     expect(importSkillPackage).not.toHaveBeenCalled();
   });
 
-  it("campo 'file' ausente → 400 invalid_request", async () => {
+  it("'file' field missing → 400 invalid_request", async () => {
     mockAuthzOk();
     const form = new FormData();
-    const req = await pedidoComTamanho("http://localhost/api/v1/ai/skills/import", {
+    const req = await requestWithSize("http://localhost/api/v1/ai/skills/import", {
       method: "POST",
       body: form,
     });
@@ -222,12 +214,12 @@ corpo`;
     expect(res.status).toBe(400);
   });
 
-  it("content-length > 6MB → 413 skill_upload_too_large antes de bufferizar", async () => {
+  it("content-length > 6MB → 413 skill_upload_too_large before buffering", async () => {
     mockAuthzOk();
     const req = new NextRequest("http://localhost/api/v1/ai/skills/import", {
       method: "POST",
       headers: { "content-length": "7000000" },
-      body: new FormData(), // nunca é lido — guard falha antes
+      body: new FormData(), // never read — the guard rejects it first
     });
     const { POST } = await import("./route");
     const res = await POST(req);
@@ -238,7 +230,7 @@ corpo`;
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

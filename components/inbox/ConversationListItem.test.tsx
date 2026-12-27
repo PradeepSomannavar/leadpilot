@@ -1,134 +1,110 @@
-/**
- * A etiqueta "Grupo" na lista de conversas.
- *
- * `conversations.is_group` já chega no `SELECT_COLS` do handler (schema
- * original) — este teste prende só a LEITURA na tela: quem abre o inbox
- * precisa distinguir uma conversa de grupo de uma individual sem abrir cada
- * uma. Props mínimas copiadas de `ConversationList.tsx`, via
- * `__fixtures__/conversa.ts`.
- */
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import { ConversationListItem } from "./ConversationListItem";
-import { conversaDeExemplo } from "./__fixtures__/conversa";
+import { exampleConversation } from "./__fixtures__/conversation";
 
-describe("ConversationListItem — etiqueta de grupo", () => {
-  it("conversa de grupo tem a etiqueta Grupo", () => {
+describe("ConversationListItem — group tag", () => {
+  it("A group conversation has the group tag", () => {
     render(
       <ConversationListItem
-        conversation={{ ...conversaDeExemplo.conversation, is_group: true }}
-        {...conversaDeExemplo.props}
+        conversation={{ ...exampleConversation.conversation, is_group: true }}
+        {...exampleConversation.props}
       />,
     );
-    expect(screen.getByText("Grupo")).toBeInTheDocument();
+    expect(screen.getByText("Group")).toBeInTheDocument();
   });
 
-  it("conversa individual não tem", () => {
+  it("An individual conversation does not", () => {
     render(
       <ConversationListItem
-        conversation={{ ...conversaDeExemplo.conversation, is_group: false }}
-        {...conversaDeExemplo.props}
+        conversation={{ ...exampleConversation.conversation, is_group: false }}
+        {...exampleConversation.props}
       />,
     );
-    expect(screen.queryByText("Grupo")).toBeNull();
+    expect(screen.queryByText("Group")).toBeNull();
   });
 });
 
-/**
- * A bolinha no canto do avatar. A cor sai de quem está no comando, mas cor
- * sozinha não se explica — a palavra vem junto, no `title` e no nome acessível.
- */
-describe("ConversationListItem — bolinha de quem atende", () => {
-  it("a bolinha do avatar diz em palavras quem está no comando", () => {
+describe("ConversationListItem — attendant dot", () => {
+  it("The avatar dot states who is in control", () => {
     render(
       <ConversationListItem
         conversation={{
-          ...conversaDeExemplo.conversation,
+          ...exampleConversation.conversation,
           assigned_to_user_id: "user-1",
           assigned_to_user_name: "Ana",
           assignee_kind: "user",
         }}
-        {...conversaDeExemplo.props}
+        {...exampleConversation.props}
       />,
     );
-    const bolinha = screen.getByRole("img", { name: "Em atendimento" });
-    expect(bolinha).toHaveAttribute("title", "Em atendimento");
+    const dot = screen.getByRole("img", { name: "In progress" });
+    expect(dot).toHaveAttribute("title", "In progress");
   });
 
-  it("conversa encerrada: a bolinha diz Encerrada", () => {
+  it("Closed conversation: the dot says closed", () => {
     render(
       <ConversationListItem
-        conversation={{ ...conversaDeExemplo.conversation, status: "closed" }}
-        {...conversaDeExemplo.props}
+        conversation={{ ...exampleConversation.conversation, status: "closed" }}
+        {...exampleConversation.props}
       />,
     );
-    expect(screen.getByRole("img", { name: "Encerrada" })).toHaveAttribute("title", "Encerrada");
+    expect(screen.getByRole("img", { name: "Closed" })).toHaveAttribute("title", "Closed");
   });
 
-  // O caminho comum da aba de fechadas: alguém assumiu e fechou. Fechar não solta
-  // o dono (`fn_service_status`), e `comandoDaConversa` segue dizendo `humano` de
-  // propósito — mas a PALAVRA "Em atendimento" afirmaria um atendimento que acabou.
-  it("conversa encerrada COM dono: a bolinha diz Encerrada, nunca Em atendimento", () => {
+  it("Closed conversation WITH an owner: the dot says closed, never in service", () => {
     render(
       <ConversationListItem
         conversation={{
-          ...conversaDeExemplo.conversation,
+          ...exampleConversation.conversation,
           status: "closed",
           assigned_to_user_id: "user-1",
           assigned_to_user_name: "Ana",
           assignee_kind: "user",
         }}
-        {...conversaDeExemplo.props}
+        {...exampleConversation.props}
       />,
     );
-    expect(screen.getByRole("img", { name: "Encerrada" })).toHaveAttribute("title", "Encerrada");
-    expect(screen.queryByRole("img", { name: "Em atendimento" })).toBeNull();
+    expect(screen.getByRole("img", { name: "Closed" })).toHaveAttribute("title", "Closed");
+    expect(screen.queryByRole("img", { name: "In progress" })).toBeNull();
   });
 });
 
-/**
- * A caixa de seleção do lote (#2484, fatia F1).
- *
- * Duas regras medidas aqui: a caixa SÓ existe quando a seleção está ligada —
- * sem a prop de seleção a lista é exatamente a que era —, e marcar NÃO abre a
- * conversa. O dia que os dois gestos virarem um só, ninguém mais consegue
- * marcar três conversas sem abrir as três.
- */
-describe("ConversationListItem — seleção em lote", () => {
-  it("sem seleção ligada, não existe caixa nenhuma", () => {
+describe("ConversationListItem — batch selection", () => {
+  it("Without selection enabled, no checkbox exists", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("com seleção ligada, a caixa alterna o id e NÃO abre a conversa", () => {
+  it("With selection enabled, the checkbox toggles the ID and does NOT open the conversation", () => {
     const onSelect = vi.fn();
-    const alternar = vi.fn();
+    const toggle = vi.fn();
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
         onSelect={onSelect}
-        onAlternarSelecao={alternar}
+        onAlternarSelecao={toggle}
       />,
     );
-    const caixa = screen.getByRole("checkbox");
-    expect(caixa).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(caixa);
-    expect(alternar).toHaveBeenCalledWith(conversaDeExemplo.conversation.id);
+    const box = screen.getByRole("checkbox");
+    expect(box).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(box);
+    expect(toggle).toHaveBeenCalledWith(exampleConversation.conversation.id);
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it("linha marcada: a caixa aparece checada", () => {
+  it("Selected row: the checkbox appears checked", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
         selecionado
         onAlternarSelecao={() => {}}
       />,
@@ -136,31 +112,28 @@ describe("ConversationListItem — seleção em lote", () => {
     expect(screen.getByRole("checkbox")).toHaveAttribute("aria-checked", "true");
   });
 
-  it("linha marcada usa o fundo que acompanha o tema, não o degrau fixo da marca", () => {
-    // `bg-accent-50` tem o mesmo hex quase branco nos dois temas: no escuro o nome
-    // (texto claro) sumia (prova pela tela do #2909). `bg-accent-soft` muda com o tema.
+  it("A selected row uses the theme-aware background, not a fixed brand shade", () => {
     render(
       <ConversationListItem
-        conversation={conversaDeExemplo.conversation}
-        {...conversaDeExemplo.props}
+        conversation={exampleConversation.conversation}
+        {...exampleConversation.props}
         selecionado
         onAlternarSelecao={() => {}}
       />,
     );
-    // A caixa é filha direta do contêiner da linha, que é quem recebe o fundo.
-    const linha = screen.getByRole("checkbox").parentElement!;
-    expect(linha.className).toContain("bg-accent-soft");
-    expect(linha.className).not.toContain("bg-accent-50");
+    const row = screen.getByRole("checkbox").parentElement!;
+    expect(row.className).toContain("bg-accent-soft");
+    expect(row.className).not.toContain("bg-accent-50");
   });
 });
 
-describe("ConversationListItem — etiquetas que não couberam (#3649)", () => {
-  it("o +N diz no title quais etiquetas ficaram de fora", () => {
-    const base = conversaDeExemplo.conversation;
+describe("ConversationListItem — overflowing tags (#3649)", () => {
+  it("The +N title states which tags did not fit", () => {
+    const base = exampleConversation.conversation;
     render(
       <ConversationListItem
         conversation={{ ...base, contacts: { ...base.contacts!, tags: ["vip", "quente", "retorno", "boleto"] } }}
-        {...conversaDeExemplo.props}
+        {...exampleConversation.props}
       />,
     );
     expect(screen.getByText("+2")).toHaveAttribute("title", "retorno, boleto");

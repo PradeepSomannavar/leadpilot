@@ -1,6 +1,5 @@
 // Design tokens for DeskcommCRM showcase.
-// "Soft-tech / calmo" — neutros desaturados (greige/warm-gray), accent não-saturado.
-// 5-Constraint Rule applied: Shape, Color (exact hex), Typography, Motion, Layout.
+// "Soft-tech / calmo" — neutros desaturados (greige/warm-gray), accent não-saturado. …
 
 export type PaletteId = "sage" | "clay" | "mist" | "plum" | "olive";
 export type TypoId = "bricolage-jakarta" | "fraunces-manrope" | "atkinson" | "source-plex";
@@ -185,7 +184,7 @@ export const PALETTES: Record<PaletteId, PaletteDef> = {
 export const DENSITIES: Record<DensityId, { label: string; rowH: string; gap: string; padX: string; padY: string }> = {
   aerada:      { label: "Aerada",      rowH: "56px", gap: "24px", padX: "20px", padY: "16px" },
   equilibrada: { label: "Equilibrada", rowH: "44px", gap: "16px", padX: "16px", padY: "10px" },
-  compacta:    { label: "Compacta",    rowH: "32px", gap: "8px",  padX: "10px", padY: "6px"  },
+  compacta:    { label: "Compact",    rowH: "32px", gap: "8px",  padX: "10px", padY: "6px"  },
 };
 
 // ─── Typography pairings ───────────────────────────────────────────────────

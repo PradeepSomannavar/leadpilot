@@ -1,52 +1,52 @@
 ---
 title: Specs Reconciliation Log
 version: 1.1
-status: ativo
+status: active
 date: 2026-04-28
 owner: Rafael Melgaço
 ---
 
 # Specs Reconciliation Log
 
-> Registro canônico das reconciliações entre Specs/Epics quando conflitos são detectados durante consolidation passes. Decisões aqui **sobrescrevem** texto em arquivos individuais que conflite — texto antigo permanece pra histórico mas as edições foram aplicadas in-place.
+> Canonical record of reconciliations between Specs/Epics when conflicts are detected during consolidation passes. Decisions here **overwrite** conflicting text in individual files — old text remains in history but edits were applied in-place.
 
 ## R-01 — Nomenclatura de canal Realtime: plural
 
-**Conflito**: Spec 04 §4.2 usava `useChannelSession` com canal nomeado `org-{orgId}-channel-session` (singular). Spec 09 §6 padronizou plural alinhado ao nome da tabela.
+**Conflict**: Spec 04 §4.2 used `useChannelSession` with channel named `org-{orgId}-channel-session` (singular). Spec 09 §6 standardized plural aligned to table name.
 
-**Decisão canônica**: canal é `channel-sessions-{orgId}` (plural).
+**Canonical decision**: channel is `channel-sessions-{orgId}` (plural).
 
-**Aplicação**: Spec 04 §4.2 atualizado in-place.
+**Application**: Spec 04 §4.2 updated in-place.
 
 ---
 
-## R-02 — Error code canônico para "sem credencial válida"
+## R-02 — Canonical error code for "no valid credential"
 
 **Conflito**: Spec 01 §7.5 catalogou `auth_required` (401). Specs informais usaram `unauthenticated`.
 
-**Decisão canônica**: **`auth_required`** é o único error code aceito pra HTTP 401. `unauthenticated` é proibido como código.
+**Canonical decision**: **`auth_required`** is the only error code accepted for HTTP 401. `unauthenticated` is prohibited as a code.
 
-**Aplicação**: Spec 01 §7.5 — nota canônica adicionada.
-
----
-
-## R-03 — Error codes ausentes em Spec 01 §7.5
-
-**Conflito**: Specs 02, 04 e 09 referenciavam codes que não estavam no catálogo canônico.
-
-**Decisão canônica**: 6 novos error codes adicionados a Spec 01 §7.5: `conversation_already_claimed`, `pipeline_immutable_use_clone`, `lost_reason_required`, `lost_reason_invalid`, `phone_must_be_e164`, `merge_irreversible`.
-
-**Aplicação**: Spec 01 §7.5 — tabela ampliada.
+**Application**: Spec 01 §7.5 — canonical note added.
 
 ---
 
-## R-04 — OCC com `expected_updated_at` em mutations de leads
+## R-03 — Error codes missing in Spec 01 §7.5
 
-**Conflito**: Spec 02 sugeriu OCC via `If-Unmodified-Since` ou body `expected_updated_at`. Pergunta: a coluna existe e é confiável?
+**Conflict**: Specs 02, 04 and 09 referenced codes that were not in the canonical catalog.
 
-**Decisão canônica**: **CONFIRMADO**. `crm_leads.updated_at` existe via migration 0003 com trigger `fn_set_updated_at`. Pode ser usada como token OCC. Em conflito, retorna 409 com error code `concurrent_update`.
+**Canonical ruling**: 6 new error codes added to Spec 01 §7.5: `conversation_already_claimed`, `pipeline_immutable_use_clone`, `lost_reason_required`, `lost_reason_invalid`, `phone_must_be_e164`, `merge_irreversible`.
 
-**Aplicação**: sem mudança em código/spec — comportamento já correto.
+**Application**: Spec 01 §7.5 — expanded table.
+
+---
+
+## R-04 — OCC with `expected_updated_at` in lead mutations
+
+**Conflict**: Spec 02 suggested OCC via `If-Unmodified-Since` or body `expected_updated_at`. Question: does the column exist and is it reliable?
+
+**Canonical decision**: **CONFIRMED**. `crm_leads.updated_at` exists via migration 0003 with trigger `fn_set_updated_at`. Can be used as an OCC token. In conflict, returns 409 with error code `concurrent_update`.
+
+**Application**: no change in code/spec — behavior already correct.
 
 ---
 
@@ -54,40 +54,40 @@ owner: Rafael Melgaço
 
 **Conflito**: Spec 06 §4.2 documentou OAuth start como rota REST. Spec 09 ADR-02 prescreveu Server Actions.
 
-**Decisão canônica**: **Server Action `connectNuvemshop()` é o caminho default da UI**. A rota REST permanece como fallback legacy.
+**Canonical decision**: **Server Action `connectNuvemshop()` is the default UI path**. The REST route remains as a legacy fallback.
 
-**Aplicação**: Spec 06 §4.2 atualizado + Spec 09 §11 listou Server Actions catalog.
+**Application**: Spec 06 §4.2 updated + Spec 09 §11 listed Server Actions catalog.
 
 ---
 
-## R-06 — Ciclo de dependência EPIC-09 ↔ EPIC-10
+## R-06 — EPIC-09 ↔ EPIC-10 dependency cycle
 
-**Conflito**: Durante o consolidation pass dos epics (2026-04-28), EPIC-09 (Team) e EPIC-10 (Audit + Settings) declararam um o outro como `depends_on`, criando ciclo:
-- EPIC-09 declarava `depends_on: [EPIC-00, EPIC-01, EPIC-10]` justificando que precisava do helper `auditLog()`
-- EPIC-10 declarava `depends_on: [EPIC-01, EPIC-09]` (sem justificativa estrutural — viewer de audit log não depende de Team)
+**Conflict**: During the consolidation pass of epics (2026-04-28), EPIC-09 (Team) and EPIC-10 (Audit + Settings) declared each other as `depends_on`, creating cycle:
+- EPIC-09 declared `depends_on: [EPIC-00, EPIC-01, EPIC-10]` on the grounds that it needed the `auditLog()` helper
+- EPIC-10 declared `depends_on: [EPIC-01, EPIC-09]` (no structural justification — audit log viewer does not depend on Team)
 
-**Causa raiz**: o helper `auditLog()` é um utilitário de baixo nível (INSERT em `api_audit_log`). Não é uma capacidade de Settings — é uma camada de **foundation** que vários epics consomem.
+**Root cause**: helper `auditLog()` is a low-level utility (INSERT in `api_audit_log`). It's not a Settings capability — it's a **foundation** layer that many epics consume.
 
-**Decisão canônica**: helper `auditLog()` (SQL + TS wrapper) é exposto pelo **EPIC-01 Auth & App Shell** (faz sentido — é onde a infra de auth + audit fica wired) e fica disponível pra todos a partir daí.
+**Canonical decision**: helper `auditLog()` (SQL + TS wrapper) is exposed by the **EPIC-01 Auth & App Shell** (makes sense — it's where the auth + audit infrastructure is wired) and is available to everyone from then on.
 
-**Aplicação**:
+**Application**:
 - ✅ EPIC-09 — `depends_on: [EPIC-00, EPIC-01]` (removeu EPIC-10)
 - ✅ EPIC-10 — `depends_on: [EPIC-00, EPIC-01]` (removeu EPIC-09)
-- 🔁 EPIC-01 deve expor `lib/audit/auditLog.ts` como utilitário (cobrir em uma das suas 12 stories — provavelmente na S-01.06 ao desenhar `useAuth` + audit context, ou story dedicada se necessário)
+- 🔁 EPIC-01 should expose `lib/audit/auditLog.ts` as a utility (cover in one of its 12 stories — probably in S-01.06 when drawing `useAuth` + audit context, or dedicated story if necessary)
 
-**Justificativa**: quebra o ciclo, mantém topological order, permite EPIC-09 e EPIC-10 rodarem em paralelo após EPIC-01.
+**Justification**: breaks the cycle, maintains topological order, allows EPIC-09 and EPIC-10 to run in parallel after EPIC-01.
 
 ---
 
-## Política pra próximas reconciliações
+## Policy for future reconciliations
 
-1. Conflitos detectados durante implementação devem ser logados aqui com IDs sequenciais (R-07, R-08, ...)
-2. Decisões canônicas **sobrescrevem** texto em arquivos individuais — edição in-place + nota cruzada
-3. Wave de implementação que tocar uma área conflitada **deve** ler este log antes de codar
-4. Reconciliações que mudam contratos públicos versionam o changelog em `CHANGELOG.md`
+1. Conflicts detected during implementation must be logged here with sequential IDs (R-07, R-08, ...)
+2. Canonical decisions **overwrite** text in individual files — in-place editing + crossnote
+3. Wave implementation that touches a conflicted area **must** read this log before coding
+4. Reconciliations that change public contracts version the changelog at `CHANGELOG.md`
 
-## Próximas reconciliações esperadas (a verificar)
+## Next expected reconciliations (to be checked)
 
 - Naming de hooks (`useFoo` vs `useFooQuery` vs `useFooMutation`) — ADR a registrar
-- Convenção de slug pra rotas dinâmicas (`[id]` vs `[fooId]`) — registrar quando primeira tela for implementada
-- Política de cache TanStack Query (`staleTime`, `gcTime`) por tipo de recurso
+- Slug convention for dynamic routes (`[id]` vs `[fooId]`) — register when first screen is implemented
+- Cache policy TanStack Query (`staleTime`, `gcTime`) by resource type

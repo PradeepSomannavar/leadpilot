@@ -1,153 +1,153 @@
-# 08 — Voz e Tom
+# 08 — Voice and Tone
 
-> **Source of truth:** este documento. Todo microcopy do produto deve passar por aqui antes de ir pra produção.
+> **Source of truth:** this document. Every microcopy of the product must pass through here before going to production.
 
-## Personalidade
+## Personality
 
-A voz do DeskcommCRM é **profissional sem ser formal, direta sem ser seca, humana sem ser casual**. A pessoa que está lendo é um atendente em meio a 40 conversas — ela precisa de clareza imediata, não de companhia.
+DeskcommCRM's voice is **professional without being formal, direct without being dry, human without being casual**. The person reading is an attendant in the middle of 40 conversations — they need immediate clarity, not company.
 
-Os 4 atributos canônicos:
+The 4 canonical attributes:
 
-- **Claro.** Frase curta, ordem direta, palavra exata. Se uma frase precisa ser relida, ela falhou.
-- **Conciso.** Cada palavra carrega peso. Microcopy de botão raramente passa de 3 palavras; mensagem de confirmação raramente passa de 2 frases.
-- **Confiante.** Sem hedging ("talvez", "geralmente", "pode ser"). O sistema sabe o que aconteceu e diz o que aconteceu.
-- **Calmo.** Sem urgência manufaturada, sem celebração, sem exclamation marks — exceto em confirmação destrutiva onde o cuidado importa.
+- **Of course.** Short sentence, direct order, exact word. If a sentence needs to be re-read, it has failed.
+- **Concise.** Each word carries weight. Button microcopy rarely exceeds 3 words; confirmation message rarely exceeds 2 sentences.
+- **Confident.** No hedging ("maybe", "usually", "could be"). The system knows what happened and tells you what happened.
+- **Calm.** No manufactured urgency, no celebration, no exclamation marks — except in destructive confirmation where caution matters.
 
-## Idioma e gramática
+## Language and grammar
 
-- **PT-BR brasileiro nativo**, não traduzido. Se a melhor expressão é uma estrutura própria do português, use; não force tradução literal de inglês.
-- **"Você"**, sempre. Nunca "tu" (regional), nunca "vocês" (a interface fala com uma pessoa por vez), nunca terceira pessoa formal ("o usuário deve").
-- **Evite anglicismos desnecessários.** "usuário" sim, "user" não; "atendente" sim, "agent" só em contextos técnicos (logs, settings de sistema). "fluxo" sim, "workflow" só em settings. "rascunho" sim, "draft" não em UI visível ao usuário.
-- **Mantenha jargão de domínio quando ele é o termo correto.** "SLA", "CTR", "conversão", "ticket médio" — não traduza.
+- **PT-BR native Brazilian**, not translated. If the best expression is a structure specific to Portuguese, use; do not force literal English translation.
+- **"You"**, always. Never "you" (regional), never "you" (the interface speaks to one person at a time), never formal third person ("the user must").
+- **Avoid unnecessary anglicisms.** "user" yes, "user" no; "attendant" yes, "agent" only in technical contexts (logs, system settings). "flow" yes, "workflow" only in settings. "draft" yes, "draft" no in user visible UI.
+- **Keep domain jargon when it is the correct term.** "SLA", "CTR", "conversion", "average ticket" — do not translate.
 
-## Tabela do que SIM x do que NÃO
+## Table of what YES x what NO
 
-### Mensagens de erro
+### Error messages
 
-| ❌ Não | ✅ Sim |
+| ❌ No | ✅ Yes |
 |--------|-------|
-| "Oops! Algo deu errado 😬" | "Não conseguimos completar essa ação. Tente novamente em instantes." |
-| "Erro 500 — Internal Server Error" | "Tivemos um problema no servidor. Sua conversa não foi perdida." |
-| "Falha ao salvar!" | "Não foi possível salvar. Verifique sua conexão." |
-| "Acesso negado." | "Você não tem permissão pra essa ação. Fale com o admin do espaço." |
+| "Oops! Something went wrong 😬" | "We were unable to complete this action. Please try again in a moment." |
+| "Error 500 — Internal Server Error" | "We had a server problem. Your conversation was not lost." |
+| "Save failed!" | "Unable to save. Check your connection." |
+| "Access denied." | "You do not have permission for this action. Speak to the space admin." |
 
-### Confirmações
+### Confirmations
 
-| ❌ Não | ✅ Sim |
+| ❌ No | ✅ Yes |
 |--------|-------|
-| "Salvo com sucesso! ✅" | "Salvo." |
-| "Conversa marcada como resolvida! 🎉" | "Conversa resolvida." |
-| "Awesome! Conta criada." | "Conta criada. Você já pode entrar." |
+| "Successfully saved! ✅" | "Saved." |
+| "Conversation marked as resolved! 🎉" | "Conversation resolved." |
+| "Awesome! Account created." | "Account created. You can now log in." |
 
-### IA / automação
+### AI / automation
 
-| ❌ Não | ✅ Sim |
+| ❌ No | ✅ Yes |
 |--------|-------|
-| "✨ Powered by AI" | "Atendimento com IA. Resposta em até 30 segundos." |
-| "Smart suggestions" | "Sugestões automáticas" |
-| "Magicamente organizado!" | "Organizado por contexto da conversa." |
+| "✨ Powered by AI" | "Service with AI. Response in up to 30 seconds." |
+| "Smart suggestions" | "Automatic suggestions" |
+| "Magically organized!" | "Organized by conversation context." |
 
-### Ações destrutivas
+### Destructive actions
 
-| ❌ Não | ✅ Sim |
+| ❌ No | ✅ Yes |
 |--------|-------|
-| "Tem certeza?? Essa ação é IRREVERSÍVEL!!!" | "Apagar 3 conversas? Essa ação não pode ser desfeita." |
-| "Cuidado! Você vai perder seus dados!" | "Você está saindo desta conta. Suas conversas continuam no espaço." |
+| "Are you sure?? This action is IRREVERSIBLE!!!" | "Delete 3 conversations? This action cannot be undone." |
+| "Careful! You will lose your data!" | "You are leaving this account. Your conversations continue in space." |
 
 ### Empty states
 
-| ❌ Não | ✅ Sim |
+| ❌ No | ✅ Yes |
 |--------|-------|
-| "Nada por aqui ainda 🌱" | "Nenhuma conversa pendente. Quando uma chegar, ela aparece aqui." |
-| "Sem resultados :(" | "Nenhuma conversa encontrada para 'pedido cancelado'. Tente outros termos ou limpe o filtro." |
-| "Lista vazia" | "Você não tem pedidos abertos. Crie um a partir de uma conversa." |
+| "Nothing here yet 🌱" | "No conversations pending. When one arrives, it appears here." |
+| "No results :(" | "No conversations found for 'order cancelled'. Try other terms or clear the filter." |
+| "Empty list" | "You don't have open requests. Create one from a conversation." |
 
 ### Loading states
 
-| ❌ Não | ✅ Sim |
+| ❌ No | ✅ Yes |
 |--------|-------|
 | "Carregando…" | "Carregando conversas." |
-| "Por favor aguarde" | (skeleton sem texto, ou) "Buscando." |
+| "Please wait" | (skeleton without text, or) "Seeking." |
 | "Hold on tight!" | "Sincronizando." |
 
 ## Microcopy patterns
 
 ### Empty states (3 partes)
 
-1. **Estado** — o que está acontecendo agora, sem julgamento.
-2. **Causa** — por quê (opcional, se não for óbvio).
-3. **Próximo passo** — o que fazer agora.
+1. **State** — what's happening now, no judgment.
+2. **Cause** — why (optional if not obvious).
+3. **Next step** — what to do now.
 
-> "Nenhuma conversa pendente. Todas resolvidas até aqui — boa! Crie uma manualmente ou configure um canal de entrada em **Configurações > Canais**."
+> "No pending conversations. All resolved so far — good! Create one manually or set up an input channel in **Settings > Channels**."
 
 ### Errors (3 partes)
 
-1. **O que aconteceu** — em frase direta.
-2. **O que isso significa** — implicação pro usuário.
-3. **Próximo passo** — ação pra resolver ou onde pedir ajuda.
+1. **What happened** — in direct sentence.
+2. **What does this mean** — implication for the user.
+3. **Next step** — action to resolve or where to ask for help.
 
-> "Falhou ao enviar a mensagem. Sua mensagem ficou salva como rascunho. Tente reenviar em alguns segundos ou contate o suporte se persistir."
+> "Failed to send the message. Your message was saved as a draft. Try resending in a few seconds or contact support if it persists."
 
-### Confirmação destrutiva (com undo quando possível)
+### Destructive commit (with undo when possible)
 
-> "Você apagou 3 conversas. **Desfazer** (10s)"
+> "You deleted 3 conversations. **Undo** (10s)"
 
-Padrão: ação no passado ("Você apagou"), CTA primário em verbo de reversão ("Desfazer"), countdown explícito.
+Pattern: action in the past (“You deleted”), primary CTA in reversal verb (“Undo”), explicit countdown.
 
-### Botões
+### Buttons
 
-- 1–3 palavras. Verbo no infinitivo (`Salvar`, `Apagar`, `Marcar como resolvido`).
-- Não use "Clique aqui" / "OK" / "Sim" / "Não" — use o verbo da ação (`Apagar` / `Cancelar`).
-- Em confirmação destrutiva, o botão diz **o que vai acontecer** (`Apagar`), não confirmação genérica (`Confirmar`).
+- 1–3 words. Verb in infinitive (`Salvar`, `Apagar`, `Marcar como resolvido`).
+- Don't use "Click here" / "OK" / "Yes" / "No" — use the action verb (`Apagar` / `Cancelar`).
+- In destructive commit, the button says **what will happen** (`Apagar`), not generic commit (`Confirmar`).
 
-## Voz por contexto
+## Voice by context
 
-### Erro técnico
+### Technical error
 
-Calmo, sem exclamation. Comunica que o sistema sabe do problema.
+Calm, without exclamation. Communicates that the system is aware of the problem.
 
-> "O servidor de mensagens está instável. Estamos investigando. Suas conversas estão salvas; tente novamente em 1 minuto."
+> "The messaging server is unstable. We are investigating. Your conversations are saved; please try again in 1 minute."
 
-### Ação destrutiva
+### Destructive action
 
-Cuidadoso, explícito sobre consequência, com confirmação de número quando aplicável.
+Careful, explicit about consequences, with confirmation of number when applicable.
 
-> "Apagar conversa com João Silva? Os 12 mensagens serão removidos do espaço (mas o cliente continua no CRM)."
+> "Delete conversation with João Silva? The 12 messages will be removed from the space (but the customer remains in the CRM)."
 
 ### Sucesso
 
-Sóbrio. Sem exclamation, sem emoji, sem "🎉". O fato é a recompensa.
+Sober. No exclamation, no emoji, no "🎉". The fact is the reward.
 
-> "Conversa atribuída a Maria. Notificação enviada."
+> "Conversation attributed to Maria. Notification sent."
 
 ### Onboarding / first-run
 
-Acolhedor mas direto. Pode ser levemente caloroso, ainda sem casualidade exagerada.
+Welcoming but direct. It can be slightly warm, without being overly casual.
 
-> "Bem-vinda, Ana. Vamos começar conectando seu primeiro canal de atendimento. Leva uns 2 minutos."
+> "Welcome, Ana. Let's start by connecting your first service channel. It takes about 2 minutes."
 
-### Notificação (toast)
+### Notification (toast)
 
-Frase única, ≤ 60 caracteres ideal. Verbo no passado.
+Single sentence, ≤ 60 characters ideal. Verb in the past.
 
-> "Pedido #12.443 marcado como enviado."
+> "Order #12.443 marked as shipped."
 
-## Pontuação e símbolos
+## Punctuation and symbols
 
-- **Ponto final em frases completas.** "Salvo." (com ponto) — comunica resolução.
-- **Vírgula serial** (Oxford) não é padrão em PT-BR; siga uso natural.
-- **Travessões** (—) são bem-vindos pra inserir contexto curto: "Pedido #12.443 — São Paulo".
-- **Aspas duplas** ("…") em citação literal, **simples** ('…') só em citação dentro de citação.
-- **Emoji**: nunca em mensagens de erro, sucesso, ou loading. Aceito apenas em copy de produto educacional ou marketing (não no app).
-- **Exclamation**: máximo 1 ocorrência por view, e só em confirmação destrutiva ("Atenção!") quando o cuidado importa.
+- **Periods in complete sentences.** "Saved." (with a period) — communicates resolution.
+- **Serial comma** (Oxford) is not standard in PT-BR; follow natural use.
+- **Dashes** (—) are welcome to insert short context: "Request #12.443 — São Paulo".
+- **Double quotation marks** ("…") in literal quotations, **single quotation marks** ('…') only in quotations within quotations.
+- **Emoji**: never in error, success, or loading messages. Only accepted in educational or marketing product copy (not in the app).
+- **Exclamation**: maximum 1 occurrence per view, and only in destructive confirmation ("Attention!") when care matters.
 
-## Checklist antes de publicar microcopy
+## Checklist before publishing microcopy
 
-- [ ] É uma frase ou no máximo duas?
-- [ ] Verbos estão no infinitivo (botões) ou passado (confirmação)?
-- [ ] Não tem "talvez", "ops", "oh", "puxa"?
-- [ ] Comunica próximo passo se for empty/error?
-- [ ] Sem emoji?
-- [ ] Sem exclamation (exceto destrutiva)?
-- [ ] Cabe em 1 linha em viewport mobile (≤ 64 chars)?
-- [ ] Mantém "você"? Não é "tu" nem "vocês"?
+- [ ] Is it one sentence or at most two?
+- [ ] Are verbs in the infinitive (buttons) or past tense (confirmation)?
+- [ ] There's no "maybe", "oops", "oh", "gosh"?
+- [ ] Report next step if empty/error?
+- [ ] No emoji?
+- [ ] No exclamation (except destructive)?
+- [ ] Does it fit in 1 line in mobile viewport (≤ 64 chars)?
+- [ ] Keep "you"? Isn't it "you" or "you"?

@@ -1,83 +1,83 @@
-# DeskcommCRM — Workflow de Construção
+# DeskcommCRM — Construction Workflow
 
-Ordem definida pelo Rafael: **PRD → Regras de Negócio → Specs → Epics → Stories → Plano com Tasks**.
+Order defined by Rafael: **PRD → Business Rules → Specs → Epics → Stories → Plan with Tasks**.
 
 ---
 
-## Fase 0 — Brainstorming (em andamento)
+## Phase 0 — Brainstorming (in progress)
 
-- [x] Entender demanda e confirmar com o usuário
-- [x] Decidir tenancy model (multi-tenant clássico desde dia 1)
-- [x] Decidir escopo MVP (Opção B — com IA core)
-- [x] Decidir integração e-commerce (Nuvemshop only)
-- [x] Decidir perfil do primeiro tenant (PME médio)
-- [x] Ler material de referência da Aula CRM Nichado WAHA
-- [x] Decidir adoção da arquitetura de referência (integral, opção A)
-- [x] Criar skeleton de docs do projeto
-- [x] Preservar síntese da referência em `docs/research/`
+- [x] Understand demand and confirm with the user
+- [x] Decide tenancy model (classic multi-tenant since day 1)
+- [x] Decide MVP scope (Option B — with AI core)
+- [x] Decide e-commerce integration (Nuvemshop only)
+- [x] Decide first tenant profile (medium SME)
+- [x] Read reference material from the Nichado CRM Class WAHA
+- [x] Decide to adopt the reference architecture (full, option A)
+- [x] Create skeleton of project docs
+- [x] Preserve reference synthesis in `docs/research/`
 
-## Fase 1 — PRD-Mestre + sub-PRDs
+## Phase 1 — PRD-Master + sub-PRDs
 
-- [x] Escrever PRD-Mestre (`docs/prd/00-prd-master.md`) — visão, problema, escopo, stakeholders, métricas, restrições — **v0.1 escrito, em revisão pelo Rafael**
-- [x] Sub-PRD 01: Plataforma Base (auth, multi-tenant, RBAC, audit, LGPD framework) — **v0.1 escrito**
-- [x] Sub-PRD 02: Customer 360° + Identity Resolution determinística — **v0.1 escrito**
-- [x] Sub-PRD 03: Canal WhatsApp (WAHA + anti-banimento + janela 24h + multi-atendente) — **v0.1 escrito**
-- [x] Sub-PRD 04: Pipeline Kanban + Atendimento + Tickets + Handoff — **v0.1 escrito**
-- [x] Sub-PRD 05: IA Conversacional (chatbot + RAG por tenant + sentiment detection) — **v0.1 escrito**
-- [x] Sub-PRD 06: Integração Nuvemshop + LGPD webhooks — **v0.1 escrito**
-- [x] Revisão final do PRD-Mestre + sub-PRDs — **spot-check de consistência cross-doc passou**
+- [x] Write PRD-Mestre (`docs/prd/00-prd-master.md`) — vision, problem, scope, stakeholders, metrics, constraints — **v0.1 written, under review by Rafael**
+- [x] Sub-PRD 01: Base Platform (auth, multi-tenant, RBAC, audit, LGPD framework) — **v0.1 written**
+- [x] Sub-PRD 02: Customer 360° + deterministic Identity Resolution — **v0.1 written**
+- [x] Sub-PRD 03: Channel WhatsApp (WAHA + anti-ban + 24h window + multi-attendant) — **v0.1 written**
+- [x] Sub-PRD 04: Kanban Pipeline + Service + Tickets + Handoff — **v0.1 written**
+- [x] Sub-PRD 05: Conversational AI (chatbot + RAG per tenant + sentiment detection) — **v0.1 written**
+- [x] Sub-PRD 06: Integration Nuvemshop + LGPD webhooks — **v0.1 written**
+- [x] Final review of PRD-Mestre + sub-PRDs — **cross-doc consistency spot-check passed**
 
-## Fase 2 — Regras de Negócio
+## Phase 2 — Business Rules
 
-- [x] Regras de tenancy e isolamento (T-01 a T-08) — em `docs/business-rules/00-business-rules-catalog.md`
-- [x] Regras LGPD (L-01 a L-10) — idem
-- [x] Regras WhatsApp (W-01 a W-12) — idem
-- [x] Regras de pipeline (P-01 a P-08) — idem
-- [x] Regras de atendimento (AT-01 a AT-08) — idem
-- [x] Regras de IA (IA-01 a IA-11) — idem
-- [x] Regras de billing/uso (B-01 a B-05) — idem
+- [x] Tenancy and isolation rules (T-01 to T-08) — at `docs/business-rules/00-business-rules-catalog.md`
+- [x] Rules LGPD (L-01 to L-10) — ditto
+- [x] Rules WhatsApp (W-01 to W-12) — ditto
+- [x] Pipeline rules (P-01 to P-08) — ditto
+- [x] Service rules (AT-01 to AT-08) — same
+- [x] AI rules (IA-01 to IA-11) — ditto
+- [x] Billing/usage rules (B-01 to B-05) — same
 
-## Fase 3 — Specs Técnicas — **COMPLETA (8 specs, ~60k palavras)**
+## Phase 3 — Technical Specs — **COMPLETE (8 specs, ~60k words)**
 
-- [x] Spec 01 Plataforma Base (auth, RLS templates, audit, LGPD framework, API conventions)
+- [x] Spec 01 Base Platform (auth, RLS templates, audit, LGPD framework, API conventions)
 - [x] Spec 02 Customer 360 + Identity Resolution
 - [x] Spec 03 WhatsApp via WAHA Plus
-- [x] Spec 04 Pipeline Kanban + Atendimento (UI 3 colunas)
+- [x] Spec 04 Kanban Pipeline + Service (UI 3 columns)
 - [x] Spec 05 IA + RAG + Sentiment + Handoff
 - [x] Spec 06 Nuvemshop + LGPD
-- [x] Spec 07 Event Log + Workers + Crons (transversal)
-- [x] Spec 08 Deploy + Observability (transversal)
-- [x] 15 diagramas Mermaid em `docs/research/architecture-diagrams.md`
+- [x] Spec 07 Event Log + Workers + Crons (across)
+- [x] Spec 08 Deploy + Observability (cross-cutting)
+- [x] 15 Mermaid diagrams at `docs/research/architecture-diagrams.md`
 
 ## Fase 3.5 — Design System + Screen Flow (extra) — **COMPLETA**
 
-- [x] Showcase navegável `/design` com 5 paletas + 4 tipografias + 3 densidades + componentes + motion
-- [x] Direção locked: **Sage + Atkinson Hyperlegible + Aerada + Phosphor**
+- [x] Navigable showcase `/design` with 5 palettes + 4 typography + 3 densities + components + motion
+- [x] Direction locked: **Sage + Atkinson Hyperlegible + Aerada + Phosphor**
 - [x] Tokens materializados em `tailwind.config.ts` + `app/globals.css` + `app/layout.tsx`
-- [x] `<ThemeProvider>` com light/dark/system + persistência localStorage
-- [x] shadcn components reescritos pra Sage (button/card/input/textarea/badge)
-- [x] Documentação em `docs/design-system/` (11 arquivos, ~10.4k palavras)
+- [x] `<ThemeProvider>` with light/dark/system + persistence localStorage
+- [x] shadcn components rewritten for Sage (button/card/input/textarea/badge)
+- [x] Documentation at `docs/design-system/` (11 files, ~10.4k words)
 - [x] Screen flow em `docs/design-system/screen-flow/` (9 arquivos, ~13.8k palavras)
 - [x] 94 telas inventariadas + 5 jornadas + 8 clickflows + 9 state machines
 
-## Fase 4 — Epics
+## Phase 4 — Epics
 
-- [ ] Epic E1: Plataforma Base
-- [ ] Epic E2: Conexão WhatsApp + Inbox Live
+- [ ] Epic E1: Base Platform
+- [ ] Epic E2: Connection WhatsApp + Inbox Live
 - [ ] Epic E3: Customer 360° + Identity Resolution
-- [ ] Epic E4: Pipeline Kanban + Atendimento Humano
+- [ ] Epic E4: Kanban Pipeline + Human Service
 - [ ] Epic E5: IA Conversacional + Handoff
-- [ ] Epic E6: Integração Nuvemshop + LGPD
+- [ ] Epic E6: Integration Nuvemshop + LGPD
 - [ ] Epic E7: Hardening + Observability + Deploy
 
-## Fase 5 — Stories
+## Phase 5 — Stories
 
-- [ ] Detalhar stories de cada epic com ACs
+- [ ] Detail stories of each epic with ACs
 - [ ] Estimativas relativas (T-shirt sizing)
-- [ ] Priorizar por Now/Next/Later
+- [ ] Prioritize by Now/Next/Later
 
-## Fase 6 — Plano de Tasks
+## Phase 6 — Task Plan
 
-- [ ] Quebrar stories em tasks técnicas
-- [ ] Sequenciar com dependências explícitas
-- [ ] Cronograma e marcos
+- [ ] Break stories into technical tasks
+- [ ] Sequence with explicit dependencies
+- [ ] Timeline and milestones

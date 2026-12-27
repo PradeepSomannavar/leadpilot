@@ -1,16 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import type pg from 'pg';
 
-import { TIPOS_DERIVAVEIS } from '@/lib/messaging/media/derivable';
-import { ANCORA_ISO_8601, LOTE_DE_REABERTURA } from '@/lib/messaging/media/leitura-adiada';
+import { DERIVABLE_TYPES } from '@/lib/messaging/media/derivable';
+import { ISO_8601_ANCHOR, REOPEN_BATCH_SIZE } from '@/lib/messaging/media/read-deferred';
 
 import { drainTick } from './drain';
 
-// O acordar é observado por dublê: o que este arquivo prova é QUE o drain do
-// turno acorda o laço do event_log no ponto certo, não a mecânica do sinal (ela
-// tem teste próprio, com relógio falso, em `tests/unit/sinal-de-trabalho-do-laco`).
-const { acordarLacoDeEventLog } = vi.hoisted(() => ({ acordarLacoDeEventLog: vi.fn() }));
-vi.mock('@/lib/event-log/sinal-de-trabalho', () => ({ acordarLacoDeEventLog }));
+const { acordarLacoDeEventLog: wakeEventLogLoop } = vi.hoisted(() => ({ acordarLacoDeEventLog: vi.fn() }));
+vi.mock('@/lib/event-log/work-signal', () => ({ wakeEventLogLoop: wakeEventLogLoop }));
 
 const knobs = { batchSize: 10, intervalMs: 0, idleIntervalMs: 0, debounceMs: 0, reapTimeoutMs: 60000 };
 const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never;
@@ -24,7 +21,7 @@ const event = {
   },
 };
 
-it('org em ai_dispatch_mode=external: evento vira done SEM enfileirar job', async () => {
+it("an org in ai_dispatch_mode=external marks the event done WITHOUT enqueueing a job", async () => {
   const calls: string[] = [];
   const query = vi.fn().mockImplementation((sql: string) => {
     calls.push(sql);
@@ -34,14 +31,14 @@ it('org em ai_dispatch_mode=external: evento vira done SEM enfileirar job', asyn
     return { rows: [] };                                                      // reaper / done
   });
   await drainTick({ query } as unknown as pg.Pool, knobs, log);
-  // o guard TEM que consultar o modo (garante FAIL antes da implementação)...
+
   expect(calls.some((s) => s.includes('ai_dispatch_mode'))).toBe(true);
-  // ...e nenhum job pode ser enfileirado (enqueueJob nunca roda).
+
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
 });
 
-it('org não operante: evento vira done SEM job, antes de qualquer outra consulta', async () => {
+it("a nonoperational org marks the event done WITHOUT a job before any other query", async () => {
   const calls: string[] = [];
   const query = vi.fn().mockImplementation((sql: string) => {
     calls.push(sql);
@@ -58,191 +55,133 @@ it('org não operante: evento vira done SEM job, antes de qualquer outra consult
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
 });
 
-/**
- * Áudio: o turno não pode ser despachado antes de a transcrição existir.
- *
- * Defeito de origem, medido em VPS: o dispatch saía no mesmo instante em que a
- * mensagem chegava (20:24:22) e a derivação da mídia só era pedida depois
- * (20:25:03). O cliente recebia "recebi seu áudio, mas não consigo ouvi-lo"
- * segundos ANTES de a transcrição ficar pronta.
- */
-const eventoDeAudio = (criadoHaMs: number) => ({
+const audioEvent = (createdAgoMs: number) => ({
   ...event,
-  created_at: new Date(Date.now() - criadoHaMs).toISOString(),
+  created_at: new Date(Date.now() - createdAgoMs).toISOString(),
 });
 
-function poolFalso(
+function fakePool(
   msgRow: { type: string; media_derived_status: string | null; quando?: string },
   calls: string[],
-  capacidade: { tem_agente: boolean; tem_roteador: boolean } = { tem_agente: true, tem_roteador: false },
-  reabertura: { rows: unknown[] } | Error = { rows: [] },
+  capability: { tem_agente: boolean; tem_roteador: boolean } = { tem_agente: true, tem_roteador: false },
+  reopening: { rows: unknown[] } | Error = { rows: [] },
   params: unknown[][] = [],
-  /** A versão publicada do dono da conversa (`active_ai_agent_id`); ausente = sem dono. */
-  agente?: Record<string, unknown>,
-  /** `haLeitorDaDescricao`: a empresa tem quem veja a foto (outro agente, token...). */
-  temLeitor = true,
+
+  agent?: Record<string, unknown>,
+
+  hasReader = true,
 ) {
   const query = vi.fn().mockImplementation((sql: string, p?: unknown[]) => {
     calls.push(sql);
     params.push(p ?? []);
-    if (sql.includes('as tem_leitor')) return { rows: [{ settings: {}, tem_leitor: temLeitor }] };
-    if (agente && sql.includes('select active_ai_agent_id')) return { rows: [{ active_ai_agent_id: 'ag1', contact_id: null }] };
-    if (agente && sql.includes('a.published_version_id') && sql.includes('a.id = $2')) return { rows: [agente] };
-    if (sql.includes('returning e.id')) return { rows: [eventoDeAudio(Number(process.env.__ESPERA__ ?? 0))] };
+    if (sql.includes('as tem_leitor')) return { rows: [{ settings: {}, tem_leitor: hasReader }] };
+    if (agent && sql.includes('select active_ai_agent_id')) return { rows: [{ active_ai_agent_id: 'ag1', contact_id: null }] };
+    if (agent && sql.includes('a.published_version_id') && sql.includes('a.id = $2')) return { rows: [agent] };
+    if (sql.includes('returning e.id')) return { rows: [audioEvent(Number(process.env.__ESPERA__ ?? 0))] };
     if (sql.includes('ai_dispatch_mode')) return { rows: [{ mode: null, status: 'active' }] };
     if (sql.includes('is_group')) return { rows: [{ is_group: false }] };
-    if (sql.includes('tem_agente')) return { rows: [capacidade] };
-    // A reabertura da foto adiada também cita `media_derived_status` (ela o
-    // zera): o ramo dela vem ANTES, senão a consulta de espera e a reabertura
-    // seriam respondidas pela mesma linha falsa.
+    if (sql.includes('tem_agente')) return { rows: [capability] };
     if (sql.includes('derivacao_adiada')) {
-      if (reabertura instanceof Error) throw reabertura;
-      return reabertura;
+      if (reopening instanceof Error) throw reopening;
+      return reopening;
     }
-    // A consulta real filtra por TIPOS_DERIVAVEIS — linha de texto não entra. O
-    // falso banco precisa recusá-la também, senão devolveria um texto para uma
-    // pergunta que o Postgres nunca responderia, e o teste passaria por engano.
-    //
-    // A idade da mídia acompanha a do evento nos testes: o caso medido é o do
-    // LOTE (foto + texto chegando juntos), onde as duas têm a mesma idade.
     if (sql.includes('media_derived_status')) {
-      // Os tipos esperados vêm do PARÂMETRO, como no Postgres.
-      const tipos = (p?.[2] as string[] | undefined) ?? [...TIPOS_DERIVAVEIS];
-      if (!tipos.includes(msgRow.type)) return { rows: [] };
-      const quando =
+
+      const types = (p?.[2] as string[] | undefined) ?? [...DERIVABLE_TYPES];
+      if (!types.includes(msgRow.type)) return { rows: [] };
+      const when =
         msgRow.quando ?? new Date(Date.now() - Number(process.env.__ESPERA__ ?? 0)).toISOString();
-      return { rows: [{ ...msgRow, quando }] };
+      return { rows: [{ ...msgRow, quando: when }] };
     }
     return { rows: [] };
   });
   return { query } as unknown as pg.Pool;
 }
 
-it('áudio ainda sem transcrição: turno é ADIADO, sem enfileirar job', async () => {
+it("audio awaiting transcription DEFERS the turn without enqueueing a job", async () => {
   const calls: string[] = [];
-  process.env.__ESPERA__ = '1000'; // chegou há 1s — dentro do teto
-  await drainTick(poolFalso({ type: 'audio', media_derived_status: null }, calls), knobs, log);
+  process.env.__ESPERA__ = '1000';
+  await drainTick(fakePool({ type: 'audio', media_derived_status: null }, calls), knobs, log);
   expect(calls.some((s) => /as\s+quando/.test(s))).toBe(true);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'pending'") && s.includes('next_attempt_at'))).toBe(true);
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(false);
 });
 
-it('áudio ainda sem transcrição ACORDA o laço do event_log — o teste é o primeiro que o recuo de 60s punia', async () => {
-  // Sem este acordar, o laço que roda persist→derive dorme até 60s e o turno
-  // paga o teto do recuo inteiro antes da primeira resposta; 60+86s de um áudio
-  // lento estoura o teto de 120s e o cliente ouve "não consegui ouvir".
-  acordarLacoDeEventLog.mockClear();
+it("audio awaiting transcription WAKES the event_log loop: the first case penalized by the 60s backoff", async () => {
+  wakeEventLogLoop.mockClear();
   process.env.__ESPERA__ = '1000';
-  await drainTick(poolFalso({ type: 'audio', media_derived_status: null }, []), knobs, log);
-  expect(acordarLacoDeEventLog).toHaveBeenCalledOnce();
+  await drainTick(fakePool({ type: 'audio', media_derived_status: null }, []), knobs, log);
+  expect(wakeEventLogLoop).toHaveBeenCalledOnce();
 });
 
-it('áudio JÁ transcrito NÃO acorda o laço — não há derivação pendente', async () => {
-  acordarLacoDeEventLog.mockClear();
+it("ALREADY transcribed audio does NOT wake the loop: no pending derivation", async () => {
+  wakeEventLogLoop.mockClear();
   process.env.__ESPERA__ = '1000';
-  await drainTick(poolFalso({ type: 'audio', media_derived_status: 'ready' }, []), knobs, log);
-  expect(acordarLacoDeEventLog).not.toHaveBeenCalled();
+  await drainTick(fakePool({ type: 'audio', media_derived_status: 'ready' }, []), knobs, log);
+  expect(wakeEventLogLoop).not.toHaveBeenCalled();
 });
 
-it('derivação travada além do teto NÃO acorda o laço — o turno já seguiu sem o texto', async () => {
-  acordarLacoDeEventLog.mockClear();
+it("derivation stuck beyond the cap does NOT wake the loop: the turn already proceeded without text", async () => {
+  wakeEventLogLoop.mockClear();
   process.env.__ESPERA__ = '150000';
-  await drainTick(poolFalso({ type: 'audio', media_derived_status: null }, []), knobs, log);
-  expect(acordarLacoDeEventLog).not.toHaveBeenCalled();
+  await drainTick(fakePool({ type: 'audio', media_derived_status: null }, []), knobs, log);
+  expect(wakeEventLogLoop).not.toHaveBeenCalled();
 });
 
-it('áudio JÁ transcrito: turno segue normalmente', async () => {
+it("ALREADY transcribed audio proceeds normally", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '1000';
-  await drainTick(poolFalso({ type: 'audio', media_derived_status: 'ready' }, calls), knobs, log);
+  await drainTick(fakePool({ type: 'audio', media_derived_status: 'ready' }, calls), knobs, log);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-it('derivação travada além do teto: segue SEM o texto em vez de deixar o cliente esperando', async () => {
+it("derivation stuck beyond the cap proceeds WITHOUT text instead of leaving the customer waiting", async () => {
   const calls: string[] = [];
-  process.env.__ESPERA__ = '150000'; // 150s — muito além do teto de 120s
-  await drainTick(poolFalso({ type: 'audio', media_derived_status: null }, calls), knobs, log);
+  process.env.__ESPERA__ = '150000';
+  await drainTick(fakePool({ type: 'audio', media_derived_status: null }, calls), knobs, log);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-/**
- * O caso que a espera antiga perdia: FOTO + TEXTO em mensagens separadas.
- *
- * O cliente manda o comprovante e escreve "já paguei, e vocês estão me
- * cobrando". A evidência e a alegação chegam em DUAS mensagens, e o turno
- * dispara pela segunda (texto, não derivável). Enquanto a espera olhava só a
- * mensagem que disparou o evento, o turno seguia sem a visão da foto e o agente
- * respondia "me conta o que você mandou" sobre um comprovante que o próprio
- * sistema tinha acabado de ler.
- *
- * Medido em VPS, 24/09/2026: foto 13:28:16 · texto 13:28:19 · turno enfileirado
- * 13:28:28 · derivação concluída 13:28:35.
- */
-it('foto + pergunta em texto: a espera da mídia olha a CONVERSA, não o id do evento', async () => {
+it("photo + text question: media waiting checks the CONVERSATION, not the event id", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '1000';
-  // A mídia pendente é a FOTO; o evento veio do TEXTO que chegou depois dela.
-  await drainTick(poolFalso({ type: 'image', media_derived_status: null }, calls), knobs, log);
 
-  const consultaDeMidia = calls.find((s) => /as\s+quando/.test(s) && s.includes('conversation_id'));
-  expect(consultaDeMidia, 'a espera precisa consultar a conversa').toBeDefined();
-  // O recorte por id de mensagem era o defeito: ele ignora a foto que chegou
-  // antes do texto que disparou o evento.
-  expect(consultaDeMidia).not.toMatch(/and\s+id\s*=\s*\$/);
-  // E o turno é ADIADO — a foto ainda está virando texto.
+  await drainTick(fakePool({ type: 'image', media_derived_status: null }, calls), knobs, log);
+
+  const mediaQuery = calls.find((s) => /as\s+quando/.test(s) && s.includes('conversation_id'));
+  expect(mediaQuery, 'a espera precisa consultar a conversa').toBeDefined();
+
+
+  expect(mediaQuery).not.toMatch(/and\s+id\s*=\s*\$/);
+
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'pending'"))).toBe(true);
 });
 
-/**
- * A idade da mídia é contada de quando ela CHEGOU A NÓS (`created_at`), não do
- * relógio do aparelho (`sent_at` = timestamp do WhatsApp no inbound). Foto
- * entregue com atraso — aparelho offline, canal reconectando — tem `sent_at`
- * antigo e nasceria "além do teto": o turno seguiria sem esperar a leitura.
- *
- * E mídia sem `media_url` nunca entra na esteira (sem ela o
- * `media.persist_requested` não é emitido): esperar por ela só atrasa o texto.
- */
-it('espera da mídia: âncora é created_at (não sent_at) e só conta mídia com media_url', async () => {
+it("media waiting anchors on created_at (not sent_at) and only counts media with media_url", async () => {
   const calls: string[] = [];
   const params: unknown[][] = [];
   process.env.__ESPERA__ = '1000';
   await drainTick(
-    poolFalso({ type: 'image', media_derived_status: null }, calls, undefined, undefined, params),
+    fakePool({ type: 'image', media_derived_status: null }, calls, undefined, undefined, params),
     knobs, log,
   );
-  const iEspera = calls.findIndex((s) => /as\s+quando/.test(s));
-  const consultaDeMidia = calls[iEspera] ?? '';
-  // A âncora é o PEDIDO da leitura quando ela foi reaberta (foto adiada por
-  // falta de leitor), senão a chegada. Sem isto, uma foto antiga reaberta agora
-  // já nasceria além do teto e o turno não esperaria a descrição que acabou de
-  // pedir. E a ordem segue a âncora: uma reaberta antiga fora das 20 primeiras
-  // por `created_at` nunca seria esperada.
-  //
-  // A âncora mora em `metadata`, e o cast dela só roda DEPOIS de o texto casar o
-  // ISO-8601 de calendário real: lixo ali derrubava a consulta inteira e calava a
-  // IA da empresa. Data futura cai na chegada — `least(…, now())` seria "pedida
-  // agora" a cada rodada, e o turno esperaria para sempre.
-  expect(consultaDeMidia).toMatch(
+  const waitIndex = calls.findIndex((s) => /as\s+quando/.test(s));
+  const mediaQuery = calls[waitIndex] ?? '';
+  expect(mediaQuery).toMatch(
     /case\s+when\s+coalesce\(metadata->>'derivacao_pedida_em',\s*''\)\s+!~\s+\$4\s+then\s+created_at/,
   );
-  expect(consultaDeMidia).toMatch(
+  expect(mediaQuery).toMatch(
     /when\s+\(metadata->>'derivacao_pedida_em'\)::timestamptz\s+>\s+now\(\)\s+then\s+created_at/,
   );
-  expect(consultaDeMidia).toMatch(/end\s+as\s+quando/);
-  expect(params[iEspera]?.[3]).toBe(ANCORA_ISO_8601);
-  expect(consultaDeMidia).toMatch(/order by quando desc/);
-  expect(consultaDeMidia).not.toMatch(/sent_at/);
-  expect(consultaDeMidia).toMatch(/media_url\s+is\s+not\s+null/);
+  expect(mediaQuery).toMatch(/end\s+as\s+quando/);
+  expect(params[waitIndex]?.[3]).toBe(ISO_8601_ANCHOR);
+  expect(mediaQuery).toMatch(/order by quando desc/);
+  expect(mediaQuery).not.toMatch(/sent_at/);
+  expect(mediaQuery).toMatch(/media_url\s+is\s+not\s+null/);
 });
 
-/**
- * O padrão da âncora aceita o que `jsonb_build_object('…', now())` grava e
- * recusa tudo o que o Postgres não converteria — o mesmo texto roda no banco
- * (`tests/invariants/leitura-adiada.test.ts` prova o cast lá). Data que não
- * existe no calendário casaria um padrão só de forma e derrubaria o cast.
- */
 it.each([
   ['2026-10-31T18:01:00.123456+00:00', true],
   ['2026-10-31T18:01:00+00:00', true],
@@ -263,23 +202,17 @@ it.each([
   ['lixo', false],
   ['', false],
   ["2026-10-31T18:01:00+00:00'; drop table messages; --", false],
-])('âncora %j casa o padrão? %s', (texto, casa) => {
-  expect(new RegExp(ANCORA_ISO_8601).test(texto)).toBe(casa);
+])("does anchor %j match the pattern? %s", (text, matches) => {
+  expect(new RegExp(ISO_8601_ANCHOR).test(text)).toBe(matches);
 });
 
-/**
- * FOTO ADIADA POR FALTA DE LEITOR (MEDIA_VISION_WITHOUT_READER=defer): o turno
- * que VAI ler a conversa pede a descrição e espera por ela. O ponto certo é
- * depois do portão de quem atende e da elegibilidade — é ali que se sabe que um
- * agente vai ler — e antes da espera, que segura o primeiro turno.
- */
-it('foto adiada: o turno que vai ler pede a leitura da conversa e ADIA', async () => {
+it("deferred photo: the reading turn requests conversation reading and DEFERS", async () => {
   const calls: string[] = [];
   const params: unknown[][] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(
-      // A espera vê a foto reaberta, com status nulo e a âncora no pedido.
+    fakePool(
+
       { type: 'image', media_derived_status: null, quando: new Date().toISOString() },
       calls,
       { tem_agente: true, tem_roteador: false },
@@ -289,40 +222,33 @@ it('foto adiada: o turno que vai ler pede a leitura da conversa e ADIA', async (
     knobs,
     log,
   );
-  const iPortao = calls.findIndex((s) => s.includes('tem_agente'));
-  const iReabre = calls.findIndex((s) => s.includes('derivacao_adiada'));
-  expect(iReabre, 'a reabertura não rodou').toBeGreaterThan(-1);
-  expect(iReabre, 'a reabertura tem de vir DEPOIS do portão de quem atende').toBeGreaterThan(iPortao);
-  // Sem dono resolvido, o lote de sempre e sem limite de idade (o dreno lê agora).
-  expect(params[iReabre]).toEqual([event.organization_id, event.payload.conversation_id, LOTE_DE_REABERTURA, null]);
+  const gateIndex = calls.findIndex((s) => s.includes('tem_agente'));
+  const reopenIndex = calls.findIndex((s) => s.includes('derivacao_adiada'));
+  expect(reopenIndex, 'a reabertura não rodou').toBeGreaterThan(-1);
+  expect(reopenIndex, 'a reabertura tem de vir DEPOIS do portão de quem atende').toBeGreaterThan(gateIndex);
+
+  expect(params[reopenIndex]).toEqual([event.organization_id, event.payload.conversation_id, REOPEN_BATCH_SIZE, null]);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'pending'") && s.includes('next_attempt_at'))).toBe(true);
 });
 
-/**
- * O AGENTE QUE DESLIGOU "VER AS FOTOS" (9108) recebe o aviso de imagem não vista
- * no lugar da descrição. Mas quem responde o turno é escolhido DEPOIS do dreno
- * (`resolveTurnAgent`: roteador, campanha) e pode ser outro agente, que vê. Então
- * o "não" do agente da conversa não basta: a régua é a da empresa
- * (`haLeitorDaDescricao`), e a espera da foto não depende do agente.
- */
-const versaoDoDono = (extra: Record<string, unknown>) => ({
+const ownerVersion = (extra: Record<string, unknown>) => ({
   agent_id: 'ag1', version_id: 'v1', agent_name: 'Recepção', system_prompt: 'x', provider: 'anthropic',
   model: 'claude-sonnet-4-6', max_steps: 10, history_message_window: 20, history_token_window: 8000,
   inbound_debounce_ms: null, multimodal_input: true, image_vision_enabled: true, ...extra,
 });
 
-it('agente que não vê imagens, numa empresa sem quem veja: não reabre, e a foto adiada não segura o turno', async () => {
+it("an agent without vision in a company without readers does not reopen; the deferred photo does not hold the turn", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(
+    fakePool(
       { type: 'image', media_derived_status: 'skipped', quando: new Date().toISOString() },
       calls,
       { tem_agente: true, tem_roteador: false },
       { rows: [{ emit_event: 'ev-novo' }] },
       [],
-      versaoDoDono({ image_vision_enabled: false }),
+      ownerVersion({ image_vision_enabled: false }),
       false,
     ),
     knobs,
@@ -333,56 +259,56 @@ it('agente que não vê imagens, numa empresa sem quem veja: não reabre, e a fo
   expect(calls.some((s) => s.includes('job_queue')), 'o turno ficou segurado pela foto adiada').toBe(true);
 });
 
-it('agente da conversa sem visão, mas a empresa tem quem veja (o roteador pode entregar a outro): reabre o lote de sempre e espera', async () => {
+it("an agent without vision in a company with readers reopens the usual batch and waits for possible routing", async () => {
   const calls: string[] = [];
   const params: unknown[][] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(
+    fakePool(
       { type: 'image', media_derived_status: null, quando: new Date().toISOString() },
       calls,
       { tem_agente: true, tem_roteador: true },
       { rows: [{ emit_event: 'ev-novo' }] },
       params,
-      versaoDoDono({ image_vision_enabled: false, history_message_window: 37 }),
+      ownerVersion({ image_vision_enabled: false, history_message_window: 37 }),
       true,
     ),
     knobs,
     log,
   );
-  const iReabre = calls.findIndex((s) => s.includes('derivacao_adiada'));
-  expect(iReabre, 'o agente que vê, escolhido depois, ficaria sem a descrição').toBeGreaterThan(-1);
-  expect(params[iReabre]).toEqual([event.organization_id, event.payload.conversation_id, LOTE_DE_REABERTURA, null]);
+  const reopenIndex = calls.findIndex((s) => s.includes('derivacao_adiada'));
+  expect(reopenIndex, 'o agente que vê, escolhido depois, ficaria sem a descrição').toBeGreaterThan(-1);
+  expect(params[reopenIndex]).toEqual([event.organization_id, event.payload.conversation_id, REOPEN_BATCH_SIZE, null]);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
 });
 
-it('foto JÁ sendo descrita segura o turno mesmo com o agente da conversa sem visão (o comprovante + "já paguei")', async () => {
+it("a photo ALREADY being described holds the turn even without conversation-agent vision (receipt + \"already paid\")", async () => {
   const calls: string[] = [];
   const params: unknown[][] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(
+    fakePool(
       { type: 'image', media_derived_status: 'pending', quando: new Date().toISOString() },
       calls,
       { tem_agente: true, tem_roteador: true },
       { rows: [] },
       params,
-      versaoDoDono({ image_vision_enabled: false }),
+      ownerVersion({ image_vision_enabled: false }),
     ),
     knobs,
     log,
   );
-  const iEspera = calls.findIndex((s) => /as\s+quando/.test(s));
-  expect(iEspera).toBeGreaterThan(-1);
-  expect(params[iEspera]?.[2], 'a espera tirou a foto da lista').toEqual([...TIPOS_DERIVAVEIS]);
+  const waitIndex = calls.findIndex((s) => /as\s+quando/.test(s));
+  expect(waitIndex).toBeGreaterThan(-1);
+  expect(params[waitIndex]?.[2], 'a espera tirou a foto da lista').toEqual([...DERIVABLE_TYPES]);
   expect(calls.some((s) => s.includes('job_queue')), 'o turno saiu sem a descrição que estava chegando').toBe(false);
 });
 
-it('sem agente resolvido (número só com roteador) e sem quem veja na empresa: não reabre', async () => {
+it("no resolved agent (router-only number) and no company reader: does not reopen", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(
+    fakePool(
       { type: 'image', media_derived_status: 'skipped', quando: new Date().toISOString() },
       calls,
       { tem_agente: false, tem_roteador: true },
@@ -399,34 +325,34 @@ it('sem agente resolvido (número só com roteador) e sem quem veja na empresa: 
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-it('controle: o mesmo agente com a opção ligada reabre até a janela de histórico DELE e espera', async () => {
+it("control: the same agent with the option enabled reopens up to ITS history window and waits", async () => {
   const calls: string[] = [];
   const params: unknown[][] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(
+    fakePool(
       { type: 'image', media_derived_status: null, quando: new Date().toISOString() },
       calls,
       { tem_agente: true, tem_roteador: false },
       { rows: [{ emit_event: 'ev-novo' }] },
       params,
-      versaoDoDono({ image_vision_enabled: true, history_message_window: 37 }),
+      ownerVersion({ image_vision_enabled: true, history_message_window: 37 }),
     ),
     knobs,
     log,
   );
-  const iReabre = calls.findIndex((s) => s.includes('derivacao_adiada'));
-  expect(iReabre).toBeGreaterThan(-1);
-  expect(params[iReabre]).toEqual([event.organization_id, event.payload.conversation_id, 37, null]);
+  const reopenIndex = calls.findIndex((s) => s.includes('derivacao_adiada'));
+  expect(reopenIndex).toBeGreaterThan(-1);
+  expect(params[reopenIndex]).toEqual([event.organization_id, event.payload.conversation_id, 37, null]);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
 });
 
-it('agente que não vê imagens ainda espera o ÁUDIO', async () => {
+it("an agent without image vision still waits for AUDIO", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '1000';
   await drainTick(
-    poolFalso({ type: 'audio', media_derived_status: null }, calls, undefined, undefined, [],
-      versaoDoDono({ image_vision_enabled: false })),
+    fakePool({ type: 'audio', media_derived_status: null }, calls, undefined, undefined, [],
+      ownerVersion({ image_vision_enabled: false })),
     knobs,
     log,
   );
@@ -434,126 +360,87 @@ it('agente que não vê imagens ainda espera o ÁUDIO', async () => {
   expect(calls.some((s) => s.includes("status = 'pending'") && s.includes('next_attempt_at'))).toBe(true);
 });
 
-it('controle: sem quem atenda, nada é reaberto (a reabertura vem depois do portão)', async () => {
+it("control: without an available agent nothing reopens (reopening follows the gate)", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(textoSimples, calls, { tem_agente: false, tem_roteador: false }),
+    fakePool(plainText, calls, { tem_agente: false, tem_roteador: false }),
     knobs, log,
   );
   expect(calls.some((s) => s.includes('derivacao_adiada'))).toBe(false);
 });
 
-it('controle: a reabertura falhou — o turno segue o fluxo normal', async () => {
+it("control: reopening failed — the turn follows the normal flow", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(textoSimples, calls, { tem_agente: true, tem_roteador: false }, new Error('deadlock detected')),
+    fakePool(plainText, calls, { tem_agente: true, tem_roteador: false }, new Error('deadlock detected')),
     knobs, log,
   );
   expect(calls.some((s) => s.includes('derivacao_adiada'))).toBe(true);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-/**
- * Mídia que o worker PULA de propósito (vídeo com leitura desligada — o padrão)
- * é gravada como `skipped` e não segura o turno. Antes ficava null para sempre,
- * e "vídeo + texto" atrasava a resposta do texto até o teto de 120s.
- */
-it('mídia skipped (vídeo com leitura desligada): turno segue sem esperar', async () => {
+it("skipped media (video reading disabled) proceeds without waiting", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '1000';
-  await drainTick(poolFalso({ type: 'video', media_derived_status: 'skipped' }, calls), knobs, log);
+  await drainTick(fakePool({ type: 'video', media_derived_status: 'skipped' }, calls), knobs, log);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-/**
- * Catraca do teto (issue #543): 90s é o valor que o #530 teve de abandonar.
- *
- * O PR #530 subiu o teto de 45s para 120s, mas os dois casos que exercitam o
- * teto usavam 1s (adia) e 150s (segue) — NENHUM caía entre 45s e 120s, a única
- * janela onde o comportamento mudou. Medido na triagem do #530: reverter o teto
- * para 45_000 mantendo todo o resto dava 0 vermelhos, a suíte inteira verde.
- *
- * 90s cai dentro da janela: com o teto em 120s o turno é adiado; revertido para
- * 45s, ele segue — e este caso fica vermelho. Junto com o caso de 150s, o teto
- * fica preso em (90s, 150s]: abaixo dele o cliente volta a receber "não consegui
- * ouvir seu áudio" com a transcrição chegando segundos depois (o defeito do
- * Alfran), acima dele o cliente espera minutos.
- */
-it('áudio esperando 90s (janela 45s–120s do #530): turno segue ADIADO, não despachado sem o texto', async () => {
+it("audio waiting 90s (#530 window of 45s–120s) remains DEFERRED, not dispatched without text", async () => {
   const calls: string[] = [];
-  process.env.__ESPERA__ = '90000'; // 90s — dentro do teto de 120s e fora do antigo de 45s
-  await drainTick(poolFalso({ type: 'audio', media_derived_status: null }, calls), knobs, log);
+  process.env.__ESPERA__ = '90000';
+  await drainTick(fakePool({ type: 'audio', media_derived_status: null }, calls), knobs, log);
   expect(calls.some((s) => /as\s+quando/.test(s))).toBe(true);
-  // Nada de job: a resposta não sai antes de o texto derivado existir.
+
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
-  // Adiar não é falha: volta a 'pending' com espera curta, sem gastar tentativa.
+
   expect(calls.some((s) => s.includes("status = 'pending'") && s.includes('next_attempt_at'))).toBe(true);
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(false);
 });
 
-it('mensagem de texto não espera nada', async () => {
+it("a text message waits for nothing", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
-  await drainTick(poolFalso({ type: 'text', media_derived_status: null }, calls), knobs, log);
+  await drainTick(fakePool({ type: 'text', media_derived_status: null }, calls), knobs, log);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-/**
- * Coalescência não pode considerar job em HOLD (`held_run_after` no payload).
- *
- * `run_after > now()` sozinho casa com um job em hold — `enforceHolds`
- * (session-watchdog.ts) usa `run_after = 'infinity'` como marcador, e
- * 'infinity' É maior que `now()`. Um hold por sessão MORTA (WhatsApp
- * reconectado, sessão antiga arquivada) nunca libera — a condição de release
- * exige a MESMA sessão antiga voltar a 'WORKING'. Sem esta exclusão, toda
- * mensagem nova do mesmo contato — inclusive numa sessão NOVA — coalescia
- * nesse job morto para sempre: o evento saía "done", sem erro, e nenhum
- * turno rodava. Medido em produção (2026-09-14): 6 mensagens em 7h, zero
- * resposta.
- */
-it('coalescência exclui job em hold (held_run_after) — sessão morta não sequestra mensagem nova', async () => {
+it("coalescing excludes held jobs (held_run_after): a dead session cannot capture a new message", async () => {
   process.env.__ESPERA__ = '0';
   const debounceKnobs = { ...knobs, debounceMs: 500 };
   const calls: string[] = [];
   const query = vi.fn().mockImplementation((sql: string) => {
     calls.push(sql);
-    if (sql.includes('returning e.id')) return { rows: [eventoDeAudio(0)] };
+    if (sql.includes('returning e.id')) return { rows: [audioEvent(0)] };
     if (sql.includes('ai_dispatch_mode')) return { rows: [{ mode: null, status: 'active' }] };
     if (sql.includes('is_group')) return { rows: [{ is_group: false }] };
     if (sql.includes('tem_agente')) return { rows: [{ tem_agente: true, tem_roteador: false }] };
     if (sql.includes('media_derived_status')) return { rows: [{ type: 'text', media_derived_status: null }] };
-    // A coalescência real (com o predicado corrigido) não encontra nada — o
-    // único job pendente do contato está em hold e a query já o exclui.
+
+
     if (sql.includes('select id from job_queue')) return { rows: [] };
     if (sql.includes('insert into job_queue')) return { rows: [{ id: 'job-novo' }] };
     return { rows: [] };
   });
   await drainTick({ query } as unknown as pg.Pool, debounceKnobs, log);
 
-  const coalescencia = calls.find((s) => s.includes('select id, payload from job_queue'));
-  expect(coalescencia, 'a query de coalescência deveria ter rodado').toBeTruthy();
-  expect(coalescencia).toContain('held_run_after');
-  // Sem o job em hold como falso-positivo, o turno segue e enfileira um job novo.
+  const coalescing = calls.find((s) => s.includes('select id, payload from job_queue'));
+  expect(coalescing, 'a query de coalescência deveria ter rodado').toBeTruthy();
+  expect(coalescing).toContain('held_run_after');
+
   expect(calls.some((s) => s.includes('insert into job_queue'))).toBe(true);
 });
 
 
-/**
- * Agente pausado não pode custar dinheiro.
- *
- * Medido em VPS com o agente despublicado pela tela: UMA mensagem rodou o
- * pipeline inteiro — 6 chamadas ao LLM, ~2 centavos — e ainda produziu
- * resposta. "Pausei o agente" tem que significar "parou de gastar".
- */
-const textoSimples = { type: 'text', media_derived_status: null };
+const plainText = { type: 'text', media_derived_status: null };
 
-it('sem agente publicado e sem roteador: turno pulado ANTES de qualquer gasto', async () => {
+it("without a published agent or router, the turn is skipped BEFORE any spending", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(textoSimples, calls, { tem_agente: false, tem_roteador: false }),
+    fakePool(plainText, calls, { tem_agente: false, tem_roteador: false }),
     knobs, log,
   );
   expect(calls.some((s) => s.includes('tem_agente'))).toBe(true);
@@ -561,34 +448,27 @@ it('sem agente publicado e sem roteador: turno pulado ANTES de qualquer gasto', 
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
 });
 
-it('com agente publicado: turno segue', async () => {
+it("with a published agent, the turn proceeds", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(textoSimples, calls, { tem_agente: true, tem_roteador: false }),
+    fakePool(plainText, calls, { tem_agente: true, tem_roteador: false }),
     knobs, log,
   );
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-it('sem agente MAS com roteador que resolve alguém: turno segue (caminho genérico preservado)', async () => {
+it("without an agent BUT with a resolving router, the turn proceeds (generic path preserved)", async () => {
   const calls: string[] = [];
   process.env.__ESPERA__ = '0';
   await drainTick(
-    poolFalso(textoSimples, calls, { tem_agente: false, tem_roteador: true }),
+    fakePool(plainText, calls, { tem_agente: false, tem_roteador: true }),
     knobs, log,
   );
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-/**
- * Anti-backlog + gate de elegibilidade (migration 0203).
- *
- * `poolElegibilidade` estende o pool falso com as duas consultas novas: a de
- * supersessão (última inbound da conversa) e a de elegibilidade (gate do canal
- * + travas do contato).
- */
-function poolElegibilidade(
+function eligibilityPool(
   calls: string[],
   opts: {
     ultimaInboundId?: string;
@@ -637,35 +517,35 @@ function poolElegibilidade(
   return { query } as unknown as pg.Pool;
 }
 
-it('evento superado por inbound mais recente: turno pulado, sem job, sem gasto', async () => {
+it("an event superseded by a newer inbound skips the turn without a job or spending", async () => {
   const calls: string[] = [];
-  await drainTick(poolElegibilidade(calls, { ultimaInboundId: 'outra-mensagem-mais-nova' }), knobs, log);
+  await drainTick(eligibilityPool(calls, { ultimaInboundId: 'outra-mensagem-mais-nova' }), knobs, log);
   expect(calls.some((s) => s.includes("direction = 'inbound'"))).toBe(true);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
 });
 
-it('gate: organização não operante na leitura de elegibilidade → turno pulado, sem job', async () => {
+it("gate: a nonoperational organization at eligibility reading skips the turn without a job", async () => {
   const calls: string[] = [];
-  await drainTick(poolElegibilidade(calls, { orgStatus: 'suspended' }), knobs, log);
-  const consulta = calls.find((s) => s.includes('channel_metadata'));
-  expect(consulta, 'a consulta de elegibilidade não rodou').toBeDefined();
-  expect(consulta).toMatch(/join organizations o on o\.id = cv\.organization_id/);
+  await drainTick(eligibilityPool(calls, { orgStatus: 'suspended' }), knobs, log);
+  const query = calls.find((s) => s.includes('channel_metadata'));
+  expect(query, 'a consulta de elegibilidade não rodou').toBeDefined();
+  expect(query).toMatch(/join organizations o on o\.id = cv\.organization_id/);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
 });
 
-it("gate 'allowlist' + contato NÃO autorizado: turno pulado, sem job, sem gasto", async () => {
+it("gate 'allowlist' + UNAUTHORIZED contact: skips the turn without a job or spending", async () => {
   const calls: string[] = [];
-  await drainTick(poolElegibilidade(calls, { aiGate: 'allowlist', aiAuthorizedAt: null }), knobs, log);
+  await drainTick(eligibilityPool(calls, { aiGate: 'allowlist', aiAuthorizedAt: null }), knobs, log);
   expect(calls.some((s) => s.includes('channel_metadata'))).toBe(true);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
 });
 
-it("pré-go-live: número de teste segue e contato autorizado fora da lista para", async () => {
-  const callsPermitido: string[] = [];
+it("before go-live, a test number proceeds and an authorized contact outside the list stops", async () => {
+  const allowedCalls: string[] = [];
   await drainTick(
-    poolElegibilidade(callsPermitido, {
+    eligibilityPool(allowedCalls, {
       aiGate: 'allowlist',
       aiGateMode: 'pre_go_live',
       aiTestPhoneNumbers: ['+5585987654321'],
@@ -674,11 +554,11 @@ it("pré-go-live: número de teste segue e contato autorizado fora da lista para
     knobs,
     log,
   );
-  expect(callsPermitido.some((s) => s.includes('job_queue'))).toBe(true);
+  expect(allowedCalls.some((s) => s.includes('job_queue'))).toBe(true);
 
-  const callsBloqueado: string[] = [];
+  const blockedCalls: string[] = [];
   await drainTick(
-    poolElegibilidade(callsBloqueado, {
+    eligibilityPool(blockedCalls, {
       aiGate: 'allowlist',
       aiGateMode: 'pre_go_live',
       aiTestPhoneNumbers: ['+5585987654321'],
@@ -688,24 +568,24 @@ it("pré-go-live: número de teste segue e contato autorizado fora da lista para
     knobs,
     log,
   );
-  expect(callsBloqueado.some((s) => s.includes('job_queue'))).toBe(false);
+  expect(blockedCalls.some((s) => s.includes('job_queue'))).toBe(false);
 });
 
-it("gate 'allowlist' + contato autorizado agora: turno segue", async () => {
+it("gate 'allowlist' + contact authorized now: turn proceeds", async () => {
   const calls: string[] = [];
   await drainTick(
-    poolElegibilidade(calls, { aiGate: 'allowlist', aiAuthorizedAt: new Date().toISOString() }),
+    eligibilityPool(calls, { aiGate: 'allowlist', aiAuthorizedAt: new Date().toISOString() }),
     { ...knobs, allowlistTtlMs: 21 * 24 * 60 * 60 * 1000 },
     log,
   );
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-it("gate 'allowlist' + autorização EXPIRADA (fora do TTL): turno pulado", async () => {
+it("gate 'allowlist' + EXPIRED authorization (outside TTL): turn skipped", async () => {
   const calls: string[] = [];
-  const antiga = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
+  const old = new Date(Date.now() - 40 * 24 * 60 * 60 * 1000).toISOString();
   await drainTick(
-    poolElegibilidade(calls, { aiGate: 'allowlist', aiAuthorizedAt: antiga }),
+    eligibilityPool(calls, { aiGate: 'allowlist', aiAuthorizedAt: old }),
     { ...knobs, allowlistTtlMs: 21 * 24 * 60 * 60 * 1000 },
     log,
   );
@@ -713,16 +593,16 @@ it("gate 'allowlist' + autorização EXPIRADA (fora do TTL): turno pulado", asyn
   expect(calls.some((s) => s.includes("status = 'done'"))).toBe(true);
 });
 
-it("gate 'open' (default): contato sem autorização NÃO é barrado — comportamento de hoje", async () => {
+it("gate 'open' (default): an unauthorized contact is NOT blocked (current behavior)", async () => {
   const calls: string[] = [];
-  await drainTick(poolElegibilidade(calls, { aiGate: null, aiAuthorizedAt: null }), knobs, log);
+  await drainTick(eligibilityPool(calls, { aiGate: null, aiAuthorizedAt: null }), knobs, log);
   expect(calls.some((s) => s.includes('job_queue'))).toBe(true);
 });
 
-it("gate 'allowlist' + force_human: turno pulado mesmo com autorização", async () => {
+it("gate 'allowlist' + force_human: turn skipped even with authorization", async () => {
   const calls: string[] = [];
   await drainTick(
-    poolElegibilidade(calls, {
+    eligibilityPool(calls, {
       aiGate: 'allowlist',
       aiAuthorizedAt: new Date().toISOString(),
       forceHuman: true,
@@ -733,38 +613,23 @@ it("gate 'allowlist' + force_human: turno pulado mesmo com autorização", async
   expect(calls.some((s) => s.includes('job_queue'))).toBe(false);
 });
 
-/**
- * R7 — a consulta da "última inbound" (anti-backlog) desempata por recência
- * REAL, nunca por `id` (uuid aleatório). `order by sent_at desc nulls last, id
- * desc` elegia a mensagem ANTIGA por sorteio quando dois inbound tinham o mesmo
- * `sent_at`. A cerca guarda a cláusula seguindo o padrão do repo (migration
- * 0027): `coalesce(sent_at, created_at)`.
- */
-it("anti-backlog: ordena a última inbound por coalesce(sent_at, created_at), não por id sozinho", async () => {
+it("anti-backlog: orders the last inbound by coalesce(sent_at, created_at), not id alone", async () => {
   const calls: string[] = [];
-  await drainTick(poolElegibilidade(calls), knobs, log);
-  const consultaUltima = calls.find((s) => s.includes("direction = 'inbound'"));
-  expect(consultaUltima).toBeDefined();
-  expect(consultaUltima).toContain('coalesce(sent_at, created_at) desc');
-  expect(consultaUltima).not.toContain('nulls last');
+  await drainTick(eligibilityPool(calls), knobs, log);
+  const lastQuery = calls.find((s) => s.includes("direction = 'inbound'"));
+  expect(lastQuery).toBeDefined();
+  expect(lastQuery).toContain('coalesce(sent_at, created_at) desc');
+  expect(lastQuery).not.toContain('nulls last');
 });
 
-/**
- * #2729 — a segunda camada da regra nº 12: o skip do grupo continua sendo a
- * primeira coisa depois do run-lock, e ele só abre para a chave POR GRUPO
- * `ia_responde = true`. `false`, `null` (linha gravada por uma versão anterior,
- * coluna ainda nula) ou coluna que nem veio no SELECT continuam pulando — falha
- * fechada. A primeira camada é o evento à parte `message.group_received`, que
- * este arquivo não toca.
- */
-it('#2729: grupo só passa pela guarda do engine quando a chave por grupo libera a IA', async () => {
-  const chamadas = async (grupo: { is_group: boolean; ia_responde: boolean | null }) => {
+it("#2729: a group only passes the engine guard when its group setting allows AI", async () => {
+  const calls = async (group: { is_group: boolean; ia_responde: boolean | null }) => {
     const calls: string[] = [];
     const query = (sql: string) => {
       calls.push(sql);
       if (sql.includes('returning e.id')) return { rows: [event] };
       if (sql.includes('ai_dispatch_mode')) return { rows: [{ mode: null, status: 'active' }] };
-      if (sql.includes('is_group')) return { rows: [grupo] };
+      if (sql.includes('is_group')) return { rows: [group] };
       if (sql.includes('tem_agente')) return { rows: [{ tem_agente: true, tem_roteador: false }] };
       return { rows: [] };
     };
@@ -772,44 +637,31 @@ it('#2729: grupo só passa pela guarda do engine quando a chave por grupo libera
     return calls;
   };
 
-  const desligada = await chamadas({ is_group: true, ia_responde: false });
+  const disabled = await calls({ is_group: true, ia_responde: false });
   expect(
-    desligada.some((s) => s.includes('tem_agente')),
+    disabled.some((s) => s.includes('tem_agente')),
     'chave desligada: o grupo tem de ser pulado antes da capacidade da sessão',
   ).toBe(false);
 
-  const nula = await chamadas({ is_group: true, ia_responde: null });
-  expect(nula.some((s) => s.includes('tem_agente'))).toBe(false);
+  const nullValue = await calls({ is_group: true, ia_responde: null });
+  expect(nullValue.some((s) => s.includes('tem_agente'))).toBe(false);
 
-  const ligada = await chamadas({ is_group: true, ia_responde: true });
+  const enabled = await calls({ is_group: true, ia_responde: true });
   expect(
-    ligada.some((s) => s.includes('tem_agente')),
+    enabled.some((s) => s.includes('tem_agente')),
     'chave ligada: a guarda abre e o turno segue o caminho normal',
   ).toBe(true);
 
-  const individual = await chamadas({ is_group: false, ia_responde: null });
+  const individual = await calls({ is_group: false, ia_responde: null });
   expect(individual.some((s) => s.includes('tem_agente'))).toBe(true);
 });
 
-/**
- * #3688 — quem ENFILEIRA é quem acorda o laço da fila.
- *
- * O laço dorme até o teto de 60 s com a fila vazia (recuo exponencial). Sem
- * este aviso, o job que o drain acabou de criar espera o fim da soneca: 49,25 s
- * de atraso no claim, medidos pelo @melgarafael numa chegada 125 s depois de a
- * fila esvaziar. O teste dirige o `drainTick` inteiro e olha o EFEITO na fiação
- * (`knobs.acordarFila`) — reverter a chamada deixa os testes da soneca verdes,
- * porque eles exercitam o laço, não o produtor.
- *
- * O par de baixo é o guarda contra o conserto exagerado: acordar a cada tick,
- * sem job novo, manteria a fila no ritmo curto e devolveria o egress da #3688.
- */
-it('#3688: turno enfileirado ACORDA o laço da fila', async () => {
+it("#3688: an enqueued turn WAKES the queue loop", async () => {
   process.env.__ESPERA__ = '0';
   const calls: string[] = [];
-  const acordarFila = vi.fn();
-  // O insert DEVOLVE linha: sem ela o `enqueueJob` lança, o `drainTick` engole
-  // no catch e o teste veria "nenhum job" onde houve erro de dublê.
+  const wakeQueue = vi.fn();
+
+
   const query = vi.fn().mockImplementation((sql: string) => {
     calls.push(sql);
     if (sql.includes('returning e.id')) return { rows: [event] };
@@ -819,49 +671,43 @@ it('#3688: turno enfileirado ACORDA o laço da fila', async () => {
     if (sql.includes('insert into job_queue')) return { rows: [{ id: 'job-novo' }] };
     return { rows: [] };
   });
-  await drainTick({ query } as unknown as pg.Pool, { ...knobs, acordarFila }, log);
+  await drainTick({ query } as unknown as pg.Pool, { ...knobs, acordarFila: wakeQueue }, log);
 
   expect(calls.some((s) => s.includes('insert into job_queue')), 'nada foi enfileirado').toBe(true);
-  expect(acordarFila).toHaveBeenCalledTimes(1);
+  expect(wakeQueue).toHaveBeenCalledTimes(1);
 });
 
-it('#3688: evento consumido SEM job não acorda a fila', async () => {
+it("#3688: an event consumed WITHOUT a job does not wake the queue", async () => {
   process.env.__ESPERA__ = '0';
   const calls: string[] = [];
-  const acordarFila = vi.fn();
-  // Agente não publicado: o evento vira done e nenhum turno nasce.
+  const wakeQueue = vi.fn();
+
   await drainTick(
-    poolFalso(textoSimples, calls, { tem_agente: false, tem_roteador: false }),
-    { ...knobs, acordarFila },
+    fakePool(plainText, calls, { tem_agente: false, tem_roteador: false }),
+    { ...knobs, acordarFila: wakeQueue },
     log,
   );
 
   expect(calls.some((s) => s.includes('insert into job_queue'))).toBe(false);
-  expect(acordarFila, 'acordar sem job novo devolveria a fila ao ritmo curto').not.toHaveBeenCalled();
+  expect(wakeQueue, 'acordar sem job novo devolveria a fila ao ritmo curto').not.toHaveBeenCalled();
 });
 
-// ── #3383: a janela mudou e o job adiado não pode continuar dormindo ───────
 
-/** Terça, 22h11 em São Paulo — fora da janela 7h–22h, dentro de 0h–24h. */
-const AGORA_DA_JANELA = new Date('2026-07-28T01:11:00Z');
-const ABRIDO_PELA_JANELA = {
+
+
+const WINDOW_NOW = new Date('2026-07-28T01:11:00Z');
+const OPENED_BY_WINDOW = {
   adiado_por_janela: { tipo: 'resposta', abertura: '2026-07-29T10:00:00.000Z', janela: '7h-22h' },
 };
 
-/**
- * Pool falso que responde o caminho INTEIRO do drain — inclusive a leitura de
- * knobs (`loadChannelKnobs`, reconhecida por `k.resposta_start_hour`) e as
- * duas escritas possíveis na fila: acordar o adiado (`update job_queue`) e
- * enfileirar o turno da mensagem nova (`insert into job_queue`).
- */
-function poolDaJanela(
-  resposta: [number, number],
-  candidato: { id: string; payload: unknown } | null,
+function windowPool(
+  response: [number, number],
+  candidateItem: { id: string; payload: unknown } | null,
 ): { pool: pg.Pool; chamadas: string[] } {
-  const chamadas: string[] = [];
+  const calls: string[] = [];
   const query = vi.fn().mockImplementation((sql: string) => {
-    chamadas.push(sql);
-    if (sql.includes('returning e.id')) return { rows: [eventoDeAudio(0)] };
+    calls.push(sql);
+    if (sql.includes('returning e.id')) return { rows: [audioEvent(0)] };
     if (sql.includes('ai_dispatch_mode')) return { rows: [{ mode: null, status: 'active' }] };
     if (sql.includes('is_group')) return { rows: [{ is_group: false, ia_responde: null }] };
     if (sql.includes('tem_agente')) return { rows: [{ tem_agente: true, tem_roteador: false }] };
@@ -870,73 +716,73 @@ function poolDaJanela(
       return {
         rows: [
           {
-            resposta_start_hour: resposta[0],
-            resposta_end_hour: resposta[1],
+            resposta_start_hour: response[0],
+            resposta_end_hour: response[1],
             timezone: 'America/Sao_Paulo',
             org_timezone: null,
           },
         ],
       };
     }
-    if (sql.includes('select id, payload from job_queue')) return { rows: candidato ? [candidato] : [] };
-    if (sql.includes('update job_queue')) return { rows: [{ id: candidato?.id }], rowCount: 1 };
+    if (sql.includes('select id, payload from job_queue')) return { rows: candidateItem ? [candidateItem] : [] };
+    if (sql.includes('update job_queue')) return { rows: [{ id: candidateItem?.id }], rowCount: 1 };
     if (sql.includes('insert into job_queue')) return { rows: [{ id: 'job-novo' }] };
     return { rows: [] };
   });
-  return { pool: { query } as unknown as pg.Pool, chamadas };
+  return { pool: { query } as unknown as pg.Pool, chamadas: calls };
 }
 
-it('#3383 cenário A: janela aberta para 0h–24h — a mensagem nova NÃO entra no job adiado e ele acorda', async () => {
+it("#3383 scenario A: window open for 0h–24h — the new message does NOT join the deferred job, which wakes", async () => {
   process.env.__ESPERA__ = '0';
-  const { pool, chamadas } = poolDaJanela([0, 24], { id: 'job-adiado', payload: ABRIDO_PELA_JANELA });
-  const logLocal = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const { pool, chamadas: calls } = windowPool([0, 24], { id: 'job-adiado', payload: OPENED_BY_WINDOW });
+  const localLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-  await drainTick(pool, { ...knobs, debounceMs: 500, clock: () => AGORA_DA_JANELA }, logLocal as never);
+  await drainTick(pool, { ...knobs, debounceMs: 500, clock: () => WINDOW_NOW }, localLog as never);
 
-  // O adiado é acordado na MESMA linha — sem insert, sem segundo turno.
-  const acordar = chamadas.find((s) => s.includes('update job_queue'));
-  expect(acordar, 'o job adiado tinha de ser acordado para não dormir até o horário velho').toBeTruthy();
-  expect(acordar).toContain('run_after = now()');
-  expect(acordar, 'idempotência: só pendente e só futuro — running nunca re-arma').toContain("status = 'pending'");
-  expect(acordar).toContain('run_after > now()');
-  expect(acordar).toContain('adiado_por_janela');
-  // A mensagem das 22h40 enfileira o PRÓPrio turno, em vez de entrar no adiado.
-  expect(chamadas.some((s) => s.includes('insert into job_queue')), 'mensagem nova ganha job próprio').toBe(true);
+
+  const wake = calls.find((s) => s.includes('update job_queue'));
+  expect(wake, 'o job adiado tinha de ser acordado para não dormir até o horário velho').toBeTruthy();
+  expect(wake).toContain('run_after = now()');
+  expect(wake, 'idempotência: só pendente e só futuro — running nunca re-arma').toContain("status = 'pending'");
+  expect(wake).toContain('run_after > now()');
+  expect(wake).toContain('adiado_por_janela');
+
+  expect(calls.some((s) => s.includes('insert into job_queue')), 'mensagem nova ganha job próprio').toBe(true);
   expect(
-    logLocal.info.mock.calls.some((c) => String(c[0]).includes('não recebe carona')),
+    localLog.info.mock.calls.some((c) => String(c[0]).includes('não recebe carona')),
     'o drain tem de registrar a recusa da carona',
   ).toBe(true);
 });
 
-it('#3383 cenário B: 22h11 com janela 7h–22h fechada — a mensagem continua de carona (regressão zero)', async () => {
+it("#3383 scenario B: 22h11 with a closed 7h–22h window — the message still joins the job (zero regression)", async () => {
   process.env.__ESPERA__ = '0';
-  const { pool, chamadas } = poolDaJanela([7, 22], { id: 'job-adiado', payload: ABRIDO_PELA_JANELA });
-  const logLocal = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const { pool, chamadas: calls } = windowPool([7, 22], { id: 'job-adiado', payload: OPENED_BY_WINDOW });
+  const localLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-  await drainTick(pool, { ...knobs, debounceMs: 500, clock: () => AGORA_DA_JANELA }, logLocal as never);
+  await drainTick(pool, { ...knobs, debounceMs: 500, clock: () => WINDOW_NOW }, localLog as never);
 
-  // Ninguém acorda o adiado: ele segue para a abertura de sempre…
-  expect(chamadas.some((s) => s.includes('update job_queue')), 'janela fechada = ninguém mexe no job').toBe(false);
-  // …e a mensagem viaja de carona nele, sem turno novo (o de hoje, byte a byte).
-  expect(chamadas.some((s) => s.includes('insert into job_queue')), 'sem job novo: a mensagem é carona').toBe(false);
+
+  expect(calls.some((s) => s.includes('update job_queue')), 'janela fechada = ninguém mexe no job').toBe(false);
+
+  expect(calls.some((s) => s.includes('insert into job_queue')), 'sem job novo: a mensagem é carona').toBe(false);
   expect(
-    logLocal.info.mock.calls.some((c) => String(c[0]).includes('rajada coalescida em job pendente')),
+    localLog.info.mock.calls.some((c) => String(c[0]).includes('rajada coalescida em job pendente')),
   ).toBe(true);
 });
 
-it('#3383: a abertura da janela não desmonta a coalescência normal — só o ADIADO é solto', async () => {
+it("#3383: opening the window does not dismantle normal coalescing; only the DEFERRED job is released", async () => {
   process.env.__ESPERA__ = '0';
-  const { pool, chamadas } = poolDaJanela([0, 24], {
+  const { pool, chamadas: calls } = windowPool([0, 24], {
     id: 'job-de-debounce',
     payload: { conversation_id: '11111111-1111-4111-8111-111111111111' },
   });
-  const logLocal = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+  const localLog = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
 
-  await drainTick(pool, { ...knobs, debounceMs: 500, clock: () => AGORA_DA_JANELA }, logLocal as never);
+  await drainTick(pool, { ...knobs, debounceMs: 500, clock: () => WINDOW_NOW }, localLog as never);
 
-  expect(chamadas.some((s) => s.includes('update job_queue')), 'job sem rastro de adiamento não é acordado').toBe(false);
-  expect(chamadas.some((s) => s.includes('insert into job_queue')), 'mensagens juntas seguem virando UM job').toBe(false);
+  expect(calls.some((s) => s.includes('update job_queue')), 'job sem rastro de adiamento não é acordado').toBe(false);
+  expect(calls.some((s) => s.includes('insert into job_queue')), 'mensagens juntas seguem virando UM job').toBe(false);
   expect(
-    logLocal.info.mock.calls.some((c) => String(c[0]).includes('rajada coalescida em job pendente')),
+    localLog.info.mock.calls.some((c) => String(c[0]).includes('rajada coalescida em job pendente')),
   ).toBe(true);
 });

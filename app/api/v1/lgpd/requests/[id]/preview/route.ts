@@ -1,16 +1,6 @@
-/**
- * GET /api/v1/lgpd/requests/[id]/preview
- *
- * Dry-run preview: returns COUNTS + SAMPLE (10 rows per category) of the data
- * that would be exported or redacted for this request.
- *
- * PII masking: email a***@domain, phone (**) ****-last4, CPF NEVER returned.
- * Does NOT write to DB.
- *
- * Auth: cookie session, role >= admin.
- */
+/** GET /api/v1/lgpd/requests/[id]/preview */
 import { randomUUID } from "node:crypto";
-import { valorDaInstalacao } from "@/lib/instalacao/config";
+import { installationValue } from "@/lib/installation/config";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
@@ -18,7 +8,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { collectExportData } from "@/lib/lgpd/export-collector";
 import { maskEmail, maskPhone } from "@/lib/lgpd/mask";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +27,7 @@ export async function GET(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const { id } = await params;
@@ -56,15 +46,14 @@ export async function GET(
     return fail("internal_error", reqErr.message, 500, { requestId });
   }
   if (!request) {
-    return fail("not_found", t("Solicitação não encontrada."), 404, { requestId });
+    return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
   // collectExportData — read-only, never writes
   const payload = await collectExportData({
-      // O piso do encarregado é resolvido AQUI e injetado: o coletor de LGPD
-      // não consulta configuração, para a coleta sem identificador continuar
-      // visitando só `organizations` (tests/invariants/agenda-meet-export).
-      dpoDaInstalacao: (await valorDaInstalacao("LGPD_DPO_EMAIL")).valor?.trim() || null,
+      // Resolve the data protection officer fallback HERE and inject it: the LGPD
+      // collector does not look up settings, so collection without an identifier still …
+      dpoDaInstalacao: (await installationValue("LGPD_DPO_EMAIL")).valor?.trim() || null,
     organizationId: orgId,
     requestId: id,
     contactId: request.contact_id,
@@ -109,8 +98,8 @@ export async function GET(
       ...m,
       // Mask message body if it contains likely PII patterns — keep structural info
       body: m.body ? "[masked]" : null,
-      // A transcrição/OCR da mídia é o mesmo conteúdo do titular em outra forma:
-      // mascara pela mesma régua do `body`, senão o spread acima a entrega crua.
+      // Media transcripts and OCR are the same data subject content in another form:
+      // mask them like `body`, or the spread above would return them raw.
       media_derived_text: m.media_derived_text ? "[masked]" : null,
     })),
     leads: payload.leads.slice(0, SAMPLE_LIMIT),

@@ -8,9 +8,9 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
-import { useIdioma } from "@/lib/i18n/IdiomaProvider";
-import { DESTINOS_PERMITIDOS, type ExtensionCapability } from "@/lib/extensions/capacidades";
-import { portasLegiveis } from "@/lib/extensions/portas-legiveis";
+import { useIdioma } from "@/lib/i18n/LanguageProvider";
+import { ALLOWED_DESTINATIONS, type ExtensionCapability } from "@/lib/extensions/capabilities";
+import { readablePorts } from "@/lib/extensions/entry-points-readable";
 import { localize, type ExtensionManifest } from "@/lib/extensions/manifest";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 import {
@@ -49,14 +49,13 @@ export function ExtensionGuide({
   const [guideFresh, setGuideFresh] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  // O código decide o que a tela oferece: removida de todas as organizações não tem "tente de novo".
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [openingCard, setOpeningCard] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const requestSequence = useRef(0);
   const activeRequest = useRef<AbortController | null>(null);
 
-  const carregar = useCallback(
+  const load = useCallback(
     async (quiet = false) => {
       const sequence = ++requestSequence.current;
       const requestedOrganization = organizationId;
@@ -88,7 +87,7 @@ export function ExtensionGuide({
       ) {
         setGuide(null);
         setError(
-          t("A organização ativa mudou em outra aba. Recarregue a página antes de continuar."),
+          t("The active organization changed in another tab. Reload the page before continuing."),
         );
         setErrorCode("extension_context_changed");
         router.refresh();
@@ -103,24 +102,24 @@ export function ExtensionGuide({
   );
 
   useEffect(() => {
-    const initialLoad = window.setTimeout(() => void carregar(), 0);
+    const initialLoad = window.setTimeout(() => void load(), 0);
     return () => {
       window.clearTimeout(initialLoad);
       activeRequest.current?.abort();
     };
-  }, [carregar]);
+  }, [load]);
 
   useEffect(() => {
-    const refresh = () => void carregar(true);
+    const refresh = () => void load(true);
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [carregar]);
+  }, [load]);
 
-  async function abrirPorta(cardId: string, capability: ExtensionCapability) {
+  async function openEntry(cardId: string, capability: ExtensionCapability) {
     if (!guide || !guideFresh) return;
     setOpeningCard(cardId);
     setActionError(null);
@@ -132,7 +131,6 @@ export function ExtensionGuide({
           "content-type": "application/json",
           [EXPECTED_ORGANIZATION_HEADER]: organizationId,
         },
-        // O card vai junto: depois de uma troca de versão, a rota confere que ele ainda existe.
         body: JSON.stringify({ capability, expected_revision: guide.revision, card_id: cardId }),
       },
     );
@@ -145,15 +143,11 @@ export function ExtensionGuide({
         router.refresh();
         return;
       }
-      await carregar(true);
+      await load(true);
       return;
     }
-    // A tela RECONFERE o destino contra a lista fechada do host. O servidor já resolve a
-    // capacidade por mapa constante; esta segunda conferência existe para que uma resposta
-    // adulterada no meio do caminho não vire navegação. Comparar contra a lista, e não
-    // contra um prefixo, é o que impede `/app/settings/...` de passar.
-    if (!DESTINOS_PERMITIDOS.includes(result.data.href)) {
-      setActionError(t("O servidor devolveu um destino que esta extensão não pode abrir."));
+    if (!ALLOWED_DESTINATIONS.includes(result.data.href)) {
+      setActionError(t("The server returned a destination that this extension can't open."));
       return;
     }
     router.push(result.data.href);
@@ -164,7 +158,7 @@ export function ExtensionGuide({
       <main className="mx-auto w-full max-w-4xl p-4 sm:p-6" data-testid="extension-guide-loading">
         <Card className="flex items-center gap-3 p-5 text-sm text-muted-foreground">
           <CircleNotch className="animate-spin" aria-hidden />
-          {t("Conferindo se o guia continua ativo…")}
+          {t("Checking whether the guide is still active…")}
         </Card>
       </main>
     );
@@ -179,26 +173,26 @@ export function ExtensionGuide({
       >
         <Card className="border-warning/40 bg-warning-bg p-5 sm:p-6" role="alert">
           <Warning size={24} weight="duotone" aria-hidden className="text-warning-fg" />
-          <h1 className="mt-3 text-xl font-semibold">{t("Este guia não está disponível")}</h1>
+          <h1 className="mt-3 text-xl font-semibold">{t("This guide isn't available")}</h1>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-            {error ?? t("Não foi possível confirmar o estado atual desta extensão.")}
+            {error ?? t("We couldn't confirm the current state of this extension.")}
           </p>
           {removed ? null : (
             <p className="mt-2 text-sm text-muted-foreground">
-              {t("Volte à gestão para conferir se ela está ativa e qual é o próximo passo.")}
+              {t("Go back to management to check whether it's active and what the next step is.")}
             </p>
           )}
           <div className="mt-5 flex flex-col gap-2 sm:flex-row">
             <Button asChild variant="outline">
               <Link href="/app/extensions">
                 <CaretLeft aria-hidden />
-                {t("Voltar às extensões")}
+                {t("Back to extensions")}
               </Link>
             </Button>
             {removed ? null : (
-              <Button onClick={() => void carregar()}>
+              <Button onClick={() => void load()}>
                 <ArrowsClockwise aria-hidden />
-                {t("Tentar novamente")}
+                {t("Try again")}
               </Button>
             )}
           </div>
@@ -216,7 +210,6 @@ export function ExtensionGuide({
     return 0;
   });
   const compact = guide.configuration.density === "compact";
-  // Um link para um card que a versão vigente não tem: antes o destaque só se perdia, calado.
   const missingCard =
     selectedCardId !== undefined && !cards.some((card) => card.id === selectedCardId);
 
@@ -230,13 +223,13 @@ export function ExtensionGuide({
         className="inline-flex w-fit items-center gap-1.5 rounded-sm text-sm font-medium text-muted-foreground hover:text-text focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden"
       >
         <CaretLeft aria-hidden />
-        {t("Voltar às extensões")}
+        {t("Back to extensions")}
       </Link>
 
       <header className="overflow-hidden rounded-xl border border-border bg-surface shadow-xs">
         <div className="border-b border-border bg-accent-soft/45 px-5 py-4 sm:px-7">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="success">{t("Ativa")}</Badge>
+            <Badge variant="success">{t("Active")}</Badge>
             <span className="font-mono text-xs text-muted-foreground">v{guide.version}</span>
           </div>
         </div>
@@ -248,7 +241,7 @@ export function ExtensionGuide({
           {displayTitle.fallback || displaySummary.fallback ? <FallbackNotice /> : null}
           <div className="mt-4 flex items-center gap-2 text-xs text-muted-foreground">
             <ListChecks size={16} weight="duotone" aria-hidden className="text-accent" />
-            {portasLegiveis(guide.manifest.permissions, t)}
+            {readablePorts(guide.manifest.permissions, t)}
           </div>
         </div>
       </header>
@@ -256,7 +249,7 @@ export function ExtensionGuide({
       {missingCard ? (
         <Card className="border-info/40 bg-info-bg p-4" role="status" data-testid="extension-guide-missing-card">
           <p className="text-sm">
-            {t("O card indicado não existe na versão {versao} desta extensão.").replace(
+            {t("The indicated card doesn't exist in version {versao} of this extension.").replace(
               "{versao}",
               guide.version,
             )}
@@ -266,10 +259,10 @@ export function ExtensionGuide({
 
       {actionError ? (
         <Card className="border-warning/40 bg-warning-bg p-4" role="alert">
-          <p className="text-sm font-medium">{t("A ação não foi aberta")}</p>
+          <p className="text-sm font-medium">{t("The action wasn't opened")}</p>
           <p className="mt-1 text-sm text-muted-foreground">{actionError}</p>
           <p className="mt-2 text-xs text-muted-foreground">
-            {t("O estado foi conferido novamente. Revise o guia antes de tentar outra vez.")}
+            {t("The state was checked again. Review the guide before trying again.")}
           </p>
         </Card>
       ) : null}
@@ -337,18 +330,18 @@ export function ExtensionGuide({
                 <Button
                   disabled={openingCard !== null || !guideFresh}
                   data-testid={`extension-open-${card.id}`}
-                  onClick={() => void abrirPorta(card.id, card.action.capability)}
+                  onClick={() => void openEntry(card.id, card.action.capability)}
                 >
                   {openingCard === card.id ? (
                     <CircleNotch className="animate-spin" aria-hidden />
                   ) : (
                     <ArrowRight aria-hidden />
                   )}
-                  {openingCard === card.id ? t("Conferindo acesso…") : action.text}
+                  {openingCard === card.id ? t("Checking access…") : action.text}
                 </Button>
                 <p className="mt-2 text-xs text-muted-foreground">
                   {t(
-                    "A ativação e a permissão serão verificadas novamente antes de abrir Tarefas.",
+                    "Activation and permission will be checked again before opening Tasks.",
                   )}
                 </p>
               </div>
@@ -364,7 +357,7 @@ function FallbackNotice() {
   const t = useT();
   return (
     <p className="mt-2 text-xs text-warning-fg">
-      {t("Parte deste conteúdo está disponível apenas em português.")}
+      {t("Part of this content is available only in Portuguese.")}
     </p>
   );
 }

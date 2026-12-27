@@ -1,21 +1,21 @@
--- manifest: **Os avisos da Central cuja chave é o TÍTULO (`kind` `other` sem ref própria ou ancorados na credencial de IA) não abrem em dobro quando dois escritores concorrem (issue #880; a nota do próprio `lib/ai/decisao/aviso.ts` pedia exatamente este índice).** `avisarFaltaDeSaldo` (saldo), o aviso do Jev (`lib/ai/decisao/aviso.ts`), a recusa por endereço sem chave da empresa (`run-model-call.ts`) e o laço do event-log (`aviso-do-laco.ts`) deduplicam com pergunta-e-escrita por título (`select`-e-`insert`/`where not exists`) e rodam concorrentes — o worker roda jobs em PARALELO (`runJob` não é awaited) e o aviso do Jev é aberto por dois drenos. Índice único parcial `agent_inbox_other_por_titulo_aberto_unico` em `(organization_id, kind, title)` `where status = 'open' and kind = 'other' and (ref_kind is null or ref_kind = 'ai_provider_credential')` — o `ref_kind` é o discriminador: os avisos de grão PRÓPRIO ficam fora (`lead` abre um por negócio com o MESMO título; `agent_case`, `number_health`, `janela_de_envio_fechada`, `cache_hit_ratio` e as escalações também). A pergunta de NULLS da #880 não se aplica: as refs não entram na chave (o grão é o título). `status` fora da chave: a linha resolvida sai do índice e a reabertura continua. Cópias abertas repetidas são RESOLVIDAS antes do índice (fica a mais antiga; nenhuma é apagada — régua da 0064). Os quatro escritores tratam `23505` como "já havia aviso" (o `insertInboxItem` devolve `null`; os outros logam e seguem). Aditiva e idempotente; apêndice no fim do `baseline.sql`. Gates: `tests/invariants/avisos-other-por-titulo-nao-abrem-em-dobro.test.ts` e `tests/invariants/avisos-other-por-titulo-atualizacao-resolve-copias.test.ts`.
+-- manifest: **Os avisos da Central cuja chave é o TÍTULO (`kind` `other` sem ref própria ou ancorados na credencial de IA) não abrem em dobro quando dois escritores concorrem (issue #880; a nota do próprio `lib/ai/decision/notice.ts` pedia exatamente este índice).** `avisarFaltaDeSaldo` (saldo), o aviso do Jev (`lib/ai/decision/notice.ts`), a recusa por endereço sem chave da empresa (`run-model-call.ts`) e o laço do event-log (`aviso-do-laco.ts`) deduplicam com pergunta-e-escrita por título (`select`-e-`insert`/`where not exists`) e rodam concorrentes — o worker roda jobs em PARALELO (`runJob` não é awaited) e o aviso do Jev é aberto por dois drenos. Índice único parcial `agent_inbox_other_por_titulo_aberto_unico` em `(organization_id, kind, title)` `where status = 'open' and kind = 'other' and (ref_kind is null or ref_kind = 'ai_provider_credential')` — o `ref_kind` é o discriminador: os avisos de grão PRÓPRIO ficam fora (`lead` abre um por negócio com o MESMO título; `agent_case`, `number_health`, `janela_de_envio_fechada`, `cache_hit_ratio` e as escalações também). A pergunta de NULLS da #880 não se aplica: as refs não entram na chave (o grão é o título). `status` fora da chave: a linha resolvida sai do índice e a reabertura continua. Cópias abertas repetidas são RESOLVIDAS antes do índice (fica a mais antiga; nenhuma é apagada — régua da 0064). Os quatro escritores tratam `23505` como "já havia aviso" (o `insertInboxItem` devolve `null`; os outros logam e seguem). Aditiva e idempotente; apêndice no fim do `baseline.sql`. Gates: `tests/invariants/notices-other-by-title-not-open-in-double.test.ts` e `tests/invariants/notices-other-by-title-update-resolve-copias.test.ts`.
 -- 0539: os avisos da Central cuja chave é o TÍTULO não abrem em dobro
 -- (issue #880, a família que a 0491, a 0527, a 0538 e agora esta fecham).
 --
 -- QUATRO ESCRITORES, UM GRÃO SÓ. Todos deduplicam por (organização, kind,
 -- título) e todos fazem PERGUNTA e ESCRITA separadas:
 --
---   * `avisarFaltaDeSaldo` (`lib/agent-engine/queue/espera-de-saldo.ts`) usa o
+--   * `avisarFaltaDeSaldo` (`lib/agent-engine/queue/credit-wait.ts`) usa o
 --     modo `kind_e_titulo` do `insertInboxItem` — a guarda é `insert ... where
 --     not exists`, mas sem índice que a sustente em corrida;
---   * o aviso do Jev (`lib/ai/decisao/aviso.ts`) faz SELECT e depois INSERT, e
+--   * o aviso do Jev (`lib/ai/decision/notice.ts`) faz SELECT e depois INSERT, e
 --     a nota do PRÓPRIO arquivo já dizia: "Fecha de vez só com índice único
 --     parcial (org, título) em `kind='other' and status='open'`, que é migration
 --     e exige antes deduplicar os avisos abertos de todo clone";
 --   * a recusa por endereço sem chave da empresa
 --     (`lib/agent-engine/edge/llm/run-model-call.ts`) repete o desenho — o
 --     comentário do aviso do Jev cita as duas como a MESMA corrida;
---   * o laço do event-log (`lib/event-log/aviso-do-laco.ts`) faz select-e-insert
+--   * o laço do event-log (`lib/event-log/loop-notice.ts`) faz select-e-insert
 --     por título e já filtra as organizações que têm aviso aberto.
 --
 -- E ELES SÃO CONCORRENTES: o worker roda jobs em PARALELO (main.ts chama

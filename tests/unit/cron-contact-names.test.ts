@@ -2,48 +2,39 @@ import { readFileSync } from "node:fs";
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * O cron que copia o nome salvo na agenda do celular para a ficha.
- *
- * O webhook só traz o apelido do perfil. Contato salvo no aparelho chega na
- * inbox como telefone. Duas regras, as mesmas do irmão que descobre o número:
- * anonimizado nunca é tocado, e a tentativa é carimbada mesmo sem nome — senão
- * a fila não gira.
- */
-
 const ops: { tabela: string; op: string; payload?: unknown; filtros: [string, unknown][] }[] = [];
-let contatos: Record<string, unknown>[] = [];
-let sessao: Record<string, unknown> | null = null;
-let agenda: { agenda: string | null; perfil: string | null } | null = { agenda: "Cliente da obra", perfil: null };
+let contacts: Record<string, unknown>[] = [];
+let session: Record<string, unknown> | null = null;
+let calendar: { agenda: string | null; perfil: string | null } | null = { agenda: "Cliente da obra", perfil: null };
 let lookupLanca = false;
-let aoConsultar: () => void = () => {};
+let toQuery: () => void = () => {};
 const auditou = vi.fn();
 
-function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
-  const filtros: [string, unknown][] = [];
-  const registro = { tabela, op, payload, filtros };
-  ops.push(registro);
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
+  const filters: [string, unknown][] = [];
+  const record = { tabela: table, op, payload, filtros: filters };
+  ops.push(record);
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "then") {
           return (okFn: (v: unknown) => unknown) =>
             okFn(
-              tabela === "contacts" && op === "select"
-                ? { data: contatos, error: null }
+              table === "contacts" && op === "select"
+                ? { data: contacts, error: null }
                 : { data: [{ id: "x" }], error: null },
             );
         }
         if (prop === "maybeSingle") {
           return async () => ({
-            data: sessao ? { channel_sessions: sessao } : null,
+            data: session ? { channel_sessions: session } : null,
             error: null,
           });
         }
         return (...args: unknown[]) => {
           if (["eq", "is", "not", "or"].includes(String(prop))) {
-            filtros.push([`${String(prop)}:${String(args[0])}`, args[1]]);
+            filters.push([`${String(prop)}:${String(args[0])}`, args[1]]);
           }
           return proxy;
         };
@@ -55,9 +46,9 @@ function chain(tabela: string, op: string, payload?: unknown): Record<string, un
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => ({
-      select: () => chain(tabela, "select"),
-      update: (payload: unknown) => chain(tabela, "update", payload),
+    from: (table: string) => ({
+      select: () => chain(table, "select"),
+      update: (payload: unknown) => chain(table, "update", payload),
     }),
   }),
 }));
@@ -69,9 +60,9 @@ vi.mock("@/lib/channels", async (orig) => {
     getAdapter: () => ({
       provider: "waha",
       resolveAddressBookName: async () => {
-        aoConsultar();
+        toQuery();
         if (lookupLanca) throw new Error("rede caiu");
-        return agenda;
+        return calendar;
       },
     }),
   };
@@ -83,20 +74,20 @@ vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 
 const { GET } = await import("@/app/api/v1/cron/contact-names/route");
 
-const chamar = (secret = "s3cr3t") =>
+const call = (secret = "s3cr3t") =>
   GET(
     new Request("http://localhost/api/v1/cron/contact-names", {
       headers: secret ? { authorization: `Bearer ${secret}` } : {},
     }) as never,
   );
 
-const filtrosDo = (op: string) =>
+const filtersDo = (op: string) =>
   ops.filter((o) => o.tabela === "contacts" && o.op === op).flatMap((o) => o.filtros.map(([k]) => k));
 
 beforeEach(() => {
   ops.length = 0;
   auditou.mockClear();
-  contatos = [
+  contacts = [
     {
       id: "c1",
       organization_id: "org",
@@ -109,34 +100,34 @@ beforeEach(() => {
       organizations: { status: "active" },
     },
   ];
-  sessao = { provider: "waha", waha_session_name: "sess", status: "WORKING", archived_at: null };
-  agenda = { agenda: "Cliente da obra", perfil: null };
+  session = { provider: "waha", waha_session_name: "sess", status: "WORKING", archived_at: null };
+  calendar = { agenda: "Cliente da obra", perfil: null };
   lookupLanca = false;
-  aoConsultar = () => {};
+  toQuery = () => {};
   vi.restoreAllMocks();
 });
 
 describe("auth", () => {
-  it("sem segredo é 403 e NÃO varre nada", async () => {
-    const r = await chamar("");
+  it("without secret it is 403 and does NOT scan anything", async () => {
+    const r = await call("");
     expect(r.status).toBe(403);
     expect(ops).toHaveLength(0);
     expect(auditou).not.toHaveBeenCalled();
   });
 });
 
-describe("o nome da agenda", () => {
-  it("grava o nome salvo no campo da equipe e carimba a tentativa", async () => {
-    const r = await chamar();
+describe("the name of the calendar", () => {
+  it("writes the saved name in the team field and stamps the attempt", async () => {
+    const r = await call();
     expect(await r.json()).toMatchObject({ data: { preenchidos: 1 } });
     const up = ops.find((o) => o.tabela === "contacts" && o.op === "update");
     expect(up?.payload).toMatchObject({ address_book_name: "Cliente da obra" });
     expect(up?.payload).toHaveProperty("name_lookup_at");
   });
 
-  it("o nome da agenda NUNCA vai para name nem display_name (é o que o {{nome}} lê)", async () => {
-    agenda = { agenda: "Maria caloteira", perfil: "Maria" };
-    await chamar();
+  it("the name of the calendar NEVER goes to name nor display_name (that's what {{name}} reads)", async () => {
+    calendar = { agenda: "Maria caloteira", perfil: "Maria" };
+    await call();
     const ups = ops.filter((o) => o.tabela === "contacts" && o.op === "update");
     expect(ups).toHaveLength(1);
     const payload = ups[0]?.payload as Record<string, unknown>;
@@ -145,15 +136,15 @@ describe("o nome da agenda", () => {
     expect(JSON.stringify({ ...payload, address_book_name: undefined })).not.toContain("caloteira");
   });
 
-  it("não substitui nome que a ficha ganhou no meio do lote", async () => {
-    await chamar();
-    expect(filtrosDo("update")).toContain("is:name");
-    expect(filtrosDo("update")).toContain("is:address_book_name");
+  it("does not replace the name that the token received in the middle of the batch", async () => {
+    await call();
+    expect(filtersDo("update")).toContain("is:name");
+    expect(filtersDo("update")).toContain("is:address_book_name");
   });
 
-  it("sem nome na agenda carimba e não inventa", async () => {
-    agenda = { agenda: null, perfil: null };
-    const r = await chamar();
+  it("without a name on the agenda, stamp it and don't make it up", async () => {
+    calendar = { agenda: null, perfil: null };
+    const r = await call();
     expect(await r.json()).toMatchObject({ data: { sem_nome: 1, preenchidos: 0 } });
     const up = ops.find((o) => o.tabela === "contacts" && o.op === "update");
     expect(up?.payload).not.toHaveProperty("name");
@@ -162,8 +153,8 @@ describe("o nome da agenda", () => {
     expect(auditou).not.toHaveBeenCalled();
   });
 
-  it("rodada que preencheu alguém deixa rastro", async () => {
-    await chamar();
+  it("round that someone filled leaves a trace", async () => {
+    await call();
     expect(auditou).toHaveBeenCalledTimes(1);
     expect(auditou.mock.calls[0]?.[0]).toMatchObject({
       action: "contact.address_book_name_filled",
@@ -172,87 +163,87 @@ describe("o nome da agenda", () => {
     });
   });
 
-  it("audita uma linha por empresa, na trilha de cada uma", async () => {
-    const base = contatos[0]!;
-    contatos = [base, { ...base, id: "c2", organization_id: "org-b" }, { ...base, id: "c3" }];
-    await chamar();
-    const porOrg = auditou.mock.calls.map((c) => [
+  it("audits one line per company, on each track", async () => {
+    const base = contacts[0]!;
+    contacts = [base, { ...base, id: "c2", organization_id: "org-b" }, { ...base, id: "c3" }];
+    await call();
+    const byOrg = auditou.mock.calls.map((c) => [
       (c[0] as { organizationId: string }).organizationId,
       (c[0] as { metadata: { preenchidos: number } }).metadata.preenchidos,
     ]);
-    expect(porOrg.sort()).toEqual([
+    expect(byOrg.sort()).toEqual([
       ["org", 2],
       ["org-b", 1],
     ]);
   });
 
-  it("lookup que lança não derruba o lote e carimba", async () => {
+  it("lookup that launches does not drop the batch and stamps", async () => {
     lookupLanca = true;
-    const r = await chamar();
+    const r = await call();
     expect(r.status).toBe(200);
     expect(ops.some((o) => o.tabela === "contacts" && o.op === "update")).toBe(true);
   });
 });
 
 describe("LGPD e escopo", () => {
-  it("não varre anonimizado e confere de novo na gravação", async () => {
-    await chamar();
-    expect(filtrosDo("select")).toContain("eq:is_anonymized");
-    expect(filtrosDo("update")).toContain("eq:is_anonymized");
+  it("does not scan anonymized and checks the recording again", async () => {
+    await call();
+    expect(filtersDo("select")).toContain("eq:is_anonymized");
+    expect(filtersDo("update")).toContain("eq:is_anonymized");
   });
 
-  it("só ficha de pessoa ainda sem nome", async () => {
-    await chamar();
-    const f = filtrosDo("select");
+  it("just a record of a person with no name yet", async () => {
+    await call();
+    const f = filtersDo("select");
     expect(f).toContain("is:name");
     expect(f).toContain("is:address_book_name");
     expect(f).toContain("eq:kind");
   });
 
-  it("deixa de fora o contato pessoal, na seleção e na gravação", async () => {
-    await chamar();
-    expect(filtrosDo("select")).toContain("eq:is_personal");
-    expect(filtrosDo("update")).toContain("eq:is_personal");
+  it("leaves out personal contact, in selection and recording", async () => {
+    await call();
+    expect(filtersDo("select")).toContain("eq:is_personal");
+    expect(filtersDo("update")).toContain("eq:is_personal");
   });
 
-  it("empresa parada fica fora da seleção, no banco e no cinto", async () => {
-    await chamar();
-    expect(filtrosDo("select")).toContain("eq:organizations.status");
+  it("stopped company is left out of the selection, on the bench and in the belt", async () => {
+    await call();
+    expect(filtersDo("select")).toContain("eq:organizations.status");
 
     ops.length = 0;
-    contatos = [{ ...contatos[0]!, organizations: { status: "suspended" } }];
-    const r = await chamar();
+    contacts = [{ ...contacts[0]!, organizations: { status: "suspended" } }];
+    const r = await call();
     expect(await r.json()).toMatchObject({ data: { varridos: 0, preenchidos: 0 } });
     expect(ops.some((o) => o.tabela === "contacts" && o.op === "update")).toBe(false);
   });
 
-  it("passado o prazo, para e não carimba quem não visitou", async () => {
-    let agora = 1_000_000;
-    vi.spyOn(Date, "now").mockImplementation(() => agora);
-    aoConsultar = () => {
-      agora += 46_000;
+  it("after the deadline, stop and do not stamp those who did not visit", async () => {
+    let now = 1_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => now);
+    toQuery = () => {
+      now += 46_000;
     };
-    contatos = [contatos[0]!, { ...contatos[0]!, id: "c2" }];
-    const r = await chamar();
+    contacts = [contacts[0]!, { ...contacts[0]!, id: "c2" }];
+    const r = await call();
     expect(await r.json()).toMatchObject({ data: { varridos: 1, interrompida: true } });
     expect(ops.filter((o) => o.tabela === "contacts" && o.op === "update")).toHaveLength(1);
   });
 
-  it("canal fora do ar carimba sem perguntar nome", async () => {
-    sessao = { provider: "waha", waha_session_name: "s", status: "STOPPED", archived_at: null };
-    expect(await (await chamar()).json()).toMatchObject({ data: { sem_canal: 1, preenchidos: 0 } });
+  it("channel off air stamps without asking name", async () => {
+    session = { provider: "waha", waha_session_name: "s", status: "STOPPED", archived_at: null };
+    expect(await (await call()).json()).toMatchObject({ data: { sem_canal: 1, preenchidos: 0 } });
   });
 });
 
 describe("o encanamento", () => {
-  it("não nomeia o provider — pede as colunas ao seam", () => {
-    const fonte = readFileSync("app/api/v1/cron/contact-names/route.ts", "utf8");
-    expect(fonte).toContain("CHANNEL_SESSION_REF_COLUMNS");
-    expect(fonte).toContain("resolveSessionRef");
-    expect(fonte).not.toMatch(/waha/i);
+  it("does not name the provider — requests the columns from seam", () => {
+    const source = readFileSync("app/api/v1/cron/contact-names/route.ts", "utf8");
+    expect(source).toContain("CHANNEL_SESSION_REF_COLUMNS");
+    expect(source).toContain("resolveSessionRef");
+    expect(source).not.toMatch(/waha/i);
   });
 
-  it("está agendado", () => {
+  it("is scheduled", () => {
     const compose = readFileSync("docker/scheduler/entrypoint.sh", "utf8");
     expect(compose).toMatch(/cron\/contact-names/);
   });

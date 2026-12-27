@@ -4,16 +4,16 @@ import { z } from "zod";
 
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { fail, ok } from "@/lib/api/wrappers";
-import { lerCorpoComTeto } from "@/lib/api/corpo-com-teto";
+import { readSizeLimitedBody } from "@/lib/api/body-with-cap";
 import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
-import { settingsDoFunil } from "@/lib/leads/campos-exigidos";
+import { pipelineSettings } from "@/lib/leads/fields-exigidos";
 import { emitLeadActivity } from "@/lib/leads/activity-emitter";
-import { camposDoFunil, escopoDoCampo } from "@/lib/leads/campos-do-funil";
+import { pipelineFields, fieldScope } from "@/lib/leads/pipeline-fields";
 import { customFieldSchema } from "@/lib/schemas/settings";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { logger } from "@/lib/logger";
 import { isLeadAttachmentPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 
@@ -45,22 +45,22 @@ export interface LeadAttachment {
   uploaded_at?: string;
 }
 
-// A MESMA régua da chave que o funil aceita ao cadastrar o campo: a chave entra
-// no caminho do objeto no Storage.
+// The SAME key rule the pipeline accepts when registering the field: the key goes
+// into the object's Storage path.
 const PostSchema = z.object({
   field_key: customFieldSchema.shape.key,
 });
 
 const DeleteSchema = z.object({
-  field_key: z.string().trim().min(1, "field_key é obrigatório."),
-  attachment_id: z.string().uuid("attachment_id inválido."),
+  field_key: z.string().trim().min(1, "field_key is required."),
+  attachment_id: z.string().uuid("invalid attachment_id."),
 });
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, "_");
 }
 
-function serializarAnexo(row: {
+function serializeAttachment(row: {
   id: string;
   file_name: string;
   storage_path: string;
@@ -82,12 +82,11 @@ function serializarAnexo(row: {
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
-  // LER o anexo é ler o negócio (#3431): quem enxerga o lead enxerga o
-  // documento dele — o `viewer` inclusive. A escrita (POST/DELETE, abaixo)
-  // segue em `agent`: lista é leitura, upload e remoção não são.
+    // READING the attachment is reading the deal (#3431): whoever can see the lead can see its
+    // document — including `viewer`.
   const authz = await requireRole("viewer", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: leadId } = await ctx.params;
   const orgId = authz.org.orgId;
 
@@ -96,7 +95,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
 
-  // Verifica existência e posse do lead
+    // Checks that the lead exists and is owned by the caller.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id")
@@ -105,7 +104,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (leadErr || !lead) {
-    return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+    return fail("not_found", t("Lead not found."), 404, { requestId });
   }
 
   let query = supabase
@@ -122,10 +121,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { data: rows, error: rowsErr } = await query;
   if (rowsErr) {
     logger.error("[leads/attachments] erro ao listar anexos", { error: rowsErr.message, requestId });
-    return fail("internal_error", t("Falha ao buscar anexos."), 500, { requestId });
+    return fail("internal_error", t("Failed to fetch attachments."), 500, { requestId });
   }
 
-  const files = (rows ?? []).map((r) => serializarAnexo(r, leadId));
+  const files = (rows ?? []).map((r) => serializeAttachment(r, leadId));
   return ok({ files }, { requestId });
 }
 
@@ -136,20 +135,20 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: leadId } = await ctx.params;
   const orgId = authz.org.orgId;
 
-  // 1 MB de folga para o envelope multipart; o file.size abaixo é o check do anexo.
-  const corpo = await lerCorpoComTeto(req, MAX_BYTES + 1_048_576, {
+    // 1 MB of slack for the multipart envelope; file.size below checks the attachment.
+  const body = await readSizeLimitedBody(req, MAX_BYTES + 1_048_576, {
     requestId,
     idioma: authz.user.idioma,
-    acimaDoTeto: t("O arquivo excede o limite de 50 MB."),
+    acimaDoTeto: t("The file exceeds the 50 MB limit."),
   });
-  if (!corpo.ok) return corpo.response;
-  const form = await corpo.corpo.formData().catch(() => null);
+  if (!body.ok) return body.response;
+  const form = await body.corpo.formData().catch(() => null);
   if (!form) {
-    return fail("validation_failed", t("Requisição multipart inválida."), 400, { requestId });
+    return fail("validation_failed", t("Invalid multipart request."), 400, { requestId });
   }
 
   const file = form.get("file");
@@ -157,7 +156,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const parsed = PostSchema.safeParse({ field_key: rawFieldKey });
   if (!parsed.success) {
-    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Parâmetro inválido."), 422, {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Invalid parameter."), 422, {
       requestId,
     });
   }
@@ -165,15 +164,15 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const { field_key: fieldKey } = parsed.data;
 
   if (!(file instanceof File)) {
-    return fail("validation_failed", t("Arquivo não informado."), 422, { requestId });
+    return fail("validation_failed", t("File not provided."), 422, { requestId });
   }
 
   if (file.size > MAX_BYTES) {
-    return fail("payload_too_large", t("O arquivo excede o limite de 50 MB."), 413, { requestId });
+    return fail("payload_too_large", t("The file exceeds the 50 MB limit."), 413, { requestId });
   }
 
   if (!ALLOWED_MIMES.has(file.type.toLowerCase())) {
-    return fail("unsupported_media_type", t("Formato inválido. Envie PDF ou imagem (PNG, JPG, WebP)."), 415, {
+    return fail("unsupported_media_type", t("Invalid format. Upload a PDF or image (PNG, JPG, WebP)."), 415, {
       requestId,
       details: { mime: file.type },
     });
@@ -188,16 +187,16 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .maybeSingle();
 
   if (leadErr || !lead) {
-    return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+    return fail("not_found", t("Lead not found."), 404, { requestId });
   }
 
-  // Só se anexa a um campo `file` do NEGÓCIO que o funil deste lead declara.
-  const settings = await settingsDoFunil(supabase, lead.pipeline_id);
-  const campo = camposDoFunil(settings as Record<string, unknown> | null).find(
+    // Attach only to a `file` field of the DEAL declared by this lead's pipeline.
+  const settings = await pipelineSettings(supabase, lead.pipeline_id);
+  const field = pipelineFields(settings as Record<string, unknown> | null).find(
     (c) => c.key === fieldKey,
   );
-  if (!campo || campo.type !== "file" || escopoDoCampo(campo) !== "negocio") {
-    return fail("validation_failed", t("Este funil não tem um campo de arquivo com essa chave."), 422, {
+  if (!field || field.type !== "file" || fieldScope(field) !== "negocio") {
+    return fail("validation_failed", t("This pipeline doesn't have a file field with that key."), 422, {
       requestId,
     });
   }
@@ -205,8 +204,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const safeName = sanitizeFileName(file.name);
   const attachmentId = randomUUID();
   const ext = safeName.includes(".") ? safeName.split(".").pop() : "bin";
-  // `lead.id` (do banco), não o parâmetro da URL: o banco confere o caminho
-  // contra `lead_id::text`, sempre minúsculo.
+    // `lead.id` (from the database), not the URL parameter: the database checks the path
+    // against `lead_id::text`, always lowercase.
   const storagePath = `${orgId}/leads/${lead.id}/${fieldKey}/${attachmentId}.${ext}`;
 
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -218,10 +217,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (uploadError) {
     logger.error("[leads/attachments] upload falhou", { detalhe: uploadError.message, requestId });
-    return fail("internal_error", t("Falha ao salvar arquivo no armazenamento."), 500, { requestId });
+    return fail("internal_error", t("Failed to save the file to storage."), 500, { requestId });
   }
 
-  // Grava na tabela crm_lead_attachments
+    // Writes to the crm_lead_attachments table.
   const { data: inserted, error: insertError } = await supabase
     .from("crm_lead_attachments")
     .insert({
@@ -240,9 +239,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (insertError || !inserted) {
     logger.error("[leads/attachments] insert falhou", { detalhe: insertError?.message, requestId });
-    // Tenta limpar o arquivo enviado para não deixar lixo no Storage
+        // Tries to clean up the uploaded file so it doesn't leave Storage junk.
     await admin.storage.from(BUCKET).remove([storagePath]).catch(() => null);
-    return fail("internal_error", t("Falha ao registrar anexo no banco de dados."), 500, { requestId });
+    return fail("internal_error", t("Failed to record the attachment in the database."), 500, { requestId });
   }
 
   await audit({
@@ -259,11 +258,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     requestId,
   });
 
-  // A LINHA DO TEMPO (#3316): sem ela, o documento existe no card e some da
-  // história do negócio — quem abre o card uma semana depois não vê quando o
-  // voucher chegou nem que arquivo sustenta a proposta que a IA leu dele.
-  // Fire-and-forget como todo emissor: a timeline não derruba o upload que ela
-  // descreve. O payload é NOME e TIPO do arquivo — nunca o conteúdo.
+    // The TIMELINE (#3316): without it, the document exists on the card and disappears from the
+    // deal history — someone opening the card a week later won't see when the …
   void emitLeadActivity(supabase, {
     organizationId: orgId,
     leadId,
@@ -271,13 +267,13 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     sourceModule: "leads/attachments",
     sourceId: attachmentId,
     actor: { type: "user", id: authz.user.id },
-    reason: `Documento anexado ao campo ${campo.label ?? fieldKey}`,
+    reason: `Document attached to the ${field.label ?? fieldKey} field`,
     payload: { field_key: fieldKey, file_name: file.name, mime_type: file.type },
   }).catch(() => null);
 
-  const attachment = serializarAnexo(inserted, leadId);
+  const attachment = serializeAttachment(inserted, leadId);
 
-  // Busca todos os arquivos deste campo para devolver a lista atualizada
+    // Looks up every file for this field to return the updated list.
   const { data: allRows } = await supabase
     .from("crm_lead_attachments")
     .select("id, file_name, storage_path, file_size, mime_type, created_at")
@@ -286,7 +282,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("field_key", fieldKey)
     .order("created_at", { ascending: true });
 
-  const files = (allRows ?? []).map((r) => serializarAnexo(r, leadId));
+  const files = (allRows ?? []).map((r) => serializeAttachment(r, leadId));
   return ok({ attachment, files }, { status: 201, requestId });
 }
 
@@ -297,7 +293,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_leads" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id: leadId } = await ctx.params;
   const orgId = authz.org.orgId;
 
@@ -305,12 +301,12 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   try {
     body = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = DeleteSchema.safeParse(body);
   if (!parsed.success) {
-    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? t("Invalid parameters."), 422, {
       requestId,
     });
   }
@@ -319,7 +315,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
 
   const supabase = await createClient();
 
-  // Mesmo portão do GET/POST/mídia: o negócio tem de ser visível para quem pede.
+    // Same gate as GET/POST/media: the deal must be visible to whoever asks.
   const { data: lead, error: leadErr } = await supabase
     .from("crm_leads")
     .select("id")
@@ -328,11 +324,11 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .maybeSingle();
 
   if (leadErr || !lead) {
-    return fail("not_found", t("Lead não encontrado."), 404, { requestId });
+    return fail("not_found", t("Lead not found."), 404, { requestId });
   }
 
-  // Busca o anexo existente
-  const { data: anexo, error: readErr } = await supabase
+    // Looks up the existing attachment.
+  const { data: attachment, error: readErr } = await supabase
     .from("crm_lead_attachments")
     .select("id, storage_path, file_name")
     .eq("id", attachmentId)
@@ -340,34 +336,34 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("organization_id", orgId)
     .maybeSingle();
 
-  if (readErr || !anexo) {
-    return fail("not_found", t("Anexo não encontrado."), 404, { requestId });
+  if (readErr || !attachment) {
+    return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
-  // A remoção do arquivo é com o cliente admin: só sob o prefixo deste negócio.
-  if (anexo.storage_path && !isLeadAttachmentPathOwnedBy(anexo.storage_path, orgId, lead.id)) {
+    // File removal uses the admin client: only under this deal's prefix.
+  if (attachment.storage_path && !isLeadAttachmentPathOwnedBy(attachment.storage_path, orgId, lead.id)) {
     logger.warn("[leads/attachments] caminho fora do negócio; nada removido", { attachmentId, requestId });
-    return fail("not_found", t("Anexo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Attachment not found."), 404, { requestId });
   }
 
-  // Remove do Storage
+    // Removes from Storage.
   const admin = createAdminClient();
-  if (anexo.storage_path) {
-    await admin.storage.from(BUCKET).remove([anexo.storage_path]).catch((e) => {
-      logger.warn("[leads/attachments] falha ao apagar do storage", { path: anexo.storage_path, erro: e?.message });
+  if (attachment.storage_path) {
+    await admin.storage.from(BUCKET).remove([attachment.storage_path]).catch((e) => {
+      logger.warn("[leads/attachments] falha ao apagar do storage", { path: attachment.storage_path, erro: e?.message });
     });
   }
 
-  // Remove do banco
-  const { error: delErr } = await supabase
+    // Removes from the database.
+  const { error: deleteError } = await supabase
     .from("crm_lead_attachments")
     .delete()
     .eq("id", attachmentId)
     .eq("lead_id", leadId)
     .eq("organization_id", orgId);
 
-  if (delErr) {
-    logger.error("[leads/attachments] delete falhou", { detalhe: delErr.message, requestId });
-    return fail("internal_error", t("Falha ao remover anexo."), 500, { requestId });
+  if (deleteError) {
+    logger.error("[leads/attachments] delete falhou", { detalhe: deleteError.message, requestId });
+    return fail("internal_error", t("Failed to remove attachment."), 500, { requestId });
   }
 
   await audit({
@@ -377,12 +373,12 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     metadata: {
       attachment_id: attachmentId,
       field_key: fieldKey,
-      file_name: anexo.file_name,
+      file_name: attachment.file_name,
     },
     requestId,
   });
 
-  // Retorna a lista restante
+    // Returns the remaining list.
   const { data: remainingRows } = await supabase
     .from("crm_lead_attachments")
     .select("id, file_name, storage_path, file_size, mime_type, created_at")
@@ -391,6 +387,6 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("field_key", fieldKey)
     .order("created_at", { ascending: true });
 
-  const files = (remainingRows ?? []).map((r) => serializarAnexo(r, leadId));
+  const files = (remainingRows ?? []).map((r) => serializeAttachment(r, leadId));
   return ok({ files }, { requestId });
 }

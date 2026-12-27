@@ -2,12 +2,12 @@ import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
 import { MfaForm } from "@/components/auth/MfaForm";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
-// A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Verificação em duas etapas"));
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/publishes-screen-title.ts`).
+export const generateMetadata = () => publicPageTitle((t) => t("Two-step verification"));
 
 export default async function MfaChallengePage({
   searchParams,
@@ -25,17 +25,17 @@ export default async function MfaChallengePage({
   const hasVerified = !!factorsData?.totp?.some((f) => f.status === "verified");
   if (!hasVerified) redirect("/app");
 
-  const idioma = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (text: string) => translate(text, locale);
 
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Verificação em duas etapas")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Two-step verification")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Digite o código de 6 dígitos do seu autenticador.")}
+          {t("Enter the 6-digit code from your authenticator.")}
         </p>
       </div>
       <MfaForm next={next} />

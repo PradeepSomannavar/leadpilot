@@ -1,102 +1,101 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it, vi } from "vitest";
 
-import { MENSAGEM_DE_CNPJ_INVALIDO } from "@/lib/crm-b2b/normalize";
-import { parseImportFile } from "@/lib/planilha/ler-arquivo";
+import { INVALID_CNPJ_MESSAGE } from "@/lib/crm-b2b/normalize";
+import { parseImportFile } from "@/lib/spreadsheet/read-file";
 
 import { processCompaniesPeopleImport } from "./import-process";
 
 vi.mock("@/lib/crm-b2b/enrich", () => ({ enrichCompanyFromBrasilApi: vi.fn() }));
 
-type Escrita = { tabela: string; operacao: string; dados: Record<string, unknown> };
-type RespostaDeEscrita = { data: null; error: { code: string; message: string } | null };
-type Consulta = {
-  insert(dados: Record<string, unknown>): Consulta;
-  update(dados: Record<string, unknown>): Consulta;
-  upsert(dados: Record<string, unknown>): Consulta;
-  select(): Consulta;
-  eq(): Consulta;
+type Writing = { tabela: string; operacao: string; dados: Record<string, unknown> };
+type ResponseOfWriting = { data: null; error: { code: string; message: string } | null };
+type Query = {
+  insert(dataLocal: Record<string, unknown>): Query;
+  update(dataLocal2: Record<string, unknown>): Query;
+  upsert(dataLocal3: Record<string, unknown>): Query;
+  select(): Query;
+  eq(): Query;
   maybeSingle(): Promise<{ data: null; error: null }>;
   single(): Promise<{ data: { id: string }; error: null }>;
-  then(resolve: (valor: RespostaDeEscrita) => unknown): Promise<unknown>;
+  then(resolve: (value: ResponseOfWriting) => unknown): Promise<unknown>;
 };
 
-/** Executa o processador público inteiro; só a persistência é dublada, sem rede. */
-function banco(falhasDeVinculo = 0) {
-  const escritas: Escrita[] = [];
-  let sequencia = 0;
-  const cliente = {
-    from(tabela: string) {
-      let error: RespostaDeEscrita["error"] = null;
-      const consulta: Consulta = {
-        insert(dados: Record<string, unknown>) {
-          escritas.push({ tabela, operacao: "insert", dados });
-          return consulta;
+function database(failuresOfLink = 0) {
+  const writes: Writing[] = [];
+  let sequence = 0;
+  const customer = {
+    from(table: string) {
+      let error: ResponseOfWriting["error"] = null;
+      const query: Query = {
+        insert(dataLocal4: Record<string, unknown>) {
+          writes.push({ tabela: table, operacao: "insert", dados: dataLocal4 });
+          return query;
         },
-        update(dados: Record<string, unknown>) {
-          escritas.push({ tabela, operacao: "update", dados });
-          return consulta;
+        update(dataLocal5: Record<string, unknown>) {
+          writes.push({ tabela: table, operacao: "update", dados: dataLocal5 });
+          return query;
         },
-        upsert(dados: Record<string, unknown>) {
-          escritas.push({ tabela, operacao: "upsert", dados });
-          if (tabela === "company_people" && falhasDeVinculo > 0) {
-            falhasDeVinculo -= 1;
+        upsert(dataLocal6: Record<string, unknown>) {
+          writes.push({ tabela: table, operacao: "upsert", dados: dataLocal6 });
+          if (table === "company_people" && failuresOfLink > 0) {
+            failuresOfLink -= 1;
             error = { code: "57014", message: "canceling statement due to statement timeout" };
           }
-          return consulta;
+          return query;
         },
         select() {
-          return consulta;
+          return query;
         },
         eq() {
-          return consulta;
+          return query;
         },
         maybeSingle: async () => ({ data: null, error: null }),
-        single: async () => ({ data: { id: `${tabela}-${++sequencia}` }, error: null }),
-        then(resolve: (valor: RespostaDeEscrita) => unknown) {
+        single: async () => ({ data: { id: `${table}-${++sequence}` }, error: null }),
+        then(resolve: (valueLocal: ResponseOfWriting) => unknown) {
           return Promise.resolve({ data: null, error }).then(resolve);
         },
       };
-      return consulta;
+      return query;
     },
   } as unknown as SupabaseClient;
-  return { cliente, escritas };
+  return { cliente: customer, escritas: writes };
 }
 
-async function importar(rows: string[][], falhasDeVinculo = 0) {
-  const db = banco(falhasDeVinculo);
-  const resultado = await processCompaniesPeopleImport(db.cliente, {
+async function importLocal(rows: string[][], failuresOfLinkLocal = 0) {
+  const db = database(failuresOfLinkLocal);
+  const result = await processCompaniesPeopleImport(db.cliente, {
     organizationId: "11111111-1111-4111-8111-111111111111",
     userId: "22222222-2222-4222-8222-222222222222",
     batchId: "33333333-3333-4333-8333-333333333333",
-    sheet: { headers: ["Empresa", "CNPJ", "Pessoa", "Telefone"], rows },
-    mapping: { company_name: "Empresa", cnpj: "CNPJ", person_name: "Pessoa", phone: "Telefone" },
+    sheet: { headers: ["Business", "CNPJ", "Person", "Phone"], rows },
+    mapping: { company_name: "Business", cnpj: "CNPJ", person_name: "Person", phone: "Phone" },
     enrichCompanies: false,
   });
-  return { ...db, resultado };
+  return { ...db, resultado: result };
 }
 
-describe("importação distingue CNPJ inválido de ausente (#3497)", () => {
-  it("documentos inválidos distintos com o mesmo nome falham sem criar entidades ou vínculos", async () => {
-    const { resultado, escritas } = await importar([
+describe("Import distinguishes invalid CNPJ from missing CNPJ (#3497)", () => {
+  it("Distinct invalid documents with the same name fail without creating entities or links", async () => {
+    const { resultado: resultLocal, escritas: writesLocal } = await importLocal([
       ["Mesma Empresa", "11.222.333/0001-00", "Pessoa A", "85999991111"],
       ["Mesma Empresa", "11222333000182", "Pessoa B", "85988881111"],
     ]);
-    expect(resultado).toEqual({
+    expect(resultLocal).toEqual({
       successful_rows: 0,
       failed_rows: 2,
       conflict_rows: 0,
       processed_rows: 2,
     });
-    expect(escritas.filter((e) => !["import_batches", "import_rows"].includes(e.tabela))).toEqual(
+    expect(writesLocal.filter((e) => !["import_batches", "import_rows"].includes(e.tabela))).toEqual(
       [],
     );
-    const linhas = escritas.filter((e) => e.tabela === "import_rows" && e.operacao === "update");
-    expect(linhas).toHaveLength(2);
-    for (const { dados } of linhas) {
-      expect(dados).toMatchObject({
+    const rowsLocal = writesLocal.filter((e) => e.tabela === "import_rows" && e.operacao === "update");
+    expect(rowsLocal).toHaveLength(2);
+    for (const { dados: dataLocal7 } of rowsLocal) {
+      expect(dataLocal7).toMatchObject({
         status: "failed",
-        error: MENSAGEM_DE_CNPJ_INVALIDO,
+        error: INVALID_CNPJ_MESSAGE,
         company_id: null,
         person_id: null,
         contact_id: null,
@@ -104,129 +103,123 @@ describe("importação distingue CNPJ inválido de ausente (#3497)", () => {
     }
   });
 
-  it("CNPJ em branco conserva o agrupamento por nome dentro do lote", async () => {
-    const { resultado, escritas } = await importar([
+  it("Blank CNPJ preserves within-batch name grouping", async () => {
+    const { resultado: resultLocal2, escritas: writesLocal2 } = await importLocal([
       ["Mesma Empresa", "", "", ""],
       ["Mesma Empresa", "  ", "", ""],
     ]);
-    expect(resultado.successful_rows).toBe(2);
-    const empresas = escritas.filter((e) => e.tabela === "companies");
-    expect(empresas).toHaveLength(1);
-    expect(empresas[0]!.dados).not.toHaveProperty("cnpj");
+    expect(resultLocal2.successful_rows).toBe(2);
+    const companies = writesLocal2.filter((e) => e.tabela === "companies");
+    expect(companies).toHaveLength(1);
+    expect(companies[0]!.dados).not.toHaveProperty("cnpj");
   });
 
-  it("grava no histórico o número da linha mesmo depois de um registro vazio", async () => {
+  it("History retains row numbers even after an empty record", async () => {
     const csv = new TextEncoder().encode("Empresa;CNPJ\n\nEmpresa Alfa;12ABC34501DE36\n");
-    const arquivo = await parseImportFile(csv.buffer, "empresas.csv");
-    if (!arquivo.ok) throw new Error(arquivo.error);
-    const { cliente, escritas } = banco();
+    const file = await parseImportFile(csv.buffer, "empresas.csv");
+    if (!file.ok) throw new Error(file.error);
+    const { cliente: customerLocal, escritas: writesLocal3 } = database();
 
-    const resultado = await processCompaniesPeopleImport(cliente, {
+    const resultLocal3 = await processCompaniesPeopleImport(customerLocal, {
       organizationId: "11111111-1111-4111-8111-111111111111",
       userId: "22222222-2222-4222-8222-222222222222",
       batchId: "33333333-3333-4333-8333-333333333333",
-      sheet: arquivo.sheet,
-      mapping: { company_name: "Empresa", cnpj: "CNPJ" },
+      sheet: file.sheet,
+      mapping: { company_name: "Business", cnpj: "CNPJ" },
       enrichCompanies: false,
     });
 
-    expect(resultado).toMatchObject({ failed_rows: 1, processed_rows: 1 });
-    const insercao = escritas.find((e) => e.tabela === "import_rows" && e.operacao === "insert");
-    expect(insercao?.dados.row_number).toBe(3);
+    expect(resultLocal3).toMatchObject({ failed_rows: 1, processed_rows: 1 });
+    const insertion = writesLocal3.find((e) => e.tabela === "import_rows" && e.operacao === "insert");
+    expect(insertion?.dados.row_number).toBe(3);
   });
 
-  it("CNPJ válido com e sem máscara conserva dedupe e documento da empresa", async () => {
-    const { resultado, escritas } = await importar([
-      ["Empresa", "11.222.333/0001-81", "", ""],
-      ["Empresa", "11222333000181", "", ""],
+  it("Valid masked/unmasked CNPJ preserves deduplication and company document", async () => {
+    const { resultado: resultLocal4, escritas: writesLocal4 } = await importLocal([
+      ["Business", "11.222.333/0001-81", "", ""],
+      ["Business", "11222333000181", "", ""],
     ]);
-    expect(resultado.successful_rows).toBe(2);
-    const empresas = escritas.filter((e) => e.tabela === "companies");
-    expect(empresas).toHaveLength(1);
-    expect(empresas[0]!.dados).toMatchObject({
+    expect(resultLocal4.successful_rows).toBe(2);
+    const companiesLocal = writesLocal4.filter((e) => e.tabela === "companies");
+    expect(companiesLocal).toHaveLength(1);
+    expect(companiesLocal[0]!.dados).toMatchObject({
       organization_id: "11111111-1111-4111-8111-111111111111",
       cnpj: "11222333000181",
       normalized_cnpj: "11222333000181",
     });
   });
 
-  /**
-   * A planilha é a porta por onde o documento errado entra em lote: uma coluna
-   * inteira copiada de um sistema antigo. Ela confere pela MESMA régua do
-   * cadastro (`normalizeCnpj` → `isValidCnpj`), então o alfanumérico da Receita
-   * passa e o DV trocado reprova a linha com o motivo escrito (#3495).
-   */
-  it("CNPJ alfanumérico da Receita entra normalizado em maiúsculas", async () => {
-    const { resultado, escritas } = await importar([
+  it("Receita alphanumeric CNPJ is normalized to uppercase", async () => {
+    const { resultado: resultLocal5, escritas: writesLocal5 } = await importLocal([
       ["Empresa Alfa", "12.abc.345/01de-35", "", ""],
     ]);
-    expect(resultado.successful_rows).toBe(1);
-    const empresas = escritas.filter((e) => e.tabela === "companies");
-    expect(empresas).toHaveLength(1);
-    expect(empresas[0]!.dados).toMatchObject({
+    expect(resultLocal5.successful_rows).toBe(1);
+    const companiesLocal2 = writesLocal5.filter((e) => e.tabela === "companies");
+    expect(companiesLocal2).toHaveLength(1);
+    expect(companiesLocal2[0]!.dados).toMatchObject({
       cnpj: "12ABC34501DE35",
       normalized_cnpj: "12ABC34501DE35",
     });
   });
 
-  it("CNPJ alfanumérico com o DV errado falha a linha sem criar empresa", async () => {
-    const { resultado, escritas } = await importar([["Empresa Alfa", "12ABC34501DE36", "", ""]]);
-    expect(resultado.failed_rows).toBe(1);
-    expect(escritas.filter((e) => e.tabela === "companies")).toEqual([]);
-    const linhas = escritas.filter((e) => e.tabela === "import_rows" && e.operacao === "update");
-    expect(linhas).toHaveLength(1);
-    expect(linhas[0]!.dados).toMatchObject({
+  it("An incorrect alphanumeric check digit fails the row without creating a company", async () => {
+    const { resultado: resultLocal6, escritas: writesLocal6 } = await importLocal([["Empresa Alfa", "12ABC34501DE36", "", ""]]);
+    expect(resultLocal6.failed_rows).toBe(1);
+    expect(writesLocal6.filter((e) => e.tabela === "companies")).toEqual([]);
+    const rowsLocal2 = writesLocal6.filter((e) => e.tabela === "import_rows" && e.operacao === "update");
+    expect(rowsLocal2).toHaveLength(1);
+    expect(rowsLocal2[0]!.dados).toMatchObject({
       status: "failed",
       error:
-        "CNPJ inválido: confira as 12 posições (dígitos ou letras) e os 2 dígitos verificadores.",
+        "Invalid CNPJ: check the 12 positions (digits or letters) and the 2 check digits.",
     });
   });
 });
 
-describe("vínculo entre empresa e pessoa na importação", () => {
-  const linha = ["Empresa", "11222333000181", "Pessoa A", ""];
+describe("Company-person link during import", () => {
+  const row = ["Business", "11222333000181", "Pessoa A", ""];
 
-  it("registra a falha de vínculo no histórico da linha e no total do lote", async () => {
-    const { resultado, escritas } = await importar([linha], 1);
+  it("Records link failure in row history and batch totals", async () => {
+    const { resultado: resultLocal7, escritas: writesLocal7 } = await importLocal([row], 1);
 
-    expect(resultado).toEqual({
+    expect(resultLocal7).toEqual({
       successful_rows: 0,
       failed_rows: 1,
       conflict_rows: 0,
       processed_rows: 1,
     });
     expect(
-      escritas.find((e) => e.tabela === "import_rows" && e.operacao === "update")?.dados,
+      writesLocal7.find((e) => e.tabela === "import_rows" && e.operacao === "update")?.dados,
     ).toMatchObject({
       status: "failed",
-      error: "Falha ao vincular a pessoa à empresa.",
+      error: "Failed to link the person to the company.",
       company_id: "companies-2",
       person_id: "people-3",
     });
-    expect(escritas.at(-1)?.dados).toMatchObject({
+    expect(writesLocal7.at(-1)?.dados).toMatchObject({
       status: "completed",
       successful_rows: 0,
       failed_rows: 1,
     });
   });
 
-  it("tenta o vínculo na próxima linha com os mesmos IDs e reutiliza o vínculo confirmado", async () => {
-    const { resultado, escritas } = await importar([linha, linha, linha], 1);
+  it("Retries linking on the next row with the same IDs and reuses confirmed links", async () => {
+    const { resultado: resultLocal8, escritas: writesLocal8 } = await importLocal([row, row, row], 1);
 
     expect(
-      escritas.filter((e) => e.tabela === "companies" && e.operacao === "insert"),
+      writesLocal8.filter((e) => e.tabela === "companies" && e.operacao === "insert"),
     ).toHaveLength(1);
-    expect(escritas.filter((e) => e.tabela === "people" && e.operacao === "insert")).toHaveLength(
+    expect(writesLocal8.filter((e) => e.tabela === "people" && e.operacao === "insert")).toHaveLength(
       1,
     );
-    const vinculos = escritas.filter((e) => e.tabela === "company_people");
-    expect(vinculos).toHaveLength(2);
-    expect(vinculos[1]).toEqual(vinculos[0]);
+    const links = writesLocal8.filter((e) => e.tabela === "company_people");
+    expect(links).toHaveLength(2);
+    expect(links[1]).toEqual(links[0]);
     expect(
-      escritas
+      writesLocal8
         .filter((e) => e.tabela === "import_rows" && e.operacao === "update")
         .map((e) => e.dados.status),
     ).toEqual(["failed", "success", "success"]);
-    expect(resultado).toMatchObject({ successful_rows: 2, failed_rows: 1, processed_rows: 3 });
+    expect(resultLocal8).toMatchObject({ successful_rows: 2, failed_rows: 1, processed_rows: 3 });
   });
 });

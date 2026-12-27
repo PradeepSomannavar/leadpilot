@@ -1,14 +1,6 @@
 /**
  * Stateless HMAC-SHA256 invite token. Self-contained payload, signed and
  * base64url-encoded — no DB row required to issue. Verified at accept time.
- *
- * Format: `<body>.<sig>` where
- *   - body = base64url(JSON({invite_id, email, organization_id, role, exp}))
- *   - sig  = base64url(HMAC_SHA256(secret, body))
- *
- * Secret resolution: INVITE_TOKEN_SECRET → INTERNAL_SECRET → "dev-fallback".
- * Production deployments MUST set one of the first two. Verification uses
- * `timingSafeEqual` to avoid timing oracles.
  */
 import { z } from "zod";
 import { interfaceSettingsSchema, type InterfaceSettings } from "@/lib/navigation/interface";

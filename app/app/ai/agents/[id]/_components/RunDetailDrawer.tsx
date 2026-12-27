@@ -1,10 +1,5 @@
 "use client";
-/**
- * RunDetailDrawer — Sheet com trace completo de um run (S-13.12).
- *
- * Reusa RunTrace. Quando o run tem conversation_id, mostra link "Ver conversa"
- * (best-effort — pode 404 se a conversa foi anonimizada/redacted).
- */
+/** RunDetailDrawer — Sheet with the full trace of a run (S-13.12). */
 import * as React from "react";
 import Link from "next/link";
 
@@ -55,7 +50,7 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
       <SheetContent className="flex w-full flex-col gap-4 overflow-y-auto sm:max-w-2xl">
         <SheetHeader className="space-y-1 text-left">
           <SheetTitle className="flex items-center gap-2 text-base">
-            <span>{t("Execução")}</span>
+            <span>{t("Run")}</span>
             {run ? (
               <Badge variant={STATUS_VARIANT[run.status] ?? "outline"} className="text-xs">
                 {run.status}
@@ -75,15 +70,15 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
         {run ? (
           <div className="flex flex-col gap-4 text-sm">
             <dl className="grid grid-cols-2 gap-2 text-xs">
-              <Cell label={t("Iniciado")}>{new Date(run.started_at).toLocaleString()}</Cell>
-              <Cell label={t("Concluído")}>
+              <Cell label={t("Started")}>{new Date(run.started_at).toLocaleString()}</Cell>
+              <Cell label={t("Completed")}>
                 {run.completed_at ? new Date(run.completed_at).toLocaleString() : "—"}
               </Cell>
               <Cell label={t("Tokens (in/out)")}>
                 {(run.tokens_in ?? 0).toLocaleString()} / {(run.tokens_out ?? 0).toLocaleString()}
               </Cell>
-              <Cell label={t("Custo")}>{fmtCost(run.cost_cents)}</Cell>
-              <Cell label={t("Latência")}>{fmtLatency(run.latency_ms)}</Cell>
+              <Cell label={t("Cost")}>{fmtCost(run.cost_cents)}</Cell>
+              <Cell label={t("Latency")}>{fmtLatency(run.latency_ms)}</Cell>
               <Cell label={t("Steps")}>{run.steps_count ?? 0}</Cell>
             </dl>
 
@@ -102,14 +97,14 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
               {run.conversation_id ? (
                 <Button variant="outline" size="sm" asChild>
                   <Link href={`/app/inbox?conversation=${run.conversation_id}`}>
-                    {t("Ver conversa")}
+                    {t("View conversation")}
                   </Link>
                 </Button>
               ) : null}
               {run.inbound_message_id ? (
                 <Button variant="ghost" size="sm" asChild>
                   <Link href={`/app/inbox?message=${run.inbound_message_id}`}>
-                    {t("Ver inbound")}
+                    {t("View inbound message")}
                   </Link>
                 </Button>
               ) : null}
@@ -117,19 +112,19 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
 
             <div>
               {/*
-                #4426 — O QUE FOI PERGUNTADO E O QUE A IA RESPONDEU.
+                #4426 — WHAT WAS ASKED AND WHAT THE AI ANSWERED.
 
-                Antes desta fatia o drawer mostrava métricas e "Sem trace
-                disponível.": a linha de teste existia com custo e sem conteúdo.
-                Os dois blocos vêm ANTES do trace porque são o que se lê primeiro
-                ("o que eu testei?"); o trace responde "o que ele fez". Nenhum
-                dos dois aparece quando o valor é nulo — execução real não tem
-                texto, e uma caixa vazia com título afirmaria que tem.
+                Before this slice the drawer showed metrics and "Sem trace
+                disponível.": a test row had cost but no content.
+                These two blocks come BEFORE the trace because they are read first
+                (what was tested?); the trace explains what the agent did. Neither
+                appears for a null value — real executions have no
+                text, and an empty titled box would imply otherwise.
               */}
               {run.input_text ? (
                 <div data-testid="execucao-mensagem-do-teste">
                   <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {t("Mensagem do teste")}
+                    {t("Test message")}
                   </p>
                   <p className="whitespace-pre-wrap rounded-md border border-border/60 bg-surface-elevated px-2 py-1.5 text-xs">
                     {run.input_text}
@@ -139,7 +134,7 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
               {run.output_text ? (
                 <div data-testid="execucao-resposta-da-ia">
                   <p className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                    {t("Resposta da IA")}
+                    {t("AI reply")}
                   </p>
                   <p className="whitespace-pre-wrap rounded-md border border-border/60 bg-surface-elevated px-2 py-1.5 text-xs">
                     {run.output_text}
@@ -154,7 +149,7 @@ export function RunDetailDrawer({ run, open, onOpenChange }: Props) {
             </div>
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">{t("Selecione uma execução.")}</p>
+          <p className="text-sm text-muted-foreground">{t("Select a run.")}</p>
         )}
       </SheetContent>
     </Sheet>

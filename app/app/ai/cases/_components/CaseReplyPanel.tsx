@@ -20,47 +20,41 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
- * As ações do humano sobre um caso aberto (spec 15 §9): as 3 do `.../reply` e,
- * desde o #3810, a que ENCERRA SEM AVISAR o cliente (`.../close`). Só habilitado
- * em `awaiting_human` — nos outros estados a bola não está com o atendente, e o
- * motivo aparece em texto (nunca um botão desabilitado sem explicação).
- *
- * A 4ª opção mora na MESMA lista de rádio porque é a mesma pergunta ("o que você
- * quer fazer com este caso?"), mas o envio vai para outra rota e o corpo é outro
- * (`{note}` em vez de `{action, body}`) — daí o desvio no `handleSubmit`.
+ * Human actions on an open case (spec 15 §9): the three in `.../reply` and,
+ * since #3810, the one that closes the case WITHOUT notifying the customer
+ * (`.../close`).
  */
 export function CaseReplyPanel({ caseId, status }: { caseId: string; status: CaseStatus }) {
   const t = useT();
-  // Sem pré-seleção de propósito: as ações têm efeitos muito diferentes (duas
-  // delas FECHAM o caso) e não há desfazer. Um default marcado faria quem digitou
-  // pensando em "pedir info ao cliente" encerrar o caso sem perceber.
+  // Deliberately do not preselect an action: they have very different effects
+  // (two CLOSE the case), and there is no undo.
   const [action, setAction] = useState<CasePanelAction | null>(null);
   const [body, setBody] = useState("");
   const reply = useReplyCase();
-  const encerrar = useCloseCaseWithoutReply();
+  const closeWithoutReply = useCloseCaseWithoutReply();
 
   const disabled = status !== "awaiting_human";
   const disabledReason = CASE_REPLY_DISABLED_REASON[status];
-  const semAviso = action === CASE_CLOSE_WITHOUT_REPLY.action;
-  const pendente = reply.isPending || encerrar.isPending;
-  const canSubmit = !disabled && action !== null && body.trim().length > 0 && !pendente;
+  const withoutNotice = action === CASE_CLOSE_WITHOUT_REPLY.action;
+  const pending = reply.isPending || closeWithoutReply.isPending;
+  const canSubmit = !disabled && action !== null && body.trim().length > 0 && !pending;
 
-  function limpar() {
+  function clear() {
     setBody("");
     setAction(null);
   }
 
   function handleSubmit() {
     if (action === null) return;
-    // #3810: a nota aqui é OBRIGATÓRIA (o servidor devolve 400 sem ela) — ela
-    // não vai para o cliente, vai para a linha do tempo de quem abrir o caso.
+    // #3810: this note is REQUIRED (the server returns 400 without it). It is
+    // not sent to the customer; it appears in the timeline for case viewers.
     if (action === CASE_CLOSE_WITHOUT_REPLY.action) {
-      encerrar.mutate(
+      closeWithoutReply.mutate(
         { id: caseId, note: body.trim() },
         {
           onSuccess: () => {
-            toast.success(t("Caso encerrado. O cliente não recebeu mensagem."));
-            limpar();
+            toast.success(t("Case closed. The customer didn't receive a message."));
+            clear();
           },
           onError: (err) => showApiError(err),
         },
@@ -71,9 +65,9 @@ export function CaseReplyPanel({ caseId, status }: { caseId: string; status: Cas
       { id: caseId, action, body: body.trim() },
       {
         onSuccess: (result) => {
-          if (result.delivery === "service_stale") toast.info(t("Resposta registrada; não repassada porque o atendimento mudou. Revise a conversa."));
-          else toast.success(t("Resposta registrada para processamento."));
-          limpar();
+          if (result.delivery === "service_stale") toast.info(t("Response recorded; not forwarded because the conversation changed. Review the conversation."));
+          else toast.success(t("Response recorded for processing."));
+          clear();
         },
         onError: (err) => showApiError(err),
       },
@@ -82,10 +76,10 @@ export function CaseReplyPanel({ caseId, status }: { caseId: string; status: Cas
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-border p-4">
-      <h3 className="text-sm font-semibold">{t("O que você quer fazer?")}</h3>
+      <h3 className="text-sm font-semibold">{t("What do you want to do?")}</h3>
       {disabled ? <p className="text-xs text-muted-foreground">{disabledReason ? t(disabledReason) : null}</p> : null}
 
-      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("O que você quer fazer?")}>
+      <div className="flex flex-col gap-2" role="radiogroup" aria-label={t("What do you want to do?")}>
         {[...CASE_ACTIONS, CASE_CLOSE_WITHOUT_REPLY].map((opt) => (
           <button
             key={opt.action}
@@ -111,26 +105,26 @@ export function CaseReplyPanel({ caseId, status }: { caseId: string; status: Cas
         onChange={(e) => setBody(e.target.value)}
         disabled={disabled}
         placeholder={
-          semAviso
-            ? t("Escreva por que este caso não precisa mais de resposta (o cliente não recebe esta nota).")
-            : t("Escreva sua resposta para a IA...")
+          withoutNotice
+            ? t("Write why this case no longer needs a reply (the customer doesn't receive this note).")
+            : t("Write your response for the AI...")
         }
         rows={3}
       />
       {!disabled && action === null ? (
-        <p className="text-xs text-muted-foreground">{t("Escolha uma das opções acima para enviar.")}</p>
+        <p className="text-xs text-muted-foreground">{t("Choose one of the options above to send.")}</p>
       ) : null}
-      {semAviso ? (
+      {withoutNotice ? (
         <p className="text-xs text-muted-foreground">
-          {t("A nota é obrigatória e fica só no caso. Nada é enviado ao cliente.")}
+          {t("The note is required and stays only on the case. Nothing is sent to the customer.")}
         </p>
       ) : null}
       <Button onClick={handleSubmit} disabled={!canSubmit}>
-        {pendente
-          ? t("Enviando...")
-          : semAviso
-            ? t("Encerrar caso")
-            : t("Enviar")}
+        {pending
+          ? t("Sending...")
+          : withoutNotice
+            ? t("Close case")
+            : t("Send")}
       </Button>
     </div>
   );

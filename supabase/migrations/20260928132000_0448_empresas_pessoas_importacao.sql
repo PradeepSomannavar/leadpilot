@@ -7,13 +7,13 @@
 -- Módulo opcional DESLIGADO por padrão (doc 68, opção b): `MODULO_CRM_B2B` em
 -- `platform_config` (0341). As tabelas existem em toda instalação — schema não
 -- é por instalação —, mas nenhuma tela nem rota as alcança com o módulo
--- desligado (`lib/instalacao/modulos.ts`).
+-- desligado (`lib/installation/modules.ts`).
 --
 -- Por que por operação, e não `for all` org-flat: rota não é fronteira. O
 -- `ALTER DEFAULT PRIVILEGES ... GRANT ALL ON TABLES TO authenticated` do
 -- baseline vale para toda tabela criada depois dele, então com a anon key e o
 -- próprio JWT um `viewer` escreveria direto pelo PostgREST o que a rota só
--- deixa `manager` fazer (tests/invariants/camadas-de-seguranca-rbac.test.ts
+-- deixa `manager` fazer (tests/invariants/security-rbac-camadas.test.ts
 -- conta a mesma história). A régua, igual à das rotas:
 --   SELECT        qualquer membro da organização
 --   INSERT        manager (criar empresa/pessoa/vínculo, importar planilha)

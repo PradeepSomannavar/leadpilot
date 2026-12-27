@@ -3,7 +3,7 @@
 -- ---- estado da importação do histórico do WhatsApp (migration 0761, #999) ----
 --
 -- A importação traz do celular as conversas anteriores à conexão do número, em
--- RODADAS curtas que retomam de onde pararam (`lib/channels/historico/rodada.ts`).
+-- RODADAS curtas que retomam de onde pararam (`lib/channels/history/round.ts`).
 -- O cursor e os contadores precisam sobreviver entre uma rodada e outra, e a
 -- tela precisa ler o andamento: daí a tabela.
 --
@@ -27,7 +27,7 @@
 -- Não cria função; fica ANTES das proteções do fim do arquivo (0325/0274), que
 -- precisam ver toda tabela de organização na primeira aplicação.
 --
--- Gate: `tests/invariants/importacoes-de-historico-rls.test.ts`.
+-- Gate: `tests/invariants/history-rls-imports.test.ts`.
 
 create table if not exists public.importacoes_de_historico (
   id uuid primary key default gen_random_uuid(),

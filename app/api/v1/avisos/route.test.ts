@@ -6,84 +6,70 @@ import { type ApiError } from "@/lib/api/wrappers";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { seAvisosDesligado } from "@/lib/avisos/modulo";
-import { enviarPushDaOrg } from "@/lib/notifications/web_push";
+import { ifNoticesDisabled } from "@/lib/notices/module";
+import { sendOrgPush } from "@/lib/notifications/web_push";
 
 import { POST } from "./route";
-
-/**
- * POST /api/v1/avisos — o aviso escrito pelo ADMIN (#1418, fatia 1).
- *
- * O que este teste protege é a diferença entre "salvei o recado" e "o recado
- * tocou o celular de alguém": a janela. Publicar cedo demais entrega antes da
- * hora combinada; publicar um aviso já expirado entrega o que não vale mais.
- * Nos dois casos o certo é gravar e NÃO empurrar.
- *
- * O agendamento é o terceiro caso, e a resposta é outra: nada publica o aviso
- * DEPOIS nesta fatia (não há cron/worker), então um `publicar_em` no futuro
- * ficaria gravado para sempre sem tocar em ninguém. Ele é RECUSADO com 400
- * antes do insert, e a mensagem diz o caminho — publicar agora ou sem data.
- */
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-vi.mock("@/lib/avisos/modulo", () => ({ seAvisosDesligado: vi.fn(async () => null) }));
+vi.mock("@/lib/notices/module", () => ({ ifNoticesDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/notifications/web_push", () => ({
-  enviarPushDaOrg: vi.fn(async () => undefined),
+  sendOrgPush: vi.fn(async () => undefined),
 }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const AUTOR = "11111111-1111-4111-8111-111111111111";
+const AUTHOR = "11111111-1111-4111-8111-111111111111";
 
-/** O relógio congelado da rota: o `new Date()` dela devolve exatamente isto. */
-const AGORA = new Date("2026-11-02T12:00:00.000Z");
-const TOLERANCIA_MS = 60_000;
-const HORA_MS = 60 * 60 * 1000;
+/** The route's frozen clock: its `new Date()` returns exactly this value. */
+const NOW = new Date("2026-11-02T12:00:00.000Z");
+const CLOCK_TOLERANCE_MS = 60_000;
+const HOUR_MS = 60 * 60 * 1000;
 
-function avisoSalvo(extra: Record<string, unknown> = {}) {
+function savedAnnouncement(extra: Record<string, unknown> = {}) {
   return {
     id: "aviso-1",
     organization_id: ORG,
-    autor_id: AUTOR,
+    autor_id: AUTHOR,
     titulo: "Manutenção às 22h",
     corpo: "O WhatsApp fica ~20 min fora.",
-    publicar_em: AGORA.toISOString(),
+    publicar_em: NOW.toISOString(),
     expira_em: null,
-    created_at: AGORA.toISOString(),
+    created_at: NOW.toISOString(),
     ...extra,
   };
 }
 
-function bancoQueSalva(salvo: Record<string, unknown>) {
-  const single = vi.fn(async () => ({ data: salvo, error: null }));
+function databaseWithInsertedAnnouncement(saved: Record<string, unknown>) {
+  const single = vi.fn(async () => ({ data: saved, error: null }));
   const select = vi.fn(() => ({ single }));
-  const insert = vi.fn((_linha: { publicar_em: string | null }) => ({ select }));
+  const insert = vi.fn((_row: { publicar_em: string | null }) => ({ select }));
   const from = vi.fn(() => ({ insert }));
   return { from, insert, select, single };
 }
 
-function pedido(corpo: unknown) {
+function makeRequest(body: unknown) {
   return new NextRequest("http://localhost/api/v1/avisos", {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-const CORPO_VALIDO = { titulo: "Manutenção às 22h", corpo: "O WhatsApp fica ~20 min fora." };
+const VALID_BODY = { titulo: "Manutenção às 22h", corpo: "O WhatsApp fica ~20 min fora." };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  vi.setSystemTime(AGORA);
+  vi.setSystemTime(NOW);
   vi.clearAllMocks();
   vi.mocked(requireSupportWrite).mockResolvedValue(null);
-  vi.mocked(seAvisosDesligado).mockResolvedValue(null);
+  vi.mocked(ifNoticesDisabled).mockResolvedValue(null);
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     org: { orgId: ORG },
-    user: { id: AUTOR, idioma: "pt-BR" },
+    user: { id: AUTHOR, idioma: "pt-BR" },
   } as never);
 });
 
@@ -92,248 +78,236 @@ afterEach(() => {
 });
 
 describe("POST /api/v1/avisos", () => {
-  it("publica quando o aviso está dentro da janela", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("publishes when the announcement is within the window", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const resposta = await POST(pedido(CORPO_VALIDO));
+    const response = await POST(makeRequest(VALID_BODY));
 
-    expect(resposta.status).toBe(201);
-    expect(banco.insert).toHaveBeenCalledWith(
-      // Sem data, grava o relógio da rota — nunca `null`: a coluna é
-      // `not null default now()`, e `null` explícito não aciona o default (23502).
-      expect.objectContaining({ organization_id: ORG, autor_id: AUTOR, publicar_em: AGORA.toISOString() }),
+    expect(response.status).toBe(201);
+    expect(database.insert).toHaveBeenCalledWith(
+      // Without a date, stores the route's clock — never `null`: the column is
+      // `not null default now()`, and explicit `null` does not trigger the default (23502).
+      expect.objectContaining({ organization_id: ORG, autor_id: AUTHOR, publicar_em: NOW.toISOString() }),
     );
-    expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
-    expect(enviarPushDaOrg).toHaveBeenCalledWith(
+    expect(sendOrgPush).toHaveBeenCalledTimes(1);
+    expect(sendOrgPush).toHaveBeenCalledWith(
       ORG,
       expect.objectContaining({ title: "Manutenção às 22h" }),
     );
   });
 
-  it("recusa com 400 o aviso marcado para o futuro, sem gravar nem empurrar", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("rejects an announcement scheduled in the future with 400, without storing or pushing it", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const futuro = new Date(AGORA.getTime() + HORA_MS).toISOString();
-    const resposta = await POST(pedido({ ...CORPO_VALIDO, publicar_em: futuro }));
+    const future = new Date(NOW.getTime() + HOUR_MS).toISOString();
+    const response = await POST(makeRequest({ ...VALID_BODY, publicar_em: future }));
 
-    const corpo = (await resposta.json()) as ApiError;
-    expect(resposta.status).toBe(400);
-    expect(corpo.error.code).toBe("aviso_agendado_nao_suportado");
-    expect(corpo.error.message).toContain("Publique agora");
-    // O ponto do arremate: o aviso agendado não é gravado nem empurrado.
+    const body = (await response.json()) as ApiError;
+    expect(response.status).toBe(400);
+    expect(body.error.code).toBe("aviso_agendado_nao_suportado");
+    expect(body.error.message).toContain("Publish it now or send it without a publication date.");
+    // The key assertion: the scheduled announcement is neither stored nor pushed.
     expect(createAdminClient).not.toHaveBeenCalled();
-    expect(banco.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(database.insert).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
-  it("recusa um segundo além da tolerância de relógio", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("rejects a time one second beyond the clock tolerance", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const alem = new Date(AGORA.getTime() + TOLERANCIA_MS + 1_000).toISOString();
-    const resposta = await POST(pedido({ ...CORPO_VALIDO, publicar_em: alem }));
+    const beyondTolerance = new Date(NOW.getTime() + CLOCK_TOLERANCE_MS + 1_000).toISOString();
+    const response = await POST(makeRequest({ ...VALID_BODY, publicar_em: beyondTolerance }));
 
-    expect(resposta.status).toBe(400);
-    expect(banco.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(response.status).toBe(400);
+    expect(database.insert).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
-  it("absorve o relógio do cliente adiantado alguns segundos e grava como agora", async () => {
-    // "Publicar agora" num navegador com skew manda um instante à frente do
-    // servidor. Isso NÃO é agendamento: entra, e o valor gravado é o relógio
-    // desta rota — a linha não nasce no futuro.
-    const banco = bancoQueSalva(avisoSalvo({ publicar_em: AGORA.toISOString() }));
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("absorbs a client clock that is a few seconds ahead and stores it as now", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement({ publicar_em: NOW.toISOString() }));
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const adiantado = new Date(AGORA.getTime() + TOLERANCIA_MS).toISOString();
-    const resposta = await POST(pedido({ ...CORPO_VALIDO, publicar_em: adiantado }));
+    const clockAhead = new Date(NOW.getTime() + CLOCK_TOLERANCE_MS).toISOString();
+    const response = await POST(makeRequest({ ...VALID_BODY, publicar_em: clockAhead }));
 
-    expect(resposta.status).toBe(201);
-    expect(banco.insert).toHaveBeenCalledWith(
-      expect.objectContaining({ publicar_em: AGORA.toISOString() }),
+    expect(response.status).toBe(201);
+    expect(database.insert).toHaveBeenCalledWith(
+      expect.objectContaining({ publicar_em: NOW.toISOString() }),
     );
-    expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
+    expect(sendOrgPush).toHaveBeenCalledTimes(1);
   });
 
-  it("aceita e publica `publicar_em` no passado", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("accepts and publishes `publicar_em` in the past", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const passado = new Date(AGORA.getTime() - HORA_MS).toISOString();
-    const resposta = await POST(pedido({ ...CORPO_VALIDO, publicar_em: passado }));
+    const past = new Date(NOW.getTime() - HOUR_MS).toISOString();
+    const response = await POST(makeRequest({ ...VALID_BODY, publicar_em: past }));
 
-    expect(resposta.status).toBe(201);
-    expect(banco.insert).toHaveBeenCalledWith(expect.objectContaining({ publicar_em: passado }));
-    expect(enviarPushDaOrg).toHaveBeenCalledTimes(1);
+    expect(response.status).toBe(201);
+    expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ publicar_em: past }));
+    expect(sendOrgPush).toHaveBeenCalledTimes(1);
   });
 
-  it("grava mas NÃO publica quando o aviso já expirou", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("stores but does NOT publish an already-expired announcement", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const passado = new Date(AGORA.getTime() - HORA_MS).toISOString();
-    const resposta = await POST(pedido({ ...CORPO_VALIDO, expira_em: passado }));
+    const past = new Date(NOW.getTime() - HOUR_MS).toISOString();
+    const response = await POST(makeRequest({ ...VALID_BODY, expira_em: past }));
 
-    expect(resposta.status).toBe(201);
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(response.status).toBe(201);
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
-  it("nenhum aviso aceito nasce com `publicar_em` no futuro", async () => {
-    // A varredura dos caminhos que chegam ao insert: ausente, passado e o
-    // futuro que a tolerância transforma em "agora". Em todos, o valor gravado
-    // é preenchido e <= relógio da rota — o banco não guarda um agendamento órfão.
-    const casos: Array<string | undefined> = [
+  it("no accepted announcement is created with `publicar_em` in the future", async () => {
+    const cases: Array<string | undefined> = [
       undefined,
-      new Date(AGORA.getTime() - HORA_MS).toISOString(),
-      new Date(AGORA.getTime() + TOLERANCIA_MS).toISOString(),
+      new Date(NOW.getTime() - HOUR_MS).toISOString(),
+      new Date(NOW.getTime() + CLOCK_TOLERANCE_MS).toISOString(),
     ];
 
-    for (const publicarEm of casos) {
-      const banco = bancoQueSalva(avisoSalvo());
-      vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    for (const publishAt of cases) {
+      const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+      vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-      const resposta = await POST(
-        pedido(publicarEm ? { ...CORPO_VALIDO, publicar_em: publicarEm } : CORPO_VALIDO),
+      const response = await POST(
+        makeRequest(publishAt ? { ...VALID_BODY, publicar_em: publishAt } : VALID_BODY),
       );
 
-      expect(resposta.status).toBe(201);
-      const gravado = banco.insert.mock.calls[0]![0];
-      expect(gravado.publicar_em).not.toBeNull();
-      expect(new Date(gravado.publicar_em!) <= AGORA).toBe(true);
+      expect(response.status).toBe(201);
+      const inserted = database.insert.mock.calls[0]![0];
+      expect(inserted.publicar_em).not.toBeNull();
+      expect(new Date(inserted.publicar_em!) <= NOW).toBe(true);
     }
   });
 
-  it("a recusa fala o idioma de quem pediu", async () => {
+  it("the rejection uses the requester's language", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       org: { orgId: ORG },
-      user: { id: AUTOR, idioma: "es" },
+      user: { id: AUTHOR, idioma: "es" },
     } as never);
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const futuro = new Date(AGORA.getTime() + HORA_MS).toISOString();
-    const resposta = await POST(pedido({ ...CORPO_VALIDO, publicar_em: futuro }));
+    const future = new Date(NOW.getTime() + HOUR_MS).toISOString();
+    const response = await POST(makeRequest({ ...VALID_BODY, publicar_em: future }));
 
-    const corpo = (await resposta.json()) as ApiError;
-    expect(resposta.status).toBe(400);
-    expect(corpo.error.message).toContain("Publica ahora");
+    const body = (await response.json()) as ApiError;
+    expect(response.status).toBe(400);
+    expect(body.error.message).toContain("Publish it now");
   });
 
-  it("recusa quem não é admin", async () => {
+  it("rejects a user who is not an admin", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: new Response(JSON.stringify({ error: "forbidden" }), { status: 403 }),
     } as never);
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const resposta = await POST(pedido(CORPO_VALIDO));
+    const response = await POST(makeRequest(VALID_BODY));
 
-    expect(resposta.status).toBe(403);
-    expect(banco.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(response.status).toBe(403);
+    expect(database.insert).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
-  it("recusa em acompanhamento somente leitura, antes de gravar e de empurrar", async () => {
-    // `support_readonly` enxerga a empresa mas não escreve: o aviso sairia como
-    // push para todos em nome do cliente. A guarda de efeito vem antes do RBAC
-    // e do admin client, e é o que este caso mede (ordem, não só status).
-    // `requireSupportWrite` devolve `NextResponse<ApiError>` (é o `fail()` que a
-    // rota repassa). O dublê espelha o corpo e o status reais para o 403 testado
-    // aqui ser o mesmo objeto que a produção entrega, não um Response genérico.
+  it("rejects read-only support impersonation before storing or pushing", async () => {
     vi.mocked(requireSupportWrite).mockResolvedValue(
       NextResponse.json<ApiError>(
         { error: { code: "forbidden", message: "Acompanhamento somente leitura." } },
         { status: 403 },
       ),
     );
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const resposta = await POST(pedido(CORPO_VALIDO));
+    const response = await POST(makeRequest(VALID_BODY));
 
-    expect(resposta.status).toBe(403);
+    expect(response.status).toBe(403);
     expect(requireRole).not.toHaveBeenCalled();
-    expect(banco.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(database.insert).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
-  it("módulo desligado (o padrão): 404 antes de autorizar, gravar ou empurrar", async () => {
-    vi.mocked(seAvisosDesligado).mockResolvedValue(
+  it("disabled module (the default): 404 before authorization, storage, or push", async () => {
+    vi.mocked(ifNoticesDisabled).mockResolvedValue(
       NextResponse.json<ApiError>({ error: { code: "not_found", message: "Not found." } }, { status: 404 }),
     );
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const resposta = await POST(pedido(CORPO_VALIDO));
+    const response = await POST(makeRequest(VALID_BODY));
 
-    expect(resposta.status).toBe(404);
+    expect(response.status).toBe(404);
     expect(requireSupportWrite).not.toHaveBeenCalled();
     expect(requireRole).not.toHaveBeenCalled();
-    expect(banco.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(database.insert).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("audita a criação com a janela, sem o texto do aviso", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("audits creation with the time window, not the announcement text", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const resposta = await POST(pedido(CORPO_VALIDO));
+    const response = await POST(makeRequest(VALID_BODY));
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "aviso.created",
-        actorUserId: AUTOR,
+        actorUserId: AUTHOR,
         organizationId: ORG,
         resourceType: "avisos",
         resourceId: "aviso-1",
-        metadata: { publicar_em: AGORA.toISOString(), expira_em: null },
+        metadata: { publicar_em: NOW.toISOString(), expira_em: null },
       }),
     );
   });
 
-  it("recusa título e corpo acima do teto, sem gravar", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("rejects a title or body over the limit without storing it", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    for (const corpo of [
-      { ...CORPO_VALIDO, titulo: "t".repeat(121) },
-      { ...CORPO_VALIDO, corpo: "c".repeat(2_001) },
+    for (const body of [
+      { ...VALID_BODY, titulo: "t".repeat(121) },
+      { ...VALID_BODY, corpo: "c".repeat(2_001) },
     ]) {
-      const resposta = await POST(pedido(corpo));
-      expect(resposta.status).toBe(400);
+      const response = await POST(makeRequest(body));
+      expect(response.status).toBe(400);
     }
-    expect(banco.insert).not.toHaveBeenCalled();
-    expect(enviarPushDaOrg).not.toHaveBeenCalled();
+    expect(database.insert).not.toHaveBeenCalled();
+    expect(sendOrgPush).not.toHaveBeenCalled();
   });
 
-  it("o corpo do push é truncado; o aviso gravado fica inteiro", async () => {
-    const longo = "c".repeat(2_000);
-    const banco = bancoQueSalva(avisoSalvo({ corpo: longo }));
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("the push body is truncated while the stored announcement remains intact", async () => {
+    const longBody = "c".repeat(2_000);
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement({ corpo: longBody }));
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const resposta = await POST(pedido({ ...CORPO_VALIDO, corpo: longo }));
+    const response = await POST(makeRequest({ ...VALID_BODY, corpo: longBody }));
 
-    expect(resposta.status).toBe(201);
-    expect(banco.insert).toHaveBeenCalledWith(expect.objectContaining({ corpo: longo }));
-    const push = vi.mocked(enviarPushDaOrg).mock.calls[0]![1];
-    expect(push.body.length).toBeLessThan(longo.length);
-    expect(push.body.endsWith("…")).toBe(true);
+    expect(response.status).toBe(201);
+    expect(database.insert).toHaveBeenCalledWith(expect.objectContaining({ corpo: longBody }));
+    const pushPayload = vi.mocked(sendOrgPush).mock.calls[0]![1];
+    expect(pushPayload.body.length).toBeLessThan(longBody.length);
+    expect(pushPayload.body.endsWith("…")).toBe(true);
   });
 
-  it("recusa aviso sem corpo", async () => {
-    const banco = bancoQueSalva(avisoSalvo());
-    vi.mocked(createAdminClient).mockReturnValue(banco as never);
+  it("rejects an announcement without a body", async () => {
+    const database = databaseWithInsertedAnnouncement(savedAnnouncement());
+    vi.mocked(createAdminClient).mockReturnValue(database as never);
 
-    const resposta = await POST(pedido({ titulo: "Só o título" }));
+    const response = await POST(makeRequest({ titulo: "Só o título" }));
 
-    expect(resposta.status).toBe(400);
-    expect(banco.insert).not.toHaveBeenCalled();
+    expect(response.status).toBe(400);
+    expect(database.insert).not.toHaveBeenCalled();
   });
 });

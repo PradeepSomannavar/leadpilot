@@ -1,14 +1,6 @@
-/**
- * Structured JSON logger (zero-deps, pino-style API).
- *
- * Used in API routes and workers. Output is one JSON line per call so log
- * aggregators (Vercel runtime logs, Sentry breadcrumb sinks, etc.) can index
- * arbitrary fields without parsing free-form strings.
- *
- * Never log secrets, raw tokens, message bodies, CPF, or phone numbers.
- */
+/** Structured JSON logger (zero-deps, pino-style API). */
 
-import { registrarRequestIdLogado } from "@/lib/log/request-id-logado";
+import { recordLoggedRequestId } from "@/lib/log/request-id-logged";
 
 export type LogContext = Record<string, unknown>;
 
@@ -23,17 +15,17 @@ function fmt(level: string, msg: string, ctx?: LogContext): string {
 
 export const logger = {
   info(msg: string, ctx?: LogContext): void {
-    registrarRequestIdLogado(ctx);
+    recordLoggedRequestId(ctx);
     // eslint-disable-next-line no-console
     console.log(fmt("info", msg, ctx));
   },
   warn(msg: string, ctx?: LogContext): void {
-    registrarRequestIdLogado(ctx);
+    recordLoggedRequestId(ctx);
     // eslint-disable-next-line no-console
     console.warn(fmt("warn", msg, ctx));
   },
   error(msg: string, ctx?: LogContext): void {
-    registrarRequestIdLogado(ctx);
+    recordLoggedRequestId(ctx);
     // eslint-disable-next-line no-console
     console.error(fmt("error", msg, ctx));
   },

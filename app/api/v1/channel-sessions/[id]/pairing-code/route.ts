@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
-import { mfaEmDivida } from "@/lib/auth/server";
+import { isMfaOutstanding } from "@/lib/auth/server";
 import { createClient } from "@/lib/supabase/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -11,7 +11,7 @@ import {
   pairingPhoneSchema,
   requestChannelPairingCode,
 } from "@/lib/channels/pairing-code";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 const input = z.object({ phone_number: pairingPhoneSchema }).strict();
@@ -30,18 +30,18 @@ export async function POST(
     allowPlatformAdmin: true,
   });
   if (!authz.ok) return authz.response;
-  if (await mfaEmDivida())
-    return fail("mfa_required", "Confirme a verificação em duas etapas.", 403, {
+  if (await isMfaOutstanding())
+    return fail("mfa_required", "Confirm two-step verification.", 403, {
       requestId,
       headers,
     });
-  const t = (text: string) => traduzir(text, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const path = z.object({ id: z.string().uuid() }).safeParse(await params);
   const body = input.safeParse(await req.json().catch(() => null));
   if (!path.success || !body.success)
     return fail(
       "validation_error",
-      t("Informe o telefone completo com código do país e DDD."),
+      t("Enter the full phone number with country code and area code."),
       400,
       { requestId, headers },
     );
@@ -69,7 +69,7 @@ export async function POST(
       });
     return fail(
       "pairing_unavailable",
-      t("Não foi possível gerar o código. Tente novamente."),
+      t("Couldn't generate the code. Try again."),
       502,
       { requestId, headers },
     );

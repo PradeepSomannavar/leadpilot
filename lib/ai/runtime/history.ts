@@ -1,10 +1,4 @@
-/**
- * Sliding-window history loader for ai_agent_runs (S-13.08).
- *
- * Loads the last `messageWindow` messages of the conversation (chronological,
- * oldest-first) and trims to fit `tokenWindow`. Token estimation is the
- * cheap-and-cheerful len/4 heuristic — within the noise of the runtime budget.
- */
+/** Sliding-window history loader for ai_agent_runs (S-13.08). */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export interface HistoryMessage {

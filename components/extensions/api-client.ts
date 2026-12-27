@@ -1,4 +1,4 @@
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 export type ExtensionApiError = { code: string; message: string };
 
@@ -8,7 +8,6 @@ export type ExtensionApiResult<T> =
       ok: false;
       status: number;
       error: ExtensionApiError;
-      /** Sem resposta HTTP: a mutação pode ter chegado e precisa de recibo. */
       uncertain: boolean;
     };
 
@@ -28,7 +27,7 @@ export async function requestExtensionApi<T>(
       uncertain: true,
       error: {
         code: "connection_failed",
-        message: "A conexão caiu antes de o servidor confirmar o resultado.",
+        message: "The connection dropped before the server confirmed the result.",
       },
     };
   }
@@ -43,20 +42,20 @@ export async function requestExtensionApi<T>(
       uncertain: isMutation,
       error: {
         code: "unexpected_response",
-        message: "O servidor respondeu em um formato inesperado. Recarregue e tente novamente.",
+        message: "The server responded in an unexpected format. Reload and try again.",
       },
     };
   }
 
   if (!response.ok || body?.data === undefined) {
-    if (response.status === 403 && body?.error?.code === "mfa_required") irAoDesafioDeMfa();
+    if (response.status === 403 && body?.error?.code === "mfa_required") goToMfaChallenge();
     return {
       ok: false,
       status: response.status,
       uncertain: isMutation && (response.status >= 500 || response.ok),
       error: {
         code: body?.error?.code ?? "request_failed",
-        message: body?.error?.message ?? "Não foi possível concluir a operação.",
+        message: body?.error?.message ?? "The operation couldn't be completed.",
       },
     };
   }

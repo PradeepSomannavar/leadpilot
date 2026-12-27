@@ -1,9 +1,3 @@
-/**
- * As caixas de seleção da lista de Contatos seguem o MESMO portão da barra de
- * lote (#2484, F3). Medido na prova pela tela do #2913: o viewer via 25 caixas
- * de linha e o "selecionar todas", marcava, e nenhuma barra aparecia — um
- * controle que não leva a nada.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,23 +6,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContactsListClient } from "@/app/app/contacts/_client";
 import type { Contact } from "@/lib/types/contacts";
 
-let podeEditar = true;
+let canEdit = true;
 
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ orgId: "org-1", role: "viewer", cliente_pela_agenda: false }),
-  usePermission: () => podeEditar,
+  usePermission: () => canEdit,
 }));
 vi.mock("@/hooks/i18n/useT", () => ({ useT: () => (s: string) => s }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
-vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
-  useConversaNovaComEscolhaDeCanal: () => ({ iniciarConversa: vi.fn(), abrindo: false, seletor: null }),
+vi.mock("@/components/channels/ChannelPickerForConversation", () => ({
+  useNewConversationWithChannelChoice: () => ({ iniciarConversa: vi.fn(), abrindo: false, seletor: null }),
 }));
 vi.mock("@/components/contacts/EditContactDialog", () => ({ EditContactDialog: () => null }));
 vi.mock("@/components/contacts/NewContactDialog", () => ({ NewContactDialog: () => null }));
 vi.mock("@/components/contacts/ImportContactsDialog", () => ({ ImportContactsDialog: () => null }));
 vi.mock("@/components/contacts/MergeDialog", () => ({ MergeDialog: () => null }));
 
-const CONTATO = {
+const CONTACT = {
   id: "c-1",
   organization_id: "org-1",
   name: "Joana Prado",
@@ -61,12 +55,12 @@ vi.mock("@/hooks/contacts/useContactList", () => ({
   useContactList: () => ({
     isLoading: false,
     isError: false,
-    data: { pages: [{ data: [CONTATO, { ...CONTATO, id: "c-2", name: "Rui Lima" }] }] },
+    data: { pages: [{ data: [CONTACT, { ...CONTACT, id: "c-2", name: "Rui Lima" }] }] },
     hasNextPage: false,
   }),
 }));
 
-function renderLista() {
+function renderList() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={qc}>
@@ -75,35 +69,35 @@ function renderLista() {
   );
 }
 
-const caixas = () => screen.queryAllByRole("checkbox", { name: /^Selecionar/ });
+const checkboxes = () => screen.queryAllByRole("checkbox", { name: /^Select/ });
 
 beforeEach(() => {
-  podeEditar = true;
+  canEdit = true;
 });
 
-describe("caixas de seleção da lista de contatos", () => {
-  it("quem pode editar vê uma caixa por linha mais o 'selecionar todas'", () => {
-    renderLista();
-    // Controle positivo: a consulta acha as caixas quando elas existem, então
-    // o zero do caso de baixo é ausência, e não sonda cega.
-    expect(caixas()).toHaveLength(3);
+describe("contact list checkboxes", () => {
+  it("an editor sees a checkbox per row plus 'selecionar todas'", () => {
+    renderList();
+    // Positive control: the query finds checkboxes when present, so
+    // zero in the case below means absence, not a blind probe.
+    expect(checkboxes()).toHaveLength(3);
   });
 
-  it("sem contact.update (viewer), nenhuma caixa — nem de linha, nem 'todas'", () => {
-    podeEditar = false;
-    renderLista();
+  it("without contact.update (viewer), no checkboxes — neither per-row nor 'todas'", () => {
+    canEdit = false;
+    renderList();
     expect(screen.getByText("Joana Prado")).toBeInTheDocument();
-    expect(caixas()).toHaveLength(0);
-    expect(screen.queryByRole("button", { name: "Selecionar todos os contatos visíveis" })).toBeNull();
+    expect(checkboxes()).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Select all visible contacts" })).toBeNull();
   });
 
-  // Abaixo de `md` o cabeçalho da tabela some (lista em cartão), e com ele a
-  // caixa "selecionar todas": o botão é a porta que a substitui.
-  it("o botão 'Selecionar todos' do celular marca todas as linhas", async () => {
+    // Below `md`, the table header disappears (card list), along with its
+    // "selecionar todas" checkbox: the button is the replacement entry point.
+  it("the mobile 'Selecionar todos' button selects every row", async () => {
     const user = userEvent.setup();
-    renderLista();
-    await user.click(screen.getByRole("button", { name: "Selecionar todos os contatos visíveis" }));
-    expect(caixas()).toHaveLength(3);
-    for (const caixa of caixas()) expect(caixa).toHaveAttribute("aria-checked", "true");
+    renderList();
+    await user.click(screen.getByRole("button", { name: "Select all visible contacts" }));
+    expect(checkboxes()).toHaveLength(3);
+    for (const checkbox of checkboxes()) expect(checkbox).toHaveAttribute("aria-checked", "true");
   });
 });

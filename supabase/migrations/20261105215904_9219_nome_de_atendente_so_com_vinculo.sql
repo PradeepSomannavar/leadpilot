@@ -3,7 +3,7 @@
 -- 9219 — NOME DE ATENDENTE SÓ COM VÍNCULO COM A ORGANIZAÇÃO.
 --
 -- Regra: o nome de quem atende só se resolve para quem tem ou teve vínculo com
--- a organização (a mesma de lib/users/nome-do-atendente.ts). Esta migration
+-- a organização (a mesma de lib/users/attendant-name.ts). Esta migration
 -- zera a cópia desnormalizada nas linhas fora da regra. A segunda passada não
 -- acha linha.
 -- ============================================================================

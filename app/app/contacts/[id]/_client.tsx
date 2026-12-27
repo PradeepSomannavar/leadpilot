@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { useT } from "@/hooks/i18n/useT";
 import { useState } from "react";
@@ -8,8 +8,8 @@ import { format } from "date-fns";
 import { ShieldCheck, PencilSimple, LockOpen } from "@/lib/ui/icons";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card } from "@/components/ui/card";
-import { FichasDoModulo } from "@/components/modulos/FichasDoModulo";
-import { ChipDeEtiqueta } from "@/components/tags/ChipDeEtiqueta";
+import { ModuleRecords } from "@/components/modules/ModuleRecords";
+import { TagChip } from "@/components/tags/TagChip";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,109 +34,96 @@ import {
   useMarkAlwaysHumanContact,
   useUnmarkAlwaysHumanContact,
 } from "@/hooks/contacts/useAlwaysHumanContact";
-import { useDesfazerSemInteresse } from "@/hooks/contacts/useSemInteresse";
-import { BotaoMarcarSemInteresse } from "@/components/contacts/BotaoMarcarSemInteresse";
-import { recusaRegistrada } from "@/lib/lgpd/recusa-registrada";
-import { lerRecusaSemInteresse } from "@/lib/lgpd/sem-interesse";
-import { useHierarquiaDoAnuncio } from "@/hooks/contacts/useHierarquiaDoAnuncio";
+import { useUndoNotInterested } from "@/hooks/contacts/useNotInterested";
+import { MarkNotInterestedButton } from "@/components/contacts/MarkNotInterestedButton";
+import { recordedRejection } from "@/lib/lgpd/rejection-recorded";
+import { readNotInterestedRejection } from "@/lib/lgpd/not-interested";
+import { useAdHierarchy } from "@/hooks/contacts/useAdHierarchy";
 import { useContactTagVocabulary } from "@/hooks/contacts/useContactTagVocabulary";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useDefaultPipeline } from "@/hooks/pipelines/useDefaultPipeline";
-import { camposDoFunil, camposPorEscopo } from "@/lib/leads/campos-do-funil";
-import { canonicalTagsDoFunil } from "@/lib/contacts/etiquetas";
+import { pipelineFields, fieldsByScope } from "@/lib/leads/pipeline-fields";
+import { canonicalPipelineTags } from "@/lib/contacts/tags";
 import { ROLE_RANK, roleAtLeast } from "@/lib/auth/types";
 import { TimelineView } from "@/components/contacts/TimelineView";
 import { EditContactDialog } from "@/components/contacts/EditContactDialog";
-import { JuntarComOutraFicha } from "@/components/contacts/JuntarComOutraFicha";
-import { CartaoDaCarteira } from "@/components/contacts/CartaoDaCarteira";
+import { MergeWithAnotherRecord } from "@/components/contacts/MergeWithOtherRecord";
+import { PortfolioCard } from "@/components/contacts/PortfolioCard";
 import { AnonymizeDialog } from "@/components/contacts/AnonymizeDialog";
-import { NiveisDaOrigem } from "@/components/contacts/NiveisDaOrigem";
-import { PropostasDeDado } from "@/components/contacts/PropostasDeDado";
-import { RoteirosDoContato } from "@/components/contacts/RoteirosDoContato";
-import { UltimasComprasDoContato } from "@/components/contacts/UltimasCompras";
-import { ConversaNoDossie } from "@/components/kanban/ConversaNoDossie";
-import { nomeDoContato, rotuloParaAEquipe } from "@/lib/contacts/rotulo-do-contato";
-import { ORIGEM_AGENDA_DO_CELULAR, origemDoContato } from "@/lib/leads/origem-do-contato";
+import { SourceLevels } from "@/components/contacts/SourceNiveis";
+import { DataProposals } from "@/components/contacts/DataProposals";
+import { ContactScripts } from "@/components/contacts/ContactScripts";
+import { ContactRecentPurchases } from "@/components/contacts/LatestPurchases";
+import { DossierConversation } from "@/components/kanban/ConversationInDossier";
+import { contactName, labelForTeam } from "@/lib/contacts/contact-label";
+import { PHONE_ADDRESS_BOOK_SOURCE, contactSource } from "@/lib/leads/contact-source";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { TelefonesDaFicha } from "@/components/contacts/TelefonesDaFicha";
+import { RecordPhones } from "@/components/contacts/RecordPhones";
 import { DialButton } from "@/components/voice/DialButton";
-import { ListaDeLinks } from "@/components/contacts/ListaDeLinks";
-import { AcessosMcpDoContato } from "@/components/contacts/AcessosMcpDoContato";
-import { PessoaDoContato } from "@/components/crm-b2b/PessoaDoContato";
-import { linksParaExibir } from "@/lib/leads/links-de-contato";
-import { DiagnosticoDoContato } from "@/components/contacts/DiagnosticoDoContato";
-import { podeEditarDiagnostico } from "@/lib/contacts/diagnostico-do-contato";
+import { LinksList } from "@/components/contacts/LinkList";
+import { ContactMcpGrants } from "@/components/contacts/ContactMcpAccess";
+import { ContactPerson } from "@/components/crm-b2b/ContactPerson";
+import { linksToDisplay } from "@/lib/leads/contact-links";
+import { ContactDiagnostics } from "@/components/contacts/ContactDiagnostics";
+import { canEditDiagnostic } from "@/lib/contacts/contact-diagnostics";
 
 interface Props {
   contactId: string;
-  /** Painéis de módulo de dados que declaram referência a contato. Resolvido no servidor. */
+  /** Data-module panels declaring a contact reference. Resolved on the server. */
   paineisDeModulo?: { modulo: string; objeto: string }[];
-  /** Módulo opcional `mcp_por_agente` ligado (doc 252). Ausente = desligado. */
+  /** Optional `mcp_por_agente` module enabled (doc 252). Absent = disabled. */
   acessosMcp?: boolean;
-  /** Módulo opcional `crm_b2b` ligado (doc 68, issue #3198). Ausente = desligado. */
+  /** Optional `crm_b2b` module enabled (doc 68, issue #3198). Absent = disabled. */
   b2b?: boolean;
 }
 
 
 export function ContactDetailClient({
   contactId,
-  paineisDeModulo = [],
-  acessosMcp = false,
+  paineisDeModulo: modulePanels = [],
+  acessosMcp: mcpAccessEnabled = false,
   b2b = false,
 }: Props) {
-  const localeDaData = useLocaleDeData();
+  const dateLocale = useDateLocale();
   const t = useT();
   const q = useContact(contactId);
   const { user, activeOrg } = useAuth();
-  const clientesLigado = activeOrg?.cliente_pela_agenda === true;
-  // As DEFINIÇÕES continuam no funil (`crm_pipelines.settings.fields[]`) — só o
-  // VALOR mora no contato. `camposDoFunil` é o mesmo leitor que o Kanban usa.
+  const customerRuleEnabled = activeOrg?.cliente_pela_agenda === true;
+  // DEFINITIONS remain in the pipeline (`crm_pipelines.settings.fields[]`) — only the
+  // VALUE lives on the contact. `camposDoFunil` is the same reader Kanban uses.
   const pipelineQuery = useDefaultPipeline(Boolean(activeOrg));
-  // As duas fontes do autocompletar de etiquetas (issue #2732). Os dois hooks
-  // ficam ANTES dos early returns pelo mesmo motivo do `desbloquear` abaixo:
-  // chamá-los depois mudaria a ordem dos hooks entre renderizações.
-  const vocabularioDeEtiquetas = useContactTagVocabulary(activeOrg?.orgId ?? null);
-  const canonicalTags = canonicalTagsDoFunil(pipelineQuery.data?.pipeline.settings ?? null);
+  // Both tag-autocomplete sources (issue #2732). Both hooks
+  // come BEFORE early returns for the same reason as `unblock` below …
+  const tagVocabulary = useContactTagVocabulary(activeOrg?.orgId ?? null);
+  const canonicalTags = canonicalPipelineTags(pipelineQuery.data?.pipeline.settings ?? null);
   const [editOpen, setEditOpen] = useState(false);
   const [anonOpen, setAnonOpen] = useState(false);
-  // Juntar com outra ficha (spec 31, PR A): gestor, mesmo gate da fusão. Fica
-  // antes dos early returns pelo mesmo motivo dos hooks acima.
-  const podeJuntar = roleAtLeast(activeOrg?.role, "manager");
-  const [juntarOpen, setJuntarOpen] = useState(false);
-  // Desfazer o descadastro é o override da regra W-02 — só admin, e auditado.
-  // O hook fica ANTES dos early returns: chamá-lo depois mudaria a ordem dos
-  // hooks entre renderizações e o React reprova.
-  const desbloquear = useUnblockContact(contactId);
-  // Marcar/desmarcar pessoal (spec 21, etapa 15): os hooks ficam aqui pelo
-  // mesmo motivo do `desbloquear` acima.
-  const marcarPessoal = useMarkPersonalContact(contactId);
-  const desmarcarPessoal = useUnmarkPersonalContact(contactId);
-  // A marca PERMANENTE "sempre atendimento humano" (issue 2379). Os hooks
-  // ficam aqui pelos MESMOS motivos dos de pessoal: ordem de hooks estável e
-  // efeito que o Inbox enxerga.
-  const marcarSempreHumano = useMarkAlwaysHumanContact(contactId);
-  const desmarcarSempreHumano = useUnmarkAlwaysHumanContact(contactId);
-  // "Não tem interesse" (decisão D3): o desfazer da aba LGPD. O marcar mora em
-  // `BotaoMarcarSemInteresse`, o mesmo do painel da conversa.
-  const desfazerSemInteresse = useDesfazerSemInteresse(contactId);
+  // Merge with another record (spec 31, PR A): manager, same gate as merging. Placed
+  // before early returns for the same reason as the hooks above.
+  const canMerge = roleAtLeast(activeOrg?.role, "manager");
+  const [mergeOpen, setMergeOpen] = useState(false);
+  // Undoing opt-out is the W-02 override — admin only, and audited.
+  // The hook comes BEFORE early returns:
+  const unblock = useUnblockContact(contactId);
+  // Mark/unmark personal (spec 21, stage 15): these hooks belong here for the
+  // same reason as `unblock` above.
+  const markPersonal = useMarkPersonalContact(contactId);
+  const unmarkPersonal = useUnmarkPersonalContact(contactId);
+  // The PERMANENT "sempre atendimento humano" mark (issue 2379). These hooks
+  // belong here for the SAME reasons as the personal-contact hooks:
+  const markAlwaysHuman = useMarkAlwaysHumanContact(contactId);
+  const unmarkAlwaysHuman = useUnmarkAlwaysHumanContact(contactId);
+  // "Não tem interesse" (decision D3): undoing from the LGPD tab. Marking belongs to
+  // `BotaoMarcarSemInteresse`, the same component as in the conversation panel.
+  const undoNotInterested = useUndoNotInterested(contactId);
 
-  /*
-    Pede o nome da campanha SÓ quando há um anúncio e ainda não há nome.
-
-    Quem chegou pelo site já trouxe os nomes na URL, e quem já foi resolvido uma
-    vez tem `campaign_name` no metadata — nos dois casos, perguntar à plataforma
-    gastaria cota para receber o que já está na tela. Cota é o recurso escasso
-    desta conta, não latência.
-
-    Derivado de `q.data` e não de `contact` porque hook não pode ficar depois de
-    um `return` condicional — e os dois `if` de carregamento vêm logo abaixo.
-  */
-  const metadataDoContato = (q.data?.data.source_metadata ?? {}) as Record<string, unknown>;
-  const temAnuncio =
-    typeof metadataDoContato.ad_id === "string" && metadataDoContato.ad_id.trim() !== "";
-  const jaTemNome = typeof metadataDoContato.campaign_name === "string";
-  const origemGoogle = (metadataDoContato.ad_platform ?? q.data?.data.source) === "google_ads";
-  const hierarquia = useHierarquiaDoAnuncio(contactId, !origemGoogle && temAnuncio && !jaTemNome);
+  /* Request the campaign name ONLY when an ad exists and its name is still missing. */
+  const contactMetadata = (q.data?.data.source_metadata ?? {}) as Record<string, unknown>;
+  const hasAd =
+    typeof contactMetadata.ad_id === "string" && contactMetadata.ad_id.trim() !== "";
+  const hasName = typeof contactMetadata.campaign_name === "string";
+  const isGoogleSource = (contactMetadata.ad_platform ?? q.data?.data.source) === "google_ads";
+  const hierarchy = useAdHierarchy(contactId, !isGoogleSource && hasAd && !hasName);
 
   if (q.isLoading) {
     return (
@@ -150,50 +137,39 @@ export function ContactDetailClient({
   if (q.isError || !q.data) {
     return (
       <div className="p-6">
-        <Card className="p-6 text-center text-sm text-error-fg">{t("Erro ao carregar contato.")}</Card>
+        <Card className="p-6 text-center text-sm text-error-fg">{t("Error loading contact.")}</Card>
       </div>
     );
   }
 
   const contact = q.data.data;
-  const linksDoContato = linksParaExibir(contact.custom_fields);
+  const contactLinks = linksToDisplay(contact.custom_fields);
   const isAdmin =
     (user.is_platform_admin && !user.support) || (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin);
-  // Gerente e dono marcam/desmarcam pessoal (spec 21, decisão 1, D3) — e este
-  // gate fica LADO A LADO com o `isAdmin` do desbloquear, cada um com seu
-  // motivo: desfazer descadastro reabre um canal que o cliente fechou (só
-  // admin, LGPD); pessoal é decisão operacional (gerente pode).
-  const podeMarcarPessoal =
+  // Managers and owners mark/unmark personal (spec 21, decision 1, D3) — this
+  // gate sits BESIDE the unblocking `isAdmin`, each with its own …
+  const canMarkPersonal =
     (user.is_platform_admin && !user.support) ||
     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
-  // Uma decisão, um lugar (lib/contacts/rotulo-do-contato.ts). Esta tela era
-  // uma das DUAS que ignoravam o telefone: contato com número e sem nome
-  // aparecia como "Sem nome" aqui e com o número no inbox.
-  const displayName = rotuloParaAEquipe(contact, t);
+  // One decision, one place (lib/contacts/contact-label.ts). This screen was
+  // one of TWO that ignored the phone number:
+  const displayName = labelForTeam(contact, t);
 
-  // A recusa de ofertas, lida do `consent` com a MESMA régua das guardas de envio
-  // (`recusaRegistrada`). O botão some quando já há recusa de qualquer origem: gravar
-  // outra por cima apagaria a data e a origem da primeira.
-  // A forma gravada é lida pelo módulo que a grava (`lerRecusaSemInteresse`), nunca pelo
-  // caminho do jsonb aqui na tela.
-  const recusaDeOfertas = lerRecusaSemInteresse(contact.consent);
-  const semInteresse = recusaDeOfertas !== null;
-  const recusouOfertas = recusaRegistrada(contact.consent, "marketing");
-  const podeMarcarSemInteresse =
+  // Offer refusal, read from `consent` using the SAME rule as the sending guards
+  // (`recusaRegistrada`). The button disappears for an existing refusal from any source:
+  const offerRefusal = readNotInterestedRejection(contact.consent);
+  const notInterested = offerRefusal !== null;
+  const hasDeclinedOffers = recordedRejection(contact.consent, "marketing");
+  const canMarkNotInterested =
     (user.is_platform_admin && !user.support) ||
     Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
 
-  // Os quatro níveis que quem opera tráfego lê. O jsonb já os recebia dos dois
-  // caminhos de entrada — site e clique-para-WhatsApp — e nenhuma tela o abria.
-  //
-  // O que a plataforma respondeu entra COMO SE fosse metadata, e não como um
-  // segundo caminho na tela: as três chaves resolvidas (`campaign_name`,
-  // `adset_name`, `ad_name`) são exatamente as que `origemDoContato` já lê, no
-  // degrau abaixo da UTM. Uma regra de precedência só, e ela já estava escrita.
-  const origem = origemDoContato(
-    !origemGoogle && hierarquia.data
-      ? { ...(contact.source_metadata ?? {}), ...hierarquia.data }
+  // The four levels traffic operators read. The jsonb already received them from both
+  // inbound paths — website and click-to-WhatsApp — but no screen exposed them.
+  const source = contactSource(
+    !isGoogleSource && hierarchy.data
+      ? { ...(contact.source_metadata ?? {}), ...hierarchy.data }
       : contact.source_metadata,
     contact.source,
   );
@@ -207,19 +183,19 @@ export function ContactDetailClient({
         >
           <ShieldCheck size={18} weight="duotone" aria-hidden />
           <span>
-            {t("Contato anonimizado (LGPD)")}
+            {t("Anonymized contact (LGPD)")}
             {contact.anonymized_at &&
-              ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy", { locale: localeDaData })}`}
-            {t(" — edição bloqueada.")}
+              ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy", { locale: dateLocale })}`}
+            {t(" — editing locked.")}
           </span>
         </div>
       )}
 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div className="min-w-0">
-          {/* Sem truncar: nome é dado que a tela existe pra mostrar, e cortar
-              com reticências sem um jeito de ver o resto violaria o princípio
-              de nunca esconder informação crítica. Deixa quebrar linha. */}
+          {/* No truncation: names are data this screen exists to show, and truncating
+              with ellipses without a way to see the rest would violate the principle
+              of never hiding critical information. Allow wrapping. */}
           <h1 className="break-words text-2xl font-semibold tracking-tight">{displayName}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {contact.email && <span>{contact.email}</span>}
@@ -228,192 +204,192 @@ export function ContactDetailClient({
           </div>
           <div className="mt-2 flex flex-wrap gap-1">
             {contact.tags.map((t) => (
-              <ChipDeEtiqueta key={t} tag={t} />
+              <TagChip key={t} tag={t} />
             ))}
-            {contact.is_blocked && <Badge variant="warning">{t("Bloqueado")}</Badge>}
-            {/* Selo lido da COLUNA, nunca da etiqueta (critério 5): editar
-                etiquetas não apaga o selo — mesma regra do "Bloqueado" acima. */}
-            {contact.is_personal && <Badge variant="secondary">{t("Pessoal")}</Badge>}
-            {/* O TIPO DO CONTATO (issue 3005, fatia 1): selo lido da COLUNA
-                (`contacts.contact_type`), mesma regra dos de cima — a etiqueta
-                `fornecedor` é de trabalho e removível; o selo não. Só o
-                fornecedor aparece: cliente é o padrão da coluna. */}
+            {contact.is_blocked && <Badge variant="warning">{t("Blocked")}</Badge>}
+            {/* Badge read from the COLUMN, never the tag (criterion 5): editing
+                tags does not remove the badge — same rule as "Bloqueado" above. */}
+            {contact.is_personal && <Badge variant="secondary">{t("Personal")}</Badge>}
+            {/* CONTACT TYPE (issue 3005, slice 1): badge read from the COLUMN
+                (`contacts.contact_type`), same rule as above — the
+                `fornecedor` tag is operational and removable; the badge is not. Only the
+                supplier appears: customer is the column default. */}
             {contact.contact_type === "fornecedor" && (
-              <Badge variant="secondary">{t("Fornecedor")}</Badge>
+              <Badge variant="secondary">{t("Supplier")}</Badge>
             )}
-            {/* A marca PERMANENTE (issue 2379): lida da COLUNA, mesma régua do
-                "Bloqueado" e do "Pessoal" — a devolução não a apaga, então o selo
-                continua a verdade mesmo quando a conversa já voltou ao automático. */}
-            {contact.ai_opt_out && <Badge variant="secondary">{t("Sempre atendimento humano")}</Badge>}
-            {semInteresse && <Badge variant="secondary">{t("Sem interesse em ofertas")}</Badge>}
-            {contact.is_anonymized && <Badge variant="destructive">{t("Anonimizado")}</Badge>}
+            {/* The PERMANENT mark (issue 2379): read from the COLUMN, same rule as
+                "Bloqueado" and "Pessoal" — returning does not erase it, so the badge
+                stays truthful even after the conversation returns to automatic handling. */}
+            {contact.ai_opt_out && <Badge variant="secondary">{t("Always human support")}</Badge>}
+            {notInterested && <Badge variant="secondary">{t("Not interested in offers")}</Badge>}
+            {contact.is_anonymized && <Badge variant="destructive">{t("Anonymized")}</Badge>}
           </div>
         </div>
         {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            {/* O CAMINHO DE VOLTA do descadastro. Sem ele, o contato que pediu
-                para sair — ou que caiu num falso positivo — ficava preso para
-                sempre: `before-send` recusa todo envio, o funil não cria lead,
-                o follow-up não retoma. A regra W-02 previu o override
-                ("Tenant admin pode desbloquear manualmente; ação auditada") e o
-                produto não tinha porta nenhuma para exercê-lo.
+            {/* The RETURN PATH for opt-out. Without it, a contact requesting
+                to leave — or caught by a false positive — remained trapped
+                forever: `before-send` rejects every send, the pipeline creates no lead,
+                and follow-up does not resume. Rule W-02 provided the override
+                ("Tenant admins may unblock manually; audited action"), but the
+                product had no entry point to exercise it.
 
-                Só ADMIN, como a regra nomeia: desfazer um pedido de descadastro
-                não é editar cadastro, é reabrir um canal que o cliente fechou —
-                e quem clica responde pela decisão. */}
-            {/* Confirmação antes do clique: nenhum caminho do produto bloqueia
-                de novo à mão (o único escritor de is_blocked=true é o STOP do
-                próprio cliente, em lib/channels/pos-entrada.ts), então um clique
-                errado ao lado do "Editar" reabriria um canal que só o cliente
-                consegue fechar outra vez. */}
+                ADMIN only, as the rule states: undoing an opt-out
+                is not editing a record, but reopening a channel the customer closed —
+                and the person clicking is accountable for the decision. */}
+            {/* Confirmation before clicking: no product path manually blocks
+                again (the only writer of is_blocked=true is the customer's own STOP,
+                in lib/channels/post-entry.ts), so a mistaken click
+                beside "Editar" would reopen a channel only the customer
+                can close again. */}
             {contact.is_blocked && isAdmin && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button variant="outline" disabled={desbloquear.isPending} className="shrink-0">
+                  <Button variant="outline" disabled={unblock.isPending} className="shrink-0">
                     <LockOpen size={16} weight="bold" aria-hidden />
-                    <span>{t("Desbloquear")}</span>
+                    <span>{t("Unblock")}</span>
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{t("Desbloquear este contato?")}</AlertDialogTitle>
+                    <AlertDialogTitle>{t("Unblock this contact?")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {t("Este contato pediu para não receber mais mensagens. Desbloquear volta a permitir campanhas, follow-ups e respostas da IA para ele, e a ação fica registrada na auditoria em seu nome.")}
+                      {t("This contact asked to stop receiving messages. Unblocking allows campaigns, follow-ups, and AI replies to reach them again, and the action is logged in the audit trail under your name.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => desbloquear.mutate()}>
-                      {t("Desbloquear")}
+                    <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => unblock.mutate()}>
+                      {t("Unblock")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            {/* PESSOAL (spec 21, etapa 15): gerente marca e desmarca; sem
-                exceção de envio — quem é pessoal não recebe por nenhum caminho.
-                Marcar confirma (esconde da operação); desmarcar é direto. */}
-            {!contact.is_personal && podeMarcarPessoal && (
+            {/* PERSONAL (spec 21, stage 15): managers mark and unmark; no
+                sending exceptions — personal contacts receive nothing through any path.
+                Marking requires confirmation (hides from operations); unmarking is direct. */}
+            {!contact.is_personal && canMarkPersonal && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
                     variant="outline"
-                    disabled={marcarPessoal.isPending}
+                    disabled={markPersonal.isPending}
                     className="shrink-0"
                     data-testid="marcar-pessoal"
                   >
-                    <span>{t("Marcar como pessoal")}</span>
+                    <span>{t("Mark as personal")}</span>
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>{t("Marcar este contato como pessoal?")}</AlertDialogTitle>
+                    <AlertDialogTitle>{t("Mark this contact as personal?")}</AlertDialogTitle>
                     <AlertDialogDescription>
-                      {t("O contato sai da operação: conversas fecham, IA, follow-ups, campanha e envios param. O histórico continua no banco e volta à vista ao desmarcar; follow-ups e campanhas cancelados não voltam.")}
+                      {t("The contact is taken out of operations: conversations close, and AI, follow-ups, campaigns and sending stop. The history stays in the database and becomes visible again when unmarked; canceled follow-ups and campaigns don't come back.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => marcarPessoal.mutate()}>
-                      {t("Marcar como pessoal")}
+                    <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => markPersonal.mutate()}>
+                      {t("Mark as personal")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            {contact.is_personal && podeMarcarPessoal && (
+            {contact.is_personal && canMarkPersonal && (
               <Button
                 variant="outline"
-                disabled={desmarcarPessoal.isPending}
+                disabled={unmarkPersonal.isPending}
                 className="shrink-0"
                 data-testid="desmarcar-pessoal"
-                onClick={() => desmarcarPessoal.mutate()}
+                onClick={() => unmarkPersonal.mutate()}
               >
                 <span>
-                  {desmarcarPessoal.isPending ? t("Desmarcando...") : t("Desmarcar pessoal")}
+                  {unmarkPersonal.isPending ? t("Unmarking...") : t("Unmark personal")}
                 </span>
               </Button>
             )}
-            {/* SEMPRE ATENDIMENTO HUMANO (issue 2379): a marca que a devolução
-                NÃO desfaz — nem a manual, nem a automática do cron. Marcar
-                confirma (a IA para de vez); remover é direto e NÃO devolve o
-                atendimento, que continua sendo gesto do botão "Devolver ao
-                automático". Mesmo gate de pessoal: decisão operacional. */}
-            {!contact.ai_opt_out && podeMarcarPessoal && (
+            {/* ALWAYS HUMAN SERVICE (issue 2379): the mark that returning
+                DOES NOT undo — neither manually nor automatically through cron. Marking
+                requires confirmation (AI stops permanently); removal is direct and does NOT return
+                handling to automatic mode, which remains the action of the "Devolver ao
+                automático" button. Same personal-contact gate: an operational decision. */}
+            {!contact.ai_opt_out && canMarkPersonal && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button
                     variant="outline"
-                    disabled={marcarSempreHumano.isPending}
+                    disabled={markAlwaysHuman.isPending}
                     className="shrink-0"
                     data-testid="marcar-sempre-humano"
                   >
-                    <span>{t("Marcar como sempre humano")}</span>
+                    <span>{t("Mark as always human")}</span>
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
                     <AlertDialogTitle>
-                      {t("Marcar este contato como sempre humano?")}
+                      {t("Mark this contact as always human?")}
                     </AlertDialogTitle>
                     <AlertDialogDescription>
-                      {t("A IA deixa de responder este contato para sempre: a devolução automática e o botão de devolver ao automático passam a recusar, e a marca só sai por aqui. A conversa atual continua com a equipe.")}
+                      {t("The AI stops replying to this contact for good: the automatic return and the return-to-automation button now refuse, and the mark can only be removed here. The current conversation stays with the team.")}
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-                    <AlertDialogAction onClick={() => marcarSempreHumano.mutate()}>
-                      {t("Marcar como sempre humano")}
+                    <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => markAlwaysHuman.mutate()}>
+                      {t("Mark as always human")}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
               </AlertDialog>
             )}
-            {contact.ai_opt_out && podeMarcarPessoal && (
+            {contact.ai_opt_out && canMarkPersonal && (
               <Button
                 variant="outline"
-                disabled={desmarcarSempreHumano.isPending}
+                disabled={unmarkAlwaysHuman.isPending}
                 className="shrink-0"
                 data-testid="desmarcar-sempre-humano"
-                onClick={() => desmarcarSempreHumano.mutate()}
+                onClick={() => unmarkAlwaysHuman.mutate()}
               >
                 <span>
-                  {desmarcarSempreHumano.isPending
-                    ? t("Removendo...")
-                    : t("Remover marca de humano")}
+                  {unmarkAlwaysHuman.isPending
+                    ? t("Removing...")
+                    : t("Remove human-only mark")}
                 </span>
               </Button>
             )}
-            {/* SEM INTERESSE (decisão D3): quem ouviu o "não" registra. Confirma antes,
-                porque só um administrador desfaz (aba LGPD). Não bloqueia o contato. */}
-            {!recusouOfertas && podeMarcarSemInteresse && <BotaoMarcarSemInteresse contactId={contactId} />}
+            {/* NOT INTERESTED (decision D3): whoever heard "não" records it. Confirm first,
+                because only an administrator can undo it (LGPD tab). Does not block the contact. */}
+            {!hasDeclinedOffers && canMarkNotInterested && <MarkNotInterestedButton contactId={contactId} />}
             <DialButton contactId={contactId} hasPhone={!!contact.phone_number} />
-            {podeJuntar && (
+            {canMerge && (
               <Button
                 variant="outline"
-                onClick={() => setJuntarOpen(true)}
+                onClick={() => setMergeOpen(true)}
                 className="shrink-0"
                 data-testid="juntar-com-outra-ficha"
               >
-                <span>{t("Juntar com outra ficha")}</span>
+                <span>{t("Merge with another record")}</span>
               </Button>
             )}
             <Button variant="outline" onClick={() => setEditOpen(true)} className="shrink-0">
               <PencilSimple size={16} weight="bold" aria-hidden />
-              <span>{t("Editar")}</span>
+              <span>{t("Edit")}</span>
             </Button>
           </div>
         )}
       </header>
 
-      <ConversaNoDossie conversa={contact.conversa} />
+      <DossierConversation conversa={contact.conversa} />
 
-      {/* ANTES das abas, e não dentro de uma delas: é o único conteúdo desta
-          tela que PEDE uma ação. Enterrado numa aba, viraria pendência que só
-          quem já sabe que existe encontra — e a fila deixaria de ser fila.
-          Some sozinho quando não há nada aguardando. */}
+      {/* BEFORE the tabs, not inside one: this is the only screen content
+          that REQUESTS action. Buried in a tab, it would become a pending item only
+          people already aware of it could find — and the queue would cease to be a queue.
+          Disappears automatically when nothing is waiting. */}
       {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
-        <PropostasDeDado
+        <DataProposals
           contactId={contactId}
           podeDecidir={Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent)}
           aoDecidir={() => void q.refetch()}
@@ -422,9 +398,9 @@ export function ContactDetailClient({
 
       <Tabs defaultValue="overview">
         <TabsList>
-          <TabsTrigger value="overview">{t("Visão geral")}</TabsTrigger>
+          <TabsTrigger value="overview">{t("Overview")}</TabsTrigger>
           <TabsTrigger value="timeline">Timeline</TabsTrigger>
-          <TabsTrigger value="diagnostico">{t("Diagnóstico")}</TabsTrigger>
+          <TabsTrigger value="diagnostico">{t("Diagnostics")}</TabsTrigger>
           {isAdmin && <TabsTrigger value="lgpd">LGPD</TabsTrigger>}
         </TabsList>
 
@@ -432,20 +408,20 @@ export function ContactDetailClient({
           <Card className="p-4">
             <dl className="grid grid-cols-1 gap-4 text-sm md:grid-cols-2">
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Nome")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Name")}</dt>
                 <dd className="mt-1">{contact.name ?? "—"}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Nome")} · WhatsApp</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Name")} · WhatsApp</dt>
                 <dd className="mt-1">{contact.display_name ?? "—"}</dd>
               </div>
               {contact.address_book_name && (
                 <div>
-                  {/* Só a equipe vê: nenhuma mensagem usa este nome (PR #2439). */}
-                  <dt className="text-xs uppercase text-muted-foreground">{t("Nome na agenda do celular")}</dt>
+                  {/* Team-only: no message uses this name (PR #2439). */}
+                  <dt className="text-xs uppercase text-muted-foreground">{t("Name in the phone's contacts")}</dt>
                   <dd className="mt-1">{contact.address_book_name}</dd>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {t("Só a equipe vê. Para usar em mensagens, copie para o nome.")}
+                    {t("Only the team sees it. To use it in messages, copy it to the name.")}
                   </p>
                 </div>
               )}
@@ -454,33 +430,33 @@ export function ContactDetailClient({
                 <dd className="mt-1">{contact.email ?? "—"}</dd>
               </div>
               {/*
-                Os telefones da ficha (Spec 31). Sem extra, a linha segue como hoje
-                ("Telefone", com o tipo ao lado); com extra, "Telefones" lista o
-                principal e os extras. Quem tem papel `agent` ou acima edita aqui.
+                Record phone numbers (Spec 31). Without extras, the row stays as today
+                ("Telefone", with the type beside it); with extras, "Telefones" lists the
+                primary and extra numbers. Users with `agent` or higher edit here.
               */}
-              <TelefonesDaFicha
+              <RecordPhones
                 contato={contact}
                 podeEditar={Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent)}
               />
-              {linksDoContato.length > 0 && (
+              {contactLinks.length > 0 && (
                 <div>
                   <dt className="text-xs uppercase text-muted-foreground">{t("Links")}</dt>
                   <dd className="mt-1">
-                    <ListaDeLinks links={linksDoContato} />
+                    <LinksList links={contactLinks} />
                   </dd>
                 </div>
               )}
               {/*
-                A data gravada pelo "Editar contato" (e pela proposta aprovada),
-                enxergada aqui — é ela que o cron `contact-birthdays` lê para
-                emitir `contact.birthday`. A string vira `dd/MM/yyyy` PELOS
-                PEDAÇOS: `new Date("1990-09-14")` nasce à meia-noite em UTC, e
-                `format` no fuso da tela (UTC-3) devolveria 13/09 — o
-                aniversário de ontem para quem olha.
+                The date saved by "Editar contato" (and an approved proposal),
+                shown here — the `contact-birthdays` cron reads it to
+                emit `contact.birthday`. Convert the string to `dd/MM/yyyy` BY
+                PARTS: `new Date("1990-09-14")` starts at midnight UTC, and
+                `format` in the screen's timezone (UTC-3) would return 13/09 —
+                yesterday's birthday to the viewer.
               */}
               <div>
                 <dt className="text-xs uppercase text-muted-foreground">
-                  {t("Data de nascimento")}
+                  {t("Date of birth")}
                 </dt>
                 <dd className="mt-1">
                   {contact.birthdate ? contact.birthdate.split("-").reverse().join("/") : "—"}
@@ -488,7 +464,7 @@ export function ContactDetailClient({
               </div>
               {(contact.zip_code || contact.street || contact.city || contact.state) && (
                 <div className="sm:col-span-2">
-                  <dt className="text-xs uppercase text-muted-foreground">{t("Endereço")}</dt>
+                  <dt className="text-xs uppercase text-muted-foreground">{t("Address")}</dt>
                   <dd className="mt-1">
                     {[contact.street, contact.number, contact.complement, contact.district, contact.city, contact.state, contact.zip_code]
                       .filter(Boolean)
@@ -497,56 +473,56 @@ export function ContactDetailClient({
                 </div>
               )}
               {/*
-                A origem sai do `source_metadata` quando ele tem algo melhor a
-                dizer, e cai na coluna `source` quando não tem. Antes esta linha
-                lia só a coluna, e a resposta era `site` para quem chegou pelo
-                link do site, ou o nome da plataforma para quem clicou num
-                anúncio — mesmo com o `utm_source` da campanha gravado ao lado.
+                Source comes from `source_metadata` when it has more useful information,
+                falling back to the `source` column otherwise. Previously, this row
+                read only the column, yielding `site` for website-link arrivals,
+                or the platform name for ad clicks — even with the
+                campaign's `utm_source` saved alongside it.
               */}
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Origem")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Source")}</dt>
                 <dd className="mt-1">
-                  {origem.origem === ORIGEM_AGENDA_DO_CELULAR ? t("Agenda do celular") : origem.origem}
+                  {source.origem === PHONE_ADDRESS_BOOK_SOURCE ? t("Phone contacts") : source.origem}
                 </dd>
-                {origem.inferidaPorHorario && (
+                {source.inferidaPorHorario && (
                   <dd className="mt-1 text-sm text-muted-foreground">
                     {t(
-                      "Provável: deduzida pelo horário do clique. A mensagem chegou sem o código do link.",
+                      "Likely: inferred from the click time. The message arrived without the link's code.",
                     )}
                   </dd>
                 )}
               </div>
-              <NiveisDaOrigem origem={origem} />
+              <SourceLevels origem={source} />
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Última atividade")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Last activity")}</dt>
                 <dd className="mt-1">
                   {contact.last_activity_at
                     ? format(new Date(contact.last_activity_at), "dd/MM/yyyy HH:mm", {
-                        locale: localeDaData,
+                        locale: dateLocale,
                       })
                     : "—"}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase text-muted-foreground">{t("Criado em")}</dt>
+                <dt className="text-xs uppercase text-muted-foreground">{t("Created on")}</dt>
                 <dd className="mt-1">
-                  {format(new Date(contact.created_at), "dd/MM/yyyy", { locale: localeDaData })}
+                  {format(new Date(contact.created_at), "dd/MM/yyyy", { locale: dateLocale })}
                 </dd>
               </div>
               {/*
-                Escondido quando nulo, em vez de mostrar "—": aqui a ausência não
-                é dado faltando, é "ainda não é cliente". Um travessão nesta
-                linha leria como falha de cadastro. E escondido com a regra
-                "Clientes pela agenda" desligada: a data está congelada.
+                Hidden when null instead of showing "—": absence here does not mean
+                missing data, but "not yet a customer". A dash on this
+                row would suggest incomplete registration. Also hidden when the
+                "Clientes pela agenda" rule is disabled: the date is frozen.
               */}
-              {clientesLigado && contact.first_service_at && (
+              {customerRuleEnabled && contact.first_service_at && (
                 <div>
                   <dt className="text-xs uppercase text-muted-foreground">
-                    {t("Cliente desde")}
+                    {t("Client since")}
                   </dt>
                   <dd className="mt-1">
                     {format(new Date(contact.first_service_at), "dd/MM/yyyy", {
-                      locale: localeDaData,
+                      locale: dateLocale,
                     })}
                   </dd>
                 </div>
@@ -557,20 +533,20 @@ export function ContactDetailClient({
                   {contact.tags.length === 0
                     ? "—"
                     : contact.tags.map((t) => (
-                        <ChipDeEtiqueta key={t} tag={t} />
+                        <TagChip key={t} tag={t} />
                       ))}
                 </dd>
               </div>
             </dl>
           </Card>
-          {/* DE QUEM É ESTE TELEFONE (issue #3198): só com o módulo "Empresas e
-              pessoas" ligado. Desligado, nada é montado e nenhuma rota B2B é
-              chamada — a ficha fica exatamente como era. Logo abaixo dos dados do
-              contato, antes da Carteira: no B2B, "quem é e de que empresa" vem
-              antes de "quem atende". */}
+          {/* WHOSE PHONE IS THIS (issue #3198): only with the "Empresas e
+              pessoas" module enabled. When disabled, nothing mounts and no B2B route is
+              called — the record stays exactly as before. Immediately below contact
+              data, before Carteira: in B2B, "who and which company" comes
+              before "who handles the customer". */}
           {b2b && !contact.is_anonymized && (
             <div className="mt-4">
-              <PessoaDoContato
+              <ContactPerson
                 contactId={contactId}
                 podeEditar={Boolean(
                   (user.is_platform_admin && !user.support) ||
@@ -580,43 +556,43 @@ export function ContactDetailClient({
                   (user.is_platform_admin && !user.support) ||
                     (activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent),
                 )}
-                nomeSugerido={nomeDoContato(contact) ?? ""}
+                nomeSugerido={contactName(contact) ?? ""}
               />
             </div>
           )}
-          {/* CARTEIRA DO CLIENTE (#2591): de quem é este cliente. Fica na Visão
-              geral, junto dos dados que dizem "quem é esta pessoa" — quem atende
-              responde a pergunta antes de prometer o negócio, e o seletor de dono
-              aparece para quem o servidor autoriza NAQUELE cliente: `manager`+ e o
-              Atendente que atende o cliente (#3746). Quem decide é o `pode_alterar`
-              do GET, não o papel lido aqui. Só de `agent` para cima: é o piso do
-              GET da carteira, e o `viewer` receberia 403. */}
+          {/* CUSTOMER OWNERSHIP (#2591): whose customer this is. Located in Visão
+              geral beside the data explaining "who this person is" — the attendant
+              answers this before promising a deal, and the owner selector
+              appears for users authorized by the server for THAT customer: `manager`+ and the
+              attendant handling the customer (#3746). The GET's `pode_alterar`
+              decides, not the role read here. Only `agent` and higher: the ownership
+              GET's minimum, since `viewer` would receive 403. */}
           {activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent && (
             <div className="mt-4">
-              <CartaoDaCarteira contactId={contactId} />
+              <PortfolioCard contactId={contactId} />
             </div>
           )}
           <div className="mt-4">
-            <RoteirosDoContato contactId={contactId} />
+            <ContactScripts contactId={contactId} />
           </div>
-          {/* AS ÚLTIMAS COMPRAS (issue #3179): a MESMA seção do painel do Inbox,
-              na ficha do contato — negócios ganhos em todos os funis, com data,
-              título, valor, campos escolhidos pela organização e atalho. */}
+          {/* RECENT PURCHASES (issue #3179): the SAME section as in the Inbox panel,
+              on the contact record — won deals across all pipelines with date,
+              title, value, organization-selected fields and a shortcut. */}
           {!contact.is_anonymized && (
             <div className="mt-4">
-              <UltimasComprasDoContato contactId={contactId} />
+              <ContactRecentPurchases contactId={contactId} />
             </div>
           )}
           {/*
-            O que os módulos de dados instalados guardam sobre esta pessoa. A lista vem do servidor e
-            é vazia quando não há módulo com ficha de contato — então quem não instalou nada não vê
-            nada a mais, que é o estado de primeira classe do não-negociável 1.
+            What installed data modules store about this person. The list comes from the server and
+            is empty when no module has a contact record — users who installed nothing see
+            nothing extra, a first-class state under non-negotiable 1.
           */}
-          {paineisDeModulo.map((painel) => (
-            <div className="mt-4" key={`${painel.modulo}:${painel.objeto}`}>
-              <FichasDoModulo
-                modulo={painel.modulo}
-                objeto={painel.objeto}
+          {modulePanels.map((panel) => (
+            <div className="mt-4" key={`${panel.modulo}:${panel.objeto}`}>
+              <ModuleRecords
+                modulo={panel.modulo}
+                objeto={panel.objeto}
                 contatoId={contactId}
               />
             </div>
@@ -627,65 +603,65 @@ export function ContactDetailClient({
           <TimelineView contactId={contactId} />
         </TabsContent>
 
-        {/* Os dados da EMPRESA que a prospecção usa (segmento, CNPJ, links,
-            diagnóstico e oferta). Lidos e gravados só pelo esquema central,
+        {/* COMPANY data used by prospecting (segment, CNPJ, links,
+            diagnostic and offer). Read and written only through the central schema,
             lib/contacts/diagnostico-do-contato.ts. */}
         <TabsContent value="diagnostico" className="mt-4">
-          <DiagnosticoDoContato
+          <ContactDiagnostics
             key={contact.updated_at}
             contato={contact}
             usuarioId={user.id}
-            podeEditar={podeEditarDiagnostico(contact, user, activeOrg?.role)}
+            podeEditar={canEditDiagnostic(contact, user, activeOrg?.role)}
           />
         </TabsContent>
 
         {isAdmin && (
           <TabsContent value="lgpd" className="mt-4 space-y-4">
-            {/* Acessos OAuth do contato a servidores MCP externos (9095). */}
-            {acessosMcp && <AcessosMcpDoContato contactId={contactId} />}
-            {/* A volta da recusa "sem interesse" (decisão D3). Só a que o produto gravou:
-                a revogação vinda da captação não se desfaz por aqui. */}
-            {semInteresse && (
+            {/* The contact's OAuth access to external MCP servers (9095). */}
+            {mcpAccessEnabled && <ContactMcpGrants contactId={contactId} />}
+            {/* Undoing the "sem interesse" refusal (decision D3). Only refusals recorded by the product:
+                revocation received through capture cannot be undone here. */}
+            {notInterested && (
               <Card className="space-y-4 p-4" data-testid="recusa-de-ofertas">
                 <div>
-                  <h2 className="text-lg font-semibold">{t("Recusa de ofertas")}</h2>
+                  <h2 className="text-lg font-semibold">{t("Offers declined")}</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
-                    {/* Sem data legível (`declinedAt: null`), a frase perde o "em" e a vírgula:
-                        "Recusa registrada pela equipe.", nunca "Recusa registrada em, pela equipe." */}
-                    {recusaDeOfertas?.declinedAt
-                      ? `${t("Recusa registrada em")} ${format(new Date(recusaDeOfertas.declinedAt), "dd/MM/yyyy", { locale: localeDaData })}, `
-                      : `${t("Recusa registrada")} `}
-                    {recusaDeOfertas?.origem === "conversa_de_prospeccao"
-                      ? t("na conversa da prospecção")
-                      : t("pela equipe")}
+                    {/* Without a readable date (`declinedAt: null`), remove "em" and the comma:
+                        "Recusa registrada pela equipe.", never "Recusa registrada em, pela equipe." */}
+                    {offerRefusal?.declinedAt
+                      ? `${t("Refusal recorded on")} ${format(new Date(offerRefusal.declinedAt), "dd/MM/yyyy", { locale: dateLocale })}, `
+                      : `${t("Refusal recorded")} `}
+                    {offerRefusal?.origem === "conversa_de_prospeccao"
+                      ? t("in the prospecting conversation")
+                      : t("by the team")}
                     {". "}
-                    {t("Este contato disse que não tem interesse e não entra em prospecção nem em campanhas.")}
+                    {t("This contact said they are not interested and is left out of prospecting and campaigns.")}
                   </p>
                 </div>
-                {/* Só administrador desfaz (a rota cobra `requireRole("admin")`): a aba
-                    LGPD inteira já só aparece para `isAdmin`. */}
+                {/* Only administrators can undo (the route enforces `requireRole("admin")`): the
+                    entire LGPD tab is already visible only to `isAdmin`. */}
                 {!contact.is_anonymized && user.support?.access_mode !== "support_readonly" && (
                   <AlertDialog>
                     <AlertDialogTrigger asChild>
                       <Button
                         variant="outline"
-                        disabled={desfazerSemInteresse.isPending}
+                        disabled={undoNotInterested.isPending}
                         data-testid="desfazer-sem-interesse"
                       >
-                        {t("Desfazer recusa")}
+                        {t("Undo refusal")}
                       </Button>
                     </AlertDialogTrigger>
                     <AlertDialogContent>
                       <AlertDialogHeader>
-                        <AlertDialogTitle>{t("Desfazer a recusa de ofertas?")}</AlertDialogTitle>
+                        <AlertDialogTitle>{t("Undo the offers refusal?")}</AlertDialogTitle>
                         <AlertDialogDescription>
-                          {t("O contato volta a poder entrar em prospecção e campanhas. O que a recusa encerrou não volta: os negócios que ela levou para Perdido continuam lá e o follow-up não recomeça. A ação fica registrada na auditoria em seu nome.")}
+                          {t("The contact can be included in prospecting and campaigns again. What the refusal ended does not come back: deals it moved to Lost stay there and the follow-up does not restart. The action is recorded in the audit log under your name.")}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
                       <AlertDialogFooter>
-                        <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => desfazerSemInteresse.mutate()}>
-                          {t("Desfazer recusa")}
+                        <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => undoNotInterested.mutate()}>
+                          {t("Undo refusal")}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -695,23 +671,23 @@ export function ContactDetailClient({
             )}
             <Card className="space-y-4 p-4">
               <div>
-                <h2 className="text-lg font-semibold">{t("Direito ao esquecimento (LGPD)")}</h2>
+                <h2 className="text-lg font-semibold">{t("Right to be forgotten (LGPD)")}</h2>
                 <p className="mt-1 text-sm text-muted-foreground">
                   {t(
-                    "A anonimização é irreversível. Use somente após confirmação formal do titular ou ordem judicial.",
+                    "Anonymization is irreversible. Only use it after formal confirmation from the data subject or a court order.",
                   )}
                 </p>
               </div>
               {contact.is_anonymized ? (
                 <p className="text-sm text-muted-foreground">
-                  {t("Este contato já foi anonimizado")}
+                  {t("This contact has already been anonymized")}
                   {contact.anonymized_at &&
-                    ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy HH:mm", { locale: localeDaData })}`}
+                    ` em ${format(new Date(contact.anonymized_at), "dd/MM/yyyy HH:mm", { locale: dateLocale })}`}
                   .
                 </p>
               ) : (
                 <Button variant="destructive" onClick={() => setAnonOpen(true)}>
-                  {t("Anonimizar contato")}
+                  {t("Anonymize contact")}
                 </Button>
               )}
             </Card>
@@ -723,19 +699,19 @@ export function ContactDetailClient({
         contact={contact}
         open={editOpen}
         onOpenChange={setEditOpen}
-        customFieldDefs={camposPorEscopo(
-          camposDoFunil(pipelineQuery.data?.pipeline.settings ?? null),
+        customFieldDefs={fieldsByScope(
+          pipelineFields(pipelineQuery.data?.pipeline.settings ?? null),
           "contato",
         )}
-        vocabulario={vocabularioDeEtiquetas.data}
+        vocabulario={tagVocabulary.data}
         canonicalTags={canonicalTags}
       />
       <AnonymizeDialog contactId={contactId} open={anonOpen} onOpenChange={setAnonOpen} />
-      {podeJuntar && (
-        <JuntarComOutraFicha
+      {canMerge && (
+        <MergeWithAnotherRecord
           contatoAtual={contact}
-          open={juntarOpen}
-          onOpenChange={setJuntarOpen}
+          open={mergeOpen}
+          onOpenChange={setMergeOpen}
         />
       )}
     </div>

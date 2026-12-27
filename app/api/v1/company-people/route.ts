@@ -8,7 +8,7 @@ import {
   handleRouteError,
   ok,
   requestIdOf,
-  seModuloB2bDesligado,
+  ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,8 +16,8 @@ export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await ifB2bModuleDisabled(requestId);
+  if (disabled) return disabled;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("agent", { requestId, resource: "company_people" });

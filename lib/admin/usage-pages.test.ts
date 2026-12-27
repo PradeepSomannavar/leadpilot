@@ -1,30 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { lerPaginasDeUso } from "./usage-pages";
 
-describe("uso completo acima do teto PostgREST", () => {
-  it("lê 1501 linhas sem repetir nem truncar", async () => {
-    const linhas = Array.from({ length: 1501 }, (_, i) => ({
+describe("complete usage above the PostgREST limit", () => {
+  it("reads 1501 rows without repetition or truncation", async () => {
+    const rowsLocal = Array.from({ length: 1501 }, (_, i) => ({
       id: String(i).padStart(6, "0"),
       custo: 1,
     }));
-    let chamadas = 0;
-    const todas = await lerPaginasDeUso(async (depois, tamanho) => {
-      chamadas++;
+    let calls = 0;
+    const allLocal = await lerPaginasDeUso(async (afterLocal, size) => {
+      calls++;
       return {
-        data: linhas
-          .filter((l) => depois === null || l.id > depois)
-          .slice(0, Math.min(tamanho, 1000)),
+        data: rowsLocal
+          .filter((l) => afterLocal === null || l.id > afterLocal)
+          .slice(0, Math.min(size, 1000)),
         error: null,
       };
     });
-    expect(todas).toHaveLength(1501);
-    expect(new Set(todas.map((l) => l.id)).size).toBe(1501);
-    expect(chamadas).toBe(5);
+    expect(allLocal).toHaveLength(1501);
+    expect(new Set(allLocal.map((l) => l.id)).size).toBe(1501);
+    expect(calls).toBe(5);
   });
-  it("falha em vez de apresentar total parcial quando a segunda página falha", async () => {
+  it("fails rather than presenting partial totals when the second page fails", async () => {
     await expect(
-      lerPaginasDeUso(async (depois) =>
-        depois === null
+      lerPaginasDeUso(async (afterLocal) =>
+        afterLocal === null
           ? {
               data: Array.from({ length: 500 }, (_, i) => ({ id: String(i).padStart(6, "0") })),
               error: null,
@@ -33,7 +33,7 @@ describe("uso completo acima do teto PostgREST", () => {
       ),
     ).rejects.toThrow("usage_page_failed");
   });
-  it("recusa cursor repetido", async () => {
+  it("rejects a repeated cursor", async () => {
     await expect(
       lerPaginasDeUso(async () => ({
         data: Array.from({ length: 500 }, () => ({ id: "igual" })),
@@ -43,7 +43,7 @@ describe("uso completo acima do teto PostgREST", () => {
   });
 });
 
-it("continua se o servidor limita páginas a menos de 500", async () => {
+it("continues when the server caps pages below 500", async () => {
   const rows = Array.from({ length: 251 }, (_, i) => ({ id: String(i).padStart(6, "0") }));
   const all = await lerPaginasDeUso(async (after) => ({
     data: rows.filter((r) => after === null || r.id > after).slice(0, 100),

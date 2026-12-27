@@ -4,8 +4,8 @@ import * as Sentry from "@sentry/nextjs";
 import { useEffect, useState } from "react";
 
 import { copyToClipboard } from "@/lib/clipboard";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { IDIOMA_PADRAO, idiomaDelNavegador, type Idioma } from "@/lib/i18n/idiomas";
+import { translate } from "@/lib/i18n/dicionario";
+import { IDIOMA_PADRAO, browserLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 export default function GlobalError({
   error,
@@ -21,7 +21,7 @@ export default function GlobalError({
   const [idioma, setIdioma] = useState<Idioma>(IDIOMA_PADRAO);
 
   useEffect(() => {
-    setIdioma(idiomaDelNavegador(navigator.languages ?? [navigator.language]));
+    setIdioma(browserLanguage(navigator.languages ?? [navigator.language]));
   }, []);
 
   useEffect(() => {
@@ -58,55 +58,12 @@ export default function GlobalError({
             textAlign: "center",
           }}
         >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "0.25rem",
-              marginBottom: "0.75rem",
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setIdioma("es")}
-              style={{
-                padding: "0.2rem 0.5rem",
-                fontSize: "0.75rem",
-                borderRadius: 4,
-                border: "1px solid",
-                borderColor: idioma === "es" ? "#1c1917" : "#e7e5e4",
-                background: idioma === "es" ? "#1c1917" : "white",
-                color: idioma === "es" ? "white" : "#57534e",
-                cursor: "pointer",
-                fontWeight: idioma === "es" ? 600 : 400,
-              }}
-            >
-              ES
-            </button>
-            <button
-              type="button"
-              onClick={() => setIdioma("pt-BR")}
-              style={{
-                padding: "0.2rem 0.5rem",
-                fontSize: "0.75rem",
-                borderRadius: 4,
-                border: "1px solid",
-                borderColor: idioma === "pt-BR" ? "#1c1917" : "#e7e5e4",
-                background: idioma === "pt-BR" ? "#1c1917" : "white",
-                color: idioma === "pt-BR" ? "white" : "#57534e",
-                cursor: "pointer",
-                fontWeight: idioma === "pt-BR" ? 600 : 400,
-              }}
-            >
-              PT
-            </button>
-          </div>
           <h1 style={{ fontSize: "1.5rem", margin: "0 0 0.5rem", fontWeight: 600 }}>
-            {traduzir("Algo deu errado", idioma)}
+            {translate("Something went wrong", idioma)}
           </h1>
           <p style={{ color: "#57534e", margin: "0 0 1.5rem" }}>
-            {traduzir(
-              "Tente novamente em instantes. Se persistir, contate o suporte com o ID abaixo.",
+            {translate(
+              "Try again in a moment. If it persists, contact support with the ID below.",
               idioma,
             )}
           </p>
@@ -142,7 +99,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              {copied ? traduzir("Copiado!", idioma) : traduzir("Copiar ID", idioma)}
+              {copied ? translate("Copied!", idioma) : translate("Copy ID", idioma)}
             </button>
             <button
               type="button"
@@ -156,7 +113,7 @@ export default function GlobalError({
                 cursor: "pointer",
               }}
             >
-              {traduzir("Tentar de novo", idioma)}
+              {translate("Try again", idioma)}
             </button>
           </div>
         </div>

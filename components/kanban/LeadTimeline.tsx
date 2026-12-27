@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useState } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
@@ -11,20 +11,19 @@ import {
   actorName,
   actorShape,
 } from "@/lib/leads/activity-vocabulary";
-import { agrupaTimeline, ehBlocoColapsavel, ehBlocoDeDia } from "@/lib/leads/timeline-grouping";
+import { groupTimeline, isCollapsibleBlock, isDayBlock } from "@/lib/leads/timeline-grouping";
 import type { TimelineItemView } from "@/lib/types/contacts";
 
 interface Props {
   itens: TimelineItemView[];
-  /** Ids que chegaram por realtime nesta sessão — ficam FORA do agrupamento. */
   chegouAoVivo: Set<string>;
   isLoading: boolean;
   isError: boolean;
 }
 
-function quando(iso: string, idioma: string): string {
+function when(iso: string, language: string): string {
   try {
-    return new Intl.DateTimeFormat(idioma, {
+    return new Intl.DateTimeFormat(language, {
       day: "2-digit",
       month: "short",
       hour: "2-digit",
@@ -35,26 +34,25 @@ function quando(iso: string, idioma: string): string {
   }
 }
 
-/** O marcador do ator: FORMA, nunca cor — a cor é da borda de estado (Lei C). */
-function Marcador({ item }: { item: TimelineItemView }) {
-  const forma = actorShape(item.actor_kind ?? null);
+function Marker({ item }: { item: TimelineItemView }) {
+  const shape = actorShape(item.actor_kind ?? null);
   return (
     <span
       aria-hidden
       className={cn(
         "mt-1 h-2 w-2 shrink-0 rounded-full",
-        forma === "filled" && "bg-text",
-        forma === "ring" && "border border-text bg-transparent",
-        forma === "dashed" && "border border-dashed border-text-muted bg-transparent",
+        shape === "filled" && "bg-text",
+        shape === "ring" && "border border-text bg-transparent",
+        shape === "dashed" && "border border-dashed border-text-muted bg-transparent",
       )}
     />
   );
 }
 
-function Linha({ item, aoVivo }: { item: TimelineItemView; aoVivo?: boolean }) {
-  const tagDoIdioma = useTagDeIdioma();
+function Row({ item, aoVivo: onLive }: { item: TimelineItemView; aoVivo?: boolean }) {
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
-  const nome = actorName(
+  const name = actorName(
     item.actor_kind ?? null,
     {
       agente: item.actor_agent_name ?? null,
@@ -64,117 +62,99 @@ function Linha({ item, aoVivo }: { item: TimelineItemView; aoVivo?: boolean }) {
   );
   return (
     <li className="flex gap-2 py-1.5">
-      <Marcador item={item} />
+      <Marker item={item} />
       <div className="min-w-0 flex-1">
         <p className="text-xs text-text">
           {t(activityLabel(item.type))}
-          {aoVivo && (
-            // O que chegou AGORA fica marcado: sem isto ele entraria na lista
-            // idêntico ao resto e a chegada seria indistinguível do histórico.
+          {onLive && (
             <span className="ml-1.5 text-[10px] uppercase tracking-wide text-accent">
-              {t("agora")}
+              {t("now")}
             </span>
           )}
         </p>
         {item.reason && <p className="mt-0.5 text-xs text-text-muted">{t(item.reason)}</p>}
         <p className="mt-0.5 text-[11px] text-text-muted">
-          {nome} · {quando(item.performed_at, tagDoIdioma)}
+          {name} · {when(item.performed_at, tagOfLanguage)}
         </p>
       </div>
     </li>
   );
 }
 
-/**
- * A timeline do dossiê — linha vertical, marcador por ator, blocos expansíveis.
- *
- * O agrupamento vem de `agrupaTimeline`, que é função pura e testada: decisão
- * humana nunca colapsa, e o que chegou ao vivo nesta sessão fica fora do bloco.
- * Reimplementar a regra aqui dentro seria a mesma falha que o card já pagou —
- * precedência reescrita em componente é rejeição de review.
- */
-export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props) {
+export function LeadTimeline({ itens: items, chegouAoVivo: arrivedOnLive, isLoading, isError }: Props) {
   const t = useT();
-  const [abertos, setAbertos] = useState<Set<number>>(new Set());
-  const blocos = agrupaTimeline(itens, chegouAoVivo);
+  const [openItems, setOpenItems] = useState<Set<number>>(new Set());
+  const blocks = groupTimeline(items, arrivedOnLive);
 
   if (isLoading) {
-    return <p className="py-4 text-xs text-text-muted">{t("Carregando a linha do tempo…")}</p>;
+    return <p className="py-4 text-xs text-text-muted">{t("Loading the timeline…")}</p>;
   }
-  // TRÊS estados, não dois: "não consegui ler" é diferente de "não há nada".
-  // Transformar erro em lista vazia diria ao usuário que o lead não tem
-  // história, quando o que houve foi uma falha de leitura.
   if (isError) {
     return (
       <p className="py-4 text-xs text-warning-fg">
-        {t("Não consegui carregar a linha do tempo. Tente de novo em instantes.")}
+        {t("I couldn't load the timeline. Try again in a moment.")}
       </p>
     );
   }
-  if (itens.length === 0) {
+  if (items.length === 0) {
     return (
       <p className="py-4 text-xs text-text-muted">
-        {t("Nada aconteceu com este negócio ainda.")}
+        {t("Nothing has happened with this deal yet.")}
       </p>
     );
   }
 
   return (
     <ul className="border-l border-border pl-3">
-      {blocos.map((b, i) => {
+      {blocks.map((b, i) => {
         if (b.tipo === "item") {
-          return <Linha key={b.item.id} item={b.item} aoVivo={b.aoVivo} />;
+          return <Row key={b.item.id} item={b.item} aoVivo={b.aoVivo} />;
         }
         if (b.tipo === "dia") {
-          // Bloco de dia com UM item só não vira bloco: "terça · 1 ação" custa
-          // um clique e não informa nada que a própria linha não informe.
-          if (!ehBlocoDeDia(b)) return <Linha key={b.itens[0]!.id} item={b.itens[0]!} />;
-          const aberto = abertos.has(i);
+          if (!isDayBlock(b)) return <Row key={b.itens[0]!.id} item={b.itens[0]!} />;
+          const open = openItems.has(i);
           return (
             <li key={b.dia} className="py-1.5">
               <button
                 type="button"
                 onClick={() =>
-                  setAbertos((prev) => {
+                  setOpenItems((prev) => {
                     const next = new Set(prev);
                     if (next.has(i)) next.delete(i);
                     else next.add(i);
                     return next;
                   })
                 }
-                aria-expanded={aberto}
+                aria-expanded={open}
                 className="flex w-full items-center gap-2 text-left text-xs text-text-muted hover:text-text"
               >
-                {/* O marcador do dia é uma BARRA, não um ponto: ele não
-                    representa um ator, e reusar a forma de ator diria que
-                    alguém fez aquilo. */}
                 <span aria-hidden className="mt-1 h-2 w-0.5 shrink-0 bg-border" />
                 <span className="first-letter:uppercase">{b.rotulo}</span>
-                <span className="text-text-muted">· {b.itens.length} {t("ações")}</span>
+                <span className="text-text-muted">· {b.itens.length} {t("actions")}</span>
                 <span aria-hidden className="ml-auto text-[10px]">
-                  {aberto ? "−" : "+"}
+                  {open ? "−" : "+"}
                 </span>
               </button>
-              {aberto && (
+              {open && (
                 <ul className="ml-2 border-l border-border pl-3">
                   {b.itens.map((it) => (
-                    <Linha key={it.id} item={it} />
+                    <Row key={it.id} item={it} />
                   ))}
                 </ul>
               )}
             </li>
           );
         }
-        if (!ehBlocoColapsavel(b)) {
-          return <Linha key={b.itens[0]!.id} item={b.itens[0]!} />;
+        if (!isCollapsibleBlock(b)) {
+          return <Row key={b.itens[0]!.id} item={b.itens[0]!} />;
         }
-        const aberto = abertos.has(i);
-        const primeiro = b.itens[0]!;
-        const nome = actorName(
-          primeiro.actor_kind ?? null,
+        const openLocal = openItems.has(i);
+        const first = b.itens[0]!;
+        const nameLocal = actorName(
+          first.actor_kind ?? null,
           {
-            agente: primeiro.actor_agent_name ?? null,
-            usuario: primeiro.actor_user_name ?? null,
+            agente: first.actor_agent_name ?? null,
+            usuario: first.actor_user_name ?? null,
           },
           t,
         );
@@ -183,28 +163,28 @@ export function LeadTimeline({ itens, chegouAoVivo, isLoading, isError }: Props)
             <button
               type="button"
               onClick={() =>
-                setAbertos((prev) => {
+                setOpenItems((prev) => {
                   const next = new Set(prev);
                   if (next.has(i)) next.delete(i);
                   else next.add(i);
                   return next;
                 })
               }
-              aria-expanded={aberto}
+              aria-expanded={openLocal}
               className="flex w-full items-center gap-2 text-left text-xs text-text-muted hover:text-text"
             >
-              <Marcador item={primeiro} />
+              <Marker item={first} />
               <span>
-                {nome} · {b.itens.length} {t("ações")}
+                {nameLocal} · {b.itens.length} {t("actions")}
               </span>
               <span aria-hidden className="ml-auto text-[10px]">
-                {aberto ? "−" : "+"}
+                {openLocal ? "−" : "+"}
               </span>
             </button>
-            {aberto && (
+            {openLocal && (
               <ul className="ml-2 border-l border-border pl-3">
                 {b.itens.map((it) => (
-                  <Linha key={it.id} item={it} />
+                  <Row key={it.id} item={it} />
                 ))}
               </ul>
             )}

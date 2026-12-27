@@ -21,7 +21,7 @@
 -- de todos: `pipeline_id` e `campo` vazios em 100% das regras dos outros nove
 -- gatilhos. O jsonb é o mesmo desenho que `conditions` e `actions` já usam
 -- nesta tabela, e o contrato de forma fica no TypeScript
--- (`lib/automation/gatilho-de-data-do-funil.ts::ConfigDoGatilhoDeData`), que é
+-- (`lib/automation/trigger-of-pipeline-date.ts::ConfigDoGatilhoDeData`), que é
 -- quem valida na criação (schema da API) e na leitura (a varredura).
 --
 -- ═══ SEM CHECK, DE PROPÓSITO ═══

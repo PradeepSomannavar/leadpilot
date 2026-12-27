@@ -3,42 +3,28 @@ import type { MouseEvent } from "react";
 
 import { useT } from "@/hooks/i18n/useT";
 import { cn } from "@/lib/utils";
-import { useDecidirReativacao } from "@/hooks/kanban/useReativacao";
+import { useDecideReactivation } from "@/hooks/kanban/useReactivation";
 
 interface ReactivationSlotProps {
   leadId: string;
-  /** A identidade da proposta na tela — a trava do servidor compara com ela. */
   proposalId: string;
   pipelineId: string;
-  /** Quando o prazo acaba. O card diz quanto falta, não a data. */
   expiresAt: string;
 }
 
-/** "em 3h", "em 2 dias" — quanto RESTA, que é o que decide se a pessoa age agora. */
-function quantoFalta(
+function amountMissing(
   iso: string,
-  t: (texto: string) => string,
-  agora = Date.now(),
+  t: (text: string) => string,
+  nowLocal = Date.now(),
 ): string {
-  const ms = new Date(iso).getTime() - agora;
-  if (ms <= 0) return t("vencendo");
+  const ms = new Date(iso).getTime() - nowLocal;
+  if (ms <= 0) return t("due soon");
   const h = ms / 3_600_000;
   if (h < 1) return `${Math.max(1, Math.round(ms / 60_000))}min`;
   if (h < 24) return `${Math.round(h)}h`;
   return `${Math.round(h / 24)}d`;
 }
 
-/**
- * A faixa ③ quando o negócio esfriou e o sistema propôs retomar.
- *
- * ⚠️ O PRAZO APARECE NO CARD, e essa é a diferença visível em relação à próxima
- * ação da wave 4. Uma proposta com prazo que não mostra o prazo é a mesma
- * simulação de atenção que o prazo existe para evitar: quem olha precisa saber
- * que a janela fecha, senão "decido depois" é indistinguível de "decidi não".
- *
- * O rótulo diz RETOMAR, não "reativar": o usuário não pensa em estado de
- * sistema, pensa em falar com a pessoa de novo.
- */
 export function ReactivationSlot({
   leadId,
   proposalId,
@@ -46,56 +32,52 @@ export function ReactivationSlot({
   expiresAt,
 }: ReactivationSlotProps) {
   const t = useT();
-  const decidir = useDecidirReativacao(pipelineId);
+  const decideLocal = useDecideReactivation(pipelineId);
 
   const decide = (e: MouseEvent<HTMLButtonElement>, decision: "accept" | "dismiss") => {
-    // O card inteiro seleciona ao clique; decidir não é selecionar.
     e.stopPropagation();
-    decidir.mutate({ leadId, decision, proposalId });
+    decideLocal.mutate({ leadId, decision, proposalId });
   };
 
-  const resta = quantoFalta(expiresAt, t);
+  const remaining = amountMissing(expiresAt, t);
 
   return (
     <>
       <span
         className="min-w-0 flex-1 truncate text-warning-fg"
-        title={t("Este negócio parou de responder")}
+        title={t("This deal stopped responding")}
       >
-        {t("Retomar contato?")}{" "}
-        <span className="text-text-muted" title={`${t("A sugestão vence em")} ${resta}`}>
-          · {resta}
+        {t("Resume contact?")}{" "}
+        <span className="text-text-muted" title={`${t("The suggestion expires in")} ${remaining}`}>
+          · {remaining}
         </span>
       </span>
       <span className="flex shrink-0 items-center gap-1">
         <button
           type="button"
-          disabled={decidir.isPending}
+          disabled={decideLocal.isPending}
           onClick={(e) => decide(e, "accept")}
-          aria-label={t("Retomar contato com este negócio")}
+          aria-label={t("Resume contact with this deal")}
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[11px] font-medium transition-colors",
             "bg-warning-fg/10 text-warning-fg hover:bg-warning-fg/20",
             "disabled:opacity-50",
           )}
         >
-          {t("Retomar")}
+          {t("Resume")}
         </button>
         <button
           type="button"
-          disabled={decidir.isPending}
+          disabled={decideLocal.isPending}
           onClick={(e) => decide(e, "dismiss")}
-          // "Encerrar" e não "Ignorar": ignorar não é decisão, e a recusa AQUI é
-          // decisão registrada — o que distingue negócio encerrado com critério
-          // de negócio esquecido.
-          aria-label={t("Encerrar: não retomar este negócio")}
+          aria-label={t("Close: don't resume this deal")}
           className={cn(
             "rounded-md px-1.5 py-0.5 text-[11px] transition-colors",
             "text-text-muted hover:bg-surface-elevated hover:text-text",
             "disabled:opacity-50",
           )}
         >
-          {t("Encerrar")}
+          {t("Close")}
         </button>
       </span>
     </>

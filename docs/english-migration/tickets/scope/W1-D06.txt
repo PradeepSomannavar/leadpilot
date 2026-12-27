@@ -1,0 +1,21 @@
+# W1-D06 — exact files owned by this ticket (do not edit other files)
+# areas: docs/handoffs/, docs/i18n/, docs/integracao/, docs/mcp/, docs/modulos/
+docs/handoffs/HANDOFF-ia-360.md
+docs/handoffs/HANDOFF-inbox-multimodal.md
+docs/handoffs/HANDOFF-indice-de-atrito.md
+docs/handoffs/HANDOFF-lgpd.md
+docs/handoffs/HANDOFF-marca-propria.md
+docs/handoffs/HANDOFF-operacao-visivel.md
+docs/handoffs/HANDOFF-provedores-de-ia.md
+docs/handoffs/HANDOFF-silencio-retomada-humana-nao-gruda.md
+docs/handoffs/HANDOFF-sistema-vivo-consertos.md
+docs/handoffs/HANDOFF-tres-papeis.md
+docs/handoffs/HANDOFF-wave1-devvivo.md
+docs/handoffs/HANDOFF.md
+docs/handoffs/PR-ia-360.md
+docs/handoffs/README.md
+docs/i18n/tr-sozluk.md
+docs/integracao/mcp-oauth-por-contato.md
+docs/integracao/webhooks-de-saida.md
+docs/mcp/derivados-do-historico.md
+docs/modulos/cadencias.md

@@ -1,45 +1,45 @@
 import { once } from "node:events";
 import { describe, expect, it } from "vitest";
 
-import { iniciarFilhoDoPacote } from "../e2e/helpers/filho-do-pacote-lgpd";
+import { startPackageChild } from "../e2e/helpers/package-lgpd-filho";
 
-describe("runner do pacote manual: somente filho próprio, unido antes da limpeza", () => {
-  it("o deadline encerra até um filho parado e só devolve após fechar seus streams", async () => {
-    const filho = iniciarFilhoDoPacote(
+describe("manual package runner: own child only, joined before cleanup", () => {
+  it("the deadline closes even a stopped child and only returns after closing their streams", async () => {
+    const child = startPackageChild(
       ["-e", 'process.stdout.write("PARADO\\n"); process.kill(process.pid, "SIGSTOP");'],
       1500,
     );
-    const falha = expect(filho.resultado).rejects.toThrow("excedeu o prazo");
+    const failure = expect(child.resultado).rejects.toThrow("excedeu o prazo");
     try {
-      if (!filho.processo.stdout) throw new Error("O filho não abriu stdout.");
-      const [saida] = await once(filho.processo.stdout, "data");
-      expect(String(saida)).toBe("PARADO\n");
-      await falha;
+      if (!child.processo.stdout) throw new Error("O filho não abriu stdout.");
+      const [output] = await once(child.processo.stdout, "data");
+      expect(String(output)).toBe("PARADO\n");
+      await failure;
     } finally {
-      await filho.encerrar();
+      await child.encerrar();
     }
-    expect(filho.processo.signalCode).toBe("SIGKILL");
-    expect(filho.processo.stdout?.closed).toBe(true);
-    const pid = filho.processo.pid;
+    expect(child.processo.signalCode).toBe("SIGKILL");
+    expect(child.processo.stdout?.closed).toBe(true);
+    const pid = child.processo.pid;
     if (pid === undefined) throw new Error("O filho não recebeu PID.");
     expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
   });
 
-  it("a limpeza também encerra e junta um filho ativo antes de seu deadline", async () => {
-    const filho = iniciarFilhoDoPacote(
+  it("cleaning also closes and joins an active child before its deadline", async () => {
+    const child = startPackageChild(
       ["-e", 'process.stdout.write("ATIVO\\n"); setInterval(() => {}, 1000);'],
       30_000,
     );
-    const falha = expect(filho.resultado).rejects.toThrow("filho do pacote");
+    const failure = expect(child.resultado).rejects.toThrow("filho do pacote");
     try {
-      if (!filho.processo.stdout) throw new Error("O filho não abriu stdout.");
-      await once(filho.processo.stdout, "data");
+      if (!child.processo.stdout) throw new Error("O filho não abriu stdout.");
+      await once(child.processo.stdout, "data");
     } finally {
-      await filho.encerrar();
+      await child.encerrar();
     }
-    await falha;
-    expect(filho.processo.signalCode).toBe("SIGKILL");
-    const pid = filho.processo.pid;
+    await failure;
+    expect(child.processo.signalCode).toBe("SIGKILL");
+    const pid = child.processo.pid;
     if (pid === undefined) throw new Error("O filho não recebeu PID.");
     expect(() => process.kill(pid, 0)).toThrow(/ESRCH/);
   });

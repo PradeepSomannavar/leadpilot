@@ -1,13 +1,4 @@
-/**
- * CONTRATOS DE HONORÁRIOS — o modelo de cobrança do caso (fixo, êxito ou misto).
- *
- * Módulo opcional (ADR-0002): as tabelas só existem depois que o administrador da instalação
- * instala `honorarios` em `/admin/modulos`. Enquanto não instalado, o Postgres devolve 42P01
- * (tabela inexistente) — traduzido aqui para uma mensagem clara, nunca um 500 cru.
- *
- * ⚠️ CLIENT DE SESSÃO. A RLS da migration 0480 já exige `manager`+ para escrever; a rota cobra
- * o mesmo degrau por clareza de mensagem, não como segunda régua de autoridade.
- */
+/** FEE AGREEMENTS — the case's billing model (fixed, success-based, or mixed). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -21,15 +12,14 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const MODULO_NAO_INSTALADO =
-  "O módulo de honorários não está instalado nesta instalação. Peça ao administrador para " +
-  "instalar em Configurações da instalação › Módulos.";
+const MODULE_NOT_INSTALLED =
+  "The fees module isn't installed on this installation. Ask the administrator to install it in Installation settings › Modules.";
 
-function moduloNaoInstalado(error: { code?: string } | null): boolean {
+function moduleNotInstalled(error: { code?: string } | null): boolean {
   return error?.code === "42P01";
 }
 
-const criarSchema = z
+const createSchema = z
   .object({
     lead_id: z.string().uuid().nullish(),
     modelo: z.enum(["fixo", "exito", "misto"]),
@@ -42,7 +32,7 @@ const criarSchema = z
       (v.modelo === "fixo" && v.valor_fixo_cents != null) ||
       (v.modelo === "exito" && v.percentual_exito != null) ||
       (v.modelo === "misto" && v.valor_fixo_cents != null && v.percentual_exito != null),
-    { message: "O modelo escolhido exige o valor/percentual correspondente." },
+    { message: "The chosen model requires the corresponding amount/percentage." },
   );
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -65,8 +55,8 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const { data, error } = await q;
   if (error) {
-    if (moduloNaoInstalado(error)) {
-      return fail("module_not_installed", MODULO_NAO_INSTALADO, 409, { requestId });
+    if (moduleNotInstalled(error)) {
+      return fail("module_not_installed", MODULE_NOT_INSTALLED, 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -82,27 +72,25 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { requestId, resource: "honorarios_contratos" });
   if (!authz.ok) return authz.response;
 
-  const lido = criarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+  const parsedBody = createSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsedBody.success) {
+    return fail("validation_failed", parsedBody.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
 
   const supabase = await createClient();
 
-  // A FK de `lead_id` é conferida pelo dono da tabela, por cima da RLS: sem esta
-  // leitura (com a sessão, recortada pela RLS) o contrato aceitaria o lead de
-  // outra organização.
-  if (lido.data.lead_id) {
+  // The table owner checks the `lead_id` foreign key, bypassing RLS:
+  if (parsedBody.data.lead_id) {
     const { data: lead } = await supabase
       .from("crm_leads")
       .select("id")
-      .eq("id", lido.data.lead_id)
+      .eq("id", parsedBody.data.lead_id)
       .eq("organization_id", authz.org.orgId)
       .maybeSingle();
     if (!lead) {
-      return fail("validation_failed", "Lead inválido para esta organização.", 422, {
+      return fail("validation_failed", "Invalid lead for this organization.", 422, {
         requestId,
       });
     }
@@ -112,21 +100,21 @@ export async function POST(req: NextRequest): Promise<Response> {
     .from("honorarios_contratos")
     .insert({
       organization_id: authz.org.orgId,
-      lead_id: lido.data.lead_id ?? null,
-      modelo: lido.data.modelo,
-      valor_fixo_cents: lido.data.valor_fixo_cents ?? null,
-      percentual_exito: lido.data.percentual_exito ?? null,
-      repasse_advogado_pct: lido.data.repasse_advogado_pct ?? null,
+      lead_id: parsedBody.data.lead_id ?? null,
+      modelo: parsedBody.data.modelo,
+      valor_fixo_cents: parsedBody.data.valor_fixo_cents ?? null,
+      percentual_exito: parsedBody.data.percentual_exito ?? null,
+      repasse_advogado_pct: parsedBody.data.repasse_advogado_pct ?? null,
     })
     .select("id, lead_id, modelo, valor_fixo_cents, percentual_exito, repasse_advogado_pct")
     .single();
 
   if (error) {
-    if (moduloNaoInstalado(error)) {
-      return fail("module_not_installed", MODULO_NAO_INSTALADO, 409, { requestId });
+    if (moduleNotInstalled(error)) {
+      return fail("module_not_installed", MODULE_NOT_INSTALLED, 409, { requestId });
     }
     if (error.code === "23503") {
-      return fail("validation_failed", "Lead inválido para esta organização.", 422, {
+      return fail("validation_failed", "Invalid lead for this organization.", 422, {
         requestId,
       });
     }

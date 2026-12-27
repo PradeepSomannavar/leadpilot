@@ -26,7 +26,7 @@ export const agentChatInputSchema = z
     draft: agentChatDraftSchema.optional(),
   })
   .strict()
-  .refine((v) => v.messages.at(-1)?.role === "user", "Envie uma mensagem para continuar.")
+  .refine((v) => v.messages.at(-1)?.role === "user", "Send a message to continue.")
   .refine(
     (v) => v.messages.reduce((n, m) => n + m.content.length, 0) <= 24000,
     "Conversa longa demais. Revise o resumo antes de continuar.",

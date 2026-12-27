@@ -1,9 +1,9 @@
 "use client";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import {
-  INTERFACE_COMPLETA,
+  FULL_INTERFACE,
   interfaceSettingsSchema,
-  interfaceTemDestino,
+  interfaceHasDestination,
 } from "@/lib/navigation/interface";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -21,8 +21,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { rotuloDoPapel } from "@/lib/auth/types";
-import { descreverMotivoDaFalha } from "./motivo-da-falha";
+import { roleLabel } from "@/lib/auth/types";
+import { describeFailureReason } from "./failure-reason";
 import { ApiError } from "@/lib/api/types";
 
 interface ResultState {
@@ -33,7 +33,7 @@ interface ResultState {
 export function InviteForm() {
   const t = useT();
   const [emailsRaw, setEmailsRaw] = useState("");
-  const [settings, setSettings] = useState(INTERFACE_COMPLETA);
+  const [settings, setSettings] = useState(FULL_INTERFACE);
   const [role, setRole] = useState<Role>("agent");
   const [result, setResult] = useState<ResultState | null>(null);
   const [limiteDoPlano, setLimiteDoPlano] = useState<string | null>(null);
@@ -47,11 +47,11 @@ export function InviteForm() {
       .filter(Boolean);
     const unique = Array.from(new Set(emails));
     if (unique.length === 0) {
-      toast.error(t("Adicione ao menos um email."));
+      toast.error(t("Add at least one email."));
       return;
     }
     if (unique.length > 20) {
-      toast.error(t("Máximo 20 emails por convite."));
+      toast.error(t("Maximum 20 emails per invite."));
       return;
     }
     setLimiteDoPlano(null);
@@ -63,7 +63,7 @@ export function InviteForm() {
       const ok = res.data.sent.length;
       const ko = res.data.failed.length;
       toast.success(
-        `${ok} ${t("convite(s) enviado(s)")}${ko > 0 ? `, ${ko} ${t("falha(s).")}` : "."}`,
+        `${ok} ${t("invite(s) sent")}${ko > 0 ? `, ${ko} ${t("failure(s).")}` : "."}`,
       );
       setEmailsRaw("");
     } catch (err) {
@@ -83,11 +83,11 @@ export function InviteForm() {
             value={emailsRaw}
             onChange={(e) => setEmailsRaw(e.target.value)}
             rows={8}
-            placeholder={"alice@empresa.com\nbob@empresa.com"}
+            placeholder={"alice@company.com\nbob@company.com"}
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="role">{t("Papel")}</Label>
+          <Label htmlFor="role">{t("Role")}</Label>
           <Select value={role} onValueChange={(v) => setRole(v as Role)}>
             <SelectTrigger id="role">
               <SelectValue />
@@ -95,7 +95,7 @@ export function InviteForm() {
             <SelectContent>
               {ROLES.map((r) => (
                 <SelectItem key={r} value={r}>
-                  {t(rotuloDoPapel(r))}
+                  {t(roleLabel(r))}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -112,10 +112,10 @@ export function InviteForm() {
           disabled={
             invite.isPending ||
             !interfaceSettingsSchema.safeParse(settings).success ||
-            !interfaceTemDestino(settings, role)
+            !interfaceHasDestination(settings, role)
           }
         >
-          {invite.isPending ? t("Enviando…") : t("Enviar convites")}
+          {invite.isPending ? t("Sending…") : t("Send invites")}
         </Button>
         {limiteDoPlano && (
           <p role="alert" data-testid="convite-limite-do-plano" className="rounded-md border p-3 text-sm text-warning-fg">
@@ -130,7 +130,7 @@ export function InviteForm() {
             {result.sent.length > 0 ? (
               <section>
                 <h2 className="text-sm font-semibold">
-                  {t("Enviados")} ({result.sent.length})
+                  {t("Sent")} ({result.sent.length})
                 </h2>
                 <ul className="mt-2 space-y-2 text-sm">
                   {result.sent.map((s) => (
@@ -138,8 +138,8 @@ export function InviteForm() {
                       <div className="font-medium">{s.email}</div>
                       <div className="text-xs text-muted-foreground">
                         {s.email_dispatched
-                          ? t("Email enviado.")
-                          : t("Resend não configurado — link copiável abaixo (DEV).")}
+                          ? t("Email sent.")
+                          : t("Resend not configured — copyable link below (DEV).")}
                       </div>
                       {!s.email_dispatched ? (
                         <code className="mt-1 block text-xs break-all">{s.accept_url}</code>
@@ -152,13 +152,13 @@ export function InviteForm() {
             {result.failed.length > 0 ? (
               <section>
                 <h2 className="text-sm font-semibold text-destructive">
-                  {t("Falhas")} ({result.failed.length})
+                  {t("Failures")} ({result.failed.length})
                 </h2>
                 <ul className="mt-2 space-y-1 text-sm">
                   {result.failed.map((f) => (
                     <li key={f.email}>
                       <span className="font-medium">{f.email}</span>{" "}
-                      <span className="text-muted-foreground">— {t(descreverMotivoDaFalha(f.reason))}</span>
+                      <span className="text-muted-foreground">— {t(describeFailureReason(f.reason))}</span>
                     </li>
                   ))}
                 </ul>
@@ -167,7 +167,7 @@ export function InviteForm() {
           </>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {t("Resultados aparecerão aqui após o envio.")}
+            {t("Results will appear here after sending.")}
           </p>
         )}
       </div>

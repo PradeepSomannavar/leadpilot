@@ -3,22 +3,16 @@ import { createTenantSchema } from "@/lib/schemas/tenant-creation";
 import { issueInvite } from "@/lib/auth/issue-invite";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin, requirePlatformAdminEscrita, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin, requirePlatformAdminWrite, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createHash, randomUUID } from "node:crypto";
-import { lerPlano } from "@/lib/cobranca/dono";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { querySchema, listarTenants } from "./_lista";
+import { readPlan } from "@/lib/billing/owner";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { querySchema, listTenants } from "./_list";
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/tenants
-//
-// `querySchema`, os cursores e o `WHERE` moram em `_lista.ts`: é o MESMO
-// leitor que `export/route.ts` usa, para exportar devolver o que a tela mostra
-// (issue #2777). Ver o cabeçalho de lá.
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
@@ -27,7 +21,7 @@ export async function GET(req: NextRequest) {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const parsed = querySchema.safeParse(Object.fromEntries(req.nextUrl.searchParams.entries()));
@@ -40,7 +34,7 @@ export async function GET(req: NextRequest) {
 
   const { q, status, cursor, limit } = parsed.data;
   const admin = createAdminClient();
-  const { page, has_more, nextCursor, error } = await listarTenants(admin, {
+  const { page, has_more, nextCursor, error } = await listTenants(admin, {
     q,
     status,
     cursor,
@@ -72,9 +66,7 @@ export async function GET(req: NextRequest) {
   });
 }
 
-// ---------------------------------------------------------------------------
 // POST /api/v1/admin/tenants
-// ---------------------------------------------------------------------------
 
 export async function POST(req: NextRequest) {
   const supportDenied = await requireSupportWrite();
@@ -84,9 +76,9 @@ export async function POST(req: NextRequest) {
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
   const key = req.headers.get("Idempotency-Key") ?? randomUUID();
   if (!z.string().uuid().safeParse(key).success) {
@@ -109,32 +101,30 @@ export async function POST(req: NextRequest) {
   }
 
   const admin = createAdminClient();
-  // Spec da cobrança §2.1/§9 (D-2): com a cobrança ligada, o dono escolhe um
-  // plano de cobrança (ou nenhum: isenta) e o rótulo antigo `settings.plan`
-  // deixa de ser gravado. Desligada, tudo segue como antes, e `plano_id` é
-  // recusado aqui, com nome (a função SQL também o recusa).
-  const cobrancaLigada = await moduloLigado(admin, "cobranca");
+  // Billing spec §2.1/§9 (D-2): when billing is enabled, the owner chooses a
+  // billing plan (or none):
+  const billingEnabled = await isModuleEnabled(admin, "cobranca");
   if (parsed.data.plano_id !== undefined) {
-    const plano = cobrancaLigada ? await lerPlano(admin, parsed.data.plano_id) : null;
-    if (plano === "erro") return fail("internal_error", "Não foi possível ler o plano", 500, { requestId });
+    const plano = billingEnabled ? await readPlan(admin, parsed.data.plano_id) : null;
+    if (plano === "erro") return fail("internal_error", "Couldn't read the plan", 500, { requestId });
     if (!plano || plano.arquivado_em !== null) {
       return fail(
         "plano_invalido",
-        cobrancaLigada ? "Plano não encontrado ou arquivado." : "A cobrança está desligada nesta instalação.",
+        billingEnabled ? "Plan not found or archived." : "Billing is turned off on this installation.",
         422,
         { requestId },
       );
     }
   }
-  // Doc 321: a habilitação de agência só existe com o módulo `agencias` ligado.
-  // Recusada com nome, como o `plano_id` acima (a função SQL também a recusa).
-  if (parsed.data.agencia !== undefined && !(await moduloLigado(admin, "agencias"))) {
-    return fail("validation_error", "A gestão de agências está desligada nesta instalação.", 422, {
+  // Doc 321: agency enablement is available only when the `agencias` module is on.
+  // Reject it with a named error, like `plano_id` above (the SQL function also rejects it).
+  if (parsed.data.agencia !== undefined && !(await isModuleEnabled(admin, "agencias"))) {
+    return fail("validation_error", "Agency management is turned off on this installation.", 422, {
       requestId,
     });
   }
   const normalizado = { ...parsed.data, owner_email: parsed.data.owner_email.trim().toLowerCase() };
-  const request = cobrancaLigada ? { ...normalizado, plan: undefined } : normalizado;
+  const request = billingEnabled ? { ...normalizado, plan: undefined } : normalizado;
   const { data: org, error } = await admin.rpc("fn_create_tenant_with_owner", {
     p_actor: adminCtx.user.id,
     p_key: key,
@@ -142,29 +132,28 @@ export async function POST(req: NextRequest) {
     p_hash: createHash("sha256").update(JSON.stringify(request)).digest("hex"),
   });
   if (error) {
-    // Corrida: a chave desligou ou o plano foi arquivado entre a leitura acima e
-    // a função (Task 5 levanta 22023 com a mensagem). Sem isto, o 22023 caía no
-    // "slug já existe" abaixo.
+    // Race: the setting was disabled or the plan archived between the read
+    // above and the function call (Task 5 raises 22023 with a message).
     if (error.code === "22023" && /cobranca_desligada|plano_invalido/.test(error.message ?? "")) {
-      const desligou = (error.message ?? "").includes("cobranca_desligada");
+      const disabledBetweenChecks = (error.message ?? "").includes("cobranca_desligada");
       return fail(
         "plano_invalido",
-        desligou ? "A cobrança está desligada nesta instalação." : "Plano não encontrado ou arquivado.",
+        disabledBetweenChecks ? "Billing is turned off on this installation." : "Plan not found or archived.",
         422,
         { requestId },
       );
     }
     if (error.code === "22023" && (error.message ?? "").includes("agencias_desligado")) {
-      return fail("validation_error", "A gestão de agências está desligada nesta instalação.", 422, {
+      return fail("validation_error", "Agency management is turned off on this installation.", 422, {
         requestId,
       });
     }
     if (error.code === "23505" || error.code === "22023") {
-      return fail("conflict", "Slug já existe ou a chave foi usada com outros dados", 409, {
+      return fail("conflict", "Slug already exists or the key was used with other data", 409, {
         requestId,
       });
     }
-    return fail("internal_error", "Não foi possível criar a organização", 500, { requestId });
+    return fail("internal_error", "Couldn't create the organization", 500, { requestId });
   }
   if (org.created) {
     await audit({
@@ -196,7 +185,7 @@ export async function POST(req: NextRequest) {
           orgName: org.display_name,
           inviterId: adminCtx.user.id,
           inviterName:
-            adminCtx.user.user_metadata?.full_name ?? adminCtx.user.email ?? "Administrador",
+            adminCtx.user.user_metadata?.full_name ?? adminCtx.user.email ?? "Administrator",
           requestId,
           inviteId: org.invite_id,
           issuedAt: org.issued_at,

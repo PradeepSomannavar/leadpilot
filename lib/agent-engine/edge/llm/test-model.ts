@@ -1,10 +1,4 @@
-/**
- * Teste de conexão BYOK (F2-23 acceptance 3): resolve a config da org e faz UMA
- * chamada mínima ao provider configurado, pelo MESMO seam de produção
- * (runModelCall) — valida chave decifrável, provider registrado, modelo aceito e
- * budget, e deixa o rastro honesto em llm_calls (purpose='connection_test').
- * CLI de operador: scripts/ops-test-model.ts (`pnpm ops:test-model --org <id>`).
- */
+
 import type pg from 'pg';
 
 import type { LlmEdgeConfig } from './credentials';
@@ -29,7 +23,7 @@ export async function testModelConnection(
     {
       tenantId,
       purpose: 'connection_test',
-      messages: [{ role: 'user', content: 'Responda apenas: ok' }],
+      messages: [{ role: 'user', content: 'Reply only: ok' }],
     },
     deps,
   );

@@ -1,14 +1,4 @@
-/**
- * MediaSource do WAHA: baixa o binário hospedado pelo container WAHA.
- *
- * A URL anunciada no webhook NÃO é confiável nem correta: o HMAC é
- * best-effort (payload forjado é possível) e o WAHA anuncia seu endereço
- * INTERNO (ex.: localhost:3000 dentro do container, mapeado p/ 3030 no
- * host). Por isso o fetch é SEMPRE reconstruído sobre WAHA_API_BASE_URL,
- * aproveitando apenas path+query da URL anunciada — SSRF impossível por
- * construção (o host nunca vem do payload). A futura MetaMediaSource
- * implementa a mesma assinatura baixando via media_id + Graph API.
- */
+
 import {
   MAX_MEDIA_BYTES,
   MediaTooLargeError,
@@ -25,7 +15,7 @@ export async function fetchWahaMedia(
   let url: URL;
   try {
     const advertised = new URL(mediaUrl);
-    // Host/porta descartados: só path+query sobrevivem, resolvidos na base.
+
     url = new URL(advertised.pathname + advertised.search, base ?? "");
   } catch {
     throw new Error("waha_media_untrusted_host");

@@ -1,29 +1,29 @@
-# Investigação A — O que impacta: inventário das bases que condicionam um marketplace de extensões
+# Investigation A — What impacts: inventory of the bases that condition an extensions marketplace
 
-| Campo | Valor |
+| Field | Value |
 |---|---|
 | Worktree | `/Users/rafaelmelgaco/wt/marketplace-ext` |
 | Branch | `feat/marketplace-de-extensoes` |
-| SHA base | `8ad4e257257f1f30a2d26de59229b93fa8915b6b` (topo de `origin/main`) |
-| `git status --porcelain` no início | **vazio** (0 linhas — `git status --porcelain \| wc -l` → `0`) |
+| SHA base | `8ad4e257257f1f30a2d26de59229b93fa8915b6b` (top of `origin/main`) |
+| `git status --porcelain` at the beginning | **empty** (0 lines — `git status --porcelain \| wc -l` → `0`) |
 | Data | 2026-09-17 |
-| Autor | Investigação A do épico *Marketplace e Extensões* |
+| Author | Epic Investigation A *Marketplace and Extensions* |
 
-**Régua de confiança.** Cada achado abaixo é marcado:
+**Confidence ruler.** Each find below is marked:
 
-- **CONFIRMADO** — li o código citado (`arquivo:linha`) ou rodei o comando citado e transcrevi a saída.
-- **INFERIDO** — deriva de leitura de outro artefato, sem execução direta que o prove.
-- **PROPOSTO** — desenho meu, não existe no repositório.
+- **CONFIRMED** — I read the code mentioned (`arquivo:linha`) or ran the command mentioned and transcribed the output.
+- **INFERRED** — derives from reading another artifact, without direct execution to prove it.
+- **PROPOSED** — my drawing, does not exist in the repository.
 
-Onde a afirmação pôde virar comando, está o comando — número envelhece, `rode isto` não.
+Where the statement could become a command is the command — number gets old, `rode isto` doesn't.
 
-> **Status:** completo. Oito seções, terminando pelo que não foi medido.
+> **Status:** complete. Eight sections, ending with what was not measured.
 
 ---
 
-## 2. O ciclo de vida que já existe, peça por peça
+## 2. The life cycle that already exists, piece by piece
 
-**CONFIRMADO.** A tabela abaixo foi montada lendo os arquivos citados. Reproduza o esqueleto com:
+**CONFIRMED.** The table below was assembled by reading the aforementioned files. Reproduce the skeleton with:
 
 ```bash
 cd /Users/rafaelmelgaco/wt/marketplace-ext
@@ -32,35 +32,35 @@ grep -n '^create or replace function' supabase/migrations/20260917120000_0271_ex
 grep -n 'export async function\|rpc(\|action:' lib/extensions/service.ts
 ```
 
-| Etapa | Porta HTTP | RPC do banco | Serviço | Tela / componente | Quem tem autoridade |
+| Step | HTTP Port | Bank RPC | Service | Screen/Component | Who has authority |
 |---|---|---|---|---|---|
-| **Admissão de catálogo** | `POST /api/v1/extensions/catalogs` (`app/api/v1/extensions/catalogs/route.ts:13`) — corpo `application/json` até 512 KiB, `Idempotency-Key` UUID | `fn_extensions_admit_catalog(p_actor,p_operation,p_snapshot,p_digest)` (migration :148) | `admitExtensionCatalog` (`lib/extensions/service.ts:641`) | `components/extensions/ExtensionCatalog.tsx` | **Administrador da instalação**: `requireSupportWrite()` + `requireExtensionPlatform()` (`lib/extensions/http.ts:29`) — exige `is_platform_admin`, `support` falso, `platform_admins.scope = 'full'` e 2FA quando `mfa_required` ou já há fator (`http.ts:43`, `:70`, `:80`) |
-| **Preparação (install / update / troca / reinstalação)** | `POST /api/v1/extensions/install` (`install/route.ts:10`) | `fn_extensions_prepare_install(...,p_expected_installation_revision)` (migration :242) | `installExtension` (`service.ts:683`, RPC em `:689`) | `ExtensionCatalog.tsx` + `ExtensionOperations.tsx` | Mesma guarda de instalação (`install/route.ts:12-15`) |
-| **Download** | — (não há porta; é saída do servidor) | — | `downloadArtifact` (`lib/extensions/download.ts`), chamada dentro de `installExtension` | — | Servidor. A UI **não** pode passar URL de pacote: o corpo aceita só `catalog_id`/`publisher`/`name`/`version` (`lib/extensions/requests.ts:9-22`) |
-| **Conclusão** | mesma porta `install` (mesmo request) | `fn_extensions_finish_install(p_actor,p_operation,p_manifest,p_sha256,p_byte_length,p_document)` (migration :324) | `service.ts:781` | `ExtensionOperations.tsx` | idem |
-| **Falha de preparação** | — | `fn_extensions_fail_install(p_actor,p_operation,p_error_code)` (migration :430) | `service.ts:751` | recibo na gestão | idem |
-| **Cancelar preparação** | `POST /api/v1/extensions/operations/:id/cancel` | `fn_extensions_cancel_install(p_actor,p_operation)` (migration :456) | `cancelExtensionInstall` (`service.ts:821`) | `ExtensionOperations.tsx` | Qualquer administrador da instalação; **retomar** é só de quem pediu (o banco confere o ator) — spec §"Operação recuperável" |
-| **Ativação + configuração por organização** | `PUT /api/v1/extensions/:id/configuration` (`[id]/configuration/route.ts:16`) | `fn_extensions_configure(p_actor,p_organization,p_installation,p_operation,p_expected_revision,p_enabled,p_configuration)` (migration :474) | `configureExtension` (`service.ts:965`, RPC `:1002`) | `components/extensions/InstalledExtensionCard.tsx` | **Administrador da organização**: `requireRole("admin", { resource: "organization_extensions" })` (`configuration/route.ts:23`) |
-| **Atualizar / trocar versão** | reusa `POST /api/v1/extensions/install` (spec :69) | `prepare_install` + `finish_install` | `service.ts:683` | `ExtensionCatalog.tsx` | Administrador da instalação |
-| **Desfazer a última troca** | `POST /api/v1/extensions/:id/revert` (`[id]/revert/route.ts:15`) | `fn_extensions_revert_install(p_actor,p_operation,p_installation,p_expected_installation_revision)` (migration :537) | `revertExtension` (`service.ts:850`, RPC `:890`) | `InstalledExtensionCard.tsx` | Administrador da instalação (`revert/route.ts:20-23`). **Não baixa nada** — funciona com o catálogo fora do ar |
-| **Remover da instalação** | `POST /api/v1/extensions/:id/remove` | `fn_extensions_remove_installation(...)` (migration :597) | `removeExtension` (`service.ts:921`, RPC `:927`) | `InstalledExtensionCard.tsx` | Administrador da instalação |
-| **Leitura da gestão** | `GET /api/v1/extensions` (`extensions/route.ts:8`) | `fn_extensions_installation_counts(p_actor)` (migration :657) quando o ator administra | `listExtensions` (`service.ts:292`, RPC `:334`) | `components/extensions/ExtensionsManager.tsx` | `requireRole("viewer", { resource: "extension_installations" })` — **todo membro vê**; as ações administrativas é que somem |
-| **Uso (guia + ação)** | `GET /api/v1/extensions/:id` (`[id]/route.ts:8`) e `POST /api/v1/extensions/:id/open` (`[id]/open/route.ts:15`) | — (leitura sob RLS) | `loadExtensionGuide` (`service.ts:520`), `loadCrmExtensions` (`service.ts:570`) | `components/extensions/ExtensionGuide.tsx`; cards no hub CRM | `requireRole("viewer", …)` nas duas |
-| **Recibos** | `GET /api/v1/extensions/operations/:id` (`operations/[id]/route.ts:12`) | — | `readExtensionOperation` (`service.ts:604`) | `ExtensionOperations.tsx` + `components/extensions/receipt-storage.ts` (UUID de reconciliação no navegador) | `requireRole("viewer", { resource: "extension_operations" })` |
+| **Catalogue admission** | `POST /api/v1/extensions/catalogs` (`app/api/v1/extensions/catalogs/route.ts:13`) — body `application/json` up to 512 KiB, `Idempotency-Key` UUID | `fn_extensions_admit_catalog(p_actor,p_operation,p_snapshot,p_digest)` (migration :148) | `admitExtensionCatalog` (`lib/extensions/service.ts:641`) | `components/extensions/ExtensionCatalog.tsx` | **Installation administrator**: `requireSupportWrite()` + `requireExtensionPlatform()` (`lib/extensions/http.ts:29`) — requires `is_platform_admin`, `support` false, `platform_admins.scope = 'full'` and 2FA when `mfa_required` or there is already a factor (`http.ts:43`, `:70`, `:80`) |
+| **Preparation (install / update / exchange / reinstallation)** | `POST /api/v1/extensions/install` (`install/route.ts:10`) | `fn_extensions_prepare_install(...,p_expected_installation_revision)` (migration :242) | `installExtension` (`service.ts:683`, RPC at `:689`) | `ExtensionCatalog.tsx` + `ExtensionOperations.tsx` | Same installation guard (`install/route.ts:12-15`) |
+| **Download** | — (there is no port; it is server output) | — | `downloadArtifact` (`lib/extensions/download.ts`), call within `installExtension` | — | Server. The UI **cannot** pass package URLs: the body only accepts `catalog_id`/`publisher`/`name`/`version` (`lib/extensions/requests.ts:9-22`) |
+| **Conclusion** | same port `install` (same request) | `fn_extensions_finish_install(p_actor,p_operation,p_manifest,p_sha256,p_byte_length,p_document)` (migration :324) | `service.ts:781` | `ExtensionOperations.tsx` | ditto |
+| **Preparation failure** | — | `fn_extensions_fail_install(p_actor,p_operation,p_error_code)` (migration :430) | `service.ts:751` | receipt in management | ditto |
+| **Cancel preparation** | `POST /api/v1/extensions/operations/:id/cancel` | `fn_extensions_cancel_install(p_actor,p_operation)` (migration :456) | `cancelExtensionInstall` (`service.ts:821`) | `ExtensionOperations.tsx` | Any installation administrator; **resume** is only for those who requested it (the bank checks the actor) — spec §"Recoverable operation" |
+| **Activation + configuration per organization** | `PUT /api/v1/extensions/:id/configuration` (`[id]/configuration/route.ts:16`) | `fn_extensions_configure(p_actor,p_organization,p_installation,p_operation,p_expected_revision,p_enabled,p_configuration)` (migration :474) | `configureExtension` (`service.ts:965`, RPC `:1002`) | `components/extensions/InstalledExtensionCard.tsx` | **Organization administrator**: `requireRole("admin", { resource: "organization_extensions" })` (`configuration/route.ts:23`) |
+| **Update / change version** | reuse `POST /api/v1/extensions/install` (spec :69) | `prepare_install` + `finish_install` | `service.ts:683` | `ExtensionCatalog.tsx` | Installation Administrator |
+| **Undo last change** | `POST /api/v1/extensions/:id/revert` (`[id]/revert/route.ts:15`) | `fn_extensions_revert_install(p_actor,p_operation,p_installation,p_expected_installation_revision)` (migration :537) | `revertExtension` (`service.ts:850`, RPC `:890`) | `InstalledExtensionCard.tsx` | Installation administrator (`revert/route.ts:20-23`). **Does not download anything** — works when the catalog is offline |
+| **Remove from installation** | `POST /api/v1/extensions/:id/remove` | `fn_extensions_remove_installation(...)` (migration :597) | `removeExtension` (`service.ts:921`, RPC `:927`) | `InstalledExtensionCard.tsx` | Installation Administrator |
+| **Management reading** | `GET /api/v1/extensions` (`extensions/route.ts:8`) | `fn_extensions_installation_counts(p_actor)` (migration :657) when the actor manages | `listExtensions` (`service.ts:292`, RPC `:334`) | `components/extensions/ExtensionsManager.tsx` | `requireRole("viewer", { resource: "extension_installations" })` — **every member sees**; administrative actions are what disappear |
+| **Use (guide + action)** | `GET /api/v1/extensions/:id` (`[id]/route.ts:8`) and `POST /api/v1/extensions/:id/open` (`[id]/open/route.ts:15`) | — (reading under RLS) | `loadExtensionGuide` (`service.ts:520`), `loadCrmExtensions` (`service.ts:570`) | `components/extensions/ExtensionGuide.tsx`; cards in the CRM hub | `requireRole("viewer", …)` in both |
+| **Receipts** | `GET /api/v1/extensions/operations/:id` (`operations/[id]/route.ts:12`) | — | `readExtensionOperation` (`service.ts:604`) | `ExtensionOperations.tsx` + `components/extensions/receipt-storage.ts` (browser reconciliation UUID) | `requireRole("viewer", { resource: "extension_operations" })` |
 
-**Ações de auditoria que o ciclo emite** (CONFIRMADO — `grep -n 'action:' lib/extensions/service.ts`): `extension.catalog_admitted` (:662), `extension.install_failed` / `extension.update_failed` (:760), `extension.updated` (:795), `extension.installed` (:809), `extension.preparation_cancelled` (:833), `extension.reverted` (:900), `extension.removed` (:939), `extension.deactivated_by_removal` (:952), `extension.configured` / `extension.deactivated` (:1015).
+**Audit actions that the cycle issues** (CONFIRMED — `grep -n 'action:' lib/extensions/service.ts`): `extension.catalog_admitted` (:662), `extension.install_failed` / `extension.update_failed` (:760), `extension.updated` (:795), `extension.installed` (:809), `extension.preparation_cancelled` (:833), `extension.reverted` (:900), `extension.removed` (:939), `extension.deactivated_by_removal` (:952), `extension.configured` / `extension.deactivated` (:1015).
 
-**O que isto obriga o marketplace a respeitar:**
+**What this forces the marketplace to respect:**
 
-- **CONFIRMADO** — não existe "instalar com um clique a partir de uma URL". A única entrada de pacote é `catalog_id` + identidade (`requests.ts:9-22`); a URL do pacote é construída no servidor. Uma vitrine com botão "Instalar" precisa **primeiro** fazer o operador admitir um catálogo por arquivo.
-- **CONFIRMADO** — o header `Idempotency-Key` é UUID **obrigatório** em toda mutação (`http.ts:95-105`, 422 quando falta). Qualquer cliente novo (CLI, script do kit) tem de gerá-lo.
-- **CONFIRMADO** — `X-Expected-Organization-Id` é obrigatório nas rotas de organização (`http.ts:112-127`): ausência é 400, divergência é `extension_context_changed`. Um cliente fora do browser precisa saber a organização antes de chamar.
+- **CONFIRMED** — there is no such thing as "one-click install from URL". The only packet entry is `catalog_id` + identity (`requests.ts:9-22`); the package URL is constructed on the server. A storefront with an "Install" button must **first** make the operator admit one catalog per file.
+- **CONFIRMED** — header `Idempotency-Key` is UUID **required** in every mutation (`http.ts:95-105`, 422 when missing). Any new client (CLI, kit script) has to generate it.
+- **CONFIRMED** — `X-Expected-Organization-Id` is mandatory in organization routes (`http.ts:112-127`): absence is 400, divergence is `extension_context_changed`. A client outside the browser needs to know the organization before calling.
 
 ---
 
-## 3. O contrato do pacote hoje, exaustivo
+## 3. The package contract today, exhaustive
 
-**CONFIRMADO** — tudo abaixo sai de `lib/extensions/manifest.ts` no SHA base. Para reler sem confiar nesta seção:
+**CONFIRMED** — everything below comes out of `lib/extensions/manifest.ts` in the base SHA. To reread without relying on this section:
 
 ```bash
 sed -n '6,20p'   lib/extensions/manifest.ts   # EXTENSION_LIMITS
@@ -68,106 +68,106 @@ sed -n '89,134p' lib/extensions/manifest.ts   # slug, semver, ícones, permissõ
 sed -n '368,392p' lib/extensions/manifest.ts  # checkCompatibility
 ```
 
-### 3.1 Vocabulário fechado (todos os valores admitidos, sem exceção)
+### 3.1 Closed vocabulary (all values accepted, without exception)
 
-| Campo | Valores admitidos | Onde |
+| Field | Values accepted | Where |
 |---|---|---|
-| `format_version` | `1` e só | `manifest.ts:138` (`z.literal(1)`) |
-| `profile` | `"declarative"` e só | `manifest.ts:139` |
-| `license` | `"MIT"` e só | `manifest.ts:143` (e `:216` no catálogo) |
-| `permissions` | **exatamente uma**: `["navigation.tasks"]` — é `z.tuple([z.literal(...)])`, não array | `manifest.ts:133` |
-| `dependencies` | **tupla vazia** `[]`; qualquer elemento é erro de schema | `manifest.ts:134` |
-| `data.mode` | `"none"` e só | `manifest.ts:147` |
+| `format_version` | `1` and only | `manifest.ts:138` (`z.literal(1)`) |
+| `profile` | `"declarative"` and only | `manifest.ts:139` |
+| `license` | `"MIT"` and only | `manifest.ts:143` (and `:216` in the catalogue) |
+| `permissions` | **exactly one**: `["navigation.tasks"]` — it's `z.tuple([z.literal(...)])`, not array | `manifest.ts:133` |
+| `dependencies` | **empty tuple** `[]`; any element is a schema error | `manifest.ts:134` |
+| `data.mode` | `"none"` and only | `manifest.ts:147` |
 | `display.category` | `"productivity"` \| `"sales"` \| `"service"` | `manifest.ts:121` |
-| `display.icon` e `crm_cards[].icon` | `"ListChecks"` \| `"BookOpen"` \| `"Lightbulb"` — **três ícones, fim** | `manifest.ts:98` |
+| `display.icon` and `crm_cards[].icon` | `"ListChecks"` \| `"BookOpen"` \| `"Lightbulb"` — **three icons, end** | `manifest.ts:98` |
 | `configuration.density` | `"comfortable"` \| `"compact"` | `manifest.ts:128` |
-| `configuration.show_description` | booleano | `manifest.ts:129` |
-| `contributions.crm_cards[].action.capability` | `"tasks.open"` e só | `manifest.ts:175` |
-| `contributions` | **só** a chave `crm_cards`; objeto `.strict()` | `manifest.ts:150-189` |
-| Idiomas de `LocalizedText` | `"pt-BR"` obrigatório, `es` opcional; `.strict()` recusa qualquer outro | `manifest.ts:106` |
-| `host_api` | `{min,max}` inteiros positivos, `min <= max`; host atual = **1** | `manifest.ts:109-115`, `HOST_API_VERSION` em `:87` |
-| `publisher`, `name`, `crm_cards[].id` | slug ASCII `^[a-z0-9]+(?:-[a-z0-9]+)*$`, 2–64 | `manifest.ts:89-93` |
-| `version` | SemVer estrito `x.y.z`, sem pré-release, sem build, sem zeros à esquerda | `manifest.ts:94-97` |
-| `sha256` (catálogo) | `^[a-f0-9]{64}$` | `manifest.ts:219` |
-| `origin` (catálogo) | origem exata: http/https, sem credencial, path `/`, sem query/fragmento, `url.origin === value` | `manifest.ts:193-208`, usada em `:227` |
+| `configuration.show_description` | boolean | `manifest.ts:129` |
+| `contributions.crm_cards[].action.capability` | `"tasks.open"` and only | `manifest.ts:175` |
+| `contributions` | **only** the key `crm_cards`; object `.strict()` | `manifest.ts:150-189` |
+| `LocalizedText` Languages | `"pt-BR"` mandatory, `es` optional; `.strict()` refuses any other | `manifest.ts:106` |
+| `host_api` | `{min,max}` positive integers, `min <= max`; current host = **1** | `manifest.ts:109-115`, `HOST_API_VERSION` in `:87` |
+| `publisher`, `name`, `crm_cards[].id` | ASCII slug `^[a-z0-9]+(?:-[a-z0-9]+)*$`, 2–64 | `manifest.ts:89-93` |
+| `version` | SemVer strict `x.y.z`, no pre-release, no build, no leading zeros | `manifest.ts:94-97` |
+| `sha256` (catalog) | `^[a-f0-9]{64}$` | `manifest.ts:219` |
+| `origin` (catalog) | exact origin: http/https, no credential, path `/`, no query/fragment, `url.origin === value` | `manifest.ts:193-208`, used in `:227` |
 
-### 3.2 Limites numéricos (`EXTENSION_LIMITS`, `manifest.ts:6-20`)
+### 3.2 Numerical limits (`EXTENSION_LIMITS`, `manifest.ts:6-20`)
 
-| Limite | Valor | Onde aplica |
+| Limit | Value | Where to apply |
 |---|---|---|
-| `packageBytes` | 64 KiB (`64 * 1_024`) | `parseManifest` (`:349`); também teto de `byte_length` no catálogo (`:220`) e conferido em `validateArtifact` (`:430`) |
-| `catalogBytes` | 512 KiB | `parseCatalog` (`:353`); e o teto do corpo HTTP em `catalogs/route.ts:20` |
+| `packageBytes` | 64 KiB (`64 * 1_024`) | `parseManifest` (`:349`); also ceiling of `byte_length` in the catalog (`:220`) and checked at `validateArtifact` (`:430`) |
+| `catalogBytes` | 512 KiB | `parseCatalog` (`:353`); and the ceiling of the HTTP body at `catalogs/route.ts:20` |
 | `jsonDepth` | 12 | parser estrito e `validateSnapshotStructure` (`:303`) |
 | `jsonNodes` | 20 000 | idem (`:288`, `:307`, `:334`) |
-| `objectProperties` | 32 por objeto | idem (`:324`) |
+| `objectProperties` | 32 per object | ditto (`:324`) |
 | `catalogEntries` | 128 | `catalogSchema` (`:229`) |
 | `catalogRevision` | 999 999 999 | `:228` |
 | `versionCharacters` | 64 | `semverSchema` (`:96`) |
-| `cards` | 4 por pacote | `:181` |
+| `cards` | 4 per package | `:181` |
 | `blocksPerCard` | 8 | `:171` |
-| `titleCharacters` | 100 (título, heading de bloco, label da ação) | `:119`, `:159`, `:166`, `:174` |
-| `descriptionCharacters` | 400 (summary e description de card) | `:120`, `:160` |
-| `bodyCharacters` | 2 000 (corpo de bloco) | `:167` |
+| `titleCharacters` | 100 (title, block heading, action label) | `:119`, `:159`, `:166`, `:174` |
+| `descriptionCharacters` | 400 (card summary and description) | `:120`, `:160` |
+| `bodyCharacters` | 2,000 (block body) | `:167` |
 
-Limites **fora** de `EXTENSION_LIMITS`, que também condicionam: corpo de requisição de mutação = 4 096 bytes, profundidade 6, 64 nós, 12 propriedades (`lib/extensions/requests.ts:43-49`); leitura do corpo com prazo de 15 s (`lib/extensions/http.ts:170`); `maxDuration = 30` na rota de instalação (`install/route.ts:8`). Limites declarados na spec mas **não** em `manifest.ts`: 8 extensões ativas por organização, 8 catálogos admitidos, 128 identidades por instância, download com prazo total de 15 s (spec :59) — **INFERIDO** que moram na migration/`download.ts`, não medido por mim.
+Limits **outside** of `EXTENSION_LIMITS`, which also condition: mutation request body = 4 096 bytes, depth 6, 64 nodes, 12 properties (`lib/extensions/requests.ts:43-49`); body reading within 15 s (`lib/extensions/http.ts:170`); `maxDuration = 30` in the installation route (`install/route.ts:8`). Limits declared in the spec but **not** in `manifest.ts`: 8 active extensions per organization, 8 catalogs admitted, 128 identities per instance, download with a total time of 15 s (spec :59) — **INFERRED** that live in migration/`download.ts`, not measured by me.
 
-### 3.3 O que um pacote NÃO consegue fazer
+### 3.3 What a package CANNOT do
 
-**CONFIRMADO** por ausência no schema `.strict()` de `manifest.ts:136-191` (propriedade desconhecida é erro) e por `checkCompatibility` (`:368-388`):
+**CONFIRMED** due to absence in schema `.strict()` of `manifest.ts:136-191` (unknown property is an error) and for `checkCompatibility` (`:368-388`):
 
-1. **Não executa código.** Não há campo para JS, WASM, URL de script ou expressão. O único conteúdo é texto localizado.
-2. **Não traz SQL nem cria tabela.** `data.mode` só aceita `"none"` (`:147`).
-3. **Não lê nem escreve dado do CRM.** Nenhuma capacidade de leitura existe; a única é `tasks.open`, que **abre uma tela** e não devolve dados (doutrina nº 2; spec :106).
-4. **Não pede permissão nenhuma além de `navigation.tasks`.** `permissionsSchema` é tupla de um literal (`:133`); `checkCompatibility` recusa com `permission_unsupported` qualquer outra (`:378-380`).
-5. **Não depende de outra extensão.** `dependencies` é tupla vazia; `dependency_unsupported` (`:381-383`).
-6. **Não traz asset.** Sem URL de imagem, sem CSS, sem fonte. Ícone é um de três nomes.
-7. **Não escolhe onde aparece.** O único ponto de contribuição é `crm_cards` — cards no hub CRM. Não há `menu`, `route`, `webhook`, `hook`, `settings_page`, `ai_tool`.
-8. **Não configura nada próprio.** `configuration` é um esquema **do host** com dois campos (`configurationSchema`, `:126-131`); não há campo livre, nem texto de configuração do publicador.
-9. **Não fala mais que dois idiomas.** `pt-BR` + `es` opcional (`:106`).
-10. **Não usa `__proto__`/`prototype`/`constructor`** nem string com NUL ou surrogate solto (`:88`, `:256-270`, `:325`).
-11. **Não tem preço, autor, homepage, repositório, screenshot, tags, changelog nem README.** Nenhum desses campos existe no manifesto nem em `CatalogEntry` (`:59-62`, `:210-222`). **Isto é o achado mais pesado para uma vitrine**: hoje não há onde guardar nada que uma vitrine precisa mostrar além de título, resumo, categoria, ícone, versão, licença, publicador, digest e tamanho.
+1. **Does not execute code.** There is no field for JS, WASM, script URL or expression. The only content is localized text.
+2. **Does not include SQL or create a table.** `data.mode` only accepts `"none"` (`:147`).
+3. **Does not read or write CRM data.** No read capability exists; the only one is `tasks.open`, which **opens a screen** and does not return data (doctrine nº 2; spec:106).
+4. **Does not ask for any permission other than `navigation.tasks`.** `permissionsSchema` is a tuple of a literal (`:133`); `checkCompatibility` refuses with `permission_unsupported` any other (`:378-380`).
+5. **Does not depend on another extension.** `dependencies` is an empty tuple; `dependency_unsupported` (`:381-383`).
+6. **No asset.** No image URL, no CSS, no font. Icon is one of three names.
+7. **Does not choose where it appears.** The only contribution point is `crm_cards` — cards in the CRM hub. There is no `menu`, `route`, `webhook`, `hook`, `settings_page`, `ai_tool`.
+8. **Does not configure anything of its own.** `configuration` is a **host** schema with two fields (`configurationSchema`, `:126-131`); there is no free field, nor publisher configuration text.
+9. **Speaks no more than two languages.** `pt-BR` + optional `es` (`:106`).
+10. **Does not use `__proto__`/`prototype`/`constructor`** or string with NUL or loose surrogate (`:88`, `:256-270`, `:325`).
+11. **There is no price, author, homepage, repository, screenshot, tags, changelog or README.** None of these fields exist in the manifest or in `CatalogEntry` (`:59-62`, `:210-222`). **This is the heaviest finding for a showcase**: today there is nowhere to store anything that a showcase needs to show other than title, summary, category, icon, version, license, publisher, digest and size.
 
 ---
-## 4. Os pontos de extensão que o núcleo NÃO tem
+## 4. The extension points that the nucleus does NOT have
 
-### 4.1 A navegação é estática em tempo de compilação — **CONFIRMADO**
+### 4.1 Navigation is static at compile time — **CONFIRMED**
 
-`NAV_CATALOG` é um literal congelado: `lib/navigation/catalogo.ts:105` abre o array e `:705` fecha com
-`] as const satisfies readonly NavMetadata[]`. Não é função, não recebe argumento, não consulta nada.
+`NAV_CATALOG` is a frozen literal: `lib/navigation/catalog.ts:105` opens the array and `:705` closes it with
+`] as const satisfies readonly NavMetadata[]`. It's not a function, it doesn't take arguments, it doesn't query anything.
 
 ```bash
 grep -rnE "await |async |supabase|createClient|fetch\(" lib/navigation/ | wc -l   # → 0
 ```
 
-Zero. **Nenhum arquivo de `lib/navigation/` é assíncrono, toca banco ou faz rede.** Uma extensão não
-pode acrescentar uma porta: o único jeito de uma tela nascer no menu é um commit no núcleo, e
-`tests/unit/navegacao-completude.test.ts` reprova o CI se uma rota nascer fora daqui (comentário em
-`catalogo.ts:13-14`). A entrada de Extensões é ela própria uma linha estática — `catalogo.ts:697`
+Zero. **No file from `lib/navigation/` is asynchronous, plays a bank or makes a network.** An extension does not
+can add a port: the only way for a screen to appear in the menu is a commit to core, and
+`tests/unit/navigation-completeness.test.ts` fails the CI if a route is born outside of here (comment in
+`catalogo.ts:13-14`). The Extensions entry is itself a static line — `catalogo.ts:697`
 (`href: "/app/extensions"`).
 
-**Consequência para o épico:** a vitrine, se for uma tela do produto, é mais uma linha em
-`NAV_CATALOG` (DoD 14). E uma extensão instalada **continua sem porta própria** — ela só aparece
-como card no hub CRM.
+**Consequence for the epic:** the showcase, if it is a product screen, is another line in
+`NAV_CATALOG` (DoD 14). And an installed extension **still has no port of its own** — it only appears
+as a card in the CRM hub.
 
-### 4.2 Nenhuma rota do app é condicional a módulo ativo — **CONFIRMADO**
+### 4.2 No app route is conditional on active module — **CONFIRMED**
 
-Só **dois** arquivos fora da feature importam código de extensões:
+Only **two** files outside the feature import extension code:
 
 ```bash
 grep -rn --include='*.ts' --include='*.tsx' "@/lib/extensions" app components lib workers hooks \
   | grep -vE "^(lib|components)/extensions/|^app/(api/v1|app)/extensions/"
 ```
 
-Saída (2 arquivos, 4 linhas):
+Output (2 files, 4 lines):
 
 - `app/app/crm/page.tsx:4` → `loadCrmExtensions`; `:6` → `type ExtensionGuideView`
 - `components/shell/NavHub.tsx:6` → `localize`, `type ExtensionManifest`; `:7` → `type ExtensionGuideView`
 
-Os dois **consomem** contribuições para desenhar cards; nenhum **condiciona a própria existência** a
-uma extensão. Isto é exatamente o não-negociável nº 1 em código.
+They both **consume** contributions to draw cards; none **conditions its own existence** to
+an extension. This is exactly the #1 non-negotiable in code.
 
-Os arquivos que citam a tabela `organization_extensions` são 6, e todos pertencem à feature ou são
-gerados/teste:
+There are 6 files that cite table `organization_extensions`, and they all belong to the feature or are
+generated/test:
 
 ```bash
 grep -rln --include='*.ts' --include='*.tsx' "organization_extensions" app components lib workers hooks
@@ -175,12 +175,12 @@ grep -rln --include='*.ts' --include='*.tsx' "organization_extensions" app compo
 # lib/extensions/service.ts · lib/extensions/service.test.ts
 ```
 
-**Não existe middleware de rota no repositório** — `find . -name "middleware.ts" -not -path "*/node_modules/*" | wc -l` → `0`. Não há, portanto, camada onde um gate "módulo ativo?" pudesse ser aplicado hoje.
+**There is no route middleware in the repository** — `find . -name "middleware.ts" -not -path "*/node_modules/*" | wc -l` → `0`. There is therefore no layer where a gate "active module?" could be applied today.
 
-### 4.3 Nenhuma ferramenta de IA vem de extensão — **CONFIRMADO**
+### 4.3 No AI tools come as an extension — **CONFIRMED**
 
-O catálogo MCP é montado por `import` estático em `lib/mcp/tools/index.ts:12-49+`, arquivo de 188
-linhas sem registro dinâmico:
+Catalog MCP is assembled by static `import` into `lib/mcp/tools/index.ts:12-49+`, 188 file
+lines without dynamic registration:
 
 ```bash
 grep -rn "registerTool\|addTool\|push(" lib/mcp/tools/index.ts
@@ -189,76 +189,76 @@ grep -rn --include='*.ts' -i "extension" lib/ai lib/agent-engine
 # 6 linhas, TODAS em lib/ai/skills/package.ts sobre extensão de ARQUIVO (png/jpg/pdf) — falso positivo
 ```
 
-A spec confirma pelo outro lado (`docs/specs/extensoes-declarativas-v1.md:159`): *"Não cria
-ferramentas de IA, handoff, envio ou autoridade nova; essas integrações pertencem aos marcos
+The spec confirms on the other side (`docs/specs/extensions-declarativas-v1.md:159`): *"Does not create
+AI, handoff, dispatch or new authority tools; These integrations belong to the milestones
 seguintes."*
 
-**A única capacidade que existe é `tasks.open`**, e ela abre uma tela — não devolve dado nem entra
-no prompt de nenhum agente.
+**The only capability that exists is `tasks.open`**, and it opens a screen — it does not return data or enter
+at the no agent prompt.
 
-### 4.4 Resumo do que NÃO existe
+### 4.4 Summary of what DOES NOT exist
 
-| Ponto de extensão | Existe? | Prova |
+| Extension point | Is there? | Proof |
 |---|---|---|
-| Item de menu vindo de extensão | **Não** | `lib/navigation/` é 100% estático (0 linhas async/db/fetch) |
-| Rota/página vinda de extensão | **Não** | não há middleware; `app/app/extensions/[id]/page.tsx` é rota do núcleo que renderiza texto |
-| Ferramenta de IA vinda de extensão | **Não** | `lib/mcp/tools/index.ts` é import estático; zero menção a extensões |
-| Webhook/hook/evento de extensão | **Não** | `contributions` só aceita `crm_cards` (`manifest.ts:150-189`) |
-| Tabela/schema de extensão | **Não** | `data.mode: "none"` obrigatório (`manifest.ts:147`); ADR-0002 aceita mas **não construída** |
-| Asset (imagem, CSS, fonte) de extensão | **Não** | nenhum campo de URL no manifesto; 3 ícones nomeados |
-| Execução de código de terceiro | **Não** | doutrina "O que existe hoje", coluna do meio |
+| Menu item coming from extension | **No** | `lib/navigation/` is 100% static (0 lines async/db/fetch) |
+| Route/page coming from extension | **No** | there is no middleware; `app/app/extensions/[id]/page.tsx` is the core route that renders text |
+| AI tool coming from extension | **No** | `lib/mcp/tools/index.ts` is static import; zero mention of extensions |
+| Webhook/hook/extension event | **No** | `contributions` only accepts `crm_cards` (`manifest.ts:150-189`) |
+| Extension table/schema | **No** | `data.mode: "none"` mandatory (`manifest.ts:147`); ADR-0002 accepted but **not built** |
+| Asset (image, CSS, font) extension | **No** | no URL field in manifest; 3 named icons |
+| 3rd party code execution | **No** | doctrine "What exists today", middle column |
 
 ---
-## 5. O que já existe e pode ser REUSADO pela vitrine
+## 5. What already exists and can be REUSED by the showcase
 
-### 5.1 As skills embutidas: fonte, espelho, gate e **um instalador que já distribui** — CONFIRMADO
+### 5.1 Built-in skills: source, mirror, gate and **an installer that already distributes** — CONFIRMED
 
-| Peça | Onde | O que é |
+| Ask | Where | What is |
 |---|---|---|
-| Fonte | `.agents/skills/<nome>/SKILL.md` — 7 skills, 42 arquivos (`find .agents/skills -type f \| wc -l` → 42) | padrão aberto Agent Skills; frontmatter `name` + `description` (+ `metadata` livre) |
-| Espelho | `.claude/skills/<nome>/` — as mesmas 7 | gerado por `pnpm skills:sync` (`scripts/sincronizar-skills.ts`, `package.json:33`) |
-| Forma portátil | `.agents/skills/<nome>/agents/openai.yaml` — 1 por skill | (`diff -rq` mostra que o espelho `.claude/` **não** leva a pasta `agents/`) |
-| Gate | `tests/unit/skills-embutidas.test.ts` (229 linhas) | reprova espelho divergente, skill escondida por `.gitignore`, frontmatter fora do padrão, orçamento de 8 000 caracteres do Codex e skill dentro da imagem Docker |
-| Registro | `.agents/rules/deskcomm-guias.md` (`trigger: always_on`) | a tabela "quando usar cada guia" |
-| **Distribuição** | **`scripts/instalar-guias.sh`** (280 linhas) + `tests/shell/instalar-guias.test.sh` (21 casos) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` mantém um **clone esparso da `main` em `~/.deskcomm/guias`** e liga cada `deskcomm-*` por link simbólico em `~/.claude/skills`, `~/.agents/skills` e `~/.gemini/config/skills` |
+| Source | `.agents/skills/<nome>/SKILL.md` — 7 skills, 42 files (`find .agents/skills -type f \| wc -l` → 42) | open standard Agent Skills; frontmatter `name` + `description` (+ `metadata` free) |
+| Espelho | `.claude/skills/<nome>/` — as mesmas 7 | gerado por `pnpm skills:sync` (`scripts/sync-skills.ts`, `package.json:33`) |
+| Portable shape | `.agents/skills/<nome>/agents/openai.yaml` — 1 per skill | (`diff -rq` shows that the mirror `.claude/` **doesn't** take the folder `agents/`) |
+| Gate | `tests/unit/bundled-skills.test.ts` (229 lines) | fails divergent mirror, skill hidden by `.gitignore`, non-standard frontmatter, budget of 8,000 Codex characters and skill inside the image Docker |
+| Registration | `.agents/rules/deskcomm-guides.md` (`trigger: always_on`) | the "when to use each tab" table |
+| **Distribution** | **`scripts/install-guides.sh`** (280 lines) + `tests/shell/install-guides.test.sh` (21 cases) | `curl -fsSL …/scripts/instalar-guias.sh \| bash` maintains a **sparse clone of `main` in `~/.deskcomm/guias`** and links each `deskcomm-*` by symbolic link in `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills` |
 
-**Este é o achado mais reusável do inventário.** Já existe, provado por teste de shell, um canal de
-distribuição de artefatos do projeto para a máquina de quem usa, com: não-sobrescrita de artefato
-alheio, marca de procedência (`.deskcomm-fonte`), atualização por reexecução, `--remover` que só
-apaga o que ele criou, e fallback de cópia onde não há link simbólico. Uma skill nova de
-"criar extensão" **entra por esse caminho sem construir nada**.
+**This is the most reusable find in the inventory.** There already exists, proven by shell testing, a channel of
+distribution of project artifacts to the user's machine, with: no artifact overwriting
+foreign, origin mark (`.deskcomm-fonte`), update by re-execution, `--remover` which only
+deletes what it created, and copy fallback where there is no symbolic link. A new skill
+"create extension" **enters this path without building anything**.
 
-**O que isto obriga:** skill nova exige (a) pasta em `.agents/skills/`, (b) `pnpm skills:sync` para
-o espelho, (c) linha em `.agents/rules/deskcomm-guias.md`, (d) caber no orçamento de 8 000
-caracteres de descrição somadas, (e) o `--help` de `instalar-guias.sh` cita os guias **pelo nome**
-(`scripts/instalar-guias.sh:7-9`) — acrescentar um sem atualizar ali deixa o texto mentindo.
+**What this requires:** new skill requires (a) folder in `.agents/skills/`, (b) `pnpm skills:sync` to
+the mirror, (c) line at `.agents/rules/deskcomm-guides.md`, (d) fit the budget of 8 000
+added description characters, (and) the `--help` of `instalar-guias.sh` cites the guides **by name**
+(`scripts/install-guides.sh:7-9`) — adding one without updating there leaves the text lying.
 
-**INFERIDO:** a prosa de `.agents/rules/deskcomm-guias.md:6` diz *"guias para cinco situações"* e
-lista 5 bullets + 2 no fim (7 skills no disco). Uma skill nova de extensões torna esse "cinco" uma
-afirmação de estado vencida (DoD 16). Não medi se algum gate lê esse número.
+**INFERRED:** `.agents/rules/deskcomm-guides.md:6`'s prose says *"guides for five situations"* and
+lists 5 bullets + 2 at the end (7 skills on the disc). A new extension skill makes this "five" a
+status assertion expired (DoD 16). I didn't measure whether any gate reads this number.
 
-### 5.2 Não existe geração de página estática neste repositório — CONFIRMADO
+### 5.2 There is no static page generation in this repository — CONFIRMED
 
 ```bash
 grep -rn --include='*.tsx' --include='*.ts' "generateStaticParams" app lib | wc -l   # → 0
 grep -n "output" next.config.ts        # :17 → standalone (ou undefined na Vercel); nada de "export"
 ```
 
-Nenhum `output: "export"`, nenhum `generateStaticParams`. **O repositório não sabe produzir um site
-estático.** Uma vitrine pública não nasce daqui sem trabalho novo — ou nasce noutro lugar (5.3).
+No `output: "export"`, no `generateStaticParams`. **The repository does not know how to produce a website
+static.** A public showcase is not born here without new work — or it is born elsewhere (5.3).
 
-### 5.3 A "vitrine" pública já existe, com esse nome, **e mora em outro repositório** — CONFIRMADO
+### 5.3 The public "showcase" already exists, with that name, **and lives in another repository** — CONFIRMED
 
-`docs/doctrine/versionamento.md:198` abre a seção **"A vitrine"**: a LP em
-`www.deskcomm.com.br`, repositório **`deskcomm-site`**, com `/changelog`, `/en/changelog`,
-`/es/changelog` (página por versão em `/changelog/X.Y.Z`) e **`/guias`**. Ela lê o `CHANGELOG.md`
-da `main` deste repo e revalida a cada 10 minutos; ninguém escreve release no site.
+`docs/doctrine/versioning.md:198` opens the section **"The showcase"**: the LP in
+`www.deskcomm.com.br`, repository **`deskcomm-site`**, with `/changelog`, `/en/changelog`,
+`/es/changelog` (page per version in `/changelog/X.Y.Z`) and **`/guias`**. She reads `CHANGELOG.md`
+da `main` of this repo and revalidate every 10 minutes; no one writes a release on the website.
 
-O acoplamento é auditado dos dois lados: `tests/unit/release-chega-na-lp.test.ts` guarda a FORMA do
-cabeçalho `## [X.Y.Z] — AAAA-MM-DD` que `deskcomm-site/lib/changelog.ts` lê, e o job `cortar-tag`
-**reprova a release** se a versão não aparecer nas três páginas em ~35 tentativas.
+The coupling is audited on both sides: `tests/unit/release-arrives-in-lp.test.ts` keeps the SHAPE of the
+header `## [X.Y.Z] — AAAA-MM-DD` that `deskcomm-site/lib/changelog.ts` reads, and the job `cortar-tag`
+**fails the release** if the release does not appear on all three pages in ~35 attempts.
 
-Para saber se as páginas estão no ar (comando, não frase — `versionamento.md:213-217`):
+To find out if the pages are live (command, not phrase — `versionamento.md:213-217`):
 
 ```bash
 for p in /changelog /en/changelog /es/changelog /guias; do
@@ -266,206 +266,206 @@ for p in /changelog /en/changelog /es/changelog /guias; do
 done
 ```
 
-**Evidência de como aquela página foi provada** (reusável como molde de QA da vitrine nova):
-`evidence/lp-guias-changelog/2026-09-15/` — `prova.mjs` dirige Chromium em **3 idiomas × 10
+**Evidence of how that page was proofed** (reusable as QA template for the new storefront):
+`evidence/lp-guides-changelog/2026-09-15/` — `prova.mjs` dirige Chromium em **3 idiomas × 10
 larguras** (360…1440 px), verifica vazamento de `undefined`/`NaN`/`[object Object]`, rolagem
-horizontal, `lang`/canonical, filtro por público, abas por teclado, botão de copiar contra a área de
-transferência, e tira a régua do próprio `CHANGELOG.md` em vez de um número escrito à mão. 533
-verificações verdes (`run.txt`).
+horizontal, `lang`/canonical, filter by audience, tabs by keyboard, copy button against the desktop
+transfer, and takes the ruler from `CHANGELOG.md` itself instead of a handwritten number. 533
+green checks (`run.txt`).
 
-**Consequência dura para o épico:** *"vitrine"* já é um termo ocupado, e o lugar natural de uma
-vitrine pública de extensões é o `deskcomm-site` — **fora deste repositório e fora do alcance dos
-gates deste CI**. Qualquer item do épico que diga "página pública" atravessa uma fronteira de
-repositório.
+**Hard consequence for the epic:** *"showcase"* is already a busy term, and the natural place of a
+public extension showcase is `deskcomm-site` — **outside this repository and out of reach of
+gates of this IC**. Any item in the epic that says "public page" crosses a border of
+repository.
 
-### 5.4 Artefato público de descoberta: `public/llms.txt` — CONFIRMADO
+### 5.4 Public discovery artifact: `public/llms.txt` — CONFIRMED
 
-`public/llms.txt`, 27 linhas, **escrito à mão** (nenhum gerador: `grep -rn "llms.txt"` acha só
-`HANDOFF-marca-propria.md` e `app/icon.tsx`). Traz categoria, fatos-chave e uma seção `## Docs` com
-links absolutos para o GitHub. Um marketplace descobrível por IA acrescenta linhas aqui — é o único
-arquivo do repo cujo propósito declarado é ser lido por um modelo.
+`public/llms.txt`, 27 lines, **handwritten** (no generator: `grep -rn "llms.txt"` just think
+`HANDOFF-marca-propria.md` and `app/icon.tsx`). Includes category, key facts and an `## Docs` section with
+absolute links to GitHub. An AI-discoverable marketplace adds lines here — it’s the only
+repo file whose stated purpose is to be read by a model.
 
 ### 5.5 Fragmentos de release: `.changes/` — CONFIRMADO
 
-Existe `CHANGELOG.md` e um diretório `.changes/` com fragmentos por PR (`ls .changes | wc -l`
+There is `CHANGELOG.md` and a directory `.changes/` with fragments by PR (`ls .changes | wc -l`
 mostra o estoque atual), consumidos por `pnpm release:conferir` / `release:cortar`
-(`scripts/cortar-release.ts`, `package.json:34-35`). É o canal por onde "capacidade nova" chega a
-quem opera uma VPS — **e por onde a vitrine chega ao público**, via LP.
+(`scripts/cortar-release.ts`, `package.json:34-35`). It is the channel through which "new capacity" reaches
+who operates a VPS — **and where the showcase reaches the public**, via LP.
 
-### 5.6 O kit de instalação **não sabe que extensões existem** — CONFIRMADO
+### 5.6 Installation kit **does not know what extensions exist** — CONFIRMED
 
 ```bash
 grep -rn -i "extens" hostgator-setup-kit/
 ```
 
-13 linhas, **todas** sobre `create extension` do Postgres (vector/citext/pg_trgm), "sim por
-extenso" ou "extensão do gawk". **Nenhum script do kit** (`install.sh`, `update.sh`, `agent.sh`,
+13 lines, **all** about `create extension` of Postgres (vector/citext/pg_trgm), "yes by
+extensive" or "gawk extension". **No kit script** (`install.sh`, `update.sh`, `agent.sh`,
 `comecar.sh`, `diagnostico.sh`, `healthcheck.sh`, `backup.sh`, `restore.sh`, …) menciona a feature.
 
-Onde um comando de extensão **caberia** (PROPOSTO, não existe):
-- `comecar.sh` — o menu de primeira execução, onde caberia "quer instalar um pacote?";
-- `diagnostico.sh` — não reporta catálogos admitidos, instalações nem preparações penduradas;
-- `update.sh` — não avisa que uma preparação em curso recusa a atualização do core (não-negociável 10).
+Where an extension command **would fit** (PROPOSED, does not exist):
+- `comecar.sh` — the first run menu, where "do you want to install a package?";
+- `diagnostico.sh` — does not report admitted catalogues, installations or hanging preparations;
+- `update.sh` — does not warn that an ongoing preparation refuses the core update (non-negotiable 10).
 
-A única pegada da feature na instalação é `EXTENSIONS_LOCAL_CATALOG_ORIGIN=` em `.env.example:445`
-e `lib/env.ts:80` — vazia por padrão, e **de laboratório**.
+The feature's only footprint in the installation is `EXTENSIONS_LOCAL_CATALOG_ORIGIN=` in `.env.example:445`
+and `lib/env.ts:80` — empty by default, and **lab**.
 
 ---
 
-## 6. As leis que o épico não pode violar
+## 6. The laws that the epic cannot violate
 
-Cada linha cita o não-negociável de `docs/doctrine/extensoes.md` e diz o que ele **proíbe na
-prática** para um marketplace. Todos **CONFIRMADO** (li o arquivo).
+Each line cites `docs/doctrine/extensions.md`'s non-negotiable and says what it **prohibits in
+practice** for a marketplace. All **CONFIRMED** (I read the file).
 
-| Nº | O que a lei diz | O que proíbe para o marketplace |
+| No. | What the law says | What is prohibited for the marketplace |
 |---|---|---|
-| **1** | Zero extensões é estado de primeira classe (:50) | Proíbe a vitrine virar dependência: nenhuma tela do núcleo pode exigir catálogo no ar, e a página de extensões tem de funcionar com catálogo vazio e com a rede caída |
-| **2** | Extensão pede capacidade nomeada; não lê o banco (:56) | Proíbe a vitrine prometer "plugin que integra com X" — a única capacidade é `tasks.open`; qualquer card de vitrine que sugira acesso a dados mente |
-| **3** | Instalar não é autorizar (:61) | Proíbe "instalar em um clique concede permissões"; e proíbe a vitrine ler, entre organizações, qualquer coisa além de contagem (`fn_extensions_installation_counts`) |
-| **4** | A instância decide o pacote; a organização decide o uso (:68) | Proíbe a vitrine oferecer "instalar" a quem não é admin da instalação com `scope='full'`, e proíbe reativar por conta própria depois de reinstalar |
-| **5** | Toda operação é recibo durável com saída pela tela (:75) | Proíbe botão de instalar sem `Idempotency-Key`, sem recibo e sem tela de retomada/cancelamento |
-| **6** | Toda troca de ponteiro exige a precondição do que a tela viu (:81) | Proíbe "atualizar tudo" em lote a partir da vitrine sem carregar `expected_installation_revision` de cada instalação |
-| **7** | Tirar é lógico e preserva dados (:86) | Proíbe "desinstalar" na vitrine que apague linha; remover é lógico e preserva recibos/configuração |
-| **8** | O instalado não depende do catálogo (:90) | Proíbe a vitrine virar fonte de verdade do instalado; e proíbe anunciar TUF — a admissão manual **não é TUF** |
-| **9** | Schema de extensão segue a doutrina de migrations (:95) | Proíbe pacote de terceiro com SQL. Tabela de módulo **oficial** só pela função provisionadora da ADR-0002 — **aceita em 17/09/2026 e não construída** |
-| **10** | Publicar espera o sistema; tirar não espera (:107) | Proíbe a vitrine disparar instalação sem checar atualização do core `dispatched` < 15 min (`RUN_STALE_AFTER_MS`) |
-| **11** | **Não anunciar o que não existe** (:111) | **O mais restritivo do épico.** Proíbe *"Tela, README ou changelog não prometem SDK, execução isolada de código, marketplace público ou avaliações antes da prova deles."* A palavra **"marketplace público"** está escrita na lei como coisa que não se anuncia antes de existir. Uma vitrine que liste extensões que ninguém pode instalar, ou que mostre estrelas/downloads que não são medidos, viola esta linha diretamente |
-| **12** | Recurso já distribuído não é extraído do núcleo sem equivalência e migração (:116) | Proíbe a vitrine "modularizar" o que já está entregue; nada sai do núcleo para virar item de catálogo |
-| **13** | As três políticas do DEC-004 (:120) | Ver abaixo — é a lei que mais amarra a vitrine |
+| **1** | Zero extensions is first class status (:50) | Prohibits the storefront from becoming a dependency: no core screen can require an online catalog, and the extensions page must work with an empty catalog and with the network down |
+| **2** | Extension asks for named capability; does not read the bank (:56) | Prohibits the showcase from promising "plugin that integrates with X" — the only capability is `tasks.open`; any showcase card that suggests data access lies |
+| **3** | Installing is not authorizing (:61) | Prohibits "one-click install grants permissions"; and prohibits the window from reading, between organizations, anything other than counting (`fn_extensions_installation_counts`) |
+| **4** | The instance decides the package; the organization decides the use (:68) | Prohibits the storefront from offering "install" to anyone who is not an installation admin with `scope='full'`, and prohibits reactivating on your own after reinstalling |
+| **5** | Every operation is a durable receipt with output via the screen (:75) | Prohibits button from installing without `Idempotency-Key`, without receipt and without resumption/cancellation screen |
+| **6** | Every pointer change requires the precondition of what the screen saw (:81) | Prohibits batch "update all" from the storefront without loading `expected_installation_revision` from each installation |
+| **7** | Removing is logical and preserves data (:86) | Prohibits "uninstall" in the window that deletes a line; remove is logical and preserves receipts/configuration |
+| **8** | The installed one does not depend on the catalog (:90) | It prohibits the showcase from becoming the source of truth for what is installed; and prohibits advertising TUF — manual admission **is not TUF** |
+| **9** | Extension scheme follows the doctrine of migrations (:95) | Prohibits third-party packages with SQL. **Official** module table only for the ADR-0002 provisioning function — **accepted on 09/17/2026 and not built** |
+| **10** | Publish waits for the system; take away does not wait (:107) | Prohibits the showcase from triggering installation without checking the core update `dispatched` < 15 min (`RUN_STALE_AFTER_MS`) |
+| **11** | **Do not advertise what does not exist** (:111) | **The most restrictive of the epic.** Prohibits *"Screen, README or changelog do not promise SDK, isolated code execution, public marketplace or evaluations before testing them."* The word **"public marketplace"** is written in the law as something that is not announced before it exists. A storefront that lists extensions that no one can install, or that shows stars/downloads that are not measured, violates this line directly |
+| **12** | Already distributed resource is not extracted from the core without equivalence and migration (:116) | It prohibits the showcase from “modularizing” what is already delivered; nothing leaves the nucleus to become a catalog item |
+| **13** | The three policies of DEC-004 (:120) | See below — it is the law that most ties the showcase |
 
-### 6.1 O nº 11 em detalhe — o que a vitrine pode e não pode dizer
+### 6.1 No. 11 in detail — what the window can and cannot say
 
-O texto (`docs/doctrine/extensoes.md:111-114`) proíbe nominalmente prometer, antes da prova:
-**SDK**, **execução isolada de código**, **marketplace público** e **avaliações**. E define o que
-um candidato a extensão precisa ter para ser chamado de extensão: *"instalação, permissões,
-compatibilidade, atualização, desativação e preservação de dados"* — o perfil declarativo v1 tem
-os seis; um "plugin" novo que não os tenha não pode ser listado.
+The text (`docs/doctrine/extensions.md:111-114`) nominally prohibits promising, before the test:
+**SDK**, **isolated code execution**, **public marketplace** and **trials**. And define what
+To be called an extension, an extension candidate must have: *"installation, permissions,
+compatibility, update, retirement, and data preservation"* — declarative profile v1 has
+the six; a new plugin that does not have them cannot be listed.
 
-Teste prático para o épico: **toda palavra da vitrine tem de ter artefato.** "Instalar" tem
-(`POST /install`). "Avaliar" **não tem** — não existe tabela, rota nem coluna de avaliação
-(`grep -rn "rating\|avaliac" lib/extensions/` — ver seção 8, não medi isso). "Baixar" não tem
-contador.
+Practice test for the epic: **every word in the showcase must have an artifact.** "Install" has
+(`POST /install`). "Evaluate" **no** — there is no table, route or evaluation column
+(`grep -rn "rating\|avaliac" lib/extensions/` — see section 8, I didn't measure this). "Download" does not have
+accountant.
 
-### 6.2 O nº 13 — as três políticas do DEC-004, e o que cada uma amarra
+### 6.2 #13 — the three DEC-004 policies, and what each ties into
 
-1. **Catálogo oficial é revisado** (`:121-123`). Qualquer criador pode enviar; validação automática
-   + revisão proporcional ao perfil **antecedem** a publicação. **Teste verde não é selo**, e
-   **catálogo alternativo não recebe o selo oficial.**
-   → Proíbe publicação automática por merge de PR. Obriga um passo humano de revisão e uma
-   distinção visual entre "oficial" e "de terceiro" em qualquer lista.
-2. **Aviso sobre versão já instalada deixa a decisão local** (`:124-128`). *"Nenhuma origem
-   desliga, pausa ou altera em silêncio uma extensão numa VPS."* Suspensão automática só como
-   política local previamente autorizada, reagindo a comunicado autenticado. *"Um comunicado do
-   catálogo nunca é comando no host."*
-   → Proíbe kill-switch, proíbe "despublicar" que desligue instalações, proíbe atualização
-   automática empurrada pela vitrine. Catálogo fora do ar, sozinho, não desliga nada (coerente com
-   o nº 8).
-3. **Métricas começam por downloads e avaliações** (`:129-135`). Qualquer telemetria de uso — *"venha
-   da VPS ou de outro ponto, com ou sem identificador"* — **pede decisão própria antes**.
-   Identificador persistente é pseudônimo, **não entra por padrão**. *"O painel diz que downloads
-   não são usuários ativos, e toda métrica publica método e limitações."*
-   → Proíbe contar instalações a partir da VPS. Downloads só podem ser contados **no servidor de
-   catálogo**, e o painel tem de dizer, na tela, que download ≠ usuário ativo. Uma barra de
-   "10 mil instalações ativas" é violação dupla (telemetria sem decisão + métrica sem método).
+1. **Official catalog is revised** (`:121-123`). Any creator can submit; automatic validation
+   + review proportional to the profile **precede** publication. **Green test is not a seal**, and
+   **alternative catalog does not receive the official seal.**
+   → Prohibits automatic publication by PR merge. It requires a human review step and a
+   visual distinction between "official" and "third party" in any list.
+2. **Warning about version already installed leaves the decision local** (`:124-128`). *"No origin
+   silently disconnects, pauses or changes an extension on a VPS."* Automatic sleep only as
+   previously authorized local policy, reacting to authenticated communication. *"A statement from
+   catalog is never a command on the host."*
+   → Prohibits kill-switch, prohibits "unpublish" that shuts down installations, prohibits updating
+   automatic pushed through the window. Catalog offline, alone, does not turn off anything (consistent with
+   no. 8).
+3. **Metrics start with downloads and ratings** (`:129-135`). Any usage telemetry — *"come
+   from VPS or another point, with or without identifier"* — **ask for your own decision first**.
+   Persistent identifier is a pseudonym, **not included by default**. *"The panel says that downloads
+   are not active users, and every metric publishes method and limitations."*
+   → Prohibits counting installations from VPS. Downloads can only be counted **on the server
+   catalog**, and the panel must say, on the screen, that download ≠ active user. A bar of
+   "10k active installs" is double violation (non-decision telemetry + non-method metric).
 
-### 6.3 As leis de fora da doutrina de extensões que também alcançam o épico
+### 6.3 The laws outside the doctrine of extensions that also reach the epic
 
-- **DoD 18** (`CLAUDE.md:616`) — todo PR do épico declara destino (núcleo / extensão / ambos /
-  infraestrutura) com a razão medida pela pergunta-raiz. A própria vitrine é **núcleo ou
-  infraestrutura**, nunca extensão.
-- **DoD 14** (`CLAUDE.md:18` da seção) — tela nova entra em `NAV_CATALOG` (`lib/navigation/catalogo.ts`) ou na allowlist com justificativa escrita.
-- **DoD 13 / sistema-vivo** — peça nova precisa de entrada, saída, registro visível, porta, anti-morte, laço de retorno e ≥2 arestas em `docs/architecture/`.
-- **DoD 12 / QA Visual** — jornada de instalar/ativar/usar tem de ser provada **pela tela**, em banco fresco do `baseline.sql` + `bootstrap-owner.ts`, com envs opcionais ausentes. `curl` não conta.
-- **DoD 17 / versionamento** — fragmento em `.changes/` declarando o efeito no operador.
-- **Doutrina de packaging** — a vitrine não pode pedir edição manual de `.env`/compose na VPS; nenhum serviço novo pode ser `build:`-only.
-- **Doutrina de migrations** — qualquer tabela nova (ex.: contador de downloads) sai como migration + apêndice idempotente no `baseline.sql` + MANIFEST, com `revoke execute … from public, anon`.
-- **TRIAGEM 2-bis** (`triagem/TRIAGEM.md:137`) — já classifica PR por destino hoje; a mesma tabela da doutrina, replicada. **Mudar a régua obriga a mudar os dois arquivos.**
+- **DoD 18** (`CLAUDE.md:616`) — every epic PR declares target (core / extension / both /
+infrastructure) with the ratio measured by the root question. The showcase itself is **core or
+infrastructure**, never extension.
+- **DoD 14** (`CLAUDE.md:18` of the section) — new screen enters `NAV_CATALOG` (`lib/navigation/catalog.ts`) or the allowlist with written justification.
+- **DoD 13 / living-system** — new part needs input, output, visible register, gate, anti-kill, loopback and ≥2 edges at `docs/architecture/`.
+- **DoD 12 / QA Visual** — install/activate/use journey has to be proven **onscreen**, on fresh bank of `baseline.sql` + `bootstrap-owner.ts`, with missing optional envs. `curl` doesn't count.
+- **DoD 17 / versioning** — fragment in `.changes/` declaring the effect on the operator.
+- **Packaging doctrine** — the storefront cannot request manual editing of `.env`/compose on the VPS; no new service can be `build:`-only.
+- **Migrations doctrine** — any new table (e.g. download counter) comes out as migration + idempotent appendage in `baseline.sql` + MANIFEST, with `revoke execute … from public, anon`.
+- **SCREENING 2-bis** (`triage/TRIAGE.md:137`) — already classifies PR by destination today; the same doctrine table, replicated. **Changing the ruler forces you to change both files.**
 
 ---
-## 7. Para entregar X, o épico obrigatoriamente toca Y
+## 7. To deliver X, the epic must touch Y
 
-Régua: **CONFIRMADO** onde a coluna "O que existe" cita arquivo/linha medido; **PROPOSTO** onde a
-coluna diz "não existe".
+Ruler: **CONFIRMED** where the "What exists" column cites measured file/line; **PROPOSAL** where the
+column says "does not exist".
 
-| O épico quer… | Existe hoje | O que ele obrigatoriamente toca | Lei que o amarra |
+| The epic wants… | Exists today | What he must play | Law that ties you |
 |---|---|---|---|
-| **1. Vitrine onde qualquer um descobre extensões** | `components/extensions/ExtensionCatalog.tsx` lista **só catálogos já admitidos na instalação** — não há descoberta pública | **Fora deste repo:** `deskcomm-site` (o `/guias` e `/changelog` são o molde). **Dentro:** `public/llms.txt` para descoberta por IA; nenhuma geração estática existe aqui (`generateStaticParams` → 0) | Não-neg. **11** (não anunciar marketplace público antes da prova); DEC-004 §1 (selo oficial ≠ catálogo alternativo) |
-| **1a. Botão "instalar na minha VPS" a partir da vitrine** | Impossível hoje: `install` só aceita `catalog_id` de catálogo **admitido por arquivo** (`lib/extensions/requests.ts:11`) | `POST /api/v1/extensions/catalogs` + `ExtensionCatalog.tsx` (fluxo de admissão); ou um caminho novo de admissão, que muda o modelo de confiança | Não-neg. **8** (admissão manual não é TUF; distribuição pública espera o verificador); spec :88-94 |
-| **1b. Contagem de downloads na vitrine** | **Não existe** — `grep -rnwiE "rating\|avaliacao\|review\|download_count\|downloads\|install_count"` sobre toda a feature devolve **1 linha, e é um comentário** (`components/extensions/ExtensionsManager.test.tsx:1334`) | Servidor de catálogo (processo separado, SQLite — spec :98), **nunca** a VPS | DEC-004 §3: métrica com método publicado; "downloads não são usuários ativos" impresso no painel |
-| **1c. Avaliações / estrelas** | **Não existe** (mesmo comando acima) | Servidor de catálogo + moderação | Não-neg. **11** (não prometer avaliações antes da prova) + DEC-004 §1 |
-| **1d. Página/descrição rica de cada extensão** | **Impossível com o contrato atual**: `ExtensionManifest` não tem homepage, repositório, autor, screenshot, tags, changelog nem README (`lib/extensions/manifest.ts:29-57`) | `lib/extensions/manifest.ts` (schema `.strict()`), `CatalogEntry`, a migration (manifesto persistido é revalidado) e **toda instalação existente** | Não-neg. **6** (troca de ponteiro com precondição) + doutrina de migrations (tripla) |
-| **2. Doutrina + skill embutida que ensine a criar extensão** | 7 skills em `.agents/skills/`; `deskcomm-contribuir` é o molde (`references/` + `scripts/` + `agents/openai.yaml`); doutrina já escrita em `docs/doctrine/extensoes.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guias.md`; `tests/unit/skills-embutidas.test.ts` (orçamento de 8 000 caracteres); `scripts/instalar-guias.sh` (o `--help` nomeia os guias) | DoD 16 (o "cinco situações" do rules vira afirmação vencida) |
-| **2a. Redirecionar contribuidor de PR-no-núcleo para extensão** | `triagem/TRIAGEM.md:137` (2-bis) já classifica; `deskcomm-contribuir` é "o espelho da triagem" | `triagem/TRIAGEM.md` §2-bis **e** `docs/doctrine/extensoes.md` (a tabela está duplicada — mudar uma sem a outra as faz divergir) | DoD 18 |
-| **2b. Um SDK / kit de criação de pacote** | **Não existe.** O único artefato de autoria é o JSON do manifesto | — | Não-neg. **11** proíbe **anunciar** SDK antes da prova |
-| **3. Jornada de instalar/ativar/usar excelente para leigo** | Implementada e provada: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensoes-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | Esses componentes + `docs/testing/user-journey-map.md` (jornada nova) + evidência visual | DoD 12 (banco fresco do `baseline.sql`, envs opcionais ausentes) |
-| **3a. Porta na navegação para a vitrine** | `lib/navigation/catalogo.ts:697` já tem `/app/extensions` (grupo Organização) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (ícone) + `tests/unit/navegacao-completude.test.ts` | DoD 14 |
-| **3b. Extensão que aparece fora do hub CRM** | **Não existe**: `contributions` só aceita `crm_cards` (`manifest.ts:150-189`); navegação é 100% estática | `manifest.ts` (`contributions` novo), `lib/navigation/` (deixaria de ser estático) e `checkCompatibility` | Não-neg. **1** (desligar não pode tirar jornada do ar) + **2** |
-| **3c. Comando de extensão no kit da VPS** | **Nenhum** (`grep -rn -i "extens" hostgator-setup-kit/` → 13 linhas, todas `create extension` do Postgres) | `hostgator-setup-kit/comecar.sh` e/ou `diagnostico.sh`; `pnpm test:shell` é o único gate que exercita o kit | Doutrina de packaging + DoD 15 |
-| **4. Extensão com dados próprios** | **Aceita e não construída**: ADR-0002 (17/09/2026). `data.mode` só aceita `"none"` | Função provisionadora `security definer` sem parâmetro + molde de teste com módulos instalados + invariante das provisionadoras (nada disso existe) | Não-neg. **9**; ADR-0002 D9 ("pacote de terceiro continua sem trazer SQL") |
-| **5. Extensão executando código** | **Não existe** no produto. Há bancada experimental (Wasmtime / contêiner) em `docs/research/extensoes/04` e `07`, e runbook em `experiments/extensoes/README.md` | escolha de executor por evidência (PROG-017 §7 e §14) | Não-neg. **11** proíbe prometer execução isolada antes da prova |
-| **6. Ferramenta de IA vinda de extensão** | **Não existe**: catálogo MCP por import estático (`lib/mcp/tools/index.ts`) | `lib/mcp/tools/` inteiro (deixaria de ser estático), `TETO_TOOLS_POR_AGENTE`, pacotes de capacidade (`lib/mcp/tools/pacotes.ts`) | Não-neg. **2** e **3** (instalar não autoriza) |
-| **7. Skills de IA distribuídas como extensão** | **Sistema paralelo já existe**: `lib/ai/skills/package.ts` instala pacote `.zip` de skill de agente (limites: 64 arquivos, 5 MiB total, 1 MiB por arquivo, assets em lista fechada) | Reconciliar dois modelos de "pacote de terceiro" que hoje não se falam — a spec já declara que *"Instalações e artefatos não são cópias de skills"* (`extensoes-declarativas-v1.md:102`) | Não-neg. **11** (não chamar de extensão o que não tem os seis atributos) |
+| **1. Showcase where anyone discovers extensions** | `components/extensions/ExtensionCatalog.tsx` list **only catalogs already admitted to the installation** — there is no public discovery | **Outside this repo:** `deskcomm-site` (the `/guias` and `/changelog` are the template). **Inside:** `public/llms.txt` for AI discovery; no static generation exists here (`generateStaticParams` → 0) | Non-neg. **11** (do not advertise public marketplace before the test); DEC-004 §1 (official seal ≠ alternative catalog) |
+| **1a. "Install on my VPS" button from the storefront** | Impossible today: `install` only accepts `catalog_id` catalog **admitted by file** (`lib/extensions/requests.ts:11`) | `POST /api/v1/extensions/catalogs` + `ExtensionCatalog.tsx` (admission flow); or a new admission path, which changes the trust model | Non-neg. **8** (manual admission is not TUF; public distribution awaits verifier); spec :88-94 |
+| **1b. Download count on the storefront** | **Does not exist** — `grep -rnwiE "rating\|avaliacao\|review\|download_count\|downloads\|install_count"` over the entire feature returns **1 line, and is a comment** (`components/extensions/ExtensionsManager.test.tsx:1334`) | Catalog server (separate process, SQLite — spec :98), **never** to VPS | DEC-004 §3: metric with published method; "downloads are not active users" printed on the panel |
+| **1c. Reviews / stars** | **Does not exist** (same command as above) | Catalog server + moderation | Non-neg. **11** (do not promise evaluations before the test) + DEC-004 §1 |
+| **1d. Rich page/description of each extension** | **Impossible with the current contract**: `ExtensionManifest` has no homepage, repository, author, screenshot, tags, changelog or README (`lib/extensions/manifest.ts:29-57`) | `lib/extensions/manifest.ts` (schema `.strict()`), `CatalogEntry`, the migration (persisted manifest is revalidated) and **all existing installation** | Non-neg. **6** (pointer exchange with precondition) + migrations doctrine (triple) |
+| **2. Doctrine + built-in skill that teaches how to create extension** | 7 skills in `.agents/skills/`; `deskcomm-contribuir` is the template (`references/` + `scripts/` + `agents/openai.yaml`); doctrine already written in `docs/doctrine/extensions.md` | `.agents/skills/<nova>/SKILL.md`; `pnpm skills:sync`; `.agents/rules/deskcomm-guides.md`; `tests/unit/bundled-skills.test.ts` (budget of 8,000 characters); `scripts/install-guides.sh` (the `--help` nominates the guides) | DoD 16 (the rules' "five situations" becomes an unsuccessful statement) |
+| **2a. Redirect PR-in-core contributor to extension** | `triage/TRIAGE.md:137` (2-bis) already classifies; `deskcomm-contribuir` is "the triage mirror" | `triage/TRIAGE.md` §2-bis **e** `docs/doctrine/extensions.md` (the table is duplicated — changing one without the other causes them to diverge) | DoD 18 |
+| **2b. An SDK / package creation kit** | **Does not exist.** The only authoring artifact is the JSON of the manifest | — | Non-neg. **11** prohibits **announcing** SDK before the test |
+| **3. Excellent install/activate/use journey for laymen** | Implemented and proven: `ExtensionsManager.tsx`, `InstalledExtensionCard.tsx`, `ExtensionOperations.tsx`, `ExtensionGuide.tsx`; E2E `tests/e2e/extensions-declarativas.spec.ts`, `extensoes-recuperacao.spec.ts`, `extensoes-versao.spec.ts` (J25/J26) | These components + `docs/testing/user-journey-map.md` (new journey) + visual evidence | DoD 12 (fresh bench from `baseline.sql`, missing optional envs) |
+| **3a. Navigation door to showcase** | `lib/navigation/catalog.ts:697` already has `/app/extensions` (Organization group) | `NAV_CATALOG` (`catalogo.ts`) + `lib/navigation/registry.ts` (icon) + `tests/unit/navigation-completeness.test.ts` | DoD 14 |
+| **3b. Extension that appears outside the CRM hub** | **Does not exist**: `contributions` only accepts `crm_cards` (`manifest.ts:150-189`); navigation is 100% static | `manifest.ts` (`contributions` new), `lib/navigation/` (would no longer be static) and `checkCompatibility` | Non-neg. **1** (turning off cannot take the journey offline) + **2** |
+| **3c. Extension command in the VPS kit** | **None** (`grep -rn -i "extens" hostgator-setup-kit/` → 13 lines, all `create extension` from Postgres) | `hostgator-setup-kit/start.sh` and/or `diagnostico.sh`; `pnpm test:shell` is the only gate that exercises the kit | Packaging doctrine + DoD 15 |
+| **4. Extension with own data** | **Accepted and not built**: ADR-0002 (09/17/2026). `data.mode` only accepts `"none"` | Provisioner function `security definer` without parameter + test template with modules installed + provisioner invariant (none of this exists) | Non-neg. **9**; ADR-0002 D9 ("third party package still does not include SQL") |
+| **5. Extension executing code** | **Does not exist** in the product. There is experimental bench (Wasmtime / container) in `docs/research/extensoes/04` and `07`, and runbook in `experiments/extensions/README.md` | choice of executor based on evidence (PROG-017 §7 and §14) | Non-neg. **11** prohibits promising isolated execution before the test |
+| **6. AI tool coming from extension** | **Does not exist**: catalog MCP by static import (`lib/mcp/tools/index.ts`) | `lib/mcp/tools/` integer (would no longer be static), `TETO_TOOLS_POR_AGENTE`, capacity packages (`lib/mcp/tools/packages.ts`) | Non-neg. **2** and **3** (installation does not authorize) |
+| **7. AI skills distributed as an extension** | **Parallel system already exists**: `lib/ai/skills/package.ts` installs agent skill package `.zip` (limits: 64 files, 5 MiB total, 1 MiB per file, assets in closed list) | Reconcile two "third party package" models that are not spoken of today — the spec already states that *"Facilities and artifacts are not copies of skills"* (`extensoes-declarativas-v1.md:102`) | Non-neg. **11** (do not call an extension something that does not have the six attributes) |
 
-### 7.1 As três coisas que o épico não consegue fazer sem mudar o contrato
+### 7.1 The three things the epic cannot do without changing the contract
 
-**CONFIRMADO** por leitura de `lib/extensions/manifest.ts`:
+**CONFIRMED** by `lib/extensions/manifest.ts` reading:
 
-1. **Mostrar qualquer informação de vitrine que não seja título, resumo, categoria, ícone,
-   publicador, nome, versão, licença, `host_api`, digest e tamanho.** O schema é `.strict()`; campo
-   novo é erro de validação, e o manifesto persistido é **revalidado** a cada uso.
-2. **Distinguir extensões entre si visualmente.** Três ícones (`ListChecks`, `BookOpen`,
-   `Lightbulb`) e três categorias. Uma vitrine com 50 pacotes teria 3 ícones repetidos.
-3. **Instalar de qualquer origem que não seja um catálogo admitido por arquivo.** O servidor
-   constrói `/packages/<sha256>.json` na origem admitida e recusa URL vinda do navegador.
+1. **Show any showcase information other than title, summary, category, icon,
+   publisher, name, version, license, `host_api`, digest and size.** The schema is `.strict()`; field
+   new is a validation error, and the persisted manifest is **revalidated** with each use.
+2. **Distinguish extensions from each other visually.** Three icons (`ListChecks`, `BookOpen`,
+   `Lightbulb`) and three categories. A storefront with 50 packages would have 3 repeating icons.
+3. **Install from any source other than a file-supported catalog.** The server
+   builds `/packages/<sha256>.json` in the supported origin and refuses URLs from the browser.
 
-E há um **quarto**, que é de política e não de schema: mudar o conjunto de permissões entre versões
-*"hoje é impossível, porque a admissão força `["navigation.tasks"]`"* — e a spec já reserva o
-código `extension_permissions_changed` para quando deixar de ser
-(`docs/specs/extensoes-declarativas-v1.md:86`).
+And there is a **fourth**, which is policy and not schema: changing the permission set between versions
+*"today it is impossible, because admission forces `["navigation.tasks"]`"* — and the spec already reserves the
+code `extension_permissions_changed` for when it stops being
+(`docs/specs/extensions-declarativas-v1.md:86`).
 
 ---
 
-## 8. O QUE EU NÃO MEDI
+## 8. WHAT I DIDN'T MEASURE
 
-Explícito, para que ninguém leia ausência como negativa:
+Explicit, so that no one reads absence as a negative:
 
-1. **Não rodei nenhum teste.** Nada de `pnpm test:unit`, `test:db`, `test:e2e`, `test:shell`,
-   `typecheck` ou `lint`. Todas as asserções deste documento são **leitura de código e `grep`**,
-   nunca execução de suíte. Onde digo "provado", estou repetindo o que a spec ou a doutrina
-   afirma — não medi a prova.
-2. **Não li o corpo das 13 funções da migration.** Extraí assinaturas, `grant`/`revoke`, tabelas e
-   políticas por `grep`. **Não verifiquei** o que cada RPC faz por dentro, nem os `raise`
-   (os códigos de erro do banco), nem a lógica de `applied_now`, nem o lock com o atualizador do
-   core. Quem precisar disso leia `supabase/migrations/20260917120000_0271_extensoes_declarativas.sql`
-   (706 linhas) inteiro.
-3. **Não conferi o apêndice do `baseline.sql`.** A doutrina exige migration + apêndice idempotente
-   + MANIFEST; **não** verifiquei se as 5 tabelas e as 13 funções estão no `supabase/baseline.sql`
-   nem se há linha no `MANIFEST.md`. Comando para conferir:
+1. **I didn't run any tests.** No `pnpm test:unit`, `test:db`, `test:e2e`, `test:shell`,
+   `typecheck` or `lint`. All assertions in this document are **code reading and `grep`**,
+   never suite execution. Where I say "proven", I am repeating what the spec or doctrine
+   says — I didn’t measure the proof.
+2. **I didn't read the body of the 13 migration functions.** I extracted signatures, `grant`/`revoke`, tables and
+   policies by `grep`. **I didn't check** what each RPC does inside, nor the `raise`
+   (the bank error codes), neither the logic of `applied_now`, nor the lock with the updater
+   core. Anyone who needs this read `supabase/migrations/20260917120000_0271_extensoes_declarativas.sql`
+   (706 lines) entire.
+3. **I didn't check `baseline.sql`'s appendix.** The doctrine requires migration + idempotent appendix
+   + MANIFEST; **I didn't** check if the 5 tables and 13 functions are in `supabase/baseline.sql`
+nor if there is a line in `MANIFEST.md`. Command to check:
    `grep -n "extension_installations\|fn_extensions_" supabase/baseline.sql | wc -l` e
    `grep -n "0271" supabase/migrations/MANIFEST.md`.
-4. **Não medi os limites que a spec declara e `manifest.ts` não tem**: 8 extensões ativas por
-   organização, 8 catálogos admitidos, 128 identidades por instância, prazo de 15 s do download.
-   Presumi (INFERIDO) que moram na migration e em `lib/extensions/download.ts`.
-5. **Não li `lib/extensions/download.ts`, `strict-json.ts`, `errors.ts`, `erros-do-banco.ts`,
+4. **I didn't measure the limits that the spec declares and `manifest.ts` doesn't have**: 8 active extensions per
+organization, 8 catalogs admitted, 128 identities per instance, 15 s download time.
+I assumed (INFERRED) that they live in migration and `lib/extensions/download.ts`.
+5. **I haven't read `lib/extensions/download.ts`, `strict-json.ts`, `errors.ts`, `erros-do-banco.ts`,
    `instalada.ts`, `versao.ts`, `view.ts`, `vocabulario.ts`, `service.ts` (1 000+ linhas) por
-   inteiro** — só grepei símbolos. A guarda de SSRF, o rebinding de DNS e a lista de códigos de
-   erro do banco **não foram auditados por mim**.
-6. **Não li os 10 relatórios de `docs/research/extensoes/`** além do `README.md`. Em particular, o
-   `01-o-que-impacta.md` daquela pasta responde a uma pergunta parecida com a minha, num SHA
-   anterior (`25edc35b0`), e **não reconciliei** meus achados com os dele.
-7. **Não abri `deskcomm-site`.** Tudo que digo sobre a LP vem de `docs/doctrine/versionamento.md`,
-   de `tests/unit/release-chega-na-lp.test.ts` e da evidência em `evidence/lp-guias-changelog/`.
-   Não rodei o `curl` das quatro páginas; **não sei se elas respondem 200 hoje**.
-8. **Não li os documentos internos de decisão** (PROG-016 a PROG-021, DEC-004). Eles estão **fora
-   deste repositório** e a doutrina diz que o que vale para PR é a lei em `docs/doctrine/extensoes.md`.
-   Onde cito "PROG-017 §11" estou repetindo o ponteiro da doutrina, não o conteúdo.
-9. **Não verifiquei a branch protection.** Repito a lista do `CLAUDE.md`; o comando que a mede é
+integer** — I only grouted symbols. SSRF guarding, DNS rebinding, and code list
+bank error **they were not audited by me**.
+6. **I haven't read `docs/research/extensions/`**'s 10 reports in addition to `README.md`. In particular, the
+`01-o-que-impacta.md` from that folder answers a question similar to mine, in a SHA
+previous (`25edc35b0`), and I **did not reconcile** my findings with his.
+7. **I didn't open `deskcomm-site`.** Everything I say about the LP comes from `docs/doctrine/versioning.md`,
+from `tests/unit/release-arrives-in-lp.test.ts` and the evidence at `evidence/lp-guides-changelog/`.
+I didn't rotate the `curl` of the four pages; **I don't know if they answer 200 today**.
+8. **I have not read the internal decision documents** (PROG-016 to PROG-021, DEC-004). They are **out
+of this repository** and the doctrine says that what is valid for PR is the law in `docs/doctrine/extensions.md`.
+Where I quote "PROG-017 §11" I am repeating the doctrinal pointer, not the content.
+9. **I didn't check the protection branch.** I repeat `CLAUDE.md`'s list; the command that measures it is
    `gh api repos/melgarafael/DeskcommCRM/branches/main/protection --jq '.required_status_checks.contexts|join(", ")'`.
-10. **Não li `scripts/sincronizar-skills.ts` nem `scripts/skills-embutidas/espelho.ts`.** Descrevi o
-    espelho pelo cabeçalho do teste e por `diff -rq` de uma única skill.
-11. **Não medi o estoque de `.changes/`** (só vi que o diretório existe e tem fragmentos), nem rodei
+10. **I haven't read `scripts/sync-skills.ts` nor `scripts/bundled-skills/espelho.ts`.** I described the
+mirror by the test header and `diff -rq` of a single skill.
+11. **I didn't measure the stock of `.changes/`** (I only saw that the directory exists and has fragments), nor did I run it
     `pnpm release:conferir`.
-12. **Não avaliei desempenho de nada** — nem o custo de listar catálogos grandes, nem o efeito dos
-    128 itens por catálogo na tela.
-13. **Não li `docs/architecture/extensoes-declarativas.architecture.json`**, que é o mapa vivo que o
+12. **I didn't evaluate performance at all** — not the cost of listing large catalogs, nor the effect of
+128 items per catalog on screen.
+13. **I haven't read `docs/architecture/extensions-declarativas.architecture.json`**, which is the living map that
     DoD 13 cobra.

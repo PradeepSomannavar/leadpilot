@@ -12,14 +12,6 @@ import {
   writeCountAs,
 } from "./gov-helpers";
 
-/**
- * Eixo 1 — RBAC em tabelas de config (G2-03, migration 0030).
- * spec 13 §4.1: crm_pipelines/crm_stages write manager+; conversations write
- * agent+ (viewer read-only). SELECT permanece org-flat — os controles de
- * leitura abaixo garantem que a migration NÃO estreitou visibilidade
- * (escopo own/unassigned é G4-01, fora daqui).
- */
-
 beforeAll(() => {
   seedGov();
 });

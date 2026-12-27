@@ -6,11 +6,11 @@ import { redirect } from "next/navigation";
 import { safeNext } from "@/lib/auth/safe-next";
 import { z } from "zod";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit, isServiceRoleConfigured } from "@/lib/audit";
 import { hashRecoveryCode, normalizeRecoveryCode } from "@/lib/auth/recovery-codes";
-import { esquecerDispositivosConfiaveis } from "@/lib/auth/dispositivo-confiavel";
+import { forgetTrustedDevices } from "@/lib/auth/device-trusted";
 
 export type UseRecoveryCodeResult =
   | { ok: false; error: "invalid_or_used" }
@@ -18,18 +18,12 @@ export type UseRecoveryCodeResult =
 
 const inputSchema = z.object({
   email: z.string().email(),
-  code: z.string().regex(/^[A-Z0-9]{8}$/, "Código inválido"),
+  code: z.string().regex(/^[A-Z0-9]{8}$/, "Invalid code"),
 });
 
 /**
  * Burns a recovery code: marks it used, deletes ALL TOTP factors of the user
- * (so they can re-enroll on next login), then redirects to /login. Generic
- * errors are returned for any failure — never leak whether email exists.
- *
- * Security:
- *  - 200ms artificial delay on miss (timing leak protection).
- *  - hashRecoveryCode: the same bytea literal the actions write (see the helper).
- *  - Audit emits with masked code (`AB****YZ`).
+ * (so they can re-enroll on next login), then redirects to /login.
  */
 export async function useRecoveryCode(
   rawInput: { email: string; code: string },
@@ -37,7 +31,7 @@ export async function useRecoveryCode(
 ): Promise<UseRecoveryCodeResult | void> {
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const parsed = inputSchema.safeParse({
@@ -107,9 +101,9 @@ export async function useRecoveryCode(
     for (const f of factors?.factors ?? []) {
       await admin.auth.admin.mfa.deleteFactor({ userId: targetUser.id, id: f.id });
     }
-    // O banco já não aceita confiança de fator removido; apagar as linhas é
-    // para a lista de Segurança não mostrar dispositivo morto quando o fator voltar.
-    await esquecerDispositivosConfiaveis(targetUser.id);
+    // The database already rejects trust for a removed factor; deleting the rows
+    // keeps Security from showing stale devices when the factor is re-enrolled.
+    await forgetTrustedDevices(targetUser.id);
   } catch (err) {
     console.error("[useRecoveryCode] failed to delete factors", err);
     // Non-fatal: user still gets a recovery_used redirect; on next login the
@@ -131,9 +125,8 @@ export async function useRecoveryCode(
 
   // 6) Redirect to /login fresh — user logs in normally and re-enrolls MFA.
   const params = new URLSearchParams({ recovery_used: "1" });
-  // Sanitiza aqui também: este `next` volta para /login e de lá alimenta o
-  // redirect de signInWithPassword — carregar destino externo por este caminho
-  // daria na mesma coisa, só com um salto a mais.
+  // Sanitize here too: this `next` goes back to /login and then feeds the
+  // signInWithPassword redirect — carrying an external destination through this path …
   const destino = safeNext(next, "");
   if (destino) params.set("next", destino);
   redirect(`/login?${params.toString()}`);

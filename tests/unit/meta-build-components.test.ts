@@ -1,10 +1,3 @@
-/**
- * O SEGUNDO consumidor da derivação. O formulário da tela e este montador leem os
- * MESMOS slots — divergir vira impossível por construção, não por disciplina.
- *
- * A fixture é o payload REAL da Graph API (WABA de teste, 2026-07-28). Mock escrito
- * por quem escreveu o montador concorda com ele por construção e não reprova nada.
- */
 import { readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
@@ -34,7 +27,7 @@ function tpl(name: string) {
 }
 
 describe("buildComponents", () => {
-  it("3 valores no corpo viram UM componente body com 3 parameters (evita 132000)", () => {
+  it("3 values in the body become ONE body component with 3 parameters (avoids 132000)", () => {
     const c = tpl("jaspers_market_order_confirmation_v1");
     const out = buildComponents(c, { "1": "Rafael", "2": "DESK-001", "3": "30/07" });
     expect(out).toEqual([
@@ -49,7 +42,7 @@ describe("buildComponents", () => {
     ]);
   });
 
-  it("header de mídia vira componente header (evita 132012)", () => {
+  it("media header becomes header component (avoids 132012)", () => {
     const c = tpl("jaspers_market_image_cta_v1");
     const out = buildComponents(c, { "header:1": "https://x.com/a.jpg" });
     expect(out).toEqual([
@@ -57,7 +50,7 @@ describe("buildComponents", () => {
     ]);
   });
 
-  it("carrossel monta cards com card_index próprio", () => {
+  it("carousel assembles cards with their own card_index", () => {
     const c = tpl("jaspers_market_media_carousel_v1");
     const out = buildComponents(c, {
       "card0:header:1": "https://x/1.jpg",
@@ -84,12 +77,12 @@ describe("buildComponents", () => {
     ]);
   });
 
-  it("valor faltando é reportado como slot, nunca enviado incompleto", () => {
+  it("missing value is reported as slot, never sent incomplete", () => {
     const c = tpl("jaspers_market_order_confirmation_v1");
     expect(missingSlots(c, { "1": "Rafael" }).map((s) => s.key)).toEqual(["2", "3"]);
   });
 
-  it("NAMED põe parameter_name; POSITIONAL não", () => {
+  it("NAMED puts parameter_name; POSITIONAL no", () => {
     const named = deriveTemplateContract({
       name: "x",
       language: "pt_BR",
@@ -101,17 +94,11 @@ describe("buildComponents", () => {
     ]);
   });
 
-  it("template sem parâmetro nenhum não monta componente algum", () => {
-    // `components: []` e `components: undefined` são a mesma coisa para a Meta, mas
-    // um array com componente vazio dentro não é — montar `[{type:'body',parameters:[]}]`
-    // aqui produziria justamente o 132000 ao contrário (mandou o que não foi pedido).
+  it("template without any parameters does not mount any component", () => {
     expect(buildComponents(tpl("hello_world"), {})).toEqual([]);
   });
 
-  it("chave de slot endereça o SLOT, não a key — senão um card sobrescreve o outro", () => {
-    // Os dois cards do carrossel têm `key: '1'`. Se a chave de `values` fosse só a
-    // key, o segundo card sobrescreveria o primeiro EM SILÊNCIO — e a tela mostraria
-    // um campo onde existem dois. `slotKey` é a fonte única dos dois lados.
+  it("slot key addresses the SLOT, not the key — otherwise one card overwrites the other", () => {
     const c = tpl("jaspers_market_media_carousel_v1");
     expect(c.slots.map((s) => s.key)).toEqual(["1", "1"]);
     expect(c.slots.map((s) => slotKey(s.address, s.key))).toEqual([
@@ -120,23 +107,19 @@ describe("buildComponents", () => {
     ]);
   });
 
-  it("montar com valor faltando FALHA em vez de mandar payload capenga", () => {
-    // É o 132000 acontecendo do lado de cá, onde o operador ainda pode corrigir.
-    // Montar sem o parâmetro e deixar a Meta reprovar é o comportamento de hoje.
+  it("mount with missing value FAIL instead of sending lame payload", () => {
+
+
     const c = tpl("jaspers_market_order_confirmation_v1");
     expect(() => buildComponents(c, { "1": "Rafael" })).toThrow(/corpo/);
   });
 
-  it("slot de tipo que a derivação ainda não produz FALHA fechado", () => {
-    // `currency`/`date_time` existem em `SlotExpects` e a Meta os monta com objeto
-    // estruturado, não string. Enquanto a derivação não os emitir, montá-los como
-    // texto produziria 132012 — o erro que esta fase existe para matar. Fail-closed
-    // avisa quem for estender a derivação de que este montador precisa acompanhar.
+  it("type slot that the derivation does not yet produce FAULT closed", () => {
     const c = tpl("jaspers_market_order_confirmation_v1");
-    const forjado = {
+    const forged = {
       ...c,
       slots: [{ ...c.slots[0]!, expects: "currency" as const }],
     };
-    expect(() => buildComponents(forjado, { "1": "99,90" })).toThrow(/currency/);
+    expect(() => buildComponents(forged, { "1": "99,90" })).toThrow(/currency/);
   });
 });

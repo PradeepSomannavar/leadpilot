@@ -1,28 +1,21 @@
-/**
- * A ficha que o `ai_decide` (#1970) manda ao provedor de LLM é uma LISTA FIXA.
- *
- * O contexto do motor traz as linhas INTEIRAS de `crm_leads` e `contacts`
- * (`select("*")`). O prompt é o que sai da instalação — então é nele, e não
- * numa função intermediária, que se procura o que não pode sair.
- */
 import { describe, expect, it } from "vitest";
 
-import { montarMensagemDaDecisao } from "@/lib/automation/decider";
+import { buildDecisionMessage } from "@/lib/automation/decider";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
 
-const OPCOES = [
+const OPTIONS = [
   { id: "quente", rotulo: "Marcar como quente", acao: { type: "add_tag", config: { tags: ["quente"] } } },
   { id: "frio", rotulo: "Marcar como frio", acao: { type: "add_tag", config: { tags: ["frio"] } } },
 ];
 
-const LINHA_DO_LEAD = {
+const LEAD_ROW = {
   id: "lead-id-interno-1",
   organization_id: "org-id-interno-1",
   contact_id: "contato-id-interno-1",
   owner_user_id: "usuario-id-interno-1",
   pipeline_id: "funil-id-interno-1",
   stage_id: "etapa-id-interno-1",
-  // A forma real: o título nasce do nome do contato (nascimento-do-lead.ts).
+
   title: "Fulana de Tal",
   status: "open",
   value_cents: 120000,
@@ -33,7 +26,7 @@ const LINHA_DO_LEAD = {
   source_metadata: { ip: "10.0.0.1" },
 };
 
-const LINHA_DO_CONTATO = {
+const CONTACT_ROW = {
   id: "contato-id-interno-1",
   organization_id: "org-id-interno-1",
   name: "Fulana de Tal",
@@ -47,18 +40,18 @@ const LINHA_DO_CONTATO = {
   is_blocked: false,
 };
 
-const EVENTO = {
+const EVENT = {
   lead_id: "lead-id-interno-1",
   contact_id: "contato-id-interno-1",
   from_phone: "+5511988887777",
   body_preview: "Dá para parcelar em 10x?",
 };
 
-describe("montarMensagemDaDecisao: o prompt só leva a lista fixa", () => {
-  const prompt = montarMensagemDaDecisao({
+describe("montarMensagemDaDecisao: the prompt includes only the fixed list", () => {
+  const prompt = buildDecisionMessage({
     instrucao: "Se quer parcelar, quente; senão, frio.",
-    opcoes: OPCOES,
-    contexto: { event: EVENTO, lead: LINHA_DO_LEAD, contact: LINHA_DO_CONTATO },
+    opcoes: OPTIONS,
+    contexto: { event: EVENT, lead: LEAD_ROW, contact: CONTACT_ROW },
   });
 
   it.each([
@@ -73,23 +66,23 @@ describe("montarMensagemDaDecisao: o prompt só leva a lista fixa", () => {
     ["hash do CPF", "hash-de-cpf-interno"],
     ["CPF cifrado", "cpf-cifrado-interno"],
     ["metadado de origem", "10.0.0.1"],
-  ])("não leva %s", (_rotulo, valor) => {
-    expect(prompt).not.toContain(valor);
+  ])("excludes %s", (_label, value) => {
+    expect(prompt).not.toContain(value);
   });
 
-  it("leva o que a decisão precisa: a mensagem, o negócio e as etiquetas", () => {
-    for (const valor of ["Dá para parcelar em 10x?", "parcelado", "120000", "BRL", "cliente"]) {
-      expect(prompt).toContain(valor);
+  it("includes what the decision needs: message, deal and tags", () => {
+    for (const value of ["Dá para parcelar em 10x?", "parcelado", "120000", "BRL", "cliente"]) {
+      expect(prompt).toContain(value);
     }
   });
 
-  it("não leva o telefone quando ele virou o título do negócio (contato sem nome)", () => {
-    const telefone = phoneForDisplay(LINHA_DO_CONTATO.phone_number);
-    const semNome = montarMensagemDaDecisao({
+  it("excludes the phone when it becomes the deal title for an unnamed contact", () => {
+    const phone = phoneForDisplay(CONTACT_ROW.phone_number);
+    const withoutName = buildDecisionMessage({
       instrucao: "Se quer parcelar, quente; senão, frio.",
-      opcoes: OPCOES,
-      contexto: { event: EVENTO, lead: { ...LINHA_DO_LEAD, title: telefone }, contact: LINHA_DO_CONTATO },
+      opcoes: OPTIONS,
+      contexto: { event: EVENT, lead: { ...LEAD_ROW, title: phone }, contact: CONTACT_ROW },
     });
-    expect(semNome).not.toContain(telefone);
+    expect(withoutName).not.toContain(phone);
   });
 });

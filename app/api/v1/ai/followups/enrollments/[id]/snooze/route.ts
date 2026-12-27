@@ -1,11 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followups/enrollments/:id/snooze (manager+) — remarca o
- * próximo passo para o horário que a pessoa escolheu, sem tirar o follow-up do
- * relógio nem mudar o passo em que ele está.
- *
- * Body: `{ "next_eval_at": "<ISO>" }` — futuro e no máximo 90 dias, o mesmo
- * teto do nó de espera do construtor (`waitConfigSchema`).
+ * POST /api/v1/ai/followups/enrollments/:id/snooze (manager+) — reschedules the
+ * next step to the time the person chose, without removing the follow-up from …
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -15,12 +11,12 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { adiaEnrollment } from "@/lib/followup/intervencao";
-import { respostaDaFalha } from "@/lib/followup/intervencao-resposta";
+import { failureResponse } from "@/lib/followup/intervencao-reply";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
-import { validaIdDaRota } from "../_id";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { validateRouteId } from "../_id";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -34,34 +30,34 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  const invalido = validaIdDaRota(id, requestId);
+  const invalido = validateRouteId(id, requestId);
   if (invalido) return invalido;
 
   const authz = await requireRole("manager", { requestId, resource: "followup_enrollments" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = bodySchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Informe o novo horário."), 422, {
+    return fail("validation_failed", t("Enter the new time."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
 
-  const resultado = await adiaEnrollment(
+  const result = await adiaEnrollment(
     { supabase: await createClient(), admin: createAdminClient(), orgId: org.orgId, userId: user.id, requestId },
     id,
     parsed.data.next_eval_at,
   );
-  if (!resultado.ok) return respostaDaFalha(resultado, requestId, t);
+  if (!result.ok) return failureResponse(result, requestId, t);
 
   void audit({
     action: "followup_enrollment.snoozed",
@@ -70,8 +66,8 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceType: "followup_enrollment",
     resourceId: id,
     requestId,
-    metadata: { de: resultado.enrollment.next_eval_at, para: resultado.next_eval_at },
+    metadata: { de: result.enrollment.next_eval_at, para: result.next_eval_at },
   });
 
-  return ok({ id, status: resultado.status_novo, next_eval_at: resultado.next_eval_at }, { requestId });
+  return ok({ id, status: result.status_novo, next_eval_at: result.next_eval_at }, { requestId });
 }

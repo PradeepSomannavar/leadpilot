@@ -1,0 +1,85 @@
+import { audit } from "@/lib/audit";
+import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
+import type { createAdminClient } from "@/lib/supabase/admin";
+
+export function endpointName(organizationId: string): string {
+  return `org-${organizationId}-trunk-endpoint`;
+}
+
+export type SaveTrunkResult =
+  | { ok: true }
+  | { ok: false; motivo: "senha_obrigatoria_na_criacao" | "cifragem" | "banco"; detalhe?: string };
+
+export interface SaveTrunkRequest {
+  admin: ReturnType<typeof createAdminClient>;
+  orgId: string;
+  userId: string;
+  host: string;
+  port: number;
+  username: string;
+  password?: string;
+  fromDomain: string | null;
+  isActive: boolean;
+}
+
+export async function saveTrunk(p: SaveTrunkRequest): Promise<SaveTrunkResult> {
+  const { data: existing, error: fetchErr } = await p.admin
+    .from("voip_trunk_settings")
+    .select("organization_id")
+    .eq("organization_id", p.orgId)
+    .maybeSingle();
+
+  if (fetchErr) {
+    return { ok: false, motivo: "banco", detalhe: fetchErr.message };
+  }
+
+  if (!existing && !p.password) {
+    return { ok: false, motivo: "senha_obrigatoria_na_criacao" };
+  }
+
+  const fieldsCommon = {
+    organization_id: p.orgId,
+    host: p.host,
+    port: p.port,
+    username: p.username,
+    from_domain: p.fromDomain,
+    endpoint_name: endpointName(p.orgId),
+    is_active: p.isActive,
+    updated_by: p.userId,
+  };
+
+  let fieldsOfPassword = {};
+  if (p.password) {
+    let encrypted;
+    try {
+      encrypted = encryptKey(p.password);
+    } catch (err) {
+      return { ok: false, motivo: "cifragem", detalhe: err instanceof Error ? err.message : undefined };
+    }
+    fieldsOfPassword = {
+      password_encrypted: bufToBytea(encrypted.ciphertext),
+      password_iv: bufToBytea(encrypted.iv),
+      password_tag: bufToBytea(encrypted.tag),
+      password_last4: encrypted.last4,
+    };
+  }
+
+  const { error } = await p.admin
+    .from("voip_trunk_settings")
+    .upsert({ ...fieldsCommon, ...fieldsOfPassword }, { onConflict: "organization_id" });
+
+  if (error) {
+    return { ok: false, motivo: "banco", detalhe: error.message };
+  }
+
+  await audit({
+    action: existing ? "voip_trunk.updated" : "voip_trunk.created",
+    actorUserId: p.userId,
+    organizationId: p.orgId,
+    resourceType: "voip_trunk_settings",
+    resourceId: p.orgId,
+    metadata: { host: p.host, port: p.port, username: p.username, senha_alterada: !!p.password },
+  });
+
+  return { ok: true };
+}

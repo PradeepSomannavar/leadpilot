@@ -30,7 +30,7 @@ export function DuplicateFollowupFlowButton({ flowId, variant = "outline", size 
       }}
     >
       <Copy size={14} aria-hidden className="mr-1" />
-      {duplicate.isPending ? t("Duplicando…") : t("Duplicar")}
+      {duplicate.isPending ? t("Duplicating…") : t("Duplicate")}
     </Button>
   );
 }

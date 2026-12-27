@@ -29,7 +29,7 @@ export async function requestChannelPairingCode(
   channelId: string,
   phoneNumber: string,
 ): Promise<{ code: string }> {
-  const buscar = (columns: string) =>
+  const search = (columns: string) =>
     db
       .from("channel_sessions")
       .select(columns)
@@ -37,34 +37,34 @@ export async function requestChannelPairingCode(
       .eq("id", channelId)
       .maybeSingle();
   const { data, error } = await queryTolerantToMissingArchived(
-    () => buscar(`waha_session_name, ${ARCHIVED_AT}`),
-    () => buscar("waha_session_name"),
+    () => search(`waha_session_name, ${ARCHIVED_AT}`),
+    () => search("waha_session_name"),
   );
   if (error)
     throw new PairingCodeError(
       "pairing_lookup_failed",
-      "Não foi possível consultar esta conexão. Tente novamente.",
+      "Couldn't check this connection. Try again.",
       503,
     );
   const session = data as { waha_session_name: string | null; archived_at?: string | null } | null;
-  if (!session) throw new PairingCodeError("not_found", "Canal não encontrado.", 404);
+  if (!session) throw new PairingCodeError("not_found", "Channel not found.", 404);
   if (session.archived_at)
     throw new PairingCodeError(
       "channel_archived",
-      "Este canal foi excluído. Conecte um número para voltar a atender.",
+      "This channel was deleted. Connect a number to start handling conversations again.",
       409,
     );
   if (!session.waha_session_name)
     throw new PairingCodeError(
       "pairing_not_supported",
-      "Este canal não conecta por código de pareamento.",
+      "This channel doesn't connect using a pairing code.",
       422,
     );
   const client = getWahaClient();
   if (!client)
     throw new PairingCodeError(
       "pairing_unavailable",
-      "O serviço de conexão não está configurado.",
+      "The connection service isn't configured.",
       503,
     );
 
@@ -73,7 +73,7 @@ export async function requestChannelPairingCode(
   if (!limit.allowed)
     throw new PairingCodeError(
       "rate_limited",
-      "Aguarde 30 segundos antes de pedir outro código.",
+      "Wait 30 seconds before requesting another code.",
       429,
     );
   try {
@@ -81,13 +81,13 @@ export async function requestChannelPairingCode(
     if (remote?.status === "WORKING")
       throw new PairingCodeError(
         "channel_already_connected",
-        "Este WhatsApp já está conectado.",
+        "This WhatsApp is already connected.",
         409,
       );
     if (remote?.status !== "SCAN_QR_CODE")
       throw new PairingCodeError(
         "pairing_not_ready",
-        "A conexão ainda não está pronta. Aguarde ou use Reconectar e tente novamente.",
+        "The connection isn't ready yet. Wait or use Reconnect and try again.",
         409,
       );
     const response = await fetch(
@@ -103,7 +103,7 @@ export async function requestChannelPairingCode(
     if (!response.ok)
       throw new PairingCodeError(
         "pairing_code_failed",
-        "Não foi possível gerar o código. Confira o número e tente novamente, ou use o QR Code.",
+        "Couldn't generate the code. Check the number and try again, or use the QR Code.",
         502,
       );
     const parsed = z
@@ -121,7 +121,7 @@ export async function requestChannelPairingCode(
     // Neither upstream bodies nor exceptions may expose a phone, code or credential.
     throw new PairingCodeError(
       "pairing_unavailable",
-      "O serviço de conexão não respondeu. Tente novamente ou use o QR Code.",
+      "The connection service didn't respond. Try again or use the QR Code.",
       502,
     );
   }

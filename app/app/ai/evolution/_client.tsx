@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 import Link from "next/link";
 import {
@@ -24,120 +24,86 @@ import type { EvolutionPayload } from "@/lib/ai/evolution/aggregate";
 import { useT } from "@/hooks/i18n/useT";
 
 /**
- * O painel responde UMA pergunta do dono do negócio: "o que meu agente aprendeu
- * este mês, e o que melhorou?". Por isso a tela é uma narrativa em quatro
- * blocos, nesta ordem — aprendeu → fez → mudou o resultado → o que ainda trava —
- * e não uma grade de indicadores.
- *
- * Regra de escrita: TODO número leva uma frase dizendo o que ele significa.
- * Quem construiu o sistema entende "handoff rate"; o dono da clínica entende
- * "casos que precisaram de uma pessoa". A tela é escrita para o segundo.
+ * The dashboard answers ONE question for the business owner: "What did my agent
+ * learn this month, and what improved?"
  */
 
-// DÓLAR: `outcome.cost_cents` vem de `llm_calls`, que `pricing.ts` grava em centavo de USD.
+// DOLLARS: `outcome.cost_cents` comes from `llm_calls`, which `pricing.ts` records in USD cents.
 const usd = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" });
 
 /**
- * O bloco se chama "o que MUDOU", mas o payload traz um período só — não há
- * comparação embutida. Em vez de prometer uma variação que a tela não calcula,
- * a descrição diz como o dono do negócio consegue a comparação com as próprias
- * mãos. Prometer a mais é o defeito que esta fase passou o dia consertando.
+ * The section is called "what CHANGED", but the payload covers only one period.
+ * It does not include a comparison.
  */
-const DESCRICAO_RESULTADO =
-  "O que aconteceu com os seus negócios neste período. Para saber se melhorou, mude as datas acima e compare com o mês anterior.";
+const OUTCOME_DESCRIPTION =
+  "What happened with your deals in this period. To see if it improved, change the dates above and compare with the previous month.";
 
 /**
- * Os três primeiros números deste bloco vêm de `lead_state_transitions`, e o
- * ÚNICO escritor dessa tabela no repo é a máquina de estados do agente
- * (`lib/agent-engine/agent/lead-state.ts`). Atendente arrastando cartão no
- * Kanban não gera linha nenhuma ali. Sem esta ressalva, um mês em que a equipe
- * fechou doze negócios na mão apareceria como "0" num bloco chamado "o que
- * mudou no resultado" — e o dono do negócio concluiria que o mês foi zero.
- *
- * O vocabulário também é deliberado: o bloco 4 usa "funil"/"etapa" para
- * `crm_pipelines`/`crm_stages` e "passo do atendimento" para o estado do agente.
- * Chamar isto de "avanço no funil" faria a mesma tela dizer que os cartões
- * andaram e que os cartões não andam.
+ * The first three figures in this section come from `lead_state_transitions`.
+ * The agent's state machine is the only writer to that table in the repo.
  */
-const SIGNIFICA_GANHOS =
-  "Clientes que o agente marcou como fechados. Negócio que a sua equipe fechou na mão, movendo o cartão no quadro, não entra aqui.";
-const SIGNIFICA_PERDIDOS =
-  "Clientes que o agente marcou como perdidos — contraponto necessário, porque ganhos sem perdidos ao lado enganam. Também não conta o que a sua equipe marcou na mão.";
+const WINS_EXPLANATION =
+  "Clients the agent marked as closed. Deals your team closed manually, by moving the card on the board, aren't included here.";
+const LOSSES_EXPLANATION =
+  "Clients the agent marked as lost — a necessary counterpoint, because wins without losses next to them are misleading. It also doesn't count what your team marked manually.";
 /**
- * "Avanço" prometeria DIREÇÃO, e o dado não tem: `stage_transitions` é o total
- * de transições, e o grafo do funil do agente permite `qualquer → lost`. Num mês
- * de 1 ganho e 5 perdas, 6 das transições seriam justamente os desfechos — e 5
- * delas, perdas contadas como avanço. A redação neutra é a única fiel.
+ * "Progress" would imply forward movement, but `stage_transitions` counts every
+ * transition: the agent's pipeline graph allows any stage to move to `lost`.
  */
-const SIGNIFICA_MUDANCAS =
-  "Quantas vezes o agente registrou que um cliente mudou de passo no atendimento — o sinal de que a conversa andou, e não só aconteceu. Inclui as mudanças para fechado e para perdido, então não leia como só progresso. Cartão movido à mão no quadro não entra aqui.";
+const TRANSITIONS_EXPLANATION =
+  "How many times the agent recorded that a client moved to a different step in the conversation — the sign that the conversation moved forward, not just happened. It includes changes to closed and to lost, so don't read it as progress only. Cards moved manually on the board aren't included here.";
 
 /**
- * O numerador soma DUAS fontes com garantias diferentes: o runtime atual
- * deduplica por episódio aberto; o antigo só ignora repetição dentro de 5s com a
- * mesma razão. "Conta uma vez só" seria verdade para metade do número, e "modo
- * antigo do sistema" seria jargão que o dono da clínica não sabe se o afeta — a
- * frase entrega a CONSEQUÊNCIA (leia como estimativa) e para por aí.
+ * The numerator combines TWO sources with different guarantees: the current
+ * runtime deduplicates by open episode.
  */
-const SIGNIFICA_AJUDA =
-  "Conversas que o agente passou para um atendente humano, a cada 100 mensagens recebidas. Leia como estimativa: no geral o mesmo caso conta uma vez só, mesmo que o cliente peça ajuda várias vezes, mas em parte dos atendimentos ele pode contar mais de uma.";
+const HANDOFF_EXPLANATION =
+  "Conversations the agent handed off to a human agent, per 100 messages received. Read it as an estimate: in general the same case counts only once, even if the client asks for help several times, but in some conversations it may count more than once.";
 
 /**
- * Uma ajuda em 5.000 mensagens é 0,02 a cada 100 — com uma casa decimal isso
- * vira "0", que lê como "nunca precisou de gente". É o mesmo zero lisonjeiro
- * dos outros números do bloco, só que produzido pelo formatador. Exportada por
- * ser o único jeito de alcançar o ramo `< 0,1`: a org de prova não o produz.
+ * One handoff in 5,000 messages is 0.02 per 100. Rounding to one decimal place
+ * shows "0", which reads as "never needed a person".
  */
-export function taxaDeAjuda(rate: number, t: (texto: string) => string = (texto) => texto): string {
+export function helpRate(rate: number, t: (text: string) => string = (text) => text): string {
   if (rate <= 0) return "0";
-  const porCem = rate * 100;
-  if (porCem < 0.1) return t("menos de 0,1 a cada 100");
-  return `${porCem.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${t("a cada 100")}`;
+  const perHundred = rate * 100;
+  if (perHundred < 0.1) return t("less than 0.1 per 100");
+  return `${perHundred.toLocaleString("pt-BR", { maximumFractionDigits: 1 })} ${t("per 100")}`;
 }
 
 /**
- * Sem atendimento nenhum no período, "0 casos precisaram de uma pessoa" LÊ como
- * "sua IA deu conta de tudo" — a mentira mais lisonjeira que este bloco poderia
- * contar, e a mais fácil de acreditar. O zero continua lá (é o valor certo); o
- * que muda é a frase que diz do que ele é feito.
+ * With no customer service activity in the period, "0 cases needed a person"
+ * misleadingly reads as "your AI handled everything".
  */
-const DESCRICAO_RESULTADO_SEM_ATIVIDADE =
-  "Não houve atendimento neste período, então os zeros abaixo querem dizer \"nada aconteceu\", e não \"foi mal\". Mude as datas acima para um período com movimento.";
+const NO_ACTIVITY_OUTCOME_DESCRIPTION =
+  "There was no activity in this period, so the zeros below mean \"nothing happened,\" not \"it went badly.\" Change the dates above to a period with activity.";
 
 /**
- * A escolha da descrição olha SÓ `messages_received`, e recebe o `outcome`
- * inteiro de propósito: é o que torna sabotável — se alguém voltar a somar
- * `cost_cents` aqui, o teste fica vermelho.
- *
- * O guarda anterior usava custo como SUBSTITUTO de "houve atendimento", e
- * substituto não é evidência: `llm_calls` inclui `connection_test` (script de
- * ops) e as chamadas do flywheel, cujo cron julga turnos PASSADOS e carimba o
- * custo no dia em que rodou. Num período sem atendimento nenhum, o custo do cron
- * apagaria justamente a ressalva que existe para impedir a leitura lisonjeira.
- * O fato exato já era calculado na rota; só faltava chegar ao payload.
+ * The description is chosen using only `messages_received`, even though this
+ * function deliberately takes the entire `outcome`.
  */
-export function descricaoResultado(
+export function resultDescription(
   outcome: EvolutionPayload["outcome"],
-  t: (texto: string) => string = (texto) => texto,
+  t: (text: string) => string = (text) => text,
 ): string {
-  return t(outcome.messages_received > 0 ? DESCRICAO_RESULTADO : DESCRICAO_RESULTADO_SEM_ATIVIDADE);
+  return t(outcome.messages_received > 0 ? OUTCOME_DESCRIPTION : NO_ACTIVITY_OUTCOME_DESCRIPTION);
 }
 
-function num(n: number): string {
+function formatNumber(n: number): string {
   return n.toLocaleString("pt-BR");
 }
 
-function diaCurto(s: string, idioma: string): string {
-  return new Date(`${s}T00:00:00Z`).toLocaleDateString(idioma, {
+function formatShortDate(s: string, locale: string): string {
+  return new Date(`${s}T00:00:00Z`).toLocaleDateString(locale, {
     day: "2-digit",
     month: "2-digit",
     timeZone: "UTC",
   });
 }
 
-function Bloco({
-  titulo,
-  descricao,
+function Section({
+  titulo: title,
+  descricao: description,
   children,
   testId,
 }: {
@@ -149,8 +115,8 @@ function Bloco({
   return (
     <section className="flex flex-col gap-3" data-testid={testId}>
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">{titulo}</h2>
-        <p className="text-sm text-text-muted">{descricao}</p>
+        <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
+        <p className="text-sm text-text-muted">{description}</p>
       </div>
       {children}
     </section>
@@ -158,43 +124,38 @@ function Bloco({
 }
 
 function StatCard({
-  rotulo,
-  valor,
-  significa,
+  rotulo: label,
+  valor: value,
+  significa: explanation,
 }: {
   rotulo: string;
   valor: string;
-  /** O que o número quer dizer. Nunca opcional: número sozinho não informa. */
+  /** Explain what the number means. Required: the number alone is not informative. */
   significa: string;
 }) {
   return (
     <Card className="flex flex-col p-4">
-      <p className="text-xs text-text-muted">{rotulo}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight">{valor}</p>
-      <p className="mt-2 text-xs leading-relaxed text-text-muted">{significa}</p>
+      <p className="text-xs text-text-muted">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tracking-tight">{value}</p>
+      <p className="mt-2 text-xs leading-relaxed text-text-muted">{explanation}</p>
     </Card>
   );
 }
 
-/**
- * Estado vazio que ENSINA. Um traço mudo aqui seria falha de produto: num tenant
- * recém-instalado o vazio é a REGRA, não a exceção, e é a primeira coisa que o
- * dono do negócio vê. Então o vazio diz o que é aquilo, por que está vazio, e
- * qual é a tela onde ele deixa de estar.
- */
-function Vazio({
-  texto,
-  acoes,
+/** Explain why the state is empty rather than showing a dash with no context. */
+function EmptyState({
+  texto: text,
+  acoes: actions,
 }: {
   texto: string;
   acoes?: Array<{ href: string; label: string }>;
 }) {
   return (
     <div className="flex flex-col items-start gap-2 p-1">
-      <p className="text-sm leading-relaxed text-text-muted">{texto}</p>
-      {acoes && acoes.length > 0 && (
+      <p className="text-sm leading-relaxed text-text-muted">{text}</p>
+      {actions && actions.length > 0 && (
         <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {acoes.map((a) => (
+          {actions.map((a) => (
             <Link
               key={a.href}
               href={a.href}
@@ -209,12 +170,12 @@ function Vazio({
   );
 }
 
-function GraficoDiario({
-  titulo,
-  significa,
-  dados,
-  cor,
-  vazio,
+function DailyChart({
+  titulo: title,
+  significa: explanation,
+  dados: data,
+  cor: color,
+  vazio: emptyState,
 }: {
   titulo: string;
   significa: string;
@@ -222,29 +183,29 @@ function GraficoDiario({
   cor: string;
   vazio: React.ReactNode;
 }) {
-  const tagDoIdioma = useTagDeIdioma();
+  const localeTag = useLanguageTag();
   const t = useT();
-  const temDado = dados.some((p) => p.value > 0);
-  const total = dados.reduce((acc, p) => acc + p.value, 0);
+  const hasData = data.some((p) => p.value > 0);
+  const total = data.reduce((acc, p) => acc + p.value, 0);
   return (
     <Card className="p-4">
-      <h3 className="text-sm font-medium">{titulo}</h3>
-      <p className="mt-1 text-xs leading-relaxed text-text-muted">{significa}</p>
-      {!temDado ? (
-        <div className="mt-4">{vazio}</div>
+      <h3 className="text-sm font-medium">{title}</h3>
+      <p className="mt-1 text-xs leading-relaxed text-text-muted">{explanation}</p>
+      {!hasData ? (
+        <div className="mt-4">{emptyState}</div>
       ) : (
         <>
           <p className="mt-3 text-2xl font-semibold tracking-tight">
-            {num(total)}{" "}
-            <span className="text-xs font-normal text-text-muted">{t("no período")}</span>
+            {formatNumber(total)}{" "}
+            <span className="text-xs font-normal text-text-muted">{t("in the period")}</span>
           </p>
           <div className="mt-2">
             <ResponsiveContainer width="100%" height={160}>
-              <LineChart data={dados} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
+              <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" className="stroke-border/50" />
                 <XAxis
                   dataKey="day"
-                  tickFormatter={(v) => diaCurto(v, tagDoIdioma)}
+                  tickFormatter={(v) => formatShortDate(v, localeTag)}
                   tick={{ fontSize: 11 }}
                   tickLine={false}
                   axisLine={false}
@@ -258,8 +219,8 @@ function GraficoDiario({
                   width={36}
                 />
                 <Tooltip
-                  formatter={(v) => [num(Number(v)), t("no dia")]}
-                  labelFormatter={(l) => diaCurto(String(l), tagDoIdioma)}
+                  formatter={(v) => [formatNumber(Number(v)), t("on the day")]}
+                  labelFormatter={(l) => formatShortDate(String(l), localeTag)}
                   contentStyle={{
                     borderRadius: "8px",
                     fontSize: "12px",
@@ -267,7 +228,7 @@ function GraficoDiario({
                     background: "var(--color-surface)",
                   }}
                 />
-                <Line type="monotone" dataKey="value" stroke={cor} strokeWidth={2} dot={false} />
+                <Line type="monotone" dataKey="value" stroke={color} strokeWidth={2} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -278,42 +239,42 @@ function GraficoDiario({
 }
 
 function Ranking({
-  titulo,
-  significa,
-  contagem,
-  vazio,
+  titulo: title,
+  significa: explanation,
+  contagem: counts,
+  vazio: emptyState,
 }: {
   titulo: string;
   significa: string;
   contagem: Record<string, number>;
   vazio: React.ReactNode;
 }) {
-  const linhas = Object.entries(contagem)
+  const rows = Object.entries(counts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 8);
-  const maior = linhas[0]?.[1] ?? 0;
+  const maxCount = rows[0]?.[1] ?? 0;
   return (
     <Card className="p-4">
-      <h3 className="text-sm font-medium">{titulo}</h3>
-      <p className="mt-1 text-xs leading-relaxed text-text-muted">{significa}</p>
-      {linhas.length === 0 ? (
-        <div className="mt-4">{vazio}</div>
+      <h3 className="text-sm font-medium">{title}</h3>
+      <p className="mt-1 text-xs leading-relaxed text-text-muted">{explanation}</p>
+      {rows.length === 0 ? (
+        <div className="mt-4">{emptyState}</div>
       ) : (
         <ul className="mt-3 flex flex-col gap-2">
-          {linhas.map(([nome, qtd]) => (
-            <li key={nome} className="flex flex-col gap-1">
+          {rows.map(([name, count]) => (
+            <li key={name} className="flex flex-col gap-1">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="truncate text-sm" title={nome}>
-                  {nome}
+                <span className="truncate text-sm" title={name}>
+                  {name}
                 </span>
                 <span className="shrink-0 text-sm tabular-nums text-text-muted">
-                  {num(qtd)}
+                  {formatNumber(count)}
                 </span>
               </div>
               <div className="h-1.5 w-full rounded-full bg-surface-elevated">
                 <div
                   className="h-1.5 rounded-full bg-accent"
-                  style={{ width: `${maior > 0 ? Math.max(4, (qtd / maior) * 100) : 0}%` }}
+                  style={{ width: `${maxCount > 0 ? Math.max(4, (count / maxCount) * 100) : 0}%` }}
                 />
               </div>
             </li>
@@ -324,7 +285,7 @@ function Ranking({
   );
 }
 
-function Carregando() {
+function LoadingState() {
   return (
     <div className="flex flex-col gap-4" data-testid="evolution-carregando">
       <div className="grid gap-3 sm:grid-cols-3">
@@ -351,17 +312,17 @@ export function EvolutionClient({ defaultRange }: { defaultRange: { from: string
     <div className="flex flex-col gap-8">
       <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-end sm:gap-4">
         <div className="flex-1">
-          <p className="text-sm font-medium">{t("Período analisado")}</p>
+          <p className="text-sm font-medium">{t("Period analyzed")}</p>
           <p className="text-xs text-text-muted">
             {t(
-              "Todos os números desta página são só deste intervalo. Mude as datas para comparar um mês com o outro.",
+              "All the numbers on this page are only for this range. Change the dates to compare one month with another.",
             )}
           </p>
         </div>
         <div className="flex gap-3">
           <div className="space-y-1">
             <Label htmlFor="evolution-de" className="text-xs text-text-muted">
-              {t("De")}
+              {t("Of")}
             </Label>
             <Input
               id="evolution-de"
@@ -373,7 +334,7 @@ export function EvolutionClient({ defaultRange }: { defaultRange: { from: string
           </div>
           <div className="space-y-1">
             <Label htmlFor="evolution-ate" className="text-xs text-text-muted">
-              {t("Até")}
+              {t("Until")}
             </Label>
             <Input
               id="evolution-ate"
@@ -389,78 +350,75 @@ export function EvolutionClient({ defaultRange }: { defaultRange: { from: string
       {q.error ? (
         <Card className="p-6 text-sm" data-testid="evolution-erro">
           {t(
-            "Não conseguimos carregar os números agora. Recarregue a página em alguns instantes — se continuar assim, avise quem cuida da sua instalação.",
+            "We couldn't load the numbers right now. Reload the page in a few moments — if it keeps happening, let whoever manages your installation know.",
           )}
         </Card>
       ) : !q.data ? (
-        <Carregando />
+        <LoadingState />
       ) : (
-        <Conteudo payload={q.data} />
+        <Content payload={q.data} />
       )}
     </div>
   );
 }
 
-function Conteudo({ payload }: { payload: NonNullable<ReturnType<typeof useEvolution>["data"]> }) {
+function Content({ payload }: { payload: NonNullable<ReturnType<typeof useEvolution>["data"]> }) {
   const t = useT();
   const { learned, activity, outcome, gaps } = payload;
 
-  const soma = (s: Array<{ value: number }>) => s.reduce((a, p) => a + p.value, 0);
-  // Contagens SEPARADAS, não um booleano só: cada frase de "nada travando" é uma
-  // afirmação sobre uma fonte diferente, e um guarda único as autorizaria todas
-  // com a evidência de uma. Ver o comentário em EvolutionGaps.
-  const buscas = soma(activity.series.knowledge_searches);
-  const decisoes = soma(activity.series.router_decisions);
+  const sumValues = (s: Array<{ value: number }>) => s.reduce((a, p) => a + p.value, 0);
+  // Keep separate counts rather than one boolean: each "nothing is blocked"
+  // message refers to a different source, so one check could show them all.
+  const searchCount = sumValues(activity.series.knowledge_searches);
+  const decisionCount = sumValues(activity.series.router_decisions);
 
   return (
     <>
-      <Bloco
+      <Section
         testId="bloco-aprendeu"
-        titulo={t("O que seu agente aprendeu")}
-        descricao={t("Tudo o que entrou na cabeça dele neste período, e de onde veio.")}
+        titulo={t("What your agent learned")}
+        descricao={t("Everything that went into its head this period, and where it came from.")}
       >
         <div className="grid gap-3 sm:grid-cols-3">
           <StatCard
-            rotulo={t("Regras que você ensinou")}
-            valor={num(learned.memory_entries)}
+            rotulo={t("Rules you taught")}
+            valor={formatNumber(learned.memory_entries)}
             significa={t(
-              "Instruções publicadas na Memória da IA. Valem para toda conversa, de todos os agentes.",
+              "Instructions published in AI Memory. They apply to every conversation, from all agents.",
             )}
           />
           <StatCard
-            rotulo={t("Melhorias que você aprovou")}
-            valor={num(learned.proposals_applied)}
+            rotulo={t("Improvements you approved")}
+            valor={formatNumber(learned.proposals_applied)}
             significa={t(
-              "Sugestões que o sistema tirou dos próprios atendimentos e que você revisou e aceitou.",
+              "Suggestions the system drew from its own conversations, which you reviewed and accepted.",
             )}
           />
           <StatCard
-            rotulo={t("Habilidades instaladas")}
-            valor={num(learned.skills_installed)}
+            rotulo={t("Installed skills")}
+            valor={formatNumber(learned.skills_installed)}
             significa={t(
-              "Skills que o agente passou a carregar quando a conversa pede — por exemplo, fechar um agendamento.",
+              "Skills the agent started loading when the conversation calls for them — for example, booking an appointment.",
             )}
           />
         </div>
         <Card className="p-4">
-          <h3 className="text-sm font-medium">{t("Linha do tempo do aprendizado")}</h3>
+          <h3 className="text-sm font-medium">{t("Learning timeline")}</h3>
           <p className="mt-1 text-xs text-text-muted">
-            {t("Cada linha é uma coisa nova que o agente passou a saber, na ordem em que aconteceu.")}
+            {t("Each line is something new the agent learned, in the order it happened.")}
           </p>
           <div className="mt-3">
             {learned.timeline.length === 0 ? (
-              // Um só texto, e não dois: a linha do tempo é montada das MESMAS três
-              // fontes dos três contadores acima, então `timeline.length === 0` é
-              // equivalente a "os três contadores são zero". O ramo "aprendeu algo
-              // mas não tem data" era inalcançável.
-              <Vazio
+               // Use a single message: the timeline and the three counters above share
+               // the same sources, so `timeline.length === 0` covers all three.
+              <EmptyState
                 texto={t(
-                  "Seu agente ainda não aprendeu nada neste período. Ele aprende de três jeitos: você publica uma regra na Memória da IA, aprova uma sugestão de melhoria na aba Propostas do agente, ou instala uma habilidade em Skills da IA.",
+                  "Your agent hasn't learned anything in this period yet. It learns three ways: you publish a rule in AI Memory, you approve an improvement suggestion in the agent's Proposals tab, or you install a skill in AI Skills.",
                 )}
                 acoes={[
-                  { href: "/app/ai/memory", label: t("Publicar uma regra") },
-                  { href: "/app/ai/agents", label: t("Ver sugestões de melhoria") },
-                  { href: "/app/ai/skills", label: t("Instalar uma habilidade") },
+                  { href: "/app/ai/memory", label: t("Publish a rule") },
+                  { href: "/app/ai/agents", label: t("View improvement suggestions") },
+                  { href: "/app/ai/skills", label: t("Install a skill") },
                 ]}
               />
             ) : (
@@ -468,153 +426,153 @@ function Conteudo({ payload }: { payload: NonNullable<ReturnType<typeof useEvolu
             )}
           </div>
         </Card>
-      </Bloco>
+      </Section>
 
-      <Bloco
+      <Section
         testId="bloco-fez"
-        titulo={t("O que ele fez")}
-        descricao={t("O trabalho do dia a dia: quantas vezes ele usou cada recurso que você deu a ele.")}
+        titulo={t("What it did")}
+        descricao={t("The day-to-day work: how many times it used each resource you gave it.")}
       >
         <div className="grid gap-3 lg:grid-cols-3">
-          <GraficoDiario
-            titulo={t("Habilidades usadas")}
+          <DailyChart
+            titulo={t("Skills used")}
             significa={t(
-              "Quantas vezes o agente puxou uma habilidade especializada para dar conta da conversa.",
+              "How many times the agent pulled in a specialized skill to handle the conversation.",
             )}
             dados={activity.series.skill_activations}
             cor="hsl(262 83% 58%)"
             vazio={
-              <Vazio
+              <EmptyState
                 texto={t(
-                  "Nenhuma habilidade foi usada. Ou o agente ainda não tem nenhuma instalada, ou as conversas do período não pediram nenhuma.",
+                  "No skill was used. Either the agent doesn't have any installed yet, or the conversations in this period didn't call for one.",
                 )}
-                acoes={[{ href: "/app/ai/skills", label: t("Ver habilidades disponíveis") }]}
+                acoes={[{ href: "/app/ai/skills", label: t("View available skills") }]}
               />
             }
           />
-          <GraficoDiario
-            titulo={t("Conversas encaminhadas")}
+          <DailyChart
+            titulo={t("Routed conversations")}
             significa={t(
-              "Quantas vezes o sistema leu o que o cliente queria e escolheu qual atendimento devia responder.",
+              "How many times the system read what the client wanted and chose which support should respond.",
             )}
             dados={activity.series.router_decisions}
             cor="hsl(199 89% 48%)"
             vazio={
-              <Vazio
+              <EmptyState
                 texto={t(
-                  "Nenhuma conversa foi encaminhada. Isso só acontece em números que têm um roteador configurado — sem ele, tudo cai no atendimento padrão.",
+                  "No conversation was routed. This only happens on numbers that have a router configured — without one, everything falls into standard support.",
                 )}
-                acoes={[{ href: "/app/ai/routers", label: t("Configurar um roteador") }]}
+                acoes={[{ href: "/app/ai/routers", label: t("Configure a router") }]}
               />
             }
           />
-          <GraficoDiario
-            titulo={t("Consultas aos seus materiais")}
+          <DailyChart
+            titulo={t("Queries to your materials")}
             significa={t(
-              "Quantas vezes o agente foi procurar a resposta no que você escreveu, em vez de improvisar.",
+              "How many times the agent looked for the answer in what you wrote, instead of improvising.",
             )}
             dados={activity.series.knowledge_searches}
             cor="hsl(142 76% 36%)"
             vazio={
-              <Vazio
+              <EmptyState
                 texto={t(
-                  "O agente não consultou seus materiais. Ou não há nada publicado na base de conhecimento, ou as conversas não chegaram a precisar.",
+                  "The agent didn't consult your materials. Either there's nothing published in the knowledge base, or the conversations never needed it.",
                 )}
-                acoes={[{ href: "/app/ai/knowledge/sources", label: t("Publicar material") }]}
+                acoes={[{ href: "/app/ai/knowledge/sources", label: t("Publish material") }]}
               />
             }
           />
         </div>
-        {/* Série SEPARADA de propósito (#1877): a busca de quem atende não é
-            trabalho do agente nem pergunta de cliente, e somá-la ao gráfico
-            acima faria o painel mentir sobre os dois. */}
-        <GraficoDiario
-          titulo={t("Consultas da equipe ao acervo")}
+        {/* Separate series by design (#1877): a team member's search is neither
+            agent activity nor a customer question. Adding it to the chart above
+            would misrepresent both. */}
+        <DailyChart
+          titulo={t("Team queries to the library")}
           significa={t(
-            "Quantas vezes alguém da equipe perguntou ao acervo pela caixa ao lado da conversa. Não entra nos números do agente.",
+            "How many times someone on the team asked the library through the box next to the conversation. Doesn't count toward the agent's numbers.",
           )}
           dados={activity.series.knowledge_searches_equipe}
           cor="hsl(32 95% 44%)"
           vazio={
-            <Vazio
-              texto={t("Ninguém da equipe consultou o acervo pela conversa neste período.")}
-              acoes={[{ href: "/app/inbox", label: t("Ver conversas") }]}
+            <EmptyState
+              texto={t("Nobody on the team queried the library from the conversation in this period.")}
+              acoes={[{ href: "/app/inbox", label: t("View conversations") }]}
             />
           }
         />
         <div className="grid gap-3 md:grid-cols-2">
           <Ranking
-            titulo={t("Habilidades mais usadas")}
-            significa={t("Onde o agente mais precisou de conhecimento especializado.")}
+            titulo={t("Most used skills")}
+            significa={t("Where the agent needed specialized knowledge the most.")}
             contagem={activity.by_skill}
             vazio={
-              <Vazio
-                texto={t("Nenhuma habilidade foi usada neste período, então não há o que ranquear.")}
-                acoes={[{ href: "/app/ai/skills", label: t("Ver habilidades disponíveis") }]}
+              <EmptyState
+                texto={t("No skill was used in this period, so there's nothing to rank.")}
+                acoes={[{ href: "/app/ai/skills", label: t("View available skills") }]}
               />
             }
           />
           <Ranking
-            titulo={t("Assuntos mais procurados")}
+            titulo={t("Most requested topics")}
             significa={t(
-              "O que os clientes mais quiseram, segundo o que o roteador entendeu de cada conversa.",
+              "What clients wanted most, based on what the router understood from each conversation.",
             )}
             contagem={activity.by_intent}
             vazio={
-              <Vazio
+              <EmptyState
                 texto={t(
-                  "Nenhuma conversa foi classificada por assunto. Os assuntos são os que você cadastra no roteador do seu número.",
+                  "No conversation was classified by topic. Topics are the ones you register in your number's router.",
                 )}
-                acoes={[{ href: "/app/ai/routers", label: t("Cadastrar assuntos") }]}
+                acoes={[{ href: "/app/ai/routers", label: t("Register topics") }]}
               />
             }
           />
         </div>
-      </Bloco>
+      </Section>
 
-      <Bloco
+      <Section
         testId="bloco-resultado"
-        titulo={t("O que mudou no resultado")}
-        descricao={descricaoResultado(outcome, t)}
+        titulo={t("What changed in the outcome")}
+        descricao={resultDescription(outcome, t)}
       >
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <StatCard
-            rotulo={t("Negócios fechados pelo agente")}
-            valor={num(outcome.won)}
-            significa={t(SIGNIFICA_GANHOS)}
+            rotulo={t("Deals closed by the agent")}
+            valor={formatNumber(outcome.won)}
+            significa={t(WINS_EXPLANATION)}
           />
           <StatCard
-            rotulo={t("Negócios perdidos pelo agente")}
-            valor={num(outcome.lost)}
-            significa={t(SIGNIFICA_PERDIDOS)}
+            rotulo={t("Deals lost by the agent")}
+            valor={formatNumber(outcome.lost)}
+            significa={t(LOSSES_EXPLANATION)}
           />
           <StatCard
-            rotulo={t("Mudanças de passo no atendimento")}
-            valor={num(outcome.stage_transitions)}
-            significa={t(SIGNIFICA_MUDANCAS)}
+            rotulo={t("Support step changes")}
+            valor={formatNumber(outcome.stage_transitions)}
+            significa={t(TRANSITIONS_EXPLANATION)}
           />
           <StatCard
-            rotulo={t("Casos que precisaram de uma pessoa")}
-            valor={taxaDeAjuda(outcome.handoff_rate, t)}
-            significa={t(SIGNIFICA_AJUDA)}
+            rotulo={t("Cases that needed a person")}
+            valor={helpRate(outcome.handoff_rate, t)}
+            significa={t(HANDOFF_EXPLANATION)}
           />
           <StatCard
-            rotulo={t("Custo da IA no período")}
+            rotulo={t("AI cost in the period")}
             valor={usd.format(outcome.cost_cents / 100)}
-            significa={t("O que você pagou aos provedores de IA para tudo isto acontecer.")}
+            significa={t("What you paid AI providers for all of this to happen.")}
           />
         </div>
-      </Bloco>
+      </Section>
 
-      <Bloco
+      <Section
         testId="bloco-travando"
-        titulo={t("O que está travando")}
+        titulo={t("What's holding it back")}
         descricao={t(
-          "Cada linha aqui é uma coisa que está limitando seu agente, e o que fazer a respeito — às vezes você mesmo, às vezes quem cuida da sua instalação.",
+          "Each line here is something limiting your agent, and what to do about it — sometimes it's up to you, sometimes to whoever manages your installation.",
         )}
       >
-        <EvolutionGaps gaps={gaps} buscas={buscas} decisoes={decisoes} />
-      </Bloco>
+        <EvolutionGaps gaps={gaps} buscas={searchCount} decisoes={decisionCount} />
+      </Section>
     </>
   );
 }

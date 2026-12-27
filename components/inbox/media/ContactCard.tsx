@@ -29,7 +29,6 @@ interface Props {
 
 
 
-/** Cartão de contato compartilhado — toque abre a conversa no inbox (mesma sessão). */
 
 export function ContactCard({ message }: Props) {
 
@@ -49,7 +48,7 @@ export function ContactCard({ message }: Props) {
 
       <div className="rounded-lg border border-current/20 bg-background/10 px-3 py-2 text-xs opacity-80">
 
-        {t("Contato")}
+        {t("Contact")}
 
       </div>
 
@@ -101,7 +100,7 @@ export function ContactCard({ message }: Props) {
 
       if (!res.ok || !json.data?.conversation_id) {
 
-        throw new Error(json.error?.message ?? t("Não foi possível abrir a conversa."));
+        throw new Error(json.error?.message ?? t("Couldn't open the conversation."));
 
       }
 
@@ -109,7 +108,7 @@ export function ContactCard({ message }: Props) {
 
     } catch (err) {
 
-      toast.error(err instanceof Error ? t(err.message) : t("Não foi possível abrir a conversa."));
+      toast.error(err instanceof Error ? t(err.message) : t("Couldn't open the conversation."));
 
     } finally {
 
@@ -131,7 +130,7 @@ export function ContactCard({ message }: Props) {
 
       onClick={handleOpen}
 
-      title={canOpen ? t("Abrir conversa com este contato") : undefined}
+      title={canOpen ? t("Open conversation with this contact") : undefined}
 
       className={cn(
 

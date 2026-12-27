@@ -1,0 +1,141 @@
+
+import { Document, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
+import React from "react";
+
+import {
+  CERTIFICATE_VERSION,
+  dateTimeInTimeZone,
+  declarationText,
+  type AlgoritmoDoCodigo,
+  type CertificateData,
+} from "@/lib/lgpd/anonymization-certificate";
+
+export interface CertificateProps {
+  dados: CertificateData;
+
+  codigo: string;
+  algoritmo: AlgoritmoDoCodigo;
+}
+
+const styles = StyleSheet.create({
+  page: { paddingVertical: 44, paddingHorizontal: 44, fontSize: 9.5, fontFamily: "Helvetica", color: "#111111" },
+  header: { borderBottomWidth: 1, borderBottomColor: "#111111", paddingBottom: 10, marginBottom: 14 },
+  title: { fontSize: 15, fontFamily: "Helvetica-Bold", marginBottom: 4 },
+  subtitle: { fontSize: 8.5, color: "#444444" },
+  section: { marginBottom: 12 },
+  sectionTitle: { fontSize: 10, fontFamily: "Helvetica-Bold", marginBottom: 5, textTransform: "uppercase" },
+  row: { flexDirection: "row", marginBottom: 2.5 },
+  label: { width: 132, color: "#444444" },
+  value: { flex: 1 },
+  declaracao: { lineHeight: 1.5, textAlign: "justify" },
+  destaque: { fontFamily: "Helvetica-Bold" },
+  caixa: { borderWidth: 1, borderColor: "#111111", padding: 8, marginTop: 4 },
+  caixaTitulo: { fontSize: 8, color: "#444444", marginBottom: 3, textTransform: "uppercase" },
+  codigo: { fontSize: 13, fontFamily: "Courier-Bold", letterSpacing: 1, marginBottom: 3 },
+  notaFina: { fontSize: 7.5, color: "#444444", lineHeight: 1.35 },
+  footer: { position: "absolute", bottom: 22, left: 44, right: 44, fontSize: 7, color: "#666666" },
+});
+
+export function AnonymizationCertificatePdf({ dados: data, codigo: code, algoritmo: algorithm }: CertificateProps): React.ReactElement {
+  const e = data.evidencia;
+  const executor = e.executor
+    ? `${e.executor.nome}${e.executor.papel ? ` — ${e.executor.papel}` : ""}${e.executor.email ? ` <${e.executor.email}>` : ""}`
+    : "automatic system execution";
+  return (
+    <Document>
+      <Page size="A4" style={styles.page}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Personal Data Anonymization Certificate</Text>
+          <Text style={styles.subtitle}>{`Protocolo #${data.request_id.slice(0, 8)}`}</Text>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Controlador</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Legal name:</Text>
+            <Text style={styles.value}>{data.organization_name}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>CNPJ:</Text>
+            <Text style={styles.value}>{data.organization_document ?? "not registered"}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Encarregado (DPO):</Text>
+            <Text style={styles.value}>{data.organization_email ?? "not registered"}</Text>
+          </View>
+        </View>
+
+        {/*
+          O requerente entra pelo PROTOCOLO, e só por ele: o papel atesta o
+          apagamento, e reimprimir nome/documento/contato — mesmo mascarados —
+          guardaria numa cópia nova o dado que a cascata acabou de apagar.
+        */}
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Requerente</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Protocolo:</Text>
+            <Text style={styles.value}>{data.request_id}</Text>
+          </View>
+          <Text style={styles.notaFina}>
+            The requester is identified only by the request's reference number: this document doesn't reproduce the data subject's name, document or contact — not even masked. It's the audit trail that keeps the link to the request.
+          </Text>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Declaration</Text>
+          <Text style={styles.declaracao}>{declarationText(data)}</Text>
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Execution</Text>
+          <View style={styles.row}>
+            <Text style={styles.label}>Data e hora:</Text>
+            <Text style={styles.value}>{dateTimeInTimeZone(e.em, data.fuso)}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Executado por:</Text>
+            <Text style={styles.value}>{executor}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>IP de origem:</Text>
+            <Text style={styles.value}>{e.ip ?? "without a human act (automatic execution)"}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Origin of the request:</Text>
+            <Text style={styles.value}>{e.origem === "aprovacao_manual" ? "approval on the dashboard" : "automática"}</Text>
+          </View>
+          <View style={styles.row}>
+            <Text style={styles.label}>Escopo:</Text>
+            <Text style={styles.value}>
+              {data.escopo === "tenant" ? "organization's complete base" : "data subject's data"}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.caixa}>
+          <Text style={styles.caixaTitulo}>
+            {algorithm === "hmac-sha256"
+              ? "Authenticity code (HMAC-SHA256)"
+              : "Integrity code (SHA-256 — installation without a signing key)"}
+          </Text>
+          <Text style={styles.codigo}>{code}</Text>
+          <Text style={styles.notaFina}>
+            {algorithm === "hmac-sha256"
+              ? "Produced with this installation's signing key over the fields declared in this document: only whoever has the key can reproduce the code, and any edit to any field invalidates it."
+              : "This installation has no signing key set up: the code proves the declared fields weren't edited, but doesn't prove the document's origin."}
+            {` Format ${CERTIFICATE_VERSION}. The code can be cited and rechecked by the controller.`}
+          </Text>
+        </View>
+
+        <Text style={styles.footer} fixed render={({ pageNumber, totalPages }) =>
+          `Document generated automatically by the controller's system · page ${pageNumber} of ${totalPages}`
+        } />
+      </Page>
+    </Document>
+  );
+}
+
+export async function renderCertificatePdf(props: CertificateProps): Promise<Buffer> {
+  const element = <AnonymizationCertificatePdf {...props} />;
+  return (await renderToBuffer(element)) as Buffer;
+}

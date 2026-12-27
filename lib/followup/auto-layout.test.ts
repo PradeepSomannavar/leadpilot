@@ -4,13 +4,13 @@ import { layoutFlowGraph, LAYOUT_NODE_WIDTH, LAYOUT_NODE_HEIGHT } from "./auto-l
 import type { FlowEdge, FlowGraph, FlowNode } from "./graph-schema";
 
 function trigger(id: string, x = 0, y = 0): FlowNode {
-  return { id, type: "trigger", label: "Início", position: { x, y }, config: {} };
+  return { id, type: "trigger", label: "Start", position: { x, y }, config: {} };
 }
 function wait(id: string, x = 0, y = 0): FlowNode {
   return {
     id,
     type: "wait",
-    label: "Aguardar",
+    label: "Wait",
     position: { x, y },
     config: { mode: "fixed", duration_ms: 300_000 },
   };
@@ -19,13 +19,13 @@ function action(id: string, x = 0, y = 0): FlowNode {
   return {
     id,
     type: "action",
-    label: "Enviar",
+    label: "Send",
     position: { x, y },
     config: { mode: "ai_message", prompt_hint: "oi" },
   };
 }
 function end(id: string, x = 0, y = 0): FlowNode {
-  return { id, type: "end", label: "Fim", position: { x, y }, config: { outcome: "exhausted" } };
+  return { id, type: "end", label: "End", position: { x, y }, config: { outcome: "exhausted" } };
 }
 function classify(id: string, classes: string[], x = 0, y = 0): FlowNode {
   return {
@@ -40,7 +40,7 @@ function condition(id: string, x = 0, y = 0): FlowNode {
   return {
     id,
     type: "condition",
-    label: "Verificar",
+    label: "Verify",
     position: { x, y },
     config: { combinator: "and", checks: [{ field: "steps_taken", op: "gte", value: 0 }] },
   };
@@ -62,7 +62,7 @@ function pos(graph: { nodes: FlowNode[] }, id: string): { x: number; y: number }
   return graph.nodes.find((n) => n.id === id)!.position;
 }
 
-/** Cruzamentos geométricos pelo X: arestas (a→c, b→d) cruzam se as pontas invertem. */
+
 function countCrossings(graph: { nodes: FlowNode[]; edges: FlowEdge[] }): number {
   const p = new Map(graph.nodes.map((n) => [n.id, n.position]));
   let n = 0;
@@ -84,7 +84,7 @@ function countCrossings(graph: { nodes: FlowNode[]; edges: FlowEdge[] }): number
 }
 
 describe("layoutFlowGraph", () => {
-  it("grafo vazio e nó único não quebram e ancoram na origem", () => {
+  it("empty/single-node graphs remain valid and origin-anchored", () => {
     const empty = layoutFlowGraph({ nodes: [], edges: [] });
     expect(empty.nodes).toEqual([]);
 
@@ -93,7 +93,7 @@ describe("layoutFlowGraph", () => {
     expect(pos(laid, "t")).toEqual({ x: 0, y: 0 });
   });
 
-  it("cadeia trigger→wait→action→end vira uma coluna: mesmo X, Y crescente", () => {
+  it("trigger→wait→action→end becomes one column with increasing Y", () => {
     const graph: FlowGraph = {
       nodes: [end("e", 900, 10), wait("w", 40, 800), trigger("t", 700, 500), action("a", 10, 10)],
       edges: [always("e1", "t", "w"), always("e2", "w", "a"), always("e3", "a", "e")],
@@ -112,7 +112,7 @@ describe("layoutFlowGraph", () => {
     expect(w.y - t.y).toBe(LAYOUT_NODE_HEIGHT + 80);
   });
 
-  it("filhos de um classificador ficam na mesma camada, na ordem dos ramos", () => {
+  it("classifier children share layer in branch order", () => {
     const graph: FlowGraph = {
       nodes: [
         trigger("t", 0, 0),
@@ -136,12 +136,12 @@ describe("layoutFlowGraph", () => {
     expect(pos(laid, "hot").x).toBeLessThan(pos(laid, "cold").x);
     expect(pos(laid, "cold").x).toBeLessThan(pos(laid, "else").x);
     expect(pos(laid, "cold").x - pos(laid, "hot").x).toBe(LAYOUT_NODE_WIDTH + 48);
-    // Bolinha à direita: o primeiro filho não pode ficar à esquerda do pai —
-    // senão a aresta dá a volta e a etiqueta cruza a aresta do ramo vizinho.
+
+
     expect(pos(laid, "hot").x).toBeGreaterThanOrEqual(pos(laid, "c").x + LAYOUT_NODE_WIDTH);
   });
 
-  it("filhos de uma condição ficam à direita do pai, no corredor da etiqueta", () => {
+  it("condition children sit right of parent in label corridor", () => {
     const graph: FlowGraph = {
       nodes: [
         trigger("t"),
@@ -161,12 +161,12 @@ describe("layoutFlowGraph", () => {
     expect(pos(laid, "sim").y).toBeGreaterThan(pos(laid, "c").y);
   });
 
-  it("rótulo de aresta mais comprido alarga o corredor à direita do pai", () => {
-    const curto = layoutFlowGraph({
+  it("longer edge labels widen parent-right corridor", () => {
+    const short = layoutFlowGraph({
       nodes: [classify("c", ["ok"]), action("hot"), end("else")],
       edges: [classMatch("e1", "c", "hot", "ok"), always("e2", "c", "else")],
     });
-    const longo = layoutFlowGraph({
+    const long = layoutFlowGraph({
       nodes: [classify("c", ["cliente-premium-muito-interessado"]), action("hot"), end("else")],
       edges: [
         classMatch("e1", "c", "hot", "cliente-premium-muito-interessado"),
@@ -174,10 +174,10 @@ describe("layoutFlowGraph", () => {
       ],
     });
     const gap = (g: { nodes: FlowNode[] }) => pos(g, "hot").x - pos(g, "c").x;
-    expect(gap(longo)).toBeGreaterThan(gap(curto));
+    expect(gap(long)).toBeGreaterThan(gap(short));
   });
 
-  it("desfaz cruzamento de duas arestas entre camadas vizinhas", () => {
+  it("uncrosses edges between adjacent layers", () => {
     const crossed: FlowGraph = {
       nodes: [trigger("p1", 0, 0), wait("p2", 200, 0), action("c1", 0, 200), end("c2", 200, 200)],
       edges: [always("e1", "p1", "c2"), always("e2", "p2", "c1")],
@@ -187,13 +187,13 @@ describe("layoutFlowGraph", () => {
     expect(countCrossings(laid)).toBe(0);
   });
 
-  it("ciclo do repeat não explode e o corpo fica abaixo do repeat", () => {
+  it("repeat cycles remain bounded with body below repeat", () => {
     const graph: FlowGraph = {
       nodes: [
         {
           id: "r",
           type: "repeat",
-          label: "Repetir",
+          label: "Repeat",
           position: { x: 50, y: 50 },
           config: { max_count: 3 },
         },
@@ -211,7 +211,7 @@ describe("layoutFlowGraph", () => {
     expect(laid.nodes).toHaveLength(3);
   });
 
-  it("nós soltos empilham na ordem da paleta, ocupando uma coluna", () => {
+  it("disconnected nodes stack in palette order in one column", () => {
     const graph: FlowGraph = {
       nodes: [end("e", 800, 10), action("a", 10, 400), wait("w", 300, 10), trigger("t", 900, 900)],
       edges: [],
@@ -223,7 +223,7 @@ describe("layoutFlowGraph", () => {
     expect(pos(laid, "a").y).toBeLessThan(pos(laid, "e").y);
   });
 
-  it("é idempotente e não muta o grafo de entrada", () => {
+  it("idempotent layout does not mutate input graph", () => {
     const graph: FlowGraph = {
       nodes: [trigger("t", 12, 34), wait("w", 56, 78)],
       edges: [always("e1", "t", "w")],

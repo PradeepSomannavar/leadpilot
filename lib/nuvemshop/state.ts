@@ -1,10 +1,4 @@
-/**
- * OAuth state token (CSRF defense).
- *
- * Format: base64url(`${orgId}.${nonce}.${expMs}`) + "." + hex(HMAC-SHA256).
- * Verified with `crypto.timingSafeEqual`. Signed with INTERNAL_SECRET (already
- * required in env). Tokens expire 10 minutes after issuance.
- */
+/** OAuth state token (CSRF defense). */
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 
@@ -12,8 +6,7 @@ const TTL_MS = 10 * 60 * 1000; // 10 min
 
 function key(): string {
   // Using INTERNAL_SECRET avoids adding yet another env var. If empty (dev with
-  // unset secrets) we fall back to a per-process random key — state still works
-  // within a single dev process; restart invalidates outstanding flows.
+  // unset secrets) we fall back to a per-process random key — state still works …
   const secret = process.env.INTERNAL_SECRET || "";
   if (secret.length >= 16) return secret;
   // Memoize per-process fallback.

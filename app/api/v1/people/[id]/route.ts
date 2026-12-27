@@ -8,7 +8,7 @@ import {
   handleRouteError,
   ok,
   requestIdOf,
-  seModuloB2bDesligado,
+  ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
 
@@ -18,8 +18,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const moduleDisabledResponse = await ifB2bModuleDisabled(requestId);
+  if (moduleDisabledResponse) return moduleDisabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "people" });
   if (!authz.ok) return authz.response;
   const { id } = await params;
@@ -35,8 +35,8 @@ export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> 
 
 export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const moduleDisabledResponse = await ifB2bModuleDisabled(requestId);
+  if (moduleDisabledResponse) return moduleDisabledResponse;
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
   const authz = await requireRole("agent", { requestId, resource: "people" });

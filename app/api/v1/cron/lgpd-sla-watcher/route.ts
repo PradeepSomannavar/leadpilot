@@ -1,20 +1,4 @@
-/**
- * GET /api/v1/cron/lgpd-sla-watcher
- *
- * Daily cron (09:00 BRT / 12:00 UTC) — scans active lgpd_requests and fires
- * SLA alarms when requests are approaching / past their threshold:
- *   - data_request  → alarm if received_at <= now - 5 days  (D+5)
- *   - redact / store_redact → alarm if received_at <= now - 10 days (D+10)
- *
- * Auth: `Authorization: Bearer <INTERNAL_CRON_SECRET|INTERNAL_SECRET>` (fail-closed).
- * Audit: emite `lgpd.sla_watcher_run` quando houve alarme, dedup ou erro — tick
- *   de instalação sem solicitação vencida NÃO audita (ver a guarda "cron que não
- *   fez nada não audita", vigiada por `cron-audita-so-quando-ha-efeito.test.ts`).
- *
- * MVP: calendar-day approximation for SELECT is intentional and acceptable
- * (D+5 corridos ≈ D+5 úteis in short windows). Precision via computeDueAt
- * deferred to v2.
- */
+/** GET /api/v1/cron/lgpd-sla-watcher */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -22,10 +6,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
 import { triggerSlaAlarm } from "@/lib/lgpd/sla-alarm";
-import { marcaDaSaida, type MarcaDeSaida } from "@/lib/branding/saida";
+import { outputBranding, type OutputBranding } from "@/lib/branding/exit";
 import type { LgpdRequest } from "@/lib/lgpd/types";
 import type { AlarmThreshold } from "@/lib/lgpd/sla-alarm";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -35,7 +19,7 @@ const SCAN_LIMIT = 500;
 interface OrgRow {
   dpo_email: string | null;
   display_name: string | null;
-  /** O país decide o texto do alarme (doc 88) — lido nesta mesma consulta. */
+  /** The country decides the alarm text (doc 88) — read in this same query. */
   country: string | null;
 }
 
@@ -45,18 +29,12 @@ export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const startedAt = Date.now();
 
-  // ────────────────────────────────────────────────────────────────────────
   // Auth — Bearer INTERNAL_CRON_SECRET or INTERNAL_SECRET (fail-closed)
-  // ────────────────────────────────────────────────────────────────────────
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // ────────────────────────────────────────────────────────────────────────
   // Query — system-wide scan via admin client (bypasses RLS intentionally;
-  //          this is a platform-level cron, not a tenant-scoped request)
-  // MVP: corridos OK; precision via computeDueAt deferred to v2
-  // ────────────────────────────────────────────────────────────────────────
   const supabaseAdmin = createAdminClient();
 
   const { data: rows, error: queryError } = await supabaseAdmin
@@ -91,25 +69,20 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const requests = (rows ?? []) as unknown as RequestWithOrg[];
 
-  // ────────────────────────────────────────────────────────────────────────
   // Process each request
-  // ────────────────────────────────────────────────────────────────────────
   let alarmedCount = 0;
   let dedupedCount = 0;
   let errorsCount = 0;
 
-  // Uma organização pode ter muitas solicitações vencidas no mesmo lote (o teto
-  // é 500), e a marca dela é a mesma para todas. Sem esta memória o cron faria
-  // uma leitura de `organizations.settings` por LINHA para devolver o mesmo
-  // objeto. Vive só dentro desta invocação de propósito: o próximo ciclo (12h
-  // depois) tem de reler, senão uma troca de marca demoraria meio dia a valer.
-  const marcaPorOrg = new Map<string, MarcaDeSaida>();
-  const marcaDe = async (orgId: string): Promise<MarcaDeSaida> => {
-    const guardada = marcaPorOrg.get(orgId);
-    if (guardada) return guardada;
-    const resolvida = await marcaDaSaida(orgId, { semMemo: true });
-    marcaPorOrg.set(orgId, resolvida);
-    return resolvida;
+  // One organization can have many overdue requests in the same batch (the cap
+  // is 500), and its mark is the same for all of them.
+  const markByOrg = new Map<string, OutputBranding>();
+  const markFor = async (orgId: string): Promise<OutputBranding> => {
+    const cached = markByOrg.get(orgId);
+    if (cached) return cached;
+    const resolved = await outputBranding(orgId, { semMemo: true });
+    markByOrg.set(orgId, resolved);
+    return resolved;
   };
 
   for (const row of requests) {
@@ -150,7 +123,7 @@ export async function GET(req: NextRequest): Promise<Response> {
         threshold,
         organizationDpoEmail: dpoEmail,
         organizationName: orgName,
-        marca: await marcaDe(row.organization_id),
+        marca: await markFor(row.organization_id),
         country: orgData?.country ?? null,
       });
 
@@ -171,17 +144,7 @@ export async function GET(req: NextRequest): Promise<Response> {
   const durationMs = Date.now() - startedAt;
   const scanned = requests.length;
 
-  // ────────────────────────────────────────────────────────────────────────
   // Master audit entry (fire-and-forget)
-  // ────────────────────────────────────────────────────────────────────────
-  // Varredura que não achou solicitação vencida não é mutação e não ocupa linha
-  // de auditoria (mesmo critério do snooze-watcher e do recover-stuck-messages).
-  //
-  // `deduped` ENTRA na condição, e aqui a régua é mais generosa que nos irmãos
-  // de propósito: dedup significa que existe prazo LGPD estourado sendo
-  // reencontrado, e num caminho de compliance o registro de que o alarme
-  // continua de pé vale mais que a linha economizada. O que sai é só o tick de
-  // uma instalação sem nenhuma solicitação vencida — que é o caso normal.
   if (alarmedCount > 0 || dedupedCount > 0 || errorsCount > 0) {
     void audit({
       action: "lgpd.sla_watcher_run",

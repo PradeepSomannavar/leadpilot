@@ -1,8 +1,6 @@
 /**
  * Publish wrapper around the SQL function fn_publish_followup_flow_version
- * (migration 0056). Mirrors lib/ai/agents/publish.ts — insert version +
- * activate pointer happen atomically inside the SECURITY DEFINER function,
- * called via the admin client since EXECUTE is revoked from authenticated.
+ * (migration 0056).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FlowGraph } from "./graph-schema";

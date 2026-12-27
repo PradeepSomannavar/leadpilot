@@ -1,10 +1,3 @@
-/**
- * useImportContacts — POST multipart do CSV para /api/v1/contacts/import.
- *
- * Usa fetch cru (não o apiClient) porque o client serializa body como JSON e
- * não fala FormData — mesmo padrão de hooks/ai/useSkills.ts. Erro é sempre
- * ApiError para o diálogo mostrar `message` direto no toast.
- */
 import { ApiError } from "@/lib/api/types";
 import type { ApiErrorBody } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";
@@ -17,7 +10,7 @@ export interface ImportContactsResult {
   errors: Array<{ linha: number; motivo: string }>;
 }
 
-async function importarCsv(file: File): Promise<ImportContactsResult> {
+async function importCsv(file: File): Promise<ImportContactsResult> {
   const form = new FormData();
   form.append("file", file);
   const res = await fetch("/api/v1/contacts/import", {
@@ -45,9 +38,8 @@ async function importarCsv(file: File): Promise<ImportContactsResult> {
 export function useImportContacts() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: importarCsv,
+    mutationFn: importCsv,
     onSuccess: () => {
-      // A lista pode ter crescido em qualquer página/filtro — invalida tudo.
       qc.invalidateQueries({ queryKey: ["contacts"] });
     },
   });

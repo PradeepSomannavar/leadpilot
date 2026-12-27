@@ -3,16 +3,16 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { respostaParaOperador } from "@/lib/erros/para-operador";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { operatorResponse } from "@/lib/errors/for-operator";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { audit } from "@/lib/audit";
 import {
   profileSchema,
-  SEM_PREFERENCIA_DE_IDIOMA,
+  NO_LANGUAGE_PREFERENCE,
   type ProfileInput,
 } from "@/lib/schemas/settings";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { resolveActiveOrg, loadAuthUser } from "@/lib/auth/server";
 
 export type UpdateProfileResult =
@@ -31,26 +31,26 @@ export async function updateProfile(input: ProfileInput): Promise<UpdateProfileR
   const supabase = await createClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
   const { error } = await supabase.auth.updateUser({
     data: {
       full_name: parsed.data.full_name ?? null,
-      // `null` é o que faz a cadeia seguir para a organização: o resolvedor
-      // de idioma lê a preferência primeiro e só cai na empresa se ela faltar.
-      locale: parsed.data.locale === SEM_PREFERENCIA_DE_IDIOMA ? null : parsed.data.locale,
+      // `null` makes the lookup fall back to the organization: the language resolver
+      // reads the preference first and only falls back to the company if it is absent.
+      locale: parsed.data.locale === NO_LANGUAGE_PREFERENCE ? null : parsed.data.locale,
       timezone: parsed.data.timezone,
       avatar_url: parsed.data.avatar_url ?? null,
     },
   });
-  // #3696: o `getUser` vai para o cache curto; outra sessão da pessoa leria o metadata velho.
-  invalidarUsuario(authUser.id);
+  // #3696: `getUser` is briefly cached; another session for the same user would read stale metadata.
+  invalidateUser(authUser.id);
   if (error) {
-    // #3747: `auth.updateUser` devolve erro SEM `code` — o mapeador reconhece a
-    // sessão vencida pelo texto e o resto cai na genérica. O cru vai para o log.
-    return respostaParaOperador(error, {
-      contexto: "[perfil] falha ao gravar os dados do usuário",
+    // #3747: `auth.updateUser` returns an error WITHOUT `code` — the mapper detects an
+    // expired session from the text and uses a generic message otherwise. The raw error goes to the log.
+    return operatorResponse(error, {
+      contexto: "[perfil] failed to save the user's details",
       idioma: authUser.idioma,
     });
   }

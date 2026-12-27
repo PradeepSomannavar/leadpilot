@@ -18,12 +18,12 @@ export const supportSchema = z.object({
 });
 export type SupportContext = z.infer<typeof supportSchema>;
 
-/** Chamar depois de getUser. A RPC resolve auth.uid + auth.session_id, nunca cookie. */
+
 export async function readSupportContext(
   db: Awaited<ReturnType<typeof createClient>>,
 ): Promise<SupportContext | null> {
   const { data, error } = await db.rpc("fn_support_context");
-  if (error) throw new Error("Não foi possível confirmar o acompanhamento administrativo.");
+  if (error) throw new Error("Couldn't confirm the administrative support session.");
   return data === null ? null : supportSchema.parse(data);
 }
 
@@ -33,28 +33,19 @@ export function supportWriteError(
 ): string | null {
   if (!support || (organizationId && organizationId !== support.organization_id)) return null;
   if (support.status !== "active")
-    return "O acompanhamento terminou. Saia do acompanhamento para continuar.";
-  if (support.access_mode !== "full") return "Este acompanhamento permite somente leitura.";
+    return "The support session ended. Leave the support session to continue.";
+  if (support.access_mode !== "full") return "This support session is read-only.";
   return null;
 }
 
-/** Recusa única para criar o que SOBREVIVE ao fim do acompanhamento: convite,
- * token de API, vínculo ou papel. Vale para toda sessão de acompanhamento — de
- * qualquer origem, modo (inclusive `full`) e alvo —, porque o efeito não termina
- * com ela. Quem precisa disso é um administrador direto da organização.
- * Server Action passa por aqui; a cerca é
- * `tests/unit/acoes-nao-criam-acesso-permanente-em-acompanhamento.test.ts`.
- */
+
 export const PERMANENT_ACCESS_MESSAGE =
-  "A gestão de acessos permanentes exige um administrador direto da organização.";
+  "Managing permanent access requires a direct administrator of the organization.";
 export function permanentAccessError(support: SupportContext | null | undefined): string | null {
   return support ? PERMANENT_ACCESS_MESSAGE : null;
 }
 
-/** Guarda de EFEITO, antes dos clientes service role. Não substitui RBAC/MFA.
- * Sem cookie de usuário, workers/tokens seguem sua autorização própria.
- * targetOrganizationId é exclusivamente path ou registro confiável de administração.
- */
+/** Guarda de EFEITO, antes dos clientes service role. Não substitui RBAC/MFA. */
 export async function requireSupportWrite(targetOrganizationId?: string) {
   try {
     const { loadAuthUser } = await import("@/lib/auth/server");
@@ -82,7 +73,7 @@ export async function requireSupportWrite(targetOrganizationId?: string) {
   } catch {
     return fail(
       "upstream_unavailable",
-      "Não foi possível confirmar a permissão de acompanhamento.",
+      "Couldn't confirm the support session permission.",
       503,
     );
   }
@@ -107,7 +98,7 @@ export async function authenticatedSessionId(): Promise<string> {
   const {
     data: { user },
   } = await db.auth.getUser();
-  if (!user) throw new Error("Sessão ausente.");
+  if (!user) throw new Error("Session missing.");
   const { data } = await db.auth.getClaims();
   return z.string().uuid().parse(data?.claims.session_id);
 }

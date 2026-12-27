@@ -1,42 +1,23 @@
-/**
- * Embedding de query para o RAG por tenant (F3-08; edge-contract §3 "RAG por tenant").
- *
- * PIN DE CONTRATO (inegociável): o vetor é computado com o MESMO modelo do indexador
- * do CRM — `text-embedding-3-small`, 1536 dimensões. Divergir de modelo/dimensão
- * quebra o recall SILENCIOSAMENTE (os vetores deixam de ser comparáveis), por isso a
- * dimensão é asserida a cada chamada. O modelo é knob (RAG_EMBEDDING_MODEL) só para
- * acompanhar uma futura troca do indexador do CRM — o default É o contrato.
- *
- * Por que aqui e não em run-model-call: embedding não é generateText (sem output
- * tokens, sem BYOK por org, sem enabled_models — é um modelo FIXO do contrato, com
- * chave server-side única na v1). Vive em edge/llm/ (CLAUDE.md regra dura 5 — SDK/
- * chamada de modelo só nesta camada) como um chamador HTTP mínimo, MESMO padrão do
- * count-tokens.ts: fetch nativo (egress em edge/, regra 5), sem SDK novo. A chave só
- * entra no header — nunca em log, erro ou contexto do modelo (regra dura 7).
- */
+
 
 import { allowlistedFetch, buildAllowlist } from '../egress';
 import type { Logger } from '../../obs/logger';
 
-/** Dimensão do text-embedding-3-small — pin de contrato do CRM (edge-contract §3). */
+
 export const RAG_EMBEDDING_DIMENSIONS = 1536;
 
 export interface EmbedConfig {
   apiKey: string;
-  /** id do modelo de embedding — default text-embedding-3-small (pin de contrato). */
+
   model: string;
-  /** default: API pública da OpenAI; override para gateway compatível. */
+
   baseUrl?: string;
   timeoutMs: number;
   /** logger do evento de segurança de egress bloqueado (F4-03; opcional). */
   log?: Logger;
 }
 
-/**
- * Monta a config a partir do env validado (padrão crmEdgeConfigFromEnv). A chave é
- * opcional no boot — o daemon sobe sem RAG configurado; quem for embedar exige aqui,
- * com instrução.
- */
+
 export function embedConfigFromEnv(env: {
   RAG_EMBEDDING_API_KEY?: string;
   RAG_EMBEDDING_MODEL: string;
@@ -44,7 +25,7 @@ export function embedConfigFromEnv(env: {
 }): EmbedConfig {
   if (!env.RAG_EMBEDDING_API_KEY) {
     throw new Error(
-      'RAG não configurado — defina RAG_EMBEDDING_API_KEY no .env (chave OpenAI do embedding, edge-contract §3/§4)',
+      'RAG not set up — set RAG_EMBEDDING_API_KEY in .env (OpenAI embedding key, edge-contract §3/§4)',
     );
   }
   return {
@@ -54,7 +35,7 @@ export function embedConfigFromEnv(env: {
   };
 }
 
-/** Falha de transporte/shape do embedding — transiente; nunca carrega a query nem a chave. */
+
 export class EmbedError extends Error {
   readonly httpStatus?: number;
   constructor(message: string, httpStatus?: number) {
@@ -64,11 +45,7 @@ export class EmbedError extends Error {
   }
 }
 
-/**
- * Embeda UMA query. Devolve o vetor de 1536 dims; qualquer divergência de dimensão
- * (modelo trocado sem casar o indexador do CRM) é ERRO — recall quebrado é pior que
- * chamada recusada. O corpo de erro da OpenAI é truncado e nunca embute a chave.
- */
+
 export async function embedQuery(cfg: EmbedConfig, query: string): Promise<number[]> {
   const base = cfg.baseUrl ?? 'https://api.openai.com';
   let res: Response;
@@ -90,7 +67,7 @@ export async function embedQuery(cfg: EmbedConfig, query: string): Promise<numbe
     );
   } catch (err) {
     const reason = err instanceof Error ? err.name : 'fetch_failed';
-    throw new EmbedError(`embedding falhou no transporte: ${reason}`);
+    throw new EmbedError(`embedding failed in transport: ${reason}`);
   }
   if (!res.ok) {
     const detail = (await res.text()).slice(0, 300);
@@ -99,11 +76,11 @@ export async function embedQuery(cfg: EmbedConfig, query: string): Promise<numbe
   const parsed = (await res.json()) as { data?: Array<{ embedding?: number[] }> };
   const embedding = parsed.data?.[0]?.embedding;
   if (!Array.isArray(embedding)) {
-    throw new EmbedError('resposta de embedding sem vetor — shape da API mudou, re-validar');
+    throw new EmbedError('embedding response without a vector — the API shape changed, revalidate');
   }
   if (embedding.length !== RAG_EMBEDDING_DIMENSIONS) {
     throw new EmbedError(
-      `embedding com ${embedding.length} dims, esperado ${RAG_EMBEDDING_DIMENSIONS} (pin de contrato ${cfg.model}) — recall quebraria em silêncio`,
+      `embedding with ${embedding.length} dims, expected ${RAG_EMBEDDING_DIMENSIONS} (contract pin ${cfg.model}) — recall would break silently`,
     );
   }
   return embedding;

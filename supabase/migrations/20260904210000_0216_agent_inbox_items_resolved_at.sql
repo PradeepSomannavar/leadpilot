@@ -2,7 +2,7 @@
 --
 -- ─── O defeito, medido em produção (VPS, 2026-09-04) ───────────────────────
 --
--- `lib/agent-engine/pacing/aviso-de-janela.ts` (commit 4912c5230, 2026-08-30)
+-- `lib/agent-engine/pacing/window-notice.ts` (commit 4912c5230, 2026-08-30)
 -- fecha o aviso "as respostas da IA estão esperando a janela de envio abrir"
 -- assim:
 --

@@ -1,29 +1,9 @@
-/**
- * Conversations RAG ingestion (S-06.07, LGPD-critical L-08).
- *
- * Pipeline (per org, per batch run):
- *   1. List conversations where usable_for_rag=true AND status='resolved'
- *      AND o momento de ELEGIBILIDADE (a marcação OU a resolução, o que veio
- *      por último) está dentro de `sinceTs` — ver o comentário da query.
- *   2. For each conversation:
- *      a. Load messages (filtered by org_id), build "Cliente: ...\nAtendente: ..."
- *      b. Run anonymize() (CPF / email / phone / CEP / PT-BR first names)
- *      c. Validador false-negative: if msgs >= 10 and hits == 0 -> mark
- *         rag_review_status='pending_review' and SKIP ingest
- *      d. Chunk anonymized text
- *      e. Final PII leak guard on each chunk -> skip conversation if any hit
- *      f. Embed each chunk; insert into ai_chunks under a fresh
- *         ai_knowledge_versions row (one per batch run, status -> ready)
- *      g. Activate version when at least one chunk made it through
- *
- * Tenant isolation: every query filters organization_id from a trusted source
- * (function arg). Service role bypasses RLS so this MUST be explicit.
- */
+/** Conversations RAG ingestion (S-06.07, LGPD-critical L-08). */
 
 import { embedText } from "@/lib/ai/embed";
-import { modeloDeEmbedding, resolverChaveDeEmbedding } from "@/lib/ai/embeddings/chave";
-import { anonymize, detectResidualPii, padroesDaIngestao } from "@/lib/ai/anonymize";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { embeddingModel, resolveEmbeddingKey } from "@/lib/ai/embeddings/key";
+import { anonymize, detectResidualPii, ingestionPatterns } from "@/lib/ai/anonymize";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { chunkText, computeContentHash } from "@/lib/ai/rag/chunker";
 import {
   activateVersion,
@@ -40,10 +20,7 @@ const VALIDATOR_MIN_MSGS = 10;
 export interface IngestConversationsArgs {
   organizationId: string;
   agentId: string;
-  /**
-   * A janela do lote: a conversa entra se o momento em que ficou ELEGÍVEL
-   * (marcada em `usable_for_rag` e resolvida) está depois disto.
-   */
+
   sinceTs: Date;
   /** Max conversations processed per call. Default 50. */
   cap?: number;
@@ -56,25 +33,14 @@ export interface IngestConversationsResult {
   embeddingSkipped: boolean;
 }
 
-/**
- * A fonte de conversas da ORGANIZAÇÃO, criada no primeiro lote.
- *
- * Era por AGENTE, e com o índice único `(agent_id, source_type)` isso dava uma
- * fonte de conversas por assistente — o mesmo acervo anonimizado indexado e pago
- * N vezes. Desde a 0181 o acervo é da organização e quem lê o quê é escolha da
- * versão publicada de cada agente.
- *
- * `maybeSingle` sobre a busca antiga estourava quando havia mais de uma linha
- * (duas ficavam ativas ao mesmo tempo se dois agentes rodassem o lote). Agora a
- * busca é ordenada e pega a primeira.
- */
+
 async function ensureConversationsSource(
   organizationId: string,
   agentId: string,
 ): Promise<string | null> {
   const admin = createAdminClient();
 
-  const { data: existentes } = await admin
+  const { data: existingItems } = await admin
     .from("ai_knowledge_sources")
     .select("id")
     .eq("organization_id", organizationId)
@@ -83,17 +49,17 @@ async function ensureConversationsSource(
     .order("created_at", { ascending: true })
     .limit(1);
 
-  const primeira = (existentes ?? [])[0] as { id: string } | undefined;
-  if (primeira) return primeira.id;
+  const first = (existingItems ?? [])[0] as { id: string } | undefined;
+  if (first) return first.id;
 
   const { data: inserted, error } = await admin
     .from("ai_knowledge_sources")
     .insert({
       organization_id: organizationId,
-      // Histórico: de qual assistente partiu o primeiro lote. Não é dono.
+
       agent_id: agentId,
       source_type: "conversas",
-      name: "Conversas anteriores",
+      name: "Previous conversations",
       status: "ready",
       source_metadata: { criada_automaticamente: true, origem: "conversas_anonimizadas" },
       is_active: true,
@@ -129,18 +95,13 @@ function buildTranscript(messages: MsgRow[]): string {
   for (const m of messages) {
     const body = (m.body ?? "").trim();
     if (!body) continue;
-    const speaker = m.direction === "inbound" ? "Cliente" : "Atendente";
+    const speaker = m.direction === "inbound" ? "Client" : "Agent";
     lines.push(`${speaker}: ${body}`);
   }
   return lines.join("\n");
 }
 
-/**
- * Tira do lote as conversas de contatos pessoais (spec 21, etapa 9).
- *
- * Uma leitura a mais por lote, e não por conversa: os contatos do lote são
- * poucos (teto `cap`) e a pergunta é uma só.
- */
+
 async function semConversasDePessoal(
   admin: ReturnType<typeof createAdminClient>,
   organizationId: string,
@@ -154,9 +115,9 @@ async function semConversasDePessoal(
     .eq("organization_id", organizationId)
     .eq("is_personal", true)
     .in("id", ids);
-  const pessoais = new Set(((data ?? []) as Array<{ id: string }>).map((c) => c.id));
-  if (pessoais.size === 0) return convs;
-  return convs.filter((c) => !pessoais.has(c.contact_id));
+  const personal = new Set(((data ?? []) as Array<{ id: string }>).map((c) => c.id));
+  if (personal.size === 0) return convs;
+  return convs.filter((c) => !personal.has(c.contact_id));
 }
 
 export async function ingestConversationsBatch(
@@ -166,11 +127,10 @@ export async function ingestConversationsBatch(
   const cap = args.cap ?? 50;
   const admin = createAdminClient();
 
-  // A chave é resolvida UMA vez por lote, e POR ORGANIZAÇÃO: a versão anterior
-  // perguntava ao `process.env`, então uma organização que tivesse cadastrado a
-  // chave pela tela era tratada como se não tivesse nenhuma.
-  const chave = await resolverChaveDeEmbedding(organizationId, "embedding_indexar");
-  if (!chave) {
+
+
+  const key = await resolveEmbeddingKey(organizationId, "embedding_indexar");
+  if (!key) {
     console.warn(
       "[kb-conversations] organização sem chave de embedding; lote adiado",
       organizationId,
@@ -184,19 +144,6 @@ export async function ingestConversationsBatch(
   }
 
   // 1. Pull eligible conversations.
-  //
-  // A janela olha o momento em que a conversa ficou ELEGÍVEL — marcada
-  // (`usable_for_rag`) E resolvida — e não só a hora da marcação (issue #3044).
-  // Marcar uma conversa ABERTA e resolvê-la mais de 24 h depois deixava o selo
-  // "Exemplo para a IA" nela e nenhum lote a pegava nunca: quando o status virava
-  // `resolved`, `usable_for_rag_marked_at` já estava fora da janela.
-  //
-  // `status_changed_at` é o instante da ÚLTIMA transição de status; como o filtro
-  // exige `status='resolved'`, ele é o momento da resolução (`fn_service_status`
-  // o carimba em toda transição). O `or` cobre as duas ordens: resolvida depois
-  // de marcada entra por `status_changed_at`; marcada depois de resolvida entra
-  // por `usable_for_rag_marked_at`. O portão de reingestão segue sendo só
-  // `rag_review_status is null`.
   const since = sinceTs.toISOString();
   const { data: convRows, error: convErr } = await admin
     .from("conversations")
@@ -214,9 +161,7 @@ export async function ingestConversationsBatch(
   }
 
   // Contato pessoal nunca é ingerido (spec 21, etapa 9): a conversa some do
-  // acervo junto com o resto. O lote que já passou continua respondível se
-  // nada for feito — por isso o marcar zera `usable_for_rag` na hora
-  // (`contacts/[id]/personal/route.ts`); aqui cai quem é pessoal agora.
+  // acervo junto com o resto.
   const conversations = await semConversasDePessoal(
     admin,
     organizationId,
@@ -234,7 +179,7 @@ export async function ingestConversationsBatch(
       knowledgeSourceId: sourceId,
       agentId,
       sourceType: "conversas",
-      embeddingModel: modeloDeEmbedding(chave.provedor),
+      embeddingModel: embeddingModel(key.provedor),
     });
     versionId = v.versionId;
   } catch (err) {
@@ -250,11 +195,9 @@ export async function ingestConversationsBatch(
   let skipped = 0;
   let totalChunkInserts = 0;
 
-  // O perfil do PAÍS da organização (issue #1033): o mesmo conjunto de padrões
-  // anonimiza e vigia. Resolvido UMA vez por rodada — ler por conversa daria o
-  // mesmo resultado e uma consulta por conversa. O Brasil vai por baixo de
-  // qualquer país: ver `padroesDaIngestao`.
-  const padroes = padroesDaIngestao(await perfilDaOrganizacao(admin, organizationId));
+
+
+  const defaults = ingestionPatterns(await organizationProfile(admin, organizationId));
 
   for (const conv of conversations) {
     // Defense in depth: re-check org id.
@@ -295,7 +238,7 @@ export async function ingestConversationsBatch(
     }
 
     // b. Anonymize.
-    const { anonymized, hits } = anonymize(transcript, padroes);
+    const { anonymized, hits } = anonymize(transcript, defaults);
 
     // c. False-negative guard: long conversation with zero PII signal is
     //    suspicious -> route to manual review, do NOT ingest.
@@ -323,7 +266,7 @@ export async function ingestConversationsBatch(
     // e. Final leak guard.
     let leaked = false;
     for (const chunk of chunks) {
-      const residual = detectResidualPii(chunk, padroes);
+      const residual = detectResidualPii(chunk, defaults);
       if (residual) {
         console.error(
           `[kb-conversations] PII LEAK detected (${residual}) -- skipping conversation`,
@@ -353,7 +296,7 @@ export async function ingestConversationsBatch(
 
       let embedding: number[];
       try {
-        const embedded = await embedText(content, { organizationId, chave });
+        const embedded = await embedText(content, { organizationId, chave: key });
         embedding = embedded.embedding;
       } catch (err) {
         console.error(
@@ -384,12 +327,8 @@ export async function ingestConversationsBatch(
           },
         },
         {
-          // A constraint que EXISTE é `ai_chunks_position_unique`
-          // (knowledge_source_id, kb_version_id, position). O alvo antigo
-          // (organization_id, kb_version_id, content_hash) NUNCA existiu, e o
-          // Postgres respondia "there is no unique or exclusion constraint
-          // matching the ON CONFLICT specification" — TODO chunk de conversa
-          // falhava ao gravar, e a conversa era marcada 'ingested' assim mesmo.
+
+
           onConflict: "knowledge_source_id,kb_version_id,position",
           ignoreDuplicates: true,
         },
@@ -413,10 +352,8 @@ export async function ingestConversationsBatch(
       continue;
     }
 
-    // `ingested` é IRREVERSÍVEL: o filtro do lote é `rag_review_status is null`,
-    // então marcar sem ter gravado nada tira a conversa da fila para sempre. Era
-    // exatamente o que acontecia — o upsert falhava em todos os trechos e a
-    // marcação vinha assim mesmo.
+
+
     if (convChunkInserts === 0) {
       skipped++;
       continue;

@@ -4,15 +4,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/entry-point", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Isola o handler do gate de suporte (autoridade própria testada em
-// lib/impersonate/support.test.ts) — nenhum teste aqui exercita acompanhamento.
+// Isolate the handler from the support gate (its authorization is tested in
+// lib/impersonate/support.test.ts); these tests do not exercise impersonation.
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -20,51 +20,51 @@ const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const LEAD_ID = "44444444-4444-4444-8444-444444444444";
 const CONTACT_ID = "55555555-5555-4555-8555-555555555555";
 const PRODUCT_ID = "66666666-6666-4666-8666-666666666666";
-const PRODUCT_DE_OUTRA_ORG = "77777777-7777-4777-8777-777777777777";
-const RASCUNHO_EXISTENTE_ID = "88888888-8888-4888-8888-888888888888";
+const PRODUCT_FROM_OTHER_ORG = "77777777-7777-4777-8777-777777777777";
+const EXISTING_DRAFT_ID = "88888888-8888-4888-8888-888888888888";
 
 const ROLE_RANK: Record<string, number> = { viewer: 1, agent: 2, ai_operator: 3, manager: 4, admin: 5 };
 
-function pedido(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/proposals", {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-interface MundoOpts {
-  /** Simula um lead cujo organization_id é de OUTRA organização — a query
-   * org-scoped não o encontra, exatamente como o Postgres real faria. */
+interface ProposalWorldOptions {
+  /** Simulates a lead from ANOTHER organization; the organization-scoped query
+   * does not find it, just as in the real Postgres database. */
   leadPertenceAOutraOrg?: boolean;
   papel?: keyof typeof ROLE_RANK;
-  /** Preço que o mock de catalog_products devolve; null = produto não resolve
-   * (outra org, apagado, inativo). Default: 3000. */
+  /** Price returned by the catalog_products mock; null means the product does
+   * not resolve (another organization, deleted, or inactive). Default: 3000. */
   precoDoCatalogo?: number | null;
-  /** Moeda que o mock de catalog_products devolve (D11). Default: "BRL". */
+  /** Currency returned by the catalog_products mock (D11). Default: "BRL". */
   moedaDoCatalogo?: string;
-  /** Quando true, a pré-checagem de rascunho encontra um rascunho aberto. */
+  /** When true, the draft pre-check finds an open draft. */
   rascunhoJaExiste?: boolean;
-  /** Sobrescreve organizations.settings.proposals.default_conditions. */
+  /** Overrides organizations.settings.proposals.default_conditions. */
   condicoesPadrao?: string | null;
-  /** Força o INSERT de crm_proposal_items a falhar (revisão C3, I2). */
+  /** Forces the crm_proposal_items INSERT to fail (C3 review, I2). */
   itensFalham?: boolean;
-  /** O INSERT de crm_proposals colide com o índice único de rascunho (corrida, revisão C3, I4). */
+  /** The crm_proposals INSERT collides with the unique draft index (race, C3 review, I4). */
   insercaoColide23505?: boolean;
-  /** Fuso lido de organizations.timezone (D8). Default: null (= cai no padrão). */
+  /** Time zone read from organizations.timezone (D8). Default: null (uses the fallback). */
   fusoDaOrganizacao?: string | null;
-  /** Moeda lida de organizations.currency (D11). Default: "BRL". */
+  /** Currency read from organizations.currency (D11). Default: "BRL". */
   moedaDaOrganizacao?: string;
 }
 
-function montarMundoDeProposta(opts: MundoOpts = {}) {
-  const papel = opts.papel ?? "agent";
-  const propostasCriadas: Record<string, unknown>[] = [];
-  const itensCriados: Record<string, unknown>[] = [];
-  const propostasExcluidas: string[] = [];
+function buildProposalWorld(opts: ProposalWorldOptions = {}) {
+  const role = opts.papel ?? "agent";
+  const createdProposals: Record<string, unknown>[] = [];
+  const createdItems: Record<string, unknown>[] = [];
+  const deletedProposals: string[] = [];
 
   vi.mocked(requireRole).mockImplementation(async (min: string) => {
-    const rank = ROLE_RANK[papel] ?? 0;
+    const rank = ROLE_RANK[role] ?? 0;
     if (rank < (ROLE_RANK[min] ?? 0)) {
       return {
         ok: false,
@@ -81,8 +81,8 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
   });
 
   const supabase = {
-    from: (tabela: string) => {
-      if (tabela === "crm_leads") {
+    from: (table: string) => {
+      if (table === "crm_leads") {
         return {
           select: () => ({
             eq: () => ({
@@ -96,73 +96,70 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
           }),
         };
       }
-      if (tabela === "crm_proposals") {
+      if (table === "crm_proposals") {
         return {
-          insert: (linha: Record<string, unknown>) => ({
+          insert: (row: Record<string, unknown>) => ({
             select: () => ({
               single: async () => {
                 if (opts.insercaoColide23505) return { data: null, error: { code: "23505", message: "colisao" } };
-                const id = `proposta-${propostasCriadas.length + 1}`;
-                // numero/ano nunca são escritos pela rota — nascem NULL por
-                // omissão da coluna, exatamente como o Postgres faria.
-                propostasCriadas.push({ numero: null, ano: null, ...linha, id });
+                const id = `proposta-${createdProposals.length + 1}`;
+                // The route never writes numero/ano; they become NULL because
+                // the columns are omitted, just as in Postgres.
+                createdProposals.push({ numero: null, ano: null, ...row, id });
                 return { data: { id }, error: null };
               },
             }),
           }),
-          // Cadeia auto-referente (eq/order/limit sempre devolvem a mesma
-          // cadeia, como o builder real do Supabase — que aceita `.eq()`
-          // mesmo depois de `.limit()`), e resolve ao ser `await`ada.
           select: () => {
-            const filtros: Record<string, unknown> = {};
+            const filters: Record<string, unknown> = {};
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const cadeia: any = {
-              eq(campo: string, valor: unknown) {
-                filtros[campo] = valor;
-                return cadeia;
+            const chain: any = {
+              eq(field: string, value: unknown) {
+                filters[field] = value;
+                return chain;
               },
               order() {
-                return cadeia;
+                return chain;
               },
               limit() {
-                return cadeia;
+                return chain;
               },
-              // Pré-checagem de rascunho único (§5.3): select→eq→eq→eq→maybeSingle.
+              // Unique-draft pre-check (§5.3): select→eq→eq→eq→maybeSingle.
               async maybeSingle() {
-                if (filtros.status === "rascunho" && filtros.lead_id) {
+                if (filters.status === "rascunho" && filters.lead_id) {
                   return opts.rascunhoJaExiste
-                    ? { data: { id: RASCUNHO_EXISTENTE_ID }, error: null }
+                    ? { data: { id: EXISTING_DRAFT_ID }, error: null }
                     : { data: null, error: null };
                 }
-                const achadas = propostasCriadas.filter((p) =>
-                  Object.entries(filtros).every(([c, v]) => c === "organization_id" || p[c] === v),
+                const achadas = createdProposals.filter((p) =>
+                  Object.entries(filters).every(([c, v]) => c === "organization_id" || p[c] === v),
                 );
                 return { data: achadas[0] ?? null, error: null };
               },
               then(resolve: (r: { data: unknown[]; error: null }) => void) {
                 resolve({
-                  data: propostasCriadas.filter((p) =>
-                    Object.entries(filtros).every(([c, v]) => c === "organization_id" || p[c] === v),
+                  data: createdProposals.filter((p) =>
+                    Object.entries(filters).every(([c, v]) => c === "organization_id" || p[c] === v),
                   ),
                   error: null,
                 });
               },
             };
-            return cadeia;
+            return chain;
           },
         };
       }
-      if (tabela === "catalog_products") {
+      if (table === "catalog_products") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
                 eq: () => ({
                   maybeSingle: async () => {
-                    const preco = opts.precoDoCatalogo === undefined ? 3000 : opts.precoDoCatalogo;
-                    return preco === null
+                    const price = opts.precoDoCatalogo === undefined ? 3000 : opts.precoDoCatalogo;
+                    return price === null
                       ? { data: null, error: null }
-                      : { data: { preco_cents: preco, moeda: opts.moedaDoCatalogo ?? "BRL" }, error: null };
+                      : { data: { preco_cents: price, moeda: opts.moedaDoCatalogo ?? "BRL" }, error: null };
                   },
                 }),
               }),
@@ -170,19 +167,19 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
           }),
         };
       }
-      if (tabela === "crm_proposal_items") {
+      if (table === "crm_proposal_items") {
         return {
-          insert: async (linhas: Record<string, unknown>[]) => {
+          insert: async (rows: Record<string, unknown>[]) => {
             if (opts.itensFalham) return { error: { message: "boom" } };
-            itensCriados.push(...linhas);
+            createdItems.push(...rows);
             return { error: null };
           },
         };
       }
-      if (tabela === "crm_lead_activities") {
+      if (table === "crm_lead_activities") {
         return { insert: async () => ({ error: null }) };
       }
-      if (tabela === "organizations") {
+      if (table === "organizations") {
         return {
           select: () => ({
             eq: () => ({
@@ -198,8 +195,8 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
                 },
                 error: null,
               }),
-              // D8 — `fusoDaOrganizacao` lê `timezone` com `maybeSingle`.
-              // D11 — `moedaDaOrganizacao` lê `currency` com `maybeSingle`.
+              // D8 — `fusoDaOrganizacao` reads `timezone` with `maybeSingle`.
+              // D11 — `moedaDaOrganizacao` reads `currency` with `maybeSingle`.
               maybeSingle: async () => ({
                 data: { timezone: opts.fusoDaOrganizacao ?? null, currency: opts.moedaDaOrganizacao ?? "BRL" },
                 error: null,
@@ -208,22 +205,18 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
           }),
         };
       }
-      throw new Error(`tabela não mockada neste teste: ${tabela}`);
+      throw new Error(`tabela não mockada neste teste: ${table}`);
     },
   };
   vi.mocked(createClient).mockResolvedValue(supabase as never);
-  // A compensação do item que falhou apaga pelo servidor (a RLS da 0464 não
-  // deixa `agent` apagar proposta).
-  // Sem `delete` no cliente da sessão acima: se a rota voltar a apagar por
-  // ele, o teste quebra em vez de passar pelo banco falso.
   vi.mocked(createAdminClient).mockReturnValue({
-    from: (tabela: string) => {
-      if (tabela !== "crm_proposals") throw new Error(`admin: tabela inesperada ${tabela}`);
+    from: (table: string) => {
+      if (table !== "crm_proposals") throw new Error(`admin: tabela inesperada ${table}`);
       return {
         delete: () => ({
           eq: () => ({
-            eq: async (_campo: string, id: string) => {
-              propostasExcluidas.push(id);
+            eq: async (_field: string, id: string) => {
+              deletedProposals.push(id);
               return { error: null };
             },
           }),
@@ -234,12 +227,12 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
 
   return {
     leadId: LEAD_ID,
-    propostasCriadas,
-    itensCriados,
-    propostasExcluidas,
-    async POST(corpo: unknown) {
+    propostasCriadas: createdProposals,
+    itensCriados: createdItems,
+    propostasExcluidas: deletedProposals,
+    async POST(requestBody: unknown) {
       const { POST } = await import("./route");
-      const res = await POST(pedido(corpo));
+      const res = await POST(request(requestBody));
       const body = await res.clone().json();
       return { status: res.status, body };
     },
@@ -255,179 +248,179 @@ function montarMundoDeProposta(opts: MundoOpts = {}) {
 describe("POST /api/v1/proposals", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("cria com status rascunho, numero/ano nulos, total calculado", async () => {
-    const mundo = montarMundoDeProposta();
-    const res = await mundo.POST({
-      lead_id: mundo.leadId,
+  it("creates a draft with null numero/ano and a calculated total", async () => {
+    const world = buildProposalWorld();
+    const res = await world.POST({
+      lead_id: world.leadId,
       titulo: "Site institucional",
       itens: [
-        { product_id: null, descricao: "Site", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
+        { product_id: null, descricao: "Website", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
       ],
     });
     expect(res.status).toBe(201);
-    const criada = mundo.propostasCriadas.at(-1);
-    expect(criada?.status).toBe("rascunho");
-    expect(criada?.numero).toBeNull();
-    expect(criada?.total_cents).toBe(800000);
+    const created = world.propostasCriadas.at(-1);
+    expect(created?.status).toBe("rascunho");
+    expect(created?.numero).toBeNull();
+    expect(created?.total_cents).toBe(800000);
   });
 
   it.each([
     ["2026-06-16T23:30:00Z", "2026-07-02"],
     ["2026-03-14T23:30:00Z", "2026-03-29"],
     ["2026-10-11T00:30:00+01:00", "2026-10-26"],
-  ])("valid_until omitido: soma 15 dias no calendário da organização a partir de %s (D8)", async (iso, esperado) => {
-    // Lisboa já está no dia seguinte no primeiro caso; nos outros dois,
-    // o prazo atravessa uma mudança de horário de verão.
+  ])("omitted valid_until: adds 15 days in the organization's calendar from %s (D8)", async (iso, expected) => {
+    // Lisbon is already on the next day in the first case; in the other two,
+    // the deadline crosses a daylight-saving-time change.
     vi.useFakeTimers();
     try {
       vi.setSystemTime(new Date(iso));
-      const mundo = montarMundoDeProposta({ fusoDaOrganizacao: "Europe/Lisbon" });
-      const res = await mundo.POST({
-        lead_id: mundo.leadId,
+      const world = buildProposalWorld({ fusoDaOrganizacao: "Europe/Lisbon" });
+      const res = await world.POST({
+        lead_id: world.leadId,
         titulo: "x",
         itens: [
-          { product_id: null, descricao: "Site", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
+          { product_id: null, descricao: "Website", quantidade: 1, preco_unitario_cents: 800000, desconto_cents: 0, position: 1000 },
         ],
       });
       expect(res.status).toBe(201);
-      const criada = mundo.propostasCriadas.at(-1);
-      expect(criada?.valid_until).toBe(esperado);
+      const created = world.propostasCriadas.at(-1);
+      expect(created?.valid_until).toBe(expected);
     } finally {
       vi.useRealTimers();
     }
   });
 
-  it("rejeita lead de OUTRA organização (422/404, nunca 500 silencioso)", async () => {
-    const mundo = montarMundoDeProposta({ leadPertenceAOutraOrg: true });
-    const res = await mundo.POST({ lead_id: mundo.leadId, titulo: "x", itens: [] });
+  it("rejects a lead from ANOTHER organization (422/404, never a silent 500)", async () => {
+    const world = buildProposalWorld({ leadPertenceAOutraOrg: true });
+    const res = await world.POST({ lead_id: world.leadId, titulo: "x", itens: [] });
     expect([404, 422]).toContain(res.status);
-    expect(mundo.propostasCriadas).toHaveLength(0);
+    expect(world.propostasCriadas).toHaveLength(0);
   });
 
-  it("papel viewer não cria (403)", async () => {
-    const mundo = montarMundoDeProposta({ papel: "viewer" });
-    const res = await mundo.POST({ lead_id: mundo.leadId, titulo: "x", itens: [] });
+  it("the viewer role cannot create (403)", async () => {
+    const world = buildProposalWorld({ papel: "viewer" });
+    const res = await world.POST({ lead_id: world.leadId, titulo: "x", itens: [] });
     expect(res.status).toBe(403);
   });
 
-  it("item com product_id: preço vem do catálogo, IGNORA o preço mandado no body (C3/D5)", async () => {
-    const mundo = montarMundoDeProposta({ precoDoCatalogo: 3000 });
-    const res = await mundo.POST({
-      lead_id: mundo.leadId, titulo: "Com catálogo",
+  it("for an item with product_id, uses the catalog price and IGNORES the body price (C3/D5)", async () => {
+    const world = buildProposalWorld({ precoDoCatalogo: 3000 });
+    const res = await world.POST({
+      lead_id: world.leadId, titulo: "Com catálogo",
       itens: [{ product_id: PRODUCT_ID, descricao: "Ignorado", quantidade: 1, preco_unitario_cents: 999999, desconto_cents: 0, position: 1000 }],
     });
     expect(res.status).toBe(201);
-    // total tem que refletir o preço do CATÁLOGO (3000), não o mandado (999999).
-    expect(mundo.propostasCriadas.at(-1)).toMatchObject({ total_cents: 3000, pricing_status: "catalog" });
-    expect(mundo.itensCriados.at(-1)).toMatchObject({ preco_unitario_cents: 3000 });
+    // The total must use the CATALOG price (3000), not the supplied price (999999).
+    expect(world.propostasCriadas.at(-1)).toMatchObject({ total_cents: 3000, pricing_status: "catalog" });
+    expect(world.itensCriados.at(-1)).toMatchObject({ preco_unitario_cents: 3000 });
   });
 
-  it("product_id que não existe na organização: 422, nada é gravado", async () => {
-    const mundo = montarMundoDeProposta({ precoDoCatalogo: null });
-    const res = await mundo.POST({
-      lead_id: mundo.leadId, titulo: "Produto inexistente",
-      itens: [{ product_id: PRODUCT_DE_OUTRA_ORG, descricao: "x", quantidade: 1, preco_unitario_cents: 100, desconto_cents: 0, position: 1000 }],
+  it("a product_id absent from the organization returns 422 and writes nothing", async () => {
+    const world = buildProposalWorld({ precoDoCatalogo: null });
+    const res = await world.POST({
+      lead_id: world.leadId, titulo: "Produto inexistente",
+      itens: [{ product_id: PRODUCT_FROM_OTHER_ORG, descricao: "x", quantidade: 1, preco_unitario_cents: 100, desconto_cents: 0, position: 1000 }],
     });
     expect(res.status).toBe(422);
-    expect(mundo.propostasCriadas).toHaveLength(0);
-    expect(mundo.itensCriados).toHaveLength(0);
+    expect(world.propostasCriadas).toHaveLength(0);
+    expect(world.itensCriados).toHaveLength(0);
   });
 
-  it("item sem product_id e sem preço: cria como rascunho 'a definir' (pricing_status missing)", async () => {
-    const mundo = montarMundoDeProposta();
-    const res = await mundo.POST({
-      lead_id: mundo.leadId, titulo: "A definir",
+  it("an item without product_id or price creates an 'to be determined' draft (pricing_status missing)", async () => {
+    const world = buildProposalWorld();
+    const res = await world.POST({
+      lead_id: world.leadId, titulo: "To be defined",
       itens: [{ product_id: null, descricao: "x", quantidade: 1, preco_unitario_cents: null, desconto_cents: 0, position: 1000 }],
     });
     expect(res.status).toBe(201);
-    expect(mundo.propostasCriadas.at(-1)).toMatchObject({ pricing_status: "missing", total_cents: 0 });
+    expect(world.propostasCriadas.at(-1)).toMatchObject({ pricing_status: "missing", total_cents: 0 });
   });
 
-  it("condicoes omitidas no body: usa default_conditions da organização (D7)", async () => {
-    const mundo = montarMundoDeProposta({ condicoesPadrao: "Válido por 15 dias corridos." });
-    const res = await mundo.POST({ lead_id: mundo.leadId, titulo: "Sem condições no body", itens: [] });
+  it("when condicoes is omitted from the body, uses the organization's default_conditions (D7)", async () => {
+    const world = buildProposalWorld({ condicoesPadrao: "Válido por 15 dias corridos." });
+    const res = await world.POST({ lead_id: world.leadId, titulo: "Sem condições no body", itens: [] });
     expect(res.status).toBe(201);
-    expect(mundo.propostasCriadas.at(-1)).toMatchObject({ condicoes: "Válido por 15 dias corridos." });
+    expect(world.propostasCriadas.at(-1)).toMatchObject({ condicoes: "Válido por 15 dias corridos." });
   });
 
-  it("negócio já tem rascunho aberto: 409 com o id do rascunho existente, nada duplicado", async () => {
-    const mundo = montarMundoDeProposta({ rascunhoJaExiste: true });
-    const res = await mundo.POST({ lead_id: mundo.leadId, titulo: "Duplicado", itens: [] });
+  it("an existing open draft returns 409 with its ID and does not create a duplicate", async () => {
+    const world = buildProposalWorld({ rascunhoJaExiste: true });
+    const res = await world.POST({ lead_id: world.leadId, titulo: "Duplicado", itens: [] });
     expect(res.status).toBe(409);
-    expect(res.body.error.details?.rascunho_aberto_id).toBe(RASCUNHO_EXISTENTE_ID);
-    expect(mundo.propostasCriadas).toHaveLength(0);
+    expect(res.body.error.details?.rascunho_aberto_id).toBe(EXISTING_DRAFT_ID);
+    expect(world.propostasCriadas).toHaveLength(0);
   });
 
-  it("corrida: dois cliques quase simultâneos — a pré-checagem não pega, mas o índice único (23505) do INSERT devolve 409, não 500 (revisão C3, I4)", async () => {
-    const mundo = montarMundoDeProposta({ insercaoColide23505: true });
-    const res = await mundo.POST({ lead_id: mundo.leadId, titulo: "x", itens: [] });
+  it("race: near-simultaneous clicks bypass the pre-check, but the INSERT unique index (23505) returns 409, not 500 (C3 review, I4)", async () => {
+    const world = buildProposalWorld({ insercaoColide23505: true });
+    const res = await world.POST({ lead_id: world.leadId, titulo: "x", itens: [] });
     expect(res.status).toBe(409);
-    expect(mundo.propostasCriadas).toHaveLength(0);
+    expect(world.propostasCriadas).toHaveLength(0);
   });
 
-  it("grava a MOEDA DA ORGANIZAÇÃO na proposta, não sempre BRL (D11)", async () => {
-    const mundo = montarMundoDeProposta({ moedaDaOrganizacao: "USD" });
-    const res = await mundo.POST({ lead_id: mundo.leadId, titulo: "x", itens: [] });
+  it("saves the ORGANIZATION CURRENCY on the proposal instead of always using BRL (D11)", async () => {
+    const world = buildProposalWorld({ moedaDaOrganizacao: "USD" });
+    const res = await world.POST({ lead_id: world.leadId, titulo: "x", itens: [] });
     expect(res.status).toBe(201);
-    expect(mundo.propostasCriadas.at(-1)).toMatchObject({ moeda: "USD" });
+    expect(world.propostasCriadas.at(-1)).toMatchObject({ moeda: "USD" });
   });
 
-  it("item de catálogo em moeda diferente da organização: 422, nada gravado", async () => {
-    const mundo = montarMundoDeProposta({ moedaDaOrganizacao: "BRL", moedaDoCatalogo: "USD", precoDoCatalogo: 3000 });
-    const res = await mundo.POST({
-      lead_id: mundo.leadId, titulo: "x",
+  it("a catalog item in a different currency from the organization returns 422 and writes nothing", async () => {
+    const world = buildProposalWorld({ moedaDaOrganizacao: "BRL", moedaDoCatalogo: "USD", precoDoCatalogo: 3000 });
+    const res = await world.POST({
+      lead_id: world.leadId, titulo: "x",
       itens: [{ product_id: PRODUCT_ID, descricao: "x", quantidade: 1, preco_unitario_cents: 100, desconto_cents: 0, position: 1000 }],
     });
     expect(res.status).toBe(422);
-    expect(mundo.propostasCriadas).toHaveLength(0);
-    expect(mundo.itensCriados).toHaveLength(0);
+    expect(world.propostasCriadas).toHaveLength(0);
+    expect(world.itensCriados).toHaveLength(0);
   });
 
-  it("falha ao gravar os itens: a proposta recém-criada é APAGADA, não fica rascunho vazio travando o negócio (revisão C3, I2)", async () => {
-    const mundo = montarMundoDeProposta({ itensFalham: true });
-    const res = await mundo.POST({
-      lead_id: mundo.leadId,
+  it("if saving items fails, DELETES the new proposal instead of leaving an empty draft that blocks the deal (C3 review, I2)", async () => {
+    const world = buildProposalWorld({ itensFalham: true });
+    const res = await world.POST({
+      lead_id: world.leadId,
       titulo: "x",
       itens: [{ product_id: null, descricao: "x", quantidade: 1, preco_unitario_cents: 100, desconto_cents: 0, position: 1000 }],
     });
     expect(res.status).toBe(500);
-    expect(mundo.propostasExcluidas).toEqual([mundo.propostasCriadas.at(-1)?.id]);
+    expect(world.propostasExcluidas).toEqual([world.propostasCriadas.at(-1)?.id]);
   });
 });
 
 describe("GET /api/v1/proposals", () => {
-  it("lista só as propostas da organização ativa", async () => {
-    const mundo = montarMundoDeProposta();
-    const res = await mundo.GET();
+  it("lists only proposals from the active organization", async () => {
+    const world = buildProposalWorld();
+    const res = await world.GET();
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.data)).toBe(true);
   });
 
-  it("filtra por lead_id quando informado (D10 — tela de excluir negócio)", async () => {
-    const mundo = montarMundoDeProposta();
-    await mundo.POST({
-      lead_id: mundo.leadId, titulo: "do lead", itens: [
+  it("filters by lead_id when supplied (D10 — deal deletion UI)", async () => {
+    const world = buildProposalWorld();
+    await world.POST({
+      lead_id: world.leadId, titulo: "do lead", itens: [
         { product_id: null, descricao: "x", quantidade: 1, preco_unitario_cents: 100, desconto_cents: 0, position: 1000 },
       ],
     });
-    const res = await mundo.GET(`?lead_id=${mundo.leadId}`);
+    const res = await world.GET(`?lead_id=${world.leadId}`);
     expect(res.status).toBe(200);
-    expect(res.body.data.every((p: { lead_id: string }) => p.lead_id === mundo.leadId)).toBe(true);
+    expect(res.body.data.every((p: { lead_id: string }) => p.lead_id === world.leadId)).toBe(true);
 
-    const semFiltro = await mundo.GET(`?lead_id=algum-outro-id-que-nao-existe`);
-    expect(semFiltro.body.data).toEqual([]);
+    const withoutFilter = await world.GET(`?lead_id=algum-outro-id-que-nao-existe`);
+    expect(withoutFilter.body.data).toEqual([]);
   });
 });
 
-describe("GET /api/v1/proposals — capacidade desligada", () => {
-  it("organização com propostas desligadas: 404, sem listar nada", async () => {
-    const mundo = montarMundoDeProposta();
-    vi.mocked(sePropostasDesligadas).mockResolvedValueOnce(
+describe("GET /api/v1/proposals — capability disabled", () => {
+  it("an organization with proposals disabled receives 404 and no list", async () => {
+    const world = buildProposalWorld();
+    vi.mocked(ifProposalsDisabled).mockResolvedValueOnce(
       new Response(JSON.stringify({ error: { code: "not_found", message: "Not found." } }), {
         status: 404,
       }) as never,
     );
-    const res = await mundo.GET();
+    const res = await world.GET();
     expect(res.status).toBe(404);
     expect(res.body).toMatchObject({ error: { code: "not_found" } });
   });

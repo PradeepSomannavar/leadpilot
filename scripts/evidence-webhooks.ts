@@ -1,0 +1,69 @@
+
+import * as fs from "node:fs";
+import * as path from "node:path";
+
+import { chromium } from "@playwright/test";
+
+const APP = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
+const DESTINATION = path.join(process.cwd(), "evidence", "webhooks-history-and-ai");
+
+async function main(): Promise<void> {
+  fs.mkdirSync(DESTINATION, { recursive: true });
+  const creds = JSON.parse(fs.readFileSync(".e2e-creds.json", "utf8")) as {
+    password: string;
+    users: Record<string, { email: string }>;
+  };
+
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+
+  await page.goto(`${APP}/login`);
+  await page.locator("#email").fill(creds.users.manager!.email);
+  await page.locator("#password").fill(creds.password);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.waitForURL(/\/app\//);
+
+  await page.goto(`${APP}/app/webhooks`);
+
+  await page.getByRole("tab", { name: "Leads recebidos" }).click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(DESTINATION, "01-leads-received.png"), fullPage: false });
+
+
+  const firstLocal = page.getByRole("row").nth(1).getByRole("button").first();
+  if (await firstLocal.count()) {
+    await firstLocal.click();
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: path.join(DESTINATION, "02-lead-capture-details.png") });
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+  }
+
+  await page.getByRole("tab", { name: "Atividade" }).click();
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: path.join(DESTINATION, "03-activity-says-falhou.png") });
+
+
+  await page.getByRole("tab", { name: "Automações" }).click();
+  await page.getByRole("button", { name: /Nova automação/ }).click();
+  const editor = page.getByRole("dialog");
+  await editor.getByRole("combobox").first().click();
+  await page.getByRole("option", { name: /contato novo \(webhook\)/i }).click();
+  await editor.getByRole("combobox").filter({ hasText: "Adicionar ação" }).click();
+  await page.getByRole("option", { name: "Mensagem escrita pela IA" }).click();
+  await editor
+    .locator("#ai-instruction")
+    .fill(
+      "Agradeça citando o segmento que a pessoa informou, mostre em uma frase como resolvemos a dificuldade que ela descreveu, e pergunte qual o melhor horário para conversar.",
+    );
+  await page.waitForTimeout(600);
+  await page.screenshot({ path: path.join(DESTINATION, "04-action-message-through-ai.png") });
+
+  await browser.close();
+  console.log(`evidência em ${DESTINATION}`);
+}
+
+void main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

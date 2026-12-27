@@ -17,9 +17,8 @@ import { useT } from "@/hooks/i18n/useT";
 import type { ConfigOf } from "./shared";
 
 /**
- * Puxa uma skill instalada em paralelo ao passo do fluxo (nó `skill`). O
- * seletor lê as skills instaladas da organização; trata carregando/vazio/erro
- * em vez de mostrar um campo vazio sem explicação.
+ * Invokes an installed skill alongside the flow step (`skill` node). The
+ * selector reads the organization's installed skills;
  */
 export function SkillForm({
   config,
@@ -33,11 +32,11 @@ export function SkillForm({
   const [error, setError] = useState<string | null>(null);
   const { data, isLoading, isError } = useSkills();
 
-  const commit = (nome: string) => {
-    setValue(nome);
-    const parsed = skillConfigSchema.safeParse({ skill_name: nome });
+  const commit = (name: string) => {
+    setValue(name);
+    const parsed = skillConfigSchema.safeParse({ skill_name: name });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -47,17 +46,17 @@ export function SkillForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="skill-name">{t("Skill a puxar neste passo")}</Label>
+        <Label htmlFor="skill-name">{t("Skill to pull in this step")}</Label>
         {isLoading ? (
-          <p className="text-xs text-text-muted">{t("Carregando suas skills…")}</p>
+          <p className="text-xs text-text-muted">{t("Loading your skills…")}</p>
         ) : isError || !data?.installed?.length ? (
           <p className="text-xs text-text-muted">
-            {t("Você ainda não tem skills instaladas. Instale em IA → Skills.")}
+            {t("You don't have any skills installed yet. Install them in AI → Skills.")}
           </p>
         ) : (
           <Select value={value} onValueChange={commit}>
             <SelectTrigger id="skill-name">
-              <SelectValue placeholder={t("Escolha uma skill")} />
+              <SelectValue placeholder={t("Choose a skill")} />
             </SelectTrigger>
             <SelectContent>
               {data.installed.map((s) => (

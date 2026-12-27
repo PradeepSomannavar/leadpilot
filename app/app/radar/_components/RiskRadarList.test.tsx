@@ -3,7 +3,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { RiskRadarList, destinoDaDemandaSemPasso } from "./RiskRadarList";
+import { RiskRadarList, requestWithoutNextStepDestination } from "./RiskRadarList";
 import { useAtRiskLeads } from "@/hooks/leads/useAtRiskLeads";
 
 vi.mock("@/hooks/leads/useAtRiskLeads", () => ({ useAtRiskLeads: vi.fn() }));
@@ -21,10 +21,10 @@ const BASE = {
   propostas_vencidas_sem_retomada: [],
 };
 
-describe("RiskRadarList — propostas vencidas sem retomada (N3)", () => {
+describe("RiskRadarList — expired proposals without follow-up (N3)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("lista populada: mostra a seção nova com link para a proposta", async () => {
+  it("populated list: shows the new section with a proposal link", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: {
         ...BASE,
@@ -40,7 +40,7 @@ describe("RiskRadarList — propostas vencidas sem retomada (N3)", () => {
     expect(screen.getByRole("link", { name: /0042\/2026/ })).toHaveAttribute("href", "/app/proposals/prop-1");
   });
 
-  it("lista vazia: esconde a seção", async () => {
+  it("empty list: hides the section", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: { ...BASE, sem_proximo_passo: [{ id: "d1", contact_id: "c1", contact_name: "X", aberta_em: "2026-01-01", horas_aberta: 5, origem: "y", conversation_id: null }] },
       isLoading: false,
@@ -49,7 +49,7 @@ describe("RiskRadarList — propostas vencidas sem retomada (N3)", () => {
     expect(screen.queryByTestId("radar-propostas-vencidas")).not.toBeInTheDocument();
   });
 
-  it("só há proposta vencida (sem lead frio nem demanda): NÃO mostra o vazio", async () => {
+  it("only an expired proposal (no cold lead or request): does NOT show the empty state", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: {
         ...BASE,
@@ -65,10 +65,10 @@ describe("RiskRadarList — propostas vencidas sem retomada (N3)", () => {
   });
 });
 
-describe("RiskRadarList — demanda sem próximo passo clicável (#2035 · Parte 1)", () => {
+describe("RiskRadarList — request without a clickable next step (#2035 · Part 1)", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("item VIRA LINK para a conversa vigente quando ela existe", async () => {
+  it("item BECOMES A LINK to the current conversation when one exists", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: {
         ...BASE,
@@ -93,7 +93,7 @@ describe("RiskRadarList — demanda sem próximo passo clicável (#2035 · Parte
     );
   });
 
-  it("sem conversa, o item VIRA LINK para a ficha do contato", async () => {
+  it("without a conversation, the item BECOMES A LINK to the contact record", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: {
         ...BASE,
@@ -118,17 +118,17 @@ describe("RiskRadarList — demanda sem próximo passo clicável (#2035 · Parte
     );
   });
 
-  it("o resolver puro escolhe inbox se há conversa, ficha se não há", () => {
-    expect(destinoDaDemandaSemPasso({ contact_id: "c1", conversation_id: "conv-9" })).toBe(
+  it("the pure resolver chooses inbox with a conversation, otherwise the contact record", () => {
+    expect(requestWithoutNextStepDestination({ contact_id: "c1", conversation_id: "conv-9" })).toBe(
       "/app/inbox?id=conv-9",
     );
-    expect(destinoDaDemandaSemPasso({ contact_id: "c1", conversation_id: null })).toBe(
+    expect(requestWithoutNextStepDestination({ contact_id: "c1", conversation_id: null })).toBe(
       "/app/contacts/c1",
     );
   });
 });
 
-describe("#3062 — o item SEM conversa abre o quadro do funil JÁ com o negócio", () => {
+describe("#3062 — the item WITHOUT a conversation opens the pipeline board ALREADY showing the deal", () => {
   beforeEach(() => vi.clearAllMocks());
 
   // A linha do radar chama `useQueryClient` (é ela que invalida a lista ao
@@ -159,7 +159,7 @@ describe("#3062 — o item SEM conversa abre o quadro do funil JÁ com o negóci
     pipeline_id: "p-42",
   };
 
-  it("o link leva ao quadro do funil certo e com o `?lead=` do negócio", async () => {
+  it("the link goes to the correct pipeline board with the deal's `?lead=`", async () => {
     // Antes o destino era `/app/pipelines/p-42` puro: abria o quadro certo, mas
     // no card errado — a pessoa tinha de procurar o negócio entre as colunas.
     vi.mocked(useAtRiskLeads).mockReturnValue({
@@ -174,10 +174,7 @@ describe("#3062 — o item SEM conversa abre o quadro do funil JÁ com o negóci
     );
   });
 
-  it("no celular, sem ação nenhuma a faixa de ações some em vez de sobrar vazia", async () => {
-    // A seta é `max-md:hidden`: sem "Assumir" nem compromisso a faixa não tem
-    // nada visível no celular, e com `max-md:pb-3` ela somava 12px vazios. O
-    // jsdom não calcula layout, então o teste cobra a CLASSE.
+  it("on mobile, without actions the action bar disappears instead of remaining empty", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: { ...BASE, items: [SEM_CONVERSA], total: 1 },
       isLoading: false,
@@ -188,7 +185,7 @@ describe("#3062 — o item SEM conversa abre o quadro do funil JÁ com o negóci
     expect(faixa.classList.contains("max-md:pb-3")).toBe(false);
   });
 
-  it("no celular, com \"Assumir\" a faixa de ações desce para baixo do título", async () => {
+  it("on mobile, with \"Assumir\" the action bar moves below the title", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: { ...BASE, items: [{ ...SEM_CONVERSA, conversation_id: "conv-7" }], total: 1 },
       isLoading: false,
@@ -201,7 +198,7 @@ describe("#3062 — o item SEM conversa abre o quadro do funil JÁ com o negóci
     expect(faixa.classList.contains("max-md:pb-3")).toBe(true);
   });
 
-  it("com conversa o destino continua sendo o inbox — o `?lead=` não rouba o caso", async () => {
+  it("with a conversation, the destination stays the inbox — `?lead=` does not take over", async () => {
     vi.mocked(useAtRiskLeads).mockReturnValue({
       data: { ...BASE, items: [{ ...SEM_CONVERSA, conversation_id: "conv-7" }], total: 1 },
       isLoading: false,

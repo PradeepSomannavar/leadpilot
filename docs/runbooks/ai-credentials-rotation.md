@@ -1,36 +1,36 @@
-# Runbook — Rotação da AES key (`AI_CRED_AES_KEY`)
+# Runbook — AES key rotation (`AI_CRED_AES_KEY`)
 
-Aplica-se a `ai_provider_credentials.api_key_encrypted` (cifragem AES-256-GCM).
-Plaintext da key BYO **nunca** sai do DB cifrado depois do POST de criação;
-o que rotacionamos aqui é a **master key** que cifra essas BYO keys.
+Applies to `ai_provider_credentials.api_key_encrypted` (AES-256-GCM encryption).
+Plaintext of the BYO key **never** leaves the encrypted DB after the creation POST;
+what we rotate here is the **master key** that encrypts these BYO keys.
 
-## Quando rotacionar
-- Suspeita de exposição da `AI_CRED_AES_KEY` (vazamento de env var, leak de logs).
-- Política de rotação anual (default).
-- Saída de engenheiro com acesso ao `.env` da instalação.
+## When to rotate
+- Suspected exposure of `AI_CRED_AES_KEY` (env var leak, log leak).
+- Annual rotation policy (default).
+- Engineer exit with access to `.env` of the installation.
 
-## Pré-requisitos
-- Acesso ao `.env` da instalação e à possibilidade de recriar os contêineres do CRM.
-- `psql` direto ou Supabase Studio com service role.
-- Janela de manutenção curta (≤5 min) ou estratégia online (descrita abaixo).
+## Prerequisites
+- Access to the installation `.env` and the ability to recreate CRM containers.
+- `psql` direct or Supabase Studio with service role.
+- Short maintenance window (≤5 min) or online strategy (described below).
 
-## Estratégia online (zero-downtime)
-A migration introduz `api_key_encrypted_v2`, `api_key_iv_v2`, `api_key_tag_v2` e
-um campo `key_version smallint`. O runtime tenta a v2 primeiro; se nula cai pra
-v1. Backfill é feito por job que decifra com a key antiga e recifra com a nova.
+## Online strategy (zero-downtime)
+The migration introduces `api_key_encrypted_v2`, `api_key_iv_v2`, `api_key_tag_v2` and
+an `key_version smallint` field. The runtime tries v2 first; if null it falls to
+v1. Backfill is done by a job that decrypts with the old key and encrypts with the new one.
 
-> Esta estrutura **ainda não está implementada** — quando precisarmos rotacionar
-> abrimos a migration. Por ora a ferramenta abaixo cobre o caso emergencial.
+> This structure is **not yet implemented** — when we need to rotate
+> we open the migration. For now, the tool below covers the emergency case.
 
-## Estratégia offline (manutenção curta — usar em emergência)
+## Offline strategy (short maintenance — use in emergency)
 
-1. Tire a app do ar durante a janela, parando os contêineres do CRM. **Não há chave de
-   manutenção no código:** a página `app/503/page.tsx` existe e é pública
-   (`lib/auth/public-paths.ts`), mas nada no repositório coloca a instalação nela.
-2. Gere a nova key local: `openssl rand -base64 32` → `NEW_AES_KEY`.
-3. Mantenha a antiga em mãos como `OLD_AES_KEY`.
-4. Rode o script de rotação (a ser implementado em
-   `scripts/rotate-ai-cred-aes-key.ts` — não existe ainda; ver follow-up):
+1. Take the app offline during the window, stopping CRM containers. **No key
+   code maintenance:** the page `app/503/page.tsx` exists and is public
+   (`lib/auth/public-paths.ts`), but nothing in the repository puts the install in it.
+2. Generate the new local key: `openssl rand -base64 32` → `NEW_AES_KEY`.
+3. Keep the old one on hand like `OLD_AES_KEY`.
+4. Run the rotation script (to be implemented in
+   `scripts/rotate-ai-cred-aes-key.ts` — does not exist yet; see follow-up):
    ```bash
    AI_CRED_AES_KEY_OLD=$OLD_AES_KEY \
    AI_CRED_AES_KEY=$NEW_AES_KEY \
@@ -38,36 +38,36 @@ v1. Backfill é feito por job que decifra com a key antiga e recifra com a nova.
    ```
    O script:
    - SELECT id, provider, label, api_key_encrypted, api_key_iv, api_key_tag
-   - Decifra com `OLD`
-   - Cifra com `NEW`
+   - Decipher with `OLD`
+   - Cipher with `NEW`
    - UPDATE ai_provider_credentials SET ... WHERE id = $1
-5. Atualize `AI_CRED_AES_KEY` no `.env` da instalação e recrie os contêineres — env var
-   é lida no boot, então editar o arquivo sozinho não troca chave nenhuma. Quem recria
-   tudo é `bash hostgator-setup-kit/update.sh`, que roda o `up -d` sem nomear serviço;
-   à mão, o comando (e a armadilha dos **dois** `-f` num host com proxy reverso próprio)
-   está em [`deploy.md`](deploy.md).
-6. Suba os contêineres do CRM de volta.
-7. Apague `AI_CRED_AES_KEY_OLD` de qualquer lugar persistido.
+5. Update `AI_CRED_AES_KEY` in `.env` of the installation and recreate the containers — env var
+is read at boot, so editing the file alone does not change any key. Who recreates
+everything is `bash hostgator-setup-kit/update.sh`, which runs `up -d` without naming a service;
+at hand, the command (and the trap of **two** `-f` on a host with its own reverse proxy)
+is at [`deploy.md`](deploy.md).
+6. Upload the CRM containers back up.
+7. Delete `AI_CRED_AES_KEY_OLD` from anywhere persisted.
 
-## Smoke test pós-rotação
-- `GET /api/v1/ai/credentials` retorna a lista normal (não toca em decrypt).
-- `POST /api/v1/ai/credentials/<id>/revalidate` retorna 200 e `validated_at` recente.
-- Runtime de agent (S-13.08) consegue executar 1 run completa.
+## Smoke test post-rotation
+- `GET /api/v1/ai/credentials` returns the normal list (does not touch decrypt).
+- `POST /api/v1/ai/credentials/<id>/revalidate` returns 200 and a recent `validated_at`.
+- Agent runtime (S-13.08) can execute 1 complete run.
 
-## Hardening contínuo
+## Continuous Hardening
 
-- Sentry `beforeSend` deve strippar campos sensíveis: `api_key`, `Authorization`,
+- Sentry `beforeSend` must strip sensitive fields: `api_key`, `Authorization`,
   `x-api-key`, `AI_CRED_AES_KEY`. Verifique o init do Sentry e adicione regex se
-  faltarem (a remoção genérica por path em request body já está em prod).
-- Code review reject pra qualquer `console.log` que possa receber `api_key` ou
-  ciphertext. `loadCredential()` retorna o plaintext com escopo curto — não
+are missing (generic removal by path in request body is already in prod).
+- Code review must reject any `console.log` that could receive `api_key` or
+ciphertext. `loadCredential()` returns plaintext with short scope — no
   passe o objeto inteiro adiante.
-- `last4` é o único discriminador exposto na UI; nunca exponha `api_key_iv`,
+- `last4` is the only discriminator exposed in the UI; never expose `api_key_iv`,
   `api_key_tag` ou `api_key_encrypted` via API.
 
-## Emergência: revogar uma key BYO
-Se um cliente reportar que a key BYO dele vazou (não a master key):
+## Emergency: revoke a BYO key
+If a customer reports that their BYO key has been leaked (not the master key):
 - `DELETE /api/v1/ai/credentials/:id` ou flip `is_active=false` via DBA.
-- Cliente roda fluxo normal de criação com nova key.
-- A versão de agent que usa a credential deletada para de rodar (FK ON DELETE
-  RESTRICT garante consistência — endpoint DELETE bloqueia se publicada).
+- Client runs normal creation flow with new key.
+- The agent version that uses the deleted credential stops running (FK ON DELETE
+RESTRICT ensures consistency — DELETE endpoint blocks if published).

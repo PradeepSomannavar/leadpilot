@@ -29,7 +29,7 @@
 -- ponto já é o rótulo novo.
 --
 -- O FORMATO (`Cliente Anonimizado #` + 8 dígitos hexadecimais) não muda: o
--- prefixo é o que `lib/escalacao/texto-do-aviso.ts` usa para não cortar o rótulo
+-- prefixo é o que `lib/escalation/notice-text.ts` usa para não cortar o rótulo
 -- no primeiro token, e o regex de 8 hex casava com o sufixo novo também.
 --
 -- ─── `messages.external_id` ─────────────────────────────────────────────────────────────────
@@ -53,10 +53,10 @@
 -- `baseline.sql`, ANTES do bloco da VARREDURA anon (0116), que proíbe
 -- `create function` depois dela.
 --
--- Evidência: `tests/invariants/lgpd-rotulo-opaco-e-external-id.test.ts` (efeito
+-- Evidência: `tests/invariants/lgpd-label-opaco-and-external-id.test.ts` (efeito
 -- no banco: rótulo não deriva do id, mesmo valor em todas as tabelas,
 -- `external_id` zerado e a linha de pé) e
--- `tests/unit/cascata-lgpd-rotulo-opaco-e-external-id.test.ts` (a última
+-- `tests/unit/cascata-lgpd-label-opaco-and-external-id.test.ts` (a última
 -- definição do baseline e da cadeia são as que mudam).
 
 create or replace function public.fn_lgpd_rotulo_anonimizado(p_contact_id uuid)

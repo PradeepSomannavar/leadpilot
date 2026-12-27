@@ -1,0 +1,85 @@
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import { expect, it, vi } from "vitest";
+
+import { sendThroughOrganizationAccount, verifyDomainInResend } from "./organization-resend";
+
+it("SDK delivers each account's sender and key to the receiver without mixing organizations", async () => {
+  const receivedItems: { metodo: string; caminho: string; authHash: string; corpo: unknown }[] = [];
+  const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+  const receiver = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of req) chunks.push(Buffer.from(chunk));
+    const body = Buffer.concat(chunks).toString("utf8");
+    receivedItems.push({
+      metodo: req.method ?? "",
+      caminho: req.url ?? "",
+      authHash: hash(req.headers.authorization ?? ""),
+      corpo: body ? JSON.parse(body) : null,
+    });
+    res.setHeader("Content-Type", "application/json");
+    res.end(
+      JSON.stringify(
+        req.url === "/domains"
+          ? {
+              data: [{ id: "dominio-a", name: "empresa-a.example", status: "verified" }],
+              has_more: false,
+            }
+          : { id: `receiver-${receivedItems.length}` },
+      ),
+    );
+  });
+  await new Promise<void>((resolve, reject) => {
+    receiver.once("error", reject);
+    receiver.listen(0, "127.0.0.1", resolve);
+  });
+  const addressLocal = receiver.address();
+  if (!addressLocal || typeof addressLocal === "string") throw new Error("receiver sem porta TCP");
+  vi.stubEnv("RESEND_BASE_URL", `http://127.0.0.1:${addressLocal.port}`);
+  try {
+    await expect(
+      verifyDomainInResend("re_sintetica_org_a", "envio@empresa-a.example"),
+    ).resolves.toEqual({ ok: true });
+    for (const org of ["a", "b"]) {
+      await expect(
+        sendThroughOrganizationAccount(
+          { apiKey: `re_sintetica_org_${org}`, fromEmail: `envio@empresa-${org}.example` },
+          {
+            to: `cliente-${org}@destino.example`,
+            subject: "Assunto sintético",
+            html: "<p>Olá</p>",
+            text: "Olá",
+            fromName: `Empresa ${org}`,
+            replyTo: `resposta-${org}@outro.example`,
+          },
+        ),
+      ).resolves.toMatchObject({ ok: true, id: expect.stringMatching(/^receiver-/) });
+    }
+    expect(receivedItems).toHaveLength(3);
+    expect(receivedItems[0]).toMatchObject({
+      metodo: "GET",
+      caminho: "/domains",
+      authHash: hash("Bearer re_sintetica_org_a"),
+    });
+    for (const [index, org] of ["a", "b"].entries()) {
+      expect(receivedItems[index + 1]).toMatchObject({
+        metodo: "POST",
+        caminho: "/emails",
+        authHash: hash(`Bearer re_sintetica_org_${org}`),
+        corpo: {
+          from: `Empresa ${org} <envio@empresa-${org}.example>`,
+          to: `cliente-${org}@destino.example`,
+          reply_to: `resposta-${org}@outro.example`,
+          html: "<p>Olá</p>",
+          text: "Olá",
+        },
+      });
+    }
+  } finally {
+    vi.unstubAllEnvs();
+    await new Promise<void>((resolve, reject) => {
+      receiver.close((error) => (error ? reject(error) : resolve()));
+      receiver.closeAllConnections();
+    });
+  }
+});

@@ -9,7 +9,7 @@ vi.mock("@/hooks/ai/useCases", async () => {
   return { ...actual, useCases: (...args: unknown[]) => useCasesMock(...args) };
 });
 
-// CaseDetail é testado à parte; aqui só a lista importa.
+
 vi.mock("@/app/app/ai/cases/_components/CaseDetail", () => ({
   CaseDetail: () => null,
 }));
@@ -21,7 +21,7 @@ function wrap(ui: React.ReactNode) {
 }
 
 describe("CaseList", () => {
-  it("renderiza os casos com o rótulo pt-br do status (nunca o enum cru)", () => {
+  it("renders cases with the pt-br status label (never the raw enum)", () => {
     useCasesMock.mockReturnValue({
       isLoading: false,
       data: {
@@ -56,13 +56,13 @@ describe("CaseList", () => {
     render(wrap(<CaseList />));
 
     expect(screen.getByText("Cliente pede desconto acima do permitido")).toBeInTheDocument();
-    expect(screen.getByText("Aguardando você")).toBeInTheDocument();
-    expect(screen.getByText("Aguardando o cliente")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for you")).toBeInTheDocument();
+    expect(screen.getByText("Waiting for the client")).toBeInTheDocument();
     expect(screen.queryByText("awaiting_human")).not.toBeInTheDocument();
     expect(screen.queryByText("awaiting_lead")).not.toBeInTheDocument();
   });
 
-  it("estado vazio ensina o que é um caso", () => {
+  it("empty state teaches what a case is", () => {
     useCasesMock.mockReturnValue({
       isLoading: false,
       data: { open_count: 0, cases: [] },
@@ -70,15 +70,15 @@ describe("CaseList", () => {
 
     render(wrap(<CaseList />));
 
-    expect(screen.getByText("Nenhum caso aberto")).toBeInTheDocument();
-    // O membro achou que o repasse para humano cairia aqui (DES-49): o texto diz
-    // quem abre caso (o interruptor exato) e para onde vai a conversa passada a uma pessoa.
-    const explicacao = screen.getByText(/os casos aparecem aqui/i);
-    expect(explicacao.textContent).toContain(
-      '"Deixar o agente pedir uma tarefa a alguém e seguir conversando"',
+    expect(screen.getByText("No open cases")).toBeInTheDocument();
+
+
+    const explanation = screen.getByText(/Cases show up here when a published agent with "Let the agent ask someone for a task and keep talking" turned on asks you for something\./i);
+    expect(explanation.textContent).toContain(
+      'Cases show up here when a published agent with "Let the agent ask someone for a task and keep talking" turned on asks you for something.',
     );
-    expect(explicacao.textContent).toMatch(/agente publicado/);
-    expect(explicacao.textContent).toMatch(/vai para o Inbox/);
+    expect(explanation.textContent).toContain("a published agent");
+    expect(explanation.textContent).toContain("go to the Inbox");
     expect(screen.queryByText(/quando a ia precisar de você/i)).not.toBeInTheDocument();
   });
 });

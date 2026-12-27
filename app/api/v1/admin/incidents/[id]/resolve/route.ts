@@ -1,17 +1,10 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/admin/incidents/[id]/resolve (S-11.11)
- *
- * Resolves an incident. Requires platform admin.
- * Body: { resolution_note: string (≥10 chars) }
- * 404 if not found; 409 if already resolved.
- * Audits incident.resolved + emits event_log domain event.
- */
+/** POST /api/v1/admin/incidents/[id]/resolve (S-11.11) */
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdminEscrita, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdminWrite, type PlatformAdminContext } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -19,8 +12,8 @@ import { audit } from "@/lib/audit";
 const bodySchema = z.object({
   resolution_note: z
     .string()
-    .min(10, "Nota de resolução deve ter ao menos 10 caracteres")
-    .max(1000, "Nota de resolução deve ter no máximo 1000 caracteres"),
+    .min(10, "The resolution note must have at least 10 characters")
+    .max(1000, "The resolution note must have at most 1000 characters"),
 });
 
 export async function POST(
@@ -35,9 +28,9 @@ export async function POST(
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   let body: z.infer<typeof bodySchema>;

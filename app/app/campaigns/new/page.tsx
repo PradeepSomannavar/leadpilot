@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { NovaCampanha } from "./_client";
+import { NewCampaign } from "./_client";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Nova campanha" };
+export const metadata: Metadata = { title: "New campaign" };
 
-export default async function NovaCampanhaPage() {
-  // Doc 305 (A): a opção "E-mail" segue o módulo `campanha_por_email`, desligado de fábrica.
-  return <NovaCampanha emailLigado={await moduloLigado(createAdminClient(), "campanha_por_email")} />;
+export default async function NewCampaignPage() {
+  // Doc 305 (A): the "E-mail" option follows the `campanha_por_email` module, disabled by default.
+  return <NewCampaign emailLigado={await isModuleEnabled(createAdminClient(), "campanha_por_email")} />;
 }

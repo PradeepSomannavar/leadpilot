@@ -1,27 +1,18 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { MODOS_DE_VALOR_DA_VENDA, VALORES_DE_CATEGORIA } from "@/lib/conversoes/regras-google";
+import { SALE_VALUE_MODES, CATEGORY_VALUES } from "@/lib/conversions/google-rules";
 
-/**
- * Salva PARA ONDE o Google Ads reporta — a conta e a ação de conversão.
- *
- * Irmã de `updateAdPlatformConnection.ts` (a da Meta), separada porque o
- * refresh token não entra aqui: ele chega pelo fluxo OAuth
- * (`/api/v1/plataformas-de-anuncio/google/connect` → `.../callback`), que é a
- * ÚNICA porta de escrita dele. Esta action só grava os três identificadores
- * que o OAuth não descobre sozinho — ver o cabeçalho da migration 0307 — e o
- * interruptor de habilitado, mesmo par admin+MFA da irmã.
- */
+/** Saves WHERE Google Ads reports — the account and conversion action. */
 export type UpdateGoogleAdsConnectionResult =
   | { ok: true }
   | {
@@ -41,7 +32,7 @@ const entradaSchema = z.object({
     .string()
     .trim()
     .transform((v) => v.replace(/\D/g, ""))
-    .pipe(z.string().length(10, "precisa ter 10 dígitos")),
+    .pipe(z.string().length(10, "must have 10 digits")),
   login_customer_id: z
     .string()
     .trim()
@@ -49,16 +40,16 @@ const entradaSchema = z.object({
     .pipe(z.union([z.literal(""), z.string().length(10)]))
     .nullable()
     .optional(),
-  // Vazio = a organização não reporta a compra, só etapas (0436).
+  // Empty = the organization does not report purchases, only stages (0436).
   conversion_action_id: z
     .string()
     .trim()
     .max(32)
-    .regex(/^\d*$/, "só dígitos")
+    .regex(/^\d*$/, "digits only")
     .transform((v) => v || null),
   enabled: z.boolean(),
-  purchase_value_mode: z.enum(MODOS_DE_VALOR_DA_VENDA).optional(),
-  purchase_category: z.enum(VALORES_DE_CATEGORIA).optional(),
+  purchase_value_mode: z.enum(SALE_VALUE_MODES).optional(),
+  purchase_category: z.enum(CATEGORY_VALUES).optional(),
   send_hashed_phone: z.boolean().optional(),
 });
 
@@ -77,23 +68,20 @@ export async function updateGoogleAdsConnection(
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
   const admin = createAdminClient();
 
-  // A qualificação de etapa única (0402) virou regra por etapa (0436):
-  // `salvarRegrasDeConversaoGoogle`. Esta action cuida só da conta e da venda.
+  // Single-stage qualification (0402) became per-stage rules (0436):
+  // `salvarRegrasDeConversaoGoogle`. This action handles only the account and sale.
 
   const loginCustomerId = parsed.data.login_customer_id?.trim() || null;
 
-  // `update`, não `upsert`: a linha só existe depois do OAuth (a rota de
-  // callback já fez o upsert com o refresh token). Chegar aqui sem linha é
-  // tentar configurar uma conexão que nunca foi autorizada, e um `upsert`
-  // criaria uma linha `enabled=true` sem refresh token nenhum — exatamente o
-  // estado "conectada e não funciona" que a tela existe para não permitir.
+  // `update`, not `upsert`: the row exists only after OAuth (the callback route
+  // already upserted it with the refresh token).
   const { data, error } = await admin
     .from("ad_platform_connections")
     .update({
@@ -117,11 +105,10 @@ export async function updateGoogleAdsConnection(
     .select("id");
 
   if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
-  // A CATRACA DA ISSUE #144: `update` sem `.select()` devolve sucesso mesmo
-  // casando ZERO linhas. Sem conexão OAuth ainda, `data` vem vazio — e é
-  // exatamente o caso "autorize o Google primeiro" que a tela precisa dizer.
+  // ISSUE #144 GATE: `update` without `.select()` returns success even when
+  // it matches ZERO rows.
   if (!data || data.length === 0) {
-    return { ok: false, error: "erro_ao_gravar", details: "conecte com o Google primeiro" };
+    return { ok: false, error: "erro_ao_gravar", details: "connect with Google first" };
   }
 
   const hdrs = await headers();
@@ -132,7 +119,7 @@ export async function updateGoogleAdsConnection(
     resourceType: "ad_platform_connections",
     resourceId: null,
     requestId: hdrs.get("x-request-id") ?? undefined,
-    ip: ipDoCliente(hdrs) ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
     userAgent: hdrs.get("user-agent") ?? undefined,
     metadata: {
       platform: "google_ads",

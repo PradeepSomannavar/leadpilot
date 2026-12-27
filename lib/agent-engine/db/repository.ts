@@ -1,30 +1,10 @@
-/**
- * Acesso tipado às tabelas núcleo do harness. SQL cru, sem ORM.
- *
- * ponytail: fluxo de espelho morto no porte para o DeskcommCRM (mesmo banco agora) —
- * removidos createTenant, upsertLead, getLead, listLeads, ingestCrmEvent,
- * listCrmEvents e os tipos TenantRow/LeadRow/EventInboxRow (organizations/contacts
- * são as tabelas reais do CRM; o drain lê event_log direto). Sobra o inbox de
- * escalação humana (agent_inbox_items).
- *
- * Regra de isolamento (F2-02): toda query filtra `organization_id` — nenhuma função
- * devolve linha de outra org (`null` = item de plataforma).
- */
+
 import type pg from 'pg';
 
-// Vocabulário compartilhado de referências navegáveis; linhas legadas seguem defensivas.
-export type { InboxRefKind } from '@/lib/ai/inbox-destino';
 
-/**
- * O vocabulário dos avisos do runtime. Espelha o CHECK de
- * `agent_inbox_items.kind` — e o espelho é MECÂNICO: o invariante
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts` compara os dois
- * conjuntos contra Postgres real, porque o compilador não enxerga o banco.
- *
- * Esta lista já ficou 3 valores atrás do banco (`judge_unaligned`,
- * `followup_dead`, `next_action_ambiguous`) sem nada falhar. Quem adiciona um
- * kind numa migration adiciona aqui na mesma mudança.
- */
+export type { InboxRefKind } from '@/lib/ai/inbox-destination';
+
+
 export type InboxKind =
   | 'case_stale'
   | 'canal_mudo_sem_numero'
@@ -103,7 +83,7 @@ export type InboxKind =
   | 'followup_sem_agente'
   // (migration 0500) O Jev percebeu, onde a regra de hoje não viu nada, um
   // pedido para falar com uma pessoa ou para parar de receber mensagens, e a
-  // empresa escolheu "Avisar a equipe" (`lib/ai/decisao/pedidos.ts`). Um por
+  // empresa escolheu "Avisar a equipe" (`lib/ai/decision/requests.ts`). Um por
   // conversa e pedido (índice único), com `ref_kind='conversation'`. Os dois
   // fecham com a conversa encerrada; o de falar com uma pessoa também quando
   // ela fica com uma pessoa (assumida ou passada); o de parar de receber, não —
@@ -132,7 +112,7 @@ export type InboxKind =
   // (`task_due`) e pede quando ela vence sem conclusão (`task_overdue`). Dois
   // kinds, e não um: quem lê a Central decide pelo rótulo se ainda dá tempo de
   // concluir ou se já é reagendamento — e o cron que os emite decide qual dos
-  // dois dispara pela MESMA lista (`lib/tarefas/preferencia-de-lembrete.ts`).
+  // dois dispara pela MESMA lista (`lib/tasks/reminder-preference.ts`).
   | 'task_due'
   | 'task_overdue'
   // (migration 9033, Spec 32) Dois avisos da recuperação das conversas da queda.
@@ -165,77 +145,22 @@ export interface InboxItemRow {
 function one<T>(rows: T[], what: string): T {
   const row = rows[0];
   if (row === undefined) {
-    throw new Error(`esperava uma linha de ${what}, veio nenhuma`);
+    throw new Error(`expected one row from ${what}, got none`);
   }
   return row;
 }
 
-/**
- * Como não abrir um segundo aviso para o mesmo problema ainda aberto.
- *
- * `kind` — um por organização. Serve para defeito SISTÊMICO, que não é de um
- * cliente: teto de orçamento estourado, capacidades que não montaram.
- *
- * `kind_e_ref` — um por (kind, ref). Serve para aviso que fala de UMA conversa
- * ou de UM lead. Dedupar esses por `kind` sozinho engoliria o aviso de outro
- * cliente, que é pior que repetir: some sinal em vez de sobrar ruído.
- *
- * `kind_e_titulo` — um por (kind, título). Serve quando o mesmo `kind` carrega
- * problemas de natureza diferente, distinguidos por um título FIXO: o
- * `event_dead` da IA que deixou de responder não pode sumir atrás do
- * `event_dead` de uma mídia (`lib/event-log/aviso-de-evento-morto.ts`).
- *
- * `kind_ref_e_titulo` — um por (kind, ref, título). É a soma dos dois de cima, e
- * existe porque UM `kind` genérico (`other`) carrega problemas diferentes DE UM
- * MESMO lead: o espelho do funil recusa por escopo e recusa por perda sem motivo
- * (`lib/agent-engine/edge/crm/move-lead-stage.ts`), com textos opostos e o mesmo
- * `ref`. Por `kind_e_ref`, o segundo sumiria atrás do primeiro — o defeito que o
- * dedupe existe para evitar, invertido. Por `kind_e_titulo`, o aviso de um lead
- * calaria o do lead seguinte.
- */
+
 export type InboxDedupe = 'kind' | 'kind_e_ref' | 'kind_e_titulo' | 'kind_ref_e_titulo';
 
-/**
- * Abre um aviso na Central.
- *
- * ═══ POR QUE O DEDUP MORA AQUI, E NÃO EM CADA CHAMADOR ═══
- *
- * A guarda de "não abre outro enquanto o anterior está aberto" existia escrita
- * três vezes à mão, em SQL inline, em três arquivos — e nunca na função que todos
- * usam. Quem chama `insertInboxItem` não tinha como pedi-la, então não deduplicava:
- * o aviso de promessa do papel Operador nascia de novo a cada turno, e N cópias do
- * mesmo item enterram o item que pedia decisão. Alarme repetido treina o dono a
- * ignorar o alarme certo.
- *
- * Omitir `dedupe` mantém o comportamento de sempre — uma linha por chamada —, e
- * isso é deliberado: há kinds que QUEREM uma linha por evento (`job_dead` é um
- * registro de ocorrência, não um estado).
- *
- * `where not exists` e não `on conflict`: os QUATRO modos têm chaves diferentes,
- * e é esta escrita que os descreve — `on conflict` precisaria de um alvo por
- * modo. Mas `where not exists` sozinho não fecha a corrida de dois inserts
- * simultâneos: os dois leem "não existe" antes de qualquer escrita e os dois
- * inserem (issue #880). Onde o grão tem índice, quem fecha a corrida é o BANCO:
- * `agent_inbox_event_dead_aberto_unico` (0491) para o `event_dead` e
- * `agent_inbox_job_dead_conversa_aberto_unico` (0538) para a resposta a caso
- * obsoleto, `agent_inbox_other_por_titulo_aberto_unico` (0539) para os avisos
- * `other` de grão título e `agent_inbox_budget_aberto_unico` (0540) para os
- * avisos de orçamento — a segunda linha vira `23505`, capturado abaixo, e a
- * condição deixa de morar só na consulta. Os grãos sem índice (a promessa e o
- * handoff, que os turnos da fila já serializam por contato; os `other` de ref
- * própria) continuam com a consulta como única guarda — como sempre foram.
- *
- * Devolve `null` quando o dedup barrou — a consulta que não achou nada ou o
- * banco que recusou a segunda escrita são o MESMO desfecho. Não lança: "já
- * havia um aviso aberto" é desfecho normal, não erro.
- */
+
 export async function insertInboxItem(
   db: Pick<pg.Pool, "query">,
-  tenantId: string | null, // null = plataforma (ex.: infra)
+  tenantId: string | null,
   input: { kind: InboxKind; title: string; severity?: InboxItemRow['severity']; body?: string; refKind?: string; refId?: string },
   dedupe?: InboxDedupe,
 ): Promise<InboxItemRow | null> {
-  const valores = [
+  const values = [
     tenantId,
     input.kind,
     input.severity ?? 'warn',
@@ -250,13 +175,13 @@ export async function insertInboxItem(
       `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
        values ($1, $2, $3, $4, $5, $6, $7)
        returning *`,
-      valores,
+      values,
     );
     return one(rows, 'agent_inbox_items');
   }
 
-  // `is not distinct from` e não `=`: organização nula (avisos de plataforma) e
-  // ref nula precisam casar com nula, e `null = null` é null, não true.
+
+
   try {
     const { rows } = await db.query<InboxItemRow>(
       `insert into agent_inbox_items (organization_id, kind, severity, title, body, ref_kind, ref_id)
@@ -271,29 +196,22 @@ export async function insertInboxItem(
         )
        returning *`,
       [
-        ...valores,
+        ...values,
         dedupe === 'kind_e_ref' || dedupe === 'kind_ref_e_titulo',
         dedupe === 'kind_e_titulo' || dedupe === 'kind_ref_e_titulo',
       ],
     );
     return rows[0] ?? null;
   } catch (err) {
-    // `23505` — o BANCO recusou a segunda linha, e é ele quem fecha a corrida
-    // (migrations 0491, 0538, 0539 e 0540). O `where not exists` acima vale
-    // para os quatro modos, mas sozinho não separa dois inserts simultâneos: ambos leem "não
-    // existe" antes de qualquer escrita (issue #880). Quem chega segundo recebe
-    // `23505` do índice único parcial — e "o aviso já estava aberto" é o mesmo
-    // desfecho de ter achado a linha na consulta, não um erro.
-    if (ehColisaoDeChaveUnica(err)) return null;
+
+
+    if (isCollisionOfKeyUnique(err)) return null;
     throw err;
   }
 }
 
-/**
- * `unique_violation` do Postgres. É o código, e não a mensagem: o texto muda
- * com o locale e com o nome do índice, o código não.
- */
-function ehColisaoDeChaveUnica(err: unknown): boolean {
+
+function isCollisionOfKeyUnique(err: unknown): boolean {
   return (
     typeof err === 'object' &&
     err !== null &&

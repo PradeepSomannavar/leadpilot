@@ -1,31 +1,23 @@
 import Link from "next/link";
 
-import { marcaDaSaida } from "@/lib/branding/saida";
+import { outputBranding } from "@/lib/branding/exit";
 import { createClient } from "@/lib/supabase/server";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
 
-/**
- * Container de leitura longa.
- *
- * Não usa o grupo `app/(public)/`: aquele layout é um cartão centrado de 384px,
- * desenhado para o formulário de login, e espremeria um documento inteiro numa
- * coluna de cartão. Aqui a medida é de texto corrido.
- */
+/** Container de leitura longa. */
 export default async function LegalLayout({ children }: { children: React.ReactNode }) {
   // O nome da marca vem do resolvedor de SAÍDA (`marcaDaSaida`: banco acima do
-  // `.env`, e nunca lança) — nunca de `branding()`, que só lê o `.env`. Quem
-  // gravou a marca pela tela (Administração › Marca) tem de ver o nome dele na
-  // política de privacidade e nos termos, não a semente da instalação (#2511).
-  const marca = await marcaDaSaida(null);
+  // `.env`, e nunca lança) — nunca de `branding()`, que só lê o `.env`.
+  const marca = await outputBranding(null);
   // Fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá, então
   // resolve o idioma direto, como as páginas filhas (`privacy`/`terms`).
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const idioma = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
 
@@ -36,7 +28,7 @@ export default async function LegalLayout({ children }: { children: React.ReactN
           <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-6 py-4">
             <p className="text-xs uppercase tracking-wider text-muted-foreground">{marca.nome}</p>
             <Link href="/login" className="text-sm underline underline-offset-2">
-              {traduzir("Voltar", idioma)}
+              {translate("Back", idioma)}
             </Link>
           </div>
         </header>

@@ -1,37 +1,30 @@
-/**
- * 0070 — regra de posse do negócio, fonte única de create/patch/bulk/MCP.
- *
- * A matriz inteira vive aqui porque o CHECK do banco aceita `owner_kind = null`:
- * um escritor que esquece o kind NÃO estoura, ele grava drift silencioso. Este
- * teste é o que transforma "silencioso" em "vermelho".
- */
 import { describe, it, expect } from "vitest";
 
 import { resolveOwnerPatch } from "./owner-patch";
 
 describe("resolveOwnerPatch", () => {
-  it("dono humano: preenche user, zera agente, kind='user'", () => {
+  it("human owner: fills user, clears agent, kind='user'", () => {
     expect(resolveOwnerPatch({ owner_user_id: "u-1" })).toEqual({
       ok: true,
       patch: { owner_user_id: "u-1", owner_agent_id: null, owner_kind: "user" },
     });
   });
 
-  it("dono agente: preenche agente, zera user, kind='ai'", () => {
+  it("agent owner: fills agent, clears user, kind='ai'", () => {
     expect(resolveOwnerPatch({ owner_agent_id: "ag-1" })).toEqual({
       ok: true,
       patch: { owner_user_id: null, owner_agent_id: "ag-1", owner_kind: "ai" },
     });
   });
 
-  it("troca de agente para humano zera o agente (senão: 23514)", () => {
+  it("switching agent to human clears agent (otherwise: 23514)", () => {
     expect(resolveOwnerPatch({ owner_user_id: "u-1", owner_agent_id: undefined })).toEqual({
       ok: true,
       patch: { owner_user_id: "u-1", owner_agent_id: null, owner_kind: "user" },
     });
   });
 
-  it("tirar o dono limpa os TRÊS campos", () => {
+  it("removing owner clears ALL THREE fields", () => {
     for (const input of [{ owner_user_id: null }, { owner_agent_id: null }]) {
       expect(resolveOwnerPatch(input)).toEqual({
         ok: true,
@@ -40,14 +33,14 @@ describe("resolveOwnerPatch", () => {
     }
   });
 
-  it("dois donos: recusa (422 no chamador), não deixa o banco decidir", () => {
+  it("two owners rejected (422 at caller), not left to database", () => {
     expect(resolveOwnerPatch({ owner_user_id: "u-1", owner_agent_id: "ag-1" })).toEqual({
       ok: false,
       reason: "two_owners",
     });
   });
 
-  it("dono não mencionado: patch null — não toca nas colunas", () => {
+  it("unmentioned owner: null patch leaves columns untouched", () => {
     expect(resolveOwnerPatch({})).toEqual({ ok: true, patch: null });
     expect(resolveOwnerPatch({ owner_user_id: undefined, owner_agent_id: undefined })).toEqual({
       ok: true,
@@ -55,8 +48,8 @@ describe("resolveOwnerPatch", () => {
     });
   });
 
-  it("nunca devolve patch com dono e sem kind (o drift silencioso)", () => {
-    const casos: Array<Parameters<typeof resolveOwnerPatch>[0]> = [
+  it("never returns owner patch without kind (silent drift)", () => {
+    const cases: Array<Parameters<typeof resolveOwnerPatch>[0]> = [
       { owner_user_id: "u-1" },
       { owner_agent_id: "ag-1" },
       { owner_user_id: null },
@@ -64,13 +57,13 @@ describe("resolveOwnerPatch", () => {
       { owner_user_id: "u-1", owner_agent_id: null },
       { owner_agent_id: "ag-1", owner_user_id: null },
     ];
-    for (const caso of casos) {
-      const r = resolveOwnerPatch(caso);
+    for (const caseValue of cases) {
+      const r = resolveOwnerPatch(caseValue);
       expect(r.ok).toBe(true);
       if (!r.ok || !r.patch) continue;
-      const temDono = r.patch.owner_user_id !== null || r.patch.owner_agent_id !== null;
-      expect(temDono).toBe(r.patch.owner_kind !== null);
-      // E nunca os dois donos ao mesmo tempo.
+      const hasOwner = r.patch.owner_user_id !== null || r.patch.owner_agent_id !== null;
+      expect(hasOwner).toBe(r.patch.owner_kind !== null);
+
       expect(r.patch.owner_user_id !== null && r.patch.owner_agent_id !== null).toBe(false);
     }
   });

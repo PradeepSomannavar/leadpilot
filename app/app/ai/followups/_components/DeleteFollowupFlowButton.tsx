@@ -22,9 +22,9 @@ import { useDeleteFollowupFlow } from "@/hooks/followup/useFollowupFlow";
 type Props = {
   flowId: string;
   flowName: string;
-  /** Depois de apagar o fluxo aberto no editor, volta pra lista. */
+/** Return to the list after deleting the flow open in the editor. */
   redirectToList?: boolean;
-  /** Lista para onde voltar após excluir (a da superfície atual). */
+/** List to return to after deletion (for the current surface). */
   listHref?: string;
   variant?: "outline" | "ghost";
   size?: "sm" | "default";
@@ -41,7 +41,7 @@ export function DeleteFollowupFlowButton({
   const t = useT();
   const [open, setOpen] = useState(false);
   const router = useRouter();
-  const del = useDeleteFollowupFlow();
+  const remove = useDeleteFollowupFlow();
 
   return (
     <>
@@ -50,7 +50,7 @@ export function DeleteFollowupFlowButton({
         variant={variant}
         size={size}
         className="text-destructive"
-        disabled={del.isPending}
+        disabled={remove.isPending}
         data-testid="delete-followup-flow"
         onClick={(e) => {
           e.preventDefault();
@@ -59,25 +59,25 @@ export function DeleteFollowupFlowButton({
         }}
       >
         <Trash size={14} aria-hidden className="mr-1" />
-        {t("Excluir")}
+        {t("Delete")}
       </Button>
       <AlertDialog open={open} onOpenChange={setOpen}>
         <AlertDialogContent onClick={(e) => e.stopPropagation()}>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {t("Excluir “{nome}”?").replace("{nome}", flowName)}
+              {t("Delete “{nome}”?").replace("{nome}", flowName)}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {t("Inscrições e versões deste fluxo são apagadas junto. Não é possível desfazer.")}
+              {t("Subscriptions and versions of this flow are deleted along with it. This can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+            <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
-              disabled={del.isPending}
+              disabled={remove.isPending}
               onClick={(e) => {
                 e.preventDefault();
-                del.mutate(flowId, {
+                remove.mutate(flowId, {
                   onSuccess: () => {
                     setOpen(false);
                     if (redirectToList) router.push(listHref);
@@ -85,7 +85,7 @@ export function DeleteFollowupFlowButton({
                 });
               }}
             >
-              {del.isPending ? t("Excluindo…") : t("Excluir")}
+              {remove.isPending ? t("Deleting…") : t("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

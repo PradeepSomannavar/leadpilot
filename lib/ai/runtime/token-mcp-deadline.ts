@@ -1,0 +1,2 @@
+
+export const EPHEMERAL_TOKEN_TTL_SEC = 300;

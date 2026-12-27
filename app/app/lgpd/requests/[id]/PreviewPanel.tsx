@@ -1,10 +1,10 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 
 import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
-import { nomeDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactName } from "@/lib/contacts/contact-label";
 import { Eye, ChartBar, Warning } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,17 +22,17 @@ interface PreviewPanelProps {
 }
 
 const COUNT_LABELS: Record<keyof LgpdPreviewCounts, string> = {
-  conversations: "Conversas",
-  messages_total: "Mensagens (total)",
+  conversations: "Conversations",
+  messages_total: "Messages (total)",
   leads: "Leads",
-  orders: "Pedidos",
-  activities: "Atividades",
-  audit_entries: "Entradas de auditoria",
-  consents: "Consentimentos",
+  orders: "Orders",
+  activities: "Activities",
+  audit_entries: "Audit entries",
+  consents: "Consents",
 };
 
 export function PreviewPanel({ requestId }: PreviewPanelProps) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const [open, setOpen] = useState(false);
   const [showSample, setShowSample] = useState(false);
@@ -50,7 +50,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
         className="gap-2"
       >
         <Eye size={16} aria-hidden />
-        {t("Pré-visualizar dados")}
+        {t("Preview data")}
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
@@ -58,7 +58,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <ChartBar size={18} aria-hidden />
-              {t("Prévia de dados do titular")}
+              {t("Data subject data preview")}
             </DialogTitle>
           </DialogHeader>
 
@@ -76,7 +76,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
           {error && (
             <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
               <Warning size={16} aria-hidden />
-              {t("Falha ao carregar prévia.")}
+              {t("Failed to load preview.")}
             </div>
           )}
 
@@ -84,7 +84,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
             <div className="space-y-4">
               {preview.no_local_footprint && (
                 <div className="rounded-md border border-yellow-200 bg-yellow-50 px-3 py-2 text-sm text-yellow-800 dark:border-yellow-800 dark:bg-yellow-950/40 dark:text-yellow-300">
-                  {t("Nenhum dado local encontrado para este titular.")}
+                  {t("No local data found for this data subject.")}
                 </div>
               )}
 
@@ -92,7 +92,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
               {preview.contact && (
                 <div className="rounded-md border bg-muted/30 px-3 py-2 text-sm">
                   {/* O telefone aparece logo abaixo, por isso aqui é o NOME e só ele. */}
-                  <p className="font-medium">{nomeDoContato(preview.contact) ?? "—"}</p>
+                  <p className="font-medium">{contactName(preview.contact) ?? "—"}</p>
                   {preview.contact.email && (
                     <p className="text-muted-foreground">{preview.contact.email}</p>
                   )}
@@ -101,7 +101,7 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
                   )}
                   {preview.contact.cpf_present && (
                     <p className="text-xs text-muted-foreground">
-                      CPF: {t("presente (valor ocultado)")}
+                      CPF: {t("present (value hidden)")}
                     </p>
                   )}
                 </div>
@@ -132,29 +132,29 @@ export function PreviewPanel({ requestId }: PreviewPanelProps) {
                 onClick={() => setShowSample((v) => !v)}
                 className="w-full text-xs"
               >
-                {showSample ? t("Ocultar amostra") : t("Expandir amostra (10 itens por categoria)")}
+                {showSample ? t("Hide sample") : t("Expand sample (10 items per category)")}
               </Button>
 
               {showSample && (
                 <div className="space-y-4">
                   {preview.sample.conversations.length > 0 && (
-                    <SampleBlock label={t("Conversas")} rows={preview.sample.conversations} />
+                    <SampleBlock label={t("Conversations")} rows={preview.sample.conversations} />
                   )}
                   {preview.sample.messages_recent.length > 0 && (
-                    <SampleBlock label={t("Mensagens (recentes)")} rows={preview.sample.messages_recent} />
+                    <SampleBlock label={t("Messages (recent)")} rows={preview.sample.messages_recent} />
                   )}
                   {preview.sample.leads.length > 0 && (
                     <SampleBlock label="Leads" rows={preview.sample.leads} />
                   )}
                   {preview.sample.orders.length > 0 && (
-                    <SampleBlock label={t("Pedidos")} rows={preview.sample.orders} />
+                    <SampleBlock label={t("Orders")} rows={preview.sample.orders} />
                   )}
                 </div>
               )}
 
               <p className="text-center text-xs text-muted-foreground">
-                {t("Gerado em")} {new Date(preview.generated_at).toLocaleString(tagDoIdioma)} · PII{" "}
-                {t("mascarada")} · CPF {t("não exibido")}
+                {t("Generated on")} {new Date(preview.generated_at).toLocaleString(tagDoIdioma)} · PII{" "}
+                {t("masked")} · CPF {t("not shown")}
               </p>
             </div>
           )}

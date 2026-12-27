@@ -1,33 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
-/**
- * A PÁGINA DO MATERIAL (#3059) — o endereço que abre para LER o conteúdo.
- *
- * A lista do acervo só oferecia "Ver o que ele aprendeu" (os pedaços do índice):
- * não havia porta nenhuma para o texto legível do material, e a equipe mantinha
- * um sistema externo para consultar o que já estava guardado aqui.
- *
- * Este arquivo mede as duas metades que a página precisa cumprir:
- *
- *  1. **papel** — a MESMA régua da tela do acervo (`page.tsx:39`): quem é
- *     `manager` ou acima lê; abaixo disso vai para `/403`. Sem isso a leitura
- *     viraria uma porta lateral para o material da empresa.
- *  2. **render** — o conteúdo legível chega à tela: o texto guardado, ou os
- *     pares de pergunta e resposta com os rótulos certos.
- *
- * A leitura em si (blob, itens, índice) é medida em
- * `app/api/v1/ai/knowledge/sources/[id]/conteudo/route.test.ts` — aqui a função
- * é dublada para que o recorte seja a página, não o banco.
- */
-
 const {
   requireAuthMock,
   resolveActiveOrgMock,
   createClientMock,
   redirectMock,
   notFoundMock,
-  lerMock,
+  lerMock: readMock,
 } = vi.hoisted(() => ({
   requireAuthMock: vi.fn(),
   resolveActiveOrgMock: vi.fn(),
@@ -48,15 +28,15 @@ vi.mock("next/link", () => ({
     <a href={typeof href === "string" ? href : ""}>{children as never}</a>
   ),
 }));
-vi.mock("@/lib/ai/knowledge/conteudo-do-material", () => ({ lerConteudoDoMaterial: lerMock }));
+vi.mock("@/lib/ai/knowledge/material-content", () => ({ readMaterialContent: readMock }));
 
 import MaterialPage from "./page";
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
-const FONTE = "66666666-6666-4666-8666-666666666666";
+const SOURCE = "66666666-6666-4666-8666-666666666666";
 
-const MATERIAL_BASE = {
-  nome: "Política de troca",
+const BASE_MATERIAL = {
+  nome: "Exchange policy",
   tipo: "documento",
   origem: "arquivo",
   itens: null,
@@ -66,16 +46,13 @@ const MATERIAL_BASE = {
   motivo: null,
 };
 
-async function renderizar(): Promise<string> {
-  const el = await MaterialPage({ params: Promise.resolve({ id: FONTE }) });
+async function renderView(): Promise<string> {
+  const el = await MaterialPage({ params: Promise.resolve({ id: SOURCE }) });
   return renderToStaticMarkup(el as never);
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  // O `redirect()` do Next LANÇA: a execução não segue depois dele. Um dublê que
-  // só registra a chamada deixaria a página continuar e LER o material — e o
-  // vermelho seria do dublê, não do portão de papel.
   redirectMock.mockImplementation((url: string) => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   });
@@ -87,26 +64,26 @@ beforeEach(() => {
     support: false,
   });
   resolveActiveOrgMock.mockResolvedValue({ orgId: ORG_ID, role: "manager" });
-  lerMock.mockResolvedValue({ ok: true, material: MATERIAL_BASE });
+  readMock.mockResolvedValue({ ok: true, material: BASE_MATERIAL });
 });
 
-describe("ler o material na tela (#3059)", () => {
-  it("papel manager abre o material e o texto legível chega à tela", async () => {
-    const html = await renderizar();
+describe("reading knowledge material on screen (#3059)", () => {
+  it("a manager can open the material and read its text on screen", async () => {
+    const html = await renderView();
 
     expect(redirectMock).not.toHaveBeenCalled();
-    expect(lerMock).toHaveBeenCalledWith(expect.anything(), { orgId: ORG_ID, sourceId: FONTE });
+    expect(readMock).toHaveBeenCalledWith(expect.anything(), { orgId: ORG_ID, sourceId: SOURCE });
     expect(html).toContain("Troca em até 7 dias.");
-    expect(html).toContain("Política de troca");
-    // A porta de volta para o acervo: sem ela, a página é um beco sem saída.
+    expect(html).toContain("Exchange policy");
+    // Link back to the knowledge base: without it, the page is a dead end.
     expect(html).toContain('href="/app/ai/knowledge/sources"');
   });
 
-  it("o FAQ abre com os rótulos de pergunta e resposta", async () => {
-    lerMock.mockResolvedValue({
+  it("the FAQ opens with question and answer labels", async () => {
+    readMock.mockResolvedValue({
       ok: true,
       material: {
-        ...MATERIAL_BASE,
+        ...BASE_MATERIAL,
         tipo: "faq",
         origem: "faq",
         conteudo: null,
@@ -115,32 +92,32 @@ describe("ler o material na tela (#3059)", () => {
       },
     });
 
-    const html = await renderizar();
+    const html = await renderView();
 
     expect(html).toContain("Qual o prazo?");
     expect(html).toContain("7 dias.");
-    const pergunta = html.indexOf("Pergunta");
-    const resposta = html.indexOf("Resposta");
-    expect(pergunta).toBeGreaterThan(-1);
-    expect(resposta).toBeGreaterThan(pergunta);
+    const questionLabel = html.indexOf("Question");
+    const resultResponse = html.indexOf("Reply");
+    expect(questionLabel).toBeGreaterThan(-1);
+    expect(resultResponse).toBeGreaterThan(questionLabel);
   });
 
-  it("papel abaixo de manager é mandado para /403, e a leitura nem acontece", async () => {
+  it("roles below manager are sent to /403 without reading the material", async () => {
     resolveActiveOrgMock.mockResolvedValue({ orgId: ORG_ID, role: "agent" });
 
-    await expect(MaterialPage({ params: Promise.resolve({ id: FONTE }) })).rejects.toThrow(
+    await expect(MaterialPage({ params: Promise.resolve({ id: SOURCE }) })).rejects.toThrow(
       "NEXT_REDIRECT:/403",
     );
 
     expect(redirectMock).toHaveBeenCalledWith("/403");
-    expect(lerMock).not.toHaveBeenCalled();
+    expect(readMock).not.toHaveBeenCalled();
     expect(notFoundMock).not.toHaveBeenCalled();
   });
 
-  it("material de outra organização (ou inexistente) vira 404, e não tela vazia", async () => {
-    lerMock.mockResolvedValue({ ok: false, falha: "nao_encontrado" });
+  it("missing material or material in another organization returns 404, not a blank page", async () => {
+    readMock.mockResolvedValue({ ok: false, falha: "nao_encontrado" });
 
-    await MaterialPage({ params: Promise.resolve({ id: FONTE }) });
+    await MaterialPage({ params: Promise.resolve({ id: SOURCE }) });
 
     expect(notFoundMock).toHaveBeenCalled();
     expect(redirectMock).not.toHaveBeenCalled();

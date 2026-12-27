@@ -1,12 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/agents/:id/pause (admin)
- *
- * Spec 10 §4.3. Grava só `paused_at`: a versão segue publicada e
- * `published_version_id` fica (nada vira 'superseded'). Quem cala o agente
- * pausado é quem lê `paused_at` — `lib/ai/agents/no-ar.ts` e o turno
- * (`inbound-turn.ts`, `pausedAt`).
- */
+/** POST /api/v1/ai/agents/:id/pause (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -14,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -28,11 +21,11 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await requireRole("admin", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
@@ -43,9 +36,9 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
 
-  if (!existing) return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Agent not found."), 404, { requestId });
   if (existing.archived_at) {
-    return fail("state_conflict", "Agent arquivado.", 409, { requestId });
+    return fail("state_conflict", "Agent archived.", 409, { requestId });
   }
 
   const previousVersionId = existing.published_version_id as string | null;
@@ -56,7 +49,7 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId);
 
-  if (error) return fail("internal_error", "Erro ao pausar agent.", 500, { requestId });
+  if (error) return fail("internal_error", "Error pausing agent.", 500, { requestId });
 
   void audit({
     action: "ai_agent.paused",

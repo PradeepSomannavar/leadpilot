@@ -1,40 +1,13 @@
 /**
- * contact-names — copia para a ficha o nome salvo na agenda do celular, num
- * campo que SÓ A EQUIPE vê (`address_book_name`).
- *
- * O webhook só entrega o apelido do perfil. Contato salvo no aparelho, sem
- * apelido, chega na inbox como telefone — medido na caixa de uma instalação
- * real: a lista mostra `+55…` para gente que no celular tem nome. A agenda
- * não viaja na mensagem; ela se pergunta ao canal, como a foto e o telefone
- * do id opaco.
- *
- * O nome da agenda NUNCA vai para `name` nem para `display_name`: é o rótulo
- * que alguém da empresa escreveu no celular, e aqueles dois são o que o
- * `{{nome}}` das automações e das campanhas lê (decisão do mantenedor no PR
- * #2439; o porquê inteiro em `patchDoNome`).
- *
- * Carimba mesmo sem nome. Sem isso os mesmos primeiros N voltariam em toda
- * rodada e quem está no fim da fila nunca seria perguntado. Quem já tem
- * `name` (digitado na ficha ou vindo da planilha) fica de fora: a equipe já o
- * reconhece. Quem já tem nome da agenda também.
- *
- * Fica de fora: empresa parada (a rodada gasta chamada ao canal e escreve na
- * ficha) e contato marcado como pessoal (o que é do dono do número não entra
- * no CRM).
- *
- * Sessão sem o acervo ligado também é consultada: a chave `guardar_historico`
- * pode faltar no `metadata` de uma sessão com o store ligado por fora
- * (ver `OpcoesDeAcervo` no cliente do canal). Sem store, o canal recusa e o
- * contato é só carimbado.
- *
- * Auth: Bearer INTERNAL_SECRET (fail-closed), igual aos demais crons.
+  * contact-names — copies to the record the name saved in the phone's address book, into a
+  * field ONLY THE TEAM sees (`address_book_name`).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
   CHANNEL_SESSION_REF_COLUMNS,
   DEFAULT_CHANNEL_PROVIDER,
@@ -43,22 +16,21 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { patchDoNome, REVISITA_NOME_MS } from "@/lib/contacts/nome-da-agenda";
+import { namePatch, NAME_REVISIT_MS } from "@/lib/contacts/calendar-name";
 import { logger } from "@/lib/logger";
-import { STATUS_OPERANTE, ehOperante, statusDaOrgEmbutida } from "@/lib/organizacao/operante";
+import { OPERATING_STATUS, isOperating, embeddedOrgStatus } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Contatos por invocação. Cada um pode custar até 3 chamadas ao canal (as duas
- * grafias do nono dígito e o id opaco) de até 2,5 s: 5 × 3 × 2,5 = 37,5 s,
- * dentro dos 60 s que o agendador dá à chamada.
+ * Contacts per invocation. Each one can cost up to 3 channel calls (the two
+ * spellings of the ninth digit and the opaque id) of up to 2.5 s:
  */
 const SCAN_LIMIT = 5;
 
-/** Passado isto, a rodada para e devolve o que fez. Quem não foi visitado não é carimbado. */
-const PRAZO_DA_RODADA_MS = 45_000;
+/** Past this, the run stops and returns what it did. Whoever wasn't visited isn't stamped. */
+const RUN_DEADLINE_MS = 45_000;
 
 interface ContactRow {
   id: string;
@@ -69,7 +41,7 @@ interface ContactRow {
   name: string | null;
   display_name: string | null;
   address_book_name: string | null;
-  /** Status da org embutido — quem decide é `ehOperante`, não uma lista de ids. */
+  /** Org status embedded — `ehOperante` decides, not a list of ids. */
   organizations?: { status?: string | null } | Array<{ status?: string | null }> | null;
 }
 
@@ -82,21 +54,21 @@ function lidDe(c: ContactRow): string | null {
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
   const admin = createAdminClient();
-  const cutoff = new Date(Date.now() - REVISITA_NOME_MS).toISOString();
-  const prazo = Date.now() + PRAZO_DA_RODADA_MS;
+  const cutoff = new Date(Date.now() - NAME_REVISIT_MS).toISOString();
+  const deadline = Date.now() + RUN_DEADLINE_MS;
 
-  const { data: contatos, error: queryError } = await admin
+  const { data: contacts, error: queryError } = await admin
     .from("contacts")
     .select(
       "id, organization_id, phone_number, wa_lid, wa_identity, name, display_name, address_book_name, organizations:organization_id!inner(status)",
     )
-    // Empresa parada sai no banco, ANTES do limit — senão ela ocuparia o lote.
-    .eq("organizations.status", STATUS_OPERANTE)
+    // Stopped companies are excluded in the database, BEFORE limit — otherwise they would occupy the batch.
+    .eq("organizations.status", OPERATING_STATUS)
     .is("name", null)
     .is("address_book_name", null)
     .eq("kind", "person")
@@ -112,19 +84,19 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", queryError.message, 500, { requestId });
   }
 
-  // O filtro do banco decide; `ehOperante` é cinto.
-  const rows = ((contatos ?? []) as ContactRow[]).filter((c) => ehOperante(statusDaOrgEmbutida(c.organizations)));
-  const preenchidosPorOrg = new Map<string, number>();
+  // The database filter decides; `ehOperante` is a belt.
+  const rows = ((contacts ?? []) as ContactRow[]).filter((c) => isOperating(embeddedOrgStatus(c.organizations)));
+  const filledByOrg = new Map<string, number>();
   let varridos = 0;
-  let preenchidos = 0;
-  let semNome = 0;
-  let semCanal = 0;
+  let filled = 0;
+  let withoutName = 0;
+  let withoutChannel = 0;
 
   for (const c of rows) {
-    if (Date.now() > prazo) break;
+    if (Date.now() > deadline) break;
     varridos++;
     const carimbar = async (extra: { address_book_name?: string; display_name?: string }): Promise<boolean> => {
-      const { data: afetadas } = await admin
+      const { data: affected } = await admin
         .from("contacts")
         .update({
           ...extra,
@@ -134,16 +106,16 @@ async function handle(req: NextRequest): Promise<Response> {
         .eq("organization_id", c.organization_id)
         .eq("is_anonymized", false)
         .eq("is_personal", false)
-        // A ficha pode ter ganhado nome entre a seleção e esta gravação
-        // (edição na tela, planilha), ou nome da agenda pelo app WhatsApp
-        // Business. Não substituir.
+      // A name may have reached the record between selection and this write
+      // (UI edit, spreadsheet), or an address-book name through WhatsApp
+      // Business. Do not replace it.
         .is("name", null)
         .is("address_book_name", null)
         .select("id");
-      return (afetadas ?? []).length > 0;
+      return (affected ?? []).length > 0;
     };
 
-    const { data: conversa } = await admin
+    const { data: conversation } = await admin
       .from("conversations")
       .select(`channel_sessions:channel_session_id (${CHANNEL_SESSION_REF_COLUMNS}, status, archived_at)`)
       .eq("organization_id", c.organization_id)
@@ -152,26 +124,26 @@ async function handle(req: NextRequest): Promise<Response> {
       .limit(1)
       .maybeSingle();
 
-    const sessaoDaConversa = (conversa as { channel_sessions?: unknown } | null)?.channel_sessions as
+    const conversationSession = (conversation as { channel_sessions?: unknown } | null)?.channel_sessions as
       | (ChannelSessionRef & { status: string | null; archived_at: string | null })
       | null
       | undefined;
 
     const s =
-      sessaoDaConversa && !sessaoDaConversa.archived_at && sessaoDaConversa.status === "WORKING"
-        ? (sessaoDaConversa as ChannelSessionRef)
+      conversationSession && !conversationSession.archived_at && conversationSession.status === "WORKING"
+        ? (conversationSession as ChannelSessionRef)
         : null;
     const sessionRef = s ? resolveSessionRef(s) : null;
     const adapter = s ? getAdapter((s.provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider) : null;
     if (!s || !sessionRef || !adapter?.resolveAddressBookName) {
       await carimbar({});
-      semCanal++;
+      withoutChannel++;
       continue;
     }
 
-    let achado: { agenda: string | null; perfil: string | null } | null = null;
+    let found: { agenda: string | null; perfil: string | null } | null = null;
     try {
-      achado = await adapter.resolveAddressBookName({
+      found = await adapter.resolveAddressBookName({
         organizationId: c.organization_id,
         sessionRef,
         phone: c.phone_number,
@@ -185,17 +157,17 @@ async function handle(req: NextRequest): Promise<Response> {
       });
     }
 
-    const extra = achado ? patchDoNome(c, achado) : {};
-    const gravou = await carimbar(extra);
-    if (Object.keys(extra).length > 0 && gravou) {
-      preenchidos++;
-      preenchidosPorOrg.set(c.organization_id, (preenchidosPorOrg.get(c.organization_id) ?? 0) + 1);
-    } else semNome++;
+    const extra = found ? namePatch(c, found) : {};
+    const wrote = await carimbar(extra);
+    if (Object.keys(extra).length > 0 && wrote) {
+      filled++;
+      filledByOrg.set(c.organization_id, (filledByOrg.get(c.organization_id) ?? 0) + 1);
+    } else withoutName++;
   }
 
-  // Uma linha por empresa que teve ficha preenchida, na trilha DELA.
-  if (preenchidos > 0) {
-    for (const [organizationId, n] of preenchidosPorOrg) {
+  // One row per company that had its record filled in, in ITS trail.
+  if (filled > 0) {
+    for (const [organizationId, n] of filledByOrg) {
       void audit({
         action: "contact.address_book_name_filled",
         organizationId,
@@ -207,7 +179,7 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   return ok(
-    { varridos, preenchidos, sem_nome: semNome, sem_canal: semCanal, interrompida: varridos < rows.length },
+    { varridos, preenchidos: filled, sem_nome: withoutName, sem_canal: withoutChannel, interrompida: varridos < rows.length },
     { requestId },
   );
 }

@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
-import { chaveDoQuadro } from "./useBoard";
+import { boardKey } from "./useBoard";
 import type { BoardData } from "@/lib/kanban/types";
 
 interface RenameArgs {
@@ -11,18 +11,9 @@ interface RenameArgs {
   name: string;
 }
 
-/**
- * Renomear a etapa direto do cabeçalho da coluna, no board — mesma rota
- * (`PATCH /api/v1/pipelines/:id/stages/:stageId`) que a tela de
- * Configurações › Funis já usa (`_stages.tsx`), aqui só com outro cliente.
- *
- * Otimista + invalidação, como `useMoveCard`: a coluna mostra o nome novo na
- * hora, e o `onSettled` reconcilia com o servidor (inclusive a recusa por
- * nome duplicado, que só o backend conhece).
- */
 export function useRenameStage(pipelineId: string) {
   const qc = useQueryClient();
-  const queryKey = chaveDoQuadro(pipelineId);
+  const queryKey = boardKey(pipelineId);
 
   return useMutation({
     mutationFn: ({ stageId, name }: RenameArgs) =>

@@ -1,26 +1,12 @@
-/**
- * O aviso de entrega do WhatsApp só faz o status andar para a frente (spec 28,
- * fatias 1 e 2).
- *
- * O defeito medido em produção (26/10/2026): avisos antigos reenviados numa
- * reconexão sobrescreviam o status — lida voltava a "entregue", entregue voltava
- * a "enviada" — e um aviso de erro (`ack = -1`) devolvia a mensagem a "enviando",
- * que cinco minutos depois virava o alerta "não chegou ao cliente".
- *
- * Os testes passam pelo ponto de entrada real (`dispatchWahaEvent`, evento
- * `message.ack`) com um banco de dublê que aplica os filtros de verdade: a
- * condição de avanço e os `is null` das horas são lidos do próprio UPDATE, então
- * tirar a linha do conserto deixa o teste vermelho.
- */
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 
-import { FRASES_DE_FALHA } from "@/lib/channels/frases-de-falha";
+import { FAILURE_PHRASES } from "@/lib/channels/failure-phrases";
 import { dispatchWahaEvent, type WahaEnvelope } from "@/lib/waha/ingest";
 import { ackToStatus } from "@/lib/types/messaging";
 
-interface Linha {
+interface Row {
   id: string;
   organization_id: string;
   external_id: string | null;
@@ -34,10 +20,10 @@ interface Linha {
   conversation_id?: string | null;
   contact_id?: string | null;
   sent_via?: string | null;
-  [coluna: string]: unknown;
+  [column: string]: unknown;
 }
 
-interface Emitido {
+interface Emitted {
   p_event_type: string;
   p_organization_id: string;
   p_payload: { message_id: string; erro: { codigo: string } };
@@ -45,85 +31,80 @@ interface Emitido {
 
 const ORG_A = "org-a";
 const ORG_B = "org-b";
-const EXTERNO = "3EB0AAA";
+const EXTERNAL = "3EB0AAA";
 const T1 = "2026-10-20T10:00:00.000Z";
 const T2 = "2026-10-20T10:01:00.000Z";
 
-/**
- * Dublê de `messages` com o mínimo do builder que o ingest usa: `update`,
- * `select`, `eq`, `in`, `is`. A escrita aplica-se às linhas que casam TODOS os
- * filtros no momento do `await` — o que é a semântica do UPDATE condicional.
- */
-function banco(linhas: Linha[]) {
-  const emitidos: Emitido[] = [];
+function database(rows: Row[]) {
+  const emittedItems: Emitted[] = [];
 
-  class Consulta {
-    private readonly filtros: Array<(l: Linha) => boolean> = [];
+  class Query {
+    private readonly filtros: Array<(l: Row) => boolean> = [];
     private valores: Record<string, unknown> | null = null;
 
-    update(valores: Record<string, unknown>) {
-      this.valores = valores;
+    update(values: Record<string, unknown>) {
+      this.valores = values;
       return this;
     }
-    select(_colunas?: string) {
+    select(_columns?: string) {
       return this;
     }
-    eq(coluna: string, valor: unknown) {
-      this.filtros.push((l) => l[coluna] === valor);
+    eq(columnLocal: string, value: unknown) {
+      this.filtros.push((l) => l[columnLocal] === value);
       return this;
     }
-    in(coluna: string, valores: unknown[]) {
-      this.filtros.push((l) => valores.includes(l[coluna]));
+    in(columnLocal2: string, valuesLocal: unknown[]) {
+      this.filtros.push((l) => valuesLocal.includes(l[columnLocal2]));
       return this;
     }
-    neq(coluna: string, valor: unknown) {
-      this.filtros.push((l) => l[coluna] !== valor);
+    neq(columnLocal3: string, valueLocal: unknown) {
+      this.filtros.push((l) => l[columnLocal3] !== valueLocal);
       return this;
     }
-    is(coluna: string, valor: null) {
-      this.filtros.push((l) => (valor === null ? l[coluna] == null : l[coluna] === valor));
+    is(columnLocal4: string, valueLocal2: null) {
+      this.filtros.push((l) => (valueLocal2 === null ? l[columnLocal4] == null : l[columnLocal4] === valueLocal2));
       return this;
     }
-    then(ok?: (r: unknown) => unknown, falha?: (e: unknown) => unknown): Promise<unknown> {
-      const alvo = linhas.filter((l) => this.filtros.every((f) => f(l)));
-      if (this.valores) for (const l of alvo) Object.assign(l, this.valores);
-      const resultado = { data: alvo.map((l) => ({ ...l })), error: null };
-      return Promise.resolve(resultado).then(ok, falha);
+    then(ok?: (r: unknown) => unknown, failure?: (e: unknown) => unknown): Promise<unknown> {
+      const target = rows.filter((l) => this.filtros.every((f) => f(l)));
+      if (this.valores) for (const l of target) Object.assign(l, this.valores);
+      const result = { data: target.map((l) => ({ ...l })), error: null };
+      return Promise.resolve(result).then(ok, failure);
     }
   }
 
   const admin = {
-    from: (tabela: string) => {
-      if (tabela !== "messages") throw new Error(`tabela inesperada no dublê: ${tabela}`);
-      return new Consulta();
+    from: (table: string) => {
+      if (table !== "messages") throw new Error(`tabela inesperada no dublê: ${table}`);
+      return new Query();
     },
-    rpc: async (nome: string, args: Record<string, unknown>) => {
-      if (nome === "emit_event") emitidos.push(args as unknown as Emitido);
+    rpc: async (name: string, args: Record<string, unknown>) => {
+      if (name === "emit_event") emittedItems.push(args as unknown as Emitted);
       return { data: null, error: null };
     },
   };
-  return { admin, emitidos };
+  return { admin, emitidos: emittedItems };
 }
 
-const SESSAO = { id: "sessao-1", organization_id: ORG_A, is_warmup_complete: true, warmup_started_at: null };
+const SESSION = { id: "sessao-1", organization_id: ORG_A, is_warmup_complete: true, warmup_started_at: null };
 
-function aviso(ack: number, id = EXTERNO): WahaEnvelope {
+function notice(ack: number, id = EXTERNAL): WahaEnvelope {
   return { event: "message.ack", session: "default", payload: { id, ack } } as WahaEnvelope;
 }
 
-async function chegarAviso(
-  admin: ReturnType<typeof banco>["admin"],
+async function arriveNotice(
+  admin: ReturnType<typeof database>["admin"],
   ack: number,
-  sessao: typeof SESSAO = SESSAO,
+  sessionLocal: typeof SESSION = SESSION,
 ) {
-  await dispatchWahaEvent(admin as never, sessao as never, aviso(ack), "req-ack");
+  await dispatchWahaEvent(admin as never, sessionLocal as never, notice(ack), "req-ack");
 }
 
-function linha(extra: Partial<Linha> = {}): Linha {
+function row(extra: Partial<Row> = {}): Row {
   return {
     id: "m1",
     organization_id: ORG_A,
-    external_id: EXTERNO,
+    external_id: EXTERNAL,
     status: "sent",
     ack: 1,
     delivered_at: null,
@@ -132,157 +113,154 @@ function linha(extra: Partial<Linha> = {}): Linha {
   };
 }
 
-describe("aviso positivo nunca faz o status voltar (fatia 1)", () => {
-  it("lida + aviso 2 atrasado: continua lida, e as duas horas não mudam", async () => {
-    const filas = [linha({ status: "read", ack: 3, delivered_at: T1, read_at: T2 })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 2);
-    expect(filas[0]).toMatchObject({ status: "read", ack: 3, delivered_at: T1, read_at: T2 });
+describe("Positive acknowledgments never regress status (part 1)", () => {
+  it("Read plus late ack 2 remains read with both timestamps unchanged", async () => {
+    const queues = [row({ status: "read", ack: 3, delivered_at: T1, read_at: T2 })];
+    const { admin } = database(queues);
+    await arriveNotice(admin, 2);
+    expect(queues[0]).toMatchObject({ status: "read", ack: 3, delivered_at: T1, read_at: T2 });
   });
 
-  it("entregue + aviso 1 atrasado: continua entregue", async () => {
-    const filas = [linha({ status: "delivered", ack: 2, delivered_at: T1 })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 1);
-    expect(filas[0]).toMatchObject({ status: "delivered", ack: 2, delivered_at: T1 });
+  it("Delivered plus late ack 1 remains delivered", async () => {
+    const queuesLocal = [row({ status: "delivered", ack: 2, delivered_at: T1 })];
+    const { admin } = database(queuesLocal);
+    await arriveNotice(admin, 1);
+    expect(queuesLocal[0]).toMatchObject({ status: "delivered", ack: 2, delivered_at: T1 });
   });
 
-  it("entregue + aviso 2 repetido: a hora de entrega é a primeira, não a do reenvio", async () => {
-    const filas = [linha({ status: "delivered", ack: 2, delivered_at: T1 })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 2);
-    expect(filas[0]?.delivered_at).toBe(T1);
+  it("Delivered plus repeated ack 2 retains first delivery time", async () => {
+    const queuesLocal2 = [row({ status: "delivered", ack: 2, delivered_at: T1 })];
+    const { admin } = database(queuesLocal2);
+    await arriveNotice(admin, 2);
+    expect(queuesLocal2[0]?.delivered_at).toBe(T1);
   });
 
-  it("enviada + aviso 1: anda para enviada (o aviso de servidor), com ack gravado", async () => {
-    const filas = [linha({ status: "sending", ack: null })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 1);
-    expect(filas[0]).toMatchObject({ status: "sent", ack: 1 });
+  it("Sent plus ack 1 advances to sent with recorded server acknowledgment", async () => {
+    const queuesLocal3 = [row({ status: "sending", ack: null })];
+    const { admin } = database(queuesLocal3);
+    await arriveNotice(admin, 1);
+    expect(queuesLocal3[0]).toMatchObject({ status: "sent", ack: 1 });
   });
 
-  it("aviso 0 (pendente) não mexe em nada", async () => {
-    const filas = [linha({ status: "sent", ack: 1 })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 0);
-    expect(filas[0]).toMatchObject({ status: "sent", ack: 1 });
+  it("Pending ack 0 changes nothing", async () => {
+    const queuesLocal4 = [row({ status: "sent", ack: 1 })];
+    const { admin } = database(queuesLocal4);
+    await arriveNotice(admin, 0);
+    expect(queuesLocal4[0]).toMatchObject({ status: "sent", ack: 1 });
   });
 
-  it("lida sem entregue antes: as duas horas são gravadas com o MESMO instante", async () => {
-    const filas = [linha({ status: "sending", ack: null, delivered_at: null, read_at: null })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 3);
-    expect(filas[0]?.status).toBe("read");
-    expect(filas[0]?.delivered_at).not.toBeNull();
-    expect(filas[0]?.delivered_at).toBe(filas[0]?.read_at);
+  it("Read without earlier delivery stores both times at the SAME instant", async () => {
+    const queuesLocal5 = [row({ status: "sending", ack: null, delivered_at: null, read_at: null })];
+    const { admin } = database(queuesLocal5);
+    await arriveNotice(admin, 3);
+    expect(queuesLocal5[0]?.status).toBe("read");
+    expect(queuesLocal5[0]?.delivered_at).not.toBeNull();
+    expect(queuesLocal5[0]?.delivered_at).toBe(queuesLocal5[0]?.read_at);
   });
 
-  it("entregue sem hora de entrega (legado) e aviso 2: a hora entra uma vez", async () => {
-    const filas = [linha({ status: "sent", ack: 1, delivered_at: null })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 2);
-    expect(filas[0]?.status).toBe("delivered");
-    expect(typeof filas[0]?.delivered_at).toBe("string");
-  });
-});
-
-describe("entrega confirmada recupera uma falha anterior", () => {
-  // A main já recuperava failed quando o aparelho confirmava a entrega. A
-  // versão inicial desta fatia congelava o erro oposto: manter failed com ACK
-  // 2/3 permite oferecer reenvio de algo que chegou. ACK 0/1 não confirma isso.
-  it.each(["send_timeout", "ack_error"])("%s + ack 2 e 3 → entregue e lida", async (errorCode) => {
-    const filas = [linha({ status: "failed", ack: -1, error_code: errorCode })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 2);
-    expect(filas[0]).toMatchObject({ status: "delivered", ack: 2, read_at: null });
-    expect(filas[0]?.delivered_at).toEqual(expect.any(String));
-    const entregueEm = filas[0]?.delivered_at;
-    await chegarAviso(admin, 3);
-    expect(filas[0]).toMatchObject({ status: "read", ack: 3, delivered_at: entregueEm });
-    expect(filas[0]?.read_at).toEqual(expect.any(String));
-  });
-
-  it.each([0, 1])("failed + ack %s não prova entrega nem recupera o status", async (ack) => {
-    const filas = [linha({ status: "failed", ack: -1, error_code: "send_timeout" })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, ack);
-    expect(filas[0]).toMatchObject({ status: "failed", delivered_at: null, read_at: null });
-  });
-
-  it("erro, confirmação de leitura e erro atrasado: a prova do aparelho prevalece nas duas ordens", async () => {
-    const filas = [linha()];
-    const { admin, emitidos } = banco(filas);
-    await chegarAviso(admin, -1);
-    expect(filas[0]?.status).toBe("failed");
-    expect(emitidos).toHaveLength(1);
-
-    await chegarAviso(admin, 3);
-    expect(filas[0]).toMatchObject({ status: "read", ack: 3 });
-    const entregueEm = filas[0]?.delivered_at;
-    const lidaEm = filas[0]?.read_at;
-    expect(entregueEm).toEqual(expect.any(String));
-    expect(lidaEm).toEqual(expect.any(String));
-
-    await chegarAviso(admin, -1);
-    expect(filas[0]).toMatchObject({ status: "read", ack: 3, delivered_at: entregueEm, read_at: lidaEm });
-    expect(emitidos).toHaveLength(1);
+  it("Legacy delivery without timestamp gains one on ack 2", async () => {
+    const queuesLocal6 = [row({ status: "sent", ack: 1, delivered_at: null })];
+    const { admin } = database(queuesLocal6);
+    await arriveNotice(admin, 2);
+    expect(queuesLocal6[0]?.status).toBe("delivered");
+    expect(typeof queuesLocal6[0]?.delivered_at).toBe("string");
   });
 });
 
-describe("aviso de erro, ack = -1 (fatia 2)", () => {
-  it("enviada + ack -1: vira failed/ack_error com a frase, e emite message.failed", async () => {
-    const filas = [linha({ status: "sent", ack: 1, conversation_id: "c1", contact_id: "k1", sent_via: "ai" })];
-    const { admin, emitidos } = banco(filas);
-    await chegarAviso(admin, -1);
-    expect(filas[0]).toMatchObject({
+describe("Confirmed delivery recovers an earlier failure", () => {
+  it.each(["send_timeout", "ack_error"])("%s + ack 2 and 3 → delivered and read", async (errorCode) => {
+    const queuesLocal7 = [row({ status: "failed", ack: -1, error_code: errorCode })];
+    const { admin } = database(queuesLocal7);
+    await arriveNotice(admin, 2);
+    expect(queuesLocal7[0]).toMatchObject({ status: "delivered", ack: 2, read_at: null });
+    expect(queuesLocal7[0]?.delivered_at).toEqual(expect.any(String));
+    const deliveredIn = queuesLocal7[0]?.delivered_at;
+    await arriveNotice(admin, 3);
+    expect(queuesLocal7[0]).toMatchObject({ status: "read", ack: 3, delivered_at: deliveredIn });
+    expect(queuesLocal7[0]?.read_at).toEqual(expect.any(String));
+  });
+
+  it.each([0, 1])("failed + ack %s neither proves delivery nor recovers status", async (ack) => {
+    const queuesLocal8 = [row({ status: "failed", ack: -1, error_code: "send_timeout" })];
+    const { admin } = database(queuesLocal8);
+    await arriveNotice(admin, ack);
+    expect(queuesLocal8[0]).toMatchObject({ status: "failed", delivered_at: null, read_at: null });
+  });
+
+  it("Error, read confirmation and late error preserve device proof in either order", async () => {
+    const queuesLocal9 = [row()];
+    const { admin, emitidos: emittedItemsLocal } = database(queuesLocal9);
+    await arriveNotice(admin, -1);
+    expect(queuesLocal9[0]?.status).toBe("failed");
+    expect(emittedItemsLocal).toHaveLength(1);
+
+    await arriveNotice(admin, 3);
+    expect(queuesLocal9[0]).toMatchObject({ status: "read", ack: 3 });
+    const deliveredInLocal = queuesLocal9[0]?.delivered_at;
+    const readIn = queuesLocal9[0]?.read_at;
+    expect(deliveredInLocal).toEqual(expect.any(String));
+    expect(readIn).toEqual(expect.any(String));
+
+    await arriveNotice(admin, -1);
+    expect(queuesLocal9[0]).toMatchObject({ status: "read", ack: 3, delivered_at: deliveredInLocal, read_at: readIn });
+    expect(emittedItemsLocal).toHaveLength(1);
+  });
+});
+
+describe("Error acknowledgment ack=-1 (part 2)", () => {
+  it("Sent + ack -1 becomes failed/ack_error with wording and message.failed", async () => {
+    const queuesLocal10 = [row({ status: "sent", ack: 1, conversation_id: "c1", contact_id: "k1", sent_via: "ai" })];
+    const { admin, emitidos: emittedItemsLocal2 } = database(queuesLocal10);
+    await arriveNotice(admin, -1);
+    expect(queuesLocal10[0]).toMatchObject({
       status: "failed",
       ack: -1,
       error_code: "ack_error",
-      error_message: FRASES_DE_FALHA.ack_error,
+      error_message: FAILURE_PHRASES.ack_error,
     });
-    expect(emitidos).toHaveLength(1);
-    expect(emitidos[0]).toMatchObject({
+    expect(emittedItemsLocal2).toHaveLength(1);
+    expect(emittedItemsLocal2[0]).toMatchObject({
       p_event_type: "message.failed",
       p_organization_id: ORG_A,
       p_payload: { message_id: "m1", erro: { codigo: "ack_error" } },
     });
   });
 
-  it("enviando + ack -1: nunca volta para sending", async () => {
-    const filas = [linha({ status: "sending", ack: null })];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, -1);
-    expect(filas[0]?.status).toBe("failed");
-    expect(filas[0]?.status).not.toBe("sending");
+  it("Sending + ack -1 never returns to sending", async () => {
+    const queuesLocal11 = [row({ status: "sending", ack: null })];
+    const { admin } = database(queuesLocal11);
+    await arriveNotice(admin, -1);
+    expect(queuesLocal11[0]?.status).toBe("failed");
+    expect(queuesLocal11[0]?.status).not.toBe("sending");
   });
 
-  it("entregue + ack -1: continua entregue e não emite message.failed", async () => {
-    const filas = [linha({ status: "delivered", ack: 2, delivered_at: T1 })];
-    const { admin, emitidos } = banco(filas);
-    await chegarAviso(admin, -1);
-    expect(filas[0]).toMatchObject({ status: "delivered", ack: 2, delivered_at: T1 });
-    expect(emitidos).toHaveLength(0);
+  it("Delivered + ack -1 remains delivered without message.failed", async () => {
+    const queuesLocal12 = [row({ status: "delivered", ack: 2, delivered_at: T1 })];
+    const { admin, emitidos: emittedItemsLocal3 } = database(queuesLocal12);
+    await arriveNotice(admin, -1);
+    expect(queuesLocal12[0]).toMatchObject({ status: "delivered", ack: 2, delivered_at: T1 });
+    expect(emittedItemsLocal3).toHaveLength(0);
   });
 
-  it("lida + ack -1: continua lida e não emite nada", async () => {
-    const filas = [linha({ status: "read", ack: 3, delivered_at: T1, read_at: T2 })];
-    const { admin, emitidos } = banco(filas);
-    await chegarAviso(admin, -1);
-    expect(filas[0]?.status).toBe("read");
-    expect(emitidos).toHaveLength(0);
+  it("Read + ack -1 remains read without events", async () => {
+    const queuesLocal13 = [row({ status: "read", ack: 3, delivered_at: T1, read_at: T2 })];
+    const { admin, emitidos: emittedItemsLocal4 } = database(queuesLocal13);
+    await arriveNotice(admin, -1);
+    expect(queuesLocal13[0]?.status).toBe("read");
+    expect(emittedItemsLocal4).toHaveLength(0);
   });
 
-  it("falha já registrada (send_timeout) + ack -1: não é reescrita nem emite de novo", async () => {
-    const filas = [linha({ status: "failed", ack: null, error_code: "send_timeout" })];
-    const { admin, emitidos } = banco(filas);
-    await chegarAviso(admin, -1);
-    expect(filas[0]).toMatchObject({ status: "failed", error_code: "send_timeout" });
-    expect(emitidos).toHaveLength(0);
+  it("Existing send_timeout failure + ack -1 is neither rewritten nor reemitted", async () => {
+    const queuesLocal14 = [row({ status: "failed", ack: null, error_code: "send_timeout" })];
+    const { admin, emitidos: emittedItemsLocal5 } = database(queuesLocal14);
+    await arriveNotice(admin, -1);
+    expect(queuesLocal14[0]).toMatchObject({ status: "failed", error_code: "send_timeout" });
+    expect(emittedItemsLocal5).toHaveLength(0);
   });
 });
 
-describe("ackToStatus (fatia 1)", () => {
-  it("-1 e 0 não mudam o status: nada de 'sending' de reserva", () => {
+describe("ackToStatus (part 1)", () => {
+  it("-1 and 0 never change status or invent sending", () => {
     expect(ackToStatus(-1)).toBeNull();
     expect(ackToStatus(-7)).toBeNull();
     expect(ackToStatus(0)).toBeNull();
@@ -290,7 +268,7 @@ describe("ackToStatus (fatia 1)", () => {
     expect(ackToStatus(undefined)).toBeNull();
   });
 
-  it("1 servidor, 2 aparelho, 3 e 4 lido/ouvido", () => {
+  it("1 means server, 2 device, 3 and 4 read/listened", () => {
     expect(ackToStatus(1)).toBe("sent");
     expect(ackToStatus(2)).toBe("delivered");
     expect(ackToStatus(3)).toBe("read");
@@ -298,27 +276,27 @@ describe("ackToStatus (fatia 1)", () => {
   });
 });
 
-describe("isolamento por organização (fatia 1)", () => {
-  it("o mesmo external_id em duas organizações: o aviso da A não toca a linha da B", async () => {
-    const filas = [
-      linha({ id: "da-a", organization_id: ORG_A, status: "sent", ack: 1 }),
-      linha({ id: "da-b", organization_id: ORG_B, status: "sent", ack: 1 }),
+describe("Organization isolation (part 1)", () => {
+  it("The same external_id in two organizations never lets A's ack touch B", async () => {
+    const queuesLocal15 = [
+      row({ id: "da-a", organization_id: ORG_A, status: "sent", ack: 1 }),
+      row({ id: "da-b", organization_id: ORG_B, status: "sent", ack: 1 }),
     ];
-    const { admin } = banco(filas);
-    await chegarAviso(admin, 2);
-    expect(filas.find((f) => f.id === "da-a")).toMatchObject({ status: "delivered" });
-    expect(filas.find((f) => f.id === "da-b")).toMatchObject({ status: "sent", ack: 1, delivered_at: null });
+    const { admin } = database(queuesLocal15);
+    await arriveNotice(admin, 2);
+    expect(queuesLocal15.find((f) => f.id === "da-a")).toMatchObject({ status: "delivered" });
+    expect(queuesLocal15.find((f) => f.id === "da-b")).toMatchObject({ status: "sent", ack: 1, delivered_at: null });
   });
 
-  it("o ack -1 da organização A não marca a mensagem da B como falha", async () => {
-    const filas = [
-      linha({ id: "da-a", organization_id: ORG_A, status: "sent", ack: 1 }),
-      linha({ id: "da-b", organization_id: ORG_B, status: "sent", ack: 1 }),
+  it("Organization A's ack -1 never marks B's message failed", async () => {
+    const queuesLocal16 = [
+      row({ id: "da-a", organization_id: ORG_A, status: "sent", ack: 1 }),
+      row({ id: "da-b", organization_id: ORG_B, status: "sent", ack: 1 }),
     ];
-    const { admin, emitidos } = banco(filas);
-    await chegarAviso(admin, -1);
-    expect(filas.find((f) => f.id === "da-a")?.status).toBe("failed");
-    expect(filas.find((f) => f.id === "da-b")?.status).toBe("sent");
-    expect(emitidos.map((e) => e.p_payload.message_id)).toEqual(["da-a"]);
+    const { admin, emitidos: emittedItemsLocal6 } = database(queuesLocal16);
+    await arriveNotice(admin, -1);
+    expect(queuesLocal16.find((f) => f.id === "da-a")?.status).toBe("failed");
+    expect(queuesLocal16.find((f) => f.id === "da-b")?.status).toBe("sent");
+    expect(emittedItemsLocal6.map((e) => e.p_payload.message_id)).toEqual(["da-a"]);
   });
 });

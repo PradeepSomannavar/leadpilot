@@ -1,36 +1,26 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/ai/followup-flows — lista pointers da org ativa (any member).
- * POST /api/v1/ai/followup-flows — cria draft (manager+). Nasce status='draft',
- *   draft_graph null, trigger_config default 'manual' (default do banco).
- *
- * Aceita sessão de navegador OU Bearer `dsk_...` (api_tokens), resolvidos por
- * `lib/api/auth-dual.ts`: a mesma dualidade de `/api/v1/contacts` e
- * `/api/v1/messages`. No ramo do token, `organization_id` sai da LINHA DO TOKEN
- * — nunca do body — e a org é escrita pelo client admin. Sem a entrada em
- * `lib/auth/public-paths.ts`, o proxy devolve 401 antes do handler.
+ * GET /api/v1/ai/followup-flows — lists the active org's pointers (any member).
+ * POST /api/v1/ai/followup-flows — creates a draft (manager+).
  */
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createFollowupFlowSchema } from "@/lib/followup/api-schemas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
 const LIST_COLUMNS = "id, name, status, active_version_id, handoff_policy, updated_at";
 
 /**
- * `?surface=atendimento` lista os roteiros de atendimento (a tela deles chega no
- * PR 3). Sem o parâmetro, só os fluxos do RELÓGIO — a tela de Follow-ups, o
- * seletor de fluxos do agente e a ação de webhook "inscrever" leem daqui, e na
- * prova prática do #1130 os roteiros apareciam nessas listas como se fossem
- * follow-ups (e abriam no editor de follow-up).
+ * `?surface=atendimento` lists the service scripts (their screen arrives in
+ * PR 3).
  */
 export async function GET(req?: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -43,12 +33,12 @@ export async function GET(req?: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { organizationId, supabase } = authz;
 
-  const querRoteiros = req?.nextUrl.searchParams.get("surface") === "atendimento";
+  const wantsServiceScripts = req?.nextUrl.searchParams.get("surface") === "atendimento";
   const base = supabase
     .from("followup_flow_pointers")
     .select(LIST_COLUMNS)
     .eq("organization_id", organizationId);
-  const { data, error } = await (querRoteiros
+  const { data, error } = await (wantsServiceScripts
     ? base.eq("surface", "atendimento")
     : base.neq("surface", "atendimento")
   ).order("updated_at", { ascending: false });
@@ -68,34 +58,34 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId, supabase } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
-  if (teto) return teto;
+  const cap = await tokenWriteLimit(authz, "followup_flows", requestId);
+  if (cap) return cap;
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = createFollowupFlowSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
 
-  // Roteiro de atendimento é módulo opcional da instalação (doc 64): desligado,
-  // a porta não existe — 404, a mesma resposta do banco externo desligado.
+  // The service script is an optional installation module (doc 64): when off,
+  // the door doesn't exist — 404, the same response as the external database being off.
   if (
     parsed.data.surface === "atendimento" &&
-    !(await moduloLigado(createAdminClient(), "fluxos_atendimento"))
+    !(await isModuleEnabled(createAdminClient(), "fluxos_atendimento"))
   ) {
-    return fail("not_found", t("Fluxo não encontrado."), 404, { requestId });
+    return fail("not_found", t("Flow not found."), 404, { requestId });
   }
 
   const { data: created, error: insErr } = await supabase
@@ -110,7 +100,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   if (insErr || !created) {
     if (insErr?.code === "23505") {
-      return fail("conflict", t("Já existe um fluxo com este nome."), 409, { requestId });
+      return fail("conflict", t("A flow with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", insErr?.message ?? "followup_flow_insert_failed", 500, {
       requestId,

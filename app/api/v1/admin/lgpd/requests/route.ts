@@ -1,24 +1,17 @@
-/**
- * GET /api/v1/admin/lgpd/requests
- *
- * Cross-tenant list of lgpd_requests — platform admin only.
- * Service-role client (bypasses RLS). organization_id NEVER from body.
- */
+/** GET /api/v1/admin/lgpd/requests */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { audit } from "@/lib/audit";
-import { computeRiskLevel } from "@/lib/lgpd/balde-de-sla";
+import { computeRiskLevel } from "@/lib/lgpd/sla-bucket";
 
 export const dynamic = "force-dynamic";
 
-// ---------------------------------------------------------------------------
 // Schemas
-// ---------------------------------------------------------------------------
 
 const querySchema = z.object({
   status: z
@@ -33,18 +26,9 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-// ---------------------------------------------------------------------------
 // Risk level
-//
-// `computeRiskLevel` mora em `lib/lgpd/balde-de-sla.ts`, ao lado do balde da
-// organização: os dois selos classificam o mesmo `due_at` e têm de virar no mesmo
-// instante. A versão que estava aqui comparava milissegundos e marcava `expired`
-// às 21h da VÉSPERA do prazo — a causa e a medição estão no cabeçalho de lá.
-// ---------------------------------------------------------------------------
 
-// ---------------------------------------------------------------------------
 // Cursor helpers
-// ---------------------------------------------------------------------------
 
 interface CursorPayload {
   due_at: string | null;
@@ -64,9 +48,7 @@ function decodeCursor(cursor: string): CursorPayload | null {
   }
 }
 
-// ---------------------------------------------------------------------------
 // GET handler
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
@@ -75,14 +57,14 @@ export async function GET(req: NextRequest): Promise<Response> {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId, "Platform admin required.");
+    return platformAdminWriteFailure(err, requestId, "Platform admin required.");
   }
 
   const parsed = querySchema.safeParse(
     Object.fromEntries(req.nextUrl.searchParams.entries()),
   );
   if (!parsed.success) {
-    return fail("validation_error", "Parâmetros inválidos.", 400, {
+    return fail("validation_error", "Invalid parameters.", 400, {
       requestId,
       details: parsed.error.flatten(),
     });

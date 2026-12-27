@@ -1,8 +1,3 @@
-/**
- * A opção `replace_live_flow` da ação «Iniciar fluxo» tem superfície: a chave
- * aparece na tela, desligada por padrão, e ligar/desligar chega à config da
- * regra sem perder o fluxo escolhido.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -32,10 +27,10 @@ function montar(config: { flow_pointer_id: string; replace_live_flow?: boolean }
   return onChange;
 }
 
-describe("ação «Iniciar fluxo» — tirar o contato de outro fluxo", () => {
-  it("⭐ desligada por padrão; ligar grava replace_live_flow e mantém o fluxo", () => {
+describe("«Iniciar fluxo» action — remove the contact from another flow", () => {
+  it("⭐ disabled by default; enabling saves replace_live_flow and preserves the flow", () => {
     const onChange = montar({ flow_pointer_id: FLUXO });
-    expect(screen.getByText("Tirar o contato de outro fluxo")).toBeInTheDocument();
+    expect(screen.getByText("Remove the contact from another flow")).toBeInTheDocument();
     const chave = screen.getByRole("switch");
     expect(chave).toHaveAttribute("aria-checked", "false");
 
@@ -46,7 +41,7 @@ describe("ação «Iniciar fluxo» — tirar o contato de outro fluxo", () => {
     });
   });
 
-  it("desligar tira a chave da config, em vez de gravar false", () => {
+  it("disabling removes the key from config instead of saving false", () => {
     const onChange = montar({ flow_pointer_id: FLUXO, replace_live_flow: true });
     fireEvent.click(screen.getByRole("switch"));
     expect(onChange).toHaveBeenLastCalledWith({

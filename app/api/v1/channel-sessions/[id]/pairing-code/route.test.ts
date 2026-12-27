@@ -8,7 +8,7 @@ const h = vi.hoisted(() => ({
   audit: vi.fn(),
 }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: h.role }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: h.mfa }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: h.mfa }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: h.support }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
@@ -68,7 +68,7 @@ it("rejects invalid path/body and injected org", async () => {
   expect(h.request).not.toHaveBeenCalled();
 });
 it("returns Retry-After on rate limit and does not audit a failed request", async () => {
-  h.request.mockRejectedValue(new PairingCodeError("rate_limited", "Aguarde", 429));
+  h.request.mockRejectedValue(new PairingCodeError("rate_limited", "Please wait", 429));
   const response = await call();
   expect(response.status).toBe(429);
   expect(response.headers.get("retry-after")).toBe("30");

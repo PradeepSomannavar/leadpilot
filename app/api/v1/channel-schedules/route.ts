@@ -1,29 +1,4 @@
-/**
- * /api/v1/channel-schedules — agendar (e listar) a janela de manutenção (#2388).
- *
- * ─── O que a janela é, e o que ela NÃO é ────────────────────────────────────
- *
- * Um registro com autor, horário de início e fim, escopo (um canal ou a
- * organização inteira) e estado. Ela NÃO pausa ninguém aqui: quem pausa e quem
- * retoma é o cron `channel-pause-scheduler`, pela MESMA escrita da pausa manual
- * (`fn_definir_pausa_de_canal`, a peça da qual `fn_definir_canal_desativado`
- * delega). Guardar a intenção em uma linha — e não acionar na hora — é o que
- * permite a retomada automática existir: quem agenda vai dormir.
- *
- * ─── Por que o horário vira instante AQUI e não lá ───────────────────────────
- *
- * A tela manda hora de PAREDE no fuso DA ORGANIZAÇÃO ("das 23h às 2h" é o que
- * o operador quer dizer); a conversão para instante absoluto acontece nesta
- * fronteira, com `organizations.timezone` lido do banco — nunca com o fuso do
- * navegador nem com UTC fixo. Assim a janela atravessa a virada de horário de
- * verão certa dos dois lados (critério 7) e o cron compara instantes, sem
- * saber o que é fuso.
- *
- * ─── Recusas com mensagem clara (critério 4) ─────────────────────────────────
- *
- * Janela no passado, fim antes do início e janela maior que 24h são recusadas
- * com a frase dizendo o que fazer — nunca um "validation failed" seco.
- */
+/** /api/v1/channel-schedules — schedule (and list) a maintenance window (#2388). */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -37,34 +12,27 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Uma janela de manutenção não vira plano: acima de 24h é outra coisa. */
-export const DURACAO_MAXIMA_MS = 24 * 60 * 60 * 1000;
+/** A maintenance window does not become a plan: beyond 24h is something else. */
+export const MAX_DURATION_MS = 24 * 60 * 60 * 1000;
 
-/**
- * A régua de horários da janela, compartilhada por criar e EDITAR.
- *
- * Devolve a frase que diz o que fazer (critério 4), ou `null` quando a janela
- * é válida. Fica fora dos handlers porque as duas rotas recusam o MESMO — uma
- * janela no passado, fim antes do início, duração acima de 24h — e duplicar a
- * régua seria deixar as duas divergirem no dia em que uma mudasse.
- */
-export function validarJanela(inicio: Date, fim: Date): string | null {
-  if (Number.isNaN(inicio.getTime()) || Number.isNaN(fim.getTime())) {
-    return "Horário inválido: use o formato ISO com fuso.";
+/** The window's time-range validation, shared by create and EDIT. */
+export function validateWindow(startAt: Date, endAt: Date): string | null {
+  if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
+    return "Invalid time: use the ISO format with a timezone.";
   }
-  if (fim.getTime() <= inicio.getTime()) {
-    return "A janela termina antes de começar: escolha um fim depois do início.";
+  if (endAt.getTime() <= startAt.getTime()) {
+    return "The window ends before it starts: choose an end after the start.";
   }
-  if (fim.getTime() - inicio.getTime() > DURACAO_MAXIMA_MS) {
-    return "A janela de manutenção não pode durar mais de 24h: para uma pausa longa, faça a pausa manual em Conexões e desfaça quando voltar.";
+  if (endAt.getTime() - startAt.getTime() > MAX_DURATION_MS) {
+    return "A maintenance window can't last more than 24h: for a long pause, pause manually in Connections and undo it when you're back.";
   }
-  if (inicio.getTime() <= Date.now()) {
-    return "A janela precisa começar no futuro. Para pausar agora, use a pausa manual em Conexões — esta janela é para quando você puder ir dormir.";
+  if (startAt.getTime() <= Date.now()) {
+    return "The window must start in the future. To pause now, use the manual pause in Connections — this window is for when you can go to sleep.";
   }
   return null;
 }
 
-const criarSchema = z
+const createSchema = z
   .object({
     starts_at: z.string().min(1),
     ends_at: z.string().min(1),
@@ -72,7 +40,7 @@ const criarSchema = z
   })
   .strict();
 
-export type AgendaLinha = {
+export type ScheduleRow = {
   id: string;
   organization_id: string;
   channel_session_id: string | null;
@@ -85,10 +53,10 @@ export type AgendaLinha = {
   updated_at: string;
 };
 
-const COLUNAS =
+const COLUMNS =
   "id, organization_id, channel_session_id, starts_at, ends_at, status, paused_channel_ids, created_by, created_at, updated_at";
 
-/** Cria a janela. Nada pausa agora — o cron aplica na hora marcada. */
+/** Creates the window. Nothing is paused now — the cron applies it at the scheduled time. */
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -100,53 +68,53 @@ export async function POST(req: NextRequest): Promise<Response> {
   });
   if (!auth.ok) return auth.response;
 
-  const parsed = criarSchema.safeParse(await req.json().catch(() => null));
+  const parsed = createSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return fail(
       "validation_failed",
-      "Informe os horários da janela: starts_at e ends_at, com timezone.",
+      "Enter the window's times: starts_at and ends_at, with timezone.",
       422,
       { requestId },
     );
   }
 
-  const inicio = new Date(parsed.data.starts_at);
-  const fim = new Date(parsed.data.ends_at);
-  const recusa = validarJanela(inicio, fim);
+  const startAt = new Date(parsed.data.starts_at);
+  const endAt = new Date(parsed.data.ends_at);
+  const recusa = validateWindow(startAt, endAt);
   if (recusa) return fail("validation_failed", recusa, 422, { requestId });
 
   const db = createAdminClient();
-  const canal = parsed.data.channel_session_id ?? null;
-  if (canal) {
-    const { data: existe, error: erroCanal } = await db
+  const channel = parsed.data.channel_session_id ?? null;
+  if (channel) {
+    const { data: exists, error: channelError } = await db
       .from("channel_sessions")
       .select("id")
       .eq("organization_id", auth.org.orgId)
-      .eq("id", canal)
+      .eq("id", channel)
       .is("archived_at", null)
       .maybeSingle();
-    if (erroCanal) return fail("internal_error", "Não foi possível conferir o canal.", 500, { requestId });
-    if (!existe) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+    if (channelError) return fail("internal_error", "Couldn't check the channel.", 500, { requestId });
+    if (!exists) return fail("not_found", "Channel not found.", 404, { requestId });
   }
 
   const { data, error } = await db
     .from("channel_schedules")
     .insert({
       organization_id: auth.org.orgId,
-      channel_session_id: canal,
-      starts_at: inicio.toISOString(),
-      ends_at: fim.toISOString(),
+      channel_session_id: channel,
+      starts_at: startAt.toISOString(),
+      ends_at: endAt.toISOString(),
       status: "scheduled",
       created_by: auth.user.id,
     })
-    .select(COLUNAS)
+    .select(COLUMNS)
     .maybeSingle();
   if (error || !data) {
-    return fail("internal_error", "Não foi possível salvar a janela. Verifique se o banco está atualizado.", 500, { requestId });
+    return fail("internal_error", "Couldn't save the window. Check that the database is up to date.", 500, { requestId });
   }
 
-  // Quem agendou fica NA LINHA (`created_by`) e na trilha, como toda mutação.
-  const agenda = data as AgendaLinha;
+  // The scheduler is recorded ON THE ROW (`created_by`) and in the audit trail, like every mutation.
+  const agenda = data as ScheduleRow;
   void audit({
     action: "channel.schedule_created",
     actorUserId: auth.user.id,
@@ -154,12 +122,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "channel_schedule",
     resourceId: agenda.id,
     requestId,
-    metadata: { starts_at: agenda.starts_at, ends_at: agenda.ends_at, channel_session_id: canal },
+    metadata: { starts_at: agenda.starts_at, ends_at: agenda.ends_at, channel_session_id: channel },
   });
   return ok({ agenda }, { requestId });
 }
 
-/** Lista as janelas da organização, da mais recente para a mais antiga. */
+/** Lists the organization's windows, newest first. */
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const auth = await requireRole("admin", {
@@ -173,20 +141,20 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const [agenda, org] = await Promise.all([
     db
       .from("channel_schedules")
-      .select(COLUNAS)
+      .select(COLUMNS)
       .eq("organization_id", auth.org.orgId)
       .order("starts_at", { ascending: false })
       .limit(100),
     db.from("organizations").select("timezone").eq("id", auth.org.orgId).maybeSingle(),
   ]);
-  if (agenda.error) return fail("internal_error", "Não foi possível carregar as janelas.", 500, { requestId });
+  if (agenda.error) return fail("internal_error", "Couldn't load the windows.", 500, { requestId });
 
   return ok(
     {
-      // O fuso vem do BANCO, não do navegador: a tela monta o instante com ele
-      // (lib/agenda/fuso) e o servidor guarda instante absoluto.
+      // The timezone comes from the DATABASE, not the browser: the screen builds the instant using it
+      // (lib/calendar/time-zone), and the server stores an absolute timestamp.
       fuso: (org.data as { timezone: string } | null)?.timezone ?? "America/Sao_Paulo",
-      agendas: (agenda.data ?? []) as AgendaLinha[],
+      agendas: (agenda.data ?? []) as ScheduleRow[],
     },
     { requestId },
   );

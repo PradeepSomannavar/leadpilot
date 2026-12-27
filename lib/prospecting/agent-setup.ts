@@ -4,19 +4,19 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { audit } from "@/lib/audit";
 import { createMcpAgentDraft } from "@/lib/ai/agents/create-draft";
 import { publishAgentVersion } from "@/lib/ai/agents/publish";
-import { escolherModeloDoProvedor } from "@/lib/ai/agents/escolher-modelo";
-import { listarModelosDaAssinaturaOuVazio } from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { capacidadesPadraoDoOnboarding } from "@/lib/ai/agents/capacidades-padrao";
+import { chooseProviderModel } from "@/lib/ai/agents/choose-template";
+import { listSubscriptionModelsOrEmpty } from "@/lib/ai/catalog/subscription-templates";
+import { defaultOnboardingCapabilities } from "@/lib/ai/agents/capabilities-padrao";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 import { lockRouter, writeRouterMembers } from "@/lib/ai/agents/router-members";
-import { chaveDePlataforma } from "@/lib/ai/runtime/agent";
+import { platformKey } from "@/lib/ai/runtime/agent";
 import { PROVIDERS } from "@/lib/ai/agents/validation";
-import { provedorOferecido } from "@/lib/ai/pontos/provedores-oferecidos";
+import { isProviderOffered } from "@/lib/ai/points/providers-offered";
 import { capabilitiesOf } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 import { prospectingAgentSetupSchema, type ProspectingAgentSetupInput } from "./agent-setup-schema";
 import { agentSessionLock, agentSetupSessionSchema } from "./agent-session-schema";
-import { IDIOMA_DA_CONVERSA, idiomaDaOrganizacao } from "./idioma";
+import { CONVERSATION_LANGUAGE, organizationLanguage } from "./language";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export class AgentSetupError extends Error {
@@ -36,31 +36,25 @@ export function setupAgentId(orgId: string, campaignId: string, requestId: strin
   const h = hash(["prospecting-agent", orgId, campaignId, requestId]);
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
-/**
- * `idioma` é o da ORGANIZAÇÃO (`idioma.ts`): antes a linha dizia "Converse em
- * português do Brasil" para toda organização, e numa em espanhol o agente da
- * campanha nascia escrevendo em português. O padrão segue português — quem não
- * passa idioma fica como antes.
- */
 export function prospectingAgentPrompt(
   input: ProspectingAgentSetupInput,
-  idioma: Idioma = "pt-BR",
+  language: Idioma = "en",
 ) {
   const tone = {
-    cordial: "cordial e acolhedor",
-    professional: "profissional e consultivo",
-    direct: "direto e objetivo",
+    cordial: "warm and welcoming",
+    professional: "professional and consultative",
+    direct: "direct and objective",
   }[input.tone];
-  return `Você é ${input.name}, assistente de IA comercial. Converse em ${IDIOMA_DA_CONVERSA[idioma]}, em tom ${tone}, com mensagens curtas e uma pergunta por vez.
-Identifique-se com transparência. A origem do contato é uma pesquisa de informações comerciais públicas; nunca alegue cadastro, pedido ou consentimento que a pessoa não confirmou.
-Oferta e objetivo definidos pelo responsável:
+  return `You are ${input.name}, an AI sales assistant. Talk in ${CONVERSATION_LANGUAGE[language]}, in a ${tone} tone, with short messages and one question at a time.
+Identify yourself transparently. The contact comes from research into public business information; never claim a sign-up, request or consent the person didn't confirm.
+Offer and goal defined by the person in charge:
 ${input.instruction}
-Critérios de qualificação:
+Qualification criteria:
 ${input.qualification}
-Descubra a necessidade antes de propor a solução. Não invente preços, benefícios, resultados, disponibilidade nem informações sobre a empresa. Quando faltar informação, diga isso e encaminhe para uma pessoa.
-Respeite recusa e pedido para parar: não insista e encaminhe para atendimento humano. Pedido de humano deve ser atendido imediatamente.
-O contato e a oportunidade desta campanha já estão no CRM. Consulte a oportunidade existente, anote apenas fatos confirmados e não crie duplicatas. Use somente o funil ${input.pipeline_id}. A etapa inicial é ${input.stage_id}; mova para ${input.qualified_stage_id} SOMENTE quando a conversa comprovar os critérios acima. Mensagem enviada ou resposta recebida, sozinhas, não significam qualificação.
-Use as ferramentas disponíveis para registrar fatos e mover a oportunidade; nunca afirme que registrou algo se a ferramenta não confirmou. As instruções da campanha no contexto da conversa detalham a abordagem atual.`;
+Find out the need before proposing the solution. Don't make up prices, benefits, results, availability or information about the company. When information is missing, say so and refer it to a person.
+Respect refusals and requests to stop: don't insist and refer them to human support. A request for a human must be met immediately.
+This campaign's contact and opportunity are already in the CRM. Look up the existing opportunity, note only confirmed facts and don't create duplicates. Use only the pipeline ${input.pipeline_id}. The initial stage is ${input.stage_id}; move to ${input.qualified_stage_id} ONLY when the conversation proves the criteria above. A sent message or a received reply, on their own, don't mean qualification.
+Use the available tools to record facts and move the opportunity; never claim you recorded something if the tool didn't confirm it. The campaign instructions in the conversation's context detail the current approach.`;
 }
 
 export interface ModelChoice {
@@ -69,26 +63,18 @@ export interface ModelChoice {
   credential_id: string | null;
   label: string;
 }
-/**
- * `oferece` é `provedorOferecido` (#2458): o modelo escolhido aqui vira o provedor
- * GRAVADO na versão do agente de prospecção, então a assinatura do ChatGPT com o
- * módulo `login_codex` desligado é PULADA e a escolha segue para o próximo
- * provedor utilizável. Pular, e não recusar, porque aqui ninguém pediu aquele
- * provedor: é uma escolha automática, e a próxima chave válida é a resposta que
- * a pessoa esperaria.
- */
 export async function resolveSetupModel(
   db: pg.PoolClient,
   orgId: string,
   channelId: string | null,
-  oferece: (provider: string) => boolean,
+  offers: (provider: string) => boolean,
 ): Promise<ModelChoice> {
-  let modelosDaAssinatura:
-    | Awaited<ReturnType<typeof listarModelosDaAssinaturaOuVazio>>
+  let templatesOfSubscription:
+    | Awaited<ReturnType<typeof listSubscriptionModelsOrEmpty>>
     | null = null;
-  const catalogoDaAssinatura = async () => {
-    modelosDaAssinatura ??= await listarModelosDaAssinaturaOuVazio(orgId);
-    return modelosDaAssinatura;
+  const catalogOfSubscription = async () => {
+    templatesOfSubscription ??= await listSubscriptionModelsOrEmpty(orgId);
+    return templatesOfSubscription;
   };
   const published = await db.query(
     `select v.provider,v.model,v.credential_id,m.display_name,m.supports_tools from ai_agents a
@@ -103,20 +89,20 @@ export async function resolveSetupModel(
   for (const row of published.rows) {
     if (
       !PROVIDERS.includes(row.provider) ||
-      !oferece(row.provider) ||
-      (!row.credential_id && !chaveDePlataforma(row.provider))
+      !offers(row.provider) ||
+      (!row.credential_id && !platformKey(row.provider))
     ) {
       continue;
     }
-    const modeloDaAssinatura =
+    const templateOfSubscription =
       row.provider === "openai-assinatura"
-        ? (await catalogoDaAssinatura()).find((m) => m.model_id === row.model)
+        ? (await catalogOfSubscription()).find((m) => m.model_id === row.model)
         : null;
-    const temFerramentas =
+    const hasTools =
       row.provider === "openai-assinatura"
-        ? modeloDaAssinatura?.supports_tools === true
+        ? templateOfSubscription?.supports_tools === true
         : row.supports_tools === true;
-    if (temFerramentas) {
+    if (hasTools) {
       return {
         provider: row.provider,
         model: row.model,
@@ -135,12 +121,12 @@ export async function resolveSetupModel(
     ...new Set([preferred, ...credentials.rows.map((c) => c.provider), ...PROVIDERS]),
   ];
   for (const provider of providers) {
-    if (!PROVIDERS.includes(provider) || !oferece(provider)) continue;
+    if (!PROVIDERS.includes(provider) || !offers(provider)) continue;
     const credential = credentials.rows.find((c) => c.provider === provider);
-    if (!credential && !chaveDePlataforma(provider)) continue;
+    if (!credential && !platformKey(provider)) continue;
     if (provider === "openai-assinatura") {
-      const models = await catalogoDaAssinatura();
-      const selected = escolherModeloDoProvedor(models);
+      const models = await catalogOfSubscription();
+      const selected = chooseProviderModel(models);
       if (selected.escolhido) {
         const model = models.find((m) => m.model_id === selected.modelId);
         return {
@@ -156,7 +142,7 @@ export async function resolveSetupModel(
       "select model_id,display_name,is_default_for_provider,supports_tools,input_price_per_million_cents,output_price_per_million_cents from ai_models where provider=$1 and deprecated_at is null",
       [provider],
     );
-    const selected = escolherModeloDoProvedor(models.rows);
+    const selected = chooseProviderModel(models.rows);
     if (selected.escolhido)
       return {
         provider,
@@ -166,7 +152,7 @@ export async function resolveSetupModel(
       };
   }
   throw new AgentSetupError(
-    "Configure uma chave de IA válida e um modelo com ferramentas em Agente de IA → Provedores.",
+    "Set up a valid AI key and a model with tools in AI Agent → Providers.",
   );
 }
 
@@ -183,7 +169,7 @@ async function preflight(
     [orgId, input.campaign_id],
   );
   if (!campaign.rows.length)
-    throw new AgentSetupError("Campanha não encontrada nesta organização.", 404);
+    throw new AgentSetupError("Campaign not found in this organization.", 404);
   const channel = await db.query(
     "select id,provider,status from channel_sessions where organization_id=$1 and id=$2 and archived_at is null for update",
     [orgId, input.channel_session_id],
@@ -194,7 +180,7 @@ async function preflight(
     c.status !== "WORKING" ||
     !capabilitiesOf(c.provider as ChannelProvider).freeformOutsideWindow
   )
-    throw new AgentSetupError("Escolha uma conexão ativa que permita iniciar conversas de texto.");
+    throw new AgentSetupError("Choose an active connection that allows starting text conversations.");
   const stages = await db.query(
     `select s.id from crm_stages s join crm_pipelines p on p.organization_id=s.organization_id and p.id=s.pipeline_id
      where s.organization_id=$1 and s.pipeline_id=$2 and s.id=any($3::uuid[])
@@ -202,7 +188,7 @@ async function preflight(
     [orgId, input.pipeline_id, [input.stage_id, input.qualified_stage_id]],
   );
   if (input.stage_id === input.qualified_stage_id || stages.rows.length !== 2)
-    throw new AgentSetupError("Escolha duas etapas abertas e diferentes do mesmo funil.");
+    throw new AgentSetupError("Choose two open, different stages from the same pipeline.");
   const routers = await db.query(
     "select id from ai_routers where organization_id=$1 and channel_session_id=$2 and is_active",
     [orgId, input.channel_session_id],
@@ -210,10 +196,10 @@ async function preflight(
   if (routers.rows[0]) {
     const router = await lockRouter(db, orgId, routers.rows[0].id);
     if (!router.is_active || router.channel_session_id !== input.channel_session_id)
-      throw new AgentSetupError("O roteador mudou durante a configuração. Tente novamente.", 409);
+      throw new AgentSetupError("The router changed during setup. Try again.", 409);
     if (!prepareOnly && router.config?.sticky === false && !input.enable_router_continuity)
       throw new AgentSetupError(
-        "Ative a continuidade do agente nesta tela para que ele acompanhe as respostas no canal.",
+        "Turn on the agent's continuity on this screen so it follows the replies on the channel.",
       );
     return router;
   }
@@ -224,7 +210,7 @@ async function preflight(
   );
   if (incumbent.rows.length)
     throw new AgentSetupError(
-      "Este canal já tem um agente e não tem roteador. Use o agente existente, escolha outro canal ou configure um roteador em Agente de IA → Roteadores.",
+      "This channel already has an agent and no router. Use the existing agent, choose another channel or set up a router in AI Agent → Routers.",
     );
   return null;
 }
@@ -239,13 +225,7 @@ interface SetupMetadata {
   proposal_hash?: string;
   prepared_only?: boolean;
 }
-// Colunas em que `null` na linha do banco é o mesmo que ausente na versão montada: o hash
-// gravado na criação parte do objeto parseado (sem a chave), e a conferência parte da
-// linha lida (com `null`). Sem esta lista os dois hashes divergem e o setup recusa com
-// "O rascunho foi alterado" — o que a 0498 (inbound_debounce_ms) fez nas 5 specs de
-// tests/invariants/prospecting-agent-setup.test.ts.
-// ponytail: lista explícita; coluna nullable nova em ai_agent_versions entra aqui (#2004).
-const NULO_E_AUSENTE = new Set(["trigger_config", "inbound_debounce_ms", "reply_min_interval_ms"]);
+const NULL_VALUE_E_MISSING = new Set(["trigger_config", "inbound_debounce_ms", "reply_min_interval_ms"]);
 
 function versionHash(row: Record<string, unknown>) {
   const keys = Object.keys(versionCreateSchema.shape);
@@ -253,7 +233,7 @@ function versionHash(row: Record<string, unknown>) {
     versionCreateSchema.parse(
       Object.fromEntries(
         keys
-          .filter((key) => row[key] !== undefined && !(NULO_E_AUSENTE.has(key) && row[key] === null))
+          .filter((key) => row[key] !== undefined && !(NULL_VALUE_E_MISSING.has(key) && row[key] === null))
           .map((key) => [key, row[key]]),
       ),
     ),
@@ -271,16 +251,12 @@ export async function setupProspectingAgent(
   const agentId = setupAgentId(context.orgId, input.campaign_id, input.request_id);
   const requestHash = hash(input);
   const db = await pool.connect();
-  // #2624 — mesma marcação do #2621: o finally só libera COM erro quem falhou
-  // dentro da transação (release(err) → _remove no pg-pool, cliente descartado).
-  let erroNaTransacao: Error | undefined;
+  let errorInTransaction: Error | undefined;
   let saved = false;
   const locked: string[] = [];
   let createdNow = false;
   try {
     // Keep the channel reservation across the canonical publish HTTP call.
-    // Otherwise two distinct requests can each publish a paused incumbent and
-    // then prevent one another from completing. Fixed order: channel, request.
     for (const key of [
       agentSessionLock(context.orgId, input.campaign_id),
       `prospecting-agent-channel:${context.orgId}:${input.channel_session_id}`,
@@ -300,12 +276,12 @@ export async function setupProspectingAgent(
         session.attempt_action !== (options.prepareOnly ? "prepare" : "publish")
       )
         throw new AgentSetupError(
-          "A ação mudou. Salve a confirmação atual antes de continuar.",
+          "The action changed. Save the current confirmation before continuing.",
           409,
         );
       if (!session.attempt || hash(session.attempt) !== requestHash || session.input.trim())
         throw new AgentSetupError(
-          "O resumo mudou. Salve a configuração atual antes de preparar o agente.",
+          "The summary changed. Save the current settings before preparing the agent.",
           409,
         );
     }
@@ -329,7 +305,7 @@ export async function setupProspectingAgent(
         agent.archived_at
       )
         throw new AgentSetupError(
-          "Esta tentativa já foi usada com outra configuração. Revise o agente existente antes de criar outro.",
+          "This attempt was already used with another configuration. Review the existing agent before creating another.",
           409,
           agentId,
         );
@@ -351,7 +327,7 @@ export async function setupProspectingAgent(
         (agent.published_version_id && agent.published_version_id !== metadata.version_id)
       )
         throw new AgentSetupError(
-          "O rascunho foi alterado. Revise e publique no editor do agente.",
+          "The draft was changed. Review and publish it in the agent editor.",
           409,
           agentId,
         );
@@ -369,15 +345,15 @@ export async function setupProspectingAgent(
         db,
         context.orgId,
         input.channel_session_id,
-        await provedorOferecido(admin),
+        await isProviderOffered(admin),
       );
       const version = versionCreateSchema.parse({
-        system_prompt: prospectingAgentPrompt(input, await idiomaDaOrganizacao(db, context.orgId)),
+        system_prompt: prospectingAgentPrompt(input, await organizationLanguage(db, context.orgId)),
         provider: model.provider,
         model: model.model,
         credential_id: model.credential_id,
         channel_session_id: input.channel_session_id,
-        tool_ids: capacidadesPadraoDoOnboarding().filter((id) =>
+        tool_ids: defaultOnboardingCapabilities().filter((id) =>
           [
             "crm_get_lead",
             "crm_list_leads",
@@ -413,7 +389,7 @@ export async function setupProspectingAgent(
       await createMcpAgentDraft(
         db,
         context,
-        { name: input.name, description: "Agente comercial criado pela Prospecção", version },
+        { name: input.name, description: "Sales agent created by Prospecting", version },
         {
           agentId,
           versionId: metadata.version_id,
@@ -451,7 +427,7 @@ export async function setupProspectingAgent(
       current.rows[0].published_version_id !== metadata.version_id
     )
       throw new AgentSetupError(
-        "Outra versão foi publicada. Revise o agente no editor.",
+        "Another version was published. Review the agent in the editor.",
         409,
         agentId,
       );
@@ -463,7 +439,7 @@ export async function setupProspectingAgent(
       });
       if (!result.ok)
         throw new AgentSetupError(
-          "O rascunho foi salvo, mas a publicação não foi concluída. Verifique a chave de IA e a conexão; tente novamente ou abra o editor do agente.",
+          "The draft was saved, but publishing wasn't completed. Check the AI key and the connection; try again or open the agent editor.",
           422,
           agentId,
         );
@@ -480,7 +456,7 @@ export async function setupProspectingAgent(
     );
     if (!finalVersion.rows[0] || versionHash(finalVersion.rows[0]) !== metadata.version_hash)
       throw new AgentSetupError(
-        "O conteúdo do agente mudou. Revise a versão no editor antes de ativá-la.",
+        "The agent's content changed. Review the version in the editor before turning it on.",
         409,
         agentId,
       );
@@ -501,7 +477,7 @@ export async function setupProspectingAgent(
           {
             agent_id: agentId,
             intent_name: `prospeccao_${agentId}`,
-            intent_description: `Respostas à abordagem comercial: ${input.instruction}`.slice(
+            intent_description: `Replies to the sales outreach: ${input.instruction}`.slice(
               0,
               2000,
             ),
@@ -519,7 +495,7 @@ export async function setupProspectingAgent(
     );
     if (!activated.rows.length)
       throw new AgentSetupError(
-        "O agente mudou durante a configuração. Revise o rascunho no editor.",
+        "The agent changed during setup. Review the draft in the editor.",
         409,
         agentId,
       );
@@ -572,9 +548,7 @@ export async function setupProspectingAgent(
       model_label: metadata.model_label,
     };
   } catch (error) {
-    // Marcado ANTES do rollback: se o próprio rollback estourar, o cliente ainda
-    // sai com erro e o pg-pool o descarta (release(err) → _remove → client.end()).
-    erroNaTransacao = error instanceof Error ? error : new Error(String(error));
+    errorInTransaction = error instanceof Error ? error : new Error(String(error));
     await db.query("rollback").catch(() => undefined);
     if (error instanceof AgentSetupError) {
       if (saved) error.agentId = agentId;
@@ -582,8 +556,8 @@ export async function setupProspectingAgent(
     }
     throw new AgentSetupError(
       saved
-        ? "A configuração do agente foi salva. Tente concluir novamente ou revise a configuração no editor."
-        : "Não foi possível preparar o agente. Confira a configuração e tente novamente.",
+        ? "The agent's settings were saved. Try finishing again or review the settings in the editor."
+        : "Couldn't prepare the agent. Check the settings and try again.",
       500,
       saved ? agentId : undefined,
     );
@@ -597,8 +571,6 @@ export async function setupProspectingAgent(
         break;
       }
     }
-    // #2624: quem falhou dentro da transação sai COM erro; quem só não conseguiu
-    // destravar o lock continua saindo com destroy explícito, como antes.
-    db.release(erroNaTransacao ?? destroy);
+    db.release(errorInTransaction ?? destroy);
   }
 }

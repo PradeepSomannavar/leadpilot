@@ -1,30 +1,30 @@
 #!/usr/bin/env bash
-# Gate do docker/scheduler/entrypoint.sh — o único artefato executável novo da
-# doutrina de packaging, e o que ficou sem cobertura na primeira versão dela.
+# docker/scheduler/entrypoint.sh Gate — the only new executable artifact of
+# the packaging doctrine, and what was left uncovered in the first version of it.
 #
-# O que ele guarda, e por que cada coisa:
+# What does he keep, and why each thing:
 #
-# 1. O SEGREDO SOBREVIVE INTEIRO E LITERAL. O crond executa cada linha do crontab
-#    por `/bin/sh -c`, então o valor é REAVALIADO na hora de disparar. A versão
-#    anterior interpolava o INTERNAL_SECRET dentro de aspas duplas: um `$` no
-#    valor virava expansão de variável (header truncado → todo cron respondendo
-#    401 em silêncio) e uma crase virava substituição de comando — execução
-#    arbitrária a cada minuto. Aqui o teste monta o header com um `sh` DE VERDADE,
-#    como o crond faria, e compara byte a byte.
+# 1. THE SECRET SURVIVES WHOLE AND LITERAL. crond executes each line of the crontab
+#    by `/bin/sh -c`, then the value is RE-EVALUATED at trigger time. The
+#    previous version interpolated INTERNAL_SECRET inside double quotes: a
+#    `$` in the value became variable expansion (truncated header → every
+#    cron responding 401 in silence) and a backtick became command
+#    substitution — arbitrary execution every minute. Here the test assembles
+#    the header with a REAL `sh`, as crond would do, and compares byte by byte.
 #
-# 2. NENHUMA ROTA SE PERDE. O crontab saiu do `command:` inline do compose e veio
-#    para cá; a contagem tem de bater com app/api/v1/cron. (A cerca principal é
-#    tests/unit/cron-routes-scheduled.test.ts; esta aqui pega o caso em que o
-#    arquivo GERADO diverge da lista escrita, que aquele teste não vê.)
+# 2. NO ROUTE IS LOST. crontab left compose's inline `command:` and came
+#    here; the count must match app/api/v1/cron. (The main fence is
+#    tests/unit/cron-routes-scheduled.test.ts; this one catches the case where the
+#    GENERATED file diverges from the written list, which that test doesn't see.)
 #
-# 3. O SEGREDO NÃO ENTRA NA LINHA DE COMANDO. Cada linha do crontab vira o
-#    argumento de um `/bin/sh -c`, e argumento de processo é visível no `ps` do
-#    host a qualquer usuário local enquanto o job roda (o curl vive até o `-m`).
-#    O header vai num arquivo 600 dentro de um diretório 700, e o curl o lê com
-#    `-H @arquivo` — o mesmo padrão do `.env.cron-drain` do kit.
+# 3. THE SECRET DOES NOT ENTER THE COMMAND LINE. Each crontab line becomes the
+#    argument of a `/bin/sh -c`, and process argument is visible on the
+#    host's `ps` to any local user while the job runs (curl lives up to the
+#    `-m`). The header goes in a 600 file inside a 700 directory, and curl
+#    reads it with `-H @arquivo` — the same pattern as the kit's `.env.cron-drain`.
 #
-# 4. FALHA FECHADA SEM SEGREDO. Sem INTERNAL_SECRET os crons responderiam 401 e
-#    nada aconteceria — sem erro, sem log, sem sintoma. O script recusa subir.
+# 4. FAILURE CLOSED WITHOUT SECRET. Without INTERNAL_SECRET crons would respond 401 and
+#    nothing would happen — no error, no log, no symptom. The script refuses to go up.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
@@ -39,14 +39,14 @@ check() {
   else printf '  ✗ %s\n' "$nome"; fail=1; fi
 }
 
-# `crond` dublado: o entrypoint termina em `exec crond`, que não existe no macOS
-# nem no runner. Sem o dublê o script morreria DEPOIS de escrever o crontab — o
-# arquivo estaria certo e o teste falharia por motivo errado.
+# `crond` dubbed: the entrypoint ends in `exec crond`, which does not exist on
+# macOS or in the runner. Without the double the script would die AFTER writing
+# the crontab — the file would be right and the test would fail for the wrong reason.
 mkdir -p "$TMP/bin"
 printf '#!/bin/sh\nexit 0\n' > "$TMP/bin/crond"
 chmod +x "$TMP/bin/crond"
 
-rodar() { # $1 = valor de INTERNAL_SECRET ("" = ausente)
+rodar() { # $1 = value of INTERNAL_SECRET ("" = missing)
   local out="$TMP/crontab"
   : > "$out"
   if [ -z "$1" ]; then
@@ -87,20 +87,20 @@ check "o arquivo tem exatamente o header" \
   test "$(cat "$TMP/auth/header" 2>/dev/null)" = "Authorization: Bearer $MARCADOR"
 
 echo "scheduler: o segredo atravessa o sh do crond intacto"
-# Os três caracteres que quebram interpolação ingênua, de uma vez só.
+# The three characters that break naive interpolation, all at once.
 HOSTIL='seg`whoami`redo$HOME-com'\''aspa-e-"aspas"'
 RC="$(rodar "$HOSTIL")"
 check "gerou o crontab mesmo com segredo cheio de metacaractere" test "$RC" -eq 0
 
-# A medição que importa: pegar a PRIMEIRA linha, tirar o prefixo de agendamento,
-# e mandar um `sh` de verdade avaliá-la — exatamente o que o crond faz. O `curl`
-# é dublado por um script que imprime o header que recebeu.
-# `-H @arquivo` é lido como o curl lê: o conteúdo do arquivo é o header.
+# The measurement that matters: take the FIRST line, remove the
+# scheduling prefix, and have a real `sh` evaluate it — exactly what crond
+# does. `curl` is dubbed by a script that prints the header it received. `-H
+# @arquivo` is read as curl reads it: the contents of the file are the header.
 printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = "-H" ] && { case "$2" in @*) cat "${2#@}";; *) printf "%%s" "$2";; esac; exit 0; }; shift; done\nexit 1\n' > "$TMP/bin/curl"
 chmod +x "$TMP/bin/curl"
 LINHA="$(head -1 "$TMP/crontab")"
-COMANDO="${LINHA#* * * * * }"                 # tira o agendamento de 5 campos
-COMANDO="${COMANDO%% >/dev/null*}"            # tira a redireção
+COMANDO="${LINHA#* * * * * }"                 # removes scheduling from 5 fields
+COMANDO="${COMANDO%% >/dev/null*}"            # take the redirection
 RECEBIDO="$(PATH="$TMP/bin:$PATH" sh -c "$COMANDO")"
 ESPERADO="Authorization: Bearer ${HOSTIL}"
 if [ "$RECEBIDO" = "$ESPERADO" ]; then
@@ -111,12 +111,12 @@ else
   printf '     recebido: %s\n' "$RECEBIDO"
   fail=1
 fi
-# Controle negativo do próprio instrumento: se a crase tivesse sido executada, o
-# arquivo conteria a saída de `whoami` no lugar dela, não o texto literal.
+# Negative control of the instrument itself: if the backtick had been executed,
+# the file would contain the output of `whoami` in its place, not the literal text.
 check "a crase NÃO foi executada (está literal no arquivo do header)" \
   grep -q 'whoami' "$TMP/auth/header"
-# Só o trecho ANTES da aspa simples: o escape antigo reescrevia a aspa, e o
-# valor inteiro nunca casaria — o check passaria por vacuidade.
+# Only the part BEFORE the single quote: the old escape rewrote that
+# quote, so the full value would never match — the check would pass vacuously.
 check "o segredo hostil também não está no crontab" \
   test "$(grep -cF 'seg`whoami`redo$HOME-com' "$TMP/crontab")" -eq 0
 
@@ -127,16 +127,16 @@ check "explica o motivo na saída" grep -q "INTERNAL_SECRET" "$TMP/saida"
 check "não deixou crontab pela metade" test ! -s "$TMP/crontab"
 
 echo "scheduler: uma falha de cron não some em silêncio (#1109)"
-# Reexecuta o entrypoint (o bloco acima deixou o crontab vazio) e troca o
-# `curl` por um dublê que FALHA como um 401 de verdade: `-f` sai 22 e `-S`
-# imprime o status para o STDERR.
+# Reexecutes the entrypoint (the block above left the crontab
+# empty) and replaces `curl` with a double that FAILS like a
+# real 401: `-f` leaves 22 and `-S` prints the status to STDERR.
 RC="$(rodar 'segredo-simples')"
 check "gerou o crontab de novo" test "$RC" -eq 0
 printf '#!/bin/sh\necho "curl: (22) The requested URL returned error: 401" >&2\nexit 22\n' > "$TMP/bin/curl"
 chmod +x "$TMP/bin/curl"
 LINHA_FALHA="$(grep -m1 'sync-model-catalog' "$TMP/crontab")"
-# Roda a linha INTEIRA, exatamente como o `sh -c` do crond roda — sem cortar o
-# `||` que é o objeto deste bloco.
+# Rotates the ENTIRE line, just like crond's `sh -c` rotates — without cutting the
+# `||` which is the object of this block.
 if [ -n "$LINHA_FALHA" ]; then
   PATH="$TMP/bin:$PATH" sh -c "${LINHA_FALHA#* * * * * }" >"$TMP/falha.out" 2>"$TMP/falha.err"
 else

@@ -5,18 +5,6 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * GET /api/v1/ai/routers/:id é a rota que o editor rebusca depois de salvar.
- * Se ela não devolve `flow_pointer_id`, o baseline do editor vira "nenhuma
- * intenção tem roteiro": o Salvar fica ligado depois de vincular, e escolher
- * "Nenhum" deixa o draft igual ao baseline — o desvínculo nunca é gravado e a
- * intenção segue disparando o roteiro.
- *
- * #4340 (segunda metade) — PATCH com `channel_session_id` é o gesto de levar o
- * roteador para o número novo. Aqui se prova que a rota ACEITA o campo, que a
- * régua (só sai de número arquivado) é aplicada e que a mudança é auditada.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -26,10 +14,10 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ROUTER_ID = "55555555-5555-4555-8555-555555555555";
-const NUMERO_ANTIGO = "66666666-6666-4666-8666-666666666666";
-const NUMERO_NOVO = "77777777-7777-4777-8777-777777777777";
+const OLD_NUMBER = "66666666-6666-4666-8666-666666666666";
+const NEW_NUMBER = "77777777-7777-4777-8777-777777777777";
 
-function autenticado(role: "agent" | "admin" = "admin") {
+function authenticated(role: "agent" | "admin" = "admin") {
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: {
@@ -38,60 +26,60 @@ function autenticado(role: "agent" | "admin" = "admin") {
       full_name: null,
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR" as const,
+      idioma: "en" as const,
       organizations: [{ organization_id: ORG_ID, organization_name: "Org", role }],
     },
     org: { orgId: ORG_ID, name: "Org", role },
   } as Awaited<ReturnType<typeof requireRole>>);
 }
 
-interface Cenario {
-  /** `archived_at` do número em que o roteador está hoje. `null` = conectado. */
+interface Scenario {
+  /** `archived_at` of the number the router is on today. `null` = connected. */
   antigoArquivadoEm?: string | null;
-  /** O número novo já tem roteador? */
+  /** Does the new number already have a router? */
   novoOcupado?: boolean;
 }
 
-/** PostgREST falso no recorte que o PATCH (e o move) consultam. */
-function adminFalso(cenario: Cenario = {}) {
-  const canal = (id: string, archived_at: string | null) => ({
+/** Fake PostgREST in the slice that the PATCH (and the move) query. */
+function fakeAdmin(scenario: Scenario = {}) {
+  const channel = (id: string, archived_at: string | null) => ({
     id,
     organization_id: ORG_ID,
     archived_at,
   });
-  const canais = [
-    canal(
-      NUMERO_ANTIGO,
-      cenario.antigoArquivadoEm === undefined ? "2026-11-01T00:00:00.000Z" : cenario.antigoArquivadoEm,
+  const channels = [
+    channel(
+      OLD_NUMBER,
+      scenario.antigoArquivadoEm === undefined ? "2026-11-01T00:00:00.000Z" : scenario.antigoArquivadoEm,
     ),
-    canal(NUMERO_NOVO, null),
+    channel(NEW_NUMBER, null),
   ];
 
   const db = {
-    from(tabela: string) {
-      let colunas = "";
-      const filtros: Array<[string, unknown]> = [];
+    from(table: string) {
+      let columns = "";
+      const filters: Array<[string, unknown]> = [];
       const resolver = () => {
-        if (tabela === "channel_sessions") {
-          const id = filtros.find(([c]) => c === "id")?.[1];
-          const achado = canais.find((c) => c.id === id) ?? null;
-          if (!achado) return { data: null, error: null };
-          return { data: colunas.includes("archived_at") ? achado : { id: achado.id }, error: null };
+        if (table === "channel_sessions") {
+          const id = filters.find(([c]) => c === "id")?.[1];
+          const found = channels.find((c) => c.id === id) ?? null;
+          if (!found) return { data: null, error: null };
+          return { data: columns.includes("archived_at") ? found : { id: found.id }, error: null };
         }
-        if (tabela === "ai_routers") {
-          // `select("id")` é a checagem de ocupante; o detalhe pede mais colunas.
-          if (colunas.trim() === "id") {
+        if (table === "ai_routers") {
+          // `select("id")` is the occupant check; the detail asks for more columns.
+          if (columns.trim() === "id") {
             return {
-              data: (cenario.novoOcupado ? [{ id: "ocupante" }] : []) as unknown[],
+              data: (scenario.novoOcupado ? [{ id: "ocupante" }] : []) as unknown[],
               error: null,
             };
           }
-          if (colunas.includes("channel_session_id")) {
+          if (columns.includes("channel_session_id")) {
             return {
               data: {
                 id: ROUTER_ID,
-                name: "Roteador",
-                channel_session_id: NUMERO_ANTIGO,
+                name: "Router",
+                channel_session_id: OLD_NUMBER,
               },
               error: null,
             };
@@ -102,11 +90,11 @@ function adminFalso(cenario: Cenario = {}) {
       };
       const q = {
         select(c: string) {
-          colunas = c;
+          columns = c;
           return q;
         },
-        eq(coluna: string, valor: unknown) {
-          filtros.push([coluna, valor]);
+        eq(column: string, value: unknown) {
+          filters.push([column, value]);
           return q;
         },
         is: () => q,
@@ -130,12 +118,12 @@ function adminFalso(cenario: Cenario = {}) {
   return db as unknown as ReturnType<typeof createAdminClient>;
 }
 
-async function chamarPatch(corpo: unknown) {
+async function callPatch(body: unknown) {
   const { PATCH } = await import("./route");
   return PATCH(
     new NextRequest(`http://x/api/v1/ai/routers/${ROUTER_ID}`, {
       method: "PATCH",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
       headers: { "content-type": "application/json" },
     }),
     { params: Promise.resolve({ id: ROUTER_ID }) },
@@ -143,8 +131,8 @@ async function chamarPatch(corpo: unknown) {
 }
 
 describe("GET /api/v1/ai/routers/:id", () => {
-  it("devolve flow_pointer_id de cada membro", async () => {
-    autenticado("agent");
+  it("returns each member's flow_pointer_id", async () => {
+    authenticated("agent");
 
     const selects: Record<string, string> = {};
     const chain = (table: string, result: unknown) => {
@@ -178,55 +166,55 @@ describe("GET /api/v1/ai/routers/:id", () => {
   });
 });
 
-describe("#4340 — PATCH leva o roteador para o número novo", () => {
-  it("número atual arquivado: aceita o channel_session_id e audita 'de X para Y'", async () => {
-    autenticado();
+describe("#4340 — PATCH moves the router to the new number", () => {
+  it("current number archived: accepts the channel_session_id and audits 'from X to Y'", async () => {
+    authenticated();
     vi.mocked(audit).mockClear();
-    vi.mocked(createAdminClient).mockReturnValue(adminFalso());
+    vi.mocked(createAdminClient).mockReturnValue(fakeAdmin());
 
-    const res = await chamarPatch({ channel_session_id: NUMERO_NOVO });
+    const res = await callPatch({ channel_session_id: NEW_NUMBER });
 
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
-      data: { id: ROUTER_ID, de: NUMERO_ANTIGO, para: NUMERO_NOVO, movido: true },
+      data: { id: ROUTER_ID, de: OLD_NUMBER, para: NEW_NUMBER, movido: true },
     });
     expect(audit, "a mudança de número não foi auditada").toHaveBeenCalledTimes(1);
     expect(vi.mocked(audit).mock.calls[0]?.[0]).toMatchObject({
       action: "ai.router_channel_moved",
       resourceId: ROUTER_ID,
-      metadata: { de: NUMERO_ANTIGO, para: NUMERO_NOVO },
+      metadata: { de: OLD_NUMBER, para: NEW_NUMBER },
     });
   });
 
-  it("número atual CONECTADO: 422 e nada é movido — a porta não troca número vivo", async () => {
-    autenticado();
+  it("current number CONNECTED: 422 and nothing is moved — the route doesn't swap a live number", async () => {
+    authenticated();
     vi.mocked(audit).mockClear();
-    vi.mocked(createAdminClient).mockReturnValue(adminFalso({ antigoArquivadoEm: null }));
+    vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ antigoArquivadoEm: null }));
 
-    const res = await chamarPatch({ channel_session_id: NUMERO_NOVO });
+    const res = await callPatch({ channel_session_id: NEW_NUMBER });
 
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ error: { code: "numero_atual_ainda_ativo" } });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("número novo que já tem roteador: 409, sem mover e sem audit", async () => {
-    autenticado();
+  it("new number that already has a router: 409, no move and no audit", async () => {
+    authenticated();
     vi.mocked(audit).mockClear();
-    vi.mocked(createAdminClient).mockReturnValue(adminFalso({ novoOcupado: true }));
+    vi.mocked(createAdminClient).mockReturnValue(fakeAdmin({ novoOcupado: true }));
 
-    const res = await chamarPatch({ channel_session_id: NUMERO_NOVO });
+    const res = await callPatch({ channel_session_id: NEW_NUMBER });
 
     expect(res.status).toBe(409);
     expect(await res.json()).toMatchObject({ error: { code: "router_already_exists" } });
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("channel_session_id que não é uuid: 422 de validação, sem tocar no banco", async () => {
-    autenticado();
-    vi.mocked(createAdminClient).mockReturnValue(adminFalso());
+  it("channel_session_id that isn't a uuid: validation 422, without touching the database", async () => {
+    authenticated();
+    vi.mocked(createAdminClient).mockReturnValue(fakeAdmin());
 
-    const res = await chamarPatch({ channel_session_id: "nao-e-uuid" });
+    const res = await callPatch({ channel_session_id: "nao-e-uuid" });
 
     expect(res.status).toBe(422);
   });

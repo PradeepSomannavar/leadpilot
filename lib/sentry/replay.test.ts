@@ -1,103 +1,103 @@
 import { describe, expect, it, vi } from "vitest";
 
 import {
-  integracoesDeReplay,
-  limparEventoDeGravacao,
-  pararReplayEmRotaComCredencial,
-  replayEventSemUrlCrua,
+  replayIntegrations,
+  scrubRecordingEvent,
+  stopReplayOnCredentialRoute,
+  replayEventWithoutRawUrl,
 } from "./replay";
-import { sentryScrubHooks, urlComCredencial } from "./scrub";
+import { sentryScrubHooks, urlWithCredential } from "./scrub";
 
 const TOKEN = "convite9f3a1c8b2e4d6a0f";
 const HASH = "pkce_7b1e0c9d2a4f";
-const CONVITE = `https://crm.exemplo.com/team/accept-invite/${TOKEN}`;
-const CONTINUAR = `https://crm.exemplo.com/login/continuar?token_hash=${HASH}&type=recovery`;
-const COMUM = "https://crm.exemplo.com/app/inbox?aba=minhas";
+const INVITATION = `https://crm.exemplo.com/team/accept-invite/${TOKEN}`;
+const CONTINUE = `https://crm.exemplo.com/login/continuar?token_hash=${HASH}&type=recovery`;
+const COMMON = "https://crm.exemplo.com/app/inbox?aba=minhas";
 
-function semCredencial(valor: unknown): void {
-  const texto = JSON.stringify(valor);
-  expect(texto).not.toContain(TOKEN);
-  expect(texto).not.toContain(HASH);
+function withoutCredential(value: unknown): void {
+  const text = JSON.stringify(value);
+  expect(text).not.toContain(TOKEN);
+  expect(text).not.toContain(HASH);
 }
 
-describe("urlComCredencial", () => {
-  it("reconhece credencial no path e em parâmetro de query ou de fragmento", () => {
-    expect(urlComCredencial(CONVITE)).toBe(true);
-    expect(urlComCredencial(CONTINUAR)).toBe(true);
-    expect(urlComCredencial(`/team/accept-invite/${TOKEN}`)).toBe(true);
-    expect(urlComCredencial(`/login/continuar?token_hash=${HASH}`)).toBe(true);
-    expect(urlComCredencial(`https://crm.exemplo.com/x#code=${HASH}`)).toBe(true);
+describe("URL containing credentials", () => {
+  it("Recognizes credentials in paths, query parameters and fragments", () => {
+    expect(urlWithCredential(INVITATION)).toBe(true);
+    expect(urlWithCredential(CONTINUE)).toBe(true);
+    expect(urlWithCredential(`/team/accept-invite/${TOKEN}`)).toBe(true);
+    expect(urlWithCredential(`/login/continuar?token_hash=${HASH}`)).toBe(true);
+    expect(urlWithCredential(`https://crm.exemplo.com/x#code=${HASH}`)).toBe(true);
   });
 
-  it("não acusa a página comum — o Replay segue gravando nela", () => {
-    expect(urlComCredencial(COMUM)).toBe(false);
-    expect(urlComCredencial("/app/leads/0b6f1c1e-2a3b-4c5d-8e9f-0a1b2c3d4e5f")).toBe(false);
-  });
-});
-
-describe("integracoesDeReplay", () => {
-  it("na página com credencial na URL, não há Replay", () => {
-    const criar = vi.fn();
-    expect(integracoesDeReplay(CONVITE, criar)).toEqual([]);
-    expect(integracoesDeReplay(CONTINUAR, criar)).toEqual([]);
-    expect(criar).not.toHaveBeenCalled();
-  });
-
-  it("na página comum, Replay com o scrub nos eventos de gravação e no replay_event", () => {
-    const criar = vi.fn((opcoes: unknown) => ({ name: "Replay", opcoes }));
-    const saida = integracoesDeReplay(COMUM, criar);
-    expect(criar).toHaveBeenCalledWith({ beforeAddRecordingEvent: limparEventoDeGravacao });
-    expect(saida).toContain(replayEventSemUrlCrua);
+  it("Does not flag ordinary pages so Replay keeps recording", () => {
+    expect(urlWithCredential(COMMON)).toBe(false);
+    expect(urlWithCredential("/app/leads/0b6f1c1e-2a3b-4c5d-8e9f-0a1b2c3d4e5f")).toBe(false);
   });
 });
 
-describe("pararReplayEmRotaComCredencial", () => {
-  it("navegar para a página com credencial para o Replay; para a comum, não", () => {
+describe("Replay integrations", () => {
+  it("Credential-bearing URLs disable Replay", () => {
+    const create = vi.fn();
+    expect(replayIntegrations(INVITATION, create)).toEqual([]);
+    expect(replayIntegrations(CONTINUE, create)).toEqual([]);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("Ordinary pages use Replay with recording-event and replay_event scrubbing", () => {
+    const createLocal = vi.fn((options: unknown) => ({ name: "Replay", opcoes: options }));
+    const output = replayIntegrations(COMMON, createLocal);
+    expect(createLocal).toHaveBeenCalledWith({ beforeAddRecordingEvent: scrubRecordingEvent });
+    expect(output).toContain(replayEventWithoutRawUrl);
+  });
+});
+
+describe("Stop Replay on credential-bearing routes", () => {
+  it("Navigation to credential pages stops Replay; ordinary navigation does not", () => {
     const replay = { stop: vi.fn(async () => {}) };
-    pararReplayEmRotaComCredencial("/app/inbox", replay);
+    stopReplayOnCredentialRoute("/app/inbox", replay);
     expect(replay.stop).not.toHaveBeenCalled();
-    pararReplayEmRotaComCredencial(`/team/accept-invite/${TOKEN}`, replay);
+    stopReplayOnCredentialRoute(`/team/accept-invite/${TOKEN}`, replay);
     expect(replay.stop).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("limparEventoDeGravacao (beforeAddRecordingEvent)", () => {
-  it("limpa a URL do span de navegação e a da página anterior", () => {
-    const evento = limparEventoDeGravacao({
+describe("Clean recording event (beforeAddRecordingEvent)", () => {
+  it("Cleans navigation span and previous-page URLs", () => {
+    const event = scrubRecordingEvent({
       type: 5,
       data: {
         tag: "performanceSpan",
-        payload: { op: "navigation.push", description: CONTINUAR, data: { previous: CONVITE } },
+        payload: { op: "navigation.push", description: CONTINUE, data: { previous: INVITATION } },
       },
     });
-    semCredencial(evento);
+    withoutCredential(event);
   });
 
-  it("limpa o breadcrumb de navegação gravado no Replay", () => {
-    const evento = limparEventoDeGravacao({
+  it("Cleans navigation breadcrumbs recorded in Replay", () => {
+    const eventLocal = scrubRecordingEvent({
       type: 5,
-      data: { tag: "breadcrumb", payload: { category: "navigation", data: { from: CONVITE, to: CONTINUAR } } },
+      data: { tag: "breadcrumb", payload: { category: "navigation", data: { from: INVITATION, to: CONTINUE } } },
     });
-    semCredencial(evento);
+    withoutCredential(eventLocal);
   });
 });
 
-describe("replayEventSemUrlCrua (o replay_event não passa pelo beforeSend)", () => {
-  it("limpa urls, request.url e Referer", () => {
-    const evento = replayEventSemUrlCrua.processEvent({
+describe("Replay event without raw URL; replay_event bypasses beforeSend", () => {
+  it("Cleans URLs, request.url and Referer", () => {
+    const eventLocal2 = replayEventWithoutRawUrl.processEvent({
       type: "replay_event",
-      urls: [CONVITE, CONTINUAR],
-      request: { url: CONTINUAR, headers: { Referer: CONVITE, "User-Agent": "Mozilla/5.0" } },
+      urls: [INVITATION, CONTINUE],
+      request: { url: CONTINUE, headers: { Referer: INVITATION, "User-Agent": "Mozilla/5.0" } },
     });
-    semCredencial(evento);
-    expect(evento.request?.headers).toMatchObject({ "User-Agent": "Mozilla/5.0" });
+    withoutCredential(eventLocal2);
+    expect(eventLocal2.request?.headers).toMatchObject({ "User-Agent": "Mozilla/5.0" });
   });
 });
 
 describe("beforeBreadcrumb", () => {
-  it("limpa from/to da navegação, que também vai no evento de erro", () => {
-    semCredencial(
-      sentryScrubHooks.beforeBreadcrumb({ data: { from: CONVITE, to: CONTINUAR } }),
+  it("Cleans navigation from/to also attached to error events", () => {
+    withoutCredential(
+      sentryScrubHooks.beforeBreadcrumb({ data: { from: INVITATION, to: CONTINUE } }),
     );
   });
 });

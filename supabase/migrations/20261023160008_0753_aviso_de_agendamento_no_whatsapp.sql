@@ -8,7 +8,7 @@
 -- a IA e a equipe marcaram por dentro, e o resultado é marcação em dobro. O
 -- aviso leva cada `appointment.created`, `.rescheduled` e `.cancelled` ao
 -- WhatsApp do dono, e às 7h o resumo do dia. O motor mora em
--- `lib/agenda/aviso-de-agendamento.ts`, no MESMO commit que este arquivo.
+-- `lib/calendar/appointment-notice.ts`, no MESMO commit que este arquivo.
 --
 -- ─── DOUTRINA DIRC, respondida ────────────────────────────────────────────
 --

@@ -1,38 +1,22 @@
-/**
- * Seed E2E de uma PROMESSA de follow-up (Task 7.1): 1 contato + 1 `cron_jobs`
- * row (kind='at', job_kind='followup_turn') com o payload que a tool
- * `schedule_followup` grava — sem passar pelo agente de IA, direto via
- * service role (mesmo padrão de scripts/seed-e2e-queue.ts). Não existe rota
- * pública que crie esse tipo de linha (só a tool do agente, em runtime), então
- * o seed de teste replica o shape exato do payload em vez de inventar um
- * endpoint novo só pra isto.
- *
- * Idempotente: apaga as linhas de teste anteriores do mesmo contato antes de
- * inserir a nova, então cada run deixa exatamente 1 promessa viva. Depende de
- * .e2e-creds.json (rode scripts/seed-e2e-credentials.ts antes). Grava o bloco
- * `followup_promise`.
- *
- * Run: npx tsx scripts/seed-e2e-followup-promise.ts
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/test-env";
 
-// `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-followup-promise", credenciais);
+// `process.env` VENCE o `.env.local` (ver scripts/lib/test-env.ts).
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-followup-promise", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;

@@ -1,44 +1,25 @@
 import type {JobClaim} from "@/lib/agent-engine/queue/claim";
-import { assertAgendaEffectPg } from "@/lib/agenda/efeito";
-import { isFollowupCasRecusado, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
-import { requireCurrentServiceBoundary } from "@/lib/atendimento/fronteira-server";
-/**
- * Ponte engine ⇄ job_queue (Task 5.1, onda 5). Traduz o RESULTADO de um turno
- * `followup_turn` do agent-engine (lib/agent-engine/agent/followup-turn.ts) de
- * volta em progressão de enrollment — o lado followup sabe ler o grafo pinado e
- * escolher a aresta certa; o agent-engine só sabe QUE o turno terminou e chama
- * de volta aqui via callback injetado (a ponte nunca importa nada de
- * agent-engine — a dependência é numa direção só).
- *
- * Espelha o pattern de `engine.ts`: lógica pura (clampProposedAt) + interface
- * estreita de DB (TurnBridgeAdminClient, superset de AdminClient) + adapter de
- * produção (createPgAdminClient — o worker 24/7 fala `pg` puro, não Supabase;
- * ver `createSupabaseAdminClient` em engine.ts pro equivalente REST usado pela
- * rota de cron).
- */
+import { assertCalendarEffectPg } from "@/lib/calendar/effect";
+import { isFollowupCasRejected, parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
+import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
+
 import type pg from "pg";
 
 import type { AdminClient, EnrollmentPatch } from "./engine";
-import { etiquetasDoLead } from "./etiquetas-do-lead";
+import { leadLabels } from "./lead-tags";
 import { flowGraphSchema } from "./graph-schema";
-import { EVENTO_ACAO_ADIADA, EVENTO_CLASSIFICACAO_ESPERANDO, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
-import { coletarEsperasAdaptativas, montarTimingPlan, type PropostaDeEspera } from "./timing-plan";
-import { persistirRespostaFollowupPg } from "./persistir-resposta";
-import { contextoDoContato } from "@/lib/automation/texto-do-followup";
+import { ACTION_DEFERRED_EVENT, CLASSIFICATION_WAITING_EVENT, classEdgeMatch, selectEdge, type EnrollmentRow } from "./node-handlers";
+import { collectAdaptiveWaits, buildTimingPlan, type WaitProposal } from "./timing-plan";
+import { persistFollowupResponsePg } from "./persist-reply";
+import { contactContext } from "@/lib/automation/followup-text";
 
-/** Superset de AdminClient: a ponte precisa do snapshot COMPLETO do enrollment
- *  (current_node_id/version_id/steps_taken) pra montar o passo de conclusão —
- *  algo que AdminClient não tinha (só claim em lote). Extensão isolada aqui
- *  (não no AdminClient do engine) pra não obrigar o adapter pg-puro já
- *  aprovado em tests/invariants/followup-engine.test.ts a ganhar um método
- *  que ele não usa (HANDOFF Decisões — AdminClient é interface própria e
- *  estreita por consumidor). */
+
 export interface TurnBridgeAdminClient extends AdminClient {
   assertFollowupJob?(orgId:string,jobId:string,enrollmentId:string,nodeId:string,claim?:JobClaim):Promise<void>;
   loadEnrollmentById(orgId: string, id: string): Promise<EnrollmentRow | null>;
 }
 
-/** Resultado de um turno `followup_turn` dirigido por fluxo, por `purpose`. */
+
 export type TurnResult =
   | { kind: "sent" }
   | { kind: "skipped"; reason: string }
@@ -56,23 +37,11 @@ export type TurnResult =
    */
   | { kind: "deferred"; until: Date; reason: string }
   /** Plano de tempo do fluxo inteiro, proposto no acionamento — cru, antes do clamp. */
-  | { kind: "planned"; propostas: PropostaDeEspera[]; modelo: string };
+  | { kind: "planned"; propostas: WaitProposal[]; modelo: string };
 
 /**
  * Traduz o resultado de um turno concluído em progressão do enrollment —
- * idempotente por `${node_id}:${steps_taken}` (mesma doutrina de
- * `applyResult` em engine.ts): uma 2ª chamada para o MESMO passo (ex.: job
- * retentado após o ack se perder) bate 23505 no insert do evento e vira no-op,
- * nunca avança/duplica.
- *
- * Desvio deliberado da assinatura esboçada no plano
- * (`completeTurnForEnrollment(db, enrollmentId, result)`): adiciona `orgId`
- * (toda escrita do AdminClient é org-scoped — CLAUDE.md, service role nunca
- * sem filtro manual) e `nodeId` (o node_id que o PAYLOAD do job carregava,
- * não o current_node_id lido agora) — serve de guarda de obsolescência: se o
- * enrollment já saiu desse nó por outro caminho enquanto o turno rodava
- * (ex.: cancelamento), a conclusão tardia vira no-op silencioso em vez de
- * reaplicar sobre o nó errado.
+ * idempotente por `${node_id}:${steps_taken}` (mesma doutrina de …
  */
 export async function completeTurnForEnrollment(
   db: TurnBridgeAdminClient,
@@ -85,20 +54,9 @@ export async function completeTurnForEnrollment(
   jobClaim?:JobClaim,
 ): Promise<void> {
   const enrollment = await db.loadEnrollmentById(orgId, enrollmentId);
-  if (!enrollment) return; // enrollment sumiu (nunca deveria, mas nada a completar)
-  if (enrollment.current_node_id !== nodeId) return; // turno tardio/obsoleto — o enrollment já saiu do nó
-  // SÓ QUEM ESTÁ ANDANDO AVANÇA — lista positiva, e isso é o conserto.
-  //
-  // O guard nasceu excluindo completed/cancelled/dead e a Task 5.2 teve de
-  // acrescentar `paused_handoff` depois, porque um turno em voo reativava por
-  // baixo do `reactToHandoffClose`. Lista negativa tem esse modo de falha por
-  // construção: todo estado NOVO entra por omissão, e o sintoma é silencioso —
-  // o resultado stale (computado ANTES de o humano intervir) sobrescreve a
-  // decisão da pessoa e o fluxo volta a andar sozinho.
-  //
-  // Aconteceu de novo com `paused_manual` (migration 0145): sem esta troca, um
-  // envio que terminasse depois do clique desfazia a pausa em silêncio.
-  // Descartar o resultado é o comportamento CERTO, não perda de dado.
+  if (!enrollment) return;
+  if (enrollment.current_node_id !== nodeId) return;
+
   if (enrollment.status !== "active" && enrollment.status !== "waiting_reply") return;
 
   if(jobId) await db.assertFollowupJob?.(orgId,jobId,enrollmentId,nodeId,jobClaim);
@@ -132,7 +90,7 @@ export async function completeTurnForEnrollment(
       payload,
       idempotency_key: idemKey,
     });
-    if (!inserted) return; // replay — a 1ª aplicação já progrediu o enrollment
+    if (!inserted) return;
     await db.assertServiceBoundary?.(enrollment);
     await db.updateEnrollment(enrollmentId, orgId, {
       ...patch,
@@ -148,88 +106,50 @@ export async function completeTurnForEnrollment(
   }
 
   if (result.kind === "deferred") {
-    // ESTACIONAR, e não avançar nem completar: o envio ainda vai acontecer, no
-    // job que o turno já re-agendou para `until`.
-    //
-    // Três escolhas aqui, e cada uma conserta um pedaço do mesmo defeito:
-    //
-    // 1. `steps_taken` NÃO sobe, e a chave do evento NÃO é a do passo. O passo
-    //    continua devendo a sua conclusão (`action_sent`/`turn_skipped`) com a
-    //    chave `${node}:${steps}`; gastar essa chave aqui faria o motor ler o
-    //    adiamento como "a ação já aconteceu" — no `match_reply` de confirmação
-    //    isso vira ler a resposta de uma pergunta que nunca saiu.
-    // 2. A chave carrega o JOB, o MOTIVO e o INSTANTE — porque a identidade de
-    //    um adiamento é a DECISÃO de adiar, não o job.
-    //
-    //    ⚠️ ESTA LINHA DIZIA que "o job re-agendado que adia DE NOVO grava um
-    //    adiamento novo", e isso era FALSO: `fn_followup_inline_settle` faz
-    //    `update ... where id=p_id` e devolve a MESMA linha para `pending` com
-    //    `run_after` novo — o id do job não muda nunca. Então dois adiamentos
-    //    do mesmo job no mesmo passo colidiam na chave.
-    //
-    //    A colisão não era só uma linha a menos no dossiê. `fn_followup_apply_step`
-    //    roda `fn_followup_patch` ANTES do insert do evento; o 23505 do insert
-    //    aborta a função inteira e DESFAZ o patch, e o adaptador engole o erro
-    //    (`if(error?.code==="23505") return;`). O caminho sem `applyEnrollmentStep`
-    //    perde o patch pelo mesmo motivo, por outra via (`if (!inserted) return`
-    //    antes do `updateEnrollment`). Resultado: `next_eval_at` NÃO avançava.
-    //
-    //    Medido na sequência janela → ritmo (#2658 + o freio do texto fixo): a
-    //    janela adia até a abertura e, na abertura, o teto diário adia até a
-    //    virada — mesmo job, mesmo nó, mesmo passo, mesma chave.
-    //
-    //    Com motivo e instante na chave, cada decisão tem identidade própria. O
-    //    retry da MESMA chamada continua no-op: `result.until` já está calculado
-    //    quando se chega aqui, então repetir a chamada repete a chave.
-    // 3. `next_eval_at` vai para a abertura da janela. É o que faz o motor
-    //    simplesmente não acordar durante a espera, em vez de gastar rechecks
-    //    nela. No `match_reply` soma-se a carência: a pergunta só sai em
-    //    `until`, e o lead precisa da carência INTEIRA depois disso para
-    //    responder — acordar em `until` leria silêncio como "não respondeu".
-    const carencia = node.type === "match_reply" ? node.config.grace_timeout_ms : 0;
-    const voltaEm = new Date(result.until.getTime() + carencia);
+
+
+    const grace = node.type === "match_reply" ? node.config.grace_timeout_ms : 0;
+    const returnIn = new Date(result.until.getTime() + grace);
     const patch: EnrollmentPatch = {
-      next_eval_at: voltaEm.toISOString(),
+      next_eval_at: returnIn.toISOString(),
       claimed_until: null,
       updated_at: now.toISOString(),
     };
-    const evento = {
+    const eventLocal = {
       node_id: node.id,
-      event_type: EVENTO_ACAO_ADIADA,
-      payload: { until: result.until.toISOString(), next_eval_at: voltaEm.toISOString(), reason: result.reason },
+      event_type: ACTION_DEFERRED_EVENT,
+      payload: { until: result.until.toISOString(), next_eval_at: returnIn.toISOString(), reason: result.reason },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:adiado:${jobId ?? "inline"}:${result.reason}:${result.until.toISOString()}`,
     };
     await db.assertServiceBoundary?.(enrollment);
     if (db.applyEnrollmentStep) {
       await db.applyEnrollmentStep(enrollmentId, orgId, patch, {
         ...(jobId ? { job_id: jobId, job_claim: jobClaim } : {}),
-        ...evento,
+        ...eventLocal,
       });
       return;
     }
     const { inserted } = await db.insertEnrollmentEvent({
       organization_id: orgId,
       enrollment_id: enrollmentId,
-      ...evento,
+      ...eventLocal,
     });
-    if (!inserted) return; // replay — este adiamento já foi registrado
+    if (!inserted) return;
     await db.updateEnrollment(enrollmentId, orgId, patch);
     return;
   }
 
   if (result.kind === "awaiting_reply") {
     // Só o RASTRO da espera: `steps_taken` não sobe, `next_eval_at` não muda (a
-    // carência já corre desde que o nó enfileirou o turno) e a chave não é a do
-    // passo — `${nó}:${passo}` ocupada aqui faria o motor ler a espera como
-    // "o turno já concluiu". Uma linha por job: o retry do mesmo job é no-op.
+    // carência já corre desde que o nó enfileirou o turno) e a chave não é a do …
     if (node.type !== "ai_classify") {
-      throw new Error(`completeTurnForEnrollment: resultado 'awaiting_reply' mas o nó "${node.id}" não é 'ai_classify'`);
+      throw new Error(`completeTurnForEnrollment: result 'awaiting_reply' but node "${node.id}" isn't 'ai_classify'`);
     }
     await db.insertEnrollmentEvent({
       organization_id: orgId,
       enrollment_id: enrollmentId,
       node_id: node.id,
-      event_type: EVENTO_CLASSIFICACAO_ESPERANDO,
+      event_type: CLASSIFICATION_WAITING_EVENT,
       payload: { until: enrollment.next_eval_at },
       idempotency_key: `${node.id}:${enrollment.steps_taken}:espera:${jobId ?? now.toISOString()}`,
     });
@@ -237,15 +157,13 @@ export async function completeTurnForEnrollment(
   }
 
   if (result.kind === "sent") {
-    // match_reply (if_exists: confirm) enfileira a pergunta e permanece no nó.
-    // Completar o envio não avança — a resposta do lead é que avança.
-    // Lançar aqui devolvia o job pra pending e o pipeline mandava a pergunta de novo.
+
     if (node.type === "match_reply") return;
     if (node.type !== "action") {
-      throw new Error(`completeTurnForEnrollment: resultado 'sent' mas o nó "${node.id}" não é 'action'`);
+      throw new Error(`completeTurnForEnrollment: result 'sent' but node "${node.id}" isn't 'action'`);
     }
     const edge = selectEdge(graph.edges, node.id, { type: "always" });
-    if (!edge) throw new Error(`action node "${node.id}" sem aresta 'always' de saída`);
+    if (!edge) throw new Error(`action node "${node.id}" without an outgoing 'always' edge`);
     await applyStep(
       "action_sent",
       {},
@@ -256,11 +174,11 @@ export async function completeTurnForEnrollment(
 
   if (result.kind === "classified") {
     if (node.type !== "ai_classify") {
-      throw new Error(`completeTurnForEnrollment: resultado 'classified' mas o nó "${node.id}" não é 'ai_classify'`);
+      throw new Error(`completeTurnForEnrollment: result 'classified' but node "${node.id}" isn't 'ai_classify'`);
     }
     const edge = selectEdge(graph.edges, node.id, classEdgeMatch(node, result.class));
     if (!edge) {
-      throw new Error(`ai_classify node "${node.id}" sem aresta pra classe "${result.class}" (fallback 'always' também ausente)`);
+      throw new Error(`ai_classify node "${node.id}" without an edge for class "${result.class}" (fallback 'always' also missing)`);
     }
     await applyStep(
       "ai_classified",
@@ -270,41 +188,36 @@ export async function completeTurnForEnrollment(
     return;
   }
 
-  // 'planned' — o acionamento decidiu os instantes de TODAS as esperas adaptativas.
+
   if (node.type !== "trigger") {
-    throw new Error(`completeTurnForEnrollment: resultado 'planned' mas o nó "${node.id}" não é 'trigger'`);
+    throw new Error(`completeTurnForEnrollment: result 'planned' but node "${node.id}" isn't 'trigger'`);
   }
   // Clampa contra o GRAFO PINADO, nunca contra o que o payload do modelo afirma
   // que o intervalo era: quem propõe é a IA, quem decide o intervalo é o nó.
-  const plano = montarTimingPlan({
-    esperas: coletarEsperasAdaptativas(graph.nodes),
+  const plan = buildTimingPlan({
+    esperas: collectAdaptiveWaits(graph.nodes),
     propostas: result.propostas,
     modelo: result.modelo,
     agora: now,
   });
   const edge = selectEdge(graph.edges, node.id, { type: "always" });
-  if (!edge) throw new Error(`trigger node "${node.id}" sem aresta 'always' de saída`);
+  if (!edge) throw new Error(`trigger node "${node.id}" without an outgoing 'always' edge`);
   await applyStep(
     "timing_plan_decidido",
-    // O plano inteiro no evento (não só um ponteiro pra coluna): a timeline do
-    // enrollment precisa ser legível sozinha, com o motivo de cada espera.
-    { ...plano },
+
+
+    { ...plan },
     {
       current_node_id: edge.target,
       status: "active",
       next_eval_at: now.toISOString(),
-      timing_plan: plano,
+      timing_plan: plan,
     },
   );
 }
 
-// ---------------------------------------------------------------------------
-// Adapter de produção: TurnBridgeAdminClient falado em `pg` puro — o worker
-// 24/7 (workers/agent-worker/main.ts) só tem um pg.Pool, nunca um SupabaseClient
-// (esse é o mundo das rotas Next.js, ver createSupabaseAdminClient em
-// engine.ts). SQL espelha 1:1 o adapter de teste já provado em
-// tests/invariants/followup-engine.test.ts.
-// ---------------------------------------------------------------------------
+
+
 
 function toIso(v: unknown): string | null {
   if (v === null || v === undefined) return null;
@@ -336,13 +249,13 @@ function mapEnrollmentRow(row: Record<string, unknown>): EnrollmentRow {
     started_at: toIso(row.started_at)!,
     completed_at: toIso(row.completed_at),
     updated_at: toIso(row.updated_at)!,
-    // `?? null` e não `as TimingPlan`: num clone sem a migration 0144 a chave
-    // simplesmente não vem, e "sem plano" é exatamente o que null significa.
+
+
     timing_plan: row.timing_plan ?? null,
   };
 }
 
-/** `TurnBridgeAdminClient` sobre `pg.Pool` — produção do worker 24/7. */
+
 export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
   const revisions=new Map<string,number>();
   return {
@@ -354,7 +267,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       if(!rows[0]?.current) throw new StaleServiceBoundaryError();
     },
     async assertServiceBoundary(enrollment) { if(!revisions.has(enrollment.id)&&enrollment.revision!==undefined) revisions.set(enrollment.id,enrollment.revision); await requireCurrentServiceBoundary(pool, enrollment.service_boundary ?? null); },
-    async assertAgenda(enrollment){await assertAgendaEffectPg(pool,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id});},
+    async assertAgenda(enrollment){await assertCalendarEffectPg(pool,{organizationId:enrollment.organization_id,contactId:enrollment.contact_id,enrollmentId:enrollment.id,nodeId:enrollment.current_node_id});},
     async claimDueEnrollments(limit, leaseSeconds) {
       const { rows } = await pool.query(`select * from fn_claim_due_followup_enrollments($1, $2)`, [
         limit,
@@ -396,23 +309,22 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       const lead = leads[0];
       return {
         lead_stage: lead?.stage_id ?? null,
-        // #4586 — as duas caixas. A campanha de prospecção põe a etiqueta do
-        // nicho no CONTATO (`marcarEtiquetasDaCampanha`); o #4606 copia para o
-        // card, mas só no nascimento. Ver `etiquetas-do-lead.ts`.
-        tags: etiquetasDoLead(lead?.tags, contacts[0]?.tags),
+
+
+        tags: leadLabels(lead?.tags, contacts[0]?.tags),
         contact_name: contacts[0]?.name ?? null,
         custom_fields: lead?.custom_fields ?? {},
       };
     },
-    /** #2528 — contexto do render das mensagens de follow-up (o MESMO par de leituras de `loadLeadFacts`, com as linhas inteiras). */
-    loadRenderContext: (orgId, contactId) => contextoDoContato(pool, orgId, contactId),
-    async loadLastInboundBody(orgId, contactId, conversationId, naoAntesDe) {
+
+    loadRenderContext: (orgId, contactId) => contactContext(pool, orgId, contactId),
+    async loadLastInboundBody(orgId, contactId, conversationId, notBeforeOf) {
       const params: unknown[] = [orgId, contactId, conversationId ?? null];
-      const desde = naoAntesDe ? "and sent_at >= $4" : "";
-      if (naoAntesDe) params.push(naoAntesDe);
+      const since = notBeforeOf ? "and sent_at >= $4" : "";
+      if (notBeforeOf) params.push(notBeforeOf);
       const { rows } = await pool.query<{ body: string | null }>(
         `select body from messages
-         where organization_id = $1 and contact_id = $2 and ($3::uuid is null or conversation_id=$3) and direction = 'inbound' and type <> 'reaction' ${desde}
+         where organization_id = $1 and contact_id = $2 and ($3::uuid is null or conversation_id=$3) and direction = 'inbound' and type <> 'reaction' ${since}
          order by sent_at desc limit 1`,
         params,
       );
@@ -442,7 +354,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
     async applyEnrollmentStep(id,orgId,patch,event){
       const revision=revisions.get(id);if(revision===undefined) throw new StaleServiceBoundaryError();
       try{const {rows}=await pool.query("select fn_followup_apply_step($1,$2,$3,$4,$5) revision",[orgId,id,revision,patch,event]);revisions.set(id,Number(rows[0].revision));}
-      catch(error){if((error as {code?:string}).code==="23505") return;if(isFollowupCasRecusado(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
+      catch(error){if((error as {code?:string}).code==="23505") return;if(isFollowupCasRejected(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
     },
     async updateEnrollment(id, orgId, patch) {
       const revision=revisions.get(id);
@@ -450,7 +362,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       try {
         const {rows}=await pool.query<{revision:number}>("select fn_followup_patch($1,$2,$3,$4) as revision",[orgId,id,revision,patch]);
         revisions.set(id,Number(rows[0]!.revision));
-      } catch(error){if(isFollowupCasRecusado(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
+      } catch(error){if(isFollowupCasRejected(error as {code?:string;message?:string})) throw new StaleServiceBoundaryError();throw error;}
 
     },
     async loadFlowPointerName(orgId, pointerId) {
@@ -468,31 +380,8 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       );
     },
     async abrirAvisoRecuperacaoEsgotada(item) {
-      // ⚠️ `insert ... select`, e NÃO `insert ... values`. A diferença é a
-      // guarda de LGPD, e ela precisa estar DENTRO da escrita.
-      //
-      // Esta é a QUARTA porta para `appointment_recovery_review`, e as outras
-      // três já guardam anonimização — `fn_appointment_recover` recusa contato
-      // anonimizado, `fn_meet_redact_contact` resolve os abertos, e há um bloco
-      // de cura no baseline. Esta nascia sem, e a consequência é concreta:
-      //
-      //   a cascata de LGPD não cancelava `followup_enrollments` (medido, com
-      //   controle positivo). Um contato anonimizado com régua em curso chega
-      //   ao fim dela DEPOIS da redação — e reabriria, aqui, um aviso
-      //   apontando para o compromisso que a anonimização tinha desligado.
-      //   Desde o #701 a cascata cancela a régua, e ESTA guarda continua sendo a
-      //   segunda linha: um turno já reivindicado pode terminar depois do
-      //   cancelamento, e é nesta escrita que ele não vira aviso.
-      //
-      // Um `if` em TypeScript antes do insert resolveria o caso e deixaria a
-      // guarda a um refactor de distância de sumir. No `select` ela é parte da
-      // escrita: quem mudar a consulta tem de apagar a linha de propósito.
-      //
-      // O contato vem do COMPROMISSO, não do enrollment: é o vínculo que a
-      // anonimização de fato percorre.
-      //
-      // `on conflict do nothing` casa o índice parcial da 0224
-      // (inbox_appointment_revision_unique): repetir num reprocesso é no-op.
+
+
       await pool.query(
         `insert into agent_inbox_items
            (organization_id, kind, severity, title, body, ref_kind, ref_id, appointment_revision)
@@ -514,7 +403,7 @@ export function createPgAdminClient(pool: pg.Pool): TurnBridgeAdminClient {
       );
     },
     async persistirRespostaFollowup(input) {
-      await persistirRespostaFollowupPg((sql, params) => pool.query(sql, params), input);
+      await persistFollowupResponsePg((sql, params) => pool.query(sql, params), input);
     },
   };
 }

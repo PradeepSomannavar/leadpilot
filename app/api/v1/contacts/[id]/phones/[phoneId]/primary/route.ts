@@ -1,10 +1,4 @@
-/**
- * POST /api/v1/contacts/[id]/phones/[phoneId]/primary — "Tornar principal" (Spec 31, B2, item 6).
- *
- * Troca o extra pelo principal numa operação só (`fn_tornar_telefone_principal`,
- * migration 9048). Extra que não é desta ficha, ou ficha mesclada/anonimizada → 404.
- * Sessão + papel `agent` + `requireSupportWrite` antes do efeito.
- */
+/** POST /api/v1/contacts/[id]/phones/[phoneId]/primary — "Make primary" (Spec 31, B2, item 6). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -14,7 +8,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
-import { ehUuid, tornarTelefonePrincipal } from "../../_handler";
+import { isUuid, makePhonePrimary } from "../../_handler";
 
 export const dynamic = "force-dynamic";
 
@@ -32,13 +26,13 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   const user = authz.user;
   const activeOrg = authz.org;
 
-  if (!ehUuid(id) || !ehUuid(phoneId)) {
-    return fail("not_found", "Telefone não encontrado nesta ficha.", 404, { requestId });
+  if (!isUuid(id) || !isUuid(phoneId)) {
+    return fail("not_found", "Phone number not found on this profile.", 404, { requestId });
   }
 
   const supabase = await createClient();
   try {
-    await tornarTelefonePrincipal(
+    await makePhonePrimary(
       {
         supabase,
         organizationId: activeOrg.orgId,
@@ -49,8 +43,8 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
       },
       phoneId,
     );
-    // O extra promovido deixou de existir como extra (virou o principal, sem id
-    // próprio); quem quiser os dados da ficha relê o GET de contato.
+    // The promoted extra no longer exists as an extra (it became the primary number, with no
+    // separate ID); to get the record's data, read the contact GET route again.
     return ok({ contact_id: id, promoted: true }, { requestId });
   } catch (err) {
     if (err instanceof ApiError) {

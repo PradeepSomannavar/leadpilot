@@ -1,7 +1,7 @@
 ---
 title: Master Plan — DeskcommCRM MVP-B Implementation
 version: 1.0
-status: ativo
+status: active
 date: 2026-04-28
 owner: Rafael Melgaço
 total_epics: 13
@@ -12,27 +12,27 @@ estimated_calendar: 8-12 semanas
 
 # Master Plan — DeskcommCRM MVP-B Implementation
 
-> **Para Rafael (humano)**: este é o índice de TODOS os epics do MVP-B. Pra rodar autônomo: `clear` o chat, abra novo, e mande `Execute o EPIC-NN-name conforme docs/stories/epics/EPIC-NN-name.md` invocando o skill `epic-executor`.
+> **For Rafael (human)**: this is the index of ALL MVP-B epics. To run autonomously: `clear` the chat, open a new one, and send `Execute o EPIC-NN-name conforme docs/stories/epics/EPIC-NN-name.md` invoking the skill `epic-executor`.
 >
-> **Para o epic-executor**: este arquivo é o catálogo. Cada epic tem seu próprio arquivo `.md` em `docs/stories/epics/EPIC-NN-name.md`. Leia o arquivo do epic alvo antes de iniciar Phase 0.
+> **For epic-executor**: this file is the catalog. Each epic has its own `.md` file in `docs/stories/epics/EPIC-NN-name.md`. Read the target epic file before starting Phase 0.
 
-## 1. Princípios de execução
+## 1. Execution principles
 
-1. **Ordem de execução respeita dependências** (vide grafo §3). Não rode EPIC-03 antes de EPIC-01 — quebra contracts.
-2. **Cada epic produz architecture contracts** (em §4 do epic file) que ficam disponíveis pros próximos.
-3. **Cada wave (story) passa pelo gate**: build → QA → fix → regression → checkpoint.
+1. **Execution order respects dependencies** (see graph §3). Do not run EPIC-03 before EPIC-01 — it breaks contracts.
+2. **Each epic produces architecture contracts** (in §4 of the epic file) that are available to the next ones.
+3. **Each wave (story) passes through the gate**: build → QA → fix → regression → checkpoint.
 4. **State file persiste** em `.epic-executor/{epic-id}-state.yaml` — permite resume.
-5. **Regression cumulativa**: cada wave roda tests de TODAS as waves anteriores do epic + smoke tests dos epics anteriores via API.
-6. **Modo A (≤15 stories)** dentro de Claude Code — todos os 13 epics estão dimensionados pra Mode A.
+5. **Cumulative regression**: each wave runs tests from ALL previous waves of the epic + smoke tests from previous epics via API.
+6. **Mode A (≤15 stories)** within Claude Code — all 13 epics are sized for Mode A.
 
-## 2. Catálogo de epics
+## 2. Epic catalog
 
-| # | ID | Nome | Stories | Points | Prioridade | Status | Arquivo |
+| # | ID | Name | Stories | Points | Priority | Status | Archive |
 |---|---|---|---|---|---|---|---|
 | 0 | EPIC-00 | Foundation & Tooling | 8 | 21 | P0 | ✅ completed | `EPIC-00-foundation.md` |
 | 1 | EPIC-01 | Auth & App Shell | 12 | 38 | P0 | ✅ completed | `EPIC-01-auth-app-shell.md` |
 | 2 | EPIC-02 | Tenant Onboarding | 8 | 26 | P0 | ✅ completed (partial: WhatsApp QR build-only) | `EPIC-02-onboarding.md` |
-| 3 | EPIC-03 | Inbox + Messaging | 15 | 55 | P0 | ✅ completed (partial: WhatsApp E2E send/receive precisa WAHA com sessão WhatsApp ativa) | `EPIC-03-inbox-messaging.md` |
+| 3 | EPIC-03 | Inbox + Messaging | 15 | 55 | P0 | ✅ completed (partial: WhatsApp E2E send/receive needs WAHA with session WhatsApp active) | `EPIC-03-inbox-messaging.md` |
 | 4 | EPIC-04 | Pipeline Kanban | 10 | 34 | P0 | ✅ completed | `EPIC-04-kanban.md` |
 | 5 | EPIC-05 | Customer 360 + Contacts | 9 | 28 | P0 | ✅ completed (partial: merge resolve + CPF encryption deferred) | `EPIC-05-customer-360.md` |
 | 6 | EPIC-06 | AI Agent + RAG | 12 | 42 | P0 | pending (Phase 3 gated) | `EPIC-06-ai-rag.md` |
@@ -46,7 +46,7 @@ estimated_calendar: 8-12 semanas
 
 **Totais**: 13 epics · 133 stories · ~430 points
 
-## 3. Grafo de dependências
+## 3. Dependency graph
 
 ```mermaid
 graph TD
@@ -91,7 +91,7 @@ graph TD
   E11 --> E12
 ```
 
-## 4. Ordem recomendada de execução
+## 4. Recommended order of execution
 
 ### Fase A — Foundation (1 epic, sequencial)
 1. **EPIC-00** Foundation & Tooling
@@ -99,32 +99,32 @@ graph TD
 ### Fase B — Auth & Shell (1 epic, sequencial)
 2. **EPIC-01** Auth & App Shell
 
-### Fase C — Core Operations (4 epics, podem ser paralelizados em sessões diferentes)
+### Phase C — Core Operations (4 epics, can be parallelized in different sessions)
 3. **EPIC-02** Onboarding
-4. **EPIC-03** Inbox + Messaging  *(coração do produto — prioridade dentro da fase)*
-5. **EPIC-04** Pipeline Kanban
+4. **EPIC-03** Inbox + Messaging *(product heart — priority within the phase)*
+5. **EPIC-04** Kanban Pipeline
 6. **EPIC-05** Customer 360 + Contacts
 
-### Fase D — Differentiators (3 epics, paralelizáveis)
-7. **EPIC-06** AI + RAG (depende de E03)
-8. **EPIC-07** Nuvemshop (depende de E05)
+### Phase D — Differentiators (3 epics, parallelizable)
+7. **EPIC-06** AI + RAG (depends on E03)
+8. **EPIC-07** Nuvemshop (depends on E05)
 9. **EPIC-09** Team
 
-### Fase E — Compliance (depende de Nuvemshop)
+### Phase E — Compliance (depends on Nuvemshop)
 10. **EPIC-08** LGPD Compliance
 
-### Fase F — Operacional (paralelizável após Fase C)
+### Phase F — Operational (parallelizable after Phase C)
 11. **EPIC-10** Audit & Settings
 
-### Fase G — Admin Platform (depende de E03, E04, E05, E10)
+### Phase G — Admin Platform (depends on E03, E04, E05, E10)
 12. **EPIC-11** Super-Admin Platform
 
-### Fase H — Hardening (final)
+### Phase H — Hardening (final)
 13. **EPIC-12** Hardening + E2E + Polish
 
-## 5. Como rodar (instruções pro humano)
+## 5. How to run (instructions for humans)
 
-### Setup inicial (uma vez)
+### Initial setup (one time)
 ```bash
 # Garantir que dev server tá rodando
 pnpm dev   # http://localhost:3001
@@ -133,53 +133,53 @@ pnpm dev   # http://localhost:3001
 # (já estão — vide supabase/migrations/MANIFEST.md)
 ```
 
-### Pra cada epic (sequencial recomendado)
+### For each epic (sequential execution recommended)
 ```
 clear                                            # esvazia chat
 /skill epic-executor                             # carrega skill
 Execute o EPIC-00 conforme docs/stories/epics/EPIC-00-foundation.md
 ```
 
-O epic-executor vai:
-1. Ler o arquivo do epic
-2. Apresentar plano de execução (Wave 1, 2, ...)
-3. Pedir confirmação 1× (única interação humana)
-4. Executar autonomamente: build → QA → fix → regression → checkpoint por wave
+The epic-executor will:
+1. Read the epic file
+2. Show execution plan (Wave 1, 2, ...)
+3. Request confirmation 1× (only human interaction)
+4. Run autonomously: build → QA → fix → regression → checkpoint per wave
 5. Reportar progresso ao final + commits feitos
 
-### Resume após pause/escalation
+### Resume after pause/escalation
 ```
 Resume o EPIC-XX
 ```
 
 ## 6. Architecture Contracts globais (snapshot)
 
-Contracts que ficam disponíveis após cada epic. Use isto pra raciocinar sobre o que está pronto.
+Contracts that become available after each epic. Use this to reason about what is ready.
 
-### Após EPIC-00
-- `hook.useApiClient` — HTTP wrapper com idempotency-key
+### After EPIC-00
+- `hook.useApiClient` — HTTP wrapper with idempotency-key
 - `hook.useRealtimeChannel` — Realtime primitive
 - `hook.useTheme` — light/dark/system
 - `lib.toast` — sonner wired
-- `lib.phosphor` — icons disponíveis
+- `lib.phosphor` — icons available
 - `infra.tanstack-query` — provider configurado
 - `infra.test-runner` — Playwright + Vitest
 
-### Após EPIC-01
+### After EPIC-01
 - `hook.useAuth`, `hook.useUser`, `hook.usePermission`
 - `api.POST /api/v1/auth/login`, `/logout`, `/mfa/*`, `/recovery`
-- `middleware.ts` — proteção de rotas autenticadas
-- `app/(app)/layout.tsx` — shell com sidebar + topbar + theme toggle
+- `middleware.ts` — protection of authenticated routes
+- `app/(app)/layout.tsx` — shell with sidebar + topbar + theme toggle
 - `ui.<Sidebar>`, `<TopBar>`, `<UserMenu>`, `<TenantSwitcher>`
 - `route./login`, `/login/mfa`, `/login/recovery`
 - 401 → redirect global
 
-### Após EPIC-02
+### After EPIC-02
 - `route./onboarding/*` (5 steps)
 - `api.POST /api/v1/onboarding/*`
 - `tenant.onboarding_state` jsonb populado
 
-### Após EPIC-03
+### After EPIC-03
 - `route./app/inbox`, `/app/inbox/[id]`
 - `api.POST /api/v1/conversations/*`, `/messages/*`
 - `realtime.inbox-{org_id}`, `messages-{conv_id}`, `typing-{conv_id}`
@@ -187,70 +187,70 @@ Contracts que ficam disponíveis após cada epic. Use isto pra raciocinar sobre 
 - `ui.<ConversationList>`, `<ChatThread>`, `<MessageBubble>`, `<Composer>`, `<CRMSidePanel>`
 - Atalhos: `j/k/r/e/a/?`
 
-### Após EPIC-04
+### After EPIC-04
 - `route./app/pipelines/[id]`
 - `api.POST /api/v1/leads/:id/move`, `/win`, `/lose`, `/bulk`
 - `realtime.kanban-{pipeline_id}`
 - `hook.useBoard`, `useMoveCard`, `useBulkAction`
 - `ui.<KanbanBoard>`, `<KanbanCard>`, `<StageColumn>`
 
-### Após EPIC-05
+### After EPIC-05
 - `route./app/contacts`, `/app/contacts/[id]`, `/app/contacts/[id]/timeline`
 - `api.POST /api/v1/contacts/*`, `/lgpd/anonymize`
 - `hook.useContact`, `useTimeline`, `useAnonymizeContact`
 - `ui.<ContactCard>`, `<TimelineView>`, `<MergeQueue>`
 
-### Após EPIC-06
+### After EPIC-06
 - `route./app/ai/agents`, `/app/ai/knowledge`, `/app/ai/usage`
-- `api.POST /api/v1/ai/*`, workers do bot + sentiment + RAG indexer
+- `api.POST /api/v1/ai/*`, bot workers + sentiment + RAG indexer
 - `hook.useAgent`, `useKnowledgeSources`, `useAiUsage`
 - `worker.ai-response`, `ai-sentiment`, `rag-indexer`
 - `event.ai.responded`, `ai.handoff_triggered`, `ai.sentiment_alert`
 
-### Após EPIC-07
+### After EPIC-07
 - `route./app/integrations/nuvemshop`
 - `api.GET/POST /api/v1/integrations/nuvemshop/*` + 8 webhook receivers
 - `worker.nuvemshop-sync`, `nuvemshop-webhook-handler`
 - Server Action `connectNuvemshop` (R-05)
 
-### Após EPIC-08
+### After EPIC-08
 - `route./app/lgpd/requests`, `/app/lgpd/requests/[id]`
 - `api.POST /api/v1/lgpd/data-request`, `/redact`
 - `worker.lgpd-export`, `lgpd-redact`
 - 3 webhook receivers Nuvemshop LGPD
 
-### Após EPIC-09
+### After EPIC-09
 - `route./app/team`, `/app/team/invite`
 - `api.POST /api/v1/team/invite`, `/role`, `/revoke`
 
-### Após EPIC-10
+### After EPIC-10
 - `route./app/audit`, `/app/settings/*`
 - `api.GET /api/v1/audit`, `/settings/*`
 
-### Após EPIC-11
-- `route./admin/*` (14 rotas)
+### After EPIC-11
+- `route./admin/*` (14 routes)
 - `api.GET/POST /api/v1/admin/*`
 - `realtime.admin-inbox-{platform_admin_id}`, `tenant-health-{id}`
-- Cross-tenant queries com `fn_is_platform_admin()` bypass
+- Cross-tenant queries with `fn_is_platform_admin()` bypass
 
-### Após EPIC-12
-- E2E suite Playwright completa (smoke + golden paths)
+### After EPIC-12
+- E2E suite Playwright complete (smoke + golden paths)
 - Error boundaries + 404/403/500 pages
 - Empty states + loading orchestration
-- Performance verificada (Core Web Vitals)
-- Sentry capturando errors em prod
+- Performance verified (Core Web Vitals)
+- Sentry catching errors in prod
 - README + onboarding docs polish
 
-## 7. Gestão de bug snowball
+## 7. Snowball bug management
 
-Cada wave roda regression suite cumulativo. Se uma wave quebra algo de waves anteriores:
-1. Fix loop bounded em 3 tentativas
-2. Após 3, escalation halt → Rafael revisa
-3. State file `.epic-executor/{epic-id}-state.yaml` permite resume após fix manual
+Each wave runs cumulative regression suite. If a wave breaks something from previous waves:
+1. Fix loop bound in 3 attempts
+2. After 3, escalation halt → Rafael reviews
+3. State file `.epic-executor/{epic-id}-state.yaml` allows resume after manual fix
 
-## 8. Anexos
+## 8. Attachments
 
-- Template canônico: `docs/stories/epics/TEMPLATE.md`
+- Canonical template: `docs/stories/epics/TEMPLATE.md`
 - Reconciliation log: `docs/specs/RECONCILIATION-LOG.md`
 - Spec 09 (integration contract): `docs/specs/09-spec-frontend-backend-integration.md`
 - Screen inventory: `docs/design-system/screen-flow/03-screen-inventory.md`

@@ -54,11 +54,11 @@ export function ImportsListClient() {
     const json = await res.json();
     setUploading(false);
     if (!res.ok) {
-      setMessage(json.error?.message ?? t("Falha na importação."));
+      setMessage(json.error?.message ?? t("Import failed."));
       return;
     }
     setMessage(
-      t("Lote processado") +
+      t("Batch processed") +
         `: ${json.data.successful_rows} ok, ${json.data.conflict_rows} conflitos, ${json.data.failed_rows} falhas.`,
     );
     setFile(null);
@@ -68,15 +68,15 @@ export function ImportsListClient() {
   return (
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <div>
-        <h1 className="text-xl font-semibold">{t("Importações")}</h1>
+        <h1 className="text-xl font-semibold">{t("Imports")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("CSV ou XLSX com empresa, CNPJ, pessoa, cargo, telefone e e-mail.")}
+          {t("CSV or XLSX with company, CNPJ, person, role, phone and email.")}
         </p>
       </div>
 
       <Card className="flex flex-wrap items-end gap-3 p-4">
         <div className="grid gap-1.5">
-          <label className="text-sm font-medium">{t("Arquivo")}</label>
+          <label className="text-sm font-medium">{t("File")}</label>
           <Input
             type="file"
             accept=".csv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
@@ -84,7 +84,7 @@ export function ImportsListClient() {
           />
         </div>
         <Button disabled={!file || uploading} onClick={() => void upload()}>
-          {uploading ? t("Importando…") : t("Importar")}
+          {uploading ? t("Importing…") : t("Import")}
         </Button>
         {message ? <p className="w-full text-sm text-muted-foreground">{message}</p> : null}
       </Card>
@@ -93,20 +93,20 @@ export function ImportsListClient() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("Arquivo")}</TableHead>
+              <TableHead>{t("File")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
-              <TableHead>{t("Linhas")}</TableHead>
-              <TableHead>{t("Sucesso")}</TableHead>
-              <TableHead>{t("Conflitos")}</TableHead>
-              <TableHead>{t("Falhas")}</TableHead>
-              <TableHead>{t("Data")}</TableHead>
+              <TableHead>{t("Rows")}</TableHead>
+              <TableHead>{t("Success")}</TableHead>
+              <TableHead>{t("Conflicts")}</TableHead>
+              <TableHead>{t("Failures")}</TableHead>
+              <TableHead>{t("Date")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="text-muted-foreground">
-                  {t("Nenhuma importação ainda.")}
+                  {t("No imports yet.")}
                 </TableCell>
               </TableRow>
             ) : (

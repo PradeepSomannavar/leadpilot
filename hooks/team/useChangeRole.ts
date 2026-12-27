@@ -38,7 +38,7 @@ export function useChangeRole() {
       showApiError(err);
     },
     onSuccess: () => {
-      toast.success(t("Papel atualizado."));
+      toast.success(t("Role updated."));
     },
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["team"] });

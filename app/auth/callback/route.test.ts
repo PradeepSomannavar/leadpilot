@@ -4,49 +4,29 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { aplicarConvite } from "@/lib/auth/aplicar-convite";
-import { decidirConviteDoSignup } from "@/lib/auth/convite-no-signup";
-import { ensureTenantForUser, vinculoAtivo } from "@/lib/auth/provision";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { acessoFoiRevogado } from "@/lib/auth/vinculo-revogado";
-import { reconhecerDispositivoConfiavel } from "@/lib/auth/dispositivo-confiavel";
+import { applyInvitation } from "@/lib/auth/apply-invitation";
+import { decideSignupInvitation } from "@/lib/auth/invitation-in-signup";
+import { ensureTenantForUser, activeLink } from "@/lib/auth/provision";
+import { signupMode } from "@/lib/auth/registration-policy";
+import { wasAccessRevoked } from "@/lib/auth/revoked-membership";
+import { recognizeTrustedDevice } from "@/lib/auth/device-trusted";
 import { createClient } from "@/lib/supabase/server";
 
-/**
- * GET /auth/callback — a volta da entrada com Google (issue #1388).
- *
- * O defeito que este arquivo existe para não deixar voltar: a volta do OAuth é
- * o ÚNICO ponto em que "entrar" e "criar conta" chegam juntos, sem e-mail no
- * meio para dizer qual é qual. Tratar todo mundo como cadastro novo tranca do
- * lado de fora quem já é de casa numa instalação `so_convite`; tratar todo mundo
- * como entrada abre organização para quem chegou sem convite. A bifurcação é o
- * VÍNCULO, e é ela que estes casos prendem.
- *
- * O SEGUNDO defeito deste arquivo é a ENTREGA (issue #1646): o destino final não
- * bastava. A falha fecha em `/login`, tela pública, e um 302 para lá funciona; o
- * SUCESSO vai para tela que exige sessão, e ali o 302 final continua a cadeia de
- * navegação começada em `accounts.google.com` — o cookie de sessão é
- * `sameSite: "strict"` e não viaja num initiator cross-site, então o `proxy.ts`
- * manda para `/login?next=%2Fapp` com a sessão já criada. Por isso os destinos
- * autenticados saem pela PONTE same-origin (`respostaDePonte`), e é isso que os
- * casos do fim do arquivo prendem.
- */
-
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("@/lib/auth/dispositivo-confiavel", () => ({ reconhecerDispositivoConfiavel: vi.fn(async () => false) }));
-vi.mock("@/lib/auth/aplicar-convite", () => ({ aplicarConvite: vi.fn() }));
-vi.mock("@/lib/auth/convite-no-signup", () => ({ decidirConviteDoSignup: vi.fn() }));
+vi.mock("@/lib/auth/device-trusted", () => ({ recognizeTrustedDevice: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/apply-invitation", () => ({ applyInvitation: vi.fn() }));
+vi.mock("@/lib/auth/invitation-in-signup", () => ({ decideSignupInvitation: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({
   ensureTenantForUser: vi.fn(async () => ({ provisioned: true })),
-  vinculoAtivo: vi.fn(async () => null),
+  activeLink: vi.fn(async () => null),
 }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({ modoDeCadastro: vi.fn(async () => "aberto") }));
-vi.mock("@/lib/auth/vinculo-revogado", () => ({ acessoFoiRevogado: vi.fn(async () => false) }));
+vi.mock("@/lib/auth/registration-policy", () => ({ signupMode: vi.fn(async () => "aberto") }));
+vi.mock("@/lib/auth/revoked-membership", () => ({ wasAccessRevoked: vi.fn(async () => false) }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 // A marca da ponte vem do banco (instalação → `.env` → padrão). Aqui é fixa:
 // o caso é da PONTE, e sem o mock cada teste esperava a leitura que não responde.
-vi.mock("@/lib/branding/saida", () => ({
-  marcaDaSaida: vi.fn(async () => ({ nome: "Central de Teste" })),
+vi.mock("@/lib/branding/exit", () => ({
+  outputBranding: vi.fn(async () => ({ nome: "Central de Teste" })),
 }));
 vi.mock("@/lib/env", () => ({ env: { NEXT_PUBLIC_APP_URL: "http://localhost:3000" } }));
 
@@ -81,14 +61,6 @@ function requisicao(qs: string) {
   return new NextRequest(`http://localhost:3000/auth/callback?${qs}`);
 }
 
-/**
- * O destino prometido pela resposta, sem o host — é o que o teste realmente
- * afirma. São DUAS entregas, e as duas aparecem aqui de propósito: as telas
- * públicas continuam saindo por `Location` (302), e a volta autenticada sai pela
- * PONTE, que leva o destino no script. Quem prende a ponte contra o 302 é a
- * asserção explícita de `location` nula — o destino sozinho não distingue as
- * duas, porque é o mesmo.
- */
 async function destino(res: Response): Promise<string> {
   const location = res.headers.get("location");
   if (location) {
@@ -111,49 +83,49 @@ async function comSupabase(c: Cenario) {
 describe("GET /auth/callback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(aplicarConvite).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({ tipo: "provisionar" });
-    vi.mocked(vinculoAtivo).mockResolvedValue(null);
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(false);
+    vi.mocked(applyInvitation).mockResolvedValue({ ok: true, membershipId: "m1", mudou: true });
+    vi.mocked(decideSignupInvitation).mockReturnValue({ tipo: "provisionar" });
+    vi.mocked(activeLink).mockResolvedValue(null);
+    vi.mocked(signupMode).mockResolvedValue("aberto");
+    vi.mocked(wasAccessRevoked).mockResolvedValue(false);
   });
 
-  it("conta nova com convite na URL: grava o vínculo e entra no app, sem empresa nova", async () => {
+  it("new account with an invitation in the URL: saves membership and enters the app without a new company", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "convite",
       token: "tok",
       payload: PAYLOAD,
-    } as ReturnType<typeof decidirConviteDoSignup>);
+    } as ReturnType<typeof decideSignupInvitation>);
 
     const res = await GET(requisicao("code=abc&convite=tok"));
 
     // O convite da URL precisa CHEGAR à decisão: sem isto, quem foi convidado
     // e entrou com Google ganha uma organização própria.
-    expect(vi.mocked(decidirConviteDoSignup)).toHaveBeenCalledWith(USUARIO, "tok");
-    expect(vi.mocked(aplicarConvite)).toHaveBeenCalledWith(
+    expect(vi.mocked(decideSignupInvitation)).toHaveBeenCalledWith(USUARIO, "tok");
+    expect(vi.mocked(applyInvitation)).toHaveBeenCalledWith(
       expect.objectContaining({ userId: USUARIO.id, payload: PAYLOAD }),
     );
     expect(await destino(res)).toBe("/app");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("quem JÁ tem vínculo entra: vai para o destino pedido, e a política de cadastro não o alcança", async () => {
+  it("an EXISTING member enters: goes to the requested destination, outside signup-policy restrictions", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
     // Instalação fechada: quem já é de casa continua entrando.
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
 
     const res = await GET(requisicao("code=abc&next=%2Fapp%2Finbox"));
 
     expect(await destino(res)).toBe("/app/inbox");
-    expect(vi.mocked(decidirConviteDoSignup)).not.toHaveBeenCalled();
+    expect(vi.mocked(decideSignupInvitation)).not.toHaveBeenCalled();
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("conta nova sem convite em instalação so_convite: recusa pela política, sem provisionar", async () => {
+  it("new account without an invitation on a so_convite installation: policy rejects without provisioning", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
 
     const res = await GET(requisicao("code=abc"));
 
@@ -161,11 +133,11 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("conta nova sem convite em instalação com_aprovacao: vai pedir a empresa, sem provisionar", async () => {
+  it("new account without an invitation on a com_aprovacao installation: requests the company without provisioning", async () => {
     // Recorte do PR #714 (migration 0383). A empresa nasce só na aprovação do
     // administrador da instalação; a volta do Google não pode ser o atalho.
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
 
     const res = await GET(requisicao("code=abc"));
 
@@ -173,9 +145,9 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("convite que não vale: falha FECHADA — não provisiona e diz o motivo", async () => {
+  it("invalid invitation: FAILS CLOSED — does not provision and explains why", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(decidirConviteDoSignup).mockReturnValue({
+    vi.mocked(decideSignupInvitation).mockReturnValue({
       tipo: "recusar",
       motivo: "email_divergente",
     });
@@ -186,7 +158,7 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("conta nova sem convite em instalação aberta: provisiona e entra no onboarding", async () => {
+  it("new account without an invitation on an open installation: provisions and enters onboarding", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
 
     const res = await GET(requisicao("code=abc"));
@@ -200,7 +172,7 @@ describe("GET /auth/callback", () => {
     expect(await destino(res)).toBe("/onboarding/welcome");
   });
 
-  it("quem tem TOTP verificado não entra sem o segundo fator", async () => {
+  it("a user with verified TOTP cannot enter without the second factor", async () => {
     const { GET } = await comSupabase({
       troca: { data: { user: USUARIO }, error: null },
       fatores: [{ id: "factor-1", status: "verified" }],
@@ -212,9 +184,9 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("TOTP verificado num dispositivo confiável: entra sem o código", async () => {
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-1");
-    vi.mocked(reconhecerDispositivoConfiavel).mockResolvedValueOnce(true);
+  it("verified TOTP on a trusted device: enters without the code", async () => {
+    vi.mocked(activeLink).mockResolvedValue("org-1");
+    vi.mocked(recognizeTrustedDevice).mockResolvedValueOnce(true);
     const { GET } = await comSupabase({
       troca: { data: { user: USUARIO, session: { access_token: "jwt-da-troca" } }, error: null },
       fatores: [{ id: "factor-1", status: "verified" }],
@@ -222,11 +194,11 @@ describe("GET /auth/callback", () => {
 
     const res = await GET(requisicao("code=abc&next=%2Fapp%2Finbox"));
 
-    expect(vi.mocked(reconhecerDispositivoConfiavel)).toHaveBeenCalledWith(USUARIO.id, "factor-1", "jwt-da-troca");
+    expect(vi.mocked(recognizeTrustedDevice)).toHaveBeenCalledWith(USUARIO.id, "factor-1", "jwt-da-troca");
     expect(await destino(res)).toBe("/app/inbox");
   });
 
-  it("code que não vira sessão: nenhum provisionamento, e a tela de login explica", async () => {
+  it("code that does not become a session: no provisioning, and the login screen explains", async () => {
     const { GET } = await comSupabase({
       troca: { data: null, error: { message: "PKCE code verifier not found in storage" } },
     });
@@ -235,10 +207,10 @@ describe("GET /auth/callback", () => {
 
     expect(await destino(res)).toBe("/login?error=entrada_com_google");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
-    expect(vi.mocked(vinculoAtivo)).not.toHaveBeenCalled();
+    expect(vi.mocked(activeLink)).not.toHaveBeenCalled();
   });
 
-  it("desistência no Google: mensagem própria, e não se troca code nenhum", async () => {
+  it("canceling at Google: dedicated message and no code exchange", async () => {
     const { GET } = await comSupabase({ troca: { data: null, error: null } });
 
     const res = await GET(requisicao("error=access_denied&error_description=denied"));
@@ -247,7 +219,7 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(createClient)).not.toHaveBeenCalled();
   });
 
-  it("sem code nenhum: recusa em vez de tela em branco", async () => {
+  it("without any code: rejects instead of showing a blank screen", async () => {
     const { GET } = await comSupabase({ troca: { data: null, error: null } });
 
     const res = await GET(requisicao(""));
@@ -256,7 +228,7 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(createClient)).not.toHaveBeenCalled();
   });
 
-  it("banco fora no provisionamento: a sessão JÁ está firme, então manda pro /get-started", async () => {
+  it("database unavailable during provisioning: the session is ALREADY established, so sends to /get-started", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
     vi.mocked(ensureTenantForUser).mockRejectedValueOnce(new Error("sem banco"));
 
@@ -265,18 +237,15 @@ describe("GET /auth/callback", () => {
     expect(await destino(res)).toBe("/get-started");
   });
 
-  it("membro com acesso revogado não vira admin de tenant novo: para na porta e diz o motivo", async () => {
+  it("a revoked member does not become a new tenant admin: stops at the entry and explains why", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(true);
+    vi.mocked(wasAccessRevoked).mockResolvedValue(true);
 
     const res = await GET(requisicao("code=abc"));
 
-    // `vinculoAtivo` não distingue "nunca pertenceu" de "teve o acesso
-    // retirado" — e é essa diferença que impede a revogação de virar
-    // organização nova com `role: "admin"`.
     expect(await destino(res)).toBe("/login?error=acesso_revogado");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
-    expect(vi.mocked(aplicarConvite)).not.toHaveBeenCalled();
+    expect(vi.mocked(applyInvitation)).not.toHaveBeenCalled();
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "auth.signup_provision_recusado",
@@ -286,21 +255,21 @@ describe("GET /auth/callback", () => {
     );
   });
 
-  it("a guarda do revogado vem ANTES da decisão de convite: o motivo auditado é o verdadeiro", async () => {
+  it("the revoked-member guard comes BEFORE the invitation decision: the audited reason is the actual one", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(acessoFoiRevogado).mockResolvedValue(true);
+    vi.mocked(wasAccessRevoked).mockResolvedValue(true);
 
     const res = await GET(requisicao("code=abc&convite=de-outra-pessoa"));
 
     // Fora desta ordem a rota auditaria `convite_invalido` — motivo que não é a
     // verdade sobre o que aconteceu com quem foi revogado.
-    expect(vi.mocked(decidirConviteDoSignup)).not.toHaveBeenCalled();
+    expect(vi.mocked(decideSignupInvitation)).not.toHaveBeenCalled();
     expect(await destino(res)).toBe("/login?error=acesso_revogado");
   });
 
-  it("leitura do vínculo falhou: FALHA FECHADA — não provisiona e a tela diz o motivo", async () => {
+  it("membership read failed: FAILS CLOSED — no provisioning, and the screen explains why", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockRejectedValueOnce(new Error("sem banco"));
+    vi.mocked(activeLink).mockRejectedValueOnce(new Error("sem banco"));
 
     const res = await GET(requisicao("code=abc"));
 
@@ -308,10 +277,10 @@ describe("GET /auth/callback", () => {
     // provisionamento por causa de um tropeço de leitura.
     expect(await destino(res)).toBe("/login?error=entrada_com_google");
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
-    expect(vi.mocked(decidirConviteDoSignup)).not.toHaveBeenCalled();
+    expect(vi.mocked(decideSignupInvitation)).not.toHaveBeenCalled();
   });
 
-  it("ramo anônimo não escreve no rastro: sem `code` não há linha de auditoria", async () => {
+  it("the anonymous branch writes no trace: without `code`, no audit row", async () => {
     const { GET } = await comSupabase({ troca: { data: null, error: null } });
 
     const res = await GET(requisicao(""));
@@ -322,7 +291,7 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("desistência no Google também não escreve no rastro, mesmo com texto cru gigante na URL", async () => {
+  it("canceling at Google also writes no trace, even with huge raw URL text", async () => {
     const { GET } = await comSupabase({ troca: { data: null, error: null } });
 
     const res = await GET(requisicao(`error=access_denied&error_description=${"x".repeat(4000)}`));
@@ -331,41 +300,32 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  // ─── #1646: a volta para tela AUTENTICADA sai pela PONTE, nunca por 302 ─────
-  //
-  // Um 302 daqui para `/app` continua a cadeia de navegação que começou em
-  // `accounts.google.com`; o cookie de sessão é `sameSite: "strict"` e não viaja
-  // num initiator cross-site. O `proxy.ts` não enxerga sessão e manda para
-  // `/login?next=%2Fapp` — com a sessão JÁ criada. O que estes casos prendem é a
-  // ENTREGA (documento same-origin com 200), não o destino: o destino é o mesmo
-  // nos dois defeitos, e é por isso que a asserção de `location` nula importa.
-
   const CENARIOS_AUTENTICADOS: Array<[string, () => void, string]> = [
     [
       "entrada de quem já tem vínculo",
-      () => vi.mocked(vinculoAtivo).mockResolvedValue("org-existente"),
+      () => vi.mocked(activeLink).mockResolvedValue("org-existente"),
       "/app",
     ],
     [
       "convite aceito na volta",
       () =>
-        vi.mocked(decidirConviteDoSignup).mockReturnValue({
+        vi.mocked(decideSignupInvitation).mockReturnValue({
           tipo: "convite",
           token: "tok",
           payload: PAYLOAD,
-        } as ReturnType<typeof decidirConviteDoSignup>),
+        } as ReturnType<typeof decideSignupInvitation>),
       "/app",
     ],
     [
       "cadastro com aprovação",
-      () => vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao"),
+      () => vi.mocked(signupMode).mockResolvedValue("com_aprovacao"),
       "/get-started",
     ],
     ["cadastro provisionado", () => {}, "/onboarding/welcome"],
   ];
 
   it.each(CENARIOS_AUTENTICADOS)(
-    "todo destino que EXIGE sessão volta pela ponte same-origin: %s",
+    "every destination REQUIRING a session returns through the same-origin bridge: %s",
     async (_nome, montar, esperado) => {
       montar();
       const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
@@ -381,9 +341,9 @@ describe("GET /auth/callback", () => {
     },
   );
 
-  it("a ponte volta com 200, hash de CSP que confere e sem `Location`", async () => {
+  it("the bridge returns 200 with a matching CSP hash and no `Location`", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
 
     const res = await GET(requisicao("code=abc&next=%2Fapp%2Finbox"));
     const html = await res.clone().text();
@@ -402,9 +362,9 @@ describe("GET /auth/callback", () => {
     expect(html).toContain('href="/app/inbox"');
   });
 
-  it("a ponte não reflete o `next` cru: destino externo vira /app e nada dele entra no documento", async () => {
+  it("the bridge does not reflect raw `next`: an external destination becomes /app and none of it enters the document", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
 
     const res = await GET(
       requisicao(`code=abc&next=${encodeURIComponent("https://evil.example/app")}`),
@@ -416,13 +376,9 @@ describe("GET /auth/callback", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 
-  it("`next` com `</script>` não quebra a ponte: um script só, e o valor sai escapado", async () => {
-    // `safeNext` filtra o ESQUEMA, não sanitiza o conteúdo: `/app/</script>…` é
-    // caminho relativo-na-raiz válido, e o destino dele chega a esta rota vindo
-    // da URL. Sem escapar o `<`, o navegador fecharia o `<script>` da ponte no
-    // meio do valor e o resto viraria script executável.
+  it("`next` containing `</script>` does not break the bridge: one script, with the value escaped", async () => {
     const { GET } = await comSupabase({ troca: { data: { user: USUARIO }, error: null } });
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-existente");
+    vi.mocked(activeLink).mockResolvedValue("org-existente");
     const sujo = "/app/</script><script>alert(1)</script>";
 
     const res = await GET(requisicao(`code=abc&next=${encodeURIComponent(sujo)}`));
@@ -433,17 +389,7 @@ describe("GET /auth/callback", () => {
     expect(html).not.toContain("</script><script>");
   });
 
-  // ─── #4335: o PEDIDO do código também é tela que EXIGE sessão ─────────────
-  //
-  // `/login/mfa` lê a sessão com `getUser()` e, sem usuário, devolve para
-  // `/login`. O 302 que o ramo de TOTP usava continuava a cadeia de navegação
-  // começada em `accounts.google.com`: o cookie de sessão é `sameSite: "strict"`
-  // e não viaja nesse salto, a tela não achava ninguém e a pessoa nunca via o
-  // pedido do código. É a MESMA classe da #1646 e o MESMO conserto — a ponte
-  // same-origin —, e o que estes casos prendem é a ENTREGA (200, sem
-  // `Location`), porque o destino é idêntico nos dois defeitos.
-
-  it("TOTP verificado sem dispositivo confiável: a ponte leva ao pedido do código, com factor e next preservados", async () => {
+  it("verified TOTP without a trusted device: the bridge leads to the code challenge with factor and next preserved", async () => {
     const { GET } = await comSupabase({
       troca: { data: { user: USUARIO }, error: null },
       fatores: [{ id: "factor-1", status: "verified" }],
@@ -462,9 +408,9 @@ describe("GET /auth/callback", () => {
     expect(vi.mocked(ensureTenantForUser)).not.toHaveBeenCalled();
   });
 
-  it("TOTP verificado em dispositivo confiável: segue ao destino de sucesso, também pela ponte", async () => {
-    vi.mocked(vinculoAtivo).mockResolvedValue("org-1");
-    vi.mocked(reconhecerDispositivoConfiavel).mockResolvedValueOnce(true);
+  it("verified TOTP on a trusted device: follows the success destination, also through the bridge", async () => {
+    vi.mocked(activeLink).mockResolvedValue("org-1");
+    vi.mocked(recognizeTrustedDevice).mockResolvedValueOnce(true);
     const { GET } = await comSupabase({
       troca: { data: { user: USUARIO, session: { access_token: "jwt-da-troca" } }, error: null },
       fatores: [{ id: "factor-1", status: "verified" }],
@@ -480,7 +426,7 @@ describe("GET /auth/callback", () => {
   });
 
   it.each([["//evil.com"], ["https://evil.com"]])(
-    "`next` hostil (%s) não é contornado pela ponte do MFA: o parâmetro entregue é /app",
+    "hostile `next` (%s) cannot bypass the MFA bridge: the delivered parameter is /app",
     async (hostil) => {
       const { GET } = await comSupabase({
         troca: { data: { user: USUARIO }, error: null },
@@ -498,13 +444,7 @@ describe("GET /auth/callback", () => {
     },
   );
 
-  it("as recusas continuam 302 para a tela de login, com o cliente de jar Strict de sempre", async () => {
-    // A ponte é só do SUCESSO. O caminho de falha termina em tela pública, onde
-    // o 302 funciona e o cookie de sessão não é necessário — e o endurecimento
-    // NÃO foi revertido: quem troca o `code` por sessão continua sendo o
-    // `createClient` de `lib/supabase/server.ts` (jar Strict; o `lax` é só o
-    // verificador de PKCE da IDA, cercado em
-    // `tests/unit/entrada-com-google-verificador-viaja.test.ts`).
+  it("rejections still return 302 to the login screen with the existing Strict-cookie-jar client", async () => {
     const { GET } = await comSupabase({
       troca: { data: null, error: { message: "PKCE code verifier not found in storage" } },
     });

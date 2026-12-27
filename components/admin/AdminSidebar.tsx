@@ -3,32 +3,19 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowRight } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
-import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
-import { useMarcaDaInstalacao } from "@/lib/branding/contexto";
+import { ProductMark } from "@/components/branding/ProductBranding";
+import { isProductBranding } from "@/lib/branding";
+import { useInstallationBranding } from "@/lib/branding/context";
 import { useT } from "@/hooks/i18n/useT";
-import type { ModuloOpcional } from "@/lib/instalacao/modulos";
-import { destinosDoAdmin } from "@/lib/admin/navegacao";
+import type { OptionalModule } from "@/lib/installation/modules";
+import { destinosDoAdmin } from "@/lib/admin/navigation";
 
-/**
- * Menu do administrador da instalação.
- *
- * A LISTA não mora mais aqui: saiu para `lib/admin/navegacao.ts` quando a busca
- * (⌘K) do painel virou seu segundo consumidor. Duas cópias divergem no primeiro
- * item novo que alguém esquece de duplicar — e a busca passaria a levar a telas
- * que o menu não mostra.
- *
- * Ela continua fora de `lib/navigation/registry.ts` de propósito: aquele
- * registro descreve a navegação do TENANT (`app/app/**`) e o teste de
- * completude que o vigia varre só aquela raiz. O administrador de plataforma
- * tem navegação própria. Quem vigia a completude DESTA lista é
- * `tests/unit/admin-navegacao-completude.test.ts`.
- */
+/** Menu do administrador da instalação. */
 
 interface AdminSidebarProps {
   userEmail: string;
   /** Módulos ligados na instalação: decidem as entradas com `modulo`. Padrão: nenhum. */
-  modulosLigados?: readonly ModuloOpcional[];
+  modulosLigados?: readonly OptionalModule[];
   /** "mobile" = conteúdo desta MESMA navegação dentro do drawer que `AdminShell`
    * abre abaixo de `lg` — mesmo padrão de `components/shell/Sidebar.tsx`. */
   variant?: "desktop" | "mobile";
@@ -39,11 +26,8 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
   const isMobile = variant === "mobile";
   const pathname = usePathname();
   // Por PROP do servidor, e nunca `branding()`: aquela função lê fontes
-  // diferentes nos dois lados da fronteira (`window.__PUBLIC_ENV__` no
-  // navegador, `process.env` no servidor), e desde que o layout raiz passou a
-  // injetar a marca do BANCO as duas divergem — o nome renderizado no SSR não
-  // batia com o hidratado, que é hydration mismatch. Ver `lib/branding/contexto.tsx`.
-  const marca = useMarcaDaInstalacao();
+  // diferentes nos dois lados da fronteira (`window.__PUBLIC_ENV__` no …
+  const marca = useInstallationBranding();
   const destinos = destinosDoAdmin(modulosLigados);
 
   return (
@@ -55,17 +39,17 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
     >
       <div className="flex h-14 items-center gap-3 border-b px-4">
         {/* O nome já está escrito ao lado — o símbolo é reforço, não legenda. */}
-        {marcaEhADoProduto(marca) && (
-          <SimboloDoProduto nome={marca.name} decorativo className="h-8 w-8" />
+        {isProductBranding(marca) && (
+          <ProductMark nome={marca.name} decorativo className="h-8 w-8" />
         )}
         <div className="flex flex-col">
           <span className="text-xs uppercase tracking-wider text-muted-foreground">
             {marca.name}
           </span>
-          <span className="text-sm font-semibold tracking-tight">{t("Admin Plataforma")}</span>
+          <span className="text-sm font-semibold tracking-tight">{t("Platform Admin")}</span>
         </div>
       </div>
-      <nav className="flex-1 space-y-1 overflow-y-auto p-2" aria-label={t("Navegação plataforma")}>
+      <nav className="flex-1 space-y-1 overflow-y-auto p-2" aria-label={t("Platform navigation")}>
         {destinos.map((item) => {
           const isActive =
             pathname === item.href || pathname.startsWith(item.href + "/");
@@ -94,7 +78,7 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground"
         >
           <ArrowRight size={14} aria-hidden />
-          <span>{t("Voltar pra app")}</span>
+          <span>{t("Back to app")}</span>
         </Link>
         <p className="truncate px-2 text-xs text-muted-foreground" title={userEmail}>
           {userEmail}

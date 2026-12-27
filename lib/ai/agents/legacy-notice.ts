@@ -2,13 +2,13 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {logger} from '@/lib/logger';
 import type {PublishOutcome} from './first-publication';
 const causes={
- sem_canal:'Conecte ou escolha um canal de WhatsApp para este agente.',
- sem_credencial:'Cadastre e valide a chave do provedor de inteligência artificial.',
- sem_modelo:'Sincronize o catálogo e escolha um modelo compatível com ferramentas.',
- modelo_ambiguo:'Escolha explicitamente o provedor e o modelo para este agente.',
- sem_versao:'Este agente ainda não tem uma versão publicada. Retome a configuração preservada.',
- migracao_falhou:'A recuperação não terminou. Retome a configuração preservada e revise canal, modelo e credencial.',
- pronto:'A configuração foi recuperada. As respostas usam a versão publicada do agente.',
+ sem_canal:'Connect or choose a WhatsApp channel for this agent.',
+ sem_credencial:'Add and validate the AI provider\'s key.',
+ sem_modelo:'Sync the catalog and choose a model that supports tools.',
+ modelo_ambiguo:'Explicitly choose the provider and model for this agent.',
+ sem_versao:'This agent doesn\'t have a published version yet. Resume the preserved setup.',
+ migracao_falhou:'The recovery didn\'t finish. Resume the preserved setup and review the channel, model and credential.',
+ pronto:'The setup was recovered. Replies use the agent\'s published version.',
 } as const;
 export type LegacyRecoveryCause=keyof typeof causes;
 export function legacyRecoveryCause(result:PublishOutcome):LegacyRecoveryCause{
@@ -21,7 +21,7 @@ export function legacyRecoveryCause(result:PublishOutcome):LegacyRecoveryCause{
 export function legacyRecoveryMessage(code:LegacyRecoveryCause){return causes[code];}
 export async function recordLegacyNotice(db:SupabaseClient,org:string,agent:string,code:LegacyRecoveryCause){
  try{
-  const {error}=await db.rpc('fn_agent_legacy_notice',{p_org:org,p_agent:agent,p_code:code,p_title:code==='pronto'?'Agente recuperado':'Agente precisa concluir a configuração',p_body:`${causes[code]} Abra IA → Agentes → Recuperar agente legado.`});
+  const {error}=await db.rpc('fn_agent_legacy_notice',{p_org:org,p_agent:agent,p_code:code,p_title:code==='pronto'?'Agente recuperado':'Agent needs to finish setup',p_body:`${causes[code]} Abra IA → Agentes → Recuperar agente legado.`});
   if(error)throw error;
  }catch(error){logger.warn('Falha ao registrar estado do agente legado',{organization_id:org,agent_id:agent,code,error:error instanceof Error?error.message:String(error)});}
 }

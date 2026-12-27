@@ -1,0 +1,58 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { CalendarGrid } from "./CalendarGrade";
+
+const QUARTA = new Date("2026-09-16T12:00:00-03:00");
+
+function grade(visao: "dia" | "semana") {
+  return render(
+    <CalendarGrid
+      visao={visao}
+      ancora={QUARTA}
+      agora={QUARTA}
+      fuso={Intl.DateTimeFormat().resolvedOptions().timeZone}
+      agendamentos={[]}
+      pessoas={[]}
+    />,
+  );
+}
+
+function escondeNoCelular(dia: string) {
+  const col = screen.getByTestId(`coluna-dia-${dia}`);
+  return col.className.includes("max-md:hidden");
+}
+
+describe("weekly grid on mobile", () => {
+  it("shows only the anchor day (Wednesday) and hides the other six days", () => {
+    grade("semana");
+
+    // a âncora fica
+    expect(escondeNoCelular("2026-09-16")).toBe(false);
+
+    // os demais sete-menos-um somem abaixo de md
+    for (const outro of [
+      "2026-09-13",
+      "2026-09-14",
+      "2026-09-15",
+      "2026-09-17",
+      "2026-09-18",
+      "2026-09-19",
+    ]) {
+      expect(escondeNoCelular(outro), `${outro} deveria sumir no celular`).toBe(true);
+    }
+  });
+
+  it("day view hides nothing — it is already a single column", () => {
+    grade("dia");
+    expect(escondeNoCelular("2026-09-16")).toBe(false);
+  });
+
+  it("desktop still shows the whole week", () => {
+    grade("semana");
+    // Todas as sete colunas existem no DOM: o que muda é só a classe de
+    // visibilidade. Esconder por desmontagem quebraria a rolagem e o arraste.
+    const colunas = screen.getAllByTestId(/^coluna-dia-/);
+    expect(colunas).toHaveLength(7);
+  });
+});

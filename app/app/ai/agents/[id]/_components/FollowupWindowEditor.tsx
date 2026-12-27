@@ -26,9 +26,8 @@ const DEFAULT_WINDOW: FollowupWindowValue = {
 };
 
 /**
- * Editor da faixa PROATIVA. Ele reutiliza o vocabulário já traduzido do editor
- * de horário do inbound, mas grava em `followup.send_window`: as duas escolhas
- * são deliberadamente independentes.
+ * Editor for the PROACTIVE window. It reuses the translated vocabulary from the
+ * inbound schedule editor, but writes to `followup.send_window`:
  */
 export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
   const t = useT();
@@ -42,8 +41,8 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
   function toggleWeekday(day: number) {
     if (value === null) return;
     const active = value.weekdays.includes(day);
-    // O schema exige ao menos um dia. Impedir a remoção do último evita que a
-    // pessoa só descubra o erro depois de clicar em Salvar.
+// The schema requires at least one day. Preventing removal of the last one keeps
+// the person from discovering the error only after clicking Save.
     if (active && value.weekdays.length === 1) return;
     const weekdays = active
       ? value.weekdays.filter((item) => item !== day)
@@ -52,22 +51,22 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
   }
 
   function weekdayLabel(day: number): string {
-    // Literais de propósito: o gate de espanhol enxerga cada chave usada.
+// Literals by design: the Spanish gate checks every key used.
     switch (day) {
       case 0:
-        return t("Dom");
+        return t("Sun");
       case 1:
-        return t("Seg");
+        return t("Mon");
       case 2:
-        return t("Ter");
+        return t("Tue");
       case 3:
-        return t("Qua");
+        return t("Wed");
       case 4:
-        return t("Qui");
+        return t("Thu");
       case 5:
-        return t("Sex");
+        return t("Fri");
       case 6:
-        return t("Sáb");
+        return t("Sat");
       default:
         return "";
     }
@@ -83,7 +82,7 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
           disabled={disabled}
         />
         <Label htmlFor="followup_window_enabled">
-          {t("Só enviar follow-up nestes horários")}
+          {t("Only send follow-ups during these hours")}
         </Label>
       </div>
 
@@ -91,7 +90,7 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
         <div className="space-y-2">
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
-              <Label htmlFor="followup_window_start">{t("Início")}</Label>
+              <Label htmlFor="followup_window_start">{t("Start")}</Label>
               <Input
                 id="followup_window_start"
                 type="time"
@@ -102,7 +101,7 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
               />
             </div>
             <div className="space-y-1">
-              <Label htmlFor="followup_window_end">{t("Fim")}</Label>
+              <Label htmlFor="followup_window_end">{t("End")}</Label>
               <Input
                 id="followup_window_end"
                 type="time"
@@ -114,11 +113,11 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
             </div>
           </div>
           {invalidRange ? (
-            <p className="text-xs text-destructive">{t("Campo inválido.")}</p>
+            <p className="text-xs text-destructive">{t("Invalid field.")}</p>
           ) : null}
 
           <div>
-            <Label className="mb-1 block">{t("Dias")}</Label>
+            <Label className="mb-1 block">{t("Days")}</Label>
             <div className="flex flex-wrap gap-1">
               {WEEKDAYS.map((day) => {
                 const active = value.weekdays.includes(day);
@@ -129,12 +128,8 @@ export function FollowupWindowEditor({ value, onChange, disabled }: Props) {
                     aria-pressed={active}
                     onClick={() => toggleWeekday(day)}
                     disabled={disabled}
-                    // #3923 — `min-h-11` abaixo de `lg`: com `px-2 py-1 text-xs`
-                    // o alvo ficava em 26px de altura (12px de texto + 8px de
-                    // padding + 2px de borda), e no celular o dedo erra o dia —
-                    // 44px é o piso de toque da casa (ADR-0006, mesmo padrão de
-                    // `components/ui/button.tsx`). No desktop o chip volta ao
-                    // tamanho compacto, onde quem aciona é o mouse.
+// #3923 — `min-h-11` below `lg`: with `px-2 py-1 text-xs`
+// the target was 26px high (12px text + 8px of …
                     className={`min-h-11 rounded-md border px-2 py-1 text-xs lg:min-h-0 ${
                       active
                         ? "border-primary bg-primary/10 text-primary"

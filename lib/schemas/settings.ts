@@ -1,62 +1,35 @@
-/**
- * Zod schemas for /app/settings/* server actions and routes (EPIC-10).
- *
- * - profileSchema: persisted to auth.users.raw_user_meta_data
- * - tenantSchema: persisted to organizations row + organizations.settings jsonb
- * - notificationPrefsSchema: STUB (notification_prefs table not yet migrated)
- * - pipelineConfigPatchSchema: pipeline vocabulary + settings.fields + settings.lost_reasons
- */
+/** Zod schemas for /app/settings/* server actions and routes (EPIC-10). */
 import { z } from "zod";
 
-import { ehHexValido } from "@/lib/branding/rampa";
-import { normalizarTags } from "@/lib/contacts/tag-normalizada";
+import { isValidHex } from "@/lib/branding/ramp";
+import { normalizeTags } from "@/lib/contacts/tag-normalizada";
 import { IDIOMAS } from "@/lib/i18n/idiomas";
-import { DIAS_MAXIMO_DO_RECORTE } from "@/lib/kanban/recorte-de-encerrados";
-import { DIAS_MAXIMO_PARA_REABRIR } from "@/lib/leads/janela-do-perdido";
+import { MAX_CUTOFF_DAYS } from "@/lib/kanban/closed-slice";
+import { MAX_REOPEN_DAYS } from "@/lib/leads/lost-window";
 import {
-  ICONES_DE_ATALHO,
-  MAX_ATALHOS,
-  MODOS_DE_DISCAGEM,
-  modeloAceito,
-  TAMANHO_MAXIMO_DO_MODELO,
-  TAMANHO_MAXIMO_DO_ROTULO,
-} from "@/lib/leads/atalhos-do-card";
+  SHORTCUT_ICONS,
+  MAX_SHORTCUTS,
+  DIALING_MODES,
+  isTemplateAccepted,
+  MAX_TEMPLATE_LENGTH,
+  MAX_LABEL_LENGTH,
+} from "@/lib/leads/card-shortcuts";
 import {
-  MAX_CARACTERES_DA_CATEGORIA_DE_PERDA,
-  MAX_CATEGORIAS_DE_PERDA,
+  MAX_LOSS_CATEGORY_CHARACTERS,
+  MAX_LOSS_CATEGORIES,
 } from "@/lib/schemas/leads";
-import { MOEDAS_SERVIDAS } from "@/lib/money";
+import { SUPPORTED_CURRENCIES } from "@/lib/money";
 
 import { conversationTagSchema } from "./messaging";
-import { mostrarQuandoSchema } from "./mostrar-quando";
+import { showWhenSchema } from "./show-when";
 
-/**
- * Os idiomas que a interface REALMENTE serve.
- *
- * `en-US` saiu: esteve na lista desde sempre e nunca teve uma linha de
- * tradução — escolhê-lo não mudava nada. Espanhol entrou quando passou a mudar.
- * A fonte é `lib/i18n/idiomas`, para a validação e o dicionário não divergirem:
- * um idioma aceito aqui e desconhecido lá cairia no padrão em silêncio.
- */
 const LOCALES = IDIOMAS;
 
-/**
- * G6-02: organizations.settings.ai_dispatch_mode (edge-contract do Vendaval).
- * 'native' (default) = o dispatcher de IA deste repo processa os eventos
- * ai_agent.dispatch_requested. 'external' = o tenant delega o dispatch ao
- * runtime externo (Vendaval); o dispatcher nativo PULA o evento sem tocá-lo.
- * `.catch("native")` normaliza chave ausente/null/inválida para o default seguro.
- */
+/** G6-02: organizations.settings.ai_dispatch_mode (edge-contract do Vendaval). */
 export const AI_DISPATCH_MODES = ["native", "external"] as const;
 export type AiDispatchMode = (typeof AI_DISPATCH_MODES)[number];
 export const aiDispatchModeSchema = z.enum(AI_DISPATCH_MODES).catch("native");
 
-/**
- * G3-05: vocabulário canônico de tags de conversa, persistido em
- * organizations.settings.canonical_conversation_tags (spec 13 §3.3 — org-scoped,
- * não pipeline-scoped). Schema declarativo; usado para validar o que o inbox lê
- * como sugestões.
- */
 export const canonicalConversationTagsSchema = z
   .array(conversationTagSchema)
   .max(50)
@@ -65,20 +38,11 @@ export const canonicalConversationTagsSchema = z
 export type CanonicalConversationTags = z.infer<typeof canonicalConversationTagsSchema>;
 export type Locale = (typeof LOCALES)[number];
 
-/**
- * "Sigo minha empresa" — a ausência de preferência, com um valor para ela.
- *
- * Sem isto, quem abrisse o perfil por qualquer motivo (trocar o fuso, o nome)
- * sairia de lá com uma preferência de idioma que nunca escolheu: o seletor
- * mostraria o idioma em vigor e o salvar o gravaria como decisão pessoal. A
- * partir daí, trocar o idioma da empresa não alcançaria mais essa pessoa — e
- * ninguém entenderia por quê.
- */
-export const SEM_PREFERENCIA_DE_IDIOMA = "auto";
+export const NO_LANGUAGE_PREFERENCE = "auto";
 
 export const profileSchema = z.object({
   full_name: z.string().min(1).max(120).nullable().optional(),
-  locale: z.enum([...LOCALES, SEM_PREFERENCIA_DE_IDIOMA]),
+  locale: z.enum([...LOCALES, NO_LANGUAGE_PREFERENCE]),
   timezone: z.string().min(1).max(64),
   avatar_url: z
     .string()
@@ -90,12 +54,7 @@ export const profileSchema = z.object({
 });
 export type ProfileInput = z.infer<typeof profileSchema>;
 
-/**
- * As moedas servidas vêm de `lib/money`, pelo mesmo motivo que os idiomas vêm
- * de `lib/i18n/idiomas`: com duas listas, uma moeda aceita aqui e ausente do
- * seletor vira um valor que ninguém consegue mais escolher de volta.
- */
-const MOEDAS = MOEDAS_SERVIDAS;
+const CURRENCIES = SUPPORTED_CURRENCIES;
 
 export const tenantSchema = z.object({
   display_name: z.string().min(1).max(120),
@@ -106,16 +65,6 @@ export const tenantSchema = z.object({
     .nullable()
     .optional()
     .or(z.literal("").transform(() => null)),
-  /**
-   * O país da organização (issue #1033): ISO-3166 alpha-2, maiúsculas, `null` =
-   * Brasil. É a MESMA régua do CHECK `organizations_country_check` da migration
-   * 0277 — a validação de aplicação e a do banco não podem divergir, ou a tela
-   * aceita o que o banco recusa (e o erro chega como 500 em vez de formulário).
-   * Aqui NÃO se valida se o país tem perfil revisado: quem oferece a lista é
-   * `paisesOferecidos()` (`lib/legal/perfil-do-pais.ts`), e o valor que chega é
-   * conferido contra ela um degrau antes de gravar — país sem lei revisada não
-   * entra nem por API.
-   */
   country: z
     .string()
     .regex(/^[A-Z]{2}$/)
@@ -124,14 +73,8 @@ export const tenantSchema = z.object({
     .or(z.literal("").transform(() => null)),
   timezone: z.string().min(1).max(64),
   locale: z.enum(LOCALES),
-  currency: z.enum(MOEDAS),
+  currency: z.enum(CURRENCIES),
   media_retention_days: z.coerce.number().int().min(30).max(3650),
-  /**
-   * Interruptor da limpeza automática de mídia antiga (issue #1534, migration
-   * 0557). `true` é o padrão do banco, para a organização que já existia e para
-   * a nova: a limpeza roda desde a 0432. Quem desliga é a tela; quem aplica é a
-   * função do banco. Sem este campo a tela prometeria o que a coluna não grava.
-   */
   media_retention_enforced: z.boolean(),
   dpo_email: z
     .string()
@@ -169,24 +112,14 @@ export const notificationPrefsSchema = z.object({
 });
 export type NotificationPrefsInput = z.infer<typeof notificationPrefsSchema>;
 
-/**
- * A CHAVE de um campo personalizado do funil — a mesma régua da ESCRITA
- * (`customFieldSchema.key`) e a mesma que qualquer leitura por chave precisa.
- *
- * Exportada (issue #3221) porque a rota `GET /api/v1/agenda/datas-dos-negocios`
- * recebe a chave na querystring e a interpola num caminho jsonb do PostgREST
- * (`custom_fields->>campo`): sem a régua, um `campo` com vírgula ou ponto vira
- * SINTAXE de filtro, e não nome de campo. Duas cópias da regex divergiriam no
- * dia em que uma delas mudasse — por isso é a mesma constante.
- */
-export const chaveDeCampoDoFunilSchema = z
+export const pipelineFieldKeySchema = z
   .string()
   .min(1)
   .max(40)
-  .regex(/^[a-z][a-z0-9_]*$/i, "Use letras, números e underscore");
+  .regex(/^[a-z][a-z0-9_]*$/i, "Use letters, numbers and underscore");
 
 export const customFieldSchema = z.object({
-  key: chaveDeCampoDoFunilSchema,
+  key: pipelineFieldKeySchema,
   label: z.string().min(1).max(80),
   type: z.enum([
     "text",
@@ -204,36 +137,7 @@ export const customFieldSchema = z.object({
     "file",
   ]),
   required: z.boolean().optional(),
-  /**
-   * A QUE PERTENCE O CAMPO (issue #2791): ao NEGÓCIO (`negocio`) ou ao CONTATO
-   * (`contato`).
-   *
-   * A AUSÊNCIA é `negocio` — o comportamento de sempre: toda definição que já
-   * existe aparece no card e no dossiê do negócio e é gravada em
-   * `crm_leads.custom_fields`. `contato` tira o campo do card e o leva para a
-   * ficha do contato, cujo valor mora em `contacts.custom_fields`.
-   *
-   * Sem `.default()` de propósito: gravar `negocio` em cima de um funil que não
-   * tem a chave faria toda definição existente mudar de forma ao salvar (o
-   * `handleSave` regrava `fields` inteiro). A ausência é LIDA como `negocio` em
-   * `lib/leads/campos-do-funil.ts`, e a tela só escreve a chave quando é
-   * `contato`.
-   */
   escopo: z.enum(["negocio", "contato"]).optional(),
-  /**
-   * QUANDO este campo passa a OBRIGAR (issue #1536).
-   *
-   * `required` continua com o significado antigo (destaca o campo no formulário);
-   * quem barra um movimento de etapa ou um encerramento é SÓ isto aqui — um funil
-   * sem `obrigatorio_em` se comporta exatamente como se comportava antes.
-   *
-   * - `etapas`: etapas do funil nas quais entrar já exige o valor preenchido;
-   * - `ao_ganhar`: exigido quando a escrita fecha o negócio como ganho;
-   * - `ao_perder`: exigido quando a escrita o deixa perdido.
-   *
-   * A decisão é do servidor (`lib/leads/campos-exigidos.ts`), não do schema: o
-   * schema só diz o que PODE ser exigido, e uma lista vazia significa "nunca".
-   */
   obrigatorio_em: z
     .object({
       etapas: z.array(z.string().uuid()).max(50).optional(),
@@ -246,166 +150,47 @@ export const customFieldSchema = z.object({
       z.object({
         value: z.string().min(1),
         label: z.string().min(1),
-        /**
-         * APELIDOS da opção (issue #2521): outras grafias que devem casar com
-         * ela. `Nova York` ← `New York`, `NY`, `NYC`. Alimentam a busca e a
-         * normalização do `searchable_select` (iguais a `value`/`label`, sem
-         * caixa, acento nem espaço a mais). Opcional e ausente por padrão — a
-         * lista de quem só digitou valores continua idêntica à de antes.
-         */
         aliases: z.array(z.string().min(1).max(80)).max(20).optional(),
       }),
     )
     .optional(),
-  /**
-   * QUANDO este campo aparece (issue #2728) — "mostrar só quando outro tem
-   * determinado valor".
-   *
-   * A condição é montada no editor de campos do funil (campo + operador +
-   * valor) e lida por `lib/schemas/mostrar-quando.ts`, que os quatro pontos de
-   * renderização consultam. Esconder NÃO apaga valor: quem filtra é a lista
-   * que a tela renderiza, e o `custom_fields` gravado segue intacto.
-   *
-   * Ausente é o caminho de todo funil instalado hoje — a régua continua
-   * opt-in, igual a `obrigatorio_em`.
-   */
-  mostrar_quando: mostrarQuandoSchema.optional(),
-  /**
-   * O FORMATO que o valor tem de ter (issue #2730): regex em string, na grafia
-   * do `pipeline.settings.fields` — `"^\\d{1,2}(,\\d{1,2})*$"` por exemplo.
-   *
-   * Opcional e SEM refinamento aqui de propósito. `camposDoFunil` lê esta
-   * definição com `safeParse` e DESCARTE o campo que não passa: se este schema
-   * passasse a exigir regex compilável, um `padrao` quebrado apagaria o campo
-   * inteiro da tela em vez de bloquear a gravação dele. A régua em si é em
-   * `lib/leads/padrao-do-campo` — fecha a porta com frase legível e nunca
-   * lança — e é lá que a regex inválida vira `padrao_invalido`.
-   *
-   * `mensagem_padrao` é a frase que o DONO escreveu para quem digitar fora do
-   * formato ("Use só números separados por vírgula, ex.: 2,9"). É dado, não
-   * interface: aparece como está, em qualquer idioma, porque traduzi-la seria
-   * trocar a instrução que o próprio operador deu.
-   */
+  mostrar_quando: showWhenSchema.optional(),
   padrao: z.string().optional(),
   mensagem_padrao: z.string().optional(),
-  /**
-   * PERMITIR VALOR NOVO (issue #2521) — só faz sentido no `searchable_select`.
-   *
-   * LIGADO, a pessoa pode cadastrar na ficha um valor que não está na lista e
-   * ele é gravado como digitado. DESLIGADO (o padrão, e a chave ausente em toda
-   * definição que já existe), a escrita só aceita um valor que case com uma
-   * opção (por `value`, `label` ou apelido), gravando o `value` CANÔNICO.
-   * A régua vale na ficha (CustomFieldsEditor) e, desde #3508, nas escritas do
-   * servidor (`lib/leads/opcao-do-campo-no-servidor.ts`).
-   */
   allow_new: z.boolean().optional(),
-  /**
-   * MÚLTIPLA ESCOLHA (issue #3182) — só faz sentido no `searchable_select`.
-   *
-   * LIGADO, o campo grava uma LISTA de valores canônicos em vez de um só: numa
-   * venda "forfait" o mesmo negócio tem vários fornecedores (aéreo pela
-   * consolidadora A, hotel pela operadora B), dois hotéis, duas companhias — e
-   * com um valor só o relatório "quanto vendemos com cada fornecedor" sai
-   * incompleto. A busca com apelidos e a canonicalização continuam as mesmas,
-   * por item (`lib/leads/campos-pesquisaveis`).
-   *
-   * DESLIGADO (o padrão, e a chave ausente em toda definição que já existe), o
-   * campo segue de valor único, byte a byte: nada do que está gravado hoje muda
-   * de forma. É a chave `multiple: true` do item 1 da issue, escolhida em vez de
-   * um tipo novo no enum — o tipo `searchable_select` já é o que a tela, o
-   * schema e a API conhecem, e o modo é uma propriedade dele.
-   */
   multiple: z.boolean().optional(),
-  /**
-   * MOSTRAR NO RESUMO DA PASSAGEM (issue #4303).
-   *
-   * LIGADO, o valor que este campo tem no CARD entra no resumo que a pessoa lê
-   * ao assumir a conversa (`montarBriefingDaPassagem`, bloco "Dados coletados
-   * automaticamente"), com o RÓTULO do campo. É o dado que decide a próxima
-   * frase de quem atende — consumo em kWh, valor da conta — e que hoje só
-   * aparece se a pessoa abrir o card.
-   *
-   * DESLIGADO (o padrão) é o que toda definição já instalada é: a chave ausente
-   * não liga nada, e o resumo sai byte a byte como saía antes desta opção. Não
-   * há migration porque a definição é o jsonb `pipelines.settings.fields`; um
-   * funil antigo simplesmente não tem a chave.
-   *
-   * A leitura é `lib/leads/campos-do-resumo-da-passagem.ts`; quem lê só o CARD
-   * da conversa (negócio), nunca campos do contato nem de outra organização.
-   */
   mostrar_no_resumo_da_passagem: z.boolean().optional(),
 });
 export type CustomFieldDef = z.infer<typeof customFieldSchema>;
 
-/**
- * A COTA DE CAMPOS DO NEGÓCIO por funil (issue #3111).
- *
- * O teto de 50 nasceu quando TODO campo do funil era do NEGÓCIO. Desde a #2791
- * os campos do CONTATO também são declarados no funil padrão (`escopo:
- * "contato"`) e passaram a DISPUTAR a mesma cota: a instalação do autor, com 20
- * campos do negócio + 20 do contato, chegava a 40 de 50 e travava antes de
- * cobrir o negócio.
- *
- * A cota continua 50, e passa a valer SÓ para o NEGÓCIO. O campo do contato não
- * aparece no card e o valor dele mora em `contacts.custom_fields`, não em
- * `crm_leads.custom_fields` — não é um campo do funil na conta que importa.
- * Não há cota própria do contato: nada no produto limita quantos campos uma
- * ficha de contato pode declarar.
- *
- * A régua do NEGÓCIO NÃO afrouxou: a ausência de `escopo` lê como `negocio`
- * (mesma leitura de `lib/leads/campos-do-funil.ts`), então toda definição que já
- * existe continua contando e 51 campos do negócio seguem recusados.
- */
-export const MAX_CAMPOS_DO_NEGOCIO = 50;
+export const MAX_DEAL_FIELDS = 50;
 
-/** A recusa do teto, legível: diz o número e o que não entra na conta. */
-export const MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO = `O funil aceita no máximo ${MAX_CAMPOS_DO_NEGOCIO} campos do negócio. Os campos do contato não entram nesta conta.`;
+export const DEAL_FIELD_CAP_MESSAGE = `The pipeline accepts at most ${MAX_DEAL_FIELDS} deal fields. Contact fields don't count toward this.`;
 
-/**
- * A recusa da chave repetida (#4043), legível — e com a chave dentro.
- *
- * A ordem do funil É a do array, e `crm_leads.custom_fields` é um objeto lido
- * POR CHAVE: dois campos com a mesma chave disputam a mesma posição na tela e a
- * mesma gaveta do negócio. Enquanto só existia adicionar/remover, isso passava
- * calado; com reordenar, "qual dos dois vem primeiro" deixa de ter resposta.
- */
-export const MENSAGEM_DE_CHAVE_REPETIDA = (chave: string) =>
-  `A chave "${chave}" aparece mais de uma vez nos campos deste funil. Cada campo precisa de uma chave própria.`;
+export const DUPLICATE_KEY_MESSAGE = (keyLocal: string) =>
+  `The key "${keyLocal}" appears more than once in this pipeline's fields. Each field needs its own key.`;
 
-/**
- * `fields` do PATCH: a cota conta só os campos do NEGÓCIO.
- *
- * O array segue sendo `customFieldSchema[]` (a forma de cada campo não mudou) —
- * o que mudou é O QUE a cota conta. Quem escreve a mensagem é esta régua, para
- * a tela do funil e a captação dizerem a mesma frase.
- *
- * A CHAVE REPETIDA (#4043) é recusada aqui, e não campo a campo: `customFieldSchema`
- * julga um item, e o defeito só existe na lista. Repetir a chave não é "ordem
- * estranha" — é a lista deixando de descrever uma ordem possível.
- */
-export const camposDoFunilPatchSchema = z
+export const pipelineFieldsPatchSchema = z
   .array(customFieldSchema)
-  .superRefine((campos, ctx) => {
-    const doNegocio = campos.filter((campo) => campo.escopo !== "contato").length;
-    if (doNegocio > MAX_CAMPOS_DO_NEGOCIO) {
+  .superRefine((fieldsLocal, ctx) => {
+    const ofDeal = fieldsLocal.filter((field) => field.escopo !== "contato").length;
+    if (ofDeal > MAX_DEAL_FIELDS) {
       ctx.addIssue({
         code: "custom",
-        message: `${MENSAGEM_DO_TETO_DE_CAMPOS_DO_NEGOCIO} Recebidos ${doNegocio}.`,
+        message: `${DEAL_FIELD_CAP_MESSAGE} Received ${ofDeal}.`,
       });
     }
-    // Uma issue só: cinco repetições da mesma chave não são cinco consertos.
-    const vistas = new Set<string>();
-    for (const campo of campos) {
-      if (vistas.has(campo.key)) {
-        ctx.addIssue({ code: "custom", message: MENSAGEM_DE_CHAVE_REPETIDA(campo.key) });
+    const seenItems = new Set<string>();
+    for (const fieldLocal of fieldsLocal) {
+      if (seenItems.has(fieldLocal.key)) {
+        ctx.addIssue({ code: "custom", message: DUPLICATE_KEY_MESSAGE(fieldLocal.key) });
         return;
       }
-      vistas.add(campo.key);
+      seenItems.add(fieldLocal.key);
     }
   });
 
-/** Os campos que a retomada de negócio encerrado pode copiar (issue #1538). */
-export const CAMPOS_COPIAVEIS_NA_RETOMADA = [
+export const RESUMABLE_COPY_FIELDS = [
   "custom_fields",
   "tags",
   "description",
@@ -425,18 +210,7 @@ export const pipelineConfigPatchSchema = z.object({
       lost: z.string().min(1).max(40).optional(),
     })
     .optional(),
-  fields: camposDoFunilPatchSchema.optional(),
-  /**
-   * Os motivos de perda do funil (issue #1537): texto puro continua valendo —
-   * nenhum funil existente precisa migrar dado — e quem quiser agrupar no
-   * relatório "Perdas" grava `{ label, categoria }`. O rótulo é o mesmo de
-   * antes (mesmo teto de 80 caracteres); a categoria é opcional e cabe em 40.
-   *
-   * O trigger `fn_validate_lost_reason_required` lê o `label` dos objetos e o
-   * texto dos strings — a mesma régua, dois formatos. Gravar só o texto e
-   * filtrar depois por prefixo faria o filtro virar busca, que é a alternativa
-   * que a issue descarta.
-   */
+  fields: pipelineFieldsPatchSchema.optional(),
   lost_reasons: z
     .array(
       z.union([
@@ -449,354 +223,104 @@ export const pipelineConfigPatchSchema = z.object({
     )
     .max(50)
     .optional(),
-  /**
-   * AS CATEGORIAS DE PERDA DESTE FUNIL (#4437).
-   *
-   * A lista de fábrica (`CATEGORIAS_DE_PERDA`) é o piso de quem nunca declarou
-   * nada — mas ela é do PRODUTO, não do negócio: uma clínica não perde por
-   * "Concorrência" e uma loja precisa de "Risco". Aqui o funil declara as suas,
-   * na ordem em que quer vê-las na tela.
-   *
-   * DOUTRINA DA CHAVE (a mesma de `ocultar_encerrados_dias`):
-   *   - AUSENTE = o funil nunca declarou → vale a lista de fábrica, MAIS as
-   *     categorias que os motivos já usam (é assim que o "Risco" gravado à mão
-   *     no "Possível fraude" continua existindo sem migração de dado);
-   *   - PRESENTE, inclusive `[]` = decisão da organização → vale exatamente o
-   *     que está aqui. `[]` é legítimo: esconder todas é uma escolha, e não
-   *     pode ressuscitar a lista de fábrica.
-   *
-   * Esconder uma categoria é TIRÁ-LA DAQUI, e só isso: o `categoria` gravado em
-   * `lost_reasons` não é tocado, então o motivo que já usava continua agrupado
-   * no relatório e continua mostrando a categoria dele no menu. O que muda é
-   * que ela deixa de ser oferecida para os OUTROS motivos.
-   *
-   * Renomear é trocar o texto na lista; a tela reescreve o `categoria` dos
-   * motivos que usavam o nome antigo, senão o vínculo viraria um rótulo órfão.
-   */
   lost_reason_categories: z
-    .array(z.string().min(1).max(MAX_CARACTERES_DA_CATEGORIA_DE_PERDA))
-    .max(MAX_CATEGORIAS_DE_PERDA)
+    .array(z.string().min(1).max(MAX_LOSS_CATEGORY_CHARACTERS))
+    .max(MAX_LOSS_CATEGORIES)
     .optional(),
-  /**
-   * O MOTIVO DE GANHO por funil (issue #1536) — espelho de `lost_reasons`.
-   * Sem lista cadastrada o motivo é texto livre; com lista, só o que está nela
-   * passa (`recusaDeMotivoDoGanho`, o equivalente do ganho à CHECK que o banco
-   * já tem para a perda — para o ganho não há trigger, então quem aplica é aqui).
-   */
   won_reasons: z.array(z.string().min(1).max(80)).max(50).optional(),
-  /** Obrigatóriedade do motivo de ganho, opt-in por funil (padrão: não exigir). */
   won_reason_required: z.boolean().optional(),
-  /**
-   * A comanda do ganho, opt-in por funil (CR do PR #2220, #1477). Ausente ou
-   * `false` é DESLIGADO — o padrão que a doutrina de extensões exige ("se
-   * nenhuma organização ativar isto, a operação comum continua inteira?"): em
-   * loja com checkout, infoproduto ou imobiliária o valor do negócio não é
-   * conta a receber. Quem lê é o consumidor de `lead.won`
-   * (`lib/financeiro/comanda-do-ganho.handler.ts`), não esta tela.
-   */
   comanda_no_ganho: z.boolean().optional(),
-  /**
-   * O que acontece quando um negócio ENCERRADO volta (issue #1538). Ausente é
-   * `mesmo_registro`, o comportamento de antes: reabre o mesmo negócio. Com
-   * `novo_negocio`, mover o encerrado para etapa aberta é recusado e a saída é
-   * a retomada (`lib/leads/reabertura.ts`).
-   */
   reabertura: z.enum(["mesmo_registro", "novo_negocio"]).optional(),
-  /** O que a retomada copia da origem; ausente é o piso (`custom_fields` e tags). */
-  reabertura_campos: z.array(z.enum(CAMPOS_COPIAVEIS_NA_RETOMADA)).max(8).optional(),
-  /**
-   * A ENTRADA DO INBOX — em que ETAPA deste funil a conversa nova vira card
-   * (issue #3011, fatia 1).
-   *
-   * Hoje a etapa de entrada não é escolhida por ninguém: é a de menor
-   * `position` entre as não-arquivadas (`lib/leads/nascimento-do-lead.ts`). Quem
-   * opera com uma etapa "Conversas iniciadas" não tinha como dizer isso ao
-   * produto — a conversa nascia na primeira etapa que já existia, e a separação
-   * entre "chegou" e "está sendo atendido" ficava por conta de arrasto manual.
-   *
-   * ⚠️ O QUE ESTE BLOCO **NÃO** ESCOLHE: o FUNIL. O card continua nascendo no
-   * funil de entrada (`crm_pipelines.is_default`), e só a ETAPA é declarada
-   * aqui. Escolher o funil dentro do `settings` de um funil seria a roda
-   * quadrada — o valor apontaria para outra linha da mesma tabela e nenhum
-   * CHECK poderia cobrar que ela exista, seja do mesmo tenant ou não.
-   *
-   * ⚠️ A CHAVE É `ativa`. Como em `settings.crm.cliente_pela_agenda`, só o
-   * `true` EXPLÍCITO liga; ausente, `false` ou qualquer outro valor é o
-   * comportamento de sempre (a primeira etapa). Quem lê confere o `stage_id`
-   * de novo contra o banco — `z.uuid()` aqui diz que o valor tem forma de
-   * identificador, não que a etapa exista, esteja neste funil ou esteja aberta:
-   * a régua final é a consulta, e é ela que impede um card nascer em etapa de
-   * outro tenant ou em "Perdido".
-   *
-   * `stage_id` é opcional para a tela poder DESLIGAR sem perder a etapa
-   * escolhida — religar não deve obrigar a escolher de novo.
-   */
+  reabertura_campos: z.array(z.enum(RESUMABLE_COPY_FIELDS)).max(8).optional(),
   entrada_do_inbox: z
     .object({
       ativa: z.boolean(),
       stage_id: z.uuid().nullable().optional(),
     })
     .optional(),
-  /**
-   * O RECORTE DE ENCERRADOS ANTIGOS do quadro (#2995) — a opção POR FUNIL que
-   * deixa fora da tela os negócios encerrados há mais de N dias. Ausente ou `0`
-   * é DESLIGADO: o quadro continua trazendo tudo, como sempre trouxe.
-   *
-   * `0` E NÃO `null` PARA O "DESLIGUEI", e essa é a parte que importa: a action
-   * faz merge com o settings que está no banco gravando só as chaves que vêm no
-   * patch, então um `undefined` deixaria o valor antigo na linha — a pessoa
-   * desligaria a opção, salvaria, e os cards continuariam sumindo. O teto
-   * (`DIAS_MAXIMO_DO_RECORTE`, dez anos) vem do domínio
-   * (`lib/kanban/recorte-de-encerrados`), que é quem decide o que é um recorte
-   * válido: um número escrito aqui e outro lá divergiriam no primeiro ajuste.
-   */
-  ocultar_encerrados_dias: z.number().int().min(0).max(DIAS_MAXIMO_DO_RECORTE).optional(),
-  /**
-   * A JANELA DO NEGÓCIO PERDIDO QUE VOLTA (#4076): quantos dias depois da
-   * perda a mensagem do contato ainda REABRE o mesmo card em vez de abrir um
-   * negócio novo. `0` (e a chave ausente, que é o estado de todo funil de hoje)
-   * é DESLIGADO — o comportamento de antes da opção existir.
-   *
-   * O teto vem do domínio (`lib/leads/janela-do-perdido`), que é quem decide o
-   * que é uma janela válida: um número escrito aqui e outro lá divergiriam no
-   * primeiro ajuste, e a tela mostraria um valor que o motor ignora. `min(0)` e
-   * não `min(1)`: o zero é uma DECISÃO (desliguei), e recusá-lo deixaria a
-   * janela antiga gravada quando alguém desmarcasse a opção.
-   */
-  reabrir_perdido_dias: z.number().int().min(0).max(DIAS_MAXIMO_PARA_REABRIR).optional(),
-  /**
-   * OS ATALHOS DO CARD (issue #3487) — os botões que abrem outro sistema com o
-   * dado do cliente: `tel:` para o softphone do PABX, `https://…?cliente={{erp_id}}`
-   * para o app de pedidos.
-   *
-   * ─── A régua do ESQUEMA, e por que ela está aqui ──────────────────────────
-   *
-   * O `url` é digitado por uma pessoa e renderizado para outras: o valor vira
-   * `<a href>`, e `javascript:`/`data:` num href é execução de código a um
-   * clique. A allowlist (`tel:`, `http:`, `https:`) RECUSA NA GRAVAÇÃO, e a
-   * renderização revalida o que veio do banco (`lib/leads/atalhos-do-card.ts`,
-   * `atalhosParaExibir`) — o `settings` é jsonb, escrito também por script, seed
-   * e restauração de backup, e um valor posto por fora passaria por esta porta
-   * sem tocá-la.
-   *
-   * ⚠️ `refine` e não `z.enum`: a mensagem de erro precisa dizer QUAL regra
-   * caiu, e o formulário lê o `details` para marcar a linha errada.
-   *
-   * `atalhos` AUSENTE é o estado de todo funil instalado: nenhum botão, e o card
-   * continua idêntico ao de antes desta entrega.
-   */
+  ocultar_encerrados_dias: z.number().int().min(0).max(MAX_CUTOFF_DAYS).optional(),
+  reabrir_perdido_dias: z.number().int().min(0).max(MAX_REOPEN_DAYS).optional(),
   atalhos: z
     .array(
       z.object({
-        rotulo: z.string().trim().min(1).max(TAMANHO_MAXIMO_DO_ROTULO),
-        icone: z.enum(ICONES_DE_ATALHO),
+        rotulo: z.string().trim().min(1).max(MAX_LABEL_LENGTH),
+        icone: z.enum(SHORTCUT_ICONS),
         url: z
           .string()
           .trim()
           .min(1)
-          .max(TAMANHO_MAXIMO_DO_MODELO)
-          .refine(modeloAceito, { message: "esquema_nao_permitido" }),
-        /**
-         * A forma do telefone no `tel:` (2ª fatia da #3487). Opcional: ausente é
-         * `completo`, o E.164 de sempre — todo atalho gravado antes desta opção
-         * continua idêntico, e o patch antigo (sem a chave) continua válido.
-         * `z.enum` aqui e não `refine`: é vocabulário fechado de duas palavras,
-         * e a mensagem de erro não precisa ensinar nada além da lista.
-         */
-        discagem: z.enum(MODOS_DE_DISCAGEM).optional(),
+          .max(MAX_TEMPLATE_LENGTH)
+          .refine(isTemplateAccepted, { message: "esquema_nao_permitido" }),
+        discagem: z.enum(DIALING_MODES).optional(),
       }),
     )
-    .max(MAX_ATALHOS)
+    .max(MAX_SHORTCUTS)
     .optional(),
 });
 export type PipelineConfigPatch = z.infer<typeof pipelineConfigPatchSchema>;
 
-/**
- * A marca da INSTALAÇÃO (`platform_branding`) — o que a server action aceita.
- *
- * `.nullable()` em cada campo, e não `.optional()`: aqui `null` é um valor com
- * significado ("apague este campo, quero o padrão do produto"), e ausência
- * significaria "não mexa". Colapsar os dois faria a tela não ter como limpar o
- * logo depois de configurá-lo.
- *
- * `accent_hex` valida com `ehHexValido` — o validador do domínio, o MESMO que
- * `lib/branding/schema.ts` usa — e a action normaliza antes de gravar. Um regex
- * novo escrito aqui divergiria do CHECK do banco (`^#[0-9a-f]{6}$`) e o operador
- * receberia um `23514` cru na tela em vez de "essa cor não é válida".
- */
 export const platformBrandingSchema = z.object({
   app_name: z.string().trim().min(1).max(120).nullable(),
   logo_url: z.string().trim().url().max(2048).nullable(),
   accent_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
-  /**
-   * A cor da marca NO TEMA ESCURO (#2482) — o par de `accent_hex`, do mesmo
-   * jeito que a tela já tem o par de logo.
-   *
-   * `.nullable()` como os irmãos: `null` é "apague", e os dois temas voltam a
-   * derivar da cor principal. A retrocompatibilidade que a issue pede não mora
-   * aqui — ela mora no BANCO (`accent_dark_hex` pode ser `null` em toda linha
-   * gravada antes da coluna) e no envelope (`corEscura` some do objeto
-   * resolvido), que são os dois lados que código antigo lê.
-   */
   accent_dark_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
   show_powered_by: z.boolean(),
 });
 export type PlatformBrandingInput = z.infer<typeof platformBrandingSchema>;
 
-/**
- * A marca da ORGANIZAÇÃO (`organizations.settings.branding`) — o cliente final
- * do revendedor, e o que a Server Action `updateMarcaDaOrganizacao` aceita.
- *
- * `.nullable()` pelo mesmo motivo do schema de cima: aqui `null` é um valor com
- * significado ("apague este campo, quero o que vem da instalação") e ausência
- * significaria "não mexa". Colapsar os dois deixaria o admin sem como voltar
- * atrás depois de escolher uma cor.
- *
- * SEM `logo_url`: upload é a fase seguinte (bucket, policies, limite de tamanho,
- * delete-on-replace). Um campo aqui hoje seria contrato oferecido e não
- * implementado — a precedência por campo garante que o logo da instalação
- * continua valendo enquanto isso.
- *
- * `accent_hex` valida com `ehHexValido` — o MESMO validador do domínio que
- * `lib/branding/schema.ts` usa — e a action normaliza antes de gravar. Um regex
- * novo escrito aqui divergiria da regex da função SQL (`^#[0-9a-f]{6}$`) e o
- * admin receberia um `22023` cru na tela em vez de "essa cor não é válida".
- */
-export const marcaDaOrganizacaoSchema = z.object({
+export const organizationBrandingSchema = z.object({
   app_name: z.string().trim().min(1).max(120).nullable(),
   accent_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
-  /** A cor do TEMA ESCURO (#2482) — o par de `accent_hex`, mesma validação. */
   accent_dark_hex: z
     .string()
     .trim()
-    .refine(ehHexValido, { message: "Use uma cor no formato #rrggbb" })
+    .refine(isValidHex, { message: "Use a color in the #rrggbb format" })
     .nullable(),
-  /**
-   * O remetente do e-mail de AUTOMAÇÃO da organização (#3287, fatia 1) — o nome
-   * de exibição e o "responder para".
-   *
-   * `email_from_name` é texto livre (limite de 120, o mesmo do nome da empresa:
-   * cabeçalho `From:` longo é o que os clientes de e-mail cortam). Vazio vira
-   * `null` na tela, e `null` é "use o da plataforma".
-   */
   email_from_name: z.string().trim().max(120).nullable(),
-  /**
-   * `email_reply_to` valida com o MESMO piso de "cara de endereço" do disparo
-   * (`lib/email/remetente-da-organizacao.ts`): recusar aqui é o conserto que a
-   * pessoa vê na tela, em vez de um `Reply-To:` torto que o provedor devolveria
-   * como erro opaco no meio de um envio real.
-   */
   email_reply_to: z
     .string()
     .trim()
     .max(254)
-    .refine((valor) => valor === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor), {
-      message: "Use um endereço de e-mail como contato@suaempresa.com",
+    .refine((valueLocal) => valueLocal === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valueLocal), {
+      message: "Use an email address like contact@yourcompany.com",
     })
     .nullable(),
 });
-export type MarcaDaOrganizacaoInput = z.infer<typeof marcaDaOrganizacaoSchema>;
+export type OrganizationBrandingInput = z.infer<typeof organizationBrandingSchema>;
 
-/**
- * A CONTA Resend da organização (#3287, fatia da conta própria) — o que a
- * server action `conectarContaResendDaOrganizacao` aceita.
- *
- * `api_key` é a chave CRUA que a pessoa colou do painel da Resend. Ela NUNCA é
- * gravada em claro nem devolvida: a action cifra antes de gravar
- * (`organization_resend_accounts`) e a tela só vê os 4 últimos. O `.min(10)` é
- * o mesmo piso do `criarCliente` da Resend — uma chave mais curta não é chave.
- *
- * `from_email` é o endereço de remetente no DOMÍNIO da organização. A forma é
- * validada aqui; o domínio ser VERIFICADO na conta é conferido pela API da
- * Resend na própria action (`verificarDominioNaResend`) — o critério (E): a
- * recusa de domínio não verificado é mensagem própria, não erro cru da API.
- */
-export const contaResendDaOrganizacaoSchema = z.object({
-  api_key: z.string().trim().min(10, "Cole a chave da sua conta Resend.").max(200),
+export const organizationResendAccountSchema = z.object({
+  api_key: z.string().trim().min(10, "Paste the key from your Resend account.").max(200),
   from_email: z
     .string()
     .trim()
     .max(254)
-    .refine((valor) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(valor), {
-      message: "Use um endereço de e-mail como contato@suaempresa.com",
+    .refine((valueLocal2) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(valueLocal2), {
+      message: "Use an email address like contact@yourcompany.com",
     }),
 });
-export type ContaResendDaOrganizacaoInput = z.infer<typeof contaResendDaOrganizacaoSchema>;
+export type OrganizationResendAccountInput = z.infer<typeof organizationResendAccountSchema>;
 
-/** Prazos por organização. Leitura legada degrada; escrita usa schema estrito. */
-export const agendaSettingsWriteSchema = z.strictObject({
+export const calendarSettingsWriteSchema = z.strictObject({
   confirmation_delay_minutes: z.number().int().min(1).max(10080),
   unknown_protection_minutes: z.number().int().min(1).max(10080),
-  /**
-   * Quanto tempo um pedido não confirmado segura o horário.
-   *
-   * ⚠️ `.default()` e não obrigatório: este schema é `strictObject`, e torná-lo
-   * exigido faria TODO PATCH já escrito (que manda só os dois campos de cima)
-   * passar a falhar — o tipo de mudança que a doutrina de packaging proíbe,
-   * porque quebra quem já instalou sem nenhum aviso.
-   *
-   * 24h é o default porque quem confere a fila uma vez por dia não pode perder
-   * pedido. O mínimo é 15 minutos: abaixo disso a expiração corre com quem está
-   * decidindo naquele instante.
-   */
   pending_expires_after_minutes: z.number().int().min(15).max(10080).default(1440),
-}).refine(v => v.unknown_protection_minutes >= v.confirmation_delay_minutes, {message:"O prazo de proteção deve ser maior que o prazo de confirmação."});
-export const agendaSettingsSchema = agendaSettingsWriteSchema.catch({confirmation_delay_minutes:10,unknown_protection_minutes:1440,pending_expires_after_minutes:1440});
+}).refine(v => v.unknown_protection_minutes >= v.confirmation_delay_minutes, {message:"The protection deadline must be longer than the confirmation deadline."});
+export const calendarSettingsSchema = calendarSettingsWriteSchema.catch({confirmation_delay_minutes:10,unknown_protection_minutes:1440,pending_expires_after_minutes:1440});
 
-/**
- * `organizations.settings.crm` — regras de CRM que cada organização liga para si.
- *
- * `cliente_pela_agenda`: quem tem horário marcado vira cliente (migration 0262).
- * Nasce DESLIGADA em toda organização, e só um administrador a liga, por
- * `fn_definir_cliente_pela_agenda` (nunca por UPDATE em `organizations`).
- *
- * ⚠️ SÓ O BOOLEANO `true` LIGA — e é a mesma régua do banco, que compara
- * `settings->'crm'->'cliente_pela_agenda' = 'true'::jsonb` em
- * `fn_marcar_contato_como_cliente`. Ausente, `false`, a string `"true"` ou
- * qualquer lixo é desligado aqui E lá. Se os dois idiomas divergissem, a tela
- * mostraria o selo de uma regra que o trigger não aplica.
- *
- * `cliente_pela_venda` e `pos_venda_dias` (#3644): quem já COMPROU volta pelo
- * funil de clientes, e não pelo de captação — e, dentro da janela de pós-venda,
- * a conversa não vira card nenhum. As duas nascem desligadas; a régua de leitura
- * é a mesma da chave acima.
- *
- * `internal_contact_tags` (#2353): a lista de etiquetas que marcam um contato
- * INTERNO (equipe, sócio, família, fornecedor). Contato com uma delas não vira
- * card e não recebe atendimento da IA — ver `lib/contacts/tags-internas.ts`.
- * Mora no MESMO bolso jsonb porque já existia para a chave acima: nenhuma
- * coluna nem tabela nova, e o par (liga/desliga + lista) fica no lugar em que a
- * organização já procura as regras de CRM. Ausente/lixo → lista vazia (nenhum
- * contato é interno), que é o comportamento de antes desta chave existir.
- */
 export const internalContactTagsSchema = z.array(z.string()).catch([]);
 
-/**
- * `team_contact_tags` (#3534): a lista de etiquetas que marcam um contato da
- * EQUIPE QUE CONTINUA SENDO ATENDIDA — sócio que testa o agente, pessoa que
- * pede informação a qualquer hora. A diferença para `internal_contact_tags` é
- * toda a razão de a chave existir:
- *
- *   - `internal_contact_tags` → o contato NÃO é atendido pela IA (veto
- *     `contato_interno`) e não vira card;
- *   - `team_contact_tags`     → o contato É atendido (o turno segue normal),
- *     é medido e registrado, mas nenhum repasse AUTOMÁTICO o silencia.
- *
- * Mesma forma de leitura (`catch([])`), mesmo bolso jsonb, nenhuma migration:
- * quem nunca configurar a lista mantém exatamente o comportamento de antes.
- */
 export const teamContactTagsSchema = z.array(z.string()).catch([]);
 
 export const crmSettingsSchema = z
@@ -804,77 +328,11 @@ export const crmSettingsSchema = z
     cliente_pela_agenda: z.boolean().catch(false),
     internal_contact_tags: internalContactTagsSchema,
     team_contact_tags: teamContactTagsSchema,
-    /**
-     * `telefone_de_ficha_vazia` (issue #2593): o telefone que o cliente diz
-     * numa conversa entra SOZINHO na ficha SEM número — sem passar pela fila de
-     * proposta que a spec 17 §4b exige para o resto do dado ouvido.
-     *
-     * ⚠️ NASCE DESLIGADA em toda organização, e é o oposto do `cliente_pela_agenda`
-     * só na régua de leitura: lá "ausente = desligado", aqui TAMBÉM (só o booleano
-     * `true` liga). Não é assimetria acidental — a spec 17 §4b diz que o dado
-     * ouvido é PROPOSTO, não gravado, e a exceção só existe onde quem instala
-     * decide abrir mão dessa garantia. Um jsonb ausente tem de continuar sendo o
-     * comportamento de sempre.
-     *
-     * Não mora no `settings.agenda` porque aquele objeto é SUBSTITUÍDO inteiro
-     * pelo `fn_agenda_settings` (ver `colegasPodemMexerNaAgendaLigado`); `crm` é
-     * o bloco que as regras de contato já usam.
-     */
     telefone_de_ficha_vazia: z.boolean().catch(false),
     nome_informado_no_atendimento: z.boolean().catch(false),
-    /**
-     * `avisar_transferencia_no_whatsapp` (#3784): a transferência para atendimento
-     * humano também manda o aviso ao número do Aviso no WhatsApp.
-     *
-     * ⚠️ NASCE LIGADA, ao contrário das vizinhas: é a régua do aviso de
-     * Propostas (`proposals.avisar_no_whatsapp !== false`), e não a das regras
-     * de contato. Ela não grava dado de ninguém; só existe para quem já ligou o
-     * Aviso de caso poder tirar as transferências do teto diário do número.
-     * Só o booleano `false` desliga — e é a mesma régua do SQL do handoff
-     * (`is distinct from 'false'::jsonb`), que decide se o evento nem nasce.
-     */
     avisar_transferencia_no_whatsapp: z.boolean().catch(true),
-    /**
-     * `cliente_pela_venda` (#3644): quem JÁ COMPROU (tem negócio `won` e nenhum
-     * aberto) volta pelo funil de clientes, e não pelo de captação.
-     *
-     * ⚠️ NASCE DESLIGADA em toda organização, e a régua é a mesma das outras
-     * duas chaves: só o booleano `true` liga. Desligada, o roteamento é
-     * exatamente o de antes desta chave existir (`first_service_at` com a regra
-     * da agenda ligada) — é o que permite entregar a regra sem tocar em quem não
-     * a pediu.
-     *
-     * Mora no `crm` porque é uma regra de CONTATO, como as vizinhas — nenhuma
-     * coluna nem tabela nova, como o mantenedor decidiu no #2593.
-     */
     cliente_pela_venda: z.boolean().catch(false),
-    /**
-     * `pos_venda_dias` (#3644): a janela em que a conversa de quem acabou de
-     * comprar NÃO abre negócio nenhum. `0` (o padrão) desliga a janela: o card
-     * nasce sempre, como hoje.
-     *
-     * Teto de 365 porque o que isto cobre é pós-venda imediato ("chegou
-     * certinho?"), não o relacionamento inteiro com o cliente — e um número
-     * fora da faixa é configuração torta, não intenção: cai em `0` (o
-     * comportamento de sempre) em vez de segurar conversa por um ano por causa
-     * de um dígito a mais.
-     */
     pos_venda_dias: z.number().int().min(0).max(365).catch(0),
-    /**
-     * `duplicados_por_nome` (#4138): a tela Contatos › Duplicados também sugere
-     * pares pelo NOME, na seção "Parecidos — confira".
-     *
-     * ⚠️ NASCE DESLIGADA em toda organização — e a régua é a mesma das vizinhas:
-     * só o booleano `true` liga. Desligada, a rota não chama
-     * `encontrarParecidosPorNome` nem lê as dispensas, e a seção nem aparece.
-     *
-     * O motivo de existir é o inverso do que a torna perigosa: em base de pessoa
-     * física o nome repete e a sugestão vira ruído; em base de empresas
-     * prospectadas é o único caminho medido para achar a mesma empresa com dois
-     * telefones (spec 31, B1). Quem sabe qual dos dois mundos é o seu é quem
-     * opera — não o produto. Nada aqui funde sozinho: a sugestão só abre a
-     * conferência, e juntar continua sendo um clique de gestor.
-     */
     duplicados_por_nome: z.boolean().catch(false),
   })
   .catch({
@@ -889,39 +347,27 @@ export const crmSettingsSchema = z
     duplicados_por_nome: false,
   });
 
-/**
- * `organizations.settings.notificacoes.conteudo_na_tela_bloqueada` — o que o
- * aviso do celular mostra com a tela bloqueada: nada além de "chegou algo"
- * (`oculto`), quem mandou sem a mensagem (`nome`), ou quem mandou e o começo
- * da mensagem (`nome_e_previa`). O padrão `nome` é decisão do dono do produto.
- *
- * Lido pelo funil do push (`lib/notifications/web_push.ts`) e pela rota
- * `conversations/[id]/aviso-de-mensagem`; gravado só por
- * `definirConteudoNaTelaBloqueada`.
- */
-export const CONTEUDOS_NA_TELA_BLOQUEADA = ["oculto", "nome", "nome_e_previa"] as const;
-export type ConteudoNaTelaBloqueada = (typeof CONTEUDOS_NA_TELA_BLOQUEADA)[number];
-export const CONTEUDO_NA_TELA_BLOQUEADA_PADRAO: ConteudoNaTelaBloqueada = "nome";
+export const LOCK_SCREEN_CONTENT_OPTIONS = ["oculto", "nome", "nome_e_previa"] as const;
+export type LockScreenContent = (typeof LOCK_SCREEN_CONTENT_OPTIONS)[number];
+export const DEFAULT_LOCK_SCREEN_CONTENT: LockScreenContent = "nome";
 
-export const conteudoNaTelaBloqueadaWriteSchema = z.enum(CONTEUDOS_NA_TELA_BLOQUEADA);
+export const lockScreenContentWriteSchema = z.enum(LOCK_SCREEN_CONTENT_OPTIONS);
 
-export const notificacoesSettingsSchema = z
+export const notificationSettingsSchema = z
   .object({
-    conteudo_na_tela_bloqueada: conteudoNaTelaBloqueadaWriteSchema.catch(CONTEUDO_NA_TELA_BLOQUEADA_PADRAO),
+    conteudo_na_tela_bloqueada: lockScreenContentWriteSchema.catch(DEFAULT_LOCK_SCREEN_CONTENT),
   })
-  .catch({ conteudo_na_tela_bloqueada: CONTEUDO_NA_TELA_BLOQUEADA_PADRAO });
+  .catch({ conteudo_na_tela_bloqueada: DEFAULT_LOCK_SCREEN_CONTENT });
 
-/** O que aparece com a tela bloqueada nesta organização. Nunca lança. */
-export function conteudoNaTelaBloqueada(settings: unknown): ConteudoNaTelaBloqueada {
-  const notificacoes =
+export function lockScreenContent(settings: unknown): LockScreenContent {
+  const notifications =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).notificacoes
       : undefined;
-  return notificacoesSettingsSchema.parse(notificacoes ?? {}).conteudo_na_tela_bloqueada;
+  return notificationSettingsSchema.parse(notifications ?? {}).conteudo_na_tela_bloqueada;
 }
 
-/** A regra "cliente pela agenda" está ligada nesta organização? Nunca lança. */
-export function clientePelaAgendaLigado(settings: unknown): boolean {
+export function isCustomerByCalendarEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -929,47 +375,23 @@ export function clientePelaAgendaLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).cliente_pela_agenda === true;
 }
 
-/**
- * As etiquetas de contato INTERNO desta organização, na forma em que o banco as
- * guarda (`normalizarTag`: minúscula, aparada, sem repetição). Nunca lança — um
- * jsonb torto devolve lista vazia, que é "nenhum contato é interno", o mesmo
- * estado de toda organização que nunca configurou a lista.
- */
-export function tagsInternasDaOrg(settings: unknown): string[] {
+export function organizationInternalTags(settings: unknown): string[] {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
       : undefined;
-  return normalizarTags(crmSettingsSchema.parse(crm ?? {}).internal_contact_tags);
+  return normalizeTags(crmSettingsSchema.parse(crm ?? {}).internal_contact_tags);
 }
 
-/**
- * Lê `organizations.settings.crm.team_contact_tags` (#3534) já normalizada —
- * minúscula, aparada, sem repetição —, a MESMA forma que `tagsInternasDaOrg`.
- *
- * Ausente, jsonb torto ou lista com lixo → lista vazia: nenhum contato é da
- * equipe, e o produto se comporta exatamente como antes da chave existir.
- */
-export function tagsDaEquipeDaOrg(settings: unknown): string[] {
+export function organizationTeamTags(settings: unknown): string[] {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
       : undefined;
-  return normalizarTags(crmSettingsSchema.parse(crm ?? {}).team_contact_tags);
+  return normalizeTags(crmSettingsSchema.parse(crm ?? {}).team_contact_tags);
 }
 
-/**
- * O interruptor de #2593 está ligado nesta organização? **Desligado por
- * padrão**, e nunca lança.
- *
- * A régua é "SÓ O BOOLEANO `true` LIGA": ausente, `false`, a string `"true"`,
- * `1`, array ou qualquer lixo é DESLIGADO. É deliberadamente o mais
- * conservador dos dois lados — quem atualizar o produto sem abrir a tela
- * continua com a regra da spec 17 §4b intacta (o dado ouvido é proposto, não
- * gravado), e um `settings` torto nunca liga uma escrita automática por
- * acidente.
- */
-export function telefoneDeFichaVaziaLigado(settings: unknown): boolean {
+export function isPhoneForEmptyRecordEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -977,59 +399,30 @@ export function telefoneDeFichaVaziaLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).telefone_de_ficha_vazia === true;
 }
 
-/**
- * As regras de CONTATO do bloco `settings.crm`, lidas de UMA vez (#3644).
- *
- * ⚠️ EXISTE PORQUE AGORA SÃO TRÊS CHAVES NO MESMO OBJETO. O nascimento do lead
- * decide o funil por duas delas (`cliente_pela_agenda` e `cliente_pela_venda`)
- * e a janela de pós-venda pela terceira: lendo chave por chave, seriam três
- * `select settings` na MESMA linha de `organizations` — no caminho quente da
- * ingestão, por mensagem recebida. Uma leitura só, três respostas.
- *
- * A régua é a das vizinhas: só o booleano `true` liga, `pos_venda_dias` fora de
- * 0–365 (ou torto) cai em `0`. Nunca lança.
- */
-export interface RegrasDeCliente {
-  /** `first_service_at` preenchido passa a contar como cliente (migration 0262). */
+export interface CustomerRules {
   pelaAgenda: boolean;
-  /** Negócio ganho sem nada aberto conta como cliente (#3644). */
   pelaVenda: boolean;
-  /** Janela, em dias, em que a conversa de quem acabou de comprar não abre card. */
   posVendaDias: number;
 }
 
-export function regrasDeCliente(settings: unknown): RegrasDeCliente {
+export function customerRules(settings: unknown): CustomerRules {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
       : undefined;
-  const lido = crmSettingsSchema.parse(crm ?? {});
+  const read = crmSettingsSchema.parse(crm ?? {});
   return {
-    pelaAgenda: lido.cliente_pela_agenda === true,
-    pelaVenda: lido.cliente_pela_venda === true,
-    posVendaDias: lido.pos_venda_dias,
+    pelaAgenda: read.cliente_pela_agenda === true,
+    pelaVenda: read.cliente_pela_venda === true,
+    posVendaDias: read.pos_venda_dias,
   };
 }
 
-/** A regra "cliente pela venda" está ligada nesta organização? Nunca lança. */
-export function clientePelaVendaLigado(settings: unknown): boolean {
-  return regrasDeCliente(settings).pelaVenda;
+export function isCustomerBySaleEnabled(settings: unknown): boolean {
+  return customerRules(settings).pelaVenda;
 }
 
-/**
- * A SUGESTÃO DE DUPLICADO PELO NOME está ligada nesta organização? **Desligada
- * por padrão**, e nunca lança (#4138).
- *
- * A régua é a mesma das outras chaves de `settings.crm`: só o booleano `true`
- * liga. Ausente — toda organização que já existia antes desta chave —, `false`,
- * a string `"true"` ou qualquer lixo é DESLIGADO, e a tela de Duplicados volta a
- * mostrar só os motivos fortes (telefone, e-mail, CPF, telefone em conflito).
- *
- * Lido pela rota da varredura (`app/api/v1/contacts/duplicates/route.ts`), que é
- * quem decide se chama `encontrarParecidosPorNome` e se lê as dispensas: a tela
- * não filtra nada por conta própria.
- */
-export function duplicadosPorNomeLigado(settings: unknown): boolean {
+export function isDuplicateDetectionByNameEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -1037,69 +430,26 @@ export function duplicadosPorNomeLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).duplicados_por_nome === true;
 }
 
-/**
- * A OPÇÃO "ATENDENTES PODEM MEXER NA AGENDA DOS COLEGAS" (migration 0343,
- * issue #978) — a agenda como opção POR ORGANIZAÇÃO, LIGADA POR PADRÃO.
- *
- * Com ela DESLIGADA, o Atendente só mexe no compromisso de que é dono; Gerente
- * e Administrador seguem mexendo em tudo. Ligada, tudo é como sempre foi.
- *
- * ⚠️ A RÉGUA É "SÓ O `false` EXPLÍCITO DESLIGA", e é a MESMA do banco, que lê
- * `(settings->'colegas_podem_mexer_na_agenda') is distinct from 'false'::jsonb`
- * em `fn_colegas_podem_mexer_na_agenda`. Ausente — toda organização que já
- * existia antes desta migration —, `true`, a string `"true"` ou qualquer lixo
- * contam como LIGADO aqui e lá. É o que faz "padrão ligado" ser literalmente
- * "quem já instalou não vê mudança nenhuma". Se as duas réguas divergissem, a
- * tela mostraria desligada uma regra que o banco aplica — ou o contrário.
- *
- * ⚠️ NÃO mora em `settings.agenda`, e isso é decisão, não acaso:
- * `fn_agenda_settings` SUBSTITUI o objeto `settings.agenda` inteiro e recusa
- * chave que não sejam as duas que ele conhece, então a chave seria recusada por
- * ele e apagada na primeira vez que um Gerente salvasse os prazos. Chave
- * própria de topo, no mesmo espírito do `settings.crm` da migration 0262.
- *
- * Nunca lança: a tela mostra a regra que o banco aplica, e um jsonb torto não
- * pode derrubar Configurações.
- */
-export function colegasPodemMexerNaAgendaLigado(settings: unknown): boolean {
-  const raiz =
+export function isCalendarEditingByTeammatesEnabled(settings: unknown): boolean {
+  const root =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  return raiz?.colegas_podem_mexer_na_agenda !== false;
+  return root?.colegas_podem_mexer_na_agenda !== false;
 }
 
-/**
- * A opção "MEET ABERTO" (#2063) — reunião criada pelo CRM com o link que
- * qualquer um com o link entra, sem "pedir para participar".
- *
- * RÉGUA "SÓ O `true` EXPLÍCITO LIGA", como `settings.crm.cliente_pela_agenda`:
- * a opção NASCE DESLIGADA em toda organização que já instalou, e o risco é
- * parte do desenho — quem tiver o link entra sem pedir. Ausente, `false`, a
- * string `"true"` ou qualquer lixo é desligado.
- *
- * Mora em chave PRÓPRIA de topo (`settings.google_meet_acesso_aberto`), no
- * mesmo espírito de `colegas_podem_mexer_na_agenda`: NÃO fica em
- * `settings.agenda`, porque `fn_agenda_settings` SUBSTITUI o objeto `agenda`
- * inteiro e recusa chave que não as duas que conhece — a chave seria apagada na
- * primeira vez que um Gerente salvasse os prazos.
- *
- * Nunca lança: um jsonb torto não pode derrubar Configurações.
- */
-/** O AVISO DE RISCO da opção — a frase que a tela mostra ao lado do interruptor. */
-export const AVISO_MEET_ABERTO =
-  "⚠ Com o Meet aberto, quem tiver o link da reunião entra sozinho, sem que ninguém o admita. O link é a porta: não o publique onde circula livremente.";
+export const OPEN_MEET_NOTICE =
+  "⚠ With an open Meet, whoever has the meeting link gets in alone, with nobody admitting them. The link is the door: do not publish it where it circulates freely.";
 
-export function meetAbertoLigado(settings: unknown): boolean {
-  const raiz =
+export function isOpenMeetEnabled(settings: unknown): boolean {
+  const rootLocal =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  return raiz?.google_meet_acesso_aberto === true;
+  return rootLocal?.google_meet_acesso_aberto === true;
 }
 
-/** Só true booleano autoriza preencher o nome vazio a partir do texto real do atendimento. */
-export function nomeInformadoLigado(settings: unknown): boolean {
+export function isProvidedNameEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -1107,8 +457,7 @@ export function nomeInformadoLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).nome_informado_no_atendimento === true;
 }
 
-/** Ausente liga; só o booleano `false` tira as transferências do Aviso no WhatsApp. */
-export function avisoDeTransferenciaLigado(settings: unknown): boolean {
+export function isTransferNoticeEnabled(settings: unknown): boolean {
   const crm =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>).crm
@@ -1116,170 +465,76 @@ export function avisoDeTransferenciaLigado(settings: unknown): boolean {
   return crmSettingsSchema.parse(crm ?? {}).avisar_transferencia_no_whatsapp;
 }
 
-/**
- * `organizations.settings.memoria_da_ia.limite_do_aviso_tokens` — acima deste
- * peso a tela Memória da IA AVISA que a memória pesa. Só avisa: nada é
- * bloqueado nem cortado. A memória vai inteira no prompt de TODO agente,
- * várias leituras por mensagem, e cada empresa escolhe onde quer o aviso.
- *
- * Ausente (toda empresa que nunca escolheu) ou torto → o RECOMENDADO, que é o
- * limiar fixo que a tela tinha antes desta chave existir. Lido pela tela
- * (`app/app/ai/memory/page.tsx`); gravado só por `definirLimiteDoPesoDaMemoria`.
- */
-export const LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA = 1_500;
-/** Abaixo disto uma regra de duas frases já acende o aviso, e ele vira ruído. */
-export const LIMITE_MINIMO_DO_PESO_DA_MEMORIA = 100;
-/**
- * O documento aceita até 50 mil caracteres (≈14 mil tokens, `postSchema` de
- * `app/api/v1/ai/memory/route.ts`); 50 mil tokens é um quarto da janela de 200
- * mil dos modelos comuns. Um limite acima disso não avisa nada que importe.
- */
-export const LIMITE_MAXIMO_DO_PESO_DA_MEMORIA = 50_000;
+export const RECOMMENDED_MEMORY_WEIGHT_LIMIT = 1_500;
+export const MIN_MEMORY_WEIGHT_LIMIT = 100;
+export const MAX_MEMORY_WEIGHT_LIMIT = 50_000;
 
-export const limiteDoPesoDaMemoriaWriteSchema = z
+export const memoryWeightLimitWriteSchema = z
   .number()
   .int()
-  .min(LIMITE_MINIMO_DO_PESO_DA_MEMORIA)
-  .max(LIMITE_MAXIMO_DO_PESO_DA_MEMORIA);
+  .min(MIN_MEMORY_WEIGHT_LIMIT)
+  .max(MAX_MEMORY_WEIGHT_LIMIT);
 
-/** O limite do aviso de peso da memória nesta organização. Nunca lança. */
-export function limiteDoPesoDaMemoria(settings: unknown): number {
-  const raiz =
+export function memoryWeightLimit(settings: unknown): number {
+  const rootLocal2 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  const bloco = raiz?.memoria_da_ia;
-  const valor =
-    bloco && typeof bloco === "object" && !Array.isArray(bloco)
-      ? (bloco as Record<string, unknown>).limite_do_aviso_tokens
+  const block = rootLocal2?.memoria_da_ia;
+  const valueLocal3 =
+    block && typeof block === "object" && !Array.isArray(block)
+      ? (block as Record<string, unknown>).limite_do_aviso_tokens
       : undefined;
-  return limiteDoPesoDaMemoriaWriteSchema.catch(LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA).parse(valor);
+  return memoryWeightLimitWriteSchema.catch(RECOMMENDED_MEMORY_WEIGHT_LIMIT).parse(valueLocal3);
 }
 
-/**
- * O MÓDULO DE OUVIDORIA (#3611, fatia 1) — `settings.ouvidoria`.
- *
- * A empresa LIGA o módulo para si: recebe manifestações (reclamação, denúncia,
- * elogio, sugestão) que ganham protocolo próprio e NÃO viram cartão no funil.
- * Quem grava é `lib/ouvidoria/registro.ts`; quem lê é
- * `lib/ouvidoria/leitura.ts`. Este bloco é o CONTRATO do jsonb — a leitura
- * existe UMA vez para o serviço, a tela (fatia seguinte) e qualquer script não
- * divergirem.
- *
- * ─── Por que jsonb e não coluna ──────────────────────────────────────────────
- * É preferência da organização, sem invariante que o banco prove sozinho: o
- * resto do estado do módulo (perfis autorizados, destinatários do aviso) chega
- * nas fatias seguintes e cada um é uma decisão de empresa, não uma coluna da
- * manifestação. A manifestação em si é TABELA (`ouvidoria_manifestacoes`,
- * migration 9040) — protocolo, unicidade e privacidade não cabem em jsonb.
- *
- * ─── Régua de leitura ────────────────────────────────────────────────────────
- * Só o `true` EXPLÍCITO liga, a mesma de `settings.entrada_do_inbox.ativa` e de
- * `settings.crm.cliente_pela_agenda`: ausente, `false`, `"true"` ou lixo é
- * DESLIGADO — e desligado é "nenhuma manifestação é aceita", que é o estado de
- * TODA instalação que já existe. Quem desliga não perde o acervo: a leitura das
- * manifestações já recebidas continua valendo para os administradores (decisão
- * de `lib/ouvidoria/leitura.ts`), porque fechar a porta de entrada não pode
- * apagar o que a ouvidoria precisa responder.
- *
- * ⚠️ O VALOR É JSONB ESCRITO POR FORA (script, seed, API antiga) e não passa
- * pelo zod de escrita; por isso o `.catch` de cada campo. Um jsonb torto
- * desliga o módulo em silêncio, nunca lança — esta leitura roda no caminho do
- * registro, e um throw ali derrubaria o atendimento.
- */
-export const OUVIDORIA_CHAVE = "ouvidoria";
+export const OMBUDSMAN_KEY = "ouvidoria";
 
-export const ouvidoriaSchema = z
+export const ombudsmanSchema = z
   .object({
-    /** A porta de ENTRADA do módulo. Ausente/`false`/lixo = desligado. */
     ativa: z.boolean().catch(false),
   })
   .catch({ ativa: false });
 
-export type OuvidoriaDaOrganizacao = z.infer<typeof ouvidoriaSchema>;
+export type OrganizationOmbudsman = z.infer<typeof ombudsmanSchema>;
 
-/** O bloco lido de `organizations.settings`. Nunca lança. */
-export function ouvidoriaDeclarada(settings: unknown): OuvidoriaDaOrganizacao {
-  const raiz =
+export function declaredOmbudsman(settings: unknown): OrganizationOmbudsman {
+  const rootLocal3 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  return ouvidoriaSchema.parse(raiz?.[OUVIDORIA_CHAVE] ?? {});
+  return ombudsmanSchema.parse(rootLocal3?.[OMBUDSMAN_KEY] ?? {});
 }
 
-/** Atalho booleano para quem só precisa saber se o módulo aceita registro. */
-export function ouvidoriaLigada(settings: unknown): boolean {
-  return ouvidoriaDeclarada(settings).ativa === true;
+export function isOmbudsmanEnabled(settings: unknown): boolean {
+  return declaredOmbudsman(settings).ativa === true;
 }
 
-/**
- * A RECORRÊNCIA DO NEGÓCIO GANHO (#3602, doc 312 = A) —
- * `settings.financeiro.recorrencia_no_ganho`.
- *
- * Ligada, ganhar um negócio com `recurring_value_cents` cria o molde mensal no
- * financeiro (`lib/financeiro/recorrencia-do-negocio.ts`). Desligada de
- * fábrica: cobrança automática não liga sozinha em quem atualiza. Só o `true`
- * EXPLÍCITO liga (a régua de `ouvidoriaLigada`); ausente, `"true"` ou lixo é
- * desligado. Nunca lança: roda no fecho do negócio.
- *
- * ponytail: ainda sem porta de escrita — o interruptor na tela chega com o
- * #4264, quando todas as portas de ganho e de perda passarem pela mesma regra.
- */
-export function recorrenciaNoGanhoLigada(settings: unknown): boolean {
-  const raiz =
+export function isRecurrenceOnWinEnabled(settings: unknown): boolean {
+  const rootLocal4 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  const financeiro = raiz?.financeiro;
+  const finance = rootLocal4?.financeiro;
   return (
-    !!financeiro &&
-    typeof financeiro === "object" &&
-    (financeiro as Record<string, unknown>).recorrencia_no_ganho === true
+    !!finance &&
+    typeof finance === "object" &&
+    (finance as Record<string, unknown>).recorrencia_no_ganho === true
   );
 }
 
-/**
- * A ENTRADA AUTOMÁTICA NO FUNIL (#3603, fatia 1) — `settings.entrada_automatica_no_funil`.
- *
- * Um interruptor, e só isso: `{ ativa: boolean }`. Ligado, a conversa que o
- * PRÓPRIO CRM abre (a porta `ensureConversation`: "Iniciar conversa" do Inbox,
- * ficha do contato, lembrete de agenda e de tarefa, ferramenta de início de
- * conversa do agente de IA) ganha negócio como a conversa que CHEGA já ganha.
- * A que chega entra sempre, e esta chave não muda nada nela.
- *
- * ─── O destino não é escolhido aqui ──────────────────────────────────────────
- * Opção (a), decidida na thread do #3616: o card nasce no MESMO destino da
- * entrada — o funil `is_default`, na etapa de `settings.entrada_do_inbox` do
- * funil (ou na primeira aberta), e o funil de clientes quando a regra de
- * cliente vale. Quem decide é `garantirLeadDaConversa`; quem aplica esta chave
- * é `lib/leads/entrada-automatica-no-funil.ts`. Um segundo destino configurável
- * seriam duas respostas para "onde entra o contato novo?".
- *
- * ─── Régua de leitura ────────────────────────────────────────────────────────
- * Só o `true` EXPLÍCITO liga (a mesma de `settings.crm.cliente_pela_agenda` e de
- * `settings.entrada_do_inbox.ativa`): ausente, `false`, `"true"` ou lixo é
- * DESLIGADO, e desligado é "nenhum negócio nasce por esta porta" — o estado de
- * toda instalação que já existe.
- *
- * ⚠️ `pipeline_id`/`stage_id` gravados por uma versão anterior deste PR são
- * IGNORADOS na leitura (o objeto do zod descarta chave desconhecida): não
- * escolhem funil e não impedem a chave de ligar.
- *
- * Nunca lança: um jsonb torto não pode derrubar a abertura de uma conversa.
- */
-export const ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE = "entrada_automatica_no_funil";
+export const AUTOMATIC_PIPELINE_ENTRY_KEY = "entrada_automatica_no_funil";
 
-export const entradaAutomaticaNoFunilSchema = z
+export const automaticPipelineEntrySchema = z
   .object({ ativa: z.boolean().catch(false) })
   .catch({ ativa: false });
 
-export type EntradaAutomaticaNoFunil = z.infer<typeof entradaAutomaticaNoFunilSchema>;
+export type AutomaticPipelineEntry = z.infer<typeof automaticPipelineEntrySchema>;
 
-/** O bloco lido de `organizations.settings`. Nunca lança. */
-export function entradaAutomaticaNoFunilDeclarada(settings: unknown): EntradaAutomaticaNoFunil {
-  const raiz =
+export function declaredAutomaticPipelineEntry(settings: unknown): AutomaticPipelineEntry {
+  const rootLocal5 =
     settings && typeof settings === "object" && !Array.isArray(settings)
       ? (settings as Record<string, unknown>)
       : undefined;
-  return entradaAutomaticaNoFunilSchema.parse(raiz?.[ENTRADA_AUTOMATICA_NO_FUNIL_CHAVE] ?? {});
+  return automaticPipelineEntrySchema.parse(rootLocal5?.[AUTOMATIC_PIPELINE_ENTRY_KEY] ?? {});
 }

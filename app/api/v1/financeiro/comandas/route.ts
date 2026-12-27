@@ -1,15 +1,4 @@
-/**
- * A COMANDA — abrir e listar.
- *
- * A migration 0240 trouxe as tabelas e as duas funções que movem dinheiro
- * (`fn_finalizar_comanda`, `fn_estornar_comanda`), e ninguém as chamava: o
- * módulo inteiro existia sem porta. Estas rotas são a porta.
- *
- * ⚠️ CLIENT DE SESSÃO, nunca o admin — e aqui não é só doutrina, é requisito.
- * `fn_finalizar_comanda` começa por `auth.uid() is null` e recusa; chamada com a
- * service key ela levanta `comanda_forbidden`. A RLS diz quem lê e quem escreve,
- * e `requireRole` é só a borda de autenticação.
- */
+/** THE TAB — open and list. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -17,43 +6,42 @@ import type { NextRequest } from "next/server";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
-import { abrirComandaSchema } from "@/lib/financeiro/comanda";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
+import { openOrderTicketSchema } from "@/lib/finance/service-order";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const LIMITE_PADRAO = 50;
-const LIMITE_MAXIMO = 200;
+const DEFAULT_LIMIT = 50;
+const MAX_LIMIT = 200;
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const authz = await requireRole("viewer", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
   const url = new URL(req.url);
   const status = url.searchParams.get("status");
-  const limite = Math.min(Number(url.searchParams.get("limit")) || LIMITE_PADRAO, LIMITE_MAXIMO);
+  const limit = Math.min(Number(url.searchParams.get("limit")) || DEFAULT_LIMIT, MAX_LIMIT);
 
   const supabase = await createClient();
   let q = supabase
     .from("sales")
-    // Literal ÚNICO, e não concatenação: o supabase-js infere o tipo do
-    // resultado a partir do TEXTO do select, e um `+` no meio o reduz a `string`
-    // — o embed `sale_items(...)` deixa de existir para o TypeScript.
+    // SINGLE literal, not concatenation: supabase-js infers the result type
+    // from the select TEXT, and a `+` in the middle reduces it to `string`
+    // — the `sale_items(...)` embed stops existing for TypeScript.
     .select(
       "id, number, status, contact_id, attendant_user_id, appointment_id, discount_cents, total_cents, currency, payment_method_id, notes, finalized_at, cancelled_at, reversed_at, created_at, sale_items(id, description, quantity, unit_price_cents, discount_cents, total_cents, commission_percent, attendant_user_id, event_type_id)",
     )
     .order("number", { ascending: false })
-    .limit(limite);
+    .limit(limit);
 
   if (status === "open" || status === "finalized" || status === "cancelled") {
     q = q.eq("status", status);
@@ -62,38 +50,36 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { data, error } = await q;
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  // O total de uma comanda ABERTA é derivado dos itens, sempre. `total_cents` só
-  // é gravado na finalização, e ler a coluna antes disso mostraria zero numa
-  // comanda com itens — o tipo de número errado que o operador acredita.
-  const comandas = (data ?? []).map((c) => {
-    const itens = (c.sale_items ?? []) as Array<{ total_cents: number }>;
-    const soma = itens.reduce((acc, i) => acc + Number(i.total_cents), 0);
+  // An OPEN tab's total is always derived from the items. `total_cents` is only
+  // written on closing, and reading the column before that would show zero on a …
+  const tabs = (data ?? []).map((c) => {
+    const items = (c.sale_items ?? []) as Array<{ total_cents: number }>;
+    const sum = items.reduce((acc, i) => acc + Number(i.total_cents), 0);
     return {
       ...c,
       total_cents:
-        c.status === "open" ? Math.max(soma - Number(c.discount_cents ?? 0), 0) : c.total_cents,
+        c.status === "open" ? Math.max(sum - Number(c.discount_cents ?? 0), 0) : c.total_cents,
     };
   });
 
-  return ok(comandas, { requestId });
+  return ok(tabs, { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = abrirComandaSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+  const parsed = openOrderTicketSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
@@ -101,55 +87,46 @@ export async function POST(req: NextRequest): Promise<Response> {
   const supabase = await createClient();
   const org = authz.org.orgId;
 
-  // IDEMPOTÊNCIA POR AGENDAMENTO, antes de qualquer escrita.
-  //
-  // O índice único da 0243 é a garantia de verdade (duas requisições simultâneas
-  // não passam pelas duas consultas). Este atalho existe para o caso comum, o
-  // toque repetido, devolver a comanda que já existe em vez de um 409 que a tela
-  // teria de traduzir.
-  if (lido.data.appointment_id) {
-    const { data: existente } = await supabase
+  // IDEMPOTENCY PER APPOINTMENT, before any write.
+  if (parsed.data.appointment_id) {
+    const { data: existing } = await supabase
       .from("sales")
       .select("id, number, status")
       .eq("organization_id", org)
-      .eq("appointment_id", lido.data.appointment_id)
+      .eq("appointment_id", parsed.data.appointment_id)
       .neq("status", "cancelled")
       .maybeSingle();
-    if (existente) return ok({ ...existente, ja_existia: true }, { requestId });
+    if (existing) return ok({ ...existing, ja_existia: true }, { requestId });
   }
 
-  const { data: numero, error: erroNumero } = await supabase.rpc("fn_proximo_numero_de_comanda", {
+  const { data: nextNumber, error: numberError } = await supabase.rpc("fn_proximo_numero_de_comanda", {
     p_org: org,
   });
-  if (erroNumero) return fail("internal_error", erroNumero.message, 500, { requestId });
+  if (numberError) return fail("internal_error", numberError.message, 500, { requestId });
 
-  // A MOEDA VEM DA ORGANIZAÇÃO, nunca do corpo e nunca do default da coluna.
-  // Sem isto a comanda nascia em BRL (default `'BRL'` de `sales.currency`) em
-  // toda organização que opera em euro, e a tela mostrava R$ ao lado do € que
-  // a própria lista de pendentes exibia — dois números para o mesmo
-  // atendimento (#2160). O corpo nem declara `currency`: o Zod descarta.
-  const moeda = await moedaDaOrganizacao(supabase, org);
+  // THE CURRENCY COMES FROM THE ORGANIZATION, never from the body and never from the column default.
+  const currency = await organizationCurrency(supabase, org);
 
   const { data, error } = await supabase
     .from("sales")
     .insert({
       organization_id: org,
-      number: numero as number,
-      contact_id: lido.data.contact_id ?? null,
-      appointment_id: lido.data.appointment_id ?? null,
+      number: nextNumber as number,
+      contact_id: parsed.data.contact_id ?? null,
+      appointment_id: parsed.data.appointment_id ?? null,
       attendant_user_id: authz.user.id,
       created_by_user_id: authz.user.id,
-      notes: lido.data.notes ?? null,
-      currency: moeda,
+      notes: parsed.data.notes ?? null,
+      currency: currency,
     })
     .select("id, number, status")
     .single();
 
   if (error) {
-    // 23505 = a corrida que o índice único pegou: o número foi tomado entre a
-    // chamada da sequência e o insert, ou o agendamento já tinha comanda.
+    // 23505 = the race the unique index caught: the number was taken between the
+    // sequence call and the insert, or the appointment already had a tab.
     if (error.code === "23505") {
-      return fail("conflict", "Esta comanda já foi aberta.", 409, { requestId });
+      return fail("conflict", "This tab has already been opened.", 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
@@ -159,7 +136,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "sale",
     resourceId: data.id,
     requestId,
-    metadata: { number: data.number, appointment_id: lido.data.appointment_id ?? null },
+    metadata: { number: data.number, appointment_id: parsed.data.appointment_id ?? null },
   });
 
   return ok(data, { requestId });

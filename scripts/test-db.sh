@@ -1,35 +1,35 @@
 #!/usr/bin/env bash
 # gov-loop G1-02 — baseline install+update gate + RLS isolation invariants.
 #
-# Sobe um Postgres efêmero (`pgvector/pgvector`, na major do PISO por padrão —
-# quem quiser outra passa `TEST_DB_IMAGE`, e é assim que a matriz do job
-# `invariants` roda pg15 e pg17), aplica supabase/baseline.sql
-# em modo install e depois em modo update — as DUAS passadas com ON_ERROR_STOP=1,
-# que é o que torna a segunda uma prova de idempotência e não só um "terminou"
-# (issue #184) — e roda a suíte vitest de invariantes (tests/invariants/**)
-# conectada ao container via `docker exec psql`, com a ordem dos arquivos
-# EMBARALHADA e cada arquivo num banco próprio (issue #207).
-# O container é SEMPRE derrubado no EXIT (sucesso ou falha).
+# It goes up an ephemeral Postgres (`pgvector/pgvector`, in the PISO major
+# by default — whoever wants another goes through `TEST_DB_IMAGE`, and
+# that's how the `invariants` job matrix runs pg15 and pg17), applies
+# supabase/baseline.sql in install mode and then in update mode — BOTH passes
+# with ON_ERROR_STOP=1, which is what makes the second one a proof of
+# idempotence and not just a "terminou" (issue #184) — and runs the vitest suite
+# of invariants (tests/invariants/**) connected to the container via `docker
+# exec psql`, with the order of the files SHuffled and each file in its own
+# database (issue #207). The container is ALWAYS dropped on EXIT (success or failure).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 
-# ⛔ O `vitest` TEM DE EXISTIR, e a conferência vem ANTES de subir o container.
+# ⛔ `vitest` MUST EXIST, and the check comes BEFORE the container goes up.
 #
-# Medido em 2026-09-20: rodar `bash scripts/test-db.sh <arquivo>` (em vez de
-# `pnpm test:db <arquivo>`) sai com **exit 127** e um log que parece sucesso — o
-# container sobe, o baseline aplica em install E update, a saída enche de ✓, e a
-# única linha vermelha é `vitest: comando não encontrado`, perdida no meio.
-# Quem olha o rodapé não acha `Tests N failed` porque a suíte NUNCA RODOU: o
-# instrumento faltou, e a ausência dele se parece com "rodou e passou".
+# Measured in 2026-09-20: running `bash scripts/test-db.sh <arquivo>` (instead of
+# `pnpm test:db <arquivo>`) exits with **exit 127** and a log that looks like success
+# — the container goes up, the baseline applies install AND update, the output fills
+# with ✓, and the only red line is `vitest: comando não encontrado`, lost in the
+# middle. Anyone who looks at the footer doesn't think `Tests N failed` because the
+# suite NEVER RUN: the instrument was missing, and its absence looks like "rodou e passou".
 #
-# É a mesma classe de "instrumento quebrado devolve zero". O `pnpm` põe
-# `node_modules/.bin` no PATH; um `bash` direto não. A guarda não conserta o
-# caminho de propósito — ela RECUSA, dizendo qual comando usar, porque adivinhar
-# o gerenciador de pacotes de quem chamou seria outro palpite.
+# It is the same class as "instrumento quebrado devolve zero". `pnpm` puts
+# `node_modules/.bin` in the PATH; a straight `bash` is not. The guard
+# doesn't fix the path on purpose — it REFUSES, telling you which command to
+# use, because guessing the caller's package manager would be another guess.
 #
-# Antes do container: a recusa custa milissegundos em vez de um ciclo inteiro de
-# subida e teardown.
+# Before container: refusal costs milliseconds
+# instead of an entire rise and teardown cycle.
 if ! command -v vitest >/dev/null 2>&1; then
   echo "ERRO: \`vitest\` não está no PATH — a suíte de invariantes não rodaria." >&2
   echo "      Use \`pnpm test:db\` (ele põe node_modules/.bin no PATH)." >&2
@@ -37,77 +37,77 @@ if ! command -v vitest >/dev/null 2>&1; then
   exit 1
 fi
 BASELINE="$ROOT/supabase/baseline.sql"
-# A PORTA: quem PEDE escolhe; quem não pede deixa o Docker escolher.
+# THE DOOR: whoever ASKS chooses; whoever doesn't ask lets Docker choose.
 #
-# Antes era 54329 fixo, e duas sessões rodando `test:db` ao mesmo tempo colidiam:
-# a segunda morria com `Bind for 127.0.0.1:54329 failed: port is already
-# allocated` e exit 125, ANTES de aplicar o baseline — um vermelho que não fala
-# de schema nenhum. O contorno era combinar `TEST_DB_PORT` a mão entre as
-# sessões, o que é disciplina onde devia ser mecanismo.
+# Before, 54329 was fixed, and two sessions running `test:db` at the same time
+# collided: the second one died with `Bind for 127.0.0.1:54329 failed: port is
+# already allocated` and exit 125, BEFORE applying the baseline — a red color
+# that doesn't speak of any schema. The solution was to combine `TEST_DB_PORT`
+# by hand between sessions, which is discipline where it should be mechanism.
 #
-# Procurar uma porta livre e depois pedi-la teria uma corrida entre o "está
-# livre" e o "me dá": duas sessões podem ver a mesma porta livre no mesmo
-# instante. Publicar em `127.0.0.1::5432` faz o DAEMON alocar e devolver — não
-# há janela. A porta efetiva é lida depois com `docker port`.
+# Looking for a free port and then asking for it would have a race between
+# "está livre" and "me dá": two sessions can see the same free port at the
+# same time. Publishing to `127.0.0.1::5432` causes the DAEMON to allocate and
+# return — there is no window. The effective port is then read with `docker port`.
 PORT_PEDIDA="${TEST_DB_PORT:-}"
 PUBLICACAO="127.0.0.1::5432"
 [ -n "$PORT_PEDIDA" ] && PUBLICACAO="127.0.0.1:${PORT_PEDIDA}:5432"
 
-# O NOME não diz de quem é o container. Quando duas sessões precisam limpar "só
-# os seus", a única saída hoje é inferir por porta publicada ou por prefixo de
-# nome — e foi assim que uma limpeza de containers de uma sessão passou por cima
-# dos de outra. Os labels fazem "só os meus" ser uma query:
+# The NAME does not say who the container belongs to. When two sessions
+# need to clean up "só os seus", the only solution today is to infer by
+# published port or name prefix — and that's how a cleanup of containers from
+# one session bypassed those from another. The labels make "só os meus" a query:
 #   docker ps --filter label=deskcomm.worktree=$PWD
 DONO_WORKTREE="$ROOT"
 DONO_BRANCH="$(git -C "$ROOT" branch --show-current 2>/dev/null || echo desconhecida)"
 CONTAINER="deskcomm-test-db-$$"
-# A MAJOR da imagem: quem PEDE escolhe, quem não pede fica no PISO — mesma
-# forma da PORTA acima, e pelo mesmo motivo (mecanismo, não disciplina de quem
-# chama). A matriz do job `invariants` (ci.yml) passa `TEST_DB_IMAGE` para
-# cobrir pg15 E pg17; a máquina de quem só digita `pnpm test:db` continua
-# medindo a versão mais pobre que dizemos suportar.
+# THE MAJOR of the image: whoever ASKS chooses, whoever doesn't ask stays on
+# the FLOOR — the same shape as the DOOR above, and for the same reason
+# (mechanism, not discipline of the caller). The job matrix `invariants` (ci.yml)
+# passes `TEST_DB_IMAGE` to cover pg15 AND pg17; the machine of those who only type
+# `pnpm test:db` continues to measure the poorest version that we claim to support.
 #
-# pg15 e não pg17: o piso real do baseline é pg15 (`security_invoker` em view,
-# baseline.sql:1215). O 17 vinha de 9 `GRANT … MAINTAIN` que o `pg_dump` de um
-# projeto Supabase pg17 emitiu sozinho ao serializar o ACL das tabelas
-# append-only — ninguém os escreveu, e nenhum código do projeto usa o
-# privilégio. Testar no piso é o que faz este gate cobrir a instalação mais
-# pobre que dizemos suportar, em vez da mais rica que temos à mão.
-# Quem guarda o PADRÃO (pg15 no default, mesmo com a variável no lugar) é
-# tests/unit/baseline-no-piso-do-postgres.test.ts.
+# pg15 and not pg17: the real baseline floor is pg15 (`security_invoker`
+# in view, baseline.sql:1215). 17 came from 9 `GRANT … MAINTAIN` that
+# `pg_dump` from a Supabase pg17 project issued alone when serializing the
+# ACL of append-only tables — no one wrote them, and none of the project's
+# code uses the privilege. Testing on the floor is what makes this gate
+# cover the poorest installation we claim to support, rather than the richest
+# we have on hand. Whoever keeps the PATTERN (pg15 in the default, even with
+# the variable in place) is tests/unit/baseline-no-piso-do-postgres.test.ts.
 IMAGE="${TEST_DB_IMAGE:-pgvector/pgvector:pg15}"
-# O baseline é aplicado UMA vez, num banco-MOLDE. Cada ARQUIVO de tests/invariants
-# recebe uma cópia nova dele — `create database postgres template $TEMPLATE`, ~0,2s
-# medidos — feita pelo setupFile declarado em vitest.db.config.ts.
+# The baseline is applied ONCE, on a MOLD database. Each tests/invariants FILE
+# receives a new copy of itself — `create database postgres template
+# $TEMPLATE`, ~0, 2s measured — made by the setupFile declared in vitest.db.config.ts.
 #
-# Sem isso os 100 arquivos dividem um único banco global e o veredito do job
-# obrigatório `invariants` passa a depender da ORDEM em que o vitest resolveu
-# rodá-los (issue #207): medido em a8b09280, 3 de 4 seeds de
-# `--sequence.shuffle.files` ficavam vermelhas — por colisão de fixture entre
-# arquivos, não por defeito do produto. Gate que sorteia não prova o isolamento
-# multi-tenant que ele carrega.
+# Without this, the 100 files share a single global database and the
+# verdict of the mandatory job `invariants` starts to depend on the
+# ORDER in which vitest decided to run them (issue #207): measured in
+# a8b09280, 3 of 4 seeds of `--sequence.shuffle.files` were red — due
+# to a fixture collision between files, not due to a product defect.
+# Gate sorting does not prove the multi-tenant isolation it carries.
 TEMPLATE="inv_baseline"
 
 [ -f "$BASELINE" ] || { echo "FATAL: $BASELINE não encontrado" >&2; exit 1; }
 
-# O DETECTOR DE ÁRVORE VIVA — o script desconfiando de si mesmo.
+# THE LIVE TREE DETECTOR — the script distrusting itself.
 #
-# Esta suíte lê o `baseline.sql` no começo e roda por até ~15 minutos. Se alguém
-# (ou você, noutra janela) editar o baseline ou um invariante NO MEIO da corrida,
-# o veredito do fim não descreve nenhuma árvore que exista: metade dele mediu o
-# arquivo antigo. Já aconteceu — 44 minutos de suíte sobre um baseline que estava
-# sendo reescrito, e a divergência só apareceu depois, comparando mtime a mão.
+# This suite reads `baseline.sql` at first and runs for up to ~15 minutes. If
+# someone (or you, in another window) edits the baseline or an invariant IN THE MIDDLE
+# of the run, the end verdict doesn't describe any tree that exists: half of it
+# measured the old file. It has already happened — 44 minutes of suite on a baseline
+# that was being rewritten, and the divergence only appeared later, comparing mtime to hand.
 #
-# `find -newer` em vez de `stat`: `stat -f %m` (BSD/macOS) e `stat -c %Y` (GNU/CI)
-# têm sintaxes incompatíveis, e um detector que falhe no CI é pior que nenhum.
-# ⚠️ SEM `-t`, e com os X explícitos. O `mktemp -t <prefixo>` do BSD (macOS)
-# aceita template sem `XXXXXX`; o GNU (Linux, que é o runner do CI) recusa com
-# "too few X's in template" e derruba o job em 22 segundos, antes de subir banco
-# nenhum. Verde no meu laptop, vermelho no CI — e a branch nunca tinha passado
-# por CI para a divergência aparecer.
+# `find -newer` instead of `stat`: `stat -f %m` (BSD/macOS) and `stat -c
+# %Y` (GNU/CI) have incompatible syntaxes, and a detector that fails CI is
+# worse than none. ⚠️ WITHOUT `-t`, and with explicit Xs. BSD's `mktemp -t
+# <prefixo>` (macOS) accepts templates without `XXXXXX`; GNU (Linux, which
+# is the CI runner) refuses with "too few X's in template" and drops the
+# job in 22 seconds, before going up at all. Green on my laptop, red on CI
+# — and the branch had never been through CI for the divergence to appear.
 #
-# Esta forma é idêntica nos dois: caminho completo, seis X, sem depender de como
-# cada `mktemp` interpreta `-t`.
+# This form is identical in both: full path, six X,
+# without depending on how each `mktemp` interprets `-t`.
 CARIMBO="$(mktemp "${TMPDIR:-/tmp}/deskcomm-test-db-carimbo.XXXXXX")"
 MEDIDOS=("$BASELINE" "$ROOT/tests/invariants" "$ROOT/scripts/test-db.sh" "$ROOT/vitest.db.config.ts")
 
@@ -117,24 +117,24 @@ arvore_mexeu() {
 
 cleanup() {
   echo "==> teardown: removendo container $CONTAINER"
-  # `-v` REMOVE OS VOLUMES ANÔNIMOS, e sem ele cada rodada vazava ~68 MB.
+  # `-v` REMOVES ANONYMOUS VOLUMES, and without it each round leaked ~68 MB.
   #
-  # A imagem `pgvector/pgvector` — em qualquer das tags que este harness usa,
-  # pg15 ou pg17 — declara `VOLUME /var/lib/postgresql/data` no
-  # Dockerfile (`docker image inspect … .Config.Volumes`), então todo container
-  # criado sem `-v` explícito ganha um volume ANÔNIMO. O `--rm` do `docker run`
-  # cuidaria disso ao término normal, mas quem chega primeiro é este trap, e
-  # `docker rm -f` sem `-v` remove o container e DEIXA o volume.
+  # The `pgvector/pgvector` image — in any of the tags this harness uses,
+  # pg15 or pg17 — declares `VOLUME /var/lib/postgresql/data` in the
+  # Dockerfile (`docker image inspect … .Config.Volumes`), so every container
+  # created without explicit `-v` gets an ANONYMOUS volume. `--rm` of `docker
+  # run` would take care of this at normal termination, but this trap arrives
+  # first, and `docker rm -f` without `-v` removes the container and LEAVES the volume.
   #
-  # Medido, com contagem antes/depois: `docker rm -f` → +1 volume órfão;
-  # `docker rm -fv` → nenhum. Numa máquina de desenvolvimento onde esta suíte
-  # roda dezenas de vezes por dia, isso somou **355 volumes órfãos e 24 GB** —
-  # o suficiente para encher o disco e derrubar o daemon do Docker, que é como
-  # o defeito apareceu (2026-08-25: `No space left on device` em toda escrita,
-  # inclusive a do próprio harness).
+  # Measured, with before/after count: `docker rm -f` → +1 orphan
+  # volume; `docker rm -fv` → none. On a development machine where this
+  # suite runs dozens of times a day, this added up to **355 orphan
+  # volumes and 24 GB** — enough to fill the disk and bring down the
+  # Docker daemon, which is how the defect appeared (2026-08-25: `No space
+  # left on device` in every write, including that of the harness itself).
   #
-  # O sintoma não aponta para cá: o disco enche horas depois, e quem paga é a
-  # próxima sessão a rodar qualquer coisa.
+  # The symptom doesn't point here: the disk fills up hours
+  # later, and the next session to run anything is the one who pays.
   docker rm -fv "$CONTAINER" >/dev/null 2>&1 || true
   rm -f "$CARIMBO"
 }
@@ -150,20 +150,20 @@ docker run -d --rm --name "$CONTAINER" \
   -e POSTGRES_DB=postgres \
   "$IMAGE" >/dev/null
 
-# A porta EFETIVA só se sabe depois de o daemon alocar.
+# The EFFECTIVE port is only known after the daemon allocates it.
 #
-# ⚠️ E ela tem de ser EXPORTADA para o vitest: 49 arquivos de tests/invariants
-# abrem conexão TCP em `process.env.TEST_DB_PORT ?? 54329`. Hoje isso funciona
-# por acidente — a env do shell de quem chamou é herdada. Com a porta escolhida
-# aqui dentro, sem o export os 49 iriam bater na 54329, que é de outra pessoa ou
-# de ninguém.
+# ⚠️ And it has to be EXPORTED to vitest: 49 tests/invariants
+# files open TCP connection in `process.env.TEST_DB_PORT ??
+# 54329`. Today this works by accident — the caller's shell env
+# is inherited. With the port chosen here, without the export
+# the 49 would hit 54329, which belongs to someone else or no one.
 PORT="$(docker port "$CONTAINER" 5432/tcp | head -1 | sed 's/.*://')"
 [ -n "$PORT" ] || { echo "FATAL: não consegui ler a porta publicada do container" >&2; exit 1; }
 export TEST_DB_PORT="$PORT"
 echo "    ✓ publicado em 127.0.0.1:$PORT"
 
-# Espera o servidor DEFINITIVO (o initdb sobe um temporário só em socket;
-# testar via TCP 127.0.0.1 evita o falso-ready da fase de init).
+# Wait for the FINAL server (initdb starts a temporary socket-only
+# server; testing over TCP 127.0.0.1 avoids false readiness during init).
 ready=0
 for _ in $(seq 1 60); do
   if docker exec "$CONTAINER" psql -h 127.0.0.1 -U postgres -d postgres -c "select 1" >/dev/null 2>&1; then
@@ -179,9 +179,9 @@ psql_install() {
   docker exec -i "$CONTAINER" psql -U postgres -d "$TEMPLATE" -v ON_ERROR_STOP=1 -q -f - "$@"
 }
 
-# Toda aplicação do baseline deixa UMA linha em `test_db.aplicacoes_do_baseline`,
-# no próprio molde. Com isso um invariante PROVA quantas aplicações o banco que ele
-# lê recebeu, em vez de confiar na posição das linhas deste script.
+# Every application of the baseline leaves ONE line at `test_db.aplicacoes_do_baseline`,
+# on the mold itself. With this, an invariant PROVES how many applications the database
+# it reads has received, instead of relying on the position of the lines in this script.
 aplicar_baseline() {
   psql_install < "$BASELINE"
   psql_install <<'SQL'
@@ -193,8 +193,8 @@ SQL
 }
 
 echo "==> prelude: stubs mínimos do Supabase (roles, auth.uid(), extensions)"
-# Um Postgres cru não tem os roles/schemas do Supabase que o baseline (pg_dump) supõe.
-# Criamos os stubs mínimos AQUI — nunca editar o baseline.sql pra isso.
+# A raw Postgres does not have the Supabase roles/schemas that the baseline
+# (pg_dump) assumes. We created the minimum stubs HERE — never edit baseline.sql for this.
 psql_install <<'SQL'
 do $$
 begin
@@ -267,7 +267,7 @@ alter default privileges for role postgres in schema public revoke execute on fu
 --
 -- `grant all` reproduz as duas majors: o `m` (MAINTAIN) só existe no pg17.
 --
--- `scripts/test-update-com-dados.sh` extrai este bloco inteiro, então as linhas
+-- `scripts/test-update-with-data.sh` extrai este bloco inteiro, então as linhas
 -- abaixo valem para os dois scripts.
 alter default privileges for role postgres in schema public grant all on tables to anon;
 alter default privileges for role postgres in schema public grant all on tables to authenticated;
@@ -379,32 +379,32 @@ grant select on auth.users to anon, authenticated, service_role;
 SQL
 
 echo "==> conferindo que o banco efêmero é o do PRODUTO (antes do baseline)"
-# A guarda tem de rodar AQUI e não na suíte de invariantes, e isto foi medido:
-# o próprio baseline traz o `ALTER DEFAULT PRIVILEGES … TO anon` na linha ~3960,
-# então DEPOIS de aplicá-lo a entrada em pg_default_acl existe de qualquer jeito e
-# uma asserção lá dentro passa sempre — verde por não medir nada. A diferença entre
-# o banco fiel e o fictício só é observável NESTE instante: antes do baseline.
+# The guard has to run HERE and not in the invariant suite, and this was measured: the
+# baseline itself brings the `ALTER DEFAULT PRIVILEGES … TO anon` in the line ~3960, so
+# AFTER applying it the entry in pg_default_acl exists anyway and an assertion inside there
+# always passes — green because it doesn't measure anything. The difference between the
+# faithful database and the fictitious one is only observable at THIS moment: before the baseline.
 #
-# A sonda cria uma definer de mentira e mede o ACL dela. Se as 4 linhas de `alter
-# default privileges` acima desaparecerem — perda silenciosa, que nenhum grep de
-# símbolo acha e que qualquer convergência no prelude sobrescreve sem conflito —,
-# este passo derruba o run com a razão escrita, em vez de a suíte inteira ficar
-# verde medindo o universo errado.
+# The probe creates a lie definer and measures her ACL. If the 4 lines
+# of `alter default privileges` above disappear — silent loss, which no
+# symbol grep finds and which any convergence in the prelude overwrites
+# without conflict — this step drops the run with the written reason,
+# rather than the entire suite turning green measuring the wrong universe.
 #
-# O QUE ELA MEDE, e por que não é `has_function_privilege`: a primeira versão
-# perguntava se `anon` PODE executar, e aprovava os dois mundos. Num Postgres cru
-# a função nasce com o grant a PUBLIC (`=X/postgres`), do qual `anon` herda — o
-# privilégio EFETIVO é `true` sem nenhum default ACL. É a mesma armadilha das duas
-# origens de EXECUTE que a doutrina descreve (CLAUDE.md, migrations item 9), aqui
-# do lado do instrumento. O que distingue os mundos é o grant DIRETO a `anon` no
-# `proacl`, que só existe se `pg_default_acl` tiver a entrada.
+# WHAT IT MEASURE, AND WHY IT'S NOT `has_function_privilege`: The first version
+# asked whether `anon` CAN perform, and approved of both worlds. In a raw Postgres
+# the function is born with the grant to PUBLIC (`=X/postgres`), from which `anon`
+# inherits — the EFFECTIVE privilege is `true` without any default ACL. It's the
+# same trap as the two EXECUTE origins that the doctrine describes (CLAUDE.md,
+# migrations item 9), here on the instrument side. What distinguishes the worlds is the
+# DIRECT grant to `anon` in `proacl`, which only exists if `pg_default_acl` has the entry.
 #
-# `-q` é obrigatório: sem ele o stdout leva "CREATE FUNCTION"/"DROP FUNCTION"
-# junto do resultado e a comparação com "t" falha sempre — sonda que reprova o
-# banco certo é tão inútil quanto sonda que aprova o errado.
-# Recibo próprio do harness, anterior ao baseline. O schema test_db já é usado
-# pelos marcadores; sua ACL compartilhada permanece intacta. Só esta tabela nova
-# é fechada aos papéis da API. Os moldes copiam o recibo, não os objetos de sonda.
+# `-q` is mandatory: without it, stdout takes "CREATE FUNCTION"/"DROP FUNCTION"
+# along with the result and the comparison with "t" always fails — a probe
+# that rejects the right database is as useless as a probe that approves the
+# wrong one. Receipt for the harness, prior to the baseline. The test_db schema
+# is already used by markers; your shared ACL remains intact. Only this new table
+# is closed to API roles. The templates copy the receipt, not the probe objects.
 psql_install <<'SQL'
 create schema if not exists test_db;
 create table test_db.acl_do_bootstrap (
@@ -459,18 +459,18 @@ if [ "$fidelidade" != "t" ]; then
 fi
 echo "    ✓ definer nova nasce com grant direto a anon (armadilha do produto reproduzida)"
 
-# A GÊMEA PARA TABELAS (issue #887), no mesmo instante e pelo mesmo motivo da de
-# funções. O próprio baseline grava um `ALTER DEFAULT PRIVILEGES … ON TABLES`,
-# DEPOIS das tabelas do corpo do dump: uma tabela de sonda criada depois do
-# baseline nasceria certa com ou sem as linhas do prelude. Só antes dele a sonda
-# mede o prelude e nada além. Depois do baseline os dois bancos ainda diferem,
-# mas só nas tabelas do corpo cujo GRANT enumerado omite o privilégio:
+# THE TWIN FOR TABLES (issue #887), at the same time and for the same reason as
+# the function one. The baseline itself writes a `ALTER DEFAULT PRIVILEGES … ON
+# TABLES`, AFTER the dump body tables: a probe table created after the baseline
+# would be born with or without the prelude lines. Only before it does the probe
+# measure the prelude and nothing beyond. After the baseline, the two databases
+# still differ, but only in the body tables whose enumerated GRANT omits the privilege:
 #   grep -nE '^GRANT [A-Z,]+ ON TABLE' supabase/baseline.sql | grep -v 'GRANT ALL'
 #
-# Mede os TRÊS papéis, e não só anon como a sonda de funções: o dano que abriu a
-# issue foi do service_role, e uma sonda que olhasse só anon aprovaria o prelude
-# sem a linha dele. DELETE é o privilégio medido porque é o que apaga linha de
-# tabela append-only.
+# It measures the THREE roles, and not just anon as the role probe: the
+# damage that opened the issue was from service_role, and a probe that
+# only looked at anon would approve the prelude without his line. DELETE is
+# the measured privilege because it is what deletes append-only table row.
 fidelidade_tabelas="$(docker exec -i "$CONTAINER" psql -U postgres -d "$TEMPLATE" -v ON_ERROR_STOP=1 -q -tA -f - <<'SQL'
 create table public.sonda_fidelidade_do_harness (id int);
 select count(distinct a.grantee)
@@ -508,10 +508,10 @@ if [ "$fidelidade_tabelas" != "3" ]; then
 fi
 echo "    ✓ tabela nova nasce com DELETE direto para anon, authenticated e service_role"
 
-# A terceira família é medida também antes do baseline, em objeto próprio.
-# USAGE direto nos três papéis identifica a concessão do perfil legado. Não é a
-# única forma de autorizar nextval: UPDATE também basta. O recibo guarda SELECT,
-# UPDATE e USAGE, por papel, para não confundir essa sonda com prova de uso.
+# The third family is also measured before the baseline, in its own object.
+# Direct USAGE on the three papers identifies the legacy profile grant. It's not
+# the only way to authorize nextval: UPDATE is also enough. The receipt stores
+# SELECT, UPDATE and USAGE, on paper, so as not to confuse this probe with proof of use.
 fidelidade_sequences="$(docker exec -i "$CONTAINER" psql -U postgres -d "$TEMPLATE" -v ON_ERROR_STOP=1 -q -tA -f - <<'SQL'
 create sequence public.sonda_fidelidade_do_harness_seq;
 select count(distinct a.grantee)
@@ -546,7 +546,7 @@ if [ "$fidelidade_sequences" != "3" ]; then
 fi
 echo "    ✓ sequence nova nasce com USAGE direto para anon, authenticated e service_role"
 
-# A prova de remoção também é anterior ao produto, não apenas ao Vitest.
+# Removal proof also predates the product, not just Vitest.
 psql_install <<'SQL'
 update test_db.acl_do_bootstrap
    set sondas_removidas_antes_do_baseline =
@@ -561,65 +561,65 @@ echo "==> modo INSTALL: aplicando baseline.sql com ON_ERROR_STOP=1"
 aplicar_baseline
 echo "    ✓ install ok"
 
-# O MOLDE DE APLICAÇÃO ÚNICA: cópia do banco NESTE instante, antes do UPDATE.
+# THE SINGLE APPLICATION TEMPLATE: copy of the database RIGHT NOW, before the UPDATE.
 #
-# O `install.sh` aplica o baseline UMA vez. O molde acima recebe DUAS, e a segunda
-# esconde toda diferença entre instalação nova e atualização: o que a primeira
-# passada deixou de fazer por ordem dentro do arquivo, a segunda faz. Invariante
-# que precisa medir a instalação nova lê `$TEST_DB_TEMPLATE_UMA_APLICACAO` e confere
-# em `test_db.aplicacoes_do_baseline` que ela é de fato de UMA aplicação.
+# `install.sh` applies the baseline ONCE. The template above receives TWO, and the
+# second hides all the difference between new installation and update: what the
+# first pass failed to do in order within the file, the second one does. Invariant
+# that needs to measure the new installation reads `$TEST_DB_TEMPLATE_UMA_APLICACAO`
+# and checks in `test_db.aplicacoes_do_baseline` that it is in fact from ONE application.
 TEMPLATE_UMA_APLICACAO="inv_baseline_uma_aplicacao"
 docker exec "$CONTAINER" psql -U postgres -d template1 -q -v ON_ERROR_STOP=1 \
   -c "create database $TEMPLATE_UMA_APLICACAO template $TEMPLATE" >/dev/null
 echo "    ✓ molde de aplicação única: $TEMPLATE_UMA_APLICACAO"
 
-# COM `ON_ERROR_STOP=1`, e é isto que torna o passo uma prova (issue #184).
+# WITH `ON_ERROR_STOP=1`, and this is what makes the step a test (issue #184).
 #
-# Antes ele re-aplicava SEM a flag e chamava o resultado de "idempotência". Não
-# era: sem a flag o psql segue após cada erro, então o passo saía verde com 301
-# erros dentro — inclusive os 4 `policy already exists` que faziam uma mudança de
-# RLS do apêndice NÃO chegar ao clone. O `update.sh` também roda sem a flag e
-# filtra esses erros como benignos, então nem ele nem este gate viam o defeito, e
-# o README dizia "provando idempotência" apontando para cá.
+# Before it re-applied WITHOUT the flag and called the result "idempotência". It
+# wasn't: without the flag, psql continued after each error, so the step came
+# out green with 301 errors inside — including the 4 `policy already exists`
+# that made an RLS change from the appendix NOT reach the clone. `update.sh` also
+# runs without the flag and filters these errors as benign, so neither it nor this
+# gate saw the defect, and the README said "provando idempotência" pointing here.
 #
-# A flag é a diferença entre "re-aplicar terminou" e "re-aplicar não errou".
+# The flag is the difference between "re-aplicar terminou" and "re-aplicar não errou".
 echo "==> modo UPDATE: re-aplicando baseline.sql COM ON_ERROR_STOP=1 (idempotência de verdade)"
 aplicar_baseline
 echo "    ✓ update ok (zero erro na re-aplicação)"
 
-# A conferência de isolamento do KIT, contra o banco que acabou de receber o
-# baseline — a do update.sh deste checkout, a da última release publicada (é a que
-# roda do disco de quem atualiza) e a da v1.63.0, última sem filtro por tabela.
-# Por que essas três: cabeçalho de scripts/conferir-isolamento-do-kit.sh. Sem
-# este passo o #1578 passou pelos cinco checks e travou toda atualização da
-# v1.61.0 à v1.63.0 (issue #1909).
+# The KIT isolation check, against the database that just received the
+# baseline — that of update.sh of this checkout, that of the last published
+# release (it is the one that runs on the updater's disk) and that of
+# v1.63.0, the last one without filter by table. Why these three:
+# scripts/check-kit-isolamento.sh header. Without this step, #1578 went
+# through the five checks and blocked every update from v1.61.0 to v1.63.0 (issue #1909).
 echo "==> conferência de isolamento do update.sh (checkout, última release, v1.63.0)"
-bash "$ROOT/scripts/conferir-isolamento-do-kit.sh" "$CONTAINER" "$TEMPLATE"
+bash "$ROOT/scripts/check-kit-isolamento.sh" "$CONTAINER" "$TEMPLATE"
 
 echo "==> banco \`postgres\` a partir do molde (o setupFile o recria a cada arquivo)"
-# Criar aqui, ALÉM do reset por arquivo, tem dois motivos medidos:
-#  - `docker exec … psql -d postgres` (o que se digita para depurar o container)
+# Creating here, IN ADDITION to the reset per file, has two measured reasons:
+#  - `docker exec … psql -d postgres` (what you type to debug the container)
 #    continua funcionando;
-#  - se alguém remover o `setupFiles` de vitest.db.config.ts, a suíte volta ao
-#    regime ANTIGO — banco global compartilhado — em vez de explodir com
-#    "database postgres does not exist" em 99 arquivos. Aí o invariante
-#    tests/invariants/harness-isola-por-arquivo.test.ts aponta a regressão certa,
-#    com duas asserções, em vez de o run virar um muro de ruído.
+#  - if someone removes `setupFiles` from vitest.db.config.ts, the suite returns to
+#    OLD regime — shared global database — instead of exploding with
+#    "database postgres does not exist" in 99 files. Then the invariant
+#    tests/invariants/harness-isola-by-file.test.ts points to the right
+#    regression, with two assertions, instead of the run becoming a wall of noise.
 docker exec -i "$CONTAINER" psql -U postgres -d template1 -q -v ON_ERROR_STOP=1 -f - <<SQL
 drop database if exists postgres with (force);
 create database postgres template $TEMPLATE;
 SQL
 
 echo "==> invariantes: vitest (tests/invariants) — banco novo por ARQUIVO, ordem sorteada"
-# `--sequence.shuffle.files`: com o isolamento por arquivo a ordem deixa de ser
-# variável escondida, e sortear é o que impede a próxima colisão de fixture de
-# ficar dormente até alguém renomear um arquivo.
+# `--sequence.shuffle.files`: with file isolation, order is no
+# longer a hidden variable, and sorting is what prevents the next
+# fixture collision from remaining dormant until someone renames a file.
 TEST_DB_CONTAINER="$CONTAINER" TEST_DB_TEMPLATE="$TEMPLATE" TEST_DB_PORT="$PORT" \
   TEST_DB_TEMPLATE_UMA_APLICACAO="$TEMPLATE_UMA_APLICACAO" \
   vitest run --config vitest.db.config.ts --sequence.shuffle.files=true "$@"
 
-# A RECUSA. Vem depois do vitest e ANTES da palavra "verde", porque o que se
-# recusa aqui é o próprio resultado — inclusive um resultado que passou.
+# THE REFUSAL. It comes after vitest and BEFORE the word "verde", because
+# what is refused here is the result itself — including a result that has passed.
 mexidos="$(arvore_mexeu)"
 if [ -n "$mexidos" ]; then
   echo "" >&2

@@ -1,18 +1,16 @@
 import { type NextRequest } from "next/server";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  normalizarModoDeOrcamento,
-  type ModoDeOrcamento,
-} from "@/lib/agent-engine/edge/llm/orcamento";
+  normalizeBudgetMode,
+  type BudgetMode,
+} from "@/lib/agent-engine/edge/llm/budget";
 import { logger } from "@/lib/logger";
 import { randomUUID } from "node:crypto";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export type HealthStatus = "ok" | "warning" | "critical";
 
@@ -37,16 +35,15 @@ export interface TenantHealthResponse {
     status: HealthStatus;
   };
   ai: {
-    /** Centavo de DÓLAR — `llm_calls.cost_cents` vem de `pricing.ts`, em USD. */
+    /** US DOLLAR cents — `llm_calls.cost_cents` comes from `pricing.ts`, in USD. */
     consumed_cents: number;
     budget_cents: number | null;
     percent_used: number | null;
     /**
-     * O teto vincula esta organização? `off` = não — o número acima é
-     * informação, não limite. Sem isto a tela do operador mostrava "100% do
-     * orçamento" para quem nunca ligou proteção nenhuma.
+     * Is the limit enforced for this organization? `off` = no — the number
+     * above is informational, not a limit.
      */
-    enforcement_mode: ModoDeOrcamento;
+    enforcement_mode: BudgetMode;
     status: HealthStatus;
   };
   audit: {
@@ -56,14 +53,12 @@ export interface TenantHealthResponse {
   };
 }
 
-// ---------------------------------------------------------------------------
 // Status computation
-// ---------------------------------------------------------------------------
 
 function wahaOverallStatus(sessions: WahaSession[]): HealthStatus {
   if (sessions.length === 0) return "warning";
-  // `channel_sessions_status_check` só admite STARTING/SCAN_QR_CODE/WORKING/
-  // STOPPED/FAILED. Comparar com "CONNECTED" (que não existe) era um ramo morto.
+  // `channel_sessions_status_check` only allows STARTING/SCAN_QR_CODE/WORKING/
+  // STOPPED/FAILED. Comparing with nonexistent "CONNECTED" was a dead branch.
   const hasWorking = sessions.some((s) => s.status === "WORKING");
   const hasFailed = sessions.some(
     (s) => s.status === "FAILED" || s.status === "STOPPED",
@@ -73,33 +68,18 @@ function wahaOverallStatus(sessions: WahaSession[]): HealthStatus {
   return "ok";
 }
 
-interface NuvemshopClassificacao {
-  /** A loja conta como vinculada neste estado? */
+interface NuvemshopClassification {
+  /** Does the store count as connected in this state? */
   vinculada: boolean;
   /**
-   * Saúde que o próprio estado determina. `null` = o estado não decide sozinho,
-   * quem decide é a validade do token (só `healthy` cai nisso).
+   * Health determined by the status itself. `null` = status alone is not enough;
+   * token validity decides (only `healthy` uses this path).
    */
   saude: HealthStatus | null;
 }
 
-/**
- * Classificação de CADA valor de `tenant_integrations.status`.
- *
- * O vocabulário estava escrito à mão duas vezes aqui (um Set de "desligado" e
- * uma cadeia de `===` logo abaixo), sem guarda nenhuma — enquanto a tela que
- * esta rota alimenta (`components/admin/tenants/TenantOverview.tsx`) já tinha a
- * dela. Exportado para o teste conferir a COBERTURA contra o CHECK
- * `tenant_integrations_status_check` do `supabase/baseline.sql`, que é o arquivo
- * que o self-hoster aplica: status novo que uma migration acrescente ao banco
- * sem entrar aqui reprova em `route.test.ts`.
- *
- * `connecting`/`disconnected` são os únicos estados sem loja vinculada. O resto
- * significa loja vinculada — inclusive `token_expired`, que é a integração
- * existente pedindo reautorização, e é justamente quando o admin precisa ver
- * vermelho em vez de "Não conectado" (que ele leria como "nunca conectaram").
- */
-export const NUVEMSHOP_CLASSIFICACAO: Record<string, NuvemshopClassificacao> = {
+/** Classification for EVERY `tenant_integrations.status` value. */
+export const NUVEMSHOP_CLASSIFICATION: Record<string, NuvemshopClassification> = {
   connecting: { vinculada: false, saude: "warning" },
   healthy: { vinculada: true, saude: null },
   token_expired: { vinculada: true, saude: "critical" },
@@ -109,49 +89,36 @@ export const NUVEMSHOP_CLASSIFICACAO: Record<string, NuvemshopClassificacao> = {
   error: { vinculada: true, saude: "critical" },
 };
 
-// Estado que a rota não sabe classificar sai como NÃO vinculado e em `warning`.
-// Não é o ideal — o card dirá "Não conectado" sobre uma loja que talvez esteja
-// vinculada. O inverso é pior: verde com "Conectado" esconde o estado novo
-// justamente de quem teria de agir, e era assim que a rota se comportava (o
-// ramo final devolvia `ok`). Para valor que o banco aceita este ramo é
-// inalcançável, e quem garante isso é o teste de cobertura contra o CHECK.
-const NUVEMSHOP_DESCONHECIDO: NuvemshopClassificacao = {
+// An unknown status is reported as NOT connected with `warning` severity.
+const NUVEMSHOP_UNKNOWN: NuvemshopClassification = {
   vinculada: false,
   saude: "warning",
 };
 
-function classificarNuvemshop(status: string | null): NuvemshopClassificacao {
-  if (status === null) return NUVEMSHOP_DESCONHECIDO;
-  return NUVEMSHOP_CLASSIFICACAO[status] ?? NUVEMSHOP_DESCONHECIDO;
+function classifyNuvemshop(status: string | null): NuvemshopClassification {
+  if (status === null) return NUVEMSHOP_UNKNOWN;
+  return NUVEMSHOP_CLASSIFICATION[status] ?? NUVEMSHOP_UNKNOWN;
 }
 
 function nuvemshopOverallStatus(
   status: string | null,
   daysUntilExpiry: number | null,
 ): HealthStatus {
-  const { saude } = classificarNuvemshop(status);
-  if (saude !== null) return saude;
+  const { saude: integrationHealth } = classifyNuvemshop(status);
+  if (integrationHealth !== null) return integrationHealth;
   if (daysUntilExpiry !== null && daysUntilExpiry <= 0) return "critical";
   if (daysUntilExpiry !== null && daysUntilExpiry <= 7) return "warning";
   return "ok";
 }
 
-/**
- * A saúde do gasto de IA depende do MODO, não só do percentual.
- *
- * `enforcement_mode = 'off'` significa que o teto desta organização não é
- * aplicado por ninguém: passar de 100% dele não para nada, não capa atendimento
- * e não é incidente — é só um número maior que outro número. Pintar isso de
- * `critical` treinaria o operador a ignorar a cor exatamente onde ela precisa
- * ser crível. Os valores continuam visíveis na tela; o que muda é o alarme.
- */
+/** AI spend health depends on the MODE, not just the percentage. */
 function aiOverallStatus(
   percentUsed: number | null,
-  modo: ModoDeOrcamento,
+  modo: BudgetMode,
 ): HealthStatus {
   if (percentUsed === null || modo === "off") return "ok";
-  // Só quem escolheu PARAR chega a `critical`: em `avisar`, cruzar o teto custa
-  // dinheiro mas não interrompe atendimento nenhum.
+  // Only the STOP mode can reach `critical`: in `avisar`, crossing the limit
+  // costs money but does not interrupt customer service.
   if (percentUsed >= 100) return modo === "bloquear" ? "critical" : "warning";
   if (percentUsed >= 80) return "warning";
   return "ok";
@@ -164,9 +131,7 @@ function auditOverallStatus(lagSeconds: number | null): HealthStatus {
   return "ok";
 }
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/tenants/[id]/health
-// ---------------------------------------------------------------------------
 
 export async function GET(
   _req: NextRequest,
@@ -179,7 +144,7 @@ export async function GET(
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
@@ -189,17 +154,17 @@ export async function GET(
   const [wahaRes, nuvemshopRes, aiRes, gastoRes, auditRes] = await Promise.all([
     admin
       .from("channel_sessions")
-      // `last_qr_at` não existe em channel_sessions; o equivalente real é
-      // `last_status_change_at` (quando a sessão mudou de estado pela última
-      // vez — inclusive ao entrar em SCAN_QR_CODE).
+      // `last_qr_at` does not exist in channel_sessions; the actual equivalent is
+      // `last_status_change_at` (the last time the session changed state,
+      // including transitions into SCAN_QR_CODE).
       .select("id, waha_session_name, status, last_status_change_at, updated_at")
       .eq("organization_id", id),
 
     admin
       .from("tenant_integrations")
-      // Duas colunas imaginadas aqui: `credentials` (o expires_at é coluna
-      // própria da tabela, não uma chave dentro de um jsonb) e `last_synced_at`
-      // (a real é `last_sync_at`, sem o "ed").
+      // Two previously assumed columns: `credentials` (expires_at is its own
+      // table column, not a key inside jsonb) and `last_synced_at`
+      // (the actual column is `last_sync_at`, without "ed").
       .select("id, status, expires_at, last_sync_at, updated_at")
       .eq("organization_id", id)
       .eq("provider", "nuvemshop")
@@ -210,11 +175,8 @@ export async function GET(
       .select("current_month_consumed_cents, monthly_limit_cents, enforcement_mode")
       .eq("organization_id", id),
 
-    // A régua ÚNICA de gasto (migration 0159) — a MESMA que o gate consulta
-    // antes de recusar uma chamada. A coluna materializada continua sendo lida
-    // logo abaixo, mas só como rede: ela soma `NEW.cost_cents` sem olhar a data
-    // e nunca zera, então numa instalação que não atualiza há meses ela mostra
-    // gasto acumulado sob o rótulo "do mês".
+    // The SINGLE spend measure (migration 0159) — the SAME one the gate
+    // consults before rejecting a call.
     admin.rpc("fn_gasto_de_ia_do_mes", { p_org: id }),
 
     admin
@@ -239,13 +201,10 @@ export async function GET(
     updated_at: string | null;
   };
   const nuRow = (nuvemshopRes.data?.[0] as NuvemshopRow | undefined) ?? null;
-  // `active` não existe no vocabulário da coluna (ver
-  // `tenant_integrations_status_check`); quem escreve a linha conectada é o
-  // callback do OAuth, com `healthy`. A comparação antiga nunca casava, então
-  // integração perfeita aparecia como "Não conectado" e o ramo crítico de token
-  // vencido era inalcançável.
+  // `active` is not among the column's allowed values (see
+  // `tenant_integrations_status_check`);
   const nuRowStatus = nuRow?.status ?? null;
-  const nuConnected = classificarNuvemshop(nuRowStatus).vinculada;
+  const nuConnected = classifyNuvemshop(nuRowStatus).vinculada;
   const nuExpiresAt = nuRow?.expires_at ?? null;
   const nuDaysUntilExpiry = nuExpiresAt
     ? Math.floor(
@@ -261,7 +220,7 @@ export async function GET(
     enforcement_mode: string | null;
   };
   const aiRows = (aiRes.data ?? []) as AiBudgetRow[];
-  const gastoDaRegua = gastoRes.error ? null : Number(gastoRes.data ?? 0);
+  const measuredSpend = gastoRes.error ? null : Number(gastoRes.data ?? 0);
   if (gastoRes.error) {
     logger.warn("admin-health: gasto de IA veio da coluna materializada, não da régua", {
       organization_id: id,
@@ -270,12 +229,12 @@ export async function GET(
     });
   }
   const consumedCents =
-    gastoDaRegua !== null && Number.isFinite(gastoDaRegua)
-      ? gastoDaRegua
+    measuredSpend !== null && Number.isFinite(measuredSpend)
+      ? measuredSpend
       : aiRows.reduce((acc, r) => acc + (r.current_month_consumed_cents ?? 0), 0);
   const firstAiRow = aiRows[0];
   const budgetCents = firstAiRow ? (firstAiRow.monthly_limit_cents ?? null) : null;
-  const enforcementMode = normalizarModoDeOrcamento(firstAiRow?.enforcement_mode ?? null);
+  const enforcementMode = normalizeBudgetMode(firstAiRow?.enforcement_mode ?? null);
   const percentUsed =
     budgetCents && budgetCents > 0
       ? Math.round((consumedCents / budgetCents) * 100)
@@ -294,8 +253,8 @@ export async function GET(
     nuvemshop: {
       connected: nuConnected,
       expires_at: nuExpiresAt,
-      // Nome de SAÍDA fica `last_synced_at` de propósito: é o que o HealthGrid
-      // já lê. Só a coluna de origem estava errada.
+      // Keep `last_synced_at` as the OUTPUT name: HealthGrid already reads it.
+      // Only the source column was wrong.
       last_synced_at: nuRow?.last_sync_at ?? null,
       days_until_expiry: nuDaysUntilExpiry,
       status: nuStatus,

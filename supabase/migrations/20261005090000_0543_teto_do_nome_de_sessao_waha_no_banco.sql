@@ -46,7 +46,7 @@
 -- garantida a nenhum dos dois lados.
 --
 -- O número 54 vive em dois lados (aqui e `TETO_NOME_DE_SESSAO_WAHA`), e o
--- `tests/unit/nome-da-sessao-do-waha.test.ts` confere que os dois são o mesmo:
+-- `tests/unit/name-of-waha-session.test.ts` confere que os dois são o mesmo:
 -- mudar de um lado só reprova o teste.
 -- ============================================================================
 

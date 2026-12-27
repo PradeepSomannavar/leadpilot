@@ -46,27 +46,27 @@ export function ResolveIncidentDialog({ incidentId }: ResolveIncidentDialogProps
     <AlertDialog open={open} onOpenChange={setOpen}>
       <AlertDialogTrigger asChild>
         <Button variant="default" size="sm">
-          {t("Resolver incidente")}
+          {t("Resolve incident")}
         </Button>
       </AlertDialogTrigger>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Resolver incidente")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Resolve incident")}</AlertDialogTitle>
           <AlertDialogDescription>
             {t(
-              "Descreva como o incidente foi resolvido. Esta ação é registrada no audit log e não pode ser desfeita.",
+              "Describe how the incident was resolved. This action is recorded in the audit log and cannot be undone.",
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>
 
         <div className="space-y-2 py-2">
           <Label htmlFor="resolution-note">
-            {t("Nota de resolução")}{" "}
-            <span className="text-muted-foreground font-normal">({t("mín. 10 caracteres")})</span>
+            {t("Resolution note")}{" "}
+            <span className="text-muted-foreground font-normal">({t("min. 10 characters")})</span>
           </Label>
           <Textarea
             id="resolution-note"
-            placeholder={t("Descreva a causa raiz e as ações tomadas para resolver o incidente...")}
+            placeholder={t("Describe the root cause and the actions taken to resolve the incident...")}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             rows={4}
@@ -75,18 +75,18 @@ export function ResolveIncidentDialog({ incidentId }: ResolveIncidentDialogProps
           />
           {note.trim().length > 0 && note.trim().length < 10 && (
             <p className="text-xs text-destructive">
-              {t("Mínimo de 10 caracteres")} ({note.trim().length}/10)
+              {t("Minimum of 10 characters")} ({note.trim().length}/10)
             </p>
           )}
         </div>
 
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={isPending}>{t("Cancelar")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isPending}>{t("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             onClick={handleResolve}
             disabled={!isValid || isPending}
           >
-            {isPending ? t("Resolvendo...") : t("Confirmar resolução")}
+            {isPending ? t("Resolving...") : t("Confirm resolution")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

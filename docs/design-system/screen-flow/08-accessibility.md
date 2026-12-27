@@ -8,119 +8,119 @@ date: 2026-04-28
 
 # 08 — Accessibility
 
-> Compromisso AA mínimo. Atendente passa 8h+/dia no produto: teclado-first é requisito de produtividade, não bonus de inclusão. Reduce-motion respeitado em toda animação.
+> Minimum AA commitment. Attendant spends 8h+/day on the product: keyboard-first is a productivity requirement, not an inclusion bonus. Reduce-motion respected in all animation.
 
-## 1. Atalhos de teclado canônicos
+## 1. Canonical keyboard shortcuts
 
-### 1.1 Globais (em qualquer tela `/app/*`)
+### 1.1 Globals (on any screen `/app/*`)
 
-| Atalho | Ação |
+| Shortcut | Action |
 |---|---|
-| `Cmd/Ctrl + K` | Busca global (contacts, leads, conversations) |
-| `?` | Mostra cheatsheet de atalhos (modal) |
-| `g` depois `i` | Vai pra `/app/inbox` |
-| `g` depois `p` | Vai pra Pipeline (último visitado) |
-| `g` depois `c` | Vai pra `/app/contacts` |
-| `g` depois `s` | Vai pra `/app/settings` |
-| `Esc` | Fecha modal/dialog/drawer mais externo |
+| `Cmd/Ctrl + K` | Global search (contacts, leads, conversations) |
+| `?` | Show shortcuts cheatsheet (modal) |
+| `g` then `i` | Go to `/app/inbox` |
+| `g` then `p` | Go to Pipeline (last visited) |
+| `g` then `c` | Go to `/app/contacts` |
+| `g` then `s` | Go to `/app/settings` |
+| `Esc` | Closes outermost modal/dialog/drawer |
 
 ### 1.2 Inbox (`/app/inbox`)
 
-| Atalho | Ação |
+| Shortcut | Action |
 |---|---|
-| `j` | Conversa abaixo na lista |
-| `k` | Conversa acima na lista |
-| `Enter` | Abre conversa focada |
-| `r` | Foca composer pra responder |
-| `e` | Resolver conversa atual |
-| `a` | Claim ("Eu cuido") |
-| `m` | Marcar como não lida |
-| `Cmd/Ctrl + Enter` | Enviar mensagem (no composer) |
-| `/` | Abre menu de quick replies |
-| `n` | Nova nota interna |
+| `j` | Conversation below the list |
+| `k` | Conversation up the list |
+| `Enter` | Open focused conversation |
+| `r` | Focus composer to respond |
+| `e` | Resolve current conversation |
+| `a` | Claim ("I care") |
+| `m` | Mark as unread |
+| `Cmd/Ctrl + Enter` | Send message (in composer) |
+| `/` | Open quick replies menu |
+| `n` | New internal note |
 
 ### 1.3 Kanban (`/app/pipelines/[id]`)
 
-| Atalho | Ação |
+| Shortcut | Action |
 |---|---|
-| `j/k` | Próximo/anterior card na coluna atual |
-| `h/l` | Coluna anterior/próxima |
-| `Enter` | Abre card focado |
-| `Space` | Inicia "modo mover": setas movem entre stages, Enter confirma |
-| `Cmd/Ctrl + A` | Seleciona todos visíveis (modo bulk) |
-| `Esc` | Sai do modo bulk |
+| `j/k` | Next/previous card in current column |
+| `h/l` | Previous/next column |
+| `Enter` | Open focused card |
+| `Space` | Starts "move mode": arrows move between stages, Enter confirms |
+| `Cmd/Ctrl + A` | Selects all visible (bulk mode) |
+| `Esc` | Exit bulk mode |
 
 ### 1.4 Composer
 
-| Atalho | Ação |
+| Shortcut | Action |
 |---|---|
-| `Cmd/Ctrl + Enter` | Enviar |
-| `Cmd/Ctrl + V` | Colar imagem (suporte clipboard image) |
-| `Tab` | Sai do composer (acessa toolbar) |
+| `Cmd/Ctrl + Enter` | Send |
+| `Cmd/Ctrl + V` | Paste image (clipboard image support) |
+| `Tab` | Exit composer (access toolbar) |
 | `:emoji:` | Auto-complete emoji |
 
-Atalhos finalizados deferidos pra Spec Sub-PRD 04 §9; lista acima é proposta inicial.
+Finalized shortcuts granted for Spec Sub-PRD 04 §9; The list above is an initial proposal.
 
-## 2. Navegação por teclado (Tab order)
+## 2. Keyboard navigation (Tab order)
 
-Toda tela autenticada deve ser navegável **inteiramente** com `Tab` / `Shift+Tab` / `Enter` / `Esc` / setas:
+Every authenticated screen must be **entirely** navigable with `Tab` / `Shift+Tab` / `Enter` / `Esc` / arrows:
 
-1. **Skip link** (`Pular pra conteúdo principal`) — primeiro elemento focável em cada layout
-2. **Header**: logo, search global, notifications bell, profile menu
-3. **Sidebar**: itens em ordem de leitura
-4. **Conteúdo principal**: ordem de leitura visual
-5. **Modais**: foco trapped dentro do modal; `Esc` fecha; foco volta pro elemento que abriu
+1. **Skip link** (`Pular pra conteúdo principal`) — first focusable element in each layout
+2. **Header**: logo, global search, notifications bell, profile menu
+3. **Sidebar**: items in reading order
+4. **Main content**: visual reading order
+5. **Modals**: focus trapped inside the modal; `Esc` close; focus returns to the element that opened
 
-### Foco visível
-- Anel `ring-2 ring-sage-500 ring-offset-2 ring-offset-background` em todo elemento focável
-- Nunca remover outline com `outline:none` sem substituto visível
-- `focus-visible:` (não `focus:`) pra evitar ring em mouse
+### Focus visible
+- Ring `ring-2 ring-sage-500 ring-offset-2 ring-offset-background` on every focusable element
+- Never remove outline with `outline:none` without visible replacement
+- `focus-visible:` (not `focus:`) to avoid mouse ring
 
 ## 3. ARIA roles & labels
 
-### 3.1 Componentes custom críticos
+### 3.1 Critical custom components
 
-| Componente | Role | Labels |
+| Component | Scroll | Labels |
 |---|---|---|
-| `<ConversationList>` | `listbox` (ou `list` + `listitem`) | `aria-label="Lista de conversas"`, items com `aria-selected` |
+| `<ConversationList>` | `listbox` (or `list` + `listitem`) | `aria-label="Lista de conversas"`, items with `aria-selected` |
 | `<KanbanBoard>` | `region` | `aria-label="Quadro {pipeline.name}"` |
 | `<KanbanColumn>` | `list` | `aria-label="Estágio {stage.name} com {count} cards"` |
-| `<KanbanCard>` | `listitem` ou `button` | `aria-label="{lead.title}, valor {value}, {tags}"` |
+| `<KanbanCard>` | `listitem` or `button` | `aria-label="{lead.title}, valor {value}, {tags}"` |
 | `<MessageBubble>` | `article` | `aria-label="Mensagem {role} em {time}"` |
-| `<HandoffBanner>` | `alert` | `aria-live="assertive"` — atendente precisa saber agora |
+| `<HandoffBanner>` | `alert` | `aria-live="assertive"` — attendant needs to know now |
 | `<NotificationBell>` | `button` | `aria-label="Notificações ({count} novas)"`, `aria-expanded` |
 | `<PresenceDot>` | `status` | `aria-label="{name} está {online/busy/offline}"` |
 | `<ComposerBar textarea>` | `textbox` | `aria-label="Compor mensagem"`, `aria-multiline="true"` |
-| `<MFAInput>` | `group` de 6 inputs | `aria-label="Código TOTP de 6 dígitos"` |
-| `<KanbanCard dragging>` | mantém role `button` | `aria-grabbed="true"` (deprecated mas ainda lido por NVDA) + `aria-describedby` com instruções |
+| `<MFAInput>` | `group` of 6 inputs | `aria-label="Código TOTP de 6 dígitos"` |
+| `<KanbanCard dragging>` | keeps role `button` | `aria-grabbed="true"` (deprecated but still read by NVDA) + `aria-describedby` with instructions |
 
 ### 3.2 Live regions
 
-- `<ToastViewport>`: `role="region"`, `aria-live="polite"` (default toasts) ou `aria-live="assertive"` pra erros críticos
-- Banner "Reconectando…": `role="alert"`, `aria-live="polite"`
-- Notificação de nova mensagem: `aria-live="polite"` pra não interromper leitura
-- Handoff alert: `aria-live="assertive"` (atendente precisa interromper o que faz)
+- `<ToastViewport>`: `role="region"`, `aria-live="polite"` (default toasts) or `aria-live="assertive"` for critical errors
+- Banner "Reconnecting…": `role="alert"`, `aria-live="polite"`
+- Notification of new message: `aria-live="polite"` so as not to interrupt reading
+- Handoff alert: `aria-live="assertive"` (attendant needs to stop what he is doing)
 
 ### 3.3 Forms
 
-- Todo `<input>`/`<textarea>` tem `<label>` associado (não placeholder-only)
-- Erros de validação: `aria-invalid="true"` + `aria-describedby="{id}-error"`
-- Required fields marcados visualmente E com `aria-required="true"`
-- Loading buttons: `aria-busy="true"` durante request
+- Every `<input>`/`<textarea>` has `<label>` associated with it (not placeholder-only)
+- Validation errors: `aria-invalid="true"` + `aria-describedby="{id}-error"`
+- Required fields marked visually AND with `aria-required="true"`
+- Loading buttons: `aria-busy="true"` during request
 
-## 4. Contraste
+## 4. Contrast
 
-A paleta sage/zinc do design-system base já confirma AA. Validações específicas:
+The sage/zinc palette of the base design-system already confirms AA. Specific validations:
 
-| Combinação | Razão | OK? |
+| Combination | Reason | OK? |
 |---|---|---|
-| Texto principal (`zinc-900`) sobre `background` (`zinc-50`) | 16:1 | ✅ AAA |
-| Texto secundário (`zinc-600`) sobre `background` | 7:1 | ✅ AAA |
-| Texto em botão sage (`white` sobre `sage-600`) | 5.2:1 | ✅ AA |
-| Sentiment baixo (texto branco sobre vermelho) | precisa ≥4.5:1 | confirmar na Spec |
-| Estados disabled | 3:1 mínimo (UI components) | confirmar |
+| Main text (`zinc-900`) about `background` (`zinc-50`) | 16:1 | ✅ AAA |
+| Secondary text (`zinc-600`) about `background` | 7:1 | ✅ AAA |
+| Text on sage button (`white` about `sage-600`) | 5.2:1 | ✅ AA |
+| Low sentiment (white text on red) | need ≥4.5:1 | confirm in Spec |
+| Disabled States | 3:1 minimum (UI components) | confirm |
 
-**Nunca usar cor como único sinal**: status `failed` tem ícone `WarningCircle` + texto + cor; status `online` tem dot + texto + cor.
+**Never use color as the only signal**: status `failed` has icon `WarningCircle` + text + color; status `online` has dot + text + color.
 
 ## 5. Reduce-motion
 
@@ -134,98 +134,98 @@ A paleta sage/zinc do design-system base já confirma AA. Validações específi
 }
 ```
 
-Aplicações específicas:
-- **Skeletons**: estáticos (sem `animate-pulse`)
-- **Toasts**: aparecem sem slide
-- **Drag-drop**: movimentos instantâneos (sem ease)
-- **Auto-scroll** na thread: jump direto, sem smooth
-- **Realtime banner**: sem ícone giratório (ícone estático ou simples)
+Specific applications:
+- **Skeletons**: static (without `animate-pulse`)
+- **Toasts**: appear without slide
+- **Drag-drop**: instant movements (without ease)
+- **Auto-scroll** in thread: direct jump, without smooth
+- **Realtime banner**: no rotating icon (static or simple icon)
 
 ## 6. Screen reader announcements
 
-### 6.1 Eventos críticos a anunciar
+### 6.1 Critical events to be announced
 
-| Evento | Live region | Texto |
+| Event | Live region | Text |
 |---|---|---|
-| Nova mensagem inbound | polite | "Nova mensagem de {nome}: {preview 80 chars}" |
-| Handoff disparado | assertive | "Bot escalou para humano. Motivo: {trigger_reason}" |
-| Conversation atribuída a mim | polite | "Você assumiu a conversa com {nome}" |
-| Mensagem enviada | (do not announce — visual já mostra) | — |
-| Mensagem falhou ao enviar | assertive | "Falha ao enviar — toque para reenviar" |
-| LGPD request recebido | polite | "Novo pedido LGPD de {nome}, prazo D+7" |
-| WAHA session caiu | assertive | "Sessão WhatsApp {phone} desconectada" |
-| Drag-drop conflict | polite | "Card mudou enquanto você arrastava — atualizado" |
-| Realtime reconnecting | polite | "Reconectando ao servidor" |
+| New inbound message | polite | "New message from {name}: {preview 80 chars}" |
+| Handoff triggered | assertive | "Bot escalated to human. Reason: {trigger_reason}" |
+| Conversation attributed to me | polite | "You took over the conversation with {name}" |
+| Message sent | (do not announce — visual already shows) | — |
+| Message failed to send | assertive | "Failed to send — tap to resend" |
+| LGPD request received | polite | "New order LGPD from {name}, deadline T+7" |
+| WAHA session crashed | assertive | "Session WhatsApp {phone} disconnected" |
+| Drag-drop conflict | polite | "Card changed while dragging — updated" |
+| Realtime reconnecting | polite | "Reconnecting to server" |
 
-### 6.2 Ordem de leitura na inbox aberta
+### 6.2 Reading order in open inbox
 
-1. Conversa selecionada na lista (anunciada quando muda)
-2. Header da thread (nome + presença + ações)
-3. Última mensagem visível na thread
-4. Composer com label "Compor mensagem"
-5. Side panel: nome do contact + lead atual
+1. Conversation selected from the list (announced when it changes)
+2. Thread header (name + presence + actions)
+3. Last message visible in the thread
+4. Composer with label "Compose message"
+5. Side panel: contact name + current lead
 
 ## 7. Focus management
 
-### 7.1 Modais
-- Foco vai pro 1º elemento focável ao abrir
-- Foco fica trapped (Tab cicla dentro)
-- `Esc` fecha; foco volta pro elemento que disparou
+### 7.1 Modals
+- Focus goes to the 1st focusable element when opening
+- Foco gets trapped (Tab cycles inside)
+- `Esc` closes; focus returns to the element that fired
 
-### 7.2 Navegação entre rotas
-- Foco vai pro `<h1>` da nova página (programaticamente, `tabIndex={-1}`)
-- Skip link sempre disponível
+### 7.2 Navigation between routes
+- Focus goes to `<h1>` of the new page (programmatically, `tabIndex={-1}`)
+- Skip link always available
 
-### 7.3 Notificações de novo conteúdo
-- **Não** mover foco automaticamente quando nova mensagem chega
-- Anunciar via live region
-- Atendente decide quando ir lá
+### 7.3 New content notifications
+- **Don't** move focus automatically when new message arrives
+- Advertise via live region
+- Attendant decides when to go there
 
-### 7.4 Forms com erro
-- Foco move pro 1º campo com erro ao submit failure
-- Mensagens de erro vinculadas via `aria-describedby`
+### 7.4 Forms with error
+- Foco moves to 1st field with error when submit failure
+- Error messages linked via `aria-describedby`
 
-## 8. Testes obrigatórios
+## 8. Mandatory tests
 
 ### 8.1 Manual
-- Navegar inbox completa só com teclado (login → claim → reply → resolve)
-- Navegar Kanban com setas + Space (modo mover)
-- Abrir modal → fechar com Esc → foco volta corretamente
+- Browse complete inbox with keyboard only (login → claim → reply → resolve)
+- Navigate Kanban with arrows + Space (move mode)
+- Open modal → close with Esc → focus returns correctly
 
 ### 8.2 Screen reader
-- VoiceOver (Safari macOS) — checklist obrigatório antes de release P0
-- NVDA (Firefox Windows) — Fase 1.5
+- VoiceOver (Safari macOS) — mandatory checklist before release P0
+- NVDA (Firefox Windows) — Phase 1.5
 
 ### 8.3 Automated
-- `axe-core` integrado nos testes E2E (CI bloqueia merge se crítico encontrado)
+- `axe-core` integrated in E2E tests (CI blocks merge if critical found)
 - `eslint-plugin-jsx-a11y` no lint (CI)
 
-## 9. Internacionalização (consideração futura)
+## 9. Internationalization (future consideration)
 
-PT-BR único no MVP. Mas:
-- Strings sempre via lookup, nunca hardcoded em JSX
+PT-BR unique in MVP. But:
+- Strings always via lookup, never hardcoded in JSX
 - `<html lang="pt-BR">` no layout root
 - Datas via `Intl.DateTimeFormat('pt-BR')`
 - Moeda via `Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })`
-- Permite ES/EN entrarem sem refactor (Fase pós-MVP)
+- Allows ES/EN to enter without refactoring (Post-MVP phase)
 
-## 10. Inputs específicos
+## 10. Specific inputs
 
-- **CPF**: input com mask `000.000.000-00`, validação dígito verificador, `inputMode="numeric"`
-- **Telefone E.164**: input com country code default `+55`, máscara visual `(11) 99999-9999`
+- **CPF**: input with mask `000.000.000-00`, check digit validation, `inputMode="numeric"`
+- **E.164 telephone**: input with default country code `+55`, visual mask `(11) 99999-9999`
 - **Data**: native `<input type="date">` em desktop; bottom sheet picker em mobile
 - **Money (cents)**: input formatado, armazenado em cents
 
-## 11. Checklist por release
+## 11. Checklist per release
 
-Antes de marcar P0 como pronto, validar em cada tela:
+Before marking P0 as ready, validate on each screen:
 - [ ] Tab order faz sentido visual
-- [ ] Foco visível em todo elemento focável
+- [ ] Focus visible on every focusable element
 - [ ] Atalhos documentados funcionam
-- [ ] Screen reader anuncia mudanças críticas
+- [ ] Screen reader announces critical changes
 - [ ] Reduce-motion respeitado
 - [ ] Contraste AA validado
 - [ ] Modal trap-focus + Esc
-- [ ] Forms com `<label>` + erro acessível
-- [ ] Imagens com `alt` descritivo (mídia em mensagens: alt = filename + tipo)
-- [ ] axe-core passa sem `critical` ou `serious`
+- [ ] Forms with `<label>` + accessible error
+- [ ] Images with descriptive `alt` (media in messages: alt = filename + type)
+- [ ] ax-core passes without `critical` or `serious`

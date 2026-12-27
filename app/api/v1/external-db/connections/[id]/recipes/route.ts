@@ -1,21 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET /api/v1/external-db/connections/:id/recipes (qualquer autenticado)
+ * GET /api/v1/external-db/connections/:id/recipes (any authenticated user)
  * PUT /api/v1/external-db/connections/:id/recipes (admin)
- *
- * As INSTÂNCIAS DE RECEITA da conexão: receita escolhida + parâmetros preenchidos
- * na tela (fixos), gravados na coluna `receitas` (jsonb) de
- * `external_db_connections`. O GET lê com `organization_id` SÓ da sessão e o `id`
- * da conexão (zero linhas → 404). Bruto inválido → lista vazia, nunca 500 mudo.
- *
- * NÃO exige que a receita rode agora: a pré-visualização é que consulta o banco de
- * origem, e só para `mysql` nesta fatia. Se alguma instância só aceita um motor que
- * não é o desta conexão, recusa com `receita_incompatível_com_o_motor` (422).
- *
- * A organização vem do contexto autenticado, nunca do corpo.
- *
- * O audit guarda CONTAGENS (número de instâncias, quantas ativas) — nunca os
- * parâmetros de fixos (podem conter dado do cliente).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -23,13 +9,13 @@ import { type NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { atualizarReceitasSchema, ErroDeFixosInvalidos, validarFixosDaReceita, lerReceitasDoBanco } from "@/lib/external-db/receitas/instancias";
-import { receitaDe } from "@/lib/external-db/receitas/registro";
+import { updateRecipesSchema, InvalidFixedParamsError, validateRecipeFixedParams, readRecipesFromDatabase } from "@/lib/external-db/recipes/instances";
+import { receitaDe } from "@/lib/external-db/recipes/record";
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { seModuloDesligado } from "../../../_falha";
+import { ifModuleDisabled } from "../../../_failure";
 
 export const dynamic = "force-dynamic";
 
@@ -37,13 +23,13 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await ifModuleDisabled(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("viewer", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { data, error } = await createAdminClient()
     .from("external_db_connections")
@@ -52,13 +38,13 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", id)
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao ler as receitas.", 500, { requestId });
-  if (!data) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (error) return fail("internal_error", "Error reading the recipes.", 500, { requestId });
+  if (!data) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  // Bruto inválido → lista vazia: o que o assistente enxerga é nada, falha fechada.
-  const lida = lerReceitasDoBanco(data.receitas);
+  // Invalid raw data → empty list: what the assistant sees is nothing, fail closed.
+  const loaded = readRecipesFromDatabase(data.receitas);
   return ok(
-    { receitas: lida.ok ? lida.instancias : [] },
+    { receitas: loaded.ok ? loaded.instancias : [] },
     { requestId },
   );
 }
@@ -68,18 +54,18 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seModuloDesligado(requestId);
-  if (desligado) return desligado;
+  const disabled = await ifModuleDisabled(requestId);
+  if (disabled) return disabled;
   const { id } = await ctx.params;
 
   const authz = await requireRole("admin", { requestId, resource: "external_db_connections" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
-  const limite = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
-  if (!limite.allowed) {
-    return fail("rate_limited", t("Muitas alterações em pouco tempo. Tente de novo em instantes."), 429, {
+  const limit = await checkRateLimit(`external-db:write:${activeOrg.orgId}`, 30, 60);
+  if (!limit.allowed) {
+    return fail("rate_limited", t("Too many changes in a short time. Try again in a moment."), 429, {
       requestId,
     });
   }
@@ -88,37 +74,36 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const parsed = atualizarReceitasSchema.safeParse(rawBody);
+  const parsed = updateRecipesSchema.safeParse(rawBody);
   if (!parsed.success) {
     const fieldErrors: Record<string, string[]> = {};
     for (const issue of parsed.error.issues) {
       const strings = issue.path.filter((p) => typeof p === "string");
-      const chave = strings.length > 0 ? strings[strings.length - 1]! : "receitas";
-      (fieldErrors[chave] ??= []).push(issue.message);
+      const key = strings.length > 0 ? strings[strings.length - 1]! : "receitas";
+      (fieldErrors[key] ??= []).push(issue.message);
     }
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: { fieldErrors },
     });
   }
-  const { receitas } = parsed.data;
+  const { receitas: recipes } = parsed.data;
 
-  // Fixos inválidos são erro de entrada: 422 antes de qualquer leitura do banco.
-  for (const inst of receitas) {
+  // Invalid fixed parameters are an input error: 422 before any read of the database.
+  for (const inst of recipes) {
     try {
-      validarFixosDaReceita(inst.receita, inst.fixos);
+      validateRecipeFixedParams(inst.receita, inst.fixos);
     } catch (err) {
-      // Os motivos por CAMPO (o Zod da receita escreve em português) vão no
-      // 422: a tela mostra a frase que explica o que falta, em vez de um
-      // "Campos inválidos." genérico.
+      // The per-FIELD reasons (the recipe's Zod writes them in Portuguese) go in
+      // the 422:
       const fieldErrors =
-        err instanceof ErroDeFixosInvalidos ? err.fieldErrors : undefined;
+        err instanceof InvalidFixedParamsError ? err.fieldErrors : undefined;
       return fail(
         "validation_failed",
-        t("Os parâmetros fixos da receita são inválidos."),
+        t("The recipe's fixed parameters are invalid."),
         422,
         {
           requestId,
@@ -132,48 +117,48 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     }
   }
 
-  // Carrega a conexão para conferir o motor (db_type) antes de gravar.
+  // Loads the connection to check the engine (db_type) before writing.
   const admin = createAdminClient();
-  const { data: conexao, error: erroConexao } = await admin
+  const { data: connection, error: connectionError } = await admin
     .from("external_db_connections")
     .select("db_type, receitas")
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .maybeSingle();
 
-  if (erroConexao) return fail("internal_error", "Erro ao ler a conexão.", 500, { requestId });
-  if (!conexao) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (connectionError) return fail("internal_error", "Error reading the connection.", 500, { requestId });
+  if (!connection) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  // Se alguma receita só aceita mysql, a conexão deve ser mysql.
-  let receitasIncompativeis = false;
-  for (const inst of receitas) {
+  // If any recipe only accepts mysql, the connection must be mysql.
+  let incompatibleRecipes = false;
+  for (const inst of recipes) {
     const receita = receitaDe(inst.receita);
-    if (receita && !receita.motores.includes(conexao.db_type as "mysql" | "postgres")) {
-      receitasIncompativeis = true;
+    if (receita && !receita.motores.includes(connection.db_type as "mysql" | "postgres")) {
+      incompatibleRecipes = true;
     }
   }
-  if (receitasIncompativeis) {
+  if (incompatibleRecipes) {
     return fail(
       "receita_incompativel_com_o_motor",
-      t("Esta conexão não aceita alguma das receitas escolhidas (o banco é do motor errado)."),
+      t("This connection doesn't accept one of the chosen recipes (the database is the wrong engine)."),
       422,
       { requestId },
     );
   }
 
-  const { data: atualizado, error } = await admin
+  const { data: updated, error } = await admin
     .from("external_db_connections")
-    .update({ receitas })
+    .update({ receitas: recipes })
     .eq("organization_id", activeOrg.orgId)
     .eq("id", id)
     .select("receitas")
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao salvar as receitas.", 500, { requestId });
-  if (!atualizado) return fail("not_found", t("Conexão não encontrada."), 404, { requestId });
+  if (error) return fail("internal_error", "Error saving the recipes.", 500, { requestId });
+  if (!updated) return fail("not_found", t("Connection not found."), 404, { requestId });
 
-  const lida = lerReceitasDoBanco(atualizado.receitas);
-  const ativas = lida.ok ? lida.instancias.filter((i) => i.ativa).length : 0;
+  const loaded = readRecipesFromDatabase(updated.receitas);
+  const activeCount = loaded.ok ? loaded.instancias.filter((i) => i.ativa).length : 0;
 
   await audit({
     action: "external_db_recipes.updated",
@@ -182,11 +167,11 @@ export async function PUT(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "external_db_connection",
     resourceId: id,
     requestId,
-    metadata: { receitas: receitas.length, ativas },
+    metadata: { receitas: recipes.length, ativas: activeCount },
   });
 
   return ok(
-    { receitas: lida.ok ? lida.instancias : [] },
+    { receitas: loaded.ok ? loaded.instancias : [] },
     { requestId },
   );
 }

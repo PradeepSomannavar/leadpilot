@@ -7,9 +7,9 @@ const state = vi.hoisted(() => ({
   edit: vi.fn(async () => undefined),
   remove: vi.fn(async () => undefined),
   audit: vi.fn(async () => undefined),
-  /** Provider da sessão da conversa (a decisão do endereço não depende dele aqui). */
+  /** Conversation session provider (the address decision doesn't depend on it here). */
   provider: "canal-teste" as string,
-  /** Endereço da última mensagem recebida, que o módulo de canal devolve no caso de telefone extra. */
+  /** Address of the last inbound message, which the channel module returns in the extra-phone case. */
   chat: null as string | null,
 }));
 
@@ -18,16 +18,16 @@ vi.mock("@/lib/auth/require-role", () => ({
   requireRole: async () => ({ ok: true, user: { id: "usuario-1", idioma: "pt-BR" }, org: { orgId: "org-1" } }),
 }));
 vi.mock("@/lib/audit", () => ({ audit: state.audit }));
-vi.mock("@/lib/channels/endereco-da-ultima-recebida", () => ({
-  enderecoDaUltimaRecebida: async () => state.chat,
+vi.mock("@/lib/channels/latest-inbound-address", () => ({
+  lastReceivedAddress: async () => state.chat,
 }));
 vi.mock("@/lib/channels", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  transportaMensagem: () => true,
+  carriesMessages: () => true,
   resolveSessionRef: () => "numero-1",
   getAdapter: () => ({
     isConfigured: () => true,
-    // Devolve o endereço da última recebida quando a rota a passa; senão o de sempre.
+    // Returns the address of the last inbound one when the route passes it; otherwise the usual one.
     resolveRecipient: (entrada: { ultimoRecebidoChatId?: string | null }) => entrada.ultimoRecebidoChatId ?? "chat-1",
     editMessage: state.edit,
     revokeMessage: state.remove,
@@ -39,9 +39,9 @@ vi.mock("@/lib/supabase/server", () => ({
       const q = {
         select: () => q, eq: () => q, is: () => q, order: () => q, limit: () => q,
         update: (update: Record<string, unknown>) => { state.calls.push({ table, update }); return q; },
-        // `await` direto (update sem leitura de volta).
-        then: (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) =>
-          Promise.resolve({ data: null, error: null }).then(ok, falha),
+        // Direct `await` (update without reading back).
+        then: (ok: (v: unknown) => unknown, onError?: (e: unknown) => unknown) =>
+          Promise.resolve({ data: null, error: null }).then(ok, onError),
         maybeSingle: async () => ({ data: table === "messages"
           ? state.calls.some((c) => c.table === "messages" && c.update)
             ? { id: state.message?.id, body: state.message?.body, edited_at: "agora", revoked_at: null }
@@ -78,15 +78,15 @@ beforeEach(() => {
   };
 });
 
-describe("alterar mensagem enviada", () => {
-  it("rejeita mensagem recebida antes de chamar o canal", async () => {
+describe("editing a sent message", () => {
+    it("rejects an inbound message before calling the channel", async () => {
     state.message = { ...state.message, direction: "inbound" };
     const res = await DELETE(new NextRequest(url, { method: "DELETE" }), ctx);
     expect(res.status).toBe(403);
     expect(state.remove).not.toHaveBeenCalled();
   });
 
-  it("edita só mensagem própria pelo adaptador do canal, e audita", async () => {
+    it("edits only its own message through the channel adapter, and audits", async () => {
     const res = await PATCH(new NextRequest(url, {
       method: "PATCH", body: JSON.stringify({ text: "depois" }),
     }), ctx);
@@ -98,7 +98,7 @@ describe("alterar mensagem enviada", () => {
     expect(state.audit).toHaveBeenCalledWith(expect.objectContaining({ action: "message.edited", resourceId: id }));
   });
 
-  it("a trilha do apagamento guarda o EVENTO — e nunca o corpo", async () => {
+    it("the deletion trail stores the EVENT — and never the body", async () => {
     const res = await DELETE(new NextRequest(url, { method: "DELETE" }), ctx);
     expect(res.status).toBe(200);
     expect(state.audit).toHaveBeenCalledWith(expect.objectContaining({
@@ -111,13 +111,10 @@ describe("alterar mensagem enviada", () => {
         conteudo_preservado: true,
       }),
     }));
-    // `api_audit_log` é append-only, com retenção de 5 anos, e sobrevive ao
-    // apagamento da organização: o corpo da mensagem NÃO entra na trilha, senão
-    // vira dado pessoal fora do alcance da cascata de anonimização.
     expect(JSON.stringify(state.audit.mock.calls)).not.toContain("antes");
   });
 
-  it("não marca como apagada quando o canal recusa", async () => {
+    it("doesn't mark it as deleted when the channel refuses", async () => {
     state.remove.mockRejectedValueOnce(new Error("recusado_403"));
     const res = await DELETE(new NextRequest(url, { method: "DELETE" }), ctx);
     expect(res.status).toBe(502);
@@ -126,15 +123,15 @@ describe("alterar mensagem enviada", () => {
   });
 });
 
-describe("alterar mensagem — ficha com telefone extra (Spec 31 B1)", () => {
-  it("com a ficha de telefone extra, a edição vai para o número que a pessoa escreveu", async () => {
+describe("editing a message — record with an extra phone (Spec 31 B1)", () => {
+    it("with the extra-phone record, the edit goes to the number the person wrote", async () => {
     state.chat = "5531988887777@c.us";
     const res = await PATCH(new NextRequest(url, {
       method: "PATCH", body: JSON.stringify({ text: "depois" }),
     }), ctx);
     expect(res.status).toBe(200);
     expect(state.edit).toHaveBeenCalledWith(expect.objectContaining({ recipient: "5531988887777@c.us" }));
-    // Sabotagem: não passar `ultimoRecebidoChatId` à rota deixa o endereço em "chat-1"
-    // (o de sempre), e este teste fica vermelho.
+    // Sabotage: not passing `ultimoRecebidoChatId` to the route leaves the address at "chat-1"
+    // (the usual one), and this test turns red.
   });
 });

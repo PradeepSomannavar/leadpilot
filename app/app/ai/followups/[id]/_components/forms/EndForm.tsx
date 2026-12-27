@@ -15,24 +15,22 @@ import { Textarea } from "@/components/ui/textarea";
 import { useFollowupFlows } from "@/hooks/followup/useFollowupFlows";
 import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 import { endConfigSchema } from "@/lib/followup/graph-schema";
-import { RESULTADOS_DO_FIM, opcoes, type ResultadoDoFim } from "@/lib/followup/vocabulario";
+import { END_RESULTS, options, type EndResult } from "@/lib/followup/vocabulary";
 import { useT } from "@/hooks/i18n/useT";
 
 import type { ConfigOf } from "./shared";
 
-type TipoDeFinalizacao = "nada" | "ia" | "skill" | "proximo_fluxo";
+type FinishType = "nada" | "ia" | "skill" | "proximo_fluxo";
 
 /**
- * Rótulos LOCAIS de propósito: `ao_finalizar` é união de literais (discriminante
- * estrutural), não um enum de wire — o invariante de vocabulário não o cobra.
- * Passam por `t()` num `.map()`, que a varredura do i18n não enxerga: o
- * `EndForm.test.tsx` cobra a tradução de cada um.
+ * Intentionally LOCAL labels: `ao_finalizar` is a union of literals (a structural
+ * discriminant), not a wire enum — the vocabulary invariant does not cover it. …
  */
-export const ACOES_AO_FINALIZAR: ReadonlyArray<{ valor: TipoDeFinalizacao; rotulo: string }> = [
-  { valor: "nada", rotulo: "Nada (só encerra)" },
-  { valor: "ia", rotulo: "Devolver à IA" },
-  { valor: "skill", rotulo: "Chamar uma skill" },
-  { valor: "proximo_fluxo", rotulo: "Iniciar outro fluxo de atendimento" },
+export const COMPLETION_ACTIONS: ReadonlyArray<{ valor: FinishType; rotulo: string }> = [
+  { valor: "nada", rotulo: "Nothing (just ends)" },
+  { valor: "ia", rotulo: "Return to AI" },
+  { valor: "skill", rotulo: "Call a skill" },
+  { valor: "proximo_fluxo", rotulo: "Start another support flow" },
 ];
 
 export function EndForm({
@@ -44,42 +42,41 @@ export function EndForm({
   config: ConfigOf<"end">;
   onChange: (c: ConfigOf<"end">) => void;
   /**
-   * No ROTEIRO o desfecho é do motor (concluído ou esgotado, PR 2), e o que
-   * vale escolher é o que acontece ao concluir. No FOLLOW-UP é o contrário: o
-   * resultado é escolha, e "ao concluir" não existe para o relógio.
+   * In a SERVICE FLOW, the engine determines the outcome (completed or exhausted, PR 2),
+   * and the choice is what happens on completion. For FOLLOW-UPS, it is the reverse:
    */
   surface?: FollowupFlowSurface;
-  /** O roteiro aberto — não se encadeia nele mesmo (o motor ignoraria calado). */
+/** The open service flow — it cannot chain to itself (the engine would silently ignore it). */
   flowId?: string;
 }) {
-  const deRoteiro = surface === "atendimento";
+  const fromServiceFlow = surface === "atendimento";
   const t = useT();
   const [outcome, setOutcome] = useState(config.outcome);
   const [note, setNote] = useState(config.note ?? "");
-  const [finishTipo, setFinishTipo] = useState<TipoDeFinalizacao>(config.ao_finalizar?.tipo ?? "nada");
+  const [finishType, setFinishType] = useState<FinishType>(config.ao_finalizar?.tipo ?? "nada");
   const [finishPrompt, setFinishPrompt] = useState(
     config.ao_finalizar?.tipo === "ia" ? (config.ao_finalizar.prompt ?? "") : "",
   );
   const [finishSkill, setFinishSkill] = useState(
     config.ao_finalizar?.tipo === "skill" ? config.ao_finalizar.skill_name : "",
   );
-  const [finishFluxo, setFinishFluxo] = useState(
+  const [finishFlow, setFinishFlow] = useState(
     config.ao_finalizar?.tipo === "proximo_fluxo" ? config.ao_finalizar.fluxo : "",
   );
   const [error, setError] = useState<string | null>(null);
-  // Fluxos de atendimento elegíveis para encadear. `react-query` cacheia pela
-  // chave da superfície, então abrir vários nós Fim não refaz a busca.
-  const fluxos = useFollowupFlows({ surface: "atendimento", enabled: deRoteiro });
+// Eligible service flows to chain. `react-query` caches by surface key, so
+// opening several End nodes does not repeat the query.
+  const fluxos = useFollowupFlows({ surface: "atendimento", enabled: fromServiceFlow });
 
   const commit = (next: {
-    outcome: ResultadoDoFim;
+    outcome: EndResult;
     note: string;
-    finishTipo: TipoDeFinalizacao;
+    finishTipo: FinishType;
     finishPrompt: string;
     finishSkill: string;
     finishFluxo: string;
   }) => {
-    const aoFinalizar =
+    const onFinish =
       next.finishTipo === "nada"
         ? undefined
         : next.finishTipo === "ia"
@@ -90,28 +87,28 @@ export function EndForm({
     const candidate = {
       outcome: next.outcome,
       ...(next.note.trim() ? { note: next.note } : {}),
-      ...(aoFinalizar ? { ao_finalizar: aoFinalizar } : {}),
+      ...(onFinish ? { ao_finalizar: onFinish } : {}),
     };
     const parsed = endConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
     onChange(parsed.data);
   };
 
-  const state = { outcome, note, finishTipo, finishPrompt, finishSkill, finishFluxo };
+  const state = { outcome, note, finishTipo: finishType, finishPrompt, finishSkill, finishFluxo: finishFlow };
 
   return (
     <div className="space-y-3">
-      {!deRoteiro && (
+      {!fromServiceFlow && (
         <div className="space-y-2">
-          <Label htmlFor="end-outcome">{t("Resultado")}</Label>
+          <Label htmlFor="end-outcome">{t("Result")}</Label>
           <Select
             value={outcome}
             onValueChange={(v) => {
-              const next = v as ResultadoDoFim;
+              const next = v as EndResult;
               setOutcome(next);
               commit({ ...state, outcome: next });
             }}
@@ -120,9 +117,9 @@ export function EndForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {opcoes(RESULTADOS_DO_FIM).map(({ valor, rotulo }) => (
-                <SelectItem key={valor} value={valor}>
-                  {t(rotulo)}
+              {options(END_RESULTS).map(({ valor: value, rotulo: label }) => (
+                <SelectItem key={value} value={value}>
+                  {t(label)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -131,7 +128,7 @@ export function EndForm({
       )}
 
       <div className="space-y-2">
-        <Label htmlFor="end-note">{t("Nota (opcional)")}</Label>
+        <Label htmlFor="end-note">{t("Note (optional)")}</Label>
         <Textarea
           id="end-note"
           maxLength={200}
@@ -143,14 +140,14 @@ export function EndForm({
         />
       </div>
 
-      {deRoteiro && (
+      {fromServiceFlow && (
         <div className="space-y-2 border-t border-border pt-3">
-          <Label htmlFor="end-finish">{t("Ao concluir, o que fazer")}</Label>
+          <Label htmlFor="end-finish">{t("When it finishes, what to do")}</Label>
           <Select
-            value={finishTipo}
+            value={finishType}
             onValueChange={(v) => {
-              const next = v as TipoDeFinalizacao;
-              setFinishTipo(next);
+              const next = v as FinishType;
+              setFinishType(next);
               commit({ ...state, finishTipo: next });
             }}
           >
@@ -158,20 +155,20 @@ export function EndForm({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {ACOES_AO_FINALIZAR.map(({ valor, rotulo }) => (
-                <SelectItem key={valor} value={valor}>
-                  {t(rotulo)}
+              {COMPLETION_ACTIONS.map(({ valor: value, rotulo: label }) => (
+                <SelectItem key={value} value={value}>
+                  {t(label)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <p className="text-xs text-text-muted">
-            {t("Vale para o fluxo de atendimento: o que acontece quando o cliente completa as perguntas.")}
+            {t("Applies to the support flow: what happens when the client finishes the questions.")}
           </p>
 
-          {finishTipo === "ia" && (
+          {finishType === "ia" && (
             <div className="space-y-2">
-              <Label htmlFor="end-finish-prompt">{t("Orientação para a IA (opcional)")}</Label>
+              <Label htmlFor="end-finish-prompt">{t("Guidance for the AI (optional)")}</Label>
               <Textarea
                 id="end-finish-prompt"
                 maxLength={1000}
@@ -184,9 +181,9 @@ export function EndForm({
             </div>
           )}
 
-          {finishTipo === "skill" && (
+          {finishType === "skill" && (
             <div className="space-y-2">
-              <Label htmlFor="end-finish-skill">{t("Nome da skill")}</Label>
+              <Label htmlFor="end-finish-skill">{t("Skill name")}</Label>
               <Input
                 id="end-finish-skill"
                 maxLength={80}
@@ -197,19 +194,19 @@ export function EndForm({
                 }}
               />
               <p className="text-xs text-text-muted">
-                {t("Ex.: fechamento-pagamento, catalogo-apresentacao.")}
+                {t("E.g.: payment-closing, catalog-presentation.")}
               </p>
             </div>
           )}
 
-          {finishTipo === "proximo_fluxo" && (
+          {finishType === "proximo_fluxo" && (
             <div className="space-y-2">
-              <Label htmlFor="end-finish-fluxo">{t("Próximo fluxo")}</Label>
+              <Label htmlFor="end-finish-fluxo">{t("Next flow")}</Label>
               <Select
-                value={finishFluxo || "__none__"}
+                value={finishFlow || "__none__"}
                 onValueChange={(v) => {
                   const next = v === "__none__" ? "" : v;
-                  setFinishFluxo(next);
+                  setFinishFlow(next);
                   commit({ ...state, finishFluxo: next });
                 }}
               >
@@ -217,7 +214,7 @@ export function EndForm({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="__none__">{t("Escolha um fluxo")}</SelectItem>
+                  <SelectItem value="__none__">{t("Choose a flow")}</SelectItem>
                   {(fluxos.data ?? [])
                     .filter((f) => f.status === "active" && f.id !== flowId)
                     .map((f) => (
@@ -229,7 +226,7 @@ export function EndForm({
               </Select>
               <p className="text-xs text-text-muted">
                 {t(
-                  "Quando este fluxo terminar, o próximo começa sozinho — o que o cliente já respondeu segue valendo.",
+                  "When this flow finishes, the next one starts on its own — what the client already answered still applies.",
                 )}
               </p>
             </div>

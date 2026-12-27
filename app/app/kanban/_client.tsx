@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useActiveOrg } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 
-import { ImportarLeads } from "./_components/ImportarLeads";
+import { ImportLeads } from "./_components/ImportLeads";
 import { EmptyPipeline } from "@/components/empty";
 import {
   AlertDialog,
@@ -32,9 +32,9 @@ import {
   Plus,
   Trash,
 } from "@/lib/ui/icons";
-import { useArquivarFunil, useCriarFunil, useEditarFunil } from "@/hooks/pipelines/usePipelines";
+import { useArchivePipeline, useCreatePipeline, useEditPipeline } from "@/hooks/pipelines/usePipelines";
 
-export interface FunilDaLista {
+export interface PipelineListItem {
   id: string;
   name: string;
   slug: string;
@@ -44,15 +44,9 @@ export interface FunilDaLista {
   is_client_pipeline?: boolean;
 }
 
-/**
- * O vizinho DE CIMA depois de mover o funil uma casa (`null` = primeiro da lista).
- *
- * É o que o PATCH espera: quem clica na seta sabe onde o funil vai parar, não
- * qual fração de `position` isso vira. Subir uma casa é "passar a ficar depois de
- * quem estava DUAS casas acima" — daí o `i - 2`.
- */
-export function vizinhoAoMover(
-  funis: FunilDaLista[],
+/** O vizinho DE CIMA depois de mover o funil uma casa (`null` = primeiro da lista). */
+export function neighborWhenMoving(
+  funis: PipelineListItem[],
   i: number,
   direcao: "subir" | "descer",
 ): string | null {
@@ -60,44 +54,25 @@ export function vizinhoAoMover(
   return funis[i + 1]?.id ?? null;
 }
 
-/**
- * O `id` do `<ul>` da gaveta de arquivados — o que o botão da gaveta controla.
- *
- * O `aria-expanded` já dizia QUE a gaveta abre; não dizia QUAL lista abriu. Com
- * `aria-controls`, quem usa leitor de tela vai direto para a lista em vez de
- * procurá-la depois do clique. O atributo aponta para um id, então o id precisa
- * existir no `<ul>` — é este par que o teste de tela cobra.
- */
+/** O `id` do `<ul>` da gaveta de arquivados — o que o botão da gaveta controla. */
 const ID_DA_LISTA_DE_ARQUIVADOS = "funis-arquivados";
 
-/**
- * A mensagem que a rota escreveu, ou uma frase honesta quando não há nenhuma.
- *
- * ⚠️ NUNCA INVENTAR TEXTO NO LUGAR DA RECUSA. As mensagens de
- * `lib/pipelines/pipeline-editing.ts` são a única coisa que explica ao dono da
- * operação POR QUE o funil não pode ser arquivado (formulário apontando para ele,
- * automação ativa, funil padrão). Trocá-las por "erro ao arquivar" transformaria
- * uma instrução acionável em um beco sem saída.
- */
+/** A mensagem que a rota escreveu, ou uma frase honesta quando não há nenhuma. */
 function textoDoErro(e: unknown, t: (texto: string) => string): string {
   if (e instanceof ApiError) return t(e.message);
   if (e instanceof Error && e.message) return e.message;
-  return t("Não consegui completar essa ação. Tente de novo.");
+  return t("I couldn't complete that action. Try again.");
 }
 
-export function FunisClient({
+export function PipelinesClient({
   funis: funisDoServidor,
   arquivados: arquivadosDoServidor,
   podeGerenciar,
   podeImportar,
 }: {
-  funis: FunilDaLista[];
-  /**
-   * O que foi arquivado (#979) — SEPARADO dos vivos, nunca concatenado. É
-   * `funis` que alimenta a lista de trabalho e o seletor de destino da
-   * importação; funil arquivado ali seria destino que não existe mais.
-   */
-  arquivados: FunilDaLista[];
+  funis: PipelineListItem[];
+  /** O que foi arquivado (#979) — SEPARADO dos vivos, nunca concatenado. */
+  arquivados: PipelineListItem[];
   /** Espelha o `requireRole("manager")` das rotas — ver o comentário da page. */
   podeGerenciar: boolean;
   /** Espelha o `requireRole("agent")` de `POST /api/v1/leads/import`. */
@@ -106,46 +81,28 @@ export function FunisClient({
   const t = useT();
   /**
    * O funil de clientes só tem efeito com a regra "Clientes pela agenda" ligada
-   * (migration 0262): desligada, o roteamento ignora a marca. Botão e selo
-   * somem, e a marca gravada fica — volta a valer quando alguém religar.
-   * Mostrar o controle com a regra desligada seria oferecer o que o motor
-   * ignora.
+   * (migration 0262): desligada, o roteamento ignora a marca.
    */
   // As DUAS regras de "é cliente" mantêm o funil de clientes em uso: a da agenda
-  // (migration 0262) e a da venda (#3644). Com qualquer uma ligada, marcar um
-  // funil como de clientes deixa de ser um controle decorativo.
+  // (migration 0262) e a da venda (#3644).
   const orgAtiva = useActiveOrg();
   const clientesLigado =
     orgAtiva?.cliente_pela_agenda === true || orgAtiva?.cliente_pela_venda === true;
-  /**
-   * ⚠️ A LISTA VEM DO SERVIDOR E É ATUALIZADA PELO CORPO DA RESPOSTA.
-   *
-   * As rotas releem os funis do banco antes de responder, então aplicar o corpo
-   * é mostrar o que o banco tem — sem depender de o `router.refresh()` vencer a
-   * corrida contra os prefetches RSC da barra lateral (medido: numa rodada o
-   * rename apareceu em 0,6s, noutra não apareceu em 7s, mesmo build). O ajuste
-   * abaixo mantém as props no comando quando é o SERVIDOR que traz novidade —
-   * navegação, refresh, outra aba.
-   */
-  const [funis, setFunis] = useState<FunilDaLista[]>(funisDoServidor);
-  const [arquivados, setArquivados] = useState<FunilDaLista[]>(arquivadosDoServidor);
-  const [ultimoDoServidor, setUltimoDoServidor] = useState<FunilDaLista[]>(funisDoServidor);
+  /** ⚠️ A LISTA VEM DO SERVIDOR E É ATUALIZADA PELO CORPO DA RESPOSTA. */
+  const [funis, setFunis] = useState<PipelineListItem[]>(funisDoServidor);
+  const [arquivados, setArquivados] = useState<PipelineListItem[]>(arquivadosDoServidor);
+  const [ultimoDoServidor, setUltimoDoServidor] = useState<PipelineListItem[]>(funisDoServidor);
   // Ajuste DURANTE o render, não em efeito: é o padrão do React para "a prop
-  // mudou, reponha o estado" e não dispara render em cascata (o efeito
-  // equivalente dispara — o compilador avisa, e com razão).
-  //
-  // Uma comparação só para as DUAS listas: elas saem da mesma consulta do
-  // servidor, então mudam juntas. Guardar um "último" para cada uma daria duas
-  // fontes de verdade sobre o mesmo render.
+  // mudou, reponha o estado" e não dispara render em cascata (o efeito …
   if (funisDoServidor !== ultimoDoServidor) {
     setUltimoDoServidor(funisDoServidor);
     setFunis(funisDoServidor);
     setArquivados(arquivadosDoServidor);
   }
 
-  const criar = useCriarFunil();
-  const editar = useEditarFunil();
-  const arquivar = useArquivarFunil();
+  const criar = useCreatePipeline();
+  const editar = useEditPipeline();
+  const arquivar = useArchivePipeline();
 
   const [novo, setNovo] = useState<string | null>(null);
   const [renomeando, setRenomeando] = useState<{ id: string; nome: string } | null>(null);
@@ -156,15 +113,8 @@ export function FunisClient({
 
   const ocupado = criar.isPending || editar.isPending || arquivar.isPending;
 
-  /**
-   * As DUAS listas vêm de toda resposta, e as duas se aplicam juntas.
-   *
-   * Aplicar só `pipelines` deixaria a gaveta do arquivo mostrando o estado
-   * anterior — o funil que acabou de sair do arquivo continuaria lá, e clicar de
-   * novo levaria um 404. É o mesmo motivo de a tela aplicar o corpo em vez de
-   * esperar o `router.refresh()`: o corpo JÁ é o que o banco tem.
-   */
-  function aplicarResposta(r: { data: { pipelines: FunilDaLista[]; arquivados: FunilDaLista[] } }) {
+  /** As DUAS listas vêm de toda resposta, e as duas se aplicam juntas. */
+  function aplicarResposta(r: { data: { pipelines: PipelineListItem[]; arquivados: PipelineListItem[] } }) {
     setFunis(r.data.pipelines);
     setArquivados(r.data.arquivados);
   }
@@ -212,13 +162,7 @@ export function FunisClient({
     );
   }
 
-  /**
-   * Excluir de vez a partir da GAVETA do arquivo.
-   *
-   * Mesma rota do "Excluir de vez" da lista viva (`DELETE ?definitivo=1`), com
-   * um painel de confirmação próprio: a recusa precisa aparecer ao lado do botão
-   * que a provocou, e o painel da lista viva vive dentro de outro `<li>`.
-   */
+  /** Excluir de vez a partir da GAVETA do arquivo. */
   function excluirDoArquivo(id: string) {
     setErro(null);
     arquivar.mutate(
@@ -243,35 +187,23 @@ export function FunisClient({
           if (e.key === "Enter") criarFunil();
           if (e.key === "Escape") setNovo(null);
         }}
-        placeholder={t("Nome do funil — ex.: Consultas, Obras, Matrículas")}
-        aria-label={t("Nome do novo funil")}
+        placeholder={t("Pipeline name — e.g.: Consultations, Construction, Enrollments")}
+        aria-label={t("New pipeline name")}
         data-testid="nome-do-novo-funil"
         disabled={ocupado}
       />
       <div className="flex gap-2">
         <Button onClick={criarFunil} disabled={ocupado || !novo.trim()} data-testid="confirmar-novo-funil">
-          {t("Criar funil")}
+          {t("Create pipeline")}
         </Button>
         <Button variant="ghost" onClick={() => setNovo(null)} disabled={ocupado}>
-          {t("Cancelar")}
+          {t("Cancel")}
         </Button>
       </div>
     </Card>
   );
 
-  /**
-   * A GAVETA DO ARQUIVO (#979) — a porta de volta que não existia.
-   *
-   * Até aqui, arquivar era via de mão única pela tela: o funil sumia da lista e
-   * não havia onde vê-lo, trazê-lo de volta ou excluí-lo — "tenho funis
-   * arquivados que não consigo deletar", nas palavras de quem abriu a issue.
-   *
-   * ⚠️ FECHADA POR PADRÃO, E FORA DA LISTA PRINCIPAL. O arquivo é o passado da
-   * operação: quem abre esta tela quer os funis que estão em uso, e uma lista
-   * misturada faria o operador escolher por engano um funil que não recebe mais
-   * negócio. Some inteira quando não há nada arquivado — gaveta vazia é ruído
-   * permanente por um gesto que se faz uma vez por ano.
-   */
+  /** A GAVETA DO ARQUIVO (#979) — a porta de volta que não existia. */
   const gavetaDeArquivados = podeGerenciar && arquivados.length > 0 && (
     <div className="flex flex-col gap-2" data-testid="arquivados">
       <Button
@@ -284,7 +216,7 @@ export function FunisClient({
         data-testid="arquivados-abrir"
       >
         <Archive size={16} className="mr-2" aria-hidden />
-        {t("Funis arquivados")} ({arquivados.length})
+        {t("Archived pipelines")} ({arquivados.length})
         {arquivoAberto ? (
           <CaretUp size={16} className="ml-2" aria-hidden />
         ) : (
@@ -296,7 +228,7 @@ export function FunisClient({
         <>
           <p className="text-xs text-muted-foreground" data-testid="arquivados-explicacao">
             {t(
-              "Funil arquivado não aparece na lista nem recebe negócio novo. Abrir é leitura: nada muda até você tirar do arquivo. Traga de volta para usar outra vez, ou exclua de vez para liberar o nome.",
+              "An archived pipeline doesn't appear in the list or receive new deals. Opening it is read-only: nothing changes until you unarchive it. Bring it back to use it again, or delete it permanently to free up the name.",
             )}
           </p>
           <ul
@@ -324,7 +256,7 @@ export function FunisClient({
                     <Link
                       href={`/app/pipelines/${funil.id}`}
                       className="min-h-6 min-w-0 flex-1 truncate py-0.5 text-sm text-muted-foreground underline-offset-2 hover:text-text hover:underline"
-                      aria-label={`${t("Abrir")} «${funil.name}» ${t("sem tirar do arquivo")}`}
+                      aria-label={`${t("Open")} «${funil.name}» ${t("without unarchiving")}`}
                       data-testid={`abrir-arquivado-${funil.id}`}
                     >
                       {funil.name}
@@ -339,7 +271,7 @@ export function FunisClient({
                         data-testid={`desarquivar-${funil.id}`}
                       >
                         <ArrowBendUpLeft size={16} className="mr-1" aria-hidden />{" "}
-                        {t("Tirar do arquivo")}
+                        {t("Unarchive")}
                       </Button>
                       <Button
                         variant="ghost"
@@ -351,7 +283,7 @@ export function FunisClient({
                         disabled={ocupado}
                         data-testid={`excluir-arquivado-${funil.id}`}
                       >
-                        <Trash size={16} className="mr-1" aria-hidden /> {t("Excluir de vez")}
+                        <Trash size={16} className="mr-1" aria-hidden /> {t("Delete permanently")}
                       </Button>
                     </div>
                   </div>
@@ -367,7 +299,7 @@ export function FunisClient({
 
                   {/*
                     `AlertDialog`, e não `Card`: é o padrão que
-                    `docs/doctrine/destrutivo-pede-confirmacao.md` (§Como aplicar)
+                    `docs/doctrine/destructive-requests-confirmation.md` (§Como aplicar)
                     fixa para o clique que apaga, o mesmo do quadro
                     (`KanbanCardActions`). O `Card` avisava, mas o foco ficava
                     solto na página e o leitor de tela continuava lendo a lista
@@ -386,19 +318,18 @@ export function FunisClient({
                     >
                       <AlertDialogHeader>
                         <AlertDialogTitle>
-                          {t("Excluir de vez")} «{funil.name}»?
+                          {t("Delete permanently")} «{funil.name}»?
                         </AlertDialogTitle>
                         <AlertDialogDescription>
                           {t(
-                            "Isso não tem volta: o funil e as etapas dele somem. Se ele já recebeu negócio, a exclusão é recusada e ele continua arquivado.",
+                            "This can't be undone: the pipeline and its stages disappear. If it has already received a deal, the deletion is refused and it stays archived.",
                           )}
                         </AlertDialogDescription>
                       </AlertDialogHeader>
 
                       {excluindoAqui?.erro && (
                         // A recusa da rota, INTEIRA: é ela que diz quantos
-                        // negócios o funil tem, ou qual formulário aponta para
-                        // ele. Trocá-la por "erro ao excluir" seria um beco.
+                        // negócios o funil tem, ou qual formulário aponta para …
                         <p
                           className="text-sm leading-relaxed"
                           data-testid={`excluir-erro-${funil.id}`}
@@ -412,7 +343,7 @@ export function FunisClient({
                           disabled={ocupado}
                           data-testid={`excluir-cancelar-${funil.id}`}
                         >
-                          {t("Cancelar")}
+                          {t("Cancel")}
                         </AlertDialogCancel>
                         {/*
                           `preventDefault` porque o `AlertDialogAction` fecha o
@@ -430,7 +361,7 @@ export function FunisClient({
                             excluirDoArquivo(funil.id);
                           }}
                         >
-                          {t("Excluir de vez")}
+                          {t("Delete permanently")}
                         </AlertDialogAction>
                       </AlertDialogFooter>
                     </AlertDialogContent>
@@ -450,14 +381,11 @@ export function FunisClient({
         {formularioDeCriacao}
         {novo === null && (
           // ⚠️ O BOTÃO CRIA AQUI MESMO. O texto anterior mandava "Ir para
-          // Configurações", e lá a tela de funis mandava de volta para o quadro:
-          // pingue-pongue fechado, com o usuário procurando um botão que não
-          // existia em lugar nenhum. Este é o estado de toda instalação em que o
-          // gatilho de seed não rodou.
+          // Configurações", e lá a tela de funis mandava de volta para o quadro …
           <EmptyPipeline
             primary={
               podeGerenciar
-                ? { label: t("Criar meu primeiro funil"), onClick: () => setNovo("") }
+                ? { label: t("Create my first pipeline"), onClick: () => setNovo("") }
                 : undefined
             }
           />
@@ -483,10 +411,10 @@ export function FunisClient({
               lista que se escolhe o funil, e a planilha precisa de um destino.
               Uma rota nova exigiria um item de menu para uma coisa que se faz
               uma vez por mês — ruído permanente para um gesto ocasional. */}
-          {podeImportar ? <ImportarLeads funis={funis} /> : null}
+          {podeImportar ? <ImportLeads funis={funis} /> : null}
           {podeGerenciar && novo === null ? (
             <Button onClick={() => setNovo("")} disabled={ocupado} data-testid="novo-funil" className="w-full sm:w-auto">
-              <Plus size={16} className="mr-2" aria-hidden /> {t("Novo funil")}
+              <Plus size={16} className="mr-2" aria-hidden /> {t("New pipeline")}
             </Button>
           ) : null}
         </div>
@@ -524,20 +452,20 @@ export function FunisClient({
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`${t("Subir")} «${funil.name}» ${t("na lista")}`}
+                      aria-label={`${t("Move up")} «${funil.name}» ${t("in the list")}`}
                       data-testid={`subir-${funil.id}`}
                       disabled={ocupado || i === 0}
-                      onClick={() => aplicar(funil.id, { depois_de: vizinhoAoMover(funis, i, "subir") })}
+                      onClick={() => aplicar(funil.id, { depois_de: neighborWhenMoving(funis, i, "subir") })}
                     >
                       <CaretUp size={16} aria-hidden />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
-                      aria-label={`${t("Descer")} «${funil.name}» ${t("na lista")}`}
+                      aria-label={`${t("Move down")} «${funil.name}» ${t("in the list")}`}
                       data-testid={`descer-${funil.id}`}
                       disabled={ocupado || i === funis.length - 1}
-                      onClick={() => aplicar(funil.id, { depois_de: vizinhoAoMover(funis, i, "descer") })}
+                      onClick={() => aplicar(funil.id, { depois_de: neighborWhenMoving(funis, i, "descer") })}
                     >
                       <CaretDown size={16} aria-hidden />
                     </Button>
@@ -563,7 +491,7 @@ export function FunisClient({
                           if (e.key === "Enter") aplicar(funil.id, { name: renomeandoAqui.nome });
                           if (e.key === "Escape") setRenomeando(null);
                         }}
-                        aria-label={`${t("Novo nome de")} «${funil.name}»`}
+                        aria-label={`${t("New name for")} «${funil.name}»`}
                         data-testid={`nome-${funil.id}`}
                         disabled={ocupado}
                       />
@@ -573,10 +501,10 @@ export function FunisClient({
                         disabled={ocupado || !renomeandoAqui.nome.trim()}
                         data-testid={`salvar-nome-${funil.id}`}
                       >
-                        {t("Salvar")}
+                        {t("Save")}
                       </Button>
                       <Button variant="ghost" size="sm" onClick={() => setRenomeando(null)} disabled={ocupado}>
-                        {t("Cancelar")}
+                        {t("Cancel")}
                       </Button>
                     </div>
                   ) : (
@@ -589,12 +517,12 @@ export function FunisClient({
                         <span className="text-sm font-medium group-hover:underline">{funil.name}</span>
                         {funil.is_default && (
                           <Badge variant="secondary" className="text-[10px]">
-                            {t("Padrão")}
+                            {t("Default")}
                           </Badge>
                         )}
                         {clientesLigado && funil.is_client_pipeline && (
                           <Badge variant="secondary" className="text-[10px]">
-                            {t("Clientes")}
+                            {t("Clients")}
                           </Badge>
                         )}
                       </span>
@@ -624,7 +552,7 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`renomear-${funil.id}`}
                     >
-                      <PencilSimple size={16} className="mr-1" aria-hidden /> {t("Renomear")}
+                      <PencilSimple size={16} className="mr-1" aria-hidden /> {t("Rename")}
                     </Button>
                     {!funil.is_default && (
                       <Button
@@ -634,7 +562,7 @@ export function FunisClient({
                         disabled={ocupado}
                         data-testid={`padrao-${funil.id}`}
                       >
-                        <Check size={16} className="mr-1" aria-hidden /> {t("Tornar padrão")}
+                        <Check size={16} className="mr-1" aria-hidden /> {t("Make default")}
                       </Button>
                     )}
                     {/*
@@ -655,8 +583,8 @@ export function FunisClient({
                       >
                         <Check size={16} className="mr-1" aria-hidden />{" "}
                         {funil.is_client_pipeline
-                          ? t("Deixar de ser funil de clientes")
-                          : t("Funil de clientes")}
+                          ? t("Stop being the client pipeline")
+                          : t("Client pipeline")}
                       </Button>
                     )}
                     <Button
@@ -669,7 +597,7 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`arquivar-${funil.id}`}
                     >
-                      <Archive size={16} className="mr-1" aria-hidden /> {t("Arquivar")}
+                      <Archive size={16} className="mr-1" aria-hidden /> {t("Archive")}
                     </Button>
                   </div>
                 )}
@@ -691,9 +619,9 @@ export function FunisClient({
                     </p>
                   ) : (
                     <p className="text-sm leading-relaxed">
-                      {t("Arquivar")} «{funil.name}»?{" "}
+                      {t("Archive")} «{funil.name}»?{" "}
                       {t(
-                        "Ele sai desta lista e para de receber negócio novo. O histórico continua guardado, e nada é apagado.",
+                        "It leaves this list and stops receiving new deals. The history stays saved, and nothing is deleted.",
                       )}
                     </p>
                   )}
@@ -704,7 +632,7 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`arquivar-confirmar-${funil.id}`}
                     >
-                      {t("Arquivar")}
+                      {t("Archive")}
                     </Button>
                     {/* Excluir de vez só passa no funil que NUNCA recebeu negócio.
                         A tela não sabe disso antes de perguntar — e não precisa
@@ -718,10 +646,10 @@ export function FunisClient({
                       disabled={ocupado}
                       data-testid={`excluir-${funil.id}`}
                     >
-                      {t("Excluir de vez")}
+                      {t("Delete permanently")}
                     </Button>
                     <Button variant="ghost" size="sm" onClick={() => setArquivando(null)} disabled={ocupado}>
-                      {t("Cancelar")}
+                      {t("Cancel")}
                     </Button>
                   </div>
                 </Card>
@@ -745,16 +673,16 @@ export function FunisClient({
       {clientesLigado ? (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="funis-rodape-clientes">
           {t(
-            "Quem já tem atendimento marcado entra pelo funil de clientes. Sem um funil marcado, entra pelo padrão.",
+            "Anyone who already has an appointment scheduled enters through the client pipeline. Without a pipeline marked, they enter through the default one.",
           )}
         </p>
       ) : (
         <p className="mt-4 text-xs text-muted-foreground" data-testid="funis-rodape-clientes">
           {t(
-            "Para separar quem já é cliente, ligue “Clientes pela agenda” em Configurações › Tipos de agendamento. Enquanto estiver desligado, todo contato novo entra pelo funil padrão.",
+            "To separate out who's already a client, turn on “Clients by calendar” in Settings › Appointment types. While it's off, every new contact enters through the default pipeline.",
           )}{" "}
           <Link href="/app/settings/tenant/agenda" className="underline" data-testid="funis-rodape-ligar">
-            {t("Abrir Tipos de agendamento")}
+            {t("Open Appointment types")}
           </Link>
         </p>
       )}

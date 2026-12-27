@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import Link from "next/link";
@@ -12,9 +12,7 @@ import { CaretLeft } from "@/lib/ui/icons";
 import { useAdminAuditEntry } from "@/hooks/useAdminAuditEntry";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function maskEmail(email: string | null | undefined): string {
   if (!email) return "—";
@@ -57,20 +55,16 @@ function resourceDeepLink(
   }
 }
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface AuditDetailClientProps {
   entryId: string;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading, isError } = useAdminAuditEntry(entryId);
   const detail = data?.data;
@@ -90,7 +84,7 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
   if (isError || !detail) {
     return (
       <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-6 py-10 text-center text-sm text-destructive">
-        {t("Entrada de audit não encontrada.")}
+        {t("Audit entry not found.")}
       </div>
     );
   }
@@ -142,7 +136,7 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
             <Row label="Request ID" value={entry.request_id ?? "—"} mono />
             <Row label="Resource Type" value={entry.resource_type ?? "—"} />
             <Row label="Resource ID" value={entry.resource_id ?? "—"} mono />
-            <Row label="Bypassed RLS" value={entry.bypassed_rls ? t("Sim") : t("Não")} />
+            <Row label="Bypassed RLS" value={entry.bypassed_rls ? t("Yes") : t("No")} />
             <Row label="Actor IP" value={entry.actor_ip ?? "—"} mono />
             <Row
               label="User Agent"
@@ -166,7 +160,7 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
               <p className="text-sm text-muted-foreground">
                 {entry.actor_user_id
                   ? `ID: ${entry.actor_user_id}`
-                  : t("Sem actor registrado")}
+                  : t("No actor recorded")}
               </p>
             )}
           </div>
@@ -176,13 +170,13 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
             <div className="rounded-md border p-4 space-y-2">
               <h2 className="text-sm font-medium">Tenant</h2>
               <div className="space-y-1 text-sm">
-                <Row label={t("Nome")} value={tenant.display_name} />
+                <Row label={t("Name")} value={tenant.display_name} />
                 <Row label="Slug" value={tenant.slug} mono />
                 <Row label={t("Status")} value={tenant.status} />
               </div>
               <Button asChild variant="outline" size="sm" className="mt-2">
                 <Link href={`/admin/tenants/${tenant.id}`}>
-                  {t("Ver tenant")}
+                  {t("View tenant")}
                 </Link>
               </Button>
             </div>
@@ -191,14 +185,14 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
           {/* Resource deep link */}
           {deepLink && (
             <div className="rounded-md border p-4">
-              <h2 className="text-sm font-medium mb-2">{t("Recurso")}</h2>
+              <h2 className="text-sm font-medium mb-2">{t("Resource")}</h2>
               <p className="text-sm text-muted-foreground mb-3">
                 {entry.resource_type}&nbsp;·&nbsp;
                 <span className="font-mono">{entry.resource_id}</span>
               </p>
               <Button asChild variant="outline" size="sm">
                 <Link href={deepLink}>
-                  {t("Abrir recurso")}
+                  {t("Open resource")}
                 </Link>
               </Button>
             </div>
@@ -209,9 +203,7 @@ export function AuditDetailClient({ entryId }: AuditDetailClientProps) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Row helper
-// ---------------------------------------------------------------------------
 
 function Row({
   label,

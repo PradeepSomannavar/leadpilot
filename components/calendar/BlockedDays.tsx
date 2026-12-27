@@ -1,0 +1,306 @@
+"use client";
+/** A tela dos dias fora da rotina — os que FECHAM e os que ABREM. */
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+
+import { showApiError } from "@/components/feedback/ApiErrorToast";
+import { Button } from "@/components/ui/button";
+import { useT } from "@/hooks/i18n/useT";
+import { apiClient } from "@/lib/api/client";
+
+/**
+ * Os três gestos da tela. Os dois FECHAR mandam `is_unavailable: true`; o que
+ * muda entre eles é só a faixa (o dia inteiro ou a que a pessoa escolheu).
+ */
+type Modo = "fechar" | "fechar-horas" | "abrir";
+
+type Excecao = {
+  id: string;
+  exception_date: string;
+  is_unavailable: boolean;
+  start_minute: number;
+  end_minute: number;
+  reason: string | null;
+};
+
+const DIA_INTEIRO = { start_minute: 0, end_minute: 1440 };
+
+/** Um ano de repetição semanal, e o motivo é o dedo escorregando na data: */
+const TETO_DA_REPETICAO = 53;
+
+function ehDiaInteiro(e: Excecao): boolean {
+  return e.start_minute === DIA_INTEIRO.start_minute && e.end_minute === DIA_INTEIRO.end_minute;
+}
+
+/** "0..1440" vira "o dia todo"; o resto vira "09:00–12:00". */
+function faixa(e: Excecao, t: (s: string) => string): string {
+  if (ehDiaInteiro(e)) return t("all day");
+  const hhmm = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  return `${hhmm(e.start_minute)}–${hhmm(e.end_minute)}`;
+}
+
+/** As datas de uma repetição SEMANAL, da primeira até o limite, inclusive. */
+function datasSemanais(inicio: string, ate: string, teto: number): string[] {
+  const fim = new Date(`${ate}T12:00:00Z`).getTime();
+  const datas: string[] = [];
+  for (let d = new Date(`${inicio}T12:00:00Z`); d.getTime() <= fim; d.setUTCDate(d.getUTCDate() + 7)) {
+    if (datas.length >= teto) break;
+    datas.push(d.toISOString().slice(0, 10));
+  }
+  return datas;
+}
+
+/** "14:00" vira 840 — o caminho inverso do `faixa` acima. */
+function emMinutos(hhmm: string): number {
+  const [h = "0", m = "0"] = hhmm.split(":");
+  return Number(h) * 60 + Number(m);
+}
+
+export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
+  const t = useT();
+  const qc = useQueryClient();
+  const [data, setData] = useState("");
+  const [motivo, setMotivo] = useState("");
+  const [modo, setModo] = useState<Modo>("fechar");
+  const [de, setDe] = useState("08:00");
+  const [ate, setAte] = useState("12:00");
+  const [repetirAte, setRepetirAte] = useState("");
+  const [resultado, setResultado] = useState<{ criados: number; pulados: number } | null>(null);
+
+  const abrindo = modo === "abrir";
+  // Abrir e fechar só algumas horas pedem a faixa; fechar o dia não.
+  const comFaixa = modo !== "fechar";
+  // O CHECK do banco é `end_minute > start_minute`; barrar aqui troca um 422 por
+  // um botão que não deixa errar.
+  const faixaInvalida = comFaixa && emMinutos(ate) <= emMinutos(de);
+
+  const query = useQuery({
+    queryKey: ["agenda", "excecoes"],
+    queryFn: async () =>
+      (await apiClient.get<{ data: Excecao[] }>("/api/v1/agenda/excecoes")).data,
+  });
+
+  const lista = query.data ?? [];
+
+  const invalidar = () => {
+    // A agenda também muda: um dia fechado tira horários da consulta.
+    void qc.invalidateQueries({ queryKey: ["agenda"] });
+  };
+
+  const criar = useMutation({
+    mutationFn: async () => {
+      // "Fechar o dia" segue mandando o dia INTEIRO: é o caminho de feriado e
+      // férias, e a regressão mais cara seria um dia de férias virar meio dia.
+      const faixa = comFaixa
+        ? { start_minute: emMinutos(de), end_minute: emMinutos(ate) }
+        : DIA_INTEIRO;
+      const alvos = repetirAte ? datasSemanais(data, repetirAte, TETO_DA_REPETICAO) : [data];
+
+      // O QUE JÁ EXISTE É PULADO, e não recusado.
+      const jaTem = new Set(
+        lista
+          .filter((e) => e.is_unavailable === !abrindo)
+          .map((e) => `${e.exception_date}|${e.start_minute}|${e.end_minute}`),
+      );
+      const novos = alvos.filter(
+        (d) => !jaTem.has(`${d}|${faixa.start_minute}|${faixa.end_minute}`),
+      );
+
+      // Em série, e não em paralelo: são poucas requisições e o servidor de
+      // quem se auto-hospeda é pequeno.
+      for (const dia of novos) {
+        await apiClient.post("/api/v1/agenda/excecoes", {
+          exception_date: dia,
+          is_unavailable: !abrindo,
+          ...faixa,
+          ...(motivo.trim() ? { reason: motivo.trim() } : {}),
+        });
+      }
+      return { criados: novos.length, pulados: alvos.length - novos.length };
+    },
+    onSuccess: (r) => {
+      setData("");
+      setMotivo("");
+      setRepetirAte("");
+      setResultado(r);
+      invalidar();
+    },
+    onError: showApiError,
+  });
+
+  const remover = useMutation({
+    mutationFn: (id: string) => apiClient.delete("/api/v1/agenda/excecoes", { id }),
+    onSuccess: invalidar,
+    onError: showApiError,
+  });
+
+  return (
+    <section className="space-y-3 rounded-xl border p-4" data-testid="dias-bloqueados">
+      <h2 className="font-semibold">{t("Days outside the routine")}</h2>
+      <p className="text-sm text-text-muted">
+        {t(
+          "Close a day (holiday, vacation, trip) or open a day that your weekly schedule doesn't cover. On a closed day, the system stops offering time slots, and anything already booked stays booked, so you can decide what to do with each one.",
+        )}
+      </p>
+
+      {podeEditar ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block">
+            <span className="block text-sm">{t("What to do")}</span>
+            <select
+              aria-label={t("What to do")}
+              className="mt-1 rounded-md border p-2"
+              data-testid="modo-do-dia"
+              value={modo}
+              onChange={(e) =>
+                setModo(
+                  e.target.value === "abrir"
+                    ? "abrir"
+                    : e.target.value === "fechar-horas"
+                      ? "fechar-horas"
+                      : "fechar",
+                )
+              }
+            >
+              <option value="fechar">{t("Close the day")}</option>
+              <option value="fechar-horas">{t("Close only a few hours")}</option>
+              <option value="abrir">{t("Open for service")}</option>
+            </select>
+          </label>
+          <label className="block">
+            <span className="block text-sm">{t("Day")}</span>
+            <input
+              aria-label={t("Day")}
+              className="mt-1 rounded-md border p-2"
+              type="date"
+              value={data}
+              onChange={(e) => {
+                setData(e.target.value);
+                setResultado(null);
+              }}
+            />
+          </label>
+          {comFaixa ? (
+            <>
+              <label className="block">
+                <span className="block text-sm">{t("From")}</span>
+                <input
+                  aria-label={t("From")}
+                  className="mt-1 rounded-md border p-2"
+                  type="time"
+                  value={de}
+                  onChange={(e) => setDe(e.target.value)}
+                />
+              </label>
+              <label className="block">
+                <span className="block text-sm">{t("Until")}</span>
+                <input
+                  aria-label={t("Until")}
+                  className="mt-1 rounded-md border p-2"
+                  type="time"
+                  value={ate}
+                  onChange={(e) => setAte(e.target.value)}
+                />
+              </label>
+            </>
+          ) : null}
+          <label className="block flex-1">
+            <span className="block text-sm">{t("Reason (optional)")}</span>
+            <input
+              aria-label={t("Reason (optional)")}
+              className="mt-1 w-full rounded-md border p-2"
+              maxLength={200}
+              placeholder={t("E.g.: holiday")}
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="block text-sm">{t("Repeat every week until (optional)")}</span>
+            <input
+              aria-label={t("Repeat every week until (optional)")}
+              className="mt-1 rounded-md border p-2"
+              type="date"
+              min={data || undefined}
+              value={repetirAte}
+              onChange={(e) => setRepetirAte(e.target.value)}
+            />
+          </label>
+          <Button
+            // Alvo de toque generoso: esta tela também é usada no celular.
+            className="min-h-11"
+            disabled={!data || criar.isPending || faixaInvalida}
+            onClick={() => criar.mutate()}
+          >
+            {abrindo
+              ? t("Open this day")
+              : comFaixa
+                ? t("Close these hours")
+                : t("Close this day")}
+          </Button>
+          {modo === "fechar-horas" ? (
+            // O que acontece com o RESTO do dia é a dúvida de quem fecha só um
+            // pedaço — e a diferença para "abrir", que substitui a jornada.
+            <p className="w-full text-sm text-text-muted" data-testid="explica-fechar-horas">
+              {t(
+                "During these hours the calendar stops offering time slots, for the team and for the AI. The rest of the day follows the usual working hours.",
+              )}
+            </p>
+          ) : null}
+          {faixaInvalida ? (
+            <p className="w-full text-sm text-destructive">
+              {t("The end time must be later than the start time.")}
+            </p>
+          ) : null}
+          {resultado ? (
+            // Dizer QUANTOS, e quantos já existiam, é o que diferencia "repeti
+            // sem querer" de "não aconteceu nada".
+            <p className="w-full text-sm text-text-muted" data-testid="resultado-do-lote">
+              {`${resultado.criados} ${t("day(s) saved")}`}
+              {resultado.pulados > 0 ? ` · ${resultado.pulados} ${t("already existed")}` : ""}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {query.isError ? (
+        <Button variant="outline" onClick={() => void query.refetch()}>
+          {t("Try again")}
+        </Button>
+      ) : query.isLoading ? (
+        <p>{t("Loading…")}</p>
+      ) : lista.length === 0 ? (
+        <p className="text-sm text-text-muted">{t("No days outside the routine from now on.")}</p>
+      ) : (
+        <ul className="space-y-1">
+          {lista.map((e) => (
+            <li key={e.id} className="flex items-center justify-between gap-2 text-sm">
+              <span>
+                {new Date(`${e.exception_date}T12:00:00`).toLocaleDateString()} · {faixa(e, t)}
+                {/* Com o fechamento parcial, "14:00–15:00" sozinho não diz se a
+                    faixa foi aberta ou fechada; o dia inteiro fechado já se lê. */}
+                {e.is_unavailable
+                  ? ehDiaInteiro(e)
+                    ? ""
+                    : ` · ${t("closed during these hours")}`
+                  : ` · ${t("open as an exception")}`}
+                {e.reason ? ` · ${e.reason}` : ""}
+              </span>
+              {podeEditar ? (
+                <Button
+                  variant="ghost"
+                  className="min-h-11"
+                  disabled={remover.isPending}
+                  onClick={() => remover.mutate(e.id)}
+                >
+                  {t("Reopen")}
+                </Button>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

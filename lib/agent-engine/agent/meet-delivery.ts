@@ -7,16 +7,16 @@ import { createRuntimeSendChannel, type RuntimeSendChannel } from "@/lib/channel
 import type { Logger } from "../obs/logger";
 import { runBeforeSend } from "../guardrails/before-send";
 import { deriveLgpdFromContact, type LgpdContactFields } from "../guardrails/lgpd/legal-basis";
-import { withServiceJob } from "@/lib/atendimento/fronteira-server";
-import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/atendimento/fronteira";
+import { withServiceJob } from "@/lib/customer-service/fronteira-server";
+import { parseServiceBoundary, StaleServiceBoundaryError } from "@/lib/customer-service/fronteira";
 import {
   assertMeetingDeliveryPg,
   assertMeetingDeliveryReceiptPg,
   MeetingDeliveryBlockedError,
-} from "@/lib/agenda/meet-delivery";
-import { meetVideoUrl } from "@/lib/agenda/google/meet";
-import { textoDoCompromisso, type MotivoDaEntrega } from "@/lib/agenda/texto-do-compromisso";
-import { normalizarIdioma, type Idioma } from "@/lib/i18n/idiomas";
+} from "@/lib/calendar/meet-delivery";
+import { meetVideoUrl } from "@/lib/calendar/google/meet";
+import { appointmentText, type DeliveryReason } from "@/lib/calendar/appointment-text";
+import { normalizeLanguage, type Idioma } from "@/lib/i18n/idiomas";
 
 export function createMeetDeliveryHandler(deps: {
   crmCfg: CrmEdgeConfig;
@@ -82,13 +82,10 @@ export function createMeetDeliveryHandler(deps: {
         );
         const row = rows[0];
         const url = meetVideoUrl(row?.meeting_url);
-        // ⛔ A EXIGÊNCIA DE LINK VALE SÓ ONDE O LOCAL É O MEET, e a assimetria é
-        // deliberada: visita e ligação não têm sala, e recusar a entrega delas
-        // por falta de link era o que mantinha compromisso presencial fora do
-        // CRM. Onde o local É o Meet, o link continua obrigatório — mandar uma
-        // reunião sem como entrar nela é pior que não mandar.
-        const ehMeet = row?.location_kind === "google_meet";
-        if (!row || row.archived_at || (ehMeet && !url)) {
+
+        // deliberada:
+        const isMeet = row?.location_kind === "google_meet";
+        if (!row || row.archived_at || (isMeet && !url)) {
           await settle("blocked:channel");
           return;
         }
@@ -107,16 +104,14 @@ export function createMeetDeliveryHandler(deps: {
           meetingDelivery: context,
           channelSessionId: row.channel_session_id,
           crmDailyLimit: row.daily_message_limit,
-          body: textoDoCompromisso({
-            // O motivo viaja no payload do job, posto por quem enfileirou. Sem
-            // ele, `primeiro_envio` — o comportamento de antes desta mudança, e
-            // o certo para toda entrega que já estava na fila.
-            motivo: (job.payload.motivo as MotivoDaEntrega | undefined) ?? "primeiro_envio",
+          body: appointmentText({
+
+            motivo: (job.payload.motivo as DeliveryReason | undefined) ?? "primeiro_envio",
             startsAt: row.starts_at,
             timeZone: row.time_zone,
-            // Sem Meet não há link, e o texto não inventa um.
-            url: ehMeet ? url : null,
-            idioma: normalizarIdioma(row.contact_locale ?? row.organization_locale),
+
+            url: isMeet ? url : null,
+            idioma: normalizeLanguage(row.contact_locale ?? row.organization_locale),
           }),
           optedOutThisTurn: false,
           now: new Date(),
@@ -136,7 +131,7 @@ export function createMeetDeliveryHandler(deps: {
           },
         });
         if (result.status === "vetoed") {
-          const reason = motivoDoBloqueioDaEntrega(result.code);
+          const reason = deliveryBlockReason(result.code);
           await settle(result.nextAllowedAt ? "queued" : `blocked:${reason}`, result.nextAllowedAt);
           return;
         }
@@ -169,35 +164,23 @@ export function createMeetDeliveryHandler(deps: {
   };
 }
 
-/**
- * O código do veto do `runBeforeSend` no vocabulário de `fn_meet_delivery_settle`
- * (`blocked:<motivo>`). A lista do banco é FECHADA: motivo fora dela lança
- * `meet_reason_invalid`, o settle cai no `retry` e a entrega termina `failed`.
- */
-export function motivoDoBloqueioDaEntrega(code: string): string {
+
+export function deliveryBlockReason(code: string): string {
   if (code === "contato_bloqueado") return "opt_out";
   // #3310: a pausa por handoff não é opt-out. "opt_out" mandava quem opera a
-  // entrega procurar um descadastro que não existe; `force_human` é o nome
-  // exato, e já está na lista do banco.
+  // entrega procurar um descadastro que não existe;
   if (code === "atendimento_com_humano") return "force_human";
   if (code.startsWith("lgpd_")) return "lgpd";
   if (code === "messaging_window_closed") return "limits";
   return "guardrail";
 }
 
-/**
- * ⚠️ MANTIDA, e agora DELEGANDO.
- *
- * Ela é exportada e há teste em cima dela. Reescrever o corpo aqui criaria DUAS
- * réguas para o mesmo texto, e duas réguas divergem na primeira mudança.
- * `url` obrigatório aqui, porque todo chamador atual tem link — quem não tem
- * chama `textoDoCompromisso` direto.
- */
+
 export function meetingDeliveryBody(
   startsAt: string,
   timeZone: string,
   url: string,
-  idioma: Idioma,
+  language: Idioma,
 ): string {
-  return textoDoCompromisso({ startsAt, timeZone, url, idioma });
+  return appointmentText({ startsAt, timeZone, url, idioma: language });
 }

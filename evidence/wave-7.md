@@ -1,271 +1,271 @@
-# Wave 7 — o ciclo · 2026-07-25
+# Wave 7 — the cycle · 2026-07-25
 
-"Esfriando" era adjetivo calculado dentro de rotas de leitura: não existia até
-alguém abrir a tela. A wave o transforma em **estado do negócio**, com produtor,
-registro e destino humano.
+"Cooling" was an adjective calculated within reading routes: it did not exist until
+someone open the screen. The wave turns it into a **business state**, with a producer,
+record and human destiny.
 
 | | |
 |---|---|
-| Peças | 1 tabela · 2 relógio do silêncio · 4 acervo · 5 observador da travessia |
-| Segurada | 3 (board assinando a tabela) — depende de entrega em tempo real |
-| Aparato | `tests/sonda-worker-travessia.ts`, `scripts/seed-risk-states.ts` |
+| Parts | 1 table · 2 silent clock · 4 collection · 5 crossing observer |
+| Insured | 3 (board signing the table) — depends on real-time delivery |
+| Apparatus | `tests/probe-worker-travessia.ts`, `scripts/seed-risk-states.ts` |
 
-## O ciclo, ponta a ponta
+## The cycle, end to end
 
-Rodado pela sonda, com o gatilho honesto: o negócio esfria porque **o relógio
-andou**, e o worker roda sem ninguém tocar a linha do lead.
+Rotated by the probe, with an honest trigger: business cools down because **the clock
+walked**, and the worker runs without anyone touching the lead line.
 
-| Passo | Estado | Timeline |
+| Step | Status | Timeline |
 |---|---|---|
-| negócio novo | `em_dia` | vazia |
-| após 100h de silêncio | `em_risco` | "Negócio esfriou" |
-| segunda passada do worker | `em_risco` | inalterada — 0 travessias |
-| após interação real | `em_dia` | "Negócio voltou a andar" |
+| new business | `em_dia` | empty |
+| after 100h of silence | `em_risco` | "Business cooled down" |
+| worker's second pass | `em_risco` | unchanged — 0 crossings |
+| after real interaction | `em_dia` | "Business is back on track" |
 
-**O worker não tocou nenhum lead** — hash de `(id, updated_at)` de todos os leads
-da org idêntico antes e depois. Ele não pode tocar nem pelo trigger: os tipos que
-emite estão fora da lista positiva da 0079. A peça 2 foi decidida por outra razão
-(tipo novo tem de falhar barulhento) e acabou garantindo isto de graça.
+**The worker did not touch any leads** — hash of `(id, updated_at)` of all leads
+of the org identical before and after. It cannot play even through the trigger: the types that
+issues are outside the positive list of 0079. Part 2 was decided for another reason
+(new type has to fail noisy) and ended up guaranteeing this for free.
 
-Pela rota real: `403` sem segredo; com segredo, 4 orgs e 10 travessias na
-primeira passada, **0 na segunda**.
+By the real route: `403` no secret; with secret, 4 orgs and 10 crossings in
+first pass, **0 on the second**.
 
-## O acervo entra sem mentir
+## The collection enters without lying
 
-36 críticos e 2 em risco de 56 abertos, todos gravados com `since` no passado —
-eles esfriaram há dias, e "esfriou agora" seria falso na única superfície que
-promete contar a vida do negócio.
+36 critical and 2 at risk out of 56 open, all recorded with `since` in the past —
+they cooled down days ago, and "cooled down now" would be false on the only surface that
+promises to tell the story of the business.
 
-| Promessa | Resultado |
+| Promise | Result |
 |---|---|
-| atividades de risco na timeline | 0 |
-| estados com `since` no futuro | 0 |
-| itens de caixa após 3 execuções | 1, o mesmo id nas três |
-| o seed tocou algum lead? | não — hash idêntico |
+| risk activities on the timeline | 0 |
+| states with `since` in the future | 0 |
+| cash items after 3 runs | 1, the same id in all three |
+| Did the seed touch any leads? | no — identical hash |
 
-O item diz o trabalho, não o número: **"Revise 38 negócios parados e decida quais
-encerrar"**.
+The item says the job, not the number: **"Review 38 stalled deals and decide which
+close"**.
 
-## O agrupamento por dia
+## The grouping by day
 
-![timeline longa agrupada por dia](wave7-agrupamento-por-dia.png)
+![long timeline grouped by day](wave7-grouping-by-day.png)
 
-O dossiê daquele lead tinha **25 linhas, 22 delas o bloco idêntico "E2E Manager ·
-2 ações"**. O agrupamento estava correto (janela de 60s, episódios distintos) e o
-resultado não informava nada.
+That lead's dossier had **25 lines, 22 of them the identical block "E2E Manager ·
+2 shares"**. The grouping was correct (60s window, distinct episodes) and the
+result didn't say anything.
 
-Agora: **2 blocos de dia** representando as mesmas 50 ações — "sábado, 25 de jul.
-· 34 ações" e "sexta-feira, 24 de jul. · 16 ações". Abrir um revela as 34 linhas.
+Now: **2 day blocks** representing the same 50 actions — "Saturday, Jul 25
+· 34 shares" and "Friday, Jul 24. · 16 shares". Opening one reveals the 34 lines.
 
-O gatilho é o **tamanho da lista**, nunca o tempo. Calibrar por tempo exigiria
-escolher uma janela olhando os dados disponíveis, e os dados disponíveis são
-artefato das próprias sondas — medido, o intervalo mediano entre atividades é de
-99s contra uma janela de 60s. Ajustar ali seria produzir um número sobre nós
-mesmos com cara de resultado sobre o produto.
+The trigger is **list size**, never time. Calibrating by time would require
+choose a window looking at the available data, and the available data is
+artifact from the probes themselves — measured, the median interval between activities is
+99s versus a 60s window. Adjusting there would produce a number about us
+same with results on the product.
 
-E o caso que decidiu o desenho não é o muro de blocos: é o lead com **26 itens e
-26 blocos, zero colapsáveis** — ausência de estrutura acima da linha, que é a
-forma mais comum. Por isso o agrupamento parte dos itens, não dos blocos finos.
+And the case that decided the design is not the wall of blocks: it is the lead with **26 items and
+26 blocks, zero collapsible** — no structure above the line, which is the
+most common form. That's why the grouping starts from the items, not from the thin blocks.
 
-## O card da proposta (cenário 23)
+## The proposal card (scenario 23)
 
-![o card com a proposta de retomada](wave7-card-reativacao.png)
+![the card with the resumption proposal](wave7-card-reactivation.png)
 
-A faixa ③ ganha um quarto estado. A precedência ficou
-`awaiting > reactivation > cooling > medidor`, e ela separa **informar** de
-**permitir agir**: `cooling` diz "este negócio parou", a proposta diz "parou e
-aqui está o que fazer". Continua perdendo para a próxima ação do agente, por
-coerência com o cenário 24 — duas decisões pendentes no mesmo card é a pilha que
-o contrato de UI proíbe.
+Track ③ gains a fourth state. The precedence was
+`awaiting > reactivation > cooling > medidor`, and it separates **inform** from
+**allow to act**: `cooling` says "this business has stopped", the proposal says "it has stopped and
+Here's what to do." It continues to lose to the agent's next action, for
+coherence with scenario 24 — two pending decisions on the same card is the pile that
+the UI contract prohibits it.
 
-| Verificação | Resultado |
+| Verification | Result |
 |---|---|
-| a faixa mostra a proposta | sim |
-| mostra o **prazo** | sim — "· 2d" |
-| os dois botões decidem | Retomar / Encerrar |
-| o card cresceu? | não — 144px com e sem proposta |
-| decidir tira a oferta da tela | sim, **depois do conserto** |
+| the banner shows the proposal | yes |
+| shows the **deadline** | yes — "·2d" |
+| the two buttons decide | Resume / Terminate |
+| Did the card grow? | no — 144px with and without proposal |
+| decide takes the offer off the screen | yes, **after repair** |
 
-O prazo aparece no card de propósito: proposta com prazo que **não mostra o
-prazo** é a mesma simulação de atenção que o prazo existe para evitar — quem
-olha precisa saber que a janela fecha, senão "decido depois" é indistinguível de
-"decidi não".
+The deadline appears on the card on purpose: proposal with a deadline that **does not show the
+deadline** is the same simulation of attention that the deadline exists to avoid — whoever
+Look, you need to know that the window closes, otherwise "I'll decide later" is indistinguishable from
+"I decided not to."
 
-![depois de decidir, a faixa não oferece mais](wave7-card-reativacao-decidido.png)
+![after deciding, the track no longer offers](wave7-card-reactivation-decided.png)
 
-E o último item achou defeito real: o servidor respondia `accepted` e **o card
-seguia oferecendo o botão**. O hook invalidava só `["board", pipelineId]`, e a
-lista de propostas vive em `["reactivations"]` — um lado mudou, o outro não
-acompanhou, e ninguém reclamou. Clicar de novo daria 409, e o usuário concluiria
-que o sistema não obedeceu.
+And the last item found a real defect: the server responded `accepted` and **o card
+continued offering the button**. The hook invalidated only `["board", pipelineId]`, and the
+list of proposals lives at `["reactivations"]` — one side has changed, the other has not
+followed, and no one complained. Clicking again would give 409, and the user would complete
+that the system did not comply.
 
 ---
 
-# Fechamento da wave 7
+# Wave 7 closure
 
-## O que entrou
+## What came in
 
-| Peça | O que virou |
+| Ask | What became |
 |---|---|
-| 1 · tabela | `crm_lead_risk_states` — "esfriando" deixa de ser adjetivo calculado |
-| 2 · relógio | a lista positiva da 0079: constatar o silêncio não o quebra |
-| 4 · acervo | 38 negócios já frios entram sem mentir, com **um** item de caixa |
-| 5 · observador | o cron que faz o estado acontecer sem ninguém olhar |
-| 23 · ciclo | proposta com prazo → decisão humana ou vencimento → envio real |
-| — | timeline longa agrupa por dia (o muro de 22 blocos virou 2 linhas) |
+| 1 · table | `crm_lead_risk_states` — "cooling down" is no longer a calculated adjective |
+| 2 · clock | 0079's positive list: realizing silence doesn't break it |
+| 4 · collection | 38 already cold deals enter without lying, with **one** cash item |
+| 5 · observer | the cron that makes the state happen without anyone looking |
+| 23 · cycle | proposal with deadline → human decision or due date → actual submission |
+| — | long timeline groups by day (the wall of 22 blocks became 2 lines) |
 
-## O que ficou BLOQUEADO — e por quê
+## What got BLOCKED — and why
 
-> ⚠️ **ATUALIZADO no fim da wave: eram dois, ficou um.** O cenário 22 destravou
-> — não pelo realtime, mas pela rede de segurança. Ver a seção final. Este
-> parágrafo fica como estava escrito, com a correção acima, porque apagá-lo
-> esconderia que o bloqueio existiu e como saiu.
+> ⚠️ **UPDATED at the end of the wave: there were two, there was one.** Scenario 22 unlocked
+> — not for realtime, but for the safety net. See final section. This
+> paragraph remains as written, with the correction above, why delete it
+> would hide that the blockage existed and how it came out.
 
-Os dois estavam presos ao **mesmo** veredito, e nenhum deles era trabalho
-pendente por falta de tempo:
+They were both stuck on the **same** verdict, and neither was work
+pending due to lack of time:
 
-- **peça 3** — o board assinando `crm_lead_risk_states`; **segue bloqueada**, e
-  agora por um motivo menor: virou otimização de latência, não a única via —
-  com a rede, o board já se atualiza sozinho;
-- **cenário 22 na tela** — o card mudando sem reload. **DESTRAVADO**, provado na
-  janela do worker.
+- **piece 3** — the board signing `crm_lead_risk_states`; **remains blocked**, and
+  now for a smaller reason: it became latency optimization, not the only way —
+  with the network, the board updates itself;
+- **scenario 22 on screen** — the card changing without reloading. **UNLOCKED**, tested in
+  worker window.
 
-Ambos exigem entrega em tempo real, e a entrega está em disputa entre dois
-aparatos: às 14:26 o CRM Vivo dava 0/2 com controle vivo; às 14:50 passou a dar
-2/2, e a varredura completa das 55 linhas deu 55/55. **Construir em cima disso
-produziria trabalho que não pode ser provado.**
+Both require real-time delivery, and delivery is in dispute between two
+aparatos: at 14:26 CRM Vivo gave 0/2 with vivo control; at 2:50 p.m. it started
+2/2, and the full scan of the 55 lines gave 55/55. **Build on top of it
+would produce work that cannot be proven.**
 
-O que se sabe: houve três defeitos de realtime no dia (memo de falha, assinatura
-anônima, `setAuth` sem `await`), todos consertados e provados por par. O que
-resta não é explicado por nenhum deles — a assinatura anônima já não existia
-quando o 0/2 foi medido.
+What is known: there were three realtime defects on the day (failure memo, signature
+anonymous, `setAuth` without `await`), all fixed and tested by pair. What
+What remains is not explained by any of them — the anonymous signature no longer existed
+when 0/2 was measured.
 
-## Os defeitos que a wave achou (e que ninguém tinha pedido)
+## The defects that wave found (and that no one had asked for)
 
-O padrão se repetiu seis vezes, em seis camadas: **um lado do contrato mudou e o
-outro não acompanhou, sem nada reclamar.**
+The pattern was repeated six times, in six layers: **one side of the contract changed and the
+another did not follow, without complaining.**
 
-| Onde | O que era |
+| Where | What was |
 |---|---|
-| trigger × radar | a atividade que registrava o silêncio zerava o relógio do silêncio |
-| relógio × relógio | `since` do banco contra `detected_at` do processo, 2s de deriva |
-| upsert × default | o default só vale no INSERT; no UPDATE a coluna guardava o valor antigo |
-| formulário × handler | o form manda tudo, o handler lia envio como alteração |
-| rota × contato | `cron_jobs` é por contato, e 26 de 68 negócios não têm contato |
-| cache × cache | o board invalidava, a lista de propostas não |
+| trigger × radar | the activity that registered silence reset the silence clock |
+| clock × clock | `since` of the database against `detected_at` of the process, 2s of drift |
+| upsert × default | the default only applies to INSERT; in UPDATE the column kept the old value |
+| form × handler | the form sends everything, the handler read submission as change |
+| route × contact | `cron_jobs` is contactless, and 26 out of 68 businesses are contactless |
+| cache × cache | the board invalidated, the list of proposals did not |
 
-## O que a wave deixou visível e não resolveu
+## What the wave left visible and didn't resolve
 
-**Um quarto dos negócios abertos não tem caminho automático de retomada** (26 de
-68, sem contato). Eles continuam esfriando e aparecendo no radar; a saída deles
-é humana. Isso não é regressão — é uma lacuna que só apareceu porque a proposta
-passou a existir para revelá-la.
+**A quarter of open businesses do not have an automatic path to resumption** (26
+68, no contact). They continue to cool and appear on the radar; their exit
+is human. This is not regression — it is a gap that only appeared because the proposal
+came into existence to reveal it.
 
 ---
 
-## A rede de segurança (fora do escopo da wave, e a peça mais valiosa dela)
+## The safety net (outside the scope of the wave, and the most valuable piece of it)
 
-![o board recuperando com a entrega morta](wave7-rede-de-seguranca.png)
+![the board recovering with the dead delivery](wave7-security-network.png)
 
-Uma peça com três papéis, e ela responde ao único achado do dia que atravessou
-três retratações intacto: **quando a entrega morre, nenhuma tela avisa**.
+A play with three roles, and it responds to the only discovery of the day that came across
+three retractions intact: **when the delivery dies, no screen warns**.
 
-| | canal trouxe | o card apareceu | divergências |
+| | channel brought | the card appeared | divergences |
 |---|---|---|---|
-| entrega **morta** | não | **sim** | 0 → **1** |
-| entrega **viva** (controle) | sim | sim | 0 → **0** |
+| delivery **dead** | no | **yes** | 0 → **1** |
+| **live** delivery (control) | yes | yes | 0 → **0** |
 
-O par é o que prova. Só o lado morto mostraria a cura e não distinguiria "a rede
-funcionou" de "o canal funcionou"; só o lado vivo não mostraria nada. Juntos:
-**cura nos dois casos, denuncia só quando há o que denunciar** — um detector que
-gritasse sempre seria desligado na primeira semana.
+The pair is what proves it. Only the dead side would show healing and would not distinguish "the net
+it worked" from "the channel worked"; only the live side would show nothing. Together:
+**cures in both cases, reports only when there is something to report** — a detector that
+screamed would always be turned off within the first week.
 
-### E no dossiê também — o par completo
+### And in the dossier too — the complete pair
 
-| | canal trouxe | apareceu na tela | divergências |
+| | channel brought | appeared on the screen | divergences |
 |---|---|---|---|
-| board · entrega **morta** | não | sim | 0 → **1** |
-| board · entrega **viva** | sim | sim | 0 → 0 |
-| dossiê · entrega **morta** | não | sim | 0 → **1** |
-| dossiê · entrega **viva** | sim | sim | 0 → 0 |
+| board · delivery **dead** | no | yes | 0 → **1** |
+| board · delivery **live** | yes | yes | 0 → 0 |
+| dossier · delivery **dead** | no | yes | 0 → **1** |
+| dossier · delivery **live** | yes | yes | 0 → 0 |
 
-![o dossiê recuperando com a entrega morta — a linha entrou sem reload, e o contador de divergências subiu para 1](wave7-rede-dossie.png)
+![the dossier recovering with dead delivery — the line entered without reloading, and the divergence counter rose to 1](wave7-network-dossier.png)
 
-### Três aparatos descartados antes de um funcionar
+### Three devices discarded before one worked
 
-Matar a entrega parecia trivial e não era. Cada tentativa media outra coisa:
+Killing the delivery seemed trivial and it wasn't. Each trial measured something else:
 
-| tentativa | o que realmente acontecia |
+| attempt | what really happened |
 |---|---|
-| `page.route` | intercepta HTTP, **não** WebSocket — o canal entregava, e o "curou" era o realtime funcionando |
-| `throw` no construtor | derrubava a página com *Runtime Error* do Next: **app quebrado**, que é outra condição |
-| stub artesanal de `WebSocket` | o canal seguia `subscribed` — o stub nem estava em uso, e eu media um canal vivo achando-o morto |
-| **`page.routeWebSocket`** | o canal fica em `connecting` e nunca entrega: **o defeito real** |
+| `page.route` | intercepts HTTP, **no** WebSocket — the channel delivered, and the "cured" was realtime working |
+| `throw` in constructor | brought down the page with *Runtime Error* from Next: **broken app**, which is another condition |
+| handmade stub by `WebSocket` | the channel followed `subscribed` — the stub wasn't even in use, and I measured a live channel finding it dead |
+| **`page.routeWebSocket`** | the channel stays at `connecting` and never delivers: **the real defect** |
 
-O que revelou cada erro foi sempre uma linha defensiva escrita antes de precisar
-dela — "o canal trouxe? SIM ← o bloqueio falhou" — e o `data-realtime-status`,
-que respondeu se o bloqueio tinha pegado quando "não chegou nada" era
-indistinguível de "o refetch chegou primeiro".
+What revealed each error was always a defensive line written before needing to
+her — "did the channel bring it? YES ← the blocking failed" — and `data-realtime-status`,
+who answered if the block had picked up when "nothing arrived" was
+indistinguishable from "the refetch came first".
 
-**E o instrumento errou mais uma vez depois disso**: eu contava `<li>`, e as duas
-atividades da sonda são do mesmo ator em menos de 60s — o agrupamento que **eu
-mesmo construí** junta as duas num bloco, a contagem fica igual, e a cura parece
-não ter acontecido. Passou a contar AÇÕES REPRESENTADAS, colapsadas ou não.
+**And the instrument made another mistake after that**: I counted `<li>`, and both
+probe activities are from the same actor in less than 60s — the grouping that **i
+I even built it** puts the two together in a block, the count stays the same, and the cure seems
+not have happened. It started to count REPRESENTED SHARES, whether collapsed or not.
 
 ---
 
-## Nota sobre as evidências: elas foram REVERTIDAS, não regeneradas
+## Note on the evidence: it was REVERSED, not regenerated
 
-Quinze capturas apareceram com **conteúdo alterado** no fim da wave — 8 da wave
-3, 6 da wave 4 e 1 da wave 6. Uma delas dobrou de tamanho (61KB → 126KB). Não
-foi edição: foram sondas re-executadas sobre um banco que continuou vivendo.
+Fifteen captures appeared with **content changed** at the end of the wave — 8 of the wave
+3, 6 of wave 4 and 1 of wave 6. One of them doubled in size (61KB → 126KB). No
+it was editing: probes were re-executed on a database that continued to live.
 
-Abri a que mais mudou (`wave-3-c11-timeline-veto.png`). A legenda promete a
-linha "Envio bloqueado — não enviei: limite de ritmo de envio atingido", e ela
-**está lá** — no topo, sob o cabeçalho "ONTEM". Mas está lá **por sorte de
-ordenação**: a timeline ordena do mais recente para o mais antigo, e com mais um
-dia de atividade aquela linha desce e sai do enquadramento. A legenda passaria a
-afirmar o que a captura não mostra, sem nada quebrar.
+I opened the one that changed the most (`wave-3-c11-timeline-veto.png`). The caption promises
+line "Sending blocked — did not send: sending rate limit reached", and it
+**it's there** — at the top, under the heading "YESTERDAY." But it's there **luckily
+ordering**: the timeline orders from the most recent to the oldest, and with one more
+day of activity that line descends and leaves the frame. The caption would become
+affirm what the capture does not show, without breaking anything.
 
-**Por isso as quinze foram revertidas para as versões commitadas.** Evidência de
-wave fechada documenta um INSTANTE que sustentou um veredito; regenerá-la
-substitui a prova por outra foto, tirada de outro estado do mundo. Quando a nova
-ainda mostra o que a legenda diz, é coincidência — e coincidência que passa
-despercebida vira legenda falsa na próxima vez.
+**That's why the fifteen were reverted to the committed versions.** Evidence of
+closed wave documents an INSTANT that upheld a verdict; regenerate it
+replaces the evidence with another photo, taken from another state in the world. When the new
+still shows what the caption says, it's a coincidence — and a coincidence that passes
+unnoticed becomes a false caption next time.
 
-A regra que fica: **sonda de wave fechada roda para verificar, nunca para
-sobrescrever.** Se a re-execução precisar virar prova, ela vira prova NOVA, com
-nome e legenda próprios — não por cima da antiga.
+The rule remains: **closed wave probe runs to check, never stops
+overwrite.** If the re-execution needs to become a test, it becomes a NEW test, with
+own name and caption — not over the old one.
 
-### A exceção que esta regra não previu — e que eu descobri violando-a
+### The exception that this rule did not provide for — and that I discovered by violating it
 
-As duas capturas da rede (`wave7-rede-de-seguranca.png` e `wave7-rede-dossie.png`)
-**foram sobrescritas**, em 25/07, por ordem do orquestrador. Isso contradiz o
-parágrafo acima na letra, e não no espírito — a diferença é **o que mudou**:
+The two network captures (`wave7-security-network.png` and `wave7-network-dossier.png`)
+**were overwritten**, on 7/25, by order of the orchestrator. This contradicts the
+paragraph above in the letter, not in the spirit — the difference is **what changed**:
 
-| | mudou | a prova antiga… |
+| | changed | the old test… |
 |---|---|---|
-| as quinze | o **banco** viveu; o código não mudou | …ainda sustentava seu veredito. Regenerar troca a prova por outra foto do mundo. |
-| as duas da rede | o **código** mudou (`9d5b1f5`) naquilo de que a asserção depende | …deixou de sustentar veredito nenhum. |
+| at fifteen | the **database** lived; the code has not changed | …still stood by his verdict. Regenerate exchanges the proof for another photo of the world. |
+| both from the network | the **code** has changed (`9d5b1f5`) in what the assertion depends on | …failed to support any verdict. |
 
-A asserção é "canal vivo ⇒ 0 divergências". Com a leitura de ref congelada, ela
-**podia ter falhado** e não falhou por acaso de tempo — então a captura antiga
-era compatível com o código velho *e* com o novo: registrava um resultado que
-teria sido o mesmo de qualquer jeito. **Não havia veredito antigo a preservar**,
-e é por isso que sobrescrever foi o certo aqui.
+The assertion is "live channel ⇒ 0 divergences". With the ref reading frozen, it
+**could have failed** and did not fail due to timing — so the old capture
+was compatible with the old code *and* with the new one: it recorded a result that
+It would have been the same anyway. **There was no old verdict to preserve**,
+which is why overwriting was the right thing here.
 
-O critério que separa os dois casos: *a prova antiga ainda discrimina entre o
-mundo em que a afirmação é verdadeira e o mundo em que ela é falsa?* Se sim,
-preserve. Se não, ela já não é prova — e manter uma não-prova pelo nome do
-arquivo é pior que substituí-la.
+The criterion that separates the two cases: *the old test still discriminates between the
+world in which the statement is true and the world in which it is false?* If so,
+preserve. If not, it is no longer proof - and maintaining a non-proof by the name of the
+file is worse than replacing it.
 
 ---
 
-## A janela do worker — e o cenário 22 DESTRAVOU
+## The worker window — and scenario 22 UNLOCKED
 
-![o ciclo chegando à tela sozinho](wave7-janela-do-worker.png)
+![the cycle arriving on the screen alone](wave7-worker-window.png)
 
-O ciclo inteiro com a tela aberta e **ninguém tocando em nada**:
+The entire cycle with the screen open and **no one touching anything**:
 
 ```
 ANTES   o card diz "Sem resposta há 8 dias" — nenhuma ação oferecida
@@ -274,39 +274,39 @@ WORKER  http 200 · 1 travessia · 1 esfriou · 1 proposta criada
 DEPOIS  sem reload, sem clique, sem interação
 ```
 
-**Isto estava declarado como BLOQUEADO no fechamento**, e o bloqueio caiu por um
-caminho que não era o esperado: não foi o realtime que resolveu — foi a rede de
-segurança. O que dependia de uma investigação em disputa passou a depender de
-uma peça que **não pode mentir**, porque é requisição com resposta.
+**This was declared BLOCKED at closing**, and the lock dropped for a
+path that was not expected: it wasn't realtime that resolved it — it was the network
+security. What depended on a disputed investigation now depended on
+a piece that **cannot lie**, because it is a request with a response.
 
-Os ~60s são o polling declarado da lista de propostas, que não vem por canal —
-não há perda a curar ali, há latência. A primeira medição esperou 7s e concluiu
-"o ciclo não chegou à tela": estava medindo a minha impaciência, não o produto.
-O contrato pede **sem reload**, não instantâneo.
+The ~60s are the declared polling of the proposal list, which does not come by channel —
+there is no loss to heal there, there is latency. The first measurement waited 7s and concluded
+"the cycle didn't make it to the screen": it was measuring my impatience, not the product.
+The contract asks for **no reload**, not instantaneous.
 
 ---
 
-## Consequência de DEPLOY descoberta (não é da wave 7 — e é maior que ela)
+## DEPLOY consequence discovered (not from wave 7 — and is bigger than it)
 
-O cenário 23 agenda o envio por `cron_jobs` + `followup_turn`, que é **o caminho
-que já existe** para o agente falar com o cliente. A escolha está certa: criar um
-segundo caminho de envio seria o mesmo erro de ter duas definições de
+Scenario 23 schedules sending via `cron_jobs` + `followup_turn`, which is **the path
+that already exists** for the agent to talk to the customer. The choice is right: create a
+second shipping path would be the same error as having two shipping settings
 "esfriando".
 
-**Mas o produto tem DOIS mecanismos de agendamento que custam coisas diferentes
-para OPERAR:**
+**But the product has TWO scheduling mechanisms that cost different things
+to OPERATE:**
 
-| mecanismo | quem drena | o que o self-host precisa |
+| mechanism | who drains | what the self-host needs |
 |---|---|---|
-| `followup_enrollments` | rota de cron (`followup-flow-worker`) | nada além do agendador HTTP que já existe |
+| `followup_enrollments` | cron route (`followup-flow-worker`) | nothing but the HTTP scheduler that already exists |
 | `cron_jobs` | `fireOneDue`, dentro do **agent-worker** | **um processo vivo** (`npm run worker`) |
 
-E num produto self-host isso é um defeito de entrega esperando acontecer:
-alguém instala o kit, aceita uma reativação, o sistema responde **"agendado"** —
-e a mensagem nunca sai. Sem erro, sem aviso, sem nada ligando sintoma a causa.
-É a doença do épico inteiro, agora no manual de instalação.
+And in a self-host product this is a delivery defect waiting to happen:
+someone installs the kit, accepts a reactivation, the system responds **"scheduled"** —
+and the message never goes out. No error, no warning, nothing linking symptom to cause.
+It's the disease of the entire epic, now in the installation manual.
 
-**A prova de que o mecanismo está inerte neste ambiente**, medida em dois
+**Proof that the mechanism is inert in this environment**, measured in two
 andares:
 
 ```
@@ -314,29 +314,29 @@ cron_jobs  · 22 followup_turn · 7 vencidos · attempts = 0 em TODOS
 job_queue  · 7 pendentes depois do tick     · attempts = 0 em TODOS
 ```
 
-`attempts = 0` não é "tentou e falhou" — é **nunca foi tentado**. Nenhum
-consumidor jamais pegou nenhum desses jobs aqui.
+`attempts = 0` isn't "tried and failed" — it's **never tried**. None
+consumer never picked up any of these jobs here.
 
-E a cadeia completa, com um consumidor diferente em cada seta:
+And the complete chain, with a different consumer at each arrow:
 
 ```
 cron_jobs ──tickCron──▶ job_queue ──agent-worker──▶ turno do agente ──▶ mensagem
    ✅ provado              ⛔ sem processo vivo
 ```
 
-O `agent-dispatcher` **não** cobre o segundo elo: está marcado `@deprecated` e é
-no-op permanente desde a convergência da Fase 0.
+The `agent-dispatcher` **does not** cover the second link: it is marked `@deprecated` and is
+permanent no-op since Phase 0 convergence.
 
-### A regra que fica
+### The rule that remains
 
-Ao escolher entre mecanismos que fazem a mesma coisa **no código**, conte
-**quantos processos precisam estar vivos** para cada um. A diferença não aparece
-em teste — aparece na máquina de quem instalou. E quando a escolha custa um
-processo a mais, isso vira **requisito declarado do deploy**, não detalhe de
-implementação.
+When choosing between mechanisms that do the same thing **in code**, count
+**how many processes need to be alive** for each one. The difference does not appear
+in testing — appears on the machine of the person who installed it. And when the choice costs one
+process, this becomes a **declared deployment requirement**, not a detail of
+implementation.
 
-### O item que fica aberto (decisão de produto, não de código)
+### The item that remains open (product decision, not code)
 
-Ou o kit self-host declara e sobe o agent-worker, ou o envio da reativação migra
-para o mecanismo que não exige processo. As duas são decisões de produto. Nada
-foi mudado — só registrado.
+Either the self-host kit declares and uploads the agent-worker, or sending the reactivation migrates
+for the mechanism that does not require process. Both are product decisions. Nothing
+it was changed — just recorded.

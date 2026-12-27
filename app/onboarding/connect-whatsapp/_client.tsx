@@ -8,17 +8,15 @@ import { useT } from "@/hooks/i18n/useT";
 import { PairingOptions } from "@/components/connections/PairingOptions";
 import { Button } from "@/components/ui/button";
 import { skipWhatsapp, markWhatsappConfigured } from "@/app/actions/onboarding/skipWhatsapp";
-import { CanalOficialClient } from "@/components/connections/CanalOficialClient";
-import { CanalParceiroClient } from "@/components/connections/CanalParceiroClient";
+import { OfficialChannelClient } from "@/components/connections/OfficialChannelClient";
+import { PartnerChannelClient } from "@/components/connections/PartnerChannelClient";
 
 interface Props {
   wahaConfigured: boolean;
   sessionName: string;
   /**
    * A volta do canal oficial depende de um valor que mora no `.env` do
-   * servidor, e o instalador NÃO o escreve — então numa instalação recém-feita
-   * ele está ausente. Sem ele o número envia e nunca recebe, e o lugar de dizer
-   * isso é ANTES de a pessoa buscar três credenciais no painel, não depois.
+   * servidor, e o instalador NÃO o escreve — então numa instalação recém-feita …
    */
   oficialPodeReceber: boolean;
   /**
@@ -28,16 +26,7 @@ interface Props {
   telefoneExemplo?: string;
 }
 
-/**
- * COMO a pessoa já usa o número. Vive em `useState` e NUNCA é gravada.
- *
- * Gravar aqui seria o defeito: `cumprido` do passo é `Boolean(state.whatsapp)`
- * (`lib/onboarding/passos.ts`), então persistir a escolha no clique marcaria o
- * passo como resolvido — e quem fechasse o navegador no meio cairia direto no
- * passo seguinte, sem telefone e sem caminho de volta, porque o roteador só
- * devolve o primeiro passo NÃO cumprido. O banco só é tocado quando o passo
- * termina de verdade: conectou, pulou, ou disse que já tinha conectado.
- */
+/** COMO a pessoa já usa o número. Vive em `useState` e NUNCA é gravada. */
 type Forma = "qr" | "oficial" | "parceiro";
 
 type Status =
@@ -57,11 +46,7 @@ interface SessionInfo {
   error?: string;
 }
 
-/**
- * Server actions throw a sentinel `NEXT_REDIRECT` when calling `redirect()`.
- * The Next runtime catches it at the boundary, but inside a try/catch we
- * must re-throw so navigation actually happens.
- */
+/** Server actions throw a sentinel `NEXT_REDIRECT` when calling `redirect()`. */
 function isRedirectError(err: unknown): boolean {
   return Boolean(
     err &&
@@ -79,40 +64,38 @@ function isRedirectError(err: unknown): boolean {
 function rotuloDoEstado(s: Status, t: (texto: string) => string): string {
   switch (s) {
     case "SCAN_QR_CODE":
-      return t("Pronto para conectar");
+      return t("Ready to connect");
     case "STARTING":
     case "INIT":
-      return t("Preparando o código…");
+      return t("Preparing the code…");
     case "WORKING":
-      return t("Conectado!");
+      return t("Connected!");
     case "FAILED":
-      return t("O código expirou");
+      return t("The code expired");
     default:
-      return t("Não consegui falar com o WhatsApp");
+      return t("Couldn't reach WhatsApp");
   }
 }
 
 function explicacaoDoEstado(s: Status, t: (texto: string) => string): string {
   switch (s) {
     case "SCAN_QR_CODE":
-      return t("Escolha QR Code ou código de pareamento e confirme no WhatsApp do celular.");
+      return t("Choose QR Code or pairing code and confirm in WhatsApp on your phone.");
     case "STARTING":
     case "INIT":
-      return t("Isso leva alguns segundos. O código aparece aqui sozinho.");
+      return t("This takes a few seconds. The code will appear here on its own.");
     case "WORKING":
-      return t("O número está no ar. Seguindo para o próximo passo.");
+      return t("The number is online. Moving on to the next step.");
     case "FAILED":
-      return t("É normal — ele vale poucos minutos. Dá para gerar outro.");
+      return t("That's normal — it's only valid for a few minutes. You can generate another one.");
     default:
-      return t("O serviço roda no seu servidor e não respondeu agora.");
+      return t("The service runs on your server and didn't respond just now.");
   }
 }
 
 /**
  * Um cartão de escolha — a MESMA forma que o resto do produto já usa
- * (`app/app/settings/atendimento/_form.tsx`): `<label>` embrulhando um radio
- * nativo. Não é `RadioGroup` porque esse componente não existe neste repo, e
- * trazê-lo criaria um quarto dialeto de escolha ao lado de três iguais.
+ * (`app/app/settings/atendimento/_form.tsx`):
  */
 function Escolha({
   valor,
@@ -163,19 +146,12 @@ function VoltarParaEscolha({ onVoltar }: { onVoltar: () => void }) {
       onClick={onVoltar}
       className="text-xs text-muted-foreground underline underline-offset-4 hover:text-foreground"
     >
-      ← {t("Escolher outra forma")}
+      ← {t("Choose another way")}
     </button>
   );
 }
 
-/**
- * As duas saídas do passo, iguais nos três ramos.
- *
- * Ficam FORA do ramo de propósito: o defeito que este projeto já pagou caro
- * (commit c2f88e83) foi um aviso correto que nasceu sem botão — quem instalava
- * sem chave ficava preso numa tela com o diagnóstico certo e nenhum caminho.
- * Aqui, nenhuma escolha — nem a pergunta em si — deixa a pessoa sem saída.
- */
+/** As duas saídas do passo, iguais nos três ramos. */
 function Saidas({ status, sessionName }: { status: Status; sessionName: string }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -191,12 +167,12 @@ function Saidas({ status, sessionName }: { status: Status; sessionName: string }
               await skipWhatsapp();
             } catch (err) {
               if (isRedirectError(err)) throw err;
-              toast.error(`${t("Falha ao pular:")} ${String(err)}`);
+              toast.error(`${t("Failed to skip:")} ${String(err)}`);
             }
           })
         }
       >
-        {t("Pular por enquanto")}
+        {t("Skip for now")}
       </Button>
       <Button
         type="button"
@@ -210,12 +186,12 @@ function Saidas({ status, sessionName }: { status: Status; sessionName: string }
               );
             } catch (err) {
               if (isRedirectError(err)) throw err;
-              toast.error(`${t("Falha ao marcar passo:")} ${String(err)}`);
+              toast.error(`${t("Failed to mark step:")} ${String(err)}`);
             }
           })
         }
       >
-        {t("Conectei em outro lugar")}
+        {t("I connected somewhere else")}
       </Button>
     </div>
   );
@@ -240,12 +216,6 @@ export function ConnectWhatsappClient({
   const status = info.status;
 
   // 1) Sobe a sessão QUANDO A PESSOA ESCOLHE o código — não ao montar a tela.
-  //
-  // Era na montagem (o comentário aqui dizia "on mount, when WAHA is
-  // configured"), e isso é o defeito que esta tela veio corrigir: o canal
-  // nascia por código de barras só porque alguém pisou na rota, sem nunca ter
-  // sido perguntado. Quem tem conta oficial já entrava pelo caminho errado
-  // antes de clicar em coisa alguma, e descobria depois, em outra tela.
   useEffect(() => {
     if (forma !== "qr") return;
     if (!wahaConfigured) return;
@@ -260,15 +230,11 @@ export function ConnectWhatsappClient({
           setInfo(json.data);
           return;
         }
-        // MEDIDO percorrendo o wizard com o serviço de WhatsApp fora do ar: a
-        // resposta vinha 502, `json.data` era undefined, nada era gravado — e a
-        // tela ficava dizendo "Preparando o código… Isso leva alguns segundos"
-        // PARA SEMPRE. Uma mentira gentil é pior que um erro: a pessoa espera
-        // por algo que nunca vai acontecer, e a única saída visível é pular.
+        // MEDIDO percorrendo o wizard com o serviço de WhatsApp fora do ar:
         setInfo({
           status: "ERROR",
           session: sessionName,
-          error: json.error?.message ? t(json.error.message) : `${t("o servidor respondeu")} ${res.status}`,
+          error: json.error?.message ? t(json.error.message) : `${t("the server responded")} ${res.status}`,
         });
       } catch (err) {
         if (!cancelled) setInfo({ status: "ERROR", session: sessionName, error: String(err) });
@@ -282,10 +248,6 @@ export function ConnectWhatsappClient({
   }, [forma, wahaConfigured, sessionName, t]);
 
   // 2) Poll status every 3 seconds until WORKING/FAILED.
-  //
-  // Também preso à escolha: sem isto, quem escolheu outra forma seguiria
-  // batendo de 3 em 3 segundos numa sessão que nunca subiu — e a tela do lado
-  // trocaria de estado sozinha por trás do formulário que a pessoa preenche.
   useEffect(() => {
     if (forma !== "qr") return;
     if (!wahaConfigured) return;
@@ -299,19 +261,18 @@ export function ConnectWhatsappClient({
           if (json.data.status === "SCAN_QR_CODE") setQrTick((t) => t + 1);
         }
         // Falha de leitura durante a espera NÃO é transitória quando se
-        // repete: sem isto, a tela seguia em "preparando" enquanto toda
-        // tentativa falhava.
+        // repete:
         if (!res.ok) {
           setInfo((antes) =>
             antes.status === "INIT" || antes.status === "STARTING"
-              ? { status: "ERROR", session: sessionName, error: `o servidor respondeu ${res.status}` }
+              ? { status: "ERROR", session: sessionName, error: `the server responded ${res.status}` }
               : antes,
           );
         }
       } catch {
         setInfo((antes) =>
           antes.status === "INIT" || antes.status === "STARTING"
-            ? { status: "ERROR", session: sessionName, error: "não consegui falar com o servidor" }
+            ? { status: "ERROR", session: sessionName, error: "couldn't reach the server" }
             : antes,
         );
       }
@@ -328,7 +289,7 @@ export function ConnectWhatsappClient({
         await markWhatsappConfigured(confirmedSession, "WORKING");
       } catch (err) {
         if (isRedirectError(err)) throw err;
-        toast.error(`${t("Falha ao avançar:")} ${String(err)}`);
+        toast.error(`${t("Failed to advance:")} ${String(err)}`);
       }
     });
   }, [status, info.session, t]);
@@ -341,9 +302,9 @@ export function ConnectWhatsappClient({
       const res = await fetch("/api/v1/onboarding/whatsapp/session?restart=1", { method: "POST", headers: { "Idempotency-Key": restartKey.current ??= randomId() } });
       const json = (await res.json()) as { data?: SessionInfo };
       if (json.data) { setInfo(json.data); restartKey.current = null; }
-      else toast.error(t("Não consegui gerar outro código. Tente de novo em alguns segundos."));
+      else toast.error(t("Couldn't generate another code. Try again in a few seconds."));
     } catch {
-      toast.error(t("Não consegui falar com o servidor. Confira sua conexão e tente de novo."));
+      toast.error(t("Couldn't reach the server. Check your connection and try again."));
     } finally {
       setBusy(false);
     }
@@ -357,34 +318,34 @@ export function ConnectWhatsappClient({
     return (
       <div className="space-y-4 rounded-lg border bg-background p-6">
         <fieldset className="space-y-3">
-          <legend className="text-sm font-medium">{t("Como você já usa esse número?")}</legend>
+          <legend className="text-sm font-medium">{t("How do you already use that number?")}</legend>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Existe mais de um jeito de ter WhatsApp para empresa, e cada um conecta de um jeito. Se você nunca ouviu falar dos outros dois, é o primeiro.",
+              "There's more than one way to have WhatsApp for business, and each one connects differently. If you've never heard of the other two, it's the first one.",
             )}
           </p>
           <div className="grid gap-2">
             <Escolha
               valor="qr"
               atual={forma}
-              titulo={t("Uso o WhatsApp no celular")}
+              titulo={t("I use WhatsApp on my phone")}
               corpo={t(
-                "Conecte com QR Code ou digite um código de pareamento no WhatsApp do celular.",
+                "Connect with QR Code or enter a pairing code in WhatsApp on your phone.",
               )}
               onEscolher={setForma}
             />
             <Escolha
               valor="oficial"
               atual={forma}
-              titulo={t("Tenho conta oficial na Meta")}
-              corpo={t("Você cadastrou o número na Meta e tem as credenciais em mãos. Não usa o celular para conectar.")}
+              titulo={t("I have an official Meta account")}
+              corpo={t("You registered the number with Meta and have the credentials on hand. You don't use your phone to connect.")}
               onEscolher={setForma}
             />
             <Escolha
               valor="parceiro"
               atual={forma}
-              titulo={t("Contrato de um provedor parceiro")}
-              corpo={t("Uma empresa parceira cuida do seu WhatsApp e te deu uma chave de acesso.")}
+              titulo={t("Contracted with a partner provider")}
+              corpo={t("A partner company handles your WhatsApp and gave you an access key.")}
               onEscolher={setForma}
             />
           </div>
@@ -402,11 +363,11 @@ export function ConnectWhatsappClient({
         {forma === "oficial" && !oficialPodeReceber && (
           <div className="rounded-md border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100">
             <p className="font-medium">
-              {t("Este servidor ainda não está pronto para RECEBER por este caminho.")}
+              {t("This server isn't ready to RECEIVE through this path yet.")}
             </p>
             <p className="mt-1">
               {t(
-                "Dá para conectar e já enviar, mas as respostas do cliente não vão chegar até quem administra a instalação cadastrar o App da Meta, em Admin › API Oficial (Meta). Se você quer atender hoje, o caminho do código com o celular funciona agora — e dá para trocar depois, sem perder nada.",
+                "You can connect and start sending now, but client replies won't arrive until whoever administers the installation registers the Meta App, in Admin › Official API (Meta). If you want to start today, the code-with-phone path works right now — and you can switch later without losing anything.",
               )}
             </p>
           </div>
@@ -415,7 +376,7 @@ export function ConnectWhatsappClient({
         {/* Os mesmos componentes da tela de Conexões, inteiros. Reescrevê-los
             aqui criaria uma segunda cópia de um formulário que valida credencial
             contra o outro lado ANTES de gravar — e duas cópias divergem. */}
-        {forma === "oficial" ? <CanalOficialClient /> : <CanalParceiroClient />}
+        {forma === "oficial" ? <OfficialChannelClient /> : <PartnerChannelClient />}
 
         <Saidas status={status} sessionName={info.session ?? ""} />
       </div>
@@ -427,11 +388,11 @@ export function ConnectWhatsappClient({
       <VoltarParaEscolha onVoltar={() => setForma(null)} />
       {!wahaConfigured && (
         <div className="rounded-md border border-amber-300/60 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-950/40 dark:text-amber-100">
-          <p className="font-medium">{t("O WhatsApp desta instalação ainda não subiu.")}</p>
+          <p className="font-medium">{t("This installation's WhatsApp hasn't started yet.")}</p>
           <p className="mt-1">
-            {t("Ele roda no seu próprio servidor. Dá para seguir sem ele agora e conectar o número depois, em")}{" "}
-            <strong>{t("Canais › Conexões")}</strong> —{" "}
-            {t("seu funcionário fica pronto de qualquer jeito, só não terá por onde atender ainda.")}
+            {t("It runs on your own server. You can move on without it for now and connect the number later, in")}{" "}
+            <strong>{t("Channels › Connections")}</strong> —{" "}
+            {t("your employee will be ready either way, it just won't have anywhere to handle chats yet.")}
           </p>
         </div>
       )}
@@ -470,7 +431,7 @@ export function ConnectWhatsappClient({
               {qrFailed ? (
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Não consegui carregar o código agora. Ele deve reaparecer sozinho em instantes — se não aparecer, gere outro abaixo.",
+                    "Couldn't load the code right now. It should reappear on its own in a moment — if it doesn't, generate another one below.",
                   )}
                 </p>
               ) : (
@@ -478,7 +439,7 @@ export function ConnectWhatsappClient({
                 <img
                   key={qrTick}
                   src={`/api/v1/onboarding/whatsapp/qr?t=${qrTick}`}
-                  alt={t("Código QR para conectar o WhatsApp")}
+                  alt={t("QR code to connect WhatsApp")}
                   className="h-48 w-48 rounded-md border bg-white object-contain sm:h-56 sm:w-56"
                   onError={() => setQrFailed(true)}
                   onLoad={() => setQrFailed(false)}
@@ -490,21 +451,21 @@ export function ConnectWhatsappClient({
 
           {status === "WORKING" && (
             <p className="mt-3 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-              ✓ {t("Conectado! Avançando…")}
+              ✓ {t("Connected! Moving on…")}
             </p>
           )}
 
           {status === "FAILED" && (
             <div className="mt-3 space-y-2">
               <p className="text-sm text-destructive">
-                {t("O código expirou antes de alguém escanear. É normal — ele vale só alguns minutos.")}
+                {t("The code expired before anyone scanned it. That's normal — it's only valid for a few minutes.")}
               </p>
               <p className="text-xs text-muted-foreground">
-                {t("Deixe o WhatsApp já aberto em")} <strong>{t("Aparelhos conectados")}</strong>{" "}
-                {t("antes de gerar o próximo, que aí dá tempo de sobra.")}
+                {t("Keep WhatsApp already open in")} <strong>{t("Linked devices")}</strong>{" "}
+                {t("before generating the next one, so you'll have plenty of time.")}
               </p>
               <Button type="button" size="sm" disabled={busy} onClick={restartSession}>
-                {busy ? t("Gerando…") : t("Gerar novo QR Code")}
+                {busy ? t("Generating…") : t("Generate new QR code")}
               </Button>
             </div>
           )}
@@ -513,16 +474,16 @@ export function ConnectWhatsappClient({
             <div className="mt-3 space-y-2">
               <p className="text-sm">
                 {t(
-                  "O serviço de WhatsApp desta instalação não respondeu. Ele roda no seu servidor, junto com o resto do sistema — quem instalou consegue religá-lo.",
+                  "This installation's WhatsApp service didn't respond. It runs on your server, along with the rest of the system — whoever installed it can restart it.",
                 )}
               </p>
               {info.error && (
                 <p className="text-xs text-muted-foreground">
-                  {t("Detalhe técnico:")} <code className="break-all">{info.error}</code>
+                  {t("Technical detail:")} <code className="break-all">{info.error}</code>
                 </p>
               )}
               <Button type="button" size="sm" variant="outline" disabled={busy} onClick={restartSession}>
-                {busy ? t("Tentando…") : t("Tentar de novo")}
+                {busy ? t("Trying…") : t("Try again")}
               </Button>
             </div>
           )}

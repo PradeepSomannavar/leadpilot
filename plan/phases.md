@@ -1,76 +1,76 @@
-# Fases — gov-loop (Governança de Atendimento)
+# Phases — gov-loop (Service Governance)
 
-> Loop de construção do épico de governança de atendimento do DeskcommCRM.
-> Máquina portada do vendaval-loop; doutrina de DOMÍNIO soberana é o `CLAUDE.md`
-> deste repo (+ `docs/specs/`). Este plano só governa PROCESSO (maker≠checker,
-> features, gates). Ordem inegociável: **provas antes de comportamento** —
-> a suíte de invariantes (G1) é o eval deste épico.
+> Loop for building the DeskcommCRM service governance epic.
+> Ported gale-loop machine; doctrine of sovereign DOMINION is the `CLAUDE.md`
+> of this repo (+ `docs/specs/`). This plan only governs PROCESS (maker≠checker,
+> features, gates). Non-negotiable order: **tests before behavior** —
+> the invariant suite (G1) is the eval of this epic.
 >
-> Origem do backlog: 7 eixos de dor extraídos de feedbacks reais de usuários do
-> sistema-modelo (TomikCRM), abstraídos por tema (zero PII): (1) RBAC
-> quebrado/perigoso, (2) atribuição como campo de 1ª classe, (3) transferir/assumir,
-> (4) roteamento+fila+horário, (5) escopo de visualização, (6) handoff IA→humano,
-> (7) tags/origem. Anti-padrão declarado (lição do sistema-modelo): UI antes do
-> modelo de dados, e enforcement atrás de feature-flag default-off.
+> Backlog origin: 7 axes of pain extracted from real feedback from users
+> model system (TomikCRM), abstracted by theme (zero PII): (1) RBAC
+> broken/dangerous, (2) assignment as 1st class field, (3) transfer/take over,
+> (4) routing+queue+schedule, (5) view scope, (6) AI→human handoff,
+> (7) tags/source. Declared anti-pattern (model system lesson): UI before
+> data model, and enforcement behind feature-flag default-off.
 
-## Branch e merge
+## Branch and merge
 
-- Fases correm em `gov/G<N>` a partir de `main`. Nunca usar namespace `vendaval/*`
-  nem `feat/EPIC-*`.
-- Virada de fase = ato humano (checkpoint `.approved` + merge com
-  `DESKCOMM_GOV_PHASE_MERGE=1`, ou PR — escolha do dono no checkpoint).
-- Atenção permanente: a cadeia `vendaval/F2-*` pode ter migrations não mergeadas.
-  O gate de migration valida a sequência `NNNN` contra TODAS as branches locais.
+- Phases run `gov/G<N>` from `main`. Never use namespace `vendaval/*`
+  nor `feat/EPIC-*`.
+- Phase turn = human act (checkpoint `.approved` + merge with
+  `DESKCOMM_GOV_PHASE_MERGE=1`, or PR — owner's choice at checkpoint).
+- Continuous attention: the chain `vendaval/F2-*` may have unmerged migrations.
+  The migration gate validates the sequence `NNNN` against ALL local branches.
 
-## G1 — Provas & fundação (eval-first)
+## G1 — Evidence & foundation (eval-first)
 
-Nenhuma mudança de comportamento do produto. Sai da fase quando:
-- CI verde consolidado existe (local + GitHub Actions) e roda typecheck+lint+test:unit.
-- Postgres descartável valida `baseline.sql` nos modos install e update.
-- Suíte de invariantes de governança existe, cobre os 7 eixos, verde com
-  `test.fails` explícito nos gaps (o catraca: gap corrigido obriga flip do teste).
-- Auditoria spec-04/05 vs código real registrada (tabela feito/não-feito com arquivo:linha).
-- Modelo de dados alvo detalhado na spec 13 (DDL rascunho + matriz role×recurso).
-- Decisões de produto do dono colhidas (G1-06 — human_input).
+No change in product behavior. Exits the phase when:
+- Consolidated green CI exists (local + GitHub Actions) and runs typecheck+lint+test:unit.
+- Postgres disposable validates `baseline.sql` in install and update modes.
+- Suite of governance invariants exists, covers the 7 axes, green with
+  `test.fails` explicit in the gaps (the ratchet: corrected gap forces the test to flip).
+- Audit spec-04/05 vs real registered code (done/not-done table with file:line).
+- Target data model detailed in spec 13 (draft DDL + role×resource matrix).
+- Owner product decisions collected (G1-06 — human_input).
 
-## G2 — RBAC de verdade
+## G2 — real RBAC
 
-O eixo 1 (o bug "atendente=owner" do sistema-modelo nunca nasce aqui). Sai quando:
-- Matriz role×endpoint aplicada server-side em `/api/v1` (não só RLS, não só UI).
-- Papel de membro é editável pós-convite, com audit.
-- Invariantes de RBAC de G1 todos verdes (flip dos `test.fails`).
-- E2E de papéis passa (agent não acessa settings/billing/tokens; viewer read-only).
+Axis 1 (the "atendente=owner" bug of the model system never arises here). Leaves when:
+- Role×endpoint matrix applied server-side in `/api/v1` (not just RLS, not just UI).
+- Member role is editable post-invitation, with audit.
+- RBAC invariants of G1 all green (flip of `test.fails`).
+- E2E of roles passes (agent does not access settings/billing/tokens; viewer read-only).
 
-## G3 — Atribuição & transferência
+## G3 — Assignment & transfer
 
-Eixos 2, 3 e 7. Sai quando:
-- Toda mudança de dono de conversa (claim/transfer/handoff) gera evento auditável.
-- IA é assignee de 1ª classe (`assignee_kind`) — handoff = reassignment auditado.
-- Kanban/lista mostram dono do lead; filtro por dono; atribuição em massa.
-- Tags de conversa existem com filtro.
+Axes 2, 3 and 7. Exits when:
+- Every change of conversation owner (claim/transfer/handoff) generates an auditable event.
+- IA is a 1st class assignee (`assignee_kind`) — handoff = audited reassignment.
+- Kanban/lista shows lead owner; filter by owner; mass assignment.
+- Conversation tags exist with filters.
 
-## G4 — Escopo de visualização
+## G4 — Viewing scope
 
-Eixo 5 ("Select sem where" nunca mais). Sai quando:
-- `visibility_mode` por org aplicado em RLS (conversas/mensagens deixam de ser flat
-  para role `agent`), com teste 2-tenants + 2-atendentes.
-- Inbox/Kanban respeitam escopo; manager+ vê tudo.
-- Métricas com filtro por responsável + performance individual.
+Axis 5 ("Select without where" never again). Leaves when:
+- `visibility_mode` by org applied in RLS (conversations/messages are no longer flat
+to roll `agent`), with 2-tenants + 2-attendants test.
+- Inbox/Kanban respect scope; manager+ sees everything.
+- Metrics with filter by person responsible + individual performance.
 
-## G5 — Roteador, fila & painel
+## G5 — Router, queue & panel
 
-Eixo 4 — o que o sistema-modelo nunca teve. Sai quando:
-- Config de roteamento por org (modo, capacidade) + disponibilidade/horário por atendente.
-- Worker de distribuição via `event_log` (trigger nunca faz HTTP — doutrina do repo).
-- Fila visível com posição; painel admin de gestão de atendentes operante.
+Axis 4 — what the model system never had. Leaves when:
+- Routing configuration per org (mode, capacity) + availability/schedule per attendant.
+- Distribution Worker via `event_log` (trigger never does HTTP — repo doctrine).
+- Visible queue with position; operative attendant management admin panel.
 
-## G6 — Contrato para agentes externos
+## G6 — Contract for external agents
 
-Eixo 6 — a superfície que o Vendaval consome. Sai quando:
-- MCP tools de governança (assign/tags/queue) + `crm_request_human_handoff`
-  ciente de fila/horário.
-- `ai_dispatch_mode` em `organizations.settings` respeitado pelo dispatcher.
-- Tools de leitura expõem assignee/tags/stage/queue.
-- `docs/specs/14-contrato-governanca-agentes-externos.md` publicado com refs
-  `arquivo:linha` verificadas. **O `.approved` desta fase é o gatilho da fase FG
-  do Vendaval.**
+Axis 6 — the surface that Vendaval consumes. Leaves when:
+- MCP governance tools (assign/tags/queue) + `crm_request_human_handoff`
+aware of queue/time.
+- `ai_dispatch_mode` in `organizations.settings` respected by the dispatcher.
+- Reading tools expose assignee/tags/stage/queue.
+- `docs/specs/14-contract-governance-external-agents.md` published with refs
+`arquivo:linha` checked. **The `.approved` of this phase is the trigger for the FG phase
+of Vendaval.**

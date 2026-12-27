@@ -7,10 +7,10 @@ import { chromium, type BrowserContext, type APIRequestContext } from "@playwrig
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "fs";
 import * as path from "path";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-// `process.env` vence o `.env.local` (scripts/lib/env-de-teste.ts).
-carregarEnvLocal();
+// `process.env` vence o `.env.local` (scripts/lib/test-env.ts).
+loadEnvLocal();
 
 const BASE_URL = "http://localhost:3000";
 const ARTIFACTS_DIR = path.resolve(process.cwd(), "test-results/wave-10");
@@ -216,16 +216,16 @@ async function main() {
     await mgrPage.screenshot({ path: ac1Shot, fullPage: true });
 
     const text = await mgrPage.locator("body").innerText();
-    const hasCusto = /Custo do mês|Custo/i.test(text);
+    const hasCost = /Custo do mês|Custo/i.test(text);
     const hasInvoc = /Invoca/i.test(text);
     const hasHandoff = /Handoff/i.test(text);
     const hasP95 = /p95/i.test(text);
     const canvasCount = await mgrPage.locator("canvas, svg.recharts-surface, .recharts-wrapper").count();
-    const pass = hasCusto && hasInvoc && hasHandoff && hasP95 && canvasCount >= 4;
+    const pass = hasCost && hasInvoc && hasHandoff && hasP95 && canvasCount >= 4;
     record(
       "AC1 (4 cards + 4 charts)",
       pass,
-      `custo=${hasCusto} invoc=${hasInvoc} handoff=${hasHandoff} p95=${hasP95} chartEls=${canvasCount}; shot=${ac1Shot}`,
+      `custo=${hasCost} invoc=${hasInvoc} handoff=${hasHandoff} p95=${hasP95} chartEls=${canvasCount}; shot=${ac1Shot}`,
     );
   } catch (e) {
     record("AC1 (4 cards + 4 charts)", false, `error: ${(e as Error).message}`);

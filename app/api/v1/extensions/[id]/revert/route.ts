@@ -11,7 +11,7 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 
 export const dynamic = "force-dynamic";
 
-/** Desfazer a última troca de versão, em todas as organizações. Não baixa nada. */
+/** Undo the last version switch across all organizations. Downloads nothing. */
 export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },

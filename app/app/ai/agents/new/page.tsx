@@ -5,12 +5,12 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { idsDosProvedoresOferecidos } from "@/lib/ai/pontos/provedores-oferecidos";
+import { offeredProviderIds } from "@/lib/ai/points/providers-offered";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { fusoUtilizavel } from "@/lib/tempo/fusos";
-import { skillsDisponiveis } from "@/lib/ai/skills/skills-do-agente";
+import { readEnvironment } from "@/lib/installation/environment";
+import { isUsableTimeZone } from "@/lib/time/time-zones";
+import { availableSkills } from "@/lib/ai/skills/skills-agent";
 
 import { AgentForm } from "../[id]/_components/AgentForm";
 
@@ -20,17 +20,13 @@ const CREDENTIAL_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
 /**
- * Os provedores cuja chave veio na INSTALAÇÃO (`.env`), não da tela de
- * Credenciais.
- *
- * Sai de `lerAmbiente`, a mesma leitura que o retrato da instalação usa — uma
- * segunda lista de nomes de variável divergiria no dia em que um provedor novo
- * entrasse.
+ * Providers whose key came with the INSTALLATION (`.env`), not from the
+ * Credentials screen.
  */
-function provedoresDaInstalacao(): string[] {
-  const a = lerAmbiente();
+function installationProviders(): string[] {
+  const a = readEnvironment();
   return Object.entries(a.chavesDeProvedor)
-    .filter(([, tem]) => tem)
+    .filter(([, hasKey]) => hasKey)
     .map(([id]) => id);
 }
 
@@ -44,9 +40,8 @@ export default async function NewAgentPage() {
 
   const supabase = await createClient();
   const [orgRes, credentialsRes, channelSessions] = await Promise.all([
-    // O provedor que a organização JÁ usa: sem ele, o agente novo nascia
-    // `anthropic` e o formulário pedia "Cadastrar credencial anthropic" para
-    // quem só tem chave da OpenAI.
+  // The provider the organization ALREADY uses: without it, the new agent started
+  // as `anthropic` and the form asked to "Add anthropic credentials" to …
     supabase.from("organizations").select("settings").eq("id", activeOrg.orgId).maybeSingle(),
     supabase
       .from("ai_provider_credentials_safe")
@@ -65,12 +60,12 @@ export default async function NewAgentPage() {
       <AgentForm
         mode="create"
         credentials={credentials}
-        provedoresDaInstalacao={provedoresDaInstalacao()}
-        provedoresOferecidos={await idsDosProvedoresOferecidos(createAdminClient())}
+        provedoresDaInstalacao={installationProviders()}
+        provedoresOferecidos={await offeredProviderIds(createAdminClient())}
         provedorPadrao={llmDaOrg?.provider}
         channelSessions={channelSessions}
-        skills={await skillsDisponiveis(createAdminClient(), activeOrg.orgId)}
-        organizationTimezone={fusoUtilizavel(activeOrg.timezone)}
+        skills={await availableSkills(createAdminClient(), activeOrg.orgId)}
+        organizationTimezone={isUsableTimeZone(activeOrg.timezone)}
       />
     </div>
   );

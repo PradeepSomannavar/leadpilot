@@ -1,62 +1,39 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
-import { listarManifestacoesDaOuvidoria } from "@/app/actions/ouvidoria/listar-manifestacoes";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { acessoDaOuvidoria } from "@/lib/ouvidoria/acesso";
-import { statusPedido } from "@/lib/ouvidoria/tela";
-import { ouvidoriaLigada } from "@/lib/schemas/settings";
+import { listOmbudsmanReports } from "@/app/actions/ombudsman/list-reports";
+import { translate } from "@/lib/i18n/dicionario";
+import { ombudsmanAccess } from "@/lib/ombudsman/access";
+import { requestedStatus } from "@/lib/ombudsman/screen";
+import { isOmbudsmanEnabled } from "@/lib/schemas/settings";
 import { createClient } from "@/lib/supabase/server";
 
-import { EntradaDaOuvidoria } from "./_entrada";
-import { TabelaDeManifestacoes } from "./_tabela";
+import { OmbudsmanInput } from "./_entry";
+import { OmbudsmanReportsTable } from "./_table";
 
-/**
- * A TELA DA OUVIDORIA (#3611, fatia 3) — a lista de manifestações.
- *
- * ─── Quem entra ────────────────────────────────────────────────────────────
- *
- * `acessoDaOuvidoria()` — a mesma barreira da leitura da fatia 1. Abaixo de
- * `admin`, em sessão de acompanhamento ou sem organização, a página REDIRECIONA
- * em vez de renderizar uma lista vazia: lista vazia diria "a empresa não tem
- * manifestação", que é uma frase diferente de "você não pode ver". É a diferença
- * entre um zero honesto e um zero que mente.
- *
- * ─── Por que a página chama a ACTION, e não o banco ────────────────────────
- *
- * Porque a régua de papel precisa ser uma só. A action
- * (`app/actions/ouvidoria/listar-manifestacoes.ts`) barra e lê; a página só
- * traduz o resultado em tela. Assim o teste que fixa "papel sem permissão não vê
- * a lista" mede a regra, e não uma segunda cópia dela escrita aqui.
- *
- * ─── O filtro vem da URL ───────────────────────────────────────────────────
- *
- * `?status=` e `?pagina=`. Os dois são normalizados antes de virar consulta
- * (`lib/ouvidoria/tela.ts`): status desconhecido cai em "todas", página inválida
- * cai em 1, e o tamanho da página não é parâmetro.
- */
+/** A TELA DA OUVIDORIA (#3611, fatia 3) — a lista de manifestações. */
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Ouvidoria" };
+export const metadata: Metadata = { title: "Ombudsman" };
 
-export default async function OuvidoriaPage({
+export default async function OmbudsmanPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
-  const acesso = await acessoDaOuvidoria();
+  const acesso = await ombudsmanAccess();
   if (!acesso.ok) {
     // Módulo não instalado: a tela não existe nesta instalação (ADR-0002).
     if (acesso.error === "not_found") notFound();
     redirect(acesso.error === "unauthenticated" ? "/login" : "/app");
   }
 
-  const t = (texto: string) => traduzir(texto, acesso.user.idioma);
+  const t = (texto: string) => translate(texto, acesso.user.idioma);
   const parametros = await searchParams;
-  const status = statusPedido(parametros.status);
+  const status = requestedStatus(parametros.status);
 
   const supabase = await createClient();
   const [resultado, { data: organizacao }] = await Promise.all([
-    listarManifestacoesDaOuvidoria({
+    listOmbudsmanReports({
       status: parametros.status ?? null,
       pagina: parametros.pagina ?? null,
     }),
@@ -66,17 +43,17 @@ export default async function OuvidoriaPage({
   return (
     <main className="flex h-full flex-col gap-6 md:p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Ouvidoria")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Ombudsman")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Manifestações recebidas pela empresa. Só quem a organização autoriza lê o relato.")}
+          {t("Submissions received by the company. Only those the organization authorizes can read the account.")}
         </p>
         <div className="mt-3">
-          <EntradaDaOuvidoria ligada={ouvidoriaLigada(organizacao?.settings)} />
+          <OmbudsmanInput ligada={isOmbudsmanEnabled(organizacao?.settings)} />
         </div>
       </header>
 
       {resultado.ok ? (
-        <TabelaDeManifestacoes
+        <OmbudsmanReportsTable
           manifestacoes={resultado.pagina.manifestacoes}
           pagina={resultado.pagina.pagina}
           total={resultado.pagina.total}
@@ -85,7 +62,7 @@ export default async function OuvidoriaPage({
           idioma={acesso.user.idioma}
         />
       ) : (
-        <TabelaDeManifestacoes
+        <OmbudsmanReportsTable
           manifestacoes={[]}
           pagina={1}
           total={0}

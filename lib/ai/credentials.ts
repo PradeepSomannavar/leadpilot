@@ -1,26 +1,14 @@
-/**
- * Decrypt just-in-time de `ai_provider_credentials`.
- *
- * Usado pelo runtime de agents (S-13.08) e pelo endpoint `:revalidate`.
- * Plaintext só vive no objeto retornado — nunca é logado, persistido em cache
- * ou enviado pra Sentry. Caller é responsável por descartar a referência ao
- * término da request.
- */
+
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-import { PROVEDOR_POR_ASSINATURA, type ProvedorComChave } from "@/lib/ai/pontos/provedores";
+import { SUBSCRIPTION_PROVIDER, type ProviderWithKey } from "@/lib/ai/points/providers";
 
 export interface LoadedCredential {
   apiKey: string;
-  provider: ProvedorComChave;
+  provider: ProviderWithKey;
   label: string;
-  /**
-   * O endereço da API quando a credencial É de provedor personalizado (#1642);
-   * `null` nos nativos, cujo endpoint é intrínseco. Lido numa segunda consulta
-   * e só para `custom`, para que uma clone sem a migration 0413 continue
-   * carregando as quatro chave nativas que já carrega hoje.
-   */
+
   baseUrl: string | null;
 }
 
@@ -41,7 +29,7 @@ export class CredentialUnavailableError extends Error {
 interface CredentialRow {
   id: string;
   organization_id: string;
-  provider: ProvedorComChave;
+  provider: ProviderWithKey;
   label: string;
   api_key_encrypted: unknown;
   api_key_iv: unknown;
@@ -50,14 +38,7 @@ interface CredentialRow {
   validated_at: string | null;
 }
 
-/**
- * Carrega e decifra a credencial in-memory.
- * - 404-equivalent: `CredentialUnavailableError("not_found")`
- * - inativa: `CredentialUnavailableError("inactive")`
- * - sem `validated_at`: `CredentialUnavailableError("not_validated")`
- * - org diferente: `CredentialUnavailableError("wrong_org")` (defensivo —
- *   admin client bypassa RLS, então filtro programático é obrigatório).
- */
+
 export async function loadCredential(
   id: string,
   organizationId: string,
@@ -75,30 +56,26 @@ export async function loadCredential(
     throw new CredentialUnavailableError("not_found", `query_error: ${error.message}`);
   }
   if (!data) {
-    throw new CredentialUnavailableError("not_found", "credential não encontrada");
+    throw new CredentialUnavailableError("not_found", "credential not found");
   }
   if (data.organization_id !== organizationId) {
-    throw new CredentialUnavailableError("wrong_org", "credential pertence a outra org");
+    throw new CredentialUnavailableError("wrong_org", "credential belongs to another org");
   }
   if (!data.is_active) {
     throw new CredentialUnavailableError("inactive", "credential desativada");
   }
   // O RAMO DO LOGIN POR ASSINATURA (#1672, item 9): esta linha guarda um PAR
-  // DE TOKENOS, não uma chave de API. Decifrar aqui e devolver como `apiKey`
-  // mandaria o JSON dos tokens para o provedor no lugar de uma chave — é
-  // exatamente o que o caminho por `credentialId` de `resolveOrgLlmConfig`
-  // fazia. Nenhum leitor GENÉRICO usa esta linha: quem lê tokens é
-  // `lib/ai/credenciais/login-codex.ts`, que ainda consulta o módulo.
-  if (data.provider === PROVEDOR_POR_ASSINATURA) {
+  // DE TOKENOS, não uma chave de API.
+  if (data.provider === SUBSCRIPTION_PROVIDER) {
     throw new CredentialUnavailableError(
       "not_found",
-      "credencial de login por assinatura: fora do caminho genérico de chave",
+      "subscription login credential: outside the generic key path",
     );
   }
   if (!data.validated_at) {
     throw new CredentialUnavailableError(
       "not_validated",
-      "credential ainda não validada com o provedor",
+      "credential not yet validated with the provider",
     );
   }
 
@@ -118,15 +95,15 @@ export async function loadCredential(
 
   let baseUrl: string | null = null;
   if (data.provider === "custom") {
-    const { data: endereco } = await admin
+    const { data: address } = await admin
       .from("ai_provider_credentials")
       .select("base_url")
       .eq("id", id)
       .eq("organization_id", organizationId)
       .maybeSingle();
-    // Coluna ausente (clone atrás da 0413) devolve `error`, não lança: fica
-    // `null` e `buildModel` recusa a chamada dizendo qual endereço falta.
-    baseUrl = typeof endereco?.base_url === "string" ? endereco.base_url : null;
+
+
+    baseUrl = typeof address?.base_url === "string" ? address.base_url : null;
   }
 
   return { apiKey, provider: data.provider, label: data.label, baseUrl };

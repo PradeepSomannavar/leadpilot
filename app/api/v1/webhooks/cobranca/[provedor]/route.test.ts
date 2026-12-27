@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { argumentos, bancoFalso, operacao, type BancoFalso, type Cadeia, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { args, fakeDb, operation, type FakeDb, type Chain, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   ligada: true,
@@ -11,14 +11,14 @@ const h = vi.hoisted(() => ({
   baldes: [] as string[],
   aviso: vi.fn(),
   erro: vi.fn(),
-  banco: undefined as unknown as BancoFalso,
+  banco: undefined as unknown as FakeDb,
 }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligada }));
-vi.mock("@/lib/cobranca/configuracao", () => ({ segredoDoWebhook: async () => h.segredo }));
-vi.mock("@/lib/cobranca/provedores", () => ({ adaptador: () => ({ verificarWebhook: () => h.sinal }) }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligada }));
+vi.mock("@/lib/billing/settings", () => ({ webhookSecret: async () => h.segredo }));
+vi.mock("@/lib/billing/providers", () => ({ adapter: () => ({ verificarWebhook: () => h.sinal }) }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({
-  checkRateLimit: async (balde: string) => {
-    h.baldes.push(balde);
+  checkRateLimit: async (bucket: string) => {
+    h.baldes.push(bucket);
     return { allowed: h.permitido };
   },
 }));
@@ -29,20 +29,20 @@ import { POST } from "./route";
 
 const ORG = "cccccccc-0000-4000-8000-000000000001";
 
-interface Mundo {
+interface World {
   duplicado: boolean;
   statusExistente: string;
   dona: { organization_id: string } | null;
   erroDona: boolean;
-  /** A leitura da empresa LANÇA (rede/fetch abortado), em vez de devolver erro. */
+/** The company read THROWS (network/fetch aborted), instead of returning an error. */
   lancaDona: boolean;
-  emit: Resposta;
+  emit: Answer;
 }
-let m: Mundo;
+let m: World;
 
-function responder(c: Cadeia): Resposta {
+function responder(c: Chain): Answer {
   if (c.tabela === "webhook_events_log") {
-    const op = operacao(c);
+    const op = operation(c);
     if (op === "insert") return m.duplicado ? { error: { code: "23505", message: "dup" } } : { data: { id: "linha-1", status: "received" } };
     if (op === "select") return { data: { id: "linha-1", status: m.statusExistente } };
     return { data: null };
@@ -54,17 +54,17 @@ function responder(c: Cadeia): Resposta {
   return {};
 }
 
-const pedido = (provedor = "stripe", corpo = '{"id":"evt_1"}', ip: string | null = "10.0.0.1") =>
+const request = (provider = "stripe", body = '{"id":"evt_1"}', ip: string | null = "10.0.0.1") =>
   POST(
-    new NextRequest(`http://localhost/api/v1/webhooks/cobranca/${provedor}`, {
+    new NextRequest(`http://localhost/api/v1/webhooks/cobranca/${provider}`, {
       method: "POST",
-      body: corpo,
+      body: body,
       headers: { "stripe-signature": "t=1,v1=ab", ...(ip ? { "x-forwarded-for": ip } : {}) },
     }),
-    { params: Promise.resolve({ provedor }) },
+    { params: Promise.resolve({ provedor: provider }) },
   );
-const doLog = (op: string) => h.banco.cadeias.filter((c) => c.tabela === "webhook_events_log" && operacao(c) === op);
-const gravado = () => argumentos(doLog("insert")[0]!, "insert")?.[0] as Record<string, unknown> | undefined;
+const doLog = (op: string) => h.banco.cadeias.filter((c) => c.tabela === "webhook_events_log" && operation(c) === op);
+const recorded = () => args(doLog("insert")[0]!, "insert")?.[0] as Record<string, unknown> | undefined;
 const emits = () => h.banco.rpcs.filter((r) => r.nome === "emit_event");
 const TOKEN_ASAAS = ["token", "do", "aviso", "0123456789abcdef"].join("_");
 const doAsaas = (headers: Record<string, string>) =>
@@ -81,24 +81,24 @@ beforeEach(() => {
   h.permitido = true;
   h.baldes = [];
   m = { duplicado: false, statusExistente: "received", dona: { organization_id: ORG }, erroDona: false, lancaDona: false, emit: { data: "ev-1" } };
-  h.banco = bancoFalso(responder, () => m.emit);
+  h.banco = fakeDb(responder, () => m.emit);
 });
 
-describe("webhook da cobrança", () => {
-  it("provedor fora da lista, chave desligada ou sem segredo: 404 e nada gravado", async () => {
-    expect((await pedido("mercadopago")).status).toBe(404);
+describe("billing webhook", () => {
+  it("an unlisted provider, disabled setting or missing secret returns 404 without writing", async () => {
+    expect((await request("mercadopago")).status).toBe(404);
     h.ligada = false;
-    expect((await pedido()).status).toBe(404);
+    expect((await request()).status).toBe(404);
     h.ligada = true;
     h.segredo = null;
-    expect((await pedido()).status).toBe(404);
+    expect((await request()).status).toBe(404);
     expect(h.banco.cadeias.filter((c) => c.tabela === "webhook_events_log")).toEqual([]);
   });
 
-  it("⭐ assinatura inválida: 401 e deixa RASTRO que o dono vê (linha valid_signature=false, sem org, sem id, sem cabeçalhos)", async () => {
+  it("⭐ invalid signature: 401 with owner-visible EVIDENCE (valid_signature=false row without org, id or headers)", async () => {
     h.sinal = null;
-    expect((await pedido()).status).toBe(401);
-    expect(gravado()).toEqual({
+    expect((await request()).status).toBe(401);
+    expect(recorded()).toEqual({
       organization_id: null, provider: "stripe", raw_body: "{}", headers: null, signature_header: null,
       valid_signature: false, external_id: null, status: "error", error_message: "assinatura_invalida",
     });
@@ -106,10 +106,10 @@ describe("webhook da cobrança", () => {
     expect(emits()).toEqual([]);
   });
 
-  it("⭐ válido: ponteiro sem org, sem cabeçalhos e com corpo {id,type}; emite o sinal e fecha a linha", async () => {
-    const res = await pedido();
+  it("⭐ valid: pointer without org or headers and with body {id,type}; emits the signal and closes the row", async () => {
+    const res = await request();
     expect(res.status).toBe(200);
-    expect(gravado()).toEqual({
+    expect(recorded()).toEqual({
       organization_id: null, provider: "stripe", raw_body: '{"id":"evt_1","type":"invoice.paid"}', headers: null,
       signature_header: "t=1,v1=ab", valid_signature: true, external_id: "evt_1", event_type: "invoice.paid", status: "received",
     });
@@ -117,40 +117,40 @@ describe("webhook da cobrança", () => {
       p_event_type: "cobranca.sinal", p_entity_kind: "organization", p_entity_id: ORG,
       p_payload: { provedor: "stripe", evento_id: "evt_1", tipo: "invoice.paid" }, p_metadata: { origem: "webhook_cobranca" }, p_organization_id: ORG,
     });
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
   });
 
-  it("⭐ duplicado já processado: 200 sem emitir", async () => {
+  it("⭐ already processed duplicate: 200 without emitting", async () => {
     m.duplicado = true;
     m.statusExistente = "processed";
-    expect((await pedido()).status).toBe(200);
+    expect((await request()).status).toBe(200);
     expect(emits()).toEqual([]);
   });
 
-  it("⭐ duplicado ainda received (o emit anterior falhou): emite de novo e fecha a linha", async () => {
+  it("⭐ duplicate still received (the previous emit failed): emits again and closes the row", async () => {
     m.duplicado = true;
-    expect((await pedido()).status).toBe(200);
+    expect((await request()).status).toBe(200);
     expect(emits()).toHaveLength(1);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed" });
   });
 
-  it("cliente desconhecido: linha error com o motivo, 200 e nenhum sinal (a reconciliação cura)", async () => {
+  it("unknown customer: error row with the reason, 200 and no signal (reconciliation repairs it)", async () => {
     m.dona = null;
-    expect((await pedido()).status).toBe(200);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
+    expect((await request()).status).toBe(200);
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
     expect(emits()).toEqual([]);
   });
 
-  it("emit que falha: 503 e a linha fica received (o provedor reentrega)", async () => {
+  it("failed emit: 503 and the row remains received (the provider redelivers)", async () => {
     m.emit = { data: null, error: { code: "XX000", message: "boom" } };
-    expect((await pedido()).status).toBe(503);
+    expect((await request()).status).toBe(503);
     expect(doLog("update")).toEqual([]);
   });
 
-  it("⭐ a leitura da empresa falha: 500 com o ponteiro received e o motivo, o erro no log, e sem emitir", async () => {
+  it("⭐ company read fails: 500 with the received pointer and reason, the error logged, and no emit", async () => {
     m.erroDona = true;
-    expect((await pedido()).status).toBe(500);
-    expect(gravado()).toEqual({
+    expect((await request()).status).toBe(500);
+    expect(recorded()).toEqual({
       organization_id: null, provider: "stripe", raw_body: '{"id":"evt_1","type":"invoice.paid"}', headers: null,
       signature_header: "t=1,v1=ab", valid_signature: true, external_id: "evt_1", event_type: "invoice.paid",
       status: "received", error_message: "falha_ao_identificar_empresa",
@@ -159,12 +159,12 @@ describe("webhook da cobrança", () => {
     expect(emits()).toEqual([]);
   });
 
-  it("⭐ a leitura da empresa LANÇA: 500, mas o ponteiro fica gravado (o aviso não se perde) — #3870", async () => {
-    // Sem o `catch`, a exceção subia e o 500 saía sem linha nenhuma: a
-    // reentrega do provedor era a única esperança de rastro.
+  it("⭐ company read THROWS: 500 but the pointer stays saved (the notice is not lost) — #3870", async () => {
+    // Without the `catch`, the exception went up and the 500 left without any row: the
+    // provider's redelivery was the only hope of a trace.
     m.lancaDona = true;
-    expect((await pedido()).status).toBe(500);
-    expect(gravado()).toMatchObject({
+    expect((await request()).status).toBe(500);
+    expect(recorded()).toMatchObject({
       organization_id: null,
       provider: "stripe",
       valid_signature: true,
@@ -179,92 +179,92 @@ describe("webhook da cobrança", () => {
     expect(emits()).toEqual([]);
   });
 
-  it("⭐ a reentrega depois da falha de leitura fecha a mesma linha e apaga o motivo", async () => {
+  it("⭐ redelivery after a read failure closes the same row and clears the reason", async () => {
     m.duplicado = true;
     m.statusExistente = "received";
-    expect((await pedido()).status).toBe(200);
+    expect((await request()).status).toBe(200);
     expect(emits()).toHaveLength(1);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed", error_message: null });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "processed", error_message: null });
   });
 
   it.each([
     ["corpo vazio", "   ", "corpo_vazio"],
     ["corpo que não é JSON", '{"id":', "corpo_malformado"],
-  ])("⭐ %s: 401 com o motivo nomeado, e o corpo fica fora da linha", async (_nome, corpo, motivo) => {
+  ])("⭐ %s: 401 with a named reason, keeping the body out of the row", async (_name, body, motivo) => {
     h.sinal = null;
-    expect((await pedido("stripe", corpo)).status).toBe(401);
-    expect(gravado()).toMatchObject({ raw_body: "{}", headers: null, status: "error", error_message: motivo });
+    expect((await request("stripe", body)).status).toBe(401);
+    expect(recorded()).toMatchObject({ raw_body: "{}", headers: null, status: "error", error_message: motivo });
     expect(h.aviso).toHaveBeenCalledWith("cobranca.webhook_recusado", { provedor: "stripe", motivo });
   });
 
-  it("⭐ o corpo recusado não vai para a linha nem para o log de aplicação", async () => {
+  it("⭐ the rejected body reaches neither the row nor the application log", async () => {
     h.sinal = null;
-    await pedido("stripe", '{"cliente":{"email":"cliente@exemplo.com","cpf":"12345678901"}}');
-    const rastro = JSON.stringify([h.banco.cadeias, h.aviso.mock.calls]);
-    expect(rastro).not.toContain("cliente@exemplo.com");
-    expect(rastro).not.toContain("12345678901");
+    await request("stripe", '{"cliente":{"email":"cliente@exemplo.com","cpf":"12345678901"}}');
+    const trace = JSON.stringify([h.banco.cadeias, h.aviso.mock.calls]);
+    expect(trace).not.toContain("cliente@exemplo.com");
+    expect(trace).not.toContain("12345678901");
   });
 
-  it("⭐ aviso VÁLIDO nunca recebe 429, mesmo com o balde de recusas cheio (a reativação de quem pagou não espera)", async () => {
+  it("⭐ a VALID notice never receives 429 even with a full rejection bucket (reactivating a paid customer cannot wait)", async () => {
     h.permitido = false;
-    expect((await pedido()).status).toBe(200);
+    expect((await request()).status).toBe(200);
     expect(h.baldes).toEqual([]);
   });
 
-  it("assinatura inválida acima de 120/min do mesmo IP: 429 e nenhuma linha", async () => {
+  it("invalid signatures above 120/min from the same IP return 429 without a row", async () => {
     h.sinal = null;
     h.permitido = false;
-    expect((await pedido()).status).toBe(429);
+    expect((await request()).status).toBe(429);
     expect(h.baldes).toEqual(["cobranca-webhook-recusado:10.0.0.1"]);
     expect(doLog("insert")).toEqual([]);
   });
 
-  it("recusa sem proxy à frente conta num balde próprio de recusas (só recusas o dividem)", async () => {
+  it("a rejection without an upstream proxy counts in its own rejection bucket (shared only by rejections)", async () => {
     h.sinal = null;
-    await pedido("stripe", '{"id":"evt_1"}', null);
+    await request("stripe", '{"id":"evt_1"}', null);
     expect(h.baldes).toEqual(["cobranca-webhook-recusado:sem-proxy"]);
   });
 
-  it("corpo acima de 1 MB: 413", async () => {
-    expect((await pedido("stripe", "x".repeat(1_048_577))).status).toBe(413);
+  it("a body above 1 MB returns 413", async () => {
+    expect((await request("stripe", "x".repeat(1_048_577))).status).toBe(413);
     expect(doLog("insert")).toEqual([]);
   });
 });
 
-describe("webhook da cobrança pelo Asaas (PR 3b)", () => {
-  it("⭐ Asaas: o token do cabeçalho nunca é gravado — nem como assinatura, que só a Stripe tem", async () => {
+describe("Asaas billing webhook (PR 3b)", () => {
+  it("⭐ Asaas: the header token is never saved — not even as a signature, which only Stripe has", async () => {
     const res = await doAsaas({ "asaas-access-token": TOKEN_ASAAS, "stripe-signature": "t=1,v1=forjada" });
     expect(res.status).toBe(200);
-    expect(gravado()).toMatchObject({ provider: "asaas", signature_header: null, headers: null });
+    expect(recorded()).toMatchObject({ provider: "asaas", signature_header: null, headers: null });
     expect(JSON.stringify([h.banco.cadeias, h.banco.rpcs])).not.toContain(TOKEN_ASAAS);
   });
 
-  it("Asaas com token errado: 401, a linha de recusa sem token e sem assinatura", async () => {
+  it("Asaas with a wrong token: 401 with a rejection row containing neither token nor signature", async () => {
     h.sinal = null;
     expect((await doAsaas({ "asaas-access-token": TOKEN_ASAAS, "stripe-signature": "t=1,v1=forjada" })).status).toBe(401);
-    expect(gravado()).toMatchObject({ provider: "asaas", signature_header: null, valid_signature: false, raw_body: "{}" });
+    expect(recorded()).toMatchObject({ provider: "asaas", signature_header: null, valid_signature: false, raw_body: "{}" });
     expect(JSON.stringify(h.banco.cadeias)).not.toContain(TOKEN_ASAAS);
   });
 
-  it("⭐ token vazado inundando com clientes que não existem: acima do balde, 200 SEM gravar linha (429 pararia a fila do Asaas)", async () => {
+  it("⭐ leaked token flooding nonexistent customers: above the bucket, 200 WITHOUT a row (429 would stop the Asaas queue)", async () => {
     m.dona = null;
     h.permitido = false;
     const res = await doAsaas({ "asaas-access-token": TOKEN_ASAAS, "x-forwarded-for": "10.0.0.9" });
     expect(res.status).toBe(200);
-    // Trocar o x-forwarded-for não troca o balde: a chave é global por provedor.
+    // Changing x-forwarded-for does not change the bucket: the key is global per provider.
     await doAsaas({ "asaas-access-token": TOKEN_ASAAS, "x-forwarded-for": "10.0.0.10" });
     expect(h.baldes).toEqual(["cobranca-webhook-desconhecido:asaas", "cobranca-webhook-desconhecido:asaas"]);
     expect(doLog("insert")).toEqual([]);
   });
 
-  it("abaixo do balde, o aviso de cliente desconhecido do Asaas segue gravado como antes (a reconciliação cura)", async () => {
+  it("below the bucket limit, an unknown Asaas customer notice is saved as before (reconciliation repairs it)", async () => {
     m.dona = null;
     expect((await doAsaas({ "asaas-access-token": TOKEN_ASAAS })).status).toBe(200);
     expect(doLog("insert")).toHaveLength(1);
-    expect(argumentos(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
+    expect(args(doLog("update")[0]!, "update")?.[0]).toMatchObject({ status: "error", error_message: "cliente_desconhecido" });
   });
 
-  it("⭐ leitura da empresa falhando acima do balde: 200 SEM gravar e sem log de erro, como o aviso de cliente desconhecido", async () => {
+  it("⭐ company read failing above the bucket: 200 WITHOUT writing or error logging, like an unknown-customer notice", async () => {
     m.erroDona = true;
     h.permitido = false;
     expect((await doAsaas({ "asaas-access-token": TOKEN_ASAAS })).status).toBe(200);
@@ -274,14 +274,14 @@ describe("webhook da cobrança pelo Asaas (PR 3b)", () => {
     expect(emits()).toEqual([]);
   });
 
-  it("leitura da empresa falhando abaixo do balde: 500 com o ponteiro received e o motivo", async () => {
+  it("a failed company read below the bucket limit returns 500 with the received pointer and reason", async () => {
     m.erroDona = true;
     expect((await doAsaas({ "asaas-access-token": TOKEN_ASAAS })).status).toBe(500);
     expect(h.baldes).toEqual(["cobranca-webhook-desconhecido:asaas"]);
-    expect(gravado()).toMatchObject({ status: "received", error_message: "falha_ao_identificar_empresa" });
+    expect(recorded()).toMatchObject({ status: "received", error_message: "falha_ao_identificar_empresa" });
   });
 
-  it("controle: aviso VÁLIDO de cliente conhecido do Asaas nunca passa por balde nenhum", async () => {
+  it("control: a VALID notice for a known Asaas customer never goes through any bucket", async () => {
     h.permitido = false;
     expect((await doAsaas({ "asaas-access-token": TOKEN_ASAAS })).status).toBe(200);
     expect(h.baldes).toEqual([]);

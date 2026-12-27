@@ -23,26 +23,20 @@ interface Props {
   onChange: (id: string) => void;
   disabled?: boolean;
   id?: string;
-  /** A instalação tem chave deste provedor no `.env`? */
+/** Does the installation have a key for this provider in `.env`? */
   instalacaoTemChave?: boolean;
 }
 
 export const STATUS_LABEL: Record<ReturnType<typeof credentialStatus>, string> = {
-  validated: "validada",
-  validating: "validando",
-  unvalidated: "não validada",
-  invalid: "inválida",
-  inactive: "inativa",
+  validated: "validated",
+  validating: "validating",
+  unvalidated: "not validated",
+  invalid: "invalid",
+  inactive: "inactive",
 };
 
-/**
- * O valor que representa "a chave que veio na instalação".
- *
- * Um `<SelectItem>` não aceita valor vazio, e o vazio já significa "não
- * escolhida" no formulário — daí o token. Ele NÃO chega ao servidor: o
- * formulário o traduz em `credential_id: null`, que é o contrato da versão.
- */
-export const CHAVE_DA_INSTALACAO = "__instalacao__";
+/** The value representing "the key provided with the installation". */
+export const INSTALLATION_KEY = "__instalacao__";
 
 export function CredentialPicker({
   provider,
@@ -51,31 +45,31 @@ export function CredentialPicker({
   onChange,
   disabled,
   id,
-  instalacaoTemChave = false,
+  instalacaoTemChave: installationHasKey = false,
 }: Props) {
   const t = useT();
   const filtered = credentials.filter((c) => c.provider === provider);
-  // Sem nenhuma das duas origens não há o que escolher — e é aí que o atalho
-  // para cadastrar precisa aparecer.
-  const semOpcao = filtered.length === 0 && !instalacaoTemChave;
+// With neither source available there is nothing to choose — that is when the shortcut
+  // to add a credential needs to appear.
+  const noOption = filtered.length === 0 && !installationHasKey;
 
   return (
     <div className="space-y-1">
-      <Label htmlFor={id}>{t("Chave de acesso")}</Label>
+      <Label htmlFor={id}>{t("Access key")}</Label>
       <Select value={value || undefined} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id={id}>
-          <SelectValue placeholder={t("Escolha uma chave")} />
+          <SelectValue placeholder={t("Choose a key")} />
         </SelectTrigger>
         <SelectContent>
           {/*
-            A chave do `.env` é o caso MAIS COMUM do produto — quem instala pelo
-            kit cola a chave no terminal e nunca abre a tela de Credenciais. O
-            runtime sempre soube usá-la; só esta tela não deixava escolhê-la, e o
-            resultado era um editor onde o dono não conseguia salvar nada.
+            The `.env` key is the product's MOST COMMON case — kit users paste
+            the key into the terminal and never open Credentials. The
+            runtime has always supported it; only this screen prevented selection,
+            leaving the owner unable to save anything in the editor.
           */}
-          {instalacaoTemChave ? (
-            <SelectItem value={CHAVE_DA_INSTALACAO}>
-              {t("A chave desta instalação")} ({provider})
+          {installationHasKey ? (
+            <SelectItem value={INSTALLATION_KEY}>
+              {t("This installation's key")} ({provider})
             </SelectItem>
           ) : null}
           {filtered.map((c) => {
@@ -86,22 +80,22 @@ export function CredentialPicker({
               </SelectItem>
             );
           })}
-          {semOpcao ? (
+          {noOption ? (
             <SelectItem value="__none__" disabled>
-              {t("Nenhuma credencial")} {provider} {t("cadastrada")}
+              {t("No credential")} {provider} {t("added")}
             </SelectItem>
           ) : null}
         </SelectContent>
       </Select>
-      {semOpcao ? (
+      {noOption ? (
         <p className="text-xs text-muted-foreground">
           <Link
             href="/app/ai/credentials"
             className="font-medium text-foreground underline underline-offset-4"
           >
-            {t("Cadastrar credencial")} {provider}
+            {t("Register credential")} {provider}
           </Link>{" "}
-          {t("na aba Credenciais.")}
+          {t("in the Credentials tab.")}
         </p>
       ) : null}
     </div>

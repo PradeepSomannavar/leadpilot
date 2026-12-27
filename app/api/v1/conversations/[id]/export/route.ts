@@ -1,29 +1,4 @@
 // app/api/v1/conversations/[id]/export/route.ts
-//
-// GET /api/v1/conversations/[id]/export?formato=pdf — o histórico de UMA
-// conversa como PDF, para o atendente/supervisor baixar (issue #1982, F1).
-//
-// O operador não tem para onde ir: só existe o export LGPD, e aquele é devido
-// ao TITULAR (ele pede, a lista engloba outras tabelas e sai por e-mail). Um
-// histórico de UMA conversa, datado e em ordem, é prova citável que o operador
-// precisa guardar no caso — art. 18, II e V, do LGPD (meios para acessar e
-// confirmar a existência do tratamento) não fazem distinção entre quem pede.
-//
-// ─── Acesso ─────────────────────────────────────────────────────────────────
-// Gate ANTES de qualquer leitura: `requireRole("agent")`, o mesmo das outras
-// rotas de `conversations/[id]` (claim, transfer, notes). `viewer` segue lendo
-// a conversa na Inbox — baixar é outra coisa: um arquivo é o histórico inteiro
-// num download portátil, e papel que só olha não leva o arquivo. Além do papel:
-// o client da SESSÃO na leitura (RLS + `fn_can_view_conversation` decidem se a
-// linha é desta org/deste atendente) e `organization_id` filtrado em cada
-// consulta. Conversa invisível vira 404 — não se revela existência alheia.
-//
-// ─── O PDF ──────────────────────────────────────────────────────────────────
-// `lib/conversas/exporta-pdf.ts` monta o documento reaproveitando o padrão de
-// `lib/propostas/pdf-da-proposta.ts` (mesma biblioteca, mesmo contrato
-// `{ ok, motivo }`, marca da org). O export LGPD não é tocado por este PR.
-//
-// LGPD: nada do corpo da mensagem vira log aqui — só ids e contagem no audit.
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -31,158 +6,155 @@ import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { audit } from "@/lib/audit";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  COLUNAS_DA_MENSAGEM,
-  LIMITE_DE_MENSAGENS,
-  mensagensEmOrdemCronologica,
-  montarPdfDaConversa,
-  type ConversaParaPdf,
-  type MensagemParaPdf,
-} from "@/lib/conversas/exporta-pdf";
-import { traduzir } from "@/lib/i18n/dicionario";
+  MESSAGE_COLUMNS,
+  MESSAGE_LIMIT,
+  messagesInChronologicalOrder,
+  buildConversationPdf,
+  type ConversationForPdf,
+  type MessageForPdf,
+} from "@/lib/conversations/exporta-pdf";
+import { translate } from "@/lib/i18n/dicionario";
 import { createClient } from "@/lib/supabase/server";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+import { agentNames } from "@/lib/users/attendant-name";
 
 export const dynamic = "force-dynamic";
 
-// O render é a parte cara: CPU e memória do mesmo processo que serve o CRM
-// inteiro. O teto por pessoa barra o clique repetido; o da organização, vários
-// atendentes exportando ao mesmo tempo. Mesmo padrão de `ai/knowledge/busca`.
-const TETO_POR_USUARIO = 5;
-const TETO_POR_ORGANIZACAO = 20;
-const JANELA_SEGUNDOS = 60;
+// Rendering is the expensive part: it uses CPU and memory in the same process
+// that serves the entire CRM. The per-user limit blocks repeated clicks;
+const USER_LIMIT = 5;
+const ORGANIZATION_LIMIT = 20;
+const WINDOW_SECONDS = 60;
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function GET(req: NextRequest, ctx: RouteContext): Promise<Response> {
   const requestId = randomUUID();
 
-  // Escopo primeiro: papel, org e idioma vêm do JWT, não do caminho.
+  // Scope first: role, organization, and language come from the JWT, not the path.
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!z.uuid().safeParse(id).success) {
-    return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+    return fail("not_found", t("Conversation not found."), 404, { requestId });
   }
 
-  // 422 em formato desconhecido em vez de devolver PDF para quem pediu CSV:
-  // silenciar o pedido errado aqui é como o operador descobre que a URL mudou.
-  const formato = new URL(req.url).searchParams.get("formato") ?? "pdf";
-  if (formato !== "pdf") {
-    return fail("validation_failed", t("Formato não suportado: use ?formato=pdf."), 422, { requestId });
+  // Return 422 for an unknown format instead of sending PDF to someone who asked
+  // for CSV. Silently ignoring the invalid request is how an operator discovers the URL changed.
+  const format = new URL(req.url).searchParams.get("formato") ?? "pdf";
+  if (format !== "pdf") {
+    return fail("validation_failed", t("Format not supported: use ?formato=pdf."), 422, { requestId });
   }
 
-  // O da organização só conta pedido que a pessoa podia fazer: quem martela o
-  // botão esgota o próprio minuto, não o dos colegas.
-  const porUsuario = await checkRateLimit(`conversa-export:${authz.user.id}`, TETO_POR_USUARIO, JANELA_SEGUNDOS);
-  const barrou = porUsuario.allowed
-    ? await checkRateLimit(`conversa-export-org:${authz.org.orgId}`, TETO_POR_ORGANIZACAO, JANELA_SEGUNDOS)
-    : porUsuario;
-  if (!barrou.allowed) {
-    return fail("rate_limited", t("Muitas exportações seguidas. Tente em um minuto."), 429, {
+  // The organization limit counts only requests the user was allowed to make:
+  // someone repeatedly clicking the button exhausts their own minute, not their colleagues'.
+  const userLimit = await checkRateLimit(`conversa-export:${authz.user.id}`, USER_LIMIT, WINDOW_SECONDS);
+  const rateLimit = userLimit.allowed
+    ? await checkRateLimit(`conversa-export-org:${authz.org.orgId}`, ORGANIZATION_LIMIT, WINDOW_SECONDS)
+    : userLimit;
+  if (!rateLimit.allowed) {
+    return fail("rate_limited", t("Too many exports in a row. Try again in a minute."), 429, {
       requestId,
       headers: {
-        "Retry-After": String(JANELA_SEGUNDOS),
-        "X-RateLimit-Limit": String(barrou.limit),
-        "X-RateLimit-Remaining": String(Math.max(0, barrou.limit - barrou.count)),
+        "Retry-After": String(WINDOW_SECONDS),
+        "X-RateLimit-Limit": String(rateLimit.limit),
+        "X-RateLimit-Remaining": String(Math.max(0, rateLimit.limit - rateLimit.count)),
       },
     });
   }
 
   const supabase = await createClient();
 
-  const { data: conversa, error: erroDaConversa } = await supabase
+  const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id, contact_id, channel, status, created_at")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (erroDaConversa) {
-    return fail("internal_error", t("Erro ao ler a conversa."), 500, { requestId });
+  if (conversationError) {
+    return fail("internal_error", t("Error reading the conversation."), 500, { requestId });
   }
-  if (!conversa) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  // Mensagem importada pode ter sido gravada muito depois do envio. Cada
-  // região oferece até limite + 1 candidatos pelo instante que o PDF exibe.
-  const mensagensDaConversa = () =>
+  // An imported message may have been recorded long after it was sent. Each
+  // region returns up to limit + 1 candidates based on the timestamp shown in the PDF.
+  const conversationMessages = () =>
     supabase
       .from("messages")
-      .select(COLUNAS_DA_MENSAGEM)
+      .select(MESSAGE_COLUMNS)
       .eq("organization_id", authz.org.orgId)
       .eq("conversation_id", id);
-  const [contato, semEnvio] = await Promise.all([
-    conversa.contact_id
+  const [contact, unsentMessages] = await Promise.all([
+    conversation.contact_id
       ? supabase
           .from("contacts")
           .select("name, display_name, phone_number")
           .eq("organization_id", authz.org.orgId)
-          .eq("id", conversa.contact_id)
+          .eq("id", conversation.contact_id)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
-    mensagensDaConversa()
+    conversationMessages()
       .is("sent_at", null)
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
-      .limit(LIMITE_DE_MENSAGENS + 1),
+      .limit(MESSAGE_LIMIT + 1),
   ]);
-  if (contato.error) {
-    return fail("internal_error", t("Erro ao ler o contato."), 500, { requestId });
+  if (contact.error) {
+    return fail("internal_error", t("Error reading the contact."), 500, { requestId });
   }
-  if (semEnvio.error) {
-    return fail("internal_error", t("Erro ao ler as mensagens."), 500, { requestId });
+  if (unsentMessages.error) {
+    return fail("internal_error", t("Error reading the messages."), 500, { requestId });
   }
 
-  // A confirmação de envio pode mover a linha de uma região para a outra.
-  // Lê as enviadas depois e conserva uma cópia por ID, preferindo a confirmada.
-  const comEnvio = await mensagensDaConversa()
+  // Send confirmation may move a row from one region to another.
+  // Read sent messages afterward and keep one copy per ID, preferring the confirmed one.
+  const sentMessages = await conversationMessages()
     .not("sent_at", "is", null)
     .order("sent_at", { ascending: false })
     .order("id", { ascending: false })
-    .limit(LIMITE_DE_MENSAGENS + 1);
-  if (comEnvio.error) {
-    return fail("internal_error", t("Erro ao ler as mensagens."), 500, { requestId });
+    .limit(MESSAGE_LIMIT + 1);
+  if (sentMessages.error) {
+    return fail("internal_error", t("Error reading the messages."), 500, { requestId });
   }
-  const candidatas = [
-    ...(semEnvio.data ?? []),
-    ...(comEnvio.data ?? []),
-  ] as unknown as MensagemParaPdf[];
-  const unicas = new Map(candidatas.map((mensagem) => [mensagem.id, mensagem]));
-  const lidas = mensagensEmOrdemCronologica([...unicas.values()]);
-  const truncada = lidas.length > LIMITE_DE_MENSAGENS;
-  const mensagens = truncada ? lidas.slice(-LIMITE_DE_MENSAGENS) : lidas;
+  const candidates = [
+    ...(unsentMessages.data ?? []),
+    ...(sentMessages.data ?? []),
+  ] as unknown as MessageForPdf[];
+  const uniqueMessages = new Map(candidates.map((message) => [message.id, message]));
+  const orderedMessages = messagesInChronologicalOrder([...uniqueMessages.values()]);
+  const truncated = orderedMessages.length > MESSAGE_LIMIT;
+  const messages = truncated ? orderedMessages.slice(-MESSAGE_LIMIT) : orderedMessages;
 
-  // Uma leitura por user id DISTINTO (o helper deduplica) — nome de quem
-  // enviou não fica na linha da mensagem, e "Atendente" no PDF de prova é a
-  // metade da prova. Se o lookup cair, o rótulo cai junto, sem falhar o export.
-  const nomesDosUsuarios = await nomesDosAtendentes(
+  // One read per DISTINCT user ID (the helper deduplicates). Sender names are
+  // not stored on the message row, and "Agent" in the sample PDF is the …
+  const userNames = await agentNames(
     authz.org.orgId,
-    mensagens.map((m) => m.sent_by_user_id),
+    messages.map((message) => message.sent_by_user_id),
   );
 
-  const conversaParaPdf: ConversaParaPdf = {
+  const conversationForPdf: ConversationForPdf = {
     id,
-    channel: (conversa.channel as string | null) ?? null,
-    status: (conversa.status as string | null) ?? null,
-    created_at: (conversa.created_at as string | null) ?? null,
-    contato: (contato.data as ConversaParaPdf["contato"]) ?? null,
-  };
+    channel: (conversation.channel as string | null) ?? null,
+    status: (conversation.status as string | null) ?? null,
+    created_at: (conversation.created_at as string | null) ?? null,
+    contato: (contact.data as ConversationForPdf["contato"]) ?? null,  };
 
-  const pdf = await montarPdfDaConversa(supabase, authz.org.orgId, conversaParaPdf, mensagens, {
+  const pdf = await buildConversationPdf(supabase, authz.org.orgId, conversationForPdf, messages, {
     t,
     idioma: authz.user.idioma,
     exportadoPor: authz.user.full_name ?? authz.user.email ?? null,
-    nomesDosUsuarios,
-    truncada,
+    nomesDosUsuarios: userNames,
+    truncada: truncated,
   });
   if (!pdf.ok) return fail("internal_error", pdf.motivo, 500, { requestId });
 
-  // Audit sem PII: a conversa foi exportada, por quem, quantas linhas.
+  // Audit without PII: which conversation was exported, by whom, and how many rows.
   void audit({
     action: "conversation.exported",
     actorUserId: authz.user.id,
@@ -190,10 +162,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     resourceType: "conversation",
     resourceId: id,
     requestId,
-    metadata: { mensagens: mensagens.length, formato: "pdf" },
+    metadata: { mensagens: messages.length, formato: "pdf" },
   });
 
-  return comIdDaRequisicao(new Response(new Uint8Array(pdf.buffer), {
+  return withRequestId(new Response(new Uint8Array(pdf.buffer), {
     status: 200,
     headers: {
       "Content-Type": "application/pdf",

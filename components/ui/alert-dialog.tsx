@@ -33,13 +33,6 @@ const AlertDialogContent = React.forwardRef<
     <AlertDialogPrimitive.Content
       ref={ref}
       className={cn(
-        // `duration-200` saiu junto com as classes mortas: era duração de
-        // TRANSIÇÃO, e aqui nunca houve transição para durar. Quem anima é
-        // `ds-modal`, cuja régua está em `app/globals.css`.
-        //
-        // ⚠️ `translate-x-[-50%] translate-y-[-50%]` FICAM: é a centralização, e
-        // ela não pode depender de a animação rodar. Os keyframes animam a
-        // mesma propriedade `translate` e terminam no mesmo `-50% -50%`.
         "ds-modal fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-lg translate-x-[-50%] translate-y-[-50%] gap-4 overflow-y-auto border bg-background p-6 shadow-lg sm:rounded-lg",
         className,
       )}

@@ -3,9 +3,9 @@
  * Run: npx tsx scripts/create-test-user.ts <email> [password]
  */
 import { createClient } from "@supabase/supabase-js";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 
 const EMAIL = process.argv[2] ?? "teste@gmail.com";
 const PASSWORD = process.argv[3] ?? "E2E!Test1234";

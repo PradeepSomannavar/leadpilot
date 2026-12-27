@@ -6,21 +6,21 @@ import { Button } from "@/components/ui/button";
 import { connectNuvemshop } from "@/app/actions/integrations/connectNuvemshop";
 import { disconnectNuvemshop } from "@/app/actions/integrations/disconnectNuvemshop";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
 const CONNECT_ERRORS: Record<string, string> = {
-  auth_required: "Faça login para conectar.",
-  no_active_org: "Nenhuma organização ativa.",
-  forbidden: "Apenas admins podem conectar integrações.",
-  not_configured: "Integração não configurada — configure as credenciais em .env.local.",
+  auth_required: "Log in to connect.",
+  no_active_org: "No active organization.",
+  forbidden: "Only admins can connect integrations.",
+  not_configured: "Integration not set up — set the credentials in .env.local.",
 };
 
 const DISCONNECT_ERRORS: Record<string, string> = {
-  auth_required: "Faça login para desconectar.",
-  no_active_org: "Nenhuma organização ativa.",
+  auth_required: "Log in to disconnect.",
+  no_active_org: "No active organization.",
   forbidden: "Apenas admins podem desconectar.",
-  not_connected: "Integração não está conectada.",
-  db_error: "Falha de banco ao desconectar.",
+  not_connected: "Integration isn't connected.",
+  db_error: "Database failure while disconnecting.",
 };
 
 export function ConnectButton({ disabled }: { disabled?: boolean }) {
@@ -33,14 +33,14 @@ export function ConnectButton({ disabled }: { disabled?: boolean }) {
           const res = await connectNuvemshop();
           // Server Action redirects on success — we only get a result on failure.
           if (res && !res.ok) {
-            if (res.error === "mfa_required") return irAoDesafioDeMfa();
+            if (res.error === "mfa_required") return goToMfaChallenge();
             toast.error(t(CONNECT_ERRORS[res.error] ?? `Erro: ${res.error}`));
           }
         })
       }
       disabled={disabled || pending}
     >
-      {pending ? t("Redirecionando…") : t("Conectar com Nuvemshop")}
+      {pending ? t("Redirecting…") : t("Connect with Nuvemshop")}
     </Button>
   );
 }
@@ -55,9 +55,9 @@ export function DisconnectButton() {
         startTransition(async () => {
           const res = await disconnectNuvemshop();
           if (res.ok) {
-            toast.success(t("Nuvemshop desconectada."));
+            toast.success(t("Nuvemshop disconnected."));
           } else if (res.error === "mfa_required") {
-            irAoDesafioDeMfa();
+            goToMfaChallenge();
           } else {
             toast.error(t(DISCONNECT_ERRORS[res.error] ?? `Erro: ${res.error}`));
           }
@@ -65,7 +65,7 @@ export function DisconnectButton() {
       }
       disabled={pending}
     >
-      {pending ? t("Desconectando…") : t("Desconectar")}
+      {pending ? t("Disconnecting…") : t("Disconnect")}
     </Button>
   );
 }

@@ -1,57 +1,41 @@
-/**
- * Formats a Nuvemshop product into a plain-text document suitable for RAG embedding.
- *
- * Strips HTML from descriptions and produces a labeled, human-readable template
- * that embeds well for semantic search.
- */
+/** Formats a Nuvemshop product into a plain-text document suitable for RAG embedding. */
 
 export interface NuvemshopProductVariant {
   price?: string;
   sku?: string;
 }
 
-/**
- * A API de produtos da Nuvemshop devolve os textos por idioma da loja
- * (`{ "pt": "...", "es": "..." }`) — o nome E a descrição. A descrição era
- * tipada como texto puro e ia direto para `stripHtml`, que quebrava com
- * `html.replace is not a function` em todo produto: a fonte "Catálogo de
- * produtos" ficava com zero trechos e o agente nunca enxergava a loja.
- */
-type TextoPorIdioma = string | Partial<Record<string, string | null>>;
+
+type TextByLanguage = string | Partial<Record<string, string | null>>;
 
 export interface NuvemshopProduct {
   id: string;
-  name: TextoPorIdioma;
-  description?: TextoPorIdioma | null;
+  name: TextByLanguage;
+  description?: TextByLanguage | null;
   price?: string;
   sku?: string;
   permalink?: string;
   variants?: NuvemshopProductVariant[];
-  categories?: Array<{ name: TextoPorIdioma }>;
+  categories?: Array<{ name: TextByLanguage }>;
 }
 
 function stripHtml(html: string): string {
   return html.replace(/<[^>]+>/g, " ").replace(/\s{2,}/g, " ").trim();
 }
 
-/**
- * Português primeiro; loja só em espanhol ou inglês cai no primeiro idioma
- * preenchido, em vez de sair vazia.
- */
-function resolveName(texto: TextoPorIdioma | null | undefined): string {
-  if (!texto) return "";
-  if (typeof texto === "string") return texto;
-  const pt = texto.pt;
+
+function resolveName(text: TextByLanguage | null | undefined): string {
+  if (!text) return "";
+  if (typeof text === "string") return text;
+  const pt = text.pt;
   if (typeof pt === "string" && pt.trim()) return pt;
-  for (const valor of Object.values(texto)) {
-    if (typeof valor === "string" && valor.trim()) return valor;
+  for (const value of Object.values(text)) {
+    if (typeof value === "string" && value.trim()) return value;
   }
   return "";
 }
 
-/**
- * Converts a Nuvemshop product object into a plain-text RAG document.
- */
+/** Converts a Nuvemshop product object into a plain-text RAG document. */
 export function formatProductForRag(product: NuvemshopProduct): string {
   const name = resolveName(product.name);
   const description = stripHtml(resolveName(product.description));
@@ -64,7 +48,7 @@ export function formatProductForRag(product: NuvemshopProduct): string {
       ? product.variants
           .map((v) => {
             const parts: string[] = [];
-            if (v.price) parts.push(`Preço: R$ ${v.price}`);
+            if (v.price) parts.push(`Price: R$ ${v.price}`);
             if (v.sku) parts.push(`SKU: ${v.sku}`);
             return parts.join(", ");
           })
@@ -79,8 +63,8 @@ export function formatProductForRag(product: NuvemshopProduct): string {
 
   const lines: string[] = [
     `Produto: ${name}`,
-    `Descrição: ${description || "N/A"}`,
-    `Preço: ${price}`,
+    `Description: ${description || "N/A"}`,
+    `Price: ${price}`,
     `Variantes: ${variants}`,
     `Categorias: ${categories}`,
     `SKU: ${sku}`,

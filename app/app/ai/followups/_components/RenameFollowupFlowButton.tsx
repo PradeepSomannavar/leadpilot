@@ -35,10 +35,10 @@ export function RenameFollowupFlowButton({
           e.stopPropagation();
           setOpen(true);
         }}
-        aria-label={size === "icon" ? t("Renomear") : undefined}
+        aria-label={size === "icon" ? t("Rename") : undefined}
       >
         <PencilSimple size={14} aria-hidden className={size === "icon" ? undefined : "mr-1"} />
-        {size === "icon" ? null : t("Renomear")}
+        {size === "icon" ? null : t("Rename")}
       </Button>
       <RenameFollowupFlowDialog
         flowId={flowId}

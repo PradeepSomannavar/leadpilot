@@ -1,21 +1,5 @@
 "use client";
-/**
- * RunTrace — render passo-a-passo dos `tool_calls` de um run (S-13.12).
- *
- * Estrutura esperada: array de
- *   { step, tool_name, args, result, started_at, ended_at, latency_ms?, error? }
- * — o formato que este componente sempre leu, herdado do runtime da S-13.08 e
- * hoje sem escritor vivo.
- *
- * O dado que chega aqui é o da prévia do endpoint `:test`
- * (lib/agent-engine/agent/preview.ts), que entrega { tool, arguments } — e é
- * também o que a rota `:test` grava em `ai_agent_runs.tool_calls`. Por isso
- * (#2550) vale o fallback nome = `tool_name ?? tool` e args = `args ?? arguments`.
- * O RunDetailDrawer recebe `tool_calls: null` da rota /runs (que lê `llm_calls`).
- *
- * Renderização tolerante: campos faltando viram "—". Cada step é um
- * `<details>` nativo (acessível, keyboard-friendly) com JSON pretty.
- */
+/** RunTrace — step-by-step rendering of a run's `tool_calls` (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -30,7 +14,7 @@ interface ToolCallStep {
   ended_at?: string;
   latency_ms?: number;
   error?: string | { message?: string } | null;
-  /** Formato das ações propostas pela prévia do endpoint `:test` (#2550). */
+/** Shape of actions proposed by the `:test` endpoint preview (#2550). */
   tool?: string;
   arguments?: unknown;
 }
@@ -63,7 +47,7 @@ function clip(text: string, max = 4000): string {
 export function RunTrace({
   toolCalls,
   finalText,
-  emptyMessage = "Sem trace disponível.",
+  emptyMessage = "No trace available.",
 }: Props) {
   const t = useT();
   const steps = asArray(toolCalls);
@@ -77,23 +61,23 @@ export function RunTrace({
   return (
     <div className="flex flex-col gap-3">
       {steps.map((s, idx) => {
-        const stepNum = s.step ?? idx + 1;
+        const stepNumber = s.step ?? idx + 1;
         const errMsgBruto = typeof s.error === "string" ? s.error : (s.error?.message ?? null);
         const errMsg = errMsgBruto ? t(errMsgBruto) : null;
         return (
           <details
-            key={`${stepNum}-${s.tool_name ?? s.tool ?? idx}`}
+            key={`${stepNumber}-${s.tool_name ?? s.tool ?? idx}`}
             className="group rounded-md border border-border/60 bg-background"
           >
             <summary className="flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-sm">
               <span className="flex items-center gap-2">
                 <Badge variant="outline" className="font-mono text-xs">
-                  #{stepNum}
+                  #{stepNumber}
                 </Badge>
-                <span className="font-mono">{s.tool_name ?? s.tool ?? t("(sem nome)")}</span>
+                <span className="font-mono">{s.tool_name ?? s.tool ?? t("(no name)")}</span>
                 {errMsg ? (
                   <Badge variant="destructive" className="text-xs">
-                    {t("erro")}
+                    {t("error")}
                   </Badge>
                 ) : null}
               </span>
@@ -135,7 +119,7 @@ export function RunTrace({
       {finalText ? (
         <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
           <p className="mb-1 text-xs font-medium uppercase tracking-wide text-primary">
-            {t("Mensagem que SERIA enviada")}
+            {t("Message that WOULD be sent")}
           </p>
           <p className="whitespace-pre-wrap">{finalText}</p>
         </div>

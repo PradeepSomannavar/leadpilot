@@ -1,0 +1,275 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+import { audit, isServiceRoleConfigured } from "@/lib/audit";
+import { requireRole } from "@/lib/auth/require-role";
+import { requireSupportWrite } from "@/lib/impersonate/support";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
+import type { AuthUser } from "@/lib/auth/types";
+
+vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
+vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
+vi.mock("@/lib/audit", () => ({
+  audit: vi.fn(async () => undefined),
+  isServiceRoleConfigured: vi.fn(() => false),
+}));
+vi.mock("@/lib/auth/server", () => ({
+  loadAuthUser: vi.fn(async () => null),
+  resolveActiveOrg: vi.fn(async () => null),
+}));
+vi.mock("@/lib/users/with-attendant-name", () => ({
+  withAgentName: vi.fn(async (org_Id: string, rows: unknown[]) => rows),
+}));
+
+const AGENT_ID = "11111111-1111-4111-8111-111111111111";
+const ORG_ID = "22222222-2222-4222-8222-222222222222";
+const CONV_ID = "44444444-4444-4444-8444-444444444444";
+
+interface RpcCall {
+  fn: string;
+  args: Record<string, unknown>;
+}
+
+interface StubState {
+
+  rpcCalls: RpcCall[];
+
+  erroRpc: { code: string; message: string } | null;
+}
+
+const CONV_ROW = {
+  id: CONV_ID,
+  organization_id: ORG_ID,
+  status: "closed",
+  assigned_to_user_id: AGENT_ID,
+  service_revision: 7,
+  service_closed_at: "2026-09-10T12:00:00.000Z",
+};
+
+
+function makeSupabaseStub(state: StubState) {
+  const chain: Record<string, unknown> = {};
+  Object.assign(chain, {
+    select: () => chain,
+    update: () => chain,
+    insert: () => chain,
+    eq: () => chain,
+    neq: () => chain,
+    is: () => chain,
+    in: () => chain,
+    not: () => chain,
+    or: () => chain,
+    order: () => chain,
+    limit: () => chain,
+    maybeSingle: () => Promise.resolve({ data: CONV_ROW, error: null }),
+    single: () => Promise.resolve({ data: CONV_ROW, error: null }),
+  });
+  return {
+    from: () => chain,
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      state.rpcCalls.push({ fn, args });
+      return { data: null, error: null };
+    },
+  };
+}
+
+
+function makeAdminStub(state: StubState) {
+  return {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      state.rpcCalls.push({ fn, args });
+      return { data: null, error: state.erroRpc };
+    },
+  };
+}
+
+function agentSession(state: StubState) {
+  const user: AuthUser = {
+    id: AGENT_ID,
+    email: "agent@example.com",
+    full_name: null,
+    avatar_url: null,
+    is_platform_admin: false,
+    idioma: "en" as const,
+    organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "agent" }],
+  };
+  vi.mocked(requireRole).mockResolvedValue({
+    ok: true,
+    user,
+    org: { orgId: ORG_ID, name: "Org", role: "agent" },
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  vi.mocked(createClient).mockResolvedValue(makeSupabaseStub(state) as any);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  vi.mocked(createAdminClient).mockReturnValue(makeAdminStub(state) as any);
+}
+
+function stubState(overrides: Partial<StubState> = {}): StubState {
+  return { rpcCalls: [], erroRpc: null, ...overrides };
+}
+
+function patchReq(body: Record<string, unknown>) {
+  return new NextRequest(`http://localhost/api/v1/conversations/${CONV_ID}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+const params = { params: Promise.resolve({ id: CONV_ID }) };
+
+function rpcOfStatus(state: StubState): RpcCall | undefined {
+  return state.rpcCalls.find((c) => c.fn === "fn_service_status");
+}
+
+function actionsAuditadas(): string[] {
+  return vi.mocked(audit).mock.calls.map(([e]) => (e as { action: string }).action);
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(isServiceRoleConfigured).mockReturnValue(false);
+  vi.mocked(requireSupportWrite).mockResolvedValue(null);
+  vi.mocked(audit).mockResolvedValue(undefined);
+});
+
+describe("PATCH /conversations/[id] — archive (#923)", () => {
+  it('archive: RPC fn_service_status with p_status="archived" and own event', async () => {
+    const state = stubState();
+    agentSession(state);
+    const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
+
+    const res = await PATCH(
+      patchReq({ status: "archived", expected_revision: 7 }),
+      params,
+    );
+
+    expect(res.status).toBe(200);
+    expect(rpcOfStatus(state)?.args).toMatchObject({
+      p_org: ORG_ID,
+      p_conversation: CONV_ID,
+      p_status: "archived",
+      p_expected: 7,
+    });
+    expect(actionsAuditadas()).toContain("conversation.archived");
+
+
+    expect(actionsAuditadas()).not.toContain("conversation.closed");
+    const event = vi
+      .mocked(audit)
+      .mock.calls.find(([e]) => (e as { action: string }).action === "conversation.archived");
+    expect(event?.[0]).toMatchObject({
+      resourceType: "conversation",
+      resourceId: CONV_ID,
+      organizationId: ORG_ID,
+      metadata: { status: "archived" },
+    });
+  });
+
+  it("without expected_revision uses the revision read from the conversation (not zero)", async () => {
+    const state = stubState();
+    agentSession(state);
+    const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
+
+    const res = await PATCH(patchReq({ status: "archived" }), params);
+
+    expect(res.status).toBe(200);
+    expect(rpcOfStatus(state)?.args).toMatchObject({ p_expected: CONV_ROW.service_revision });
+  });
+
+  it("close continues auditing conversation.closed (ternary regression)", async () => {
+    const state = stubState();
+    agentSession(state);
+    const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
+
+    const res = await PATCH(patchReq({ status: "closed" }), params);
+
+    expect(res.status).toBe(200);
+    expect(rpcOfStatus(state)?.args).toMatchObject({ p_status: "closed" });
+    expect(actionsAuditadas()).toContain("conversation.closed");
+    expect(actionsAuditadas()).not.toContain("conversation.archived");
+  });
+
+  it("revision conflict (40001) → 409 and no archive event", async () => {
+    const state = stubState({
+      erroRpc: { code: "40001", message: "revision mismatch" },
+    });
+    agentSession(state);
+    const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
+
+    const res = await PATCH(patchReq({ status: "archived", expected_revision: 3 }), params);
+
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("conflict");
+    expect(actionsAuditadas()).not.toContain("conversation.archived");
+  });
+
+
+
+  it("obsolete revision (PT409) → 409 and no archive event", async () => {
+    const state = stubState({
+      erroRpc: { code: "PT409", message: "service_stale" },
+    });
+    agentSession(state);
+    const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
+
+    const res = await PATCH(patchReq({ status: "archived", expected_revision: 3 }), params);
+
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string; message: string } };
+    expect(body.error.code).toBe("conflict");
+    expect(body.error.message).toBe("The conversation changed. Refresh and try again.");
+    expect(actionsAuditadas()).not.toContain("conversation.archived");
+  });
+
+  it("POST /close with obsolete revision (PT409) → 409, without auditing the close", async () => {
+    const state = stubState({
+      erroRpc: { code: "PT409", message: "service_stale" },
+    });
+    agentSession(state);
+    const { POST } = await import("@/app/api/v1/conversations/[id]/close/route");
+
+    const res = await POST(
+      new NextRequest(`http://localhost/api/v1/conversations/${CONV_ID}/close`, {
+        method: "POST",
+        body: JSON.stringify({ expected_revision: CONV_ROW.service_revision }),
+        headers: { "content-type": "application/json" },
+      }),
+      params,
+    );
+
+    expect(res.status).toBe(409);
+    const body = (await res.json()) as { error: { code: string } };
+    expect(body.error.code).toBe("conflict");
+    expect(rpcOfStatus(state)?.args).toMatchObject({ p_status: "closed", p_expected: CONV_ROW.service_revision });
+    expect(actionsAuditadas()).not.toContain("conversation.closed");
+  });
+
+  it("no support write → 403, no RPC and no audit", async () => {
+    const state = stubState();
+    agentSession(state);
+    vi.mocked(requireSupportWrite).mockResolvedValue(new Response(null, { status: 403 }) as never);
+    const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
+
+    const res = await PATCH(patchReq({ status: "archived" }), params);
+
+    expect(res.status).toBe(403);
+    expect(state.rpcCalls).toHaveLength(0);
+    expect(vi.mocked(audit)).not.toHaveBeenCalled();
+  });
+
+  it("status outside writable vocabulary → 422 (there is no 'deleted')", async () => {
+    const state = stubState();
+    agentSession(state);
+    const { PATCH } = await import("@/app/api/v1/conversations/[id]/route");
+
+    const res = await PATCH(patchReq({ status: "excluida" }), params);
+
+    expect(res.status).toBe(422);
+    expect(state.rpcCalls).toHaveLength(0);
+    expect(vi.mocked(audit)).not.toHaveBeenCalled();
+  });
+});

@@ -15,7 +15,7 @@ const nameSchema = z
   .object({ display_name: z.string().trim().min(1).max(80) })
   .strict();
 
-/** Altera somente o rótulo interno do canal; nenhum nome é enviado ao provedor. */
+/** Changes only the channel's internal label; no name is sent to the provider. */
 export async function PATCH(req: NextRequest, { params }: Context): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -30,11 +30,11 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
 
   const { id } = await params;
   if (!z.uuid().safeParse(id).success)
-    return fail("validation_failed", "Canal inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid channel.", 422, { requestId });
 
   const parsed = nameSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_failed", "Informe um nome interno com até 80 caracteres.", 422, {
+    return fail("validation_failed", "Enter an internal name of up to 80 characters.", 422, {
       requestId,
     });
 
@@ -47,8 +47,8 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     .is("archived_at", null)
     .maybeSingle();
   if (readError)
-    return fail("internal_error", "Não foi possível ler o nome da conexão.", 500, { requestId });
-  if (!before) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+    return fail("internal_error", "Couldn't read the connection's name.", 500, { requestId });
+  if (!before) return fail("not_found", "Channel not found.", 404, { requestId });
 
   const displayName = parsed.data.display_name;
   if (before.display_name === displayName) return ok({ id, display_name: displayName }, { requestId });
@@ -62,10 +62,10 @@ export async function PATCH(req: NextRequest, { params }: Context): Promise<Resp
     .select("id, display_name")
     .maybeSingle();
   if (error)
-    return fail("internal_error", "Não foi possível salvar o nome da conexão.", 500, {
+    return fail("internal_error", "Couldn't save the connection's name.", 500, {
       requestId,
     });
-  if (!data) return fail("not_found", "Canal não encontrado.", 404, { requestId });
+  if (!data) return fail("not_found", "Channel not found.", 404, { requestId });
 
   void audit({
     action: "channel.renamed",

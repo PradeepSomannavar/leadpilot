@@ -2,8 +2,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { CHAVE_DO_MODELO_IMPORTADO } from "../_client";
-import { EditorDeModelo } from "./_client";
+import { IMPORTED_TEMPLATE_KEY } from "../_client";
+import { TemplateEditor } from "./_client";
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -19,7 +19,7 @@ const MODELO_EMPRESA = {
   nome: "E-commerce nosso",
   descricao: null,
   sections: [
-    { id: "summary", title: "Resumo", body: "Texto um.", required: true, conditional: false },
+    { id: "summary", title: "Summary", body: "Texto um.", required: true, conditional: false },
     { id: "terms", title: "Termos", body: "Texto dois.", required: true, conditional: false },
   ],
   sectionOrder: ["summary", "terms"],
@@ -39,20 +39,20 @@ describe("EditorDeModelo", () => {
     post.mockResolvedValue({ data: { slug: "empresa_portal" } });
   });
 
-  it("modelo da plataforma abre só leitura (sem botão Salvar modelo)", async () => {
+  it("a platform template opens read-only (no Salvar modelo button)", async () => {
     get.mockResolvedValue({
       data: { ...MODELO_EMPRESA, origem: "plataforma", nome: "E-commerce" },
     });
-    render(<EditorDeModelo slug="ecommerce" />);
+    render(<TemplateEditor slug="ecommerce" />);
     await waitFor(() => expect(screen.getByDisplayValue("E-commerce")).toBeInTheDocument());
-    expect(screen.queryByRole("button", { name: "Salvar modelo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save template" })).not.toBeInTheDocument();
   });
 
-  it("editar título e salvar chama PATCH com section_order na ordem da tela", async () => {
-    render(<EditorDeModelo slug="ecommerce" />);
-    const titulo = await screen.findByDisplayValue("Resumo");
+  it("editing the title and saving calls PATCH with section_order in screen order", async () => {
+    render(<TemplateEditor slug="ecommerce" />);
+    const titulo = await screen.findByDisplayValue("Summary");
     fireEvent.change(titulo, { target: { value: "Resumo novo" } });
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(
         "/api/v1/settings/proposal-templates/ecommerce",
@@ -63,11 +63,11 @@ describe("EditorDeModelo", () => {
     expect(corpo.sections[0]?.title).toBe("Resumo novo");
   });
 
-  it("↓ troca a ordem enviada", async () => {
-    render(<EditorDeModelo slug="ecommerce" />);
-    await screen.findByDisplayValue("Resumo");
-    fireEvent.click(screen.getAllByRole("button", { name: "Descer seção" })[0]!);
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+  it("↓ changes the submitted order", async () => {
+    render(<TemplateEditor slug="ecommerce" />);
+    await screen.findByDisplayValue("Summary");
+    fireEvent.click(screen.getAllByRole("button", { name: "Move section down" })[0]!);
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(
         "/api/v1/settings/proposal-templates/ecommerce",
@@ -76,15 +76,15 @@ describe("EditorDeModelo", () => {
     );
   });
 
-  it("com slug novo e sessionStorage preenchido, salvar chama POST acao novo", async () => {
+  it("with a new slug and populated sessionStorage, saving calls POST acao novo", async () => {
     window.sessionStorage.setItem(
-      CHAVE_DO_MODELO_IMPORTADO,
+      IMPORTED_TEMPLATE_KEY,
       JSON.stringify({ nome: "Portal", sections: MODELO_EMPRESA.sections, sectionOrder: ["summary", "terms"] }),
     );
-    render(<EditorDeModelo slug="novo" />);
+    render(<TemplateEditor slug="novo" />);
     await screen.findByDisplayValue("Portal");
     expect(get).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(post).toHaveBeenCalledWith(
         "/api/v1/settings/proposal-templates",
@@ -93,13 +93,10 @@ describe("EditorDeModelo", () => {
     );
   });
 
-  it("salvar com sucesso volta para a lista com ?salvo=", async () => {
-    // O nome vem na query string de propósito: é a lista que mostra "Modelo «X»
-    // salvo." (ver `modelos/_client.test.tsx`). O nome é codificado — sem isso
-    // um modelo chamado "Site & Landing" chega truncado no `&`.
-    render(<EditorDeModelo slug="ecommerce" />);
-    await screen.findByDisplayValue("Resumo");
-    fireEvent.click(screen.getByRole("button", { name: "Salvar modelo" }));
+  it("successful saving returns to the list with ?salvo=", async () => {
+    render(<TemplateEditor slug="ecommerce" />);
+    await screen.findByDisplayValue("Summary");
+    fireEvent.click(screen.getByRole("button", { name: "Save template" }));
     await waitFor(() =>
       expect(push).toHaveBeenCalledWith(
         "/app/settings/tenant/proposals/modelos?salvo=E-commerce%20nosso",
@@ -107,11 +104,7 @@ describe("EditorDeModelo", () => {
     );
   });
 
-  it("modelo que só tem {{investment.total_formatted}} avisa que quase não pede nada", async () => {
-    // O que o sistema CALCULA não é pergunta ao cliente. Sem esta distinção, o
-    // quadro "Este modelo vai pedir ao cliente:" contaria o total investido e a
-    // tela prometeria à pessoa que a IA vai perguntar o valor — que ela nunca
-    // pergunta, porque ele vem das colunas da proposta.
+  it("a template containing only {{investment.total_formatted}} warns that it asks for almost nothing", async () => {
     get.mockResolvedValue({
       data: {
         ...MODELO_EMPRESA,
@@ -121,32 +114,28 @@ describe("EditorDeModelo", () => {
         sectionOrder: ["investimento"],
       },
     });
-    render(<EditorDeModelo slug="ecommerce" />);
-    const aviso = await screen.findByText(/quase não pede nada/);
+    render(<TemplateEditor slug="ecommerce" />);
+    const aviso = await screen.findByText(/This template barely asks the client anything:/);
     expect(aviso).toHaveTextContent(
-      "Este modelo quase não pede nada ao cliente: a IA não saberá o que perguntar.",
+      "This template barely asks the client anything: the AI won't know what to ask. Replace with {{campo}} whatever changes from one project to another.",
     );
-    expect(screen.queryByText("Este modelo vai pedir ao cliente:")).toBeNull();
+    expect(screen.queryByText("This template will ask the client for:")).toBeNull();
   });
 
-  it("{{scope.pages_list}} entra no quadro de perguntas com o rótulo legível", async () => {
-    // `{{scope.pages_list}}` é o que FAZ a proposta de um site mudar de um
-    // cliente para o outro. O quadro é onde a pessoa descobre o que a IA vai
-    // perguntar, então o caminho tem de aparecer com nome humano — e não só o
-    // identificador, que ninguém lê.
+  it("{{scope.pages_list}} appears in the questions panel with a readable label", async () => {
     get.mockResolvedValue({
       data: {
         ...MODELO_EMPRESA,
         sections: [
-          { id: "escopo", title: "Escopo", body: "Páginas: {{scope.pages_list}}.", required: true, conditional: false },
+          { id: "escopo", title: "Scope", body: "Páginas: {{scope.pages_list}}.", required: true, conditional: false },
           { id: "entrega", title: "Entrega", body: "Prazo de {{schedule.estimated_days}} dias úteis.", required: true, conditional: false },
         ],
         sectionOrder: ["escopo", "entrega"],
       },
     });
-    render(<EditorDeModelo slug="ecommerce" />);
-    const quadro = (await screen.findByText("Este modelo vai pedir ao cliente:")).parentElement as HTMLElement;
+    render(<TemplateEditor slug="ecommerce" />);
+    const quadro = (await screen.findByText("This template will ask the client for:")).parentElement as HTMLElement;
     expect(quadro).toHaveTextContent("{{scope.pages_list}}");
-    expect(quadro).toHaveTextContent("Lista de páginas");
+    expect(quadro).toHaveTextContent("Page list");
   });
 });

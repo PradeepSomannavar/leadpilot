@@ -1,14 +1,7 @@
-/**
- * Relógio local dos crons HTTP. Em prod o crontab da VPS chama as mesmas
- * rotas; o Next em `pnpm dev` não chama sozinho.
- *
- * Não mexe em produção: só faz POST em NEXT_PUBLIC_APP_URL (default
- * localhost:3000). O risco é o *banco*: se .env.local aponta para o mesmo
- * Supabase da VPS, este loop compete com o cron de lá.
- *
- * Uso (app já no ar):
- *   pnpm dev:crons
- */
+
+
+
+
 const INTERVAL_MS = Number(process.env.DEV_CRON_INTERVAL_MS ?? "15000");
 
 const PATHS = [

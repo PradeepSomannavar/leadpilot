@@ -49,7 +49,7 @@ alter table public.voice_calls enable row level security;
 -- mensagem. Registro de ligação é histórico com o cliente: todo mundo da
 -- organização LÊ; quem ESCREVE é quem pode atender (`agent` para cima), que é
 -- o mesmo papel que as rotas de voz exigem. Vigiado por
--- `tests/invariants/rbac-config-ia-canais.test.ts` — "nenhuma tabela NOVA entra
+-- `tests/invariants/rbac-config-ai-channels.test.ts` — "nenhuma tabela NOVA entra
 -- com policy ALL só-tenancy".
 drop policy if exists tenant_isolation_voice_calls_all on public.voice_calls;
 drop policy if exists voice_calls_select on public.voice_calls;

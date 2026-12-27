@@ -70,7 +70,7 @@ function fixture() {
       conversation_id: null,
       data: {
         name: "Empresa de teste",
-        category: "Serviços",
+        category: "Services",
         phone: null,
         address: null,
         website: null,
@@ -84,7 +84,7 @@ function fixture() {
     channels: [{ id: CHANNEL, display_name: "Comercial", phone_number: null, status: "WORKING" }],
     stages: [
       { id: STAGE, name: "Novos", pipeline_id: PIPELINE, pipeline_name: "Comercial" },
-      { id: QUALIFIED, name: "Qualificados", pipeline_id: PIPELINE, pipeline_name: "Comercial" },
+      { id: QUALIFIED, name: "Qualified", pipeline_id: PIPELINE, pipeline_name: "Comercial" },
     ],
   };
 }
@@ -157,17 +157,17 @@ function created() {
   };
 }
 async function builder() {
-  return screen.findByRole("region", { name: "Configuração por conversa" });
+  return screen.findByRole("region", { name: "Configuration via conversation" });
 }
 async function say(content: string) {
   await builder();
-  fireEvent.change(screen.getByLabelText("Mensagem para configurar o agente"), {
+  fireEvent.change(screen.getByLabelText("Message to configure the agent"), {
     target: { value: content },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Enviar mensagem" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
 }
 async function ready() {
-  return screen.findByRole("button", { name: "Publicar e usar agente" });
+  return screen.findByRole("button", { name: "Publish and use agent" });
 }
 const mutationCalls = () => api.post.mock.calls.filter(([url]) => url === CREATE);
 beforeEach(() => {
@@ -252,13 +252,13 @@ describe("conversa principal para configurar o agente", () => {
     openPage();
     await builder();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Resumo do agente" })).toHaveTextContent(
-      "0 de 6 definições preenchidas",
+    expect(screen.getByRole("region", { name: "Agent summary" })).toHaveTextContent(
+      "0 of 6 settings filled in",
     );
-    expect(screen.getByRole("button", { name: "Qualificar interessados" })).toBeVisible();
-    expect(screen.queryByLabelText("Agente de IA")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Qualify prospects" })).toBeVisible();
+    expect(screen.queryByLabelText("AI agent")).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Iniciar abordagens com IA" }),
+      screen.queryByRole("button", { name: "Start AI outreach" }),
     ).not.toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });
@@ -269,20 +269,20 @@ describe("conversa principal para configurar o agente", () => {
     await say("Quero qualificar clínicas que precisam de automação.");
     const publish = await ready();
     expect(publish).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Manter a continuidade/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Keep the agent's continuity on this channel/ }));
     fireEvent.click(publish);
-    await screen.findByRole("region", { name: "Agente selecionado" });
+    await screen.findByRole("region", { name: "Agent selected" });
     expect(mutationCalls()[0]![1]).toMatchObject({
       campaign_id: CAMPAIGN,
       enable_router_continuity: true,
       name: "Clara",
     });
-    expect(screen.getByRole("link", { name: "Configurar assistente de voz" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "Set up voice assistant" })).toHaveAttribute(
       "href",
       `/app/ai/agents/${NEW_AGENT}#voice-assistant`,
     );
-    expect(screen.getByLabelText("Máximo em 24 horas")).toHaveValue(10);
-    expect(screen.getByLabelText("Referência da avaliação de legítimo interesse")).toHaveValue("");
+    expect(screen.getByLabelText("Maximum in 24 hours")).toHaveValue(10);
+    expect(screen.getByLabelText("Legitimate interest assessment reference")).toHaveValue("");
     expect(api.post.mock.calls.some(([, body]) => body.action === "start")).toBe(false);
   });
 
@@ -290,11 +290,11 @@ describe("conversa principal para configurar o agente", () => {
     openPage();
     await say("Montar um agente para oferecer avaliação comercial.");
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Testar como cliente" }));
-    fireEvent.change(screen.getByLabelText("Mensagem do cliente para o teste"), {
+    fireEvent.click(screen.getByRole("button", { name: "Test as a client" }));
+    fireEvent.change(screen.getByLabelText("Client message for the test"), {
       target: { value: "Tenho interesse, como funciona?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Testar resposta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test response" }));
     await screen.findByText("Qual é o principal desafio da sua clínica hoje?");
     expect(api.post.mock.calls.some(([url]) => url === PREPARE)).toBe(true);
     expect(api.post).toHaveBeenCalledWith(
@@ -305,7 +305,7 @@ describe("conversa principal para configurar o agente", () => {
     expect(mutationCalls()).toHaveLength(0);
     expect(screen.getByText("O canal não é acionado no teste.")).toBeInTheDocument();
     const attempt = current().session.attempt;
-    fireEvent.click(screen.getByRole("button", { name: "Configurar conversando" }));
+    fireEvent.click(screen.getByRole("button", { name: "Configure by chatting" }));
     await say("Mude a abordagem para perguntar sobre agendamento.");
     await ready();
     expect(current().session.attempt).toBeUndefined();
@@ -320,14 +320,14 @@ describe("conversa principal para configurar o agente", () => {
     const view = openPage();
     await say("Quero vender para clínicas.");
     await ready();
-    fireEvent.change(screen.getByLabelText("Mensagem para configurar o agente"), {
+    fireEvent.change(screen.getByLabelText("Message to configure the agent"), {
       target: { value: "Quero ajustar a qualificação" },
     });
     await waitFor(() => expect(current().session.input).toBe("Quero ajustar a qualificação"));
     view.unmount();
     openPage();
     await builder();
-    expect(screen.getByLabelText("Mensagem para configurar o agente")).toHaveValue(
+    expect(screen.getByLabelText("Message to configure the agent")).toHaveValue(
       "Quero ajustar a qualificação",
     );
     expect(
@@ -338,19 +338,19 @@ describe("conversa principal para configurar o agente", () => {
   it("troca campanhas preservando até o texto ainda aguardando autosave", async () => {
     openPage();
     await builder();
-    fireEvent.change(screen.getByLabelText("Mensagem para configurar o agente"), {
+    fireEvent.change(screen.getByLabelText("Message to configure the agent"), {
       target: { value: "Oferta só para clínicas" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Escritórios de contabilidade/ }));
     await builder();
-    expect(screen.getByLabelText("Mensagem para configurar o agente")).toHaveValue("");
+    expect(screen.getByLabelText("Message to configure the agent")).toHaveValue("");
     await waitFor(() => expect(current().session.input).toBe("Oferta só para clínicas"));
-    fireEvent.change(screen.getByLabelText("Mensagem para configurar o agente"), {
+    fireEvent.change(screen.getByLabelText("Message to configure the agent"), {
       target: { value: "Oferta para contadores" },
     });
     fireEvent.click(screen.getByRole("button", { name: /Clínicas de estética/ }));
     await builder();
-    expect(screen.getByLabelText("Mensagem para configurar o agente")).toHaveValue(
+    expect(screen.getByLabelText("Message to configure the agent")).toHaveValue(
       "Oferta só para clínicas",
     );
     await waitFor(() =>
@@ -368,14 +368,14 @@ describe("conversa principal para configurar o agente", () => {
     openPage();
     await say("Quero configurar um atendimento comercial.");
     await waitFor(() => expect(chatReply).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "Cancelar resposta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel reply" }));
     await screen.findByText(
-      "Resposta interrompida. Sua mensagem foi mantida para tentar novamente.",
+      "Response interrupted. Your message was kept so you can try again.",
     );
-    expect(screen.getByLabelText("Mensagem para configurar o agente")).toHaveValue(
+    expect(screen.getByLabelText("Message to configure the agent")).toHaveValue(
       "Quero configurar um atendimento comercial.",
     );
-    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await ready();
     expect(
       within(screen.getByRole("log")).getAllByText("Quero configurar um atendimento comercial."),
@@ -393,9 +393,9 @@ describe("conversa principal para configurar o agente", () => {
     await say("Mude para um atendimento curto e direto.");
     await screen.findByText("A IA demorou para responder.");
     expect(
-      screen.queryByRole("button", { name: "Publicar e usar agente" }),
+      screen.queryByRole("button", { name: "Publish and use agent" }),
     ).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Tentar novamente" }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await ready();
     expect(chatReply.mock.calls[1]![0].messages).toEqual(chatReply.mock.calls[2]![0].messages);
     expect(
@@ -411,14 +411,14 @@ describe("conversa principal para configurar o agente", () => {
     await say("Criar agente para empresas encontradas.");
     fireEvent.click(await ready());
     await screen.findByText("Conexão interrompida.");
-    expect(screen.getByLabelText("Mensagem para configurar o agente")).toBeDisabled();
+    expect(screen.getByLabelText("Message to configure the agent")).toBeDisabled();
     const attempt = clone(mutationCalls()[0]![1]);
     expect(current().session.attempt).toEqual(attempt);
     expect(current().session.attempt_action).toBe("publish");
     view.unmount();
     openPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Recuperar criação do agente" }));
-    await screen.findByRole("region", { name: "Agente selecionado" });
+    fireEvent.click(await screen.findByRole("button", { name: "Recover agent creation" }));
+    await screen.findByRole("region", { name: "Agent selected" });
     expect(mutationCalls()[1]![1]).toEqual(attempt);
   });
 
@@ -430,29 +430,29 @@ describe("conversa principal para configurar o agente", () => {
     const view = openPage();
     await say("Criar um agente que qualifique clínicas.");
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Testar como cliente" }));
-    fireEvent.change(screen.getByLabelText("Mensagem do cliente para o teste"), {
+    fireEvent.click(screen.getByRole("button", { name: "Test as a client" }));
+    fireEvent.change(screen.getByLabelText("Client message for the test"), {
       target: { value: "Como funciona?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Testar resposta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test response" }));
     await screen.findByText("Não recebemos a confirmação do rascunho.");
     expect(current().session.attempt_action).toBe("prepare");
     expect(current().session.uncertain).toBe(true);
     const attempt = clone(current().session.attempt);
     view.unmount();
     openPage();
-    const recover = await screen.findByRole("button", { name: "Recuperar rascunho de teste" });
+    const recover = await screen.findByRole("button", { name: "Recover test draft" });
     expect(recover).toBeEnabled();
     fireEvent.click(recover);
     await screen.findByText(
-      "Rascunho salvo e pausado. Você pode testar e ajustar antes de publicar.",
+      "Draft saved and paused. You can test and adjust it before publishing.",
     );
     expect(prepareReply.mock.calls[1]![0]).toEqual(attempt);
     expect(mutationCalls()).toHaveLength(0);
-    expect(screen.getByRole("button", { name: "Publicar e usar agente" })).toBeDisabled();
-    fireEvent.click(screen.getByRole("checkbox", { name: /Manter a continuidade/ }));
-    fireEvent.click(screen.getByRole("button", { name: "Publicar e usar agente" }));
-    await screen.findByRole("region", { name: "Agente selecionado" });
+    expect(screen.getByRole("button", { name: "Publish and use agent" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Keep the agent's continuity on this channel/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Publish and use agent" }));
+    await screen.findByRole("region", { name: "Agent selected" });
     expect(mutationCalls()[0]![1]).toMatchObject({
       request_id: attempt!.request_id,
       enable_router_continuity: true,
@@ -470,7 +470,7 @@ describe("conversa principal para configurar o agente", () => {
     await say("Criar agente comercial");
     fireEvent.click(await ready());
     await screen.findByText("Escolha outro canal.");
-    expect(screen.getByLabelText("Mensagem para configurar o agente")).toBeEnabled();
+    expect(screen.getByLabelText("Message to configure the agent")).toBeEnabled();
     chatReply.mockResolvedValueOnce(
       proposal({
         draft: {
@@ -481,7 +481,7 @@ describe("conversa principal para configurar o agente", () => {
     );
     await say("Convide para uma conversa inicial.");
     fireEvent.click(await ready());
-    await screen.findByRole("region", { name: "Agente selecionado" });
+    await screen.findByRole("region", { name: "Agent selected" });
     expect(mutationCalls()[0]![1].request_id).not.toEqual(mutationCalls()[1]![1].request_id);
   });
 
@@ -489,17 +489,17 @@ describe("conversa principal para configurar o agente", () => {
     openPage();
     await builder();
     current().revision++;
-    fireEvent.change(screen.getByLabelText("Mensagem para configurar o agente"), {
+    fireEvent.change(screen.getByLabelText("Message to configure the agent"), {
       target: { value: "Alteração da aba antiga" },
     });
     await screen.findByText("A conversa mudou em outra aba.");
-    expect(screen.getByRole("button", { name: "Enviar mensagem" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
     expect(current().session.input).toBe("");
-    fireEvent.click(screen.getByRole("button", { name: "Recarregar conversa salva" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reload saved conversation" }));
     await waitFor(() =>
-      expect(screen.getByLabelText("Mensagem para configurar o agente")).toBeEnabled(),
+      expect(screen.getByLabelText("Message to configure the agent")).toBeEnabled(),
     );
-    expect(screen.getByLabelText("Mensagem para configurar o agente")).toHaveValue("");
+    expect(screen.getByLabelText("Message to configure the agent")).toHaveValue("");
   });
 
   it("espera toda a fila de autosave antes de enviar, inclusive texto digitado durante uma gravação", async () => {
@@ -523,14 +523,14 @@ describe("conversa principal para configurar o agente", () => {
       });
     openPage();
     await builder();
-    fireEvent.change(screen.getByLabelText("Mensagem para configurar o agente"), {
+    fireEvent.change(screen.getByLabelText("Message to configure the agent"), {
       target: { value: "Primeiro texto" },
     });
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
-    fireEvent.change(screen.getByLabelText("Mensagem para configurar o agente"), {
+    fireEvent.change(screen.getByLabelText("Message to configure the agent"), {
       target: { value: "Texto final que quero enviar" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar mensagem" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
     releaseFirst();
     await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
     expect(api.post).not.toHaveBeenCalled();
@@ -554,17 +554,17 @@ describe("conversa principal para configurar o agente", () => {
     openPage();
     await say("Montar um agente de qualificação comercial.");
     await ready();
-    fireEvent.click(screen.getByRole("button", { name: "Testar como cliente" }));
-    fireEvent.change(screen.getByLabelText("Mensagem do cliente para o teste"), {
+    fireEvent.click(screen.getByRole("button", { name: "Test as a client" }));
+    fireEvent.change(screen.getByLabelText("Client message for the test"), {
       target: { value: "Pode me ajudar?" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Testar resposta" }));
+    fireEvent.click(screen.getByRole("button", { name: "Test response" }));
     await waitFor(() => expect(testReply).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "Parar de esperar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Stop waiting" }));
     await screen.findByText(
-      "A espera foi interrompida. O teste já enviado pode continuar no provedor.",
+      "The wait was interrupted. The test that was already sent may continue with the provider.",
     );
-    expect(screen.getByRole("button", { name: "Testar resposta" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Test response" })).toBeEnabled();
     expect(mutationCalls()).toHaveLength(0);
     expect(current().session.prepared?.agent.id).toBe(NEW_AGENT);
   });
@@ -584,8 +584,8 @@ describe("conversa principal para configurar o agente", () => {
       },
     };
     openPage();
-    await screen.findByRole("region", { name: "Agente selecionado" });
-    expect(screen.getByRole("link", { name: "Configurações avançadas do agente" })).toHaveAttribute(
+    await screen.findByRole("region", { name: "Agent selected" });
+    expect(screen.getByRole("link", { name: "Advanced agent settings" })).toHaveAttribute(
       "href",
       `/app/ai/agents/${NEW_AGENT}`,
     );
@@ -616,19 +616,19 @@ describe("alternativa manual e campanha existente", () => {
     openPage();
     await builder();
     fireEvent.click(
-      screen.getByRole("button", { name: "Usar agente existente / configurar manualmente" }),
+      screen.getByRole("button", { name: "Use an existing agent / configure manually" }),
     );
-    const offer = () => screen.getByLabelText("O que a IA deve oferecer e como iniciar");
+    const offer = () => screen.getByLabelText("What the AI should offer and how to start");
     fireEvent.change(offer(), { target: { value: "Oferecer avaliação para clínicas" } });
     fireEvent.click(screen.getByRole("button", { name: /Escritórios de contabilidade/ }));
     await builder();
     fireEvent.click(
-      screen.getByRole("button", { name: "Usar agente existente / configurar manualmente" }),
+      screen.getByRole("button", { name: "Use an existing agent / configure manually" }),
     );
     expect(offer()).toHaveValue("");
     fireEvent.click(screen.getByRole("button", { name: /Clínicas de estética/ }));
     expect(offer()).toHaveValue("Oferecer avaliação para clínicas");
-    fireEvent.click(screen.getByRole("button", { name: "Configurar por conversa" }));
+    fireEvent.click(screen.getByRole("button", { name: "Configure via conversation" }));
     await say("Complete o agente com essa oferta.");
     await ready();
     expect(chatReply.mock.calls[0]![0].draft.instruction).toBe("Oferecer avaliação para clínicas");
@@ -636,11 +636,11 @@ describe("alternativa manual e campanha existente", () => {
   it("preserva a configuração congelada de uma campanha que já preparou contatos", async () => {
     state.campaigns[0]!.config = CONFIG;
     openPage();
-    const select = await screen.findByLabelText("Agente de IA");
+    const select = await screen.findByLabelText("AI agent");
     expect(select).toHaveValue(AGENT);
     expect(select).toBeDisabled();
     expect(
-      screen.queryByRole("region", { name: "Configuração por conversa" }),
+      screen.queryByRole("region", { name: "Configuration via conversation" }),
     ).not.toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
   });

@@ -26,8 +26,8 @@
 
 alter table public.crm_pipelines
   alter column vocabulary set default jsonb_build_object(
-    'lead', 'Contato', 'lead_plural', 'Contatos',
-    'deal', 'Negócio', 'deal_plural', 'Negócios',
-    'won', 'Ganho', 'lost', 'Perdido',
-    'stage', 'Etapa', 'stage_plural', 'Etapas'
+    'lead', 'Contact', 'lead_plural', 'Contacts',
+    'deal', 'Deal', 'deal_plural', 'Deals',
+    'won', 'Won', 'lost', 'Lost',
+    'stage', 'Stage', 'stage_plural', 'Stages'
   );

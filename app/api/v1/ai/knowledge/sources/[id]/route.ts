@@ -2,9 +2,6 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * PATCH  /api/v1/ai/knowledge/sources/[id]  — update knowledge source
  * DELETE /api/v1/ai/knowledge/sources/[id]  — soft-delete (status='archived')
- *
- * Auth: cookie session. Role >= manager required.
- * organization_id is ALWAYS resolved from the authenticated session — never from body/path.
  */
 
 import { randomUUID } from "node:crypto";
@@ -15,13 +12,11 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { canonizarTipoDeFonte } from "@/lib/ai/rag/tipos-de-fonte";
+import { canonicalizeSourceType } from "@/lib/ai/rag/source-types";
 
 export const dynamic = "force-dynamic";
 
-// ---------------------------------------------------------------------------
 // Zod schema for PATCH
-// ---------------------------------------------------------------------------
 
 const faqItemSchema = z.object({
   question: z.string().min(1),
@@ -36,9 +31,7 @@ const patchSourceSchema = z.object({
   source_metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-// ---------------------------------------------------------------------------
 // Shared: resolve auth + role gate
-// ---------------------------------------------------------------------------
 
 async function resolveContext(requestId: string) {
   const authz = await requireRole("manager", { requestId, resource: "ai_knowledge" });
@@ -46,13 +39,7 @@ async function resolveContext(requestId: string) {
   return { authUser: authz.user, activeOrg: authz.org };
 }
 
-// ---------------------------------------------------------------------------
-// GET — o material e o conteúdo que dá para editar
-// ---------------------------------------------------------------------------
-//
-// Existe para o diálogo de edição não ter de adivinhar o que já está lá. Sem
-// ele, "Editar conteúdo" abriria um campo vazio e salvar apagaria a FAQ inteira
-// — o pior desfecho possível para um botão chamado "editar".
+// GET — the material and the content that can be edited
 
 export async function GET(
   _req: NextRequest,
@@ -66,7 +53,7 @@ export async function GET(
   const { activeOrg } = ctx as Exclude<typeof ctx, { error: Response }>;
 
   const supabase = await createClient();
-  const { data: fonte, error } = await supabase
+  const { data: source, error } = await supabase
     .from("ai_knowledge_sources")
     .select(
       "id, agent_id, organization_id, source_type, name, status, last_index_status, " +
@@ -79,25 +66,23 @@ export async function GET(
 
   if (error) {
     console.error("[ai-knowledge-sources] GET falhou:", error.message);
-    return fail("internal_error", "Erro ao ler o material.", 500, { requestId });
+    return fail("internal_error", "Error reading the material.", 500, { requestId });
   }
-  if (!fonte) {
-    return fail("not_found", "Material não encontrado.", 404, { requestId });
+  if (!source) {
+    return fail("not_found", "Material not found.", 404, { requestId });
   }
 
-  const { data: itens } = await supabase
+  const { data: items } = await supabase
     .from("ai_faq_items")
     .select("question, answer, tags, locale, position")
     .eq("organization_id", activeOrg.orgId)
     .eq("knowledge_source_id", sourceId)
     .order("position", { ascending: true });
 
-  return ok({ ...(fonte as unknown as Record<string, unknown>), items: itens ?? [] }, { requestId });
+  return ok({ ...(source as unknown as Record<string, unknown>), items: items ?? [] }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // PATCH
-// ---------------------------------------------------------------------------
 
 export async function PATCH(
   req: NextRequest,
@@ -118,12 +103,12 @@ export async function PATCH(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", "Body JSON inválido.", 400, { requestId });
+    return fail("invalid_request", "Invalid JSON body.", 400, { requestId });
   }
 
   const parsed = patchSourceSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", "Campos inválidos.", 422, {
+    return fail("validation_failed", "Invalid fields.", 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -142,27 +127,20 @@ export async function PATCH(
 
   if (fetchErr) {
     console.error("[ai-knowledge-sources] PATCH fetch failed:", fetchErr.message);
-    return fail("internal_error", "Erro ao verificar fonte.", 500, { requestId });
+    return fail("internal_error", "Error verifying source.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", "Fonte de conhecimento não encontrada.", 404, { requestId });
+    return fail("not_found", "Knowledge source not found.", 404, { requestId });
   }
 
   const ksRow = existing as { id: string; source_type: string; agent_id: string | null };
-  const tipo = canonizarTipoDeFonte(ksRow.source_type);
+  const kind = canonicalizeSourceType(ksRow.source_type);
 
-  // `items` SÓ tem efeito em `faq`. A conferência vem antes de QUALQUER escrita.
-  //
-  // A recusa anterior testava `!aceitaTextoColado(tipo)`, e `documento` aceita
-  // texto colado — na CRIAÇÃO, onde o texto vira arquivo. No PATCH isso passava
-  // pela recusa, não entrava no ramo do FAQ e terminava em `200 { id }`: quem
-  // integra por API achava que tinha trocado o conteúdo e nada mudou. E a
-  // recusa vinha DEPOIS do `update` de nome/metadata, então um 422 em
-  // `{ name, items }` já tinha gravado o nome novo. Recusa alta, antes de tudo.
-  if (input.items !== undefined && tipo !== "faq") {
+  // `items` ONLY has an effect on `faq`. The check comes before ANY write.
+  if (input.items !== undefined && kind !== "faq") {
     return fail(
       "unprocessable_entity",
-      "Este material não é preenchido por texto colado — envie o arquivo ou aguarde a rotina que o alimenta.",
+      "This material isn't filled from pasted text — upload the file or wait for the routine that feeds it.",
       422,
       { requestId },
     );
@@ -184,23 +162,23 @@ export async function PATCH(
 
     if (updateErr) {
       console.error("[ai-knowledge-sources] PATCH update failed:", updateErr.message);
-      return fail("internal_error", "Erro ao atualizar fonte.", 500, { requestId });
+      return fail("internal_error", "Error updating source.", 500, { requestId });
     }
   }
 
   // Replace FAQ items if provided.
   let itemsCount: number | undefined;
-  if (input.items !== undefined && tipo === "faq") {
+  if (input.items !== undefined && kind === "faq") {
     // Delete existing items.
-    const { error: delErr } = await admin
+    const { error: deleteError } = await admin
       .from("ai_faq_items")
       .delete()
       .eq("knowledge_source_id", sourceId)
       .eq("organization_id", activeOrg.orgId);
 
-    if (delErr) {
-      console.error("[ai-knowledge-sources] PATCH delete items failed:", delErr.message);
-      return fail("internal_error", "Erro ao remover itens antigos.", 500, { requestId });
+    if (deleteError) {
+      console.error("[ai-knowledge-sources] PATCH delete items failed:", deleteError.message);
+      return fail("internal_error", "Error removing old items.", 500, { requestId });
     }
 
     if (input.items.length > 0) {
@@ -218,7 +196,7 @@ export async function PATCH(
 
       if (insertErr) {
         console.error("[ai-knowledge-sources] PATCH insert items failed:", insertErr.message);
-        return fail("internal_error", "Erro ao inserir novos itens FAQ.", 500, { requestId });
+        return fail("internal_error", "Error inserting new FAQ items.", 500, { requestId });
       }
       itemsCount = rows.length;
     } else {
@@ -243,9 +221,8 @@ export async function PATCH(
     console.warn("[ai-knowledge-sources] emit_event failed (non-blocking):", emitErr.message);
   }
 
-  // A trilha responde "quem mudou o que o agente diz aos clientes". Só ids,
-  // nomes de campo e contagem — o texto do material nunca entra: a tabela é
-  // append-only e a cascata da LGPD não a alcança.
+  // The trail answers "who changed what the agent tells clients". Only ids,
+  // field names and counts — the material's text never enters:
   void audit({
     action: "ai.knowledge_source_updated",
     actorUserId: authUser.id,
@@ -266,9 +243,7 @@ export async function PATCH(
   );
 }
 
-// ---------------------------------------------------------------------------
 // DELETE — soft-delete (status='archived')
-// ---------------------------------------------------------------------------
 
 export async function DELETE(
   _req: NextRequest,
@@ -295,21 +270,14 @@ export async function DELETE(
 
   if (fetchErr) {
     console.error("[ai-knowledge-sources] DELETE fetch failed:", fetchErr.message);
-    return fail("internal_error", "Erro ao verificar fonte.", 500, { requestId });
+    return fail("internal_error", "Error verifying source.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", "Fonte de conhecimento não encontrada.", 404, { requestId });
+    return fail("not_found", "Knowledge source not found.", 404, { requestId });
   }
 
   const admin = createAdminClient();
-  // `is_active` JUNTO, e não só `status`.
-  //
-  // Nenhuma linha do repo jamais escreveu `is_active = false`. Enquanto existia
-  // o índice único `(agent_id, source_type) WHERE is_active`, isso deixava o
-  // "slot" ocupado por um material arquivado PARA SEMPRE: recriar devolvia 409 e
-  // não havia caminho nenhum de volta. O índice saiu na 0181 e a incoerência
-  // dos dois campos sairia junto — a constraint
-  // `ai_knowledge_sources_arquivada_nao_e_ativa` agora recusa arquivar pela metade.
+  // `is_active` TOGETHER, and not just `status`.
   const { error: archiveErr } = await admin
     .from("ai_knowledge_sources")
     .update({ status: "archived", is_active: false })
@@ -318,11 +286,11 @@ export async function DELETE(
 
   if (archiveErr) {
     console.error("[ai-knowledge-sources] arquivar falhou:", archiveErr.message);
-    return fail("internal_error", "Erro ao arquivar o material.", 500, { requestId });
+    return fail("internal_error", "Error archiving the material.", 500, { requestId });
   }
 
-  // Arquivar tira o material do que o agente responde: "quem arquivou o FAQ de
-  // trocas, e quando" só tem resposta aqui.
+  // Archiving removes the material from what the agent answers: "who archived the FAQ of
+  // exchanges, and when" only has an answer here.
   void audit({
     action: "ai.knowledge_source_archived",
     actorUserId: authUser.id,

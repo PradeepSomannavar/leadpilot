@@ -4,126 +4,100 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 import { GET, POST } from "./route";
 
-/**
- * POST /api/v1/conversations/[id]/transfer — e o negócio ABERTO do contato?
- *
- * A resposta mudou de lugar no #4019. Até então a ROTA chamava
- * `sincronizarNegocioAbertoDoContato` com o cliente da SESSÃO; por isso a
- * transferência fora da tela (MCP/`crm_assign_conversation`, automação,
- * chamada direta de `fn_conversation_assign`) ficava sem régua. A régua desceu
- * para a `fn_conversation_assign`, na MESMA transação da troca de dono, e com
- * sessão continua dentro da permissão de quem clicou.
- *
- * Este arquivo mede, então, o CONTRÁRIO do que media antes: a rota não toca no
- * funil, não depende dele, e manda o pedido de atribuição sem o 8º argumento
- * (`'transfer'` é o motivo que leva o card). Quem prova que o card
- * efetivamente muda de dono é Postgres de verdade:
- * `tests/invariants/negocio-aberto-acompanha-o-dono.test.ts`.
- */
-
 const ORG_A = "aaaaaaaa-0000-4000-8000-000000000001";
 const USER = "aaaaaaaa-3333-4000-8000-000000000003";
-const DESTINO = "aaaaaaaa-4444-4000-8000-000000000004";
+const DESTINATION = "aaaaaaaa-4444-4000-8000-000000000004";
 const CONV_A = "aaaaaaaa-1111-4000-8000-000000000001";
-const CONTATO_A = "aaaaaaaa-5555-4000-8000-000000000009";
-const NUMERO_ANTIGO = "aaaaaaaa-8888-4000-8000-000000000001";
-const NUMERO_NOVO = "aaaaaaaa-8888-4000-8000-000000000002";
+const CONTACT_A = "aaaaaaaa-5555-4000-8000-000000000009";
+const OLD_NUMBER = "aaaaaaaa-8888-4000-8000-000000000001";
+const NEW_NUMBER = "aaaaaaaa-8888-4000-8000-000000000002";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Estado {
-  conversas: Linha[];
-  membros: Linha[];
-  /** Toda RPC chamada pela rota, na ordem — e por qual cliente (sessão ou admin). */
-  rpcs: Array<{ nome: string; params: Linha; cliente: "sessao" | "admin" }>;
-  /** Tabelas tocadas por cada cliente — é assim que se prova quem escreveu. */
+interface State {
+  conversas: Row[];
+  membros: Row[];
+  /** Every RPC called by the route, in order — and by which client (session or admin). */
+  rpcs: Array<{ nome: string; params: Row; cliente: "sessao" | "admin" }>;
+  /** Tables touched by each client — this is how we prove who wrote. */
   tabelas: { sessao: string[]; admin: string[] };
-  /**
-   * #3642: o número para onde a troca leva a conversa (o que
-   * `fn_numero_da_transferencia` responderia). `null` = ela fica onde está.
-   */
   numeroNovo: string | null;
-  /**
-   * #4312: a prévia do negócio aberto do contato (o que
-   * `fn_previa_do_negocio_na_transferencia` responderia). Ausente = sem linha,
-   * como quando o contato não tem exatamente um negócio aberto.
-   */
   previaNegocio: { tem_negocio: boolean; leva: boolean; dono_user_id: string | null } | null;
-  sessoes: Linha[];
+  sessoes: Row[];
 }
 
-function conversa(extra: Linha = {}): Linha {
+function conversation(extra: Row = {}): Row {
   return {
     id: CONV_A,
     organization_id: ORG_A,
-    contact_id: CONTATO_A,
+    contact_id: CONTACT_A,
     status: "open",
     assigned_to_user_id: USER,
     assignee_kind: "user",
-    channel_session_id: NUMERO_ANTIGO,
+    channel_session_id: OLD_NUMBER,
     ...extra,
   };
 }
 
-/** Dublê com PREDICADO (mesmo das rotas irmãs): a linha só aparece quando TODO filtro bate. */
-function clienteFalso(estado: Estado, rotulo: "sessao" | "admin") {
-  function builder(tabela: string) {
-    estado.tabelas[rotulo].push(tabela);
-    const filtros: Array<[string, unknown]> = [];
-    const linhas = () =>
-      tabela === "conversations"
-        ? estado.conversas
-        : tabela === "user_organizations"
-          ? estado.membros
-          : tabela === "channel_sessions"
-            ? estado.sessoes
+/** Fake with a PREDICATE (same as the sibling routes): the row only appears when EVERY filter matches. */
+function fakeClient(state: State, label: "sessao" | "admin") {
+  function builder(table: string) {
+    state.tabelas[label].push(table);
+    const filters: Array<[string, unknown]> = [];
+    const rows = () =>
+      table === "conversations"
+        ? state.conversas
+        : table === "user_organizations"
+          ? state.membros
+          : table === "channel_sessions"
+            ? state.sessoes
             : [];
-    const casa = (l: Linha) => filtros.every(([c, v]) => l[c] === v);
+    const matches = (l: Row) => filters.every(([c, v]) => l[c] === v);
     const q = {
       select: () => q,
       update: () => q,
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return q;
       },
       is: () => q,
       in: () => q,
       limit: () => q,
-      maybeSingle: async () => ({ data: linhas().find(casa) ?? null, error: null }),
-      then: (comOk: (v: unknown) => unknown, comErro: (e: unknown) => unknown) =>
-        Promise.resolve({ data: linhas().filter(casa), error: null }).then(comOk, comErro),
+      maybeSingle: async () => ({ data: rows().find(matches) ?? null, error: null }),
+      then: (onSuccess: (v: unknown) => unknown, onError: (e: unknown) => unknown) =>
+        Promise.resolve({ data: rows().filter(matches), error: null }).then(onSuccess, onError),
     };
     return q;
   }
   return {
     from: builder,
-    rpc: async (nome: string, params: Linha) => {
-      estado.rpcs.push({ nome, params, cliente: rotulo });
-      if (nome === "fn_previa_do_negocio_na_transferencia") {
-        return { data: estado.previaNegocio ? [estado.previaNegocio] : [], error: null };
+    rpc: async (name: string, params: Row) => {
+      state.rpcs.push({ nome: name, params, cliente: label });
+      if (name === "fn_previa_do_negocio_na_transferencia") {
+        return { data: state.previaNegocio ? [state.previaNegocio] : [], error: null };
       }
-      if (nome === "fn_conversation_assign") {
-        const conv = estado.conversas.find((c) => c.id === params.p_conversation_id);
+      if (name === "fn_conversation_assign") {
+        const conv = state.conversas.find((c) => c.id === params.p_conversation_id);
         if (!conv) return { data: [], error: null };
         conv.assigned_to_user_id = params.p_to_user_id as string;
-        if (estado.numeroNovo) conv.channel_session_id = estado.numeroNovo;
+        if (state.numeroNovo) conv.channel_session_id = state.numeroNovo;
         return { data: [conv], error: null };
       }
-      if (nome === "fn_numero_da_transferencia") {
-        return { data: estado.numeroNovo, error: null };
+      if (name === "fn_numero_da_transferencia") {
+        return { data: state.numeroNovo, error: null };
       }
       return { data: null, error: null };
     },
   };
 }
 
-/** Mutável por teste, lido de dentro do mock (hoisted: nasce antes dos imports). */
+/** Mutable per test, read from inside the mock (hoisted: created before the imports). */
 const auth = vi.hoisted(() => ({ negar: false }));
 
 vi.mock("@/lib/auth/require-role", () => ({
@@ -150,19 +124,19 @@ vi.mock("@/lib/audit", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/inbox/atividade-de-comando", () => ({
-  registrarTrocaDeComando: vi.fn(async () => {}),
+vi.mock("@/lib/inbox/command-activity", () => ({
+  recordControlChange: vi.fn(async () => {}),
 }));
 
-let estado: Estado;
+let state: State;
 
 beforeEach(() => {
   vi.clearAllMocks();
   auth.negar = false;
-  estado = {
-    conversas: [conversa()],
+  state = {
+    conversas: [conversation()],
     membros: [
-      { organization_id: ORG_A, user_id: DESTINO, role: "agent", revoked_at: null },
+      { organization_id: ORG_A, user_id: DESTINATION, role: "agent", revoked_at: null },
     ],
     rpcs: [],
     tabelas: { sessao: [], admin: [] },
@@ -170,31 +144,31 @@ beforeEach(() => {
     previaNegocio: null,
     sessoes: [],
   };
-  vi.mocked(createClient).mockResolvedValue(clienteFalso(estado, "sessao") as unknown as SupabaseClient);
+  vi.mocked(createClient).mockResolvedValue(fakeClient(state, "sessao") as unknown as SupabaseClient);
   vi.mocked(createAdminClient).mockReturnValue(
-    clienteFalso(estado, "admin") as unknown as SupabaseClient,
+    fakeClient(state, "admin") as unknown as SupabaseClient,
   );
   vi.mocked(requireSupportWrite).mockResolvedValue(
     null as unknown as Awaited<ReturnType<typeof requireSupportWrite>>,
   );
 });
 
-function req(corpo: unknown): NextRequest {
+function req(body: unknown): NextRequest {
   return new NextRequest(`http://localhost/api/v1/conversations/${CONV_A}/transfer`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
 const params = { params: Promise.resolve({ id: CONV_A }) };
 
-function transferir() {
-  return POST(req({ to_user_id: DESTINO, reason: "cliente pediu o financeiro" }), params);
+function transfer() {
+  return POST(req({ to_user_id: DESTINATION, reason: "cliente pediu o financeiro" }), params);
 }
 
-/** O metadata da auditoria de transferência. */
-function metadataDaTransferencia(): Record<string, unknown> {
+/** The audit metadata of the transfer. */
+function transferMetadata(): Record<string, unknown> {
   const entrada = vi
     .mocked(audit)
     .mock.calls.map(([e]) => e)
@@ -202,53 +176,53 @@ function metadataDaTransferencia(): Record<string, unknown> {
   return (entrada?.metadata ?? {}) as Record<string, unknown>;
 }
 
-describe("POST /api/v1/conversations/[id]/transfer — a régua do negócio é do banco (#4019)", () => {
-  it("a rota não escreve no funil: o pedido de atribuição é que leva o card", async () => {
-    const res = await transferir();
+describe("POST /api/v1/conversations/[id]/transfer — the deal rule belongs to the database (#4019)", () => {
+  it("the route does not write to the pipeline: the assignment request carries the card", async () => {
+    const res = await transfer();
 
     expect(res.status).toBe(200);
-    // A conversa mudou de dono, como sempre.
-    expect(estado.conversas[0]?.assigned_to_user_id).toBe(DESTINO);
-    // O pedido é o de SEMPRE — sem 8º argumento. O default `false` é a régua
-    // do #4019: transferir leva o card, inclusive de outro responsável.
-    expect(estado.rpcs.find((r) => r.nome === "fn_conversation_assign")?.params).toEqual({
+    // The conversation changed owner, as always.
+    expect(state.conversas[0]?.assigned_to_user_id).toBe(DESTINATION);
+    // The request is the USUAL one — no 8th argument. The `false` default is the
+    // #4019 rule: transferring carries the card, even from another owner.
+    expect(state.rpcs.find((r) => r.nome === "fn_conversation_assign")?.params).toEqual({
       p_organization_id: ORG_A,
       p_conversation_id: CONV_A,
-      p_to_user_id: DESTINO,
+      p_to_user_id: DESTINATION,
       p_reason: "transfer",
       p_enforce_expected: false,
     });
-    // Nenhuma tabela de funil passa pela rota: quem leva o card é a RPC, na
-    // mesma transação.
-    expect(estado.tabelas.sessao).not.toContain("crm_leads");
-    expect(estado.tabelas.admin).toEqual(["user_organizations"]);
-    expect(metadataDaTransferencia()).not.toHaveProperty("negocio_aberto");
+    // No pipeline table goes through the route: the RPC carries the card, in the
+    // same transaction.
+    expect(state.tabelas.sessao).not.toContain("crm_leads");
+    expect(state.tabelas.admin).toEqual(["user_organizations"]);
+    expect(transferMetadata()).not.toHaveProperty("negocio_aberto");
   });
 
-  it("a rota não depende do funil: conversa órfã e falha de leitura não mudam nada", async () => {
-    estado.conversas = [conversa({ contact_id: null })];
+  it("the route does not depend on the pipeline: an orphan conversation and a read failure change nothing", async () => {
+    state.conversas = [conversation({ contact_id: null })];
 
-    const res = await transferir();
+    const res = await transfer();
 
     expect(res.status).toBe(200);
-    expect(estado.rpcs.filter((r) => r.nome === "fn_conversation_assign")).toHaveLength(1);
-    expect(estado.tabelas.sessao.filter((t) => t === "crm_leads")).toHaveLength(0);
+    expect(state.rpcs.filter((r) => r.nome === "fn_conversation_assign")).toHaveLength(1);
+    expect(state.tabelas.sessao.filter((t) => t === "crm_leads")).toHaveLength(0);
   });
 
-  it("nenhum gatilho de automação novo: a rota só emite os eventos que já emitia", async () => {
-    const res = await transferir();
+  it("no new automation trigger: the route emits only the events it already emitted", async () => {
+    const res = await transfer();
 
     expect(res.status).toBe(200);
-    const eventos = estado.rpcs
+    const events = state.rpcs
       .filter((r) => r.nome === "emit_event")
       .map((r) => r.params.p_event_type);
-    expect(eventos).toEqual(["conversation.transferred"]);
-    expect(eventos).not.toContain("conversation.assigned");
-    expect(registrarTrocaDeComando).toHaveBeenCalledTimes(1);
+    expect(events).toEqual(["conversation.transferred"]);
+    expect(events).not.toContain("conversation.assigned");
+    expect(recordControlChange).toHaveBeenCalledTimes(1);
   });
 
-  it("a auditoria continua a mesma entrada", async () => {
-    await transferir();
+  it("the audit entry stays the same", async () => {
+    await transfer();
 
     expect(audit).toHaveBeenCalledTimes(1);
     expect(audit).toHaveBeenCalledWith(
@@ -258,7 +232,7 @@ describe("POST /api/v1/conversations/[id]/transfer — a régua do negócio é d
         organizationId: ORG_A,
         resourceId: CONV_A,
         metadata: expect.objectContaining({
-          to_user_id: DESTINO,
+          to_user_id: DESTINATION,
           note: "cliente pediu o financeiro",
         }),
       }),
@@ -266,29 +240,29 @@ describe("POST /api/v1/conversations/[id]/transfer — a régua do negócio é d
   });
 });
 
-describe("#3642 (doc 237, 2-A) — o número na transferência", () => {
-  it("a auditoria registra o número antigo e o novo quando a conversa troca de número", async () => {
-    estado.numeroNovo = NUMERO_NOVO;
+describe("#3642 (doc 237, 2-A) — the number in the transfer", () => {
+  it("the audit records the old and new numbers when the conversation changes number", async () => {
+    state.numeroNovo = NEW_NUMBER;
 
-    const res = await transferir();
+    const res = await transfer();
 
     expect(res.status).toBe(200);
-    expect(metadataDaTransferencia()).toMatchObject({
-      numero_anterior: NUMERO_ANTIGO,
-      numero_novo: NUMERO_NOVO,
+    expect(transferMetadata()).toMatchObject({
+      numero_anterior: OLD_NUMBER,
+      numero_novo: NEW_NUMBER,
     });
   });
 
-  it("CONTROLE: a conversa que fica no mesmo número registra o mesmo número dos dois lados", async () => {
-    await transferir();
+  it("CONTROL: a conversation that stays on the same number records the same number on both sides", async () => {
+    await transfer();
 
-    expect(metadataDaTransferencia()).toMatchObject({
-      numero_anterior: NUMERO_ANTIGO,
-      numero_novo: NUMERO_ANTIGO,
+    expect(transferMetadata()).toMatchObject({
+      numero_anterior: OLD_NUMBER,
+      numero_novo: OLD_NUMBER,
     });
   });
 
-  function previa(toUserId: string) {
+  function preview(toUserId: string) {
     return GET(
       new NextRequest(
         `http://localhost/api/v1/conversations/${CONV_A}/transfer?to_user_id=${toUserId}`,
@@ -297,128 +271,120 @@ describe("#3642 (doc 237, 2-A) — o número na transferência", () => {
     );
   }
 
-  it("a prévia do diálogo devolve o número para onde a conversa vai", async () => {
-    estado.numeroNovo = NUMERO_NOVO;
-    estado.sessoes = [
-      { id: NUMERO_NOVO, organization_id: ORG_A, display_name: "Vendas B", phone_number: "+5511988887777" },
+  it("the dialog preview returns the number the conversation moves to", async () => {
+    state.numeroNovo = NEW_NUMBER;
+    state.sessoes = [
+      { id: NEW_NUMBER, organization_id: ORG_A, display_name: "Vendas B", phone_number: "+5511988887777" },
     ];
 
-    const res = await previa(DESTINO);
+    const res = await preview(DESTINATION);
 
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as { data: { numero: Record<string, unknown> | null } };
-    expect(corpo.data.numero).toEqual({
-      channel_session_id: NUMERO_NOVO,
+    const body = (await res.json()) as { data: { numero: Record<string, unknown> | null } };
+    expect(body.data.numero).toEqual({
+      channel_session_id: NEW_NUMBER,
       display_name: "Vendas B",
       phone_number: "+5511988887777",
     });
-    expect(estado.rpcs.find((r) => r.nome === "fn_numero_da_transferencia")?.params).toEqual({
+    expect(state.rpcs.find((r) => r.nome === "fn_numero_da_transferencia")?.params).toEqual({
       p_organization_id: ORG_A,
       p_conversation_id: CONV_A,
-      p_to_user_id: DESTINO,
+      p_to_user_id: DESTINATION,
     });
-    // Só leitura: ninguém mudou de dono.
-    expect(estado.rpcs.some((r) => r.nome === "fn_conversation_assign")).toBe(false);
+    // Read only: nobody changed owner.
+    expect(state.rpcs.some((r) => r.nome === "fn_conversation_assign")).toBe(false);
   });
 
-  it("CONTROLE: quando a conversa fica onde está, a prévia diz `null`", async () => {
-    const res = await previa(DESTINO);
-    const corpo = (await res.json()) as { data: { numero: unknown } };
-    expect(corpo.data.numero).toBeNull();
+  it("CONTROL: when the conversation stays where it is, the preview says `null`", async () => {
+    const res = await preview(DESTINATION);
+    const body = (await res.json()) as { data: { numero: unknown } };
+    expect(body.data.numero).toBeNull();
   });
 
-  it("#4312 — a prévia do diálogo diz com QUEM o negócio aberto fica", async () => {
-    estado.previaNegocio = { tem_negocio: true, leva: false, dono_user_id: DESTINO };
-    estado.numeroNovo = null;
+  it("#4312 — the dialog preview says WHO keeps the open deal", async () => {
+    state.previaNegocio = { tem_negocio: true, leva: false, dono_user_id: DESTINATION };
+    state.numeroNovo = null;
 
-    const res = await previa(DESTINO);
+    const res = await preview(DESTINATION);
 
     expect(res.status).toBe(200);
-    const corpo = (await res.json()) as {
+    const body = (await res.json()) as {
       data: { negocio: { leva: boolean; dono_user_id: string | null } | null };
     };
-    expect(corpo.data.negocio).toEqual({ leva: false, dono_user_id: DESTINO });
-    // A permissão de quem pergunta decide a resposta (o dono do card entrega o
-    // que é dele; quem não é dono vê o aviso): a consulta é da SESSÃO, não do admin.
-    const consulta = estado.rpcs.find((r) => r.nome === "fn_previa_do_negocio_na_transferencia");
-    expect(consulta?.cliente).toBe("sessao");
-    expect(consulta?.params).toEqual({
+    expect(body.data.negocio).toEqual({ leva: false, dono_user_id: DESTINATION });
+    // Whoever asks decides the response with their permission (the card's owner
+    // hands over what is theirs; a non-owner sees the notice): the query is from the SESSION, not admin.
+    const query = state.rpcs.find((r) => r.nome === "fn_previa_do_negocio_na_transferencia");
+    expect(query?.cliente).toBe("sessao");
+    expect(query?.params).toEqual({
       p_organization_id: ORG_A,
       p_conversation_id: CONV_A,
-      p_to_user_id: DESTINO,
+      p_to_user_id: DESTINATION,
     });
-    // Só leitura: ninguém mudou de dono.
-    expect(estado.rpcs.some((r) => r.nome === "fn_conversation_assign")).toBe(false);
+    // Read only: nobody changed owner.
+    expect(state.rpcs.some((r) => r.nome === "fn_conversation_assign")).toBe(false);
   });
 
-  it("#4312 — quando o negócio VAI JUNTO, a prévia diz `leva: true`", async () => {
-    estado.previaNegocio = { tem_negocio: true, leva: true, dono_user_id: USER };
+  it("#4312 — when the deal GOES ALONG, the preview says `leva: true`", async () => {
+    state.previaNegocio = { tem_negocio: true, leva: true, dono_user_id: USER };
 
-    const res = await previa(DESTINO);
-    const corpo = (await res.json()) as {
+    const res = await preview(DESTINATION);
+    const body = (await res.json()) as {
       data: { negocio: { leva: boolean; dono_user_id: string | null } | null };
     };
-    expect(corpo.data.negocio).toEqual({ leva: true, dono_user_id: USER });
+    expect(body.data.negocio).toEqual({ leva: true, dono_user_id: USER });
   });
 
-  it("#4312 CONTROLE: sem exatamente um negócio aberto, a prévia do negócio é `null`", async () => {
-    estado.previaNegocio = { tem_negocio: false, leva: false, dono_user_id: null };
+  it("#4312 CONTROL: without exactly one open deal, the deal preview is `null`", async () => {
+    state.previaNegocio = { tem_negocio: false, leva: false, dono_user_id: null };
 
-    const res = await previa(DESTINO);
-    const corpo = (await res.json()) as { data: { negocio: unknown } };
-    // Nada a avisar: nem "vai junto", nem "continua com fulano".
-    expect(corpo.data.negocio).toBeNull();
+    const res = await preview(DESTINATION);
+    const body = (await res.json()) as { data: { negocio: unknown } };
+    // Nothing to warn about: neither "goes along" nor "stays with someone else".
+    expect(body.data.negocio).toBeNull();
   });
 
-  it("conversa que quem pergunta não enxerga: 404, e a regra nem é consultada", async () => {
-    estado.conversas = [];
+  it("a conversation the caller cannot see: 404, and the rule is not consulted", async () => {
+    state.conversas = [];
 
-    const res = await previa(DESTINO);
+    const res = await preview(DESTINATION);
 
     expect(res.status).toBe(404);
-    expect(estado.rpcs).toHaveLength(0);
+    expect(state.rpcs).toHaveLength(0);
   });
 
-  it("destino que não é um id: 400", async () => {
-    const res = await previa("nao-e-uuid");
+  it("a destination that is not an id: 400", async () => {
+    const res = await preview("nao-e-uuid");
     expect(res.status).toBe(400);
   });
 });
 
-/**
- * #3732 — a troca de número vira LINHA DO TEMPO, não só auditoria.
- *
- * O #3658 gravava o par antigo/novo no `metadata` da auditoria (lido por
- * `admin`), e a linha do tempo da conversa — onde quem atende olha — não dizia
- * nada. Aqui a atividade da troca passa a dizer por qual número a conversa
- * continua, com o nome de quem atende, e o par vai no payload.
- */
-describe("#3732 — o número que mudou entra na linha do tempo", () => {
-  /** A atividade da troca de comando, como a rota a escreveu. */
-  function atividadeDaTroca(): { motivo?: string; payload?: Record<string, unknown> } {
-    const chamada = vi.mocked(registrarTrocaDeComando).mock.calls.at(-1);
-    return (chamada?.[0] ?? {}) as { motivo?: string; payload?: Record<string, unknown> };
+describe("#3732 — the number that changed enters the timeline", () => {
+  /** The command change activity, as the route wrote it. */
+  function commandChangeActivity(): { motivo?: string; payload?: Record<string, unknown> } {
+    const call = vi.mocked(recordControlChange).mock.calls.at(-1);
+    return (call?.[0] ?? {}) as { motivo?: string; payload?: Record<string, unknown> };
   }
 
-  it("quando a conversa troca de número, a linha diz por qual número ela continua", async () => {
-    estado.conversas = [conversa({ assigned_to_user_name: "Bruno Vendedor" })];
-    estado.numeroNovo = NUMERO_NOVO;
+  it("when the conversation changes number, the line says which number it continues on", async () => {
+    state.conversas = [conversation({ assigned_to_user_name: "Bruno Vendedor" })];
+    state.numeroNovo = NEW_NUMBER;
 
-    const res = await transferir();
+    const res = await transfer();
 
     expect(res.status).toBe(200);
-    expect(atividadeDaTroca().motivo).toContain("Continua pelo número de Bruno Vendedor");
-    expect(atividadeDaTroca().payload).toMatchObject({
-      to_user_id: DESTINO,
-      numero_anterior: NUMERO_ANTIGO,
-      numero_novo: NUMERO_NOVO,
+    expect(commandChangeActivity().motivo).toContain("Continues through Bruno Vendedor's number");
+    expect(commandChangeActivity().payload).toMatchObject({
+      to_user_id: DESTINATION,
+      numero_anterior: OLD_NUMBER,
+      numero_novo: NEW_NUMBER,
     });
   });
 
-  it("CONTROLE: no mesmo número, a linha não promete troca nenhuma", async () => {
-    await transferir();
+  it("CONTROL: on the same number, the line promises no change", async () => {
+    await transfer();
 
-    expect(atividadeDaTroca().motivo).not.toContain("Continua pelo número de");
-    expect(atividadeDaTroca().payload).not.toHaveProperty("numero_novo");
+    expect(commandChangeActivity().motivo).not.toContain("Continua pelo número de");
+    expect(commandChangeActivity().payload).not.toHaveProperty("numero_novo");
   });
 });

@@ -4,17 +4,17 @@ import { tool } from '../edge/llm/run-model-call';
 import { z } from 'zod';
 import {
   applyPreviewPolicy,
-  blocoDeNotasDaPrevia,
-  lerNotaDaPrevia,
+  previewNotesBlock,
+  readPreviewNote,
   newPreviewResult,
   PREVIEW_NOTES_INLINE_MAX_TOKENS,
   scenarioContext,
   type TurnPreview,
 } from './preview';
 import { renderNotesIndexBlock } from './lead-notes';
-import { countPayloadTokens } from '@/lib/ai/estimativa-de-tokens';
+import { countPayloadTokens } from '@/lib/ai/token-estimate';
 import { evaluateBeforeSend, type GateContext } from '../guardrails/before-send';
-import { marcarLeituraRemota } from '@/lib/mcp/servidor-externo/leitura-remota';
+import { markRemoteRead } from '@/lib/mcp/external-server/read-remote';
 import { PACING_DEFAULTS } from '../pacing/defaults';
 import { SPINNING_DEFAULTS } from '../spinning/defaults';
 const gate = (): GateContext => ({
@@ -110,15 +110,10 @@ describe('preview policy shares gates and contains side effects', () => {
     expect(p.result.impediments[0]?.code).toBe('unknown_preview_tool');
   });
   it('runs only the remote MCP tool pickToolsFromMcp classified as read', async () => {
-    // O catálogo de um servidor MCP externo (#2147) chega ao turno pelo nome que o
-    // servidor anuncia; sem isto a prévia — que é também o rascunho do modo
-    // assistido — recusava `buscar_produtos` como `unknown_preview_tool`.
-    // A marca é do OBJETO: o `tool_ids` dizer "leitura" não basta (o servidor pode
-    // não ter declarado readOnlyHint), e um nome nativo não vira leitura remota.
     const p = preview(),
-      leitura = vi.fn().mockResolvedValue({ itens: [] }),
-      semHint = vi.fn(),
-      nativo = vi.fn();
+      readLocal = vi.fn().mockResolvedValue({ itens: [] }),
+      withoutHint = vi.fn(),
+      native = vi.fn();
     (p.agent as { toolIds: string[] }).toolIds = [
       'mcp_externo:leitura:buscar_produtos',
       'mcp_externo:leitura:cancelar_pedido',
@@ -126,9 +121,9 @@ describe('preview policy shares gates and contains side effects', () => {
     ];
     const tools = applyPreviewPolicy(
       {
-        buscar_produtos: marcarLeituraRemota(definition(leitura)),
-        cancelar_pedido: definition(semHint),
-        hidden_mutation: definition(nativo),
+        buscar_produtos: markRemoteRead(definition(readLocal)),
+        cancelar_pedido: definition(withoutHint),
+        hidden_mutation: definition(native),
       },
       p,
       gate(),
@@ -137,9 +132,9 @@ describe('preview policy shares gates and contains side effects', () => {
     await execute(tools, 'buscar_produtos', { body: 'colar 925' });
     await execute(tools, 'cancelar_pedido');
     await execute(tools, 'hidden_mutation');
-    expect(leitura).toHaveBeenCalledOnce();
-    expect(semHint).not.toHaveBeenCalled();
-    expect(nativo).not.toHaveBeenCalled();
+    expect(readLocal).toHaveBeenCalledOnce();
+    expect(withoutHint).not.toHaveBeenCalled();
+    expect(native).not.toHaveBeenCalled();
     expect(p.result.impediments.map((i) => i.message)).toEqual([
       'cancelar_pedido',
       'hidden_mutation',
@@ -192,101 +187,88 @@ it('uses only supplied in-memory sample contact in sandbox', () => {
   expect(context.context.contact.phone).toBe('+5511999999999');
 });
 
-/**
- * #4592 — no Testar, `open_human_case` é PROPOSTA (nada é gravado), mas a trava
- * `case_promise_without_case` lia `openedCaseThisTurn: false` FIXO no contexto
- * montado por `previewGateContext`. Resultado: a mesma frase que passa em
- * produção era vetada no teste, e quem afina o prompt corrigia um problema que
- * não existe. Aqui a chamada com payload válido conta para a trava SEM gravar
- * nada, e o status devolvido ao modelo continua `proposal_only`.
- *
- * O contexto do gate é montado ANTES da chamada (como na prévia real, em que
- * `previewGateContext` roda antes das ferramentas), então o verde deste teste
- * prova que a marcação é lida VIVA na hora do `send_message` — não no valor
- * congelado na montagem.
- */
-describe('prévia: open_human_case chamado conta como caso aberto para a trava (#4592)', () => {
-  /** A família de frase do issue ("aguarde um pouquinho por aqui") que a trava detém. */
-  const fraseDeEspera = 'Vou verificar com a equipe e já te retorno, aguarde um pouquinho por aqui.';
-  const casoValido = {
+describe('preview: calling open_human_case counts as an open case for the lock (#4592)', () => {
+
+  const phraseOfWait = 'Vou verificar com a equipe e já te retorno, aguarde um pouquinho por aqui.';
+  const caseValid = {
     title: 'Voo cancelado',
     summary: 'Cliente pede reembolso da passagem cancelada.',
     blocker: 'Estorno fora do playbook e exige decisão de uma pessoa.',
   };
-  const contextoCases = () => ({ ...gate(), casesEnabled: true });
+  const contextCases = () => ({ ...gate(), casesEnabled: true });
 
-  it('com a ferramenta chamada e payload válido, a frase de espera passa — e nada é gravado', async () => {
+  it('valid payload and tool call release the waiting phrase without writing anything', async () => {
     const p = preview(),
-      executarDeVerdade = vi.fn(),
+      runOfReal = vi.fn(),
       send = vi.fn();
     const tools = applyPreviewPolicy(
-      { open_human_case: definition(executarDeVerdade), send_message: definition(send) },
+      { open_human_case: definition(runOfReal), send_message: definition(send) },
       p,
-      contextoCases(),
+      contextCases(),
       () => [],
     );
-    const proposta = await execute(tools, 'open_human_case', casoValido);
-    // O contrato com o modelo não muda: a operação continua só PROPOSTA.
-    expect(proposta).toMatchObject({ ok: true, status: 'proposal_only' });
-    await execute(tools, 'send_message', { body: fraseDeEspera });
+    const proposal = await execute(tools, 'open_human_case', caseValid);
+
+    expect(proposal).toMatchObject({ ok: true, status: 'proposal_only' });
+    await execute(tools, 'send_message', { body: phraseOfWait });
     expect(p.result.impediments).toEqual([]);
-    expect(p.result.candidates.map((c) => c.body)).toEqual([fraseDeEspera]);
-    expect(p.result.proposals).toEqual([{ tool: 'open_human_case', arguments: casoValido }]);
-    // Nem o execute original da ferramenta nem o do envio rodaram: a prévia não grava caso.
-    expect(executarDeVerdade).not.toHaveBeenCalled();
+    expect(p.result.candidates.map((c) => c.body)).toEqual([phraseOfWait]);
+    expect(p.result.proposals).toEqual([{ tool: 'open_human_case', arguments: caseValid }]);
+
+    expect(runOfReal).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 
-  it('sem a chamada, a trava veta a mesma frase — como hoje', async () => {
+  it('without the call, the lock vetoes the same phrase as before', async () => {
     const p = preview(),
-      executarDeVerdade = vi.fn();
+      runOfRealLocal = vi.fn();
     const tools = applyPreviewPolicy(
-      { open_human_case: definition(executarDeVerdade), send_message: definition(vi.fn()) },
+      { open_human_case: definition(runOfRealLocal), send_message: definition(vi.fn()) },
       p,
-      contextoCases(),
+      contextCases(),
       () => [],
     );
-    await execute(tools, 'send_message', { body: fraseDeEspera });
+    await execute(tools, 'send_message', { body: phraseOfWait });
     expect(p.result.impediments.map((i) => i.code)).toEqual(['case_promise_without_case']);
     expect(p.result.candidates).toEqual([]);
-    expect(executarDeVerdade).not.toHaveBeenCalled();
+    expect(runOfRealLocal).not.toHaveBeenCalled();
   });
 
-  it('payload inválido não marca o caso: a trava continua vetando', async () => {
+  it('invalid payload does not mark the case; lock still vetoes', async () => {
     const p = preview(),
-      executarDeVerdade = vi.fn();
+      runOfRealLocal2 = vi.fn();
     const tools = applyPreviewPolicy(
-      { open_human_case: definition(executarDeVerdade), send_message: definition(vi.fn()) },
+      { open_human_case: definition(runOfRealLocal2), send_message: definition(vi.fn()) },
       p,
-      contextoCases(),
+      contextCases(),
       () => [],
     );
-    // `.strict()`: campo fora da whitelist derruba o payload no turno real também.
-    await execute(tools, 'open_human_case', { ...casoValido, status: 'resolved' });
-    await execute(tools, 'send_message', { body: fraseDeEspera });
+
+    await execute(tools, 'open_human_case', { ...caseValid, status: 'resolved' });
+    await execute(tools, 'send_message', { body: phraseOfWait });
     expect(p.result.impediments.map((i) => i.code)).toEqual(['case_promise_without_case']);
     expect(p.result.candidates).toEqual([]);
-    expect(executarDeVerdade).not.toHaveBeenCalled();
+    expect(runOfRealLocal2).not.toHaveBeenCalled();
   });
 });
 
 
-describe('proteção comercial: ferramenta e prévia concordam', () => {
+describe('commercial protection: tool and preview agree', () => {
   it.each(['Os óculos custam R$ 299,90.', 'Pode pagar em 10x.', 'Temos desconto de 15%.'])
-    ('barra o mesmo texto sem acionar transporte: %s', async body => {
+    ('blocks the same text without invoking transport: %s', async body => {
       const p = preview(), send = vi.fn(), ctx = { ...gate(), body, commercialRestrictionEnforced: true };
-      const direto = evaluateBeforeSend(ctx);
+      const direct = evaluateBeforeSend(ctx);
       const tools = applyPreviewPolicy({ send_message: definition(send) }, p, ctx, () => []);
       await execute(tools, 'send_message', { body });
-      expect(direto.veto?.code).toBe('commercial_requires_human');
-      expect(p.result.impediments[0]?.code).toBe(direto.veto?.code);
+      expect(direct.veto?.code).toBe('commercial_requires_human');
+      expect(p.result.impediments[0]?.code).toBe(direct.veto?.code);
       expect(p.result.candidates).toEqual([]);
       expect(p.result.proposals).toContainEqual({ tool: 'crm_request_human_handoff', arguments: {
-        reason: 'Valores e negociação: atendimento exclusivamente humano.',
+        reason: 'Amounts and negotiation: human-only support.',
       } });
       expect(send).not.toHaveBeenCalled();
     });
-  it('mantém endereço literal e não altera organizações sem essa restrição', async () => {
+  it('retains literal addresses and leaves unrestricted organizations unchanged', async () => {
     const p = preview(), body = 'Rua das Flores, 2054';
     await execute(applyPreviewPolicy({ send_message: definition(vi.fn()) }, p,
       { ...gate(), commercialRestrictionEnforced: true }, () => []), 'send_message', { body });
@@ -295,64 +277,60 @@ describe('proteção comercial: ferramenta e prévia concordam', () => {
   });
 });
 
-/**
- * Notas na prévia (frente F1): inteiras enquanto cabem no teto inline — a string
- * de sempre —, e no índice do turno real acima dele, com o corpo pelo id.
- */
-describe('notas da prévia: teto inline e índice', () => {
-  const longa = (i: number) => ({
+describe('preview notes: inline cap and index', () => {
+  const long = (i: number) => ({
     id: `n${i}`,
     headline: `Nota ${i}`,
     body: `CORPO-LONGO-${i} ` + 'x'.repeat(4_000),
   });
 
-  it('sem notas, o bloco é vazio e inline — a saída de antes', () => {
-    expect(blocoDeNotasDaPrevia([], 500)).toEqual({ bloco: '', inline: true });
+  it('no notes means an empty inline block, matching previous output', () => {
+    expect(previewNotesBlock([], 500)).toEqual({ bloco: '', inline: true });
   });
 
-  it('nota curta vai inteira, no formato "headline: corpo" de antes', () => {
-    const notas = [
+  it('short notes appear whole in the previous "headline: corpo" format', () => {
+    const notesLocal = [
       { id: 'n1', headline: 'Prefere manhã', body: 'CORPO-SENTINELA-91' },
       { id: 'n2', headline: 'Tem filho', body: 'Dois anos' },
     ];
-    expect(blocoDeNotasDaPrevia(notas, 500)).toEqual({
+    expect(previewNotesBlock(notesLocal, 500)).toEqual({
       bloco: 'Prefere manhã: CORPO-SENTINELA-91\nTem filho: Dois anos',
       inline: true,
     });
   });
 
-  it('acima do teto vira o índice do turno real, sem nenhum corpo', () => {
-    const notas = [0, 1, 2, 3].map(longa);
-    const inline = notas.map((n) => n.headline + ': ' + n.body).join('\n');
+  it('above the cap, uses the real turn index without bodies', () => {
+    const notesLocal2 = [0, 1, 2, 3].map(long);
+    const inline = notesLocal2.map((n) => n.headline + ': ' + n.body).join('\n');
     expect(countPayloadTokens(inline)).toBeGreaterThan(PREVIEW_NOTES_INLINE_MAX_TOKENS);
-    const r = blocoDeNotasDaPrevia(notas, 500);
+    const r = previewNotesBlock(notesLocal2, 500);
     expect(r.inline).toBe(false);
-    expect(r.bloco).toBe(renderNotesIndexBlock(notas, 500));
+    expect(r.bloco).toBe(renderNotesIndexBlock(notesLocal2, 500));
     expect(r.bloco).toContain('- [n0] Nota 0');
     expect(r.bloco).not.toContain('CORPO-LONGO-');
   });
 
-  it('get_lead_note inline devolve todas as notas, sem o id — a resposta de antes', () => {
-    const notas = [{ id: 'n1', headline: 'Prefere manhã', body: 'CORPO-SENTINELA-91' }];
-    expect(lerNotaDaPrevia(notas, true, { note_id: 'qualquer' })).toEqual({
+  it('inline get_lead_note returns all notes without ids, matching previous response', () => {
+    const notesLocal3 = [{ id: 'n1', headline: 'Prefere manhã', body: 'CORPO-SENTINELA-91' }];
+    expect(readPreviewNote(notesLocal3, true, { note_id: 'qualquer' })).toEqual({
       ok: true,
       notes: [{ headline: 'Prefere manhã', body: 'CORPO-SENTINELA-91' }],
     });
   });
 
-  it('get_lead_note no índice devolve UM corpo pelo id, no formato da ferramenta real', () => {
-    const notas = [0, 1].map(longa);
-    expect(lerNotaDaPrevia(notas, false, { note_id: ' n1 ' })).toEqual({
+  it('indexed get_lead_note returns ONE body by id in real-tool format', () => {
+    const notesLocal4 = [0, 1].map(long);
+    expect(readPreviewNote(notesLocal4, false, { note_id: ' n1 ' })).toEqual({
       ok: true,
       note_id: 'n1',
-      body: notas[1]!.body,
+      body: notesLocal4[1]!.body,
     });
   });
 
-  it('id desconhecido (ou ausente) no índice vira note_not_found', () => {
-    const notas = [longa(0)];
+  it('unknown or missing id in the index becomes note_not_found', () => {
+    const notesLocal5 = [long(0)];
     for (const args of [{ note_id: 'nao-existe' }, {}, null]) {
-      const r = lerNotaDaPrevia(notas, false, args);
+      const r = readPreviewNote(notesLocal5, false, args);
       expect(r.ok).toBe(false);
       expect(r).toMatchObject({ error: { code: 'note_not_found' } });
     }

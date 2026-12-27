@@ -1,19 +1,7 @@
 "use client";
 /**
- * O que o agente pode fazer — na língua de quem contrata um agente, não na de
- * quem escreve um.
- *
- * Antes desta tela o humano via `crm_move_lead_stage` em fonte monoespaçada,
- * agrupado por "Leitura / Escrita / Especiais". Isso descreve o código, não a
- * decisão: quem configura é dono de clínica, de loja, de imobiliária, e a
- * pergunta dele é "o que essa coisa vai fazer com meus clientes?".
- *
- * O caminho padrão é o PACOTE por jornada. O checkbox por capacidade continua
- * existindo em modo avançado — para quem quer, quando quer.
- *
- * A regra de quem entra por pacote NÃO mora aqui: vive em
- * `lib/mcp/tools/selecao-por-pacote.ts`, com teste. O componente chama e
- * renderiza. Regra dentro de `onChange` é regra que nunca é exercitada.
+ * What the agent can do — in the language of someone hiring an agent, not the language of
+ * someone building one.
  */
 import * as React from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -23,30 +11,29 @@ import { Switch } from "@/components/ui/switch";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
 import {
-  PACOTES,
-  riscoMeta,
+  PACKAGES,
+  riskMetadata,
   type ToolBundle,
   type ToolRisk,
-} from "@/lib/mcp/tools/pacotes";
+} from "@/lib/mcp/tools/packages";
 import {
-  TETO_TOOLS_POR_AGENTE,
-  capacidadesAutomaticasDoPacote,
-  capacidadesCriticasDoPacote,
-  desligarPacote,
-  estadoDoPacote,
-  ligarPacote,
-  vagasExigidasPeloPacote,
-  textoDaContagem,
-  vagasRestantes,
-  type CapacidadeSelecionavel,
-} from "@/lib/mcp/tools/selecao-por-pacote";
-// Id de ferramenta do servidor MCP externo (`mcp_externo:*`, #3586) não é
-// capacidade deste catálogo — é escolha do cartão do servidor externo, e este
-// seletor só a carrega adiante.
-import { ehToolIdRemoto } from "@/lib/mcp/servidor-externo/ids";
+  TOOLS_PER_AGENT_CAP,
+  automaticPackageCapabilities,
+  criticalPackageCapabilities,
+  disablePackage,
+  packageState,
+  enablePackage,
+  requiredPackageSlots,
+  countText,
+  remainingSlots,
+  type SelectableCapability,
+} from "@/lib/mcp/tools/selection-by-package";
+// An external MCP server tool ID (`mcp_externo:*`, #3586) is not a
+// capability in this catalog — it is selected in the external server card, and this …
+import { isRemoteToolId } from "@/lib/mcp/external-server/ids";
 
-/** O que a rota `/api/v1/mcp/tools` serve (snake_case no wire). */
-export interface McpToolMeta extends CapacidadeSelecionavel {
+/** What the `/api/v1/mcp/tools` route serves (snake_case on the wire). */
+export interface McpToolMeta extends SelectableCapability {
   id: string;
   description: string;
   category: string;
@@ -57,7 +44,7 @@ export interface McpToolMeta extends CapacidadeSelecionavel {
   o_que_toca: string;
   risco: ToolRisk;
   pacotes: ReadonlyArray<ToolBundle>;
-  /** `false` = capacidade do harness: mostra, explica e não deixa marcar. */
+/** `false` = harness capability: shown and explained, but cannot be selected. */
   marcavel: boolean;
   motivo_nao_marcavel: string | null;
 }
@@ -67,11 +54,8 @@ interface Props {
   onChange: (ids: string[]) => void;
   disabled?: boolean;
   /**
-   * Capacidades que ESTE papel não recebe no runtime, marcadas ou não (ex.:
-   * `FORA_DO_OPERADOR`). Somem do catálogo em vez de aparecerem marcáveis:
-   * uma caixa que se marca e não faz nada é promessa que a tela não cumpre.
-   * Id já salvo com um destes valores é ignorado aqui (e pelo runtime), e sai
-   * da versão na próxima vez que a lista for alterada.
+   * Capabilities this role does not receive at runtime, whether checked or not (e.g.:
+   * `FORA_DO_OPERADOR`).
    */
   ocultar?: readonly string[];
 }
@@ -79,14 +63,14 @@ interface Props {
 interface ApiResponse {
   data: {
     tools: Array<Omit<McpToolMeta, "name">>;
-    /** Capacidades que a ORGANIZAÇÃO desligou (ex.: Propostas) — não são órfãs. */
+/** Capabilities disabled by the ORGANIZATION (e.g. Proposals) — they are not orphans. */
     desligadas_pela_organizacao?: string[];
   };
 }
 
-const TODOS_OS_PACOTES: ReadonlyArray<ToolBundle> = PACOTES.map((p) => p.id);
+const ALL_PACKAGES: ReadonlyArray<ToolBundle> = PACKAGES.map((p) => p.id);
 
-const CLASSE_RISCO: Record<ToolRisk, string> = {
+const RISK_CLASS: Record<ToolRisk, string> = {
   seguro: "border-border/60 text-muted-foreground",
   atencao: "border-amber-500/40 text-amber-700 dark:text-amber-400",
   critico: "border-destructive/40 text-destructive",
@@ -94,22 +78,22 @@ const CLASSE_RISCO: Record<ToolRisk, string> = {
 
 function BadgeRisco({ risco }: { risco: ToolRisk }) {
   const t = useT();
-  const meta = riscoMeta(risco);
+  const meta = riskMetadata(risco);
   return (
-    <Badge variant="outline" className={`text-[11px] ${CLASSE_RISCO[risco]}`} title={t(meta.explicacao)}>
+    <Badge variant="outline" className={`text-[11px] ${RISK_CLASS[risco]}`} title={t(meta.explicacao)}>
       {t(meta.rotulo)}
     </Badge>
   );
 }
 
-/** Ficha de uma capacidade — o que ela faz, o que toca, quanto pode doer. */
-function FichaCapacidade({
-  capacidade,
-  marcada,
-  bloqueada,
+/** Capability details — what it does, what it touches, and how much it can affect. */
+function CapabilityCard({
+  capacidade: capability,
+  marcada: checked,
+  bloqueada: blocked,
   onToggle,
   disabled,
-  mostrarNomeTecnico,
+  mostrarNomeTecnico: showTechnicalName,
 }: {
   capacidade: McpToolMeta;
   marcada: boolean;
@@ -121,41 +105,41 @@ function FichaCapacidade({
   const t = useT();
   return (
     <label
-      data-testid={`capacidade-${capacidade.name}`}
-      data-marcada={marcada ? "sim" : "nao"}
-      data-risco={capacidade.risco}
+      data-testid={`capacidade-${capability.name}`}
+      data-marcada={checked ? "sim" : "nao"}
+      data-risco={capability.risco}
       className={`flex cursor-pointer items-start gap-3 rounded-md p-2 hover:bg-muted/40 ${
-        bloqueada ? "opacity-60" : ""
+        blocked ? "opacity-60" : ""
       }`}
     >
       <input
         type="checkbox"
         className="mt-1 h-4 w-4 shrink-0 rounded-md border-border accent-primary"
-        checked={marcada}
+        checked={checked}
         onChange={onToggle}
-        disabled={disabled || (bloqueada && !marcada)}
-        aria-label={t(capacidade.rotulo)}
+        disabled={disabled || (blocked && !checked)}
+        aria-label={t(capability.rotulo)}
       />
       <span className="flex-1 space-y-1">
         <span className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium">{t(capacidade.rotulo)}</span>
-          <BadgeRisco risco={capacidade.risco} />
-          <span className="text-xs text-muted-foreground">· {t(capacidade.o_que_toca)}</span>
+          <span className="text-sm font-medium">{t(capability.rotulo)}</span>
+          <BadgeRisco risco={capability.risco} />
+          <span className="text-xs text-muted-foreground">· {t(capability.o_que_toca)}</span>
         </span>
-        <span className="block text-xs text-muted-foreground">{t(capacidade.explicacao)}</span>
-        {capacidade.motivo_nao_marcavel ? (
-          // O motivo do descarte, NA TELA. Antes disto o dono marcava e o engine
-          // jogava fora; o aviso existia só no log do worker, que ninguém lê.
+        <span className="block text-xs text-muted-foreground">{t(capability.explicacao)}</span>
+        {capability.motivo_nao_marcavel ? (
+          // The reason for discarding, ON SCREEN. Previously the owner checked it and the engine
+// discarded them; the notice existed only in the worker log, which no one reads.
           <span
-            data-testid={`motivo-nao-marcavel-${capacidade.name}`}
+            data-testid={`motivo-nao-marcavel-${capability.name}`}
             className="block text-xs text-sky-700 dark:text-sky-400"
           >
-            {t(capacidade.motivo_nao_marcavel)}
+            {t(capability.motivo_nao_marcavel)}
           </span>
         ) : null}
-        {mostrarNomeTecnico ? (
+        {showTechnicalName ? (
           <code className="block font-mono text-[11px] text-muted-foreground">
-            {capacidade.name}
+            {capability.name}
           </code>
         ) : null}
       </span>
@@ -163,16 +147,12 @@ function FichaCapacidade({
   );
 }
 
-/**
- * A recusa por teto. `role="alert"` faz leitor de tela anunciar na hora; o
- * `scrollIntoView` garante que quem enxerga também veja — no topo ou dentro
- * do cartão, o aviso só serve se estiver na tela no momento do clique.
- */
-function AvisoTeto({ texto }: { texto: string }) {
+/** Limit rejection. `role="alert"` makes screen readers announce it immediately; */
+function LimitNotice({ texto: text }: { texto: string }) {
   const ref = React.useRef<HTMLParagraphElement>(null);
   React.useEffect(() => {
     ref.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
-  }, [texto]);
+  }, [text]);
   return (
     <p
       ref={ref}
@@ -180,22 +160,21 @@ function AvisoTeto({ texto }: { texto: string }) {
       data-testid="aviso-teto"
       className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
     >
-      {texto}
+      {text}
     </p>
   );
 }
 
 /**
- * O catálogo de capacidades. Exportado porque a lista que ele traz é a parte da
- * tela do agente que mais cresce depois de carregar: quem rola até uma seção
- * abaixo dela espera esta MESMA leitura (`RolagemDeChegada`, #3975).
+ * The capabilities catalog. Exported because the list it provides is the part of
+ * the agent screen that grows the most after loading:
  */
-export function useCatalogoDeFerramentas() {
+export function useToolCatalog() {
   return useQuery({
     queryKey: ["mcp", "tools"],
     queryFn: async () => {
       const res = await apiClient.get<ApiResponse>("/api/v1/mcp/tools");
-      // `name` é o mesmo `id` — a regra de seleção fala em `name`, o wire em `id`.
+// `name` is the same as `id` — the selection rule uses `name`, while the wire uses `id`.
       return {
         tools: res.data.tools.map((t) => ({ ...t, name: t.id })) as McpToolMeta[],
         desligadas: res.data.desligadas_pela_organizacao ?? [],
@@ -205,220 +184,196 @@ export function useCatalogoDeFerramentas() {
   });
 }
 
-export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: Props) {
+export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hide }: Props) {
   const t = useT();
   const value = React.useMemo(
-    () => (ocultar === undefined ? valorSalvo : valorSalvo.filter((id) => !ocultar.includes(id))),
-    [valorSalvo, ocultar],
+    () => (hide === undefined ? savedValue : savedValue.filter((id) => !hide.includes(id))),
+    [savedValue, hide],
   );
-  const [avancado, setAvancado] = React.useState(false);
-  // `pacote` diz ONDE a recusa aconteceu. O aviso nascia só no topo do seletor,
-  // e quem clicava num pacote lá embaixo (com a tela rolada) via o interruptor
-  // não mudar e nada mais — o aviso ficava fora da tela e o clique parecia
-  // quebrado. Recusa de pacote aparece dentro do cartão do pacote clicado.
+  const [advanced, setAdvanced] = React.useState(false);
+// `pacote` says WHERE the rejection occurred. The notice used to appear only at the top of the selector,
+// so someone clicking a package farther down (after scrolling) saw the switch …
   const [recusa, setRecusa] = React.useState<{ texto: string; pacote: ToolBundle | null } | null>(
     null,
   );
 
-  const query = useCatalogoDeFerramentas();
+  const query = useToolCatalog();
 
   const catalogo = React.useMemo<McpToolMeta[]>(
-    () => (query.data?.tools ?? []).filter((c) => !(ocultar ?? []).includes(c.name)),
-    [query.data, ocultar],
+    () => (query.data?.tools ?? []).filter((c) => !(hide ?? []).includes(c.name)),
+    [query.data, hide],
   );
-  const desligadasPelaOrg = React.useMemo(
+  const disabledByOrg = React.useMemo(
     () => new Set(query.data?.desligadas ?? []),
     [query.data],
   );
-  const porNome = React.useMemo(
+  const byName = React.useMemo(
     () => new Map(catalogo.map((c) => [c.name, c])),
     [catalogo],
   );
 
-  const vagas = vagasRestantes(value);
-  const cheio = vagas <= 0;
+  const availableSlots = remainingSlots(value);
+  const full = availableSlots <= 0;
 
-  /** Ids salvos que o servidor não oferece mais — some da tela seria mentir. */
+/** Saved IDs no longer offered by the server — hiding them would be misleading. */
   const orfas = value.filter(
-    (id) => !ehToolIdRemoto(id) && !porNome.has(id) && !desligadasPelaOrg.has(id),
+    (id) => !isRemoteToolId(id) && !byName.has(id) && !disabledByOrg.has(id),
   );
-  /**
-   * Escolhas de ferramenta do SERVIDOR MCP EXTERNO (`mcp_externo:*`, #3586).
-   *
-   * Elas moram no mesmo `tool_ids` e NÃO pertencem a este catálogo: quem as
-   * oferece é o servidor da instalação, e quem as marca é o cartão do servidor
-   * externo. Aqui elas são só carregadas adiante — tratar uma delas como "não
-   * existe mais nesta versão do sistema" inventaria um aviso falso (o nome é de
-   * um ERP, não do produto) com um botão que apagaria a escolha de verdade.
-   */
-  const remotas = value.filter((id) => ehToolIdRemoto(id));
-  /** Ids salvos de capacidade que a organização desligou — voltam a valer ao ligar. */
-  const desligadasSalvas = value.filter((id) => desligadasPelaOrg.has(id));
+  /** Tool selections from the EXTERNAL MCP SERVER (`mcp_externo:*`, #3586). */
+  const remotas = value.filter((id) => isRemoteToolId(id));
+/** Saved IDs for capabilities disabled by the organization — they take effect again when enabled. */
+  const savedDisabledItems = value.filter((id) => disabledByOrg.has(id));
 
-  /**
-   * `vagasExigidas` é o que DECIDE, e por padrão é o tamanho do resultado.
-   *
-   * Ele existe separado porque ligar um pacote exige mais vagas do que o
-   * resultado ocupa: as críticas do pacote não entram por ele, mas o humano
-   * precisa poder marcá-las depois (issue #162). A primeira versão desta
-   * correção contava as críticas só na MENSAGEM de recusa e deixava a decisão
-   * em `proximo.length` — o número certo aparecia no texto e não mudava nada.
-   * Medido na tela: com 3 ligadas, "Atender" (17 automáticas + 1 crítica)
-   * chegava a 20, passava, e a crítica nascia desabilitada.
-   */
-  function aplicar(
-    proximo: string[],
-    motivoSeRecusar: string,
-    vagasExigidas = proximo.length,
-    pacote: ToolBundle | null = null,
+/** `vagasExigidas` is what DECIDES; by default it is the result size. */
+  function applySelection(
+    nextItems: string[],
+    rejectionReason: string,
+    requiredSlots = nextItems.length,
+    toolBundle: ToolBundle | null = null,
   ) {
-    if (vagasExigidas > TETO_TOOLS_POR_AGENTE) {
-      setRecusa({ texto: motivoSeRecusar, pacote });
+    if (requiredSlots > TOOLS_PER_AGENT_CAP) {
+      setRecusa({ texto: rejectionReason, pacote: toolBundle });
       return;
     }
     setRecusa(null);
-    onChange(proximo);
+    onChange(nextItems);
   }
 
-  function alternarPacote(pacote: ToolBundle, ligar: boolean) {
-    if (ligar) {
-      const proximo = ligarPacote(value, catalogo, pacote);
-      // O excedente conta as CRÍTICAS do pacote junto (issue #162): ligar o
-      // pacote e deixar a crítica dele sem vaga é prometer uma escolha que o
-      // produto não permite fazer — o checkbox nasce desabilitado, sem dizer
-      // por quê. Ou cabe inteiro, com a vaga da crítica guardada, ou não liga
-      // e a tela diz quantas faltam.
-      const exigidas = vagasExigidasPeloPacote(value, catalogo, pacote);
-      const excedente = exigidas - TETO_TOOLS_POR_AGENTE;
-      aplicar(
-        proximo,
-        `${t("Ligar este pacote passaria de")} ${TETO_TOOLS_POR_AGENTE} ${t("capacidades (faltam")} ${excedente} ${
-          excedente === 1 ? t("vaga") : t("vagas")
-        }${t("). Desligue um pacote que você usa menos antes.")}`,
-        exigidas,
-        pacote,
+  function togglePackage(toolBundle: ToolBundle, enable: boolean) {
+    if (enable) {
+      const nextItems = enablePackage(value, catalogo, toolBundle);
+// The excess also counts the package's CRITICAL capabilities (issue #162):
+      const required = requiredPackageSlots(value, catalogo, toolBundle);
+      const excedente = required - TOOLS_PER_AGENT_CAP;
+      applySelection(
+        nextItems,
+        `${t("Turning on this package would go over")} ${TOOLS_PER_AGENT_CAP} ${t("capabilities (missing")} ${excedente} ${
+          excedente === 1 ? t("slot") : t("slots")
+        }${t("). Turn off a package you use less first.")}`,
+        required,
+        toolBundle,
       );
     } else {
       setRecusa(null);
-      onChange(desligarPacote(value, catalogo, pacote, TODOS_OS_PACOTES));
+      onChange(disablePackage(value, catalogo, toolBundle, ALL_PACKAGES));
     }
   }
 
-  function alternarCapacidade(name: string) {
+  function toggleCapability(name: string) {
     if (value.includes(name)) {
       setRecusa(null);
       onChange(value.filter((x) => x !== name));
       return;
     }
-    aplicar(
+    applySelection(
       [...catalogo.map((c) => c.name), ...remotas, ...orfas].filter(
         (n) => value.includes(n) || n === name,
       ),
-      `${t("Você já ligou")} ${TETO_TOOLS_POR_AGENTE} ${t("capacidades. Desligue uma antes de ligar outra.")}`,
+      `${t("You've already turned on")} ${TOOLS_PER_AGENT_CAP} ${t("capabilities. Turn one off before turning on another.")}`,
     );
   }
 
   if (query.isLoading) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando as capacidades…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading capabilities…")}</p>;
   }
   if (query.isError) {
     return (
       <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-        {t("Não foi possível carregar as capacidades. Recarregue a página.")}
+        {t("Couldn't load capabilities. Reload the page.")}
       </p>
     );
   }
 
   return (
     <div className="space-y-4" data-testid="tool-picker">
-      {/* Consumo do teto — o número que impede a surpresa no salvar. */}
+      {/* Limit usage — the count that prevents surprises when saving. */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 bg-muted/30 p-3">
         <p className="text-sm">
           <strong data-testid="consumo-teto">
-            {value.length} {t("de")} {TETO_TOOLS_POR_AGENTE}
+            {value.length} {t("of")} {TOOLS_PER_AGENT_CAP}
           </strong>{" "}
-          {t("capacidades ligadas")}
+          {t("capabilities enabled")}
         </p>
         <p className="text-xs text-muted-foreground">
-          {cheio
-            ? t("Limite atingido. Desligue algo para ligar outra coisa.")
-            : t("Acima disso o agente erra na hora de escolher o que usar.")}
+          {full
+            ? t("Limit reached. Turn something off to turn something else on.")
+            : t("Above that, the agent gets confused when choosing what to use.")}
         </p>
       </div>
 
-      {recusa && recusa.pacote === null ? <AvisoTeto texto={recusa.texto} /> : null}
+      {recusa && recusa.pacote === null ? <LimitNotice texto={recusa.texto} /> : null}
 
-      {/* Caminho padrão: pacotes por jornada. */}
+      {/* Default path: packages organized by journey. */}
       <div className="grid gap-3">
-        {PACOTES.map((pacote) => {
-          const automaticas = capacidadesAutomaticasDoPacote(catalogo, pacote.id);
-          const criticas = capacidadesCriticasDoPacote(catalogo, pacote.id);
-          const estado = estadoDoPacote(value, catalogo, pacote.id);
-          const total = automaticas.length + criticas.length;
-          const ligadas = [...automaticas, ...criticas].filter((n) =>
+        {PACKAGES.map((toolBundle) => {
+          const automatic = automaticPackageCapabilities(catalogo, toolBundle.id);
+          const critical = criticalPackageCapabilities(catalogo, toolBundle.id);
+          const status = packageState(value, catalogo, toolBundle.id);
+          const total = automatic.length + critical.length;
+          const enabledItems = [...automatic, ...critical].filter((n) =>
             value.includes(n),
           ).length;
-          const vazio = total === 0;
+          const empty = total === 0;
 
           return (
             <div
-              key={pacote.id}
-              data-testid={`pacote-${pacote.id}`}
-              data-estado={estado}
+              key={toolBundle.id}
+              data-testid={`pacote-${toolBundle.id}`}
+              data-estado={status}
               className="space-y-3 rounded-md border border-border/60 p-4"
             >
               <div className="flex items-start gap-3">
                 <Switch
-                  id={`pacote-${pacote.id}`}
-                  data-testid={`switch-pacote-${pacote.id}`}
-                  checked={estado === "ligado"}
-                  onCheckedChange={(v) => alternarPacote(pacote.id, v)}
-                  disabled={disabled || vazio}
-                  aria-label={t(pacote.rotulo)}
+                  id={`pacote-${toolBundle.id}`}
+                  data-testid={`switch-pacote-${toolBundle.id}`}
+                  checked={status === "ligado"}
+                  onCheckedChange={(v) => togglePackage(toolBundle.id, v)}
+                  disabled={disabled || empty}
+                  aria-label={t(toolBundle.rotulo)}
                 />
                 <div className="flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <label
-                      htmlFor={`pacote-${pacote.id}`}
+                      htmlFor={`pacote-${toolBundle.id}`}
                       className="cursor-pointer text-sm font-medium"
                     >
-                      {t(pacote.rotulo)}
+                      {t(toolBundle.rotulo)}
                     </label>
-                    {estado === "parcial" ? (
+                    {status === "parcial" ? (
                       <Badge variant="outline" className="text-[11px]">
-                        {t("parcial")}
+                        {t("partial")}
                       </Badge>
                     ) : null}
                   </div>
-                  <p className="text-xs text-muted-foreground">{t(pacote.explicacao)}</p>
-                  <p className="text-xs text-muted-foreground" data-testid={`contagem-${pacote.id}`}>
-                    {textoDaContagem(total, ligadas, t)}
+                  <p className="text-xs text-muted-foreground">{t(toolBundle.explicacao)}</p>
+                  <p className="text-xs text-muted-foreground" data-testid={`contagem-${toolBundle.id}`}>
+                    {countText(total, enabledItems, t)}
                   </p>
                 </div>
               </div>
 
-              {recusa && recusa.pacote === pacote.id ? <AvisoTeto texto={recusa.texto} /> : null}
+              {recusa && recusa.pacote === toolBundle.id ? <LimitNotice texto={recusa.texto} /> : null}
 
-              {/* Crítico nunca entra por pacote: exige o dedo do humano. */}
-              {criticas.length > 0 ? (
+              {/* Critical capabilities never come through a package: they require an explicit human selection. */}
+              {critical.length > 0 ? (
                 <div
-                  data-testid={`criticas-${pacote.id}`}
+                  data-testid={`criticas-${toolBundle.id}`}
                   className="space-y-1 rounded-md border border-destructive/30 bg-destructive/5 p-2"
                 >
                   <p className="text-xs font-medium text-destructive">
-                    {t("Só ligando uma a uma — o pacote não liga por você:")}
+                    {t("Only by turning them on one by one — the package won't turn them on for you:")}
                   </p>
-                  {criticas.map((name) => {
-                    const capacidade = porNome.get(name);
-                    if (!capacidade) return null;
-                    const marcada = value.includes(name);
+                  {critical.map((name) => {
+                    const capability = byName.get(name);
+                    if (!capability) return null;
+                    const checked = value.includes(name);
                     return (
-                      <FichaCapacidade
+                      <CapabilityCard
                         key={name}
-                        capacidade={capacidade}
-                        marcada={marcada}
-                        bloqueada={!marcada && (cheio || !capacidade.marcavel)}
-                        onToggle={() => alternarCapacidade(name)}
+                        capacidade={capability}
+                        marcada={checked}
+                        bloqueada={!checked && (full || !capability.marcavel)}
+                        onToggle={() => toggleCapability(name)}
                         disabled={disabled}
                       />
                     );
@@ -430,37 +385,37 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
         })}
       </div>
 
-      {/* Modo avançado: a lista inteira, capacidade por capacidade. */}
+      {/* Advanced mode: the full list, capability by capability. */}
       <div className="space-y-2">
         <button
           type="button"
           data-testid="toggle-avancado"
-          aria-expanded={avancado}
-          onClick={() => setAvancado((v) => !v)}
+          aria-expanded={advanced}
+          onClick={() => setAdvanced((v) => !v)}
           className="text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
-          {avancado ? t("Esconder a lista completa") : t("Escolher uma a uma (modo avançado)")}
+          {advanced ? t("Hide the full list") : t("Choose one by one (advanced mode)")}
         </button>
 
-        {avancado ? (
+        {advanced ? (
           <div
             data-testid="lista-avancada"
             className="space-y-1 rounded-md border border-border/60 p-3"
           >
             <p className="pb-1 text-xs text-muted-foreground">
               {t(
-                "Cada linha é uma capacidade. O nome em cinza é como ela aparece para quem integra o sistema por fora.",
+                "Each row is a capability. The name in gray is how it appears to whoever integrates with the system from outside.",
               )}
             </p>
-            {catalogo.map((capacidade) => {
-              const marcada = value.includes(capacidade.name);
+            {catalogo.map((capability) => {
+              const checked = value.includes(capability.name);
               return (
-                <FichaCapacidade
-                  key={capacidade.name}
-                  capacidade={capacidade}
-                  marcada={marcada}
-                  bloqueada={!marcada && cheio}
-                  onToggle={() => alternarCapacidade(capacidade.name)}
+                <CapabilityCard
+                  key={capability.name}
+                  capacidade={capability}
+                  marcada={checked}
+                  bloqueada={!checked && full}
+                  onToggle={() => toggleCapability(capability.name)}
                   disabled={disabled}
                   mostrarNomeTecnico
                 />
@@ -470,13 +425,13 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
         ) : null}
       </div>
 
-      {desligadasSalvas.length > 0 ? (
+      {savedDisabledItems.length > 0 ? (
         <p
           data-testid="capacidades-desligadas-pela-organizacao"
           className="rounded-md border border-border bg-muted/40 p-3 text-xs text-muted-foreground"
         >
           {t(
-            "Propostas está desligada nesta organização: o rascunho automático de proposta fica guardado e volta a valer quando alguém ligar em Configurações › Propostas.",
+            "Proposals is off in this organization: the automatic proposal draft stays saved and takes effect again once someone turns it on in Settings › Proposals.",
           )}
         </p>
       ) : null}
@@ -488,11 +443,11 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
         >
           <p>
             {orfas.length === 1
-              ? t("Uma capacidade ligada não existe mais")
-              : `${orfas.length} ${t("capacidades ligadas não existem mais")}`}{" "}
-            {t("nesta versão do sistema (")}
+              ? t("One enabled capability no longer exists")
+              : `${orfas.length} ${t("enabled capabilities no longer exist")}`}{" "}
+            {t("in this version of the system (")}
             {orfas.join(", ")}
-            {t("). Elas continuam salvas, mas o agente não consegue usá-las.")}
+            {t("). They're still saved, but the agent can't use them.")}
           </p>
           <button
             type="button"
@@ -500,13 +455,13 @@ export function ToolPicker({ value: valorSalvo, onChange, disabled, ocultar }: P
             disabled={disabled}
             onClick={() => {
               setRecusa(null);
-              // As remotas (#3586) não são do catálogo e também não são órfãs:
-              // "desligar as órfãs" não pode levá-las junto.
-              onChange(value.filter((id) => porNome.has(id) || remotas.includes(id)));
+// Remote tools (#3586) are not in the catalog and are not orphans either:
+// "disable orphans" must not disable them.
+              onChange(value.filter((id) => byName.has(id) || remotas.includes(id)));
             }}
             className="font-medium underline underline-offset-4 disabled:opacity-50"
           >
-            {t("Desligar")} {orfas.length === 1 ? t("essa capacidade") : t("essas capacidades")}
+            {t("Turn off")} {orfas.length === 1 ? t("that capability") : t("those capabilities")}
           </button>
         </div>
       ) : null}

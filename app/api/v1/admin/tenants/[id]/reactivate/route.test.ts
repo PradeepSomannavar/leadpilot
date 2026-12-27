@@ -15,7 +15,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/auth/server", () => ({ mfaEmDivida: async () => false, mfaEmDividaEstrita: async () => false }));
+vi.mock("@/lib/auth/server", () => ({ isMfaOutstanding: async () => false, isMfaOutstandingStrict: async () => false }));
 vi.mock("@/lib/audit", () => ({ audit: h.audit }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
@@ -35,13 +35,13 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    from: (tabela: string) => {
+    from: (table: string) => {
       const c: Record<string, unknown> = {};
       c.select = () => c;
       c.eq = () => c;
       c.maybeSingle = async () => ({ data: h.org, error: null });
-      c.insert = () => (h.escritasDiretas.push(tabela), c);
-      c.update = () => (h.escritasDiretas.push(tabela), c);
+      c.insert = () => (h.escritasDiretas.push(table), c);
+      c.update = () => (h.escritasDiretas.push(table), c);
       return c;
     },
     rpc: (...args: unknown[]) => h.rpc(...args),
@@ -53,7 +53,7 @@ import { POST } from "./route";
 const TENANT = "bbbbbbbb-0000-4000-8000-000000000001";
 const MOTIVO = "Fraude descartada depois da análise do caso";
 const ctx = { params: Promise.resolve({ id: TENANT }) };
-const pedido = (body: unknown) =>
+const makeRequest = (body: unknown) =>
   new NextRequest(`http://localhost/api/v1/admin/tenants/${TENANT}/reactivate`, {
     method: "POST", body: JSON.stringify(body), headers: { "content-type": "application/json" },
   });
@@ -68,27 +68,27 @@ beforeEach(() => {
 });
 
 describe("POST /admin/tenants/[id]/reactivate", () => {
-  it("suspensão por COBRANÇA → 409 suspensao_de_cobranca, sem chamar a função", async () => {
+  it("BILLING suspension → 409 suspensao_de_cobranca without calling the function", async () => {
     h.org = { id: TENANT, slug: "acme", status: "suspended", suspended_kind: "cobranca" };
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("suspensao_de_cobranca");
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
-  it("org REDIGIDA com tipo residual 'cobranca' → não é 409 de cobrança (a função responde)", async () => {
-    // O lgpd-redact-worker troca status para 'redacted' sem limpar o tipo:
-    // parada, mas não suspensa — negociar pagamento seria instrução errada.
+  it("REDACTED organization with a lingering 'cobranca' kind → no billing 409 (the function responds)", async () => {
+    // lgpd-redact-worker sets the status to 'redacted' without clearing the kind:
+    // inactive but not suspended, so asking the user to negotiate payment would be wrong.
     h.org = { id: TENANT, slug: "acme", status: "redacted", suspended_kind: "cobranca" };
     h.rpc.mockResolvedValue({ data: { changed: false, motivo: "nao_suspensa" }, error: null });
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(200);
     expect((await res.json()).data).toEqual({ changed: false, motivo: "nao_suspensa" });
     expect(h.rpc).toHaveBeenCalledTimes(1);
   });
 
-  it("administrativa reativa pela função com kind exigido e audita com o motivo", async () => {
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+  it("reactivates an administrative suspension through the function with the required kind and audits the reason", async () => {
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(200);
     expect(h.rpc).toHaveBeenCalledWith("fn_reativar_organizacao", {
       p_org: TENANT, p_kind_exigido: "administrativa", p_ator: h.ator,
@@ -98,37 +98,37 @@ describe("POST /admin/tenants/[id]/reactivate", () => {
     expect(h.audit.mock.calls[0]?.[0]).toMatchObject({ action: "tenant.reactivated", metadata: { reason: MOTIVO } });
   });
 
-  it("support_readonly → 403 forbidden_scope, nada chamado", async () => {
+  it("support_readonly → 403 forbidden_scope without calling the function", async () => {
     h.linhaDoAdmin = admin("support_readonly");
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(403);
     expect((await res.json()).error.code).toBe("forbidden_scope");
     expect(h.rpc).not.toHaveBeenCalled();
   });
 
-  it("changed:false (não estava suspensa) → 200 sem audit", async () => {
+  it("changed:false (not suspended) → 200 without an audit entry", async () => {
     h.rpc.mockResolvedValue({ data: { changed: false, motivo: "nao_suspensa" }, error: null });
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect((await res.json()).data).toEqual({ changed: false, motivo: "nao_suspensa" });
     expect(h.audit).not.toHaveBeenCalled();
   });
 
-  it("motivo curto → 400; tenant inexistente → 404; erro da função → 500", async () => {
-    expect((await POST(pedido({ reason: "curto" }), ctx)).status).toBe(400);
+  it("short reason → 400; nonexistent tenant → 404; function error → 500", async () => {
+    expect((await POST(makeRequest({ reason: "curto" }), ctx)).status).toBe(400);
     h.org = null;
-    expect((await POST(pedido({ reason: MOTIVO }), ctx)).status).toBe(404);
+    expect((await POST(makeRequest({ reason: MOTIVO }), ctx)).status).toBe(404);
     h.org = { id: TENANT, slug: "acme", status: "suspended", suspended_kind: "administrativa" };
     h.rpc.mockResolvedValue({ data: null, error: { message: "boom" } });
-    expect((await POST(pedido({ reason: MOTIVO }), ctx)).status).toBe(500);
+    expect((await POST(makeRequest({ reason: MOTIVO }), ctx)).status).toBe(500);
   });
 
-  it("trava do aviso do Meet (40001 appointment_notice_busy) → 409 retry_later, sem audit", async () => {
+  it("Meet notice lock (40001 appointment_notice_busy) → 409 retry_later without an audit entry", async () => {
     h.rpc.mockResolvedValue({ data: null, error: { code: "40001", message: "appointment_notice_busy" } });
-    const res = await POST(pedido({ reason: MOTIVO }), ctx);
+    const res = await POST(makeRequest({ reason: MOTIVO }), ctx);
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatchObject({
       code: "retry_later",
-      message: "Outra operação está em andamento para esta empresa. Tente de novo em instantes.",
+      message: "Another operation is in progress for this company. Try again in a moment.",
     });
     expect(h.audit).not.toHaveBeenCalled();
   });

@@ -1,13 +1,6 @@
 /**
- * POST /api/v1/admin/cobranca/planos — o dono da instalação cria um plano de
- * cobrança (spec da cobrança do revendedor §2.2, §7g).
- *
- * Plano é da INSTALAÇÃO (sem `organization_id`). Escrita de platform admin
- * (scope full + MFA); 404 com a chave `cobranca` desligada. Dois planos do
- * cadastro ao mesmo tempo → 409 `state_conflict` (índice
- * `cobranca_planos_um_padrao`). Sem `Idempotency-Key`: o recibo de
- * `lib/api/idempotency.ts` é por organização, e um clique duplo aqui gera um
- * plano a mais, que se arquiva.
+ * POST /api/v1/admin/cobranca/planos — the installation owner creates a billing
+ * plan (reseller billing spec §2.2, §7g).
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -15,15 +8,15 @@ import { randomUUID } from "node:crypto";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { provedorDaInstalacao } from "@/lib/cobranca/configuracao";
-import { MOEDAS_DO_ASAAS } from "@/lib/cobranca/vocabulario";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { COLUNAS_DO_PLANO, novoPlanoSchema } from "@/lib/schemas/cobranca-plano";
+import { installationProvider } from "@/lib/billing/settings";
+import { ASAAS_CURRENCIES } from "@/lib/billing/vocabulary";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { PLAN_COLUMNS, newPlanSchema } from "@/lib/schemas/billing-plan";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(req: NextRequest) {
@@ -33,34 +26,34 @@ export async function POST(req: NextRequest) {
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
 
-  const corpo = novoPlanoSchema.safeParse(await req.json().catch(() => null));
-  if (!corpo.success) {
-    return fail("validation_failed", "Plano inválido", 400, { requestId, details: corpo.error.flatten() });
+  const body = newPlanSchema.safeParse(await req.json().catch(() => null));
+  if (!body.success) {
+    return fail("validation_failed", "Invalid plan", 400, { requestId, details: body.error.flatten() });
   }
-  // Migration 9332: o Asaas não tem moeda e cobraria o número como real. Com ele
-  // conectado, plano fora de BRL nasce recusado aqui, com nome, e não no checkout.
-  const moeda = corpo.data.moeda ?? "BRL";
-  if (!MOEDAS_DO_ASAAS.includes(moeda) && (await provedorDaInstalacao()) === "asaas") {
-    return fail("validation_failed", "O Asaas cobra só em real. Para dólar ou euro, conecte a Stripe.", 422, { requestId });
+  // Migration 9332: Asaas has no currency support and would charge the amount as BRL.
+  // When connected, non-BRL plans are rejected here with a clear message, not at checkout.
+  const moeda = body.data.moeda ?? "BRL";
+  if (!ASAAS_CURRENCIES.includes(moeda) && (await installationProvider()) === "asaas") {
+    return fail("validation_failed", "Asaas only charges in reais. For dollars or euros, connect Stripe.", 422, { requestId });
   }
 
   const { data: plano, error } = await admin
     .from("cobranca_planos")
-    .insert({ ...corpo.data, updated_by: adminCtx.user.id })
-    .select(COLUNAS_DO_PLANO)
+    .insert({ ...body.data, updated_by: adminCtx.user.id })
+    .select(PLAN_COLUMNS)
     .single();
   if (error?.code === "23505") {
-    return fail("state_conflict", "Já existe um plano do cadastro. Desmarque o outro antes.", 409, { requestId });
+    return fail("state_conflict", "There's already a sign-up plan. Unmark the other one first.", 409, { requestId });
   }
-  if (error || !plano) return fail("internal_error", "Não foi possível salvar o plano", 500, { requestId });
+  if (error || !plano) return fail("internal_error", "Couldn't save the plan", 500, { requestId });
 
   void audit({
     action: "cobranca.plano_salvo",
@@ -70,7 +63,7 @@ export async function POST(req: NextRequest) {
     resourceType: "cobranca_plano",
     resourceId: plano.id,
     requestId,
-    metadata: { criado: true, ...corpo.data },
+    metadata: { criado: true, ...body.data },
   });
   return ok(plano, { status: 201, requestId });
 }

@@ -6,14 +6,6 @@ import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Épico Operação Visível (F1, review T4) — PATCH /api/v1/ai/memory/entries/[id]:
- *  - status:"archived" atualiza só status/updated_at (nunca source/proposal_id/
- *    created_by, mesmo se o body tentar mandar);
- *  - filtra por id E organization_id;
- *  - status fora do enum → 422 validation_failed.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -62,7 +54,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -87,7 +79,7 @@ beforeEach(() => {
 });
 
 describe("PATCH /api/v1/ai/memory/entries/[id]", () => {
-  it("status:archived atualiza só status/updated_at e filtra por id + organization_id", async () => {
+  it("status:archived updates only status/updated_at and filters by id + organization_id", async () => {
     mockAuthzOk();
     const state: UpdateState = { payload: null, eqCalls: [] };
     vi.mocked(createAdminClient).mockReturnValue(
@@ -122,7 +114,7 @@ describe("PATCH /api/v1/ai/memory/entries/[id]", () => {
     );
   });
 
-  it("#2369 — data de validade sozinha atualiza só o prazo (arquivar continua separado)", async () => {
+  it("#2369 — a validity date alone updates only the deadline (archiving stays separate)", async () => {
     mockAuthzOk();
     const state: UpdateState = { payload: null, eqCalls: [] };
     vi.mocked(createAdminClient).mockReturnValue(
@@ -139,7 +131,7 @@ describe("PATCH /api/v1/ai/memory/entries/[id]", () => {
     expect(body.data.valid_until).toBe("2026-11-01");
   });
 
-  it("#2369 — `valid_until: null` tira o prazo: o aprendizado volta a valer para sempre", async () => {
+  it("#2369 — `valid_until: null` drops the deadline: the lesson becomes valid forever again", async () => {
     mockAuthzOk();
     const state: UpdateState = { payload: null, eqCalls: [] };
     vi.mocked(createAdminClient).mockReturnValue(
@@ -153,7 +145,7 @@ describe("PATCH /api/v1/ai/memory/entries/[id]", () => {
     expect(state.payload).toHaveProperty("valid_until", null);
   });
 
-  it("#2369 — corpo sem status nem prazo → 422 (não é um PATCH vazio silencioso)", async () => {
+  it("#2369 — body with neither status nor deadline → 422 (it is not a silent empty PATCH)", async () => {
     mockAuthzOk();
     const { PATCH } = await import("./route");
     const res = await PATCH(patchReq({}), ctx());
@@ -162,7 +154,7 @@ describe("PATCH /api/v1/ai/memory/entries/[id]", () => {
     expect(body.error.code).toBe("validation_failed");
   });
 
-  it("status fora do enum → 422 validation_failed", async () => {
+  it("status outside the enum → 422 validation_failed", async () => {
     mockAuthzOk();
     const { PATCH } = await import("./route");
     const res = await PATCH(patchReq({ status: "proposed" }), ctx());
@@ -172,7 +164,7 @@ describe("PATCH /api/v1/ai/memory/entries/[id]", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

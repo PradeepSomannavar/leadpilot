@@ -12,7 +12,7 @@
 -- ─── Por que uma tabela de CACHE, e não uma consulta por abertura de ficha ───
 -- Isto NÃO é otimização prematura: é a condição para a feature funcionar um dia
 -- inteiro. A conta sondada responde `ads_api_access_tier: "development_access"`
--- (medido, e registrado no cabeçalho de lib/plataformas-de-anuncio/meta/insights.ts),
+-- (medido, e registrado no cabeçalho de lib/ad-platforms/meta/insights.ts),
 -- que é o degrau de cota mais baixo da plataforma.
 --
 -- A conta é simples: um anúncio que presta gera centenas de contatos. Sem cache,
@@ -40,7 +40,7 @@
 -- tabela é a rota do servidor, com o admin client filtrando `organization_id` à
 -- mão — o mesmo padrão de `ad_conversion_dispatches`.
 --
--- Gate: `tests/invariants/credencial-de-anuncios-e-server-side.test.ts`, que
+-- Gate: `tests/invariants/credential-of-ads-and-server-side.test.ts`, que
 -- mede privilégio E comportamento (`permission denied` sob `set role`).
 --
 -- ─── Por que `organization_id` no índice único ──────────────────────────────

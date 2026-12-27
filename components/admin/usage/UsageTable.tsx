@@ -15,9 +15,7 @@ import type { UsageRange } from "@/hooks/useAdminUsage";
 import { formatCentsUSD } from "@/lib/money";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Formatters
-// ---------------------------------------------------------------------------
 
 // DÓLAR: o número é `llm_calls.cost_cents`, e `pricing.ts` cota o provedor em USD.
 const fmtUSD = formatCentsUSD;
@@ -26,9 +24,7 @@ function fmtNum(n: number): string {
   return n.toLocaleString("pt-BR");
 }
 
-// ---------------------------------------------------------------------------
 // CSV export
-// ---------------------------------------------------------------------------
 
 function exportCSV(tenants: UsageTenantRow[], range: UsageRange): void {
   const headers = [
@@ -67,9 +63,7 @@ function exportCSV(tenants: UsageTenantRow[], range: UsageRange): void {
   URL.revokeObjectURL(url);
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 interface UsageTableProps {
   tenants: UsageTenantRow[];
@@ -82,9 +76,9 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-md border py-16 text-center text-muted-foreground">
         <ChartBar size={36} weight="duotone" className="opacity-40" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhum tenant encontrado")}</p>
+        <p className="text-sm font-medium">{t("No tenant found")}</p>
         <p className="max-w-xs text-xs opacity-70">
-          {t("Não há dados de uso no período selecionado.")}
+          {t("There is no usage data for the selected period.")}
         </p>
       </div>
     );
@@ -93,14 +87,14 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-sm font-medium text-muted-foreground">{t("Uso por tenant")}</h2>
+        <h2 className="text-sm font-medium text-muted-foreground">{t("Usage by tenant")}</h2>
         <Button
           variant="outline"
           size="sm"
           onClick={() => exportCSV(tenants, range)}
           className="gap-1.5 text-xs"
         >
-          {t("Exportar CSV")}
+          {t("Export CSV")}
         </Button>
       </div>
 
@@ -109,12 +103,12 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
           <TableHeader>
             <TableRow>
               <TableHead>Tenant</TableHead>
-              <TableHead>{t("Agente")}</TableHead>
-              <TableHead className="text-right">{t("Mensagens")}</TableHead>
-              <TableHead className="text-right">{t("Conversas")}</TableHead>
-              <TableHead className="text-right">{t("Invoc. AI")}</TableHead>
+              <TableHead>{t("Agent")}</TableHead>
+              <TableHead className="text-right">{t("Messages")}</TableHead>
+              <TableHead className="text-right">{t("Conversations")}</TableHead>
+              <TableHead className="text-right">{t("AI calls")}</TableHead>
               <TableHead className="text-right">Tokens</TableHead>
-              <TableHead className="text-right">{t("Custo AI")}</TableHead>
+              <TableHead className="text-right">{t("AI cost")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -130,7 +124,7 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
                 </TableCell>
                 <TableCell className="text-sm">
                   {row.agent_name ?? (
-                    <span className="text-muted-foreground">{t("Nenhum agente publicado")}</span>
+                    <span className="text-muted-foreground">{t("No agent published")}</span>
                   )}
                 </TableCell>
                 <TableCell className="text-right text-sm tabular-nums">
@@ -149,7 +143,7 @@ export function UsageTable({ tenants, range }: UsageTableProps) {
                   {fmtUSD(row.ai_cost_cents)}
                   {!!row.ai_unpriced_count && (
                     <span className="block text-xs font-normal text-muted-foreground">
-                      {row.ai_unpriced_count} {t("chamadas sem preço")}
+                      {row.ai_unpriced_count} {t("unpriced calls")}
                     </span>
                   )}
                 </TableCell>

@@ -12,12 +12,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { signInWithPassword } from "@/app/actions/auth/signInWithPassword";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
 
 export function LoginForm({ next, email }: { next?: string; email?: string }) {
   const t = useT();
   const router = useRouter();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
   const [serverError, setServerError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -34,7 +34,7 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
     setServerError(null);
     // Server Action redirects on success — no return value reaches here.
     // On failure, an error discriminator is returned and rendered inline.
-    void enviar(() => signInWithPassword(values, next), (res) => {
+    void send(() => signInWithPassword(values, next), (res) => {
       if (!res) {
         // Should be unreachable (redirect throws), but guard anyway.
         router.replace(next || "/app");
@@ -48,13 +48,13 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
         return;
       }
       if (res.error === "invalid_credentials") {
-        setServerError(t("Email ou senha incorretos."));
+        setServerError(t("Incorrect email or password."));
       } else if (res.error === "rate_limited") {
-        setServerError(t("Muitas tentativas. Aguarde alguns minutos."));
+        setServerError(t("Too many attempts. Wait a few minutes."));
       } else if (res.error === "validation_error") {
-        setServerError(t("Dados inválidos. Confira os campos."));
+        setServerError(t("Invalid data. Check the fields."));
       } else {
-        setServerError(t("Erro inesperado. Tente novamente."));
+        setServerError(t("Unexpected error. Please try again."));
       }
     });
   };
@@ -76,7 +76,7 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
         )}
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="password">{t("Senha")}</Label>
+        <Label htmlFor="password">{t("Password")}</Label>
         <div className="relative">
           <Input
             id="password"
@@ -92,8 +92,7 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
           >
-            {/* Nome em sr-only, não aria-label: getByLabel(/senha/i) casa aria-label e acharia o botão junto do campo. */}
-            <span className="sr-only">{t(showPassword ? "Ocultar senha" : "Mostrar senha")}</span>
+            <span className="sr-only">{t(showPassword ? "Hide password" : "Show password")}</span>
             {showPassword ? <EyeSlash size={20} aria-hidden /> : <Eye size={20} aria-hidden />}
           </button>
         </div>
@@ -109,9 +108,9 @@ export function LoginForm({ next, email }: { next?: string; email?: string }) {
           {serverError}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? t("Entrando...") : t("Entrar")}
+        {isPending ? t("Signing in...") : t("Log in")}
       </Button>
     </form>
   );

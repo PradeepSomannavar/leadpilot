@@ -16,14 +16,8 @@ export interface FollowupFlowDetailRow {
   active_version_id: string | null;
   draft_graph: FlowGraph | null;
   handoff_policy: "pause" | "cancel" | "allow";
-  /**
-   * #3974 — "enviar mesmo com a conversa atribuída a uma pessoa". Opção do
-   * FLUXO, independente da política de handoff (que continua valendo para a IA
-   * responder). Ausente em fluxo antigo = `false`, o comportamento de sempre.
-   */
   send_when_assigned: boolean;
   trigger_config: Record<string, unknown>;
-  /** Superfície do fluxo: decide a paleta, os controles da barra e o Fim. */
   surface: FollowupFlowSurface;
   created_at: string;
   updated_at: string;
@@ -55,7 +49,6 @@ export function useFollowupFlow(id: string, opts?: { initialData?: FollowupFlowD
   });
 }
 
-/** PATCH draft_graph — "Salvar". Errors handled by the caller (dirty-state UI), no toast noise. */
 export function useSaveFollowupFlowDraft(id: string) {
   const t = useT();
   const qc = useQueryClient();
@@ -70,7 +63,7 @@ export function useSaveFollowupFlowDraft(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Rascunho salvo."));
+      toast.success(t("Draft saved."));
     },
     onError: (err) => showApiError(err),
   });
@@ -78,8 +71,7 @@ export function useSaveFollowupFlowDraft(id: string) {
 
 /**
  * POST publish. Deliberately NO onError toast here: a 422 validation_failed
- * carries `details.errors[].node_id` that the caller renders anchored to the
- * offending node — a generic toast would duplicate/bury that signal.
+ * carries `details.errors[].node_id` that the caller renders anchored to the …
  */
 export function usePublishFollowupFlow(id: string) {
   const t = useT();
@@ -92,14 +84,10 @@ export function usePublishFollowupFlow(id: string) {
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: followupFlowQueryKey(id) });
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo publicado."));
-      // OS AVISOS DO GATILHO, um a um, no momento em que a pessoa está olhando.
-      // Eles não reprovam a publicação (ver `avisosDoGatilho`), e guardá-los
-      // para depois é guardá-los para nunca. `duration` longa de propósito: a
-      // frase é longa e diz o que fazer, não só que há algo errado.
-      const avisos = (data as { avisos?: Array<{ code: string; message: string }> } | undefined)?.avisos;
-      for (const aviso of avisos ?? []) {
-        toast.warning(t(aviso.message), { duration: 12_000 });
+      toast.success(t("Flow published."));
+      const notices = (data as { avisos?: Array<{ code: string; message: string }> } | undefined)?.avisos;
+      for (const notice of notices ?? []) {
+        toast.warning(t(notice.message), { duration: 12_000 });
       }
     },
   });
@@ -115,7 +103,7 @@ export function useDeleteFollowupFlow() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo excluído."));
+      toast.success(t("Flow deleted."));
     },
     onError: (err) => showApiError(err),
   });
@@ -135,7 +123,7 @@ export function useDisableFollowupFlow(id: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: followupFlowQueryKey(id) });
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo desativado."));
+      toast.success(t("Flow disabled."));
     },
     onError: (err) => showApiError(err),
   });
@@ -153,13 +141,12 @@ export function useRollbackFollowupFlow(id: string) {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: followupFlowQueryKey(id) });
-      toast.success(t("Fluxo revertido para a versão anterior."));
+      toast.success(t("Flow reverted to the previous version."));
     },
     onError: (err) => showApiError(err),
   });
 }
 
-/** PATCH trigger_config — controle de gatilho (Manual/Silêncio) na PublishBar. */
 export function useUpdateTriggerConfig(id: string) {
   const t = useT();
   const qc = useQueryClient();
@@ -174,7 +161,7 @@ export function useUpdateTriggerConfig(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Gatilho atualizado."));
+      toast.success(t("Trigger updated."));
     },
     onError: (err) => showApiError(err),
   });
@@ -193,7 +180,7 @@ export function useRenameFollowupFlow() {
         prev ? { ...prev, ...updated } : prev,
       );
       qc.invalidateQueries({ queryKey: ["followup", "flows", "list"] });
-      toast.success(t("Fluxo renomeado."));
+      toast.success(t("Flow renamed."));
     },
   });
 }
@@ -212,19 +199,12 @@ export function useUpdateHandoffPolicy(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Política de handoff atualizada."));
+      toast.success(t("Handoff policy updated."));
     },
     onError: (err) => showApiError(err),
   });
 }
 
-/**
- * #3974 — a opção "enviar mesmo com a conversa atribuída a uma pessoa".
- *
- * PATCH da coluna do pointer, como a política de handoff: é uma decisão do
- * FLUXO (esta etapa manda mesmo com o vendedor dono da conversa?), não um ajuste
- * de tela — por isso não passa por `draft_graph` e não exige salvar o grafo.
- */
 export function useUpdateSendWhenAssigned(id: string) {
   const t = useT();
   const qc = useQueryClient();
@@ -239,7 +219,7 @@ export function useUpdateSendWhenAssigned(id: string) {
       qc.setQueryData<FollowupFlowDetailRow>(followupFlowQueryKey(id), (prev) =>
         prev ? { ...prev, ...updated } : prev,
       );
-      toast.success(t("Opção de envio com a conversa atribuída atualizada."));
+      toast.success(t("Assigned-conversation sending option updated."));
     },
     onError: (err) => showApiError(err),
   });

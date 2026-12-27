@@ -1,14 +1,14 @@
 import { describe, it, expect } from "vitest";
 
 import {
-  clampEspera,
-  coletarEsperasAdaptativas,
-  esperaPlanejadaDe,
-  montarTimingPlan,
+  clampWait,
+  collectAdaptiveWaits,
+  plannedWaitFor,
+  buildTimingPlan,
 } from "./timing-plan";
 import type { FlowNode } from "./graph-schema";
 
-const AGORA = new Date("2026-08-10T12:00:00.000Z");
+const NOW = new Date("2026-08-10T12:00:00.000Z");
 
 function waitSmart(id: string, min: number, max: number, guidance?: string): FlowNode {
   return {
@@ -20,7 +20,7 @@ function waitSmart(id: string, min: number, max: number, guidance?: string): Flo
   };
 }
 
-const WAIT_FIXO: FlowNode = {
+const WAIT_FIXED: FlowNode = {
   id: "wf",
   type: "wait",
   label: "Espera fixa",
@@ -28,43 +28,43 @@ const WAIT_FIXO: FlowNode = {
   config: { mode: "fixed", duration_ms: 300_000 },
 };
 
-const TRIGGER: FlowNode = { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} };
+const TRIGGER: FlowNode = { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} };
 
 describe("coletarEsperasAdaptativas", () => {
-  it("pega só as esperas adaptativas, na ordem do grafo, com a orientação de cada uma", () => {
-    const esperas = coletarEsperasAdaptativas([
+  it("collects adaptive waits in graph order with individual guidance", () => {
+    const waits = collectAdaptiveWaits([
       TRIGGER,
       waitSmart("w1", 600_000, 1_800_000, "não insistir de madrugada"),
-      WAIT_FIXO,
+      WAIT_FIXED,
       waitSmart("w2", 3_600_000, 86_400_000),
     ]);
-    expect(esperas).toEqual([
+    expect(waits).toEqual([
       { node_id: "w1", label: "Espera w1", min_ms: 600_000, max_ms: 1_800_000, guidance: "não insistir de madrugada" },
       { node_id: "w2", label: "Espera w2", min_ms: 3_600_000, max_ms: 86_400_000 },
     ]);
   });
 
-  it("fluxo sem espera adaptativa devolve vazio — é o sinal de NÃO pagar uma chamada de modelo", () => {
-    expect(coletarEsperasAdaptativas([TRIGGER, WAIT_FIXO])).toEqual([]);
+  it("no adaptive waits returns empty and avoids model calls", () => {
+    expect(collectAdaptiveWaits([TRIGGER, WAIT_FIXED])).toEqual([]);
   });
 });
 
 describe("clampEspera", () => {
-  it("mantém o que já está dentro do intervalo", () => {
-    expect(clampEspera(900_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 900_000, clampado: false });
+  it("retains in-range values", () => {
+    expect(clampWait(900_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 900_000, clampado: false });
   });
 
-  it("grampeia acima do máximo", () => {
-    expect(clampEspera(10_000_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 1_800_000, clampado: true });
+  it("clamps above maximum", () => {
+    expect(clampWait(10_000_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 1_800_000, clampado: true });
   });
 
-  it("grampeia abaixo do mínimo", () => {
-    expect(clampEspera(1_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: true });
+  it("clamps below minimum", () => {
+    expect(clampWait(1_000, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: true });
   });
 
-  it("número não-finito degrada para o mínimo (lado seguro: não prende o lead além do combinado)", () => {
-    expect(clampEspera(Number.NaN, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: false });
-    expect(clampEspera(Number.POSITIVE_INFINITY, 600_000, 1_800_000)).toEqual({
+  it("nonfinite numbers safely use minimum without overlong waits", () => {
+    expect(clampWait(Number.NaN, 600_000, 1_800_000)).toEqual({ escolhido_ms: 600_000, clampado: false });
+    expect(clampWait(Number.POSITIVE_INFINITY, 600_000, 1_800_000)).toEqual({
       escolhido_ms: 600_000,
       clampado: false,
     });
@@ -72,19 +72,19 @@ describe("clampEspera", () => {
 });
 
 describe("montarTimingPlan", () => {
-  const esperas = [
+  const waitsLocal = [
     { node_id: "w1", label: "A", min_ms: 600_000, max_ms: 1_800_000 },
     { node_id: "w2", label: "B", min_ms: 3_600_000, max_ms: 86_400_000 },
   ];
 
-  it("clampa contra o GRAFO, e guarda o que a IA pediu antes do clamp", () => {
-    const plano = montarTimingPlan({
-      esperas,
+  it("clamps against GRAPH and records preclamp AI request", () => {
+    const plan = buildTimingPlan({
+      esperas: waitsLocal,
       propostas: [{ node_id: "w1", aguardar_ms: 3 * 86_400_000, motivo: "esperar 3 dias" }],
       modelo: "anthropic/claude-sonnet-4-6",
-      agora: AGORA,
+      agora: NOW,
     });
-    expect(plano.esperas.w1).toEqual({
+    expect(plan.esperas.w1).toEqual({
       escolhido_ms: 1_800_000,
       min_ms: 600_000,
       max_ms: 1_800_000,
@@ -92,58 +92,58 @@ describe("montarTimingPlan", () => {
       clampado: true,
       motivo: "esperar 3 dias",
     });
-    expect(plano.modelo).toBe("anthropic/claude-sonnet-4-6");
-    expect(plano.decidido_em).toBe(AGORA.toISOString());
+    expect(plan.modelo).toBe("anthropic/claude-sonnet-4-6");
+    expect(plan.decidido_em).toBe(NOW.toISOString());
   });
 
-  it("espera sem proposta fica FORA do plano — quem não foi decidido cai no máximo depois", () => {
-    const plano = montarTimingPlan({
-      esperas,
+  it("unproposed waits remain OUTSIDE plan for later maximum fallback", () => {
+    const planLocal = buildTimingPlan({
+      esperas: waitsLocal,
       propostas: [{ node_id: "w1", aguardar_ms: 900_000, motivo: "ok" }],
       modelo: "m",
-      agora: AGORA,
+      agora: NOW,
     });
-    expect(Object.keys(plano.esperas)).toEqual(["w1"]);
+    expect(Object.keys(planLocal.esperas)).toEqual(["w1"]);
   });
 
-  it("proposta para nó que não é espera adaptativa do fluxo é ignorada", () => {
-    const plano = montarTimingPlan({
-      esperas,
+  it("ignores proposals for nonadaptive nodes", () => {
+    const planLocal2 = buildTimingPlan({
+      esperas: waitsLocal,
       propostas: [{ node_id: "fantasma", aguardar_ms: 900_000, motivo: "x" }],
       modelo: "m",
-      agora: AGORA,
+      agora: NOW,
     });
-    expect(plano.esperas).toEqual({});
+    expect(planLocal2.esperas).toEqual({});
   });
 });
 
 describe("esperaPlanejadaDe", () => {
-  const plano = montarTimingPlan({
+  const planLocal3 = buildTimingPlan({
     esperas: [{ node_id: "w1", label: "A", min_ms: 600_000, max_ms: 1_800_000 }],
     propostas: [{ node_id: "w1", aguardar_ms: 900_000, motivo: "ok" }],
     modelo: "m",
-    agora: AGORA,
+    agora: NOW,
   });
 
-  it("devolve a espera do nó pedido", () => {
-    expect(esperaPlanejadaDe(plano, "w1")?.escolhido_ms).toBe(900_000);
+  it("returns requested node wait", () => {
+    expect(plannedWaitFor(planLocal3, "w1")?.escolhido_ms).toBe(900_000);
   });
 
-  it("nó ausente do plano devolve null", () => {
-    expect(esperaPlanejadaDe(plano, "w9")).toBeNull();
+  it("absent plan nodes return null", () => {
+    expect(plannedWaitFor(planLocal3, "w9")).toBeNull();
   });
 
-  it("null/undefined devolvem null — enrollment de antes da feature", () => {
-    expect(esperaPlanejadaDe(null, "w1")).toBeNull();
-    expect(esperaPlanejadaDe(undefined, "w1")).toBeNull();
+  it("null/undefined return null for legacy enrollments", () => {
+    expect(plannedWaitFor(null, "w1")).toBeNull();
+    expect(plannedWaitFor(undefined, "w1")).toBeNull();
   });
 
-  // O jsonb de um clone pode ter QUALQUER coisa. Degradar é o desfecho certo;
-  // lançar aqui derrubaria o tick de todos os follow-ups por causa de uma linha.
-  it("jsonb corrompido devolve null em vez de lançar", () => {
-    expect(esperaPlanejadaDe({ esperas: "isto não é objeto" }, "w1")).toBeNull();
-    expect(esperaPlanejadaDe("nem é objeto", "w1")).toBeNull();
-    expect(esperaPlanejadaDe({ esperas: { w1: { escolhido_ms: "muito tempo" } } }, "w1")).toBeNull();
-    expect(esperaPlanejadaDe(42, "w1")).toBeNull();
+
+
+  it("corrupt JSONB returns null without throwing", () => {
+    expect(plannedWaitFor({ esperas: "isto não é objeto" }, "w1")).toBeNull();
+    expect(plannedWaitFor("nem é objeto", "w1")).toBeNull();
+    expect(plannedWaitFor({ esperas: { w1: { escolhido_ms: "muito tempo" } } }, "w1")).toBeNull();
+    expect(plannedWaitFor(42, "w1")).toBeNull();
   });
 });

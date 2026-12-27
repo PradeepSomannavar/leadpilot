@@ -1,53 +1,53 @@
-# Marca
+# Brand
 
-## Símbolo e logotipo
+## Symbol and logo
 
-| Arquivo | O que é |
+| Archive | What is |
 |---|---|
-| `deskcomm-icon.svg` | O símbolo: D aberto com um módulo quadrado destacado. Quadrado de 216. |
-| `deskcomm-logo.svg` | Logotipo para fundo claro — símbolo em sálvia `#506d48`, nome em `#1c1a16`, "CRM" em `#5d594f`. |
-| `deskcomm-logo-dark.svg` | Logotipo para fundo escuro — sálvia `#82a077`, nome em `#f5f4ef`, "CRM" em `#8e8b7f`. |
+| `deskcomm-icon.svg` | The symbol: Open D with a highlighted square module. 216 square. |
+| `deskcomm-logo.svg` | Logo for light background — symbol in sage `#506d48`, name in `#1c1a16`, "CRM" in `#5d594f`. |
+| `deskcomm-logo-dark.svg` | Logo for dark background — sage `#82a077`, name in `#f5f4ef`, "CRM" in `#8e8b7f`. |
 
-O texto do logotipo já está convertido em caminhos: nenhum arquivo depende de fonte.
+Logo text is already converted to paths: no file is font dependent.
 
-**Estes SVGs são a fonte; o app NÃO os lê.** A geometria está copiada em
-`lib/branding/desenho.ts` e é desenhada inline por `components/branding/MarcaDoProduto.tsx`
-(barra lateral, fachada de entrada) e por `app/icon.tsx` (ícone da aba) — e só aparece
-quando ninguém configurou marca própria (`marcaEhADoProduto`, em `lib/branding.ts`).
-Um `.svg` em `public/` seria servido na instalação de todo revendedor, que é o vazamento
-que `tests/unit/branding.test.ts` existe para impedir. Ao revisar a arte, atualize os
-três arquivos aqui **e** o `desenho.ts`; `tests/unit/marca-do-produto.test.tsx` cobra
-que as cores dos dois lados coincidam.
+**These SVGs are the source; the app DOES NOT read them.** The geometry is copied to
+`lib/branding/design.ts` and is drawn inline by `components/branding/ProductBranding.tsx`
+(sidebar, entrance facade) and `app/icon.tsx` (tab icon) — and only appears
+when no one has configured their own brand (`marcaEhADoProduto`, at `lib/branding.ts`).
+A `.svg` in `public/` would be served at every dealer's installation, which is the leak
+that `tests/unit/branding.test.ts` exists to prevent. As you review artwork, update the
+three files here **and** `desenho.ts`; `tests/unit/product-branding.test.tsx` snake
+Make sure the colors on both sides match.
 
-Os READMEs (pt, en, es) usam os arquivos diretamente, num `<picture>` que troca para a
-versão escura conforme o tema do GitHub. A LP (`deskcomm-site`) tem a própria cópia em
-`components/Marca.tsx` e `app/icon.svg`.
+The READMEs (pt, en, es) use the files directly, in an `<picture>` that switches to the
+dark version according to the GitHub theme. LP (`deskcomm-site`) has its own copy in
+`components/Marca.tsx` and `app/icon.svg`.
 
-Prova pela tela (2026-09-08, Supabase local fresco do `baseline.sql`, marca sem configurar):
+Test by screen (2026-09-08, Supabase `baseline.sql` cool site, mark without configuring):
 
-| Imagem | O que mostra |
+| Image | What it shows |
 |---|---|
-| `evidence/marca/crm-login-claro.png` | Fachada de entrada com o logotipo, tema claro |
-| `evidence/marca/crm-login-escuro.png` | A mesma fachada no escuro: sálvia clara e nome em creme |
-| `evidence/marca/crm-sidebar-aberta.png` | Barra lateral aberta com o logotipo |
-| `evidence/marca/crm-sidebar-aberta-escura.png` | Barra aberta no escuro |
-| `evidence/marca/crm-sidebar-recolhida.png` | Barra recolhida (64px) só com o símbolo |
-| `evidence/marca/crm-sidebar-recolhida-escura.png` | Barra recolhida no escuro |
-| `evidence/marca/favicon-produto.png` | `/icon` gerado em runtime com o símbolo |
-| `evidence/marca/crm-login-revendedor.png` | Controle negativo: com `platform_branding.app_name` gravado, a fachada fica sem o desenho |
-| `evidence/marca/favicon-revendedor.png` | Controle negativo: o favicon volta à inicial sobre a cor de destaque |
-| `evidence/marca/lp-cabecalho.png` | Cabeçalho da LP (`deskcomm-site`) com o logotipo |
-| `evidence/marca/lp-rodape.png` | Rodapé da LP com o símbolo |
+| `evidence/branding/crm-login-light.png` | Entrance facade with logo, light theme |
+| `evidence/branding/crm-dark-login.png` | The same facade in the dark: light sage and name in cream |
+| `evidence/branding/crm-open-sidebar.png` | Expanded sidebar with the logo |
+| `evidence/branding/crm-open-dark-sidebar.png` | Expanded sidebar in dark mode |
+| `evidence/branding/crm-sidebar-recolhida.png` | Collapsed bar (64px) with only the symbol |
+| `evidence/branding/crm-sidebar-dark-recolhida.png` | Barra recolhida no escuro |
+| `evidence/branding/favicon-product.png` | `/icon` generated at runtime with the symbol |
+| `evidence/branding/crm-login-reseller.png` | Negative control: with `platform_branding.app_name` stored, the facade has no illustration |
+| `evidence/branding/favicon-reseller.png` | Negative control: favicon returns to initial over accent color |
+| `evidence/branding/lp-header.png` | LP header (`deskcomm-site`) with logo |
+| `evidence/branding/lp-footer.png` | LP footer with the symbol |
 
 ## Social preview (Open Graph)
 
-`og-social-preview.png` — 1280×640, é a imagem que aparece quando um link do
-repositório é compartilhado no X, LinkedIn, WhatsApp, Slack ou Discord.
+`og-social-preview.png` — 1280×640, is the image that appears when a link
+repository is shared on X, LinkedIn, WhatsApp, Slack or Discord.
 
 **Como aplicar:** GitHub → Settings → General → *Social preview* → Upload.
-Não existe endpoint público na API para isso; é upload pela interface.
+There is no public API endpoint for this; it is uploaded through the interface.
 
-**Como regerar** (depois de mudar posicionamento, chips ou paleta):
+**How to regenerate** (after changing positioning, chips or palette):
 
 ```bash
 # edite docs/brand/og-card.html, depois:
@@ -62,18 +62,18 @@ import("@playwright/test").then(async ({ chromium }) => {
 });'
 ```
 
-A fonte fica versionada de propósito: card cuja origem se perde vira arte que
-ninguém consegue atualizar quando o posicionamento muda — e aí ou envelhece
-mentindo, ou é refeito do zero com outra identidade.
+The font is versioned on purpose: cards whose origins are lost become art that
+no one can update when the positioning changes — and then it either gets old
+lying, or is remade from scratch with another identity.
 
-## Regras da arte
+## Rules of art
 
-- Paleta lida de `app/globals.css` (creme `#faf9f6`, sage `#506d48`, texto
-  `#1c1a16`). O card usa a identidade real do produto, não uma criada para ele.
-- Tipografia: Atkinson Hyperlegible (títulos) + IBM Plex Mono (rótulos), as
-  mesmas da aplicação.
-- O painel direito é a doutrina do sistema vivo virando imagem: o rastro que uma
-  demanda deixa ao atravessar o sistema, terminando no follow-up — o mecanismo
-  anti-morte. É o argumento do produto mostrado, não adjetivado.
-- Card de compartilhamento **sempre** carrega o logotipo (inline no HTML, lido de
-  `deskcomm-logo.svg`). Sem ele, quem vê a imagem não sabe de quem ela é.
+- Palette read from `app/globals.css` (cream `#faf9f6`, sage `#506d48`, text
+`#1c1a16`). The card uses the product's real identity, not one created for it.
+- Typography: Atkinson Hyperlegible (titles) + IBM Plex Mono (labels), as
+same as the application.
+- The right panel is the doctrine of the living system becoming an image: the trace that a
+demand leaves as it passes through the system, ending in follow-up — the mechanism
+anti-death. It is the argument of the product shown, not adjectived.
+- Sharing Card **always** carries the logo (inline in HTML, read from
+`deskcomm-logo.svg`). Without it, whoever sees the image doesn't know who it is.

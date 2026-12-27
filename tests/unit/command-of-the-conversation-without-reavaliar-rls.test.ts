@@ -1,0 +1,105 @@
+import fs from "node:fs";
+import path from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+const ROOT = process.cwd();
+const DIR_MIGRATIONS = path.join(ROOT, "supabase", "migrations");
+
+const SUFFIX = "_comando_da_conversa_sem_reavaliar_rls.sql";
+
+const fileOfMigration = (): string | undefined =>
+  fs.readdirSync(DIR_MIGRATIONS).find((f) => f.endsWith(SUFFIX));
+
+const read = (pathLocal: string): string => fs.readFileSync(pathLocal, "utf8");
+
+describe("to 0404 — conversation_command without reevaluating the RLS (issue #1571)", () => {
+  it("the triple is in the tree: migration, appendix in the baseline and line in the MANIFEST", () => {
+    const name = fileOfMigration();
+    expect(
+      name,
+      `migration ausente: supabase/migrations/*${SUFFIX} — sem ela o update de clone não aplica a correção`,
+    ).toBeDefined();
+
+    const manifest = read(path.join(DIR_MIGRATIONS, "MANIFEST.md"));
+    const celulaDoManifest = name!.replace(/^\d{14}_/, "").replace(/\.sql$/, "");
+    expect(
+      manifest.includes(celulaDoManifest),
+      "MANIFEST.md sem a linha da migration — a tripla da regra de migrations está incompleta",
+    ).toBe(true);
+
+    const baseline = read(path.join(ROOT, "supabase", "baseline.sql"));
+    expect(
+      baseline.includes("drop function if exists public.comando_da_conversa(public.conversations);"),
+      "baseline.sql sem o apêndice da 0404: a definição do meio nasce namedada+invoker e TODO update.sh desfaria a correção",
+    ).toBe(true);
+  });
+
+  it("in migration, the function is born SECURITY DEFINER with parameter WITHOUT NAME", () => {
+    const sql = read(path.join(DIR_MIGRATIONS, fileOfMigration()!));
+
+    expect(
+      sql.includes("create function public.comando_da_conversa(public.conversations)"),
+      "parâmetro namedado na criação: a PostgREST exporia a função em /rpc, e sob security definer uma linha fabricada leria force_human/is_blocked de outro tenant",
+    ).toBe(true);
+    expect(
+      /comando_da_conversa\(\s*c\s+public\.conversations\s*\)/.test(sql),
+      "a criação voltou a nomear o parâmetro (`c public.conversations`)",
+    ).toBe(false);
+    expect(sql.includes("security definer"), "sem security definer a contagem das abas volta a pagar a RLS de contacts 2x por conversa").toBe(true);
+    expect(sql.includes("$1.status"), "o corpo deixou de referenciar o parâmetro por posição ($1)").toBe(true);
+    expect(/\bc\.status\b/.test(sql), "o corpo referencia `c.` — sobra do parâmetro nomeado removido").toBe(false);
+  });
+
+  it("the migration redoes the TWO EXECUTE sources and reloads the PostgREST schema", () => {
+    const sql = read(path.join(DIR_MIGRATIONS, fileOfMigration()!));
+    expect(sql, "revoke das duas origens ausente — o DROP levou a ACL e nasce exposta a public/anon").toMatch(
+      /revoke execute on function public\.comando_da_conversa\(public\.conversations\) from public, anon;/,
+    );
+    expect(sql, "grant a authenticated/service_role ausente — a Inbox ficaria sem executar a função").toMatch(
+      /grant\s+execute on function public\.comando_da_conversa\(public\.conversations\) to authenticated, service_role;/,
+    );
+    expect(sql, "notify pgrst ausente: a forma do schema mudou (o /rpc some) e o PostgREST seguiria servindo o velho até reinício manual").toContain(
+      "notify pgrst, 'reload schema';",
+    );
+    expect(sql, "drop antes do create: sem ele o Postgres recusa o replace (mudança de nome de parâmetro) ou vira overload").toMatch(
+      /drop function if exists public\.comando_da_conversa\(public\.conversations\);[\s\S]*create function public\.comando_da_conversa/,
+    );
+  });
+
+  it("in the baseline, the appendix comes AFTER the definition of 0203 and is what applies the change", () => {
+    const baseline = read(path.join(ROOT, "supabase", "baseline.sql"));
+    const idxDef0203 = baseline.indexOf(
+      "create or replace function public.comando_da_conversa(c public.conversations)",
+    );
+    const idxDrop = baseline.indexOf(
+      "-- `comando_da_conversa` segue a forma da 0404 (issue #1571, upstream):",
+    );
+
+    expect(idxDef0203, "a definição da 0203 sumiu do meio do baseline (não é esta que a 0404 corrige — ela continua lá, no formato antigo)").toBeGreaterThanOrEqual(0);
+    expect(idxDrop, "apêndice da 0404 ausente ou ANTES da definição da 0203 — a ordem errada deixa a função namedada+invoker como estado final").toBeGreaterThan(idxDef0203);
+
+    const appendix = baseline.slice(idxDrop);
+    expect(appendix.includes("security definer"), "o apêndice não aplica o security definer").toBe(true);
+    expect(appendix.includes("create function public.comando_da_conversa(public.conversations)"), "o apêndice não recria com parâmetro sem nome").toBe(true);
+    expect(appendix).toContain("notify pgrst, 'reload schema';");
+  });
+
+  it("no subquery in contacts exempts the company from the conversation, in migration and in the appendix", () => {
+    const PREDICATE = "where ct.id = $1.contact_id and ct.organization_id = $1.organization_id)";
+
+    const sql = read(path.join(DIR_MIGRATIONS, fileOfMigration()!));
+    const baseline = read(path.join(ROOT, "supabase", "baseline.sql"));
+    const appendix = baseline.slice(
+      baseline.indexOf("-- `comando_da_conversa` segue a forma da 0404 (issue #1571, upstream):"),
+    );
+
+    const reason =
+      "subconsulta em contacts sem `ct.organization_id = $1.organization_id`: sob o definer, uma conversa apontada para contato de outra empresa leria force_human/is_blocked dele";
+    const subconsulta = "from public.contacts ct where ct.id = $1.contact_id";
+    const withoutCompany = (text: string): number =>
+      text.split(subconsulta).length - 1 - (text.split(PREDICATE).length - 1);
+    expect(withoutCompany(sql), `migration — ${reason}`).toBe(0);
+    expect(withoutCompany(appendix), `apêndice do baseline — ${reason}`).toBe(0);
+  });
+});

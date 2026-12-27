@@ -1,7 +1,7 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { bancoFalso, type BancoFalso, type Resposta } from "@/tests/helpers/banco-falso-da-cobranca";
+import { fakeDb, type FakeDb, type Answer } from "@/tests/helpers/database-billing-false";
 
 const h = vi.hoisted(() => ({
   autorizado: true,
@@ -11,9 +11,9 @@ const h = vi.hoisted(() => ({
   chamadas: [] as unknown[],
   resultado: {} as unknown,
   auditorias: [] as Array<Record<string, unknown>>,
-  /** O que a SESSÃO de quem pede lê em `conversations` (a policy já aplicada). */
-  leituraDaSessao: {} as Resposta,
-  sessao: undefined as unknown as BancoFalso,
+  /** What the requester's SESSION reads from `conversations` (under the applied policy). */
+  leituraDaSessao: {} as Answer,
+  sessao: undefined as unknown as FakeDb,
 }));
 
 vi.mock("@/lib/auth/require-role", () => ({
@@ -27,7 +27,7 @@ vi.mock("@/lib/auth/require-role", () => ({
       : { ok: false, response: new Response("{}", { status: 403 }) },
 }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: async () => null }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: async () => h.ligado }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: async () => h.ligado }));
 vi.mock("@/lib/env", () => ({
   env: {
     get NEXT_PUBLIC_APP_URL() {
@@ -43,8 +43,8 @@ vi.mock("@/lib/audit", () => ({
     h.auditorias.push(entrada);
   },
 }));
-vi.mock("@/lib/pagamentos/registrar", () => ({
-  registrarRecebimento: async (_admin: unknown, entrada: unknown) => {
+vi.mock("@/lib/payments/record", () => ({
+  registerReceipt: async (_admin: unknown, entrada: unknown) => {
     h.chamadas.push(entrada);
     return h.resultado;
   },
@@ -53,26 +53,26 @@ vi.mock("@/lib/pagamentos/registrar", () => ({
 import { POST } from "./route";
 
 const ORG = "cccccccc-0000-4000-8000-000000000001";
-const CONV = "cccccccc-0000-4000-8000-000000000002";
+const CONVERSATION = "cccccccc-0000-4000-8000-000000000002";
 const REC = "cccccccc-0000-4000-8000-000000000005";
-const TOKEN = "segredo-deste-recebimento-com-43-caracteres-x";
+const PAYMENT_TOKEN = "segredo-deste-recebimento-com-43-caracteres-x";
 
-const pedir = (corpo: Record<string, unknown> = { provedor: "infinitepay", valor_cents: 15000 }, conversa = CONV) =>
+const requestPayment = (body: Record<string, unknown> = { provedor: "infinitepay", valor_cents: 15000 }, conversation = CONVERSATION) =>
   POST(
-    new NextRequest(`http://localhost/api/v1/conversations/${conversa}/pagamentos`, {
+    new NextRequest(`http://localhost/api/v1/conversations/${conversation}/pagamentos`, {
       method: "POST",
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
     }),
-    { params: Promise.resolve({ id: conversa }) },
+    { params: Promise.resolve({ id: conversation }) },
   );
 
-const sucesso = {
+const successFixture = {
   ok: true,
-  token: TOKEN,
+  token: PAYMENT_TOKEN,
   recebimento: {
     id: REC,
     organization_id: ORG,
-    conversation_id: CONV,
+    conversation_id: CONVERSATION,
     lead_id: null,
     provedor: "infinitepay",
     external_id: null,
@@ -91,122 +91,123 @@ beforeEach(() => {
   h.base = "https://crm.exemplo.com.br";
   h.chamadas = [];
   h.auditorias = [];
-  h.resultado = sucesso;
-  h.leituraDaSessao = { data: { id: CONV } };
-  h.sessao = bancoFalso(() => h.leituraDaSessao);
+  h.resultado = successFixture;
+  h.leituraDaSessao = { data: { id: CONVERSATION } };
+  h.sessao = fakeDb(() => h.leituraDaSessao);
 });
 
 describe("POST /api/v1/conversations/[id]/pagamentos", () => {
-  it("⭐ registra e entrega a URL do aviso: id do recebimento e segredo, uma vez, sem cache", async () => {
-    const r = await pedir();
-    expect(r.status).toBe(201);
-    expect(r.headers.get("Cache-Control")).toBe("no-store");
-    const { data } = (await r.json()) as { data: { url_do_aviso: string; recebimento_id: string } };
+  it("⭐ records the payment and returns the notification URL with receipt ID and one-time secret, without caching", async () => {
+    const response = await requestPayment();
+    expect(response.status).toBe(201);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    const { data } = (await response.json()) as { data: { url_do_aviso: string; recebimento_id: string } };
     const url = new URL(data.url_do_aviso);
     expect(url.origin + url.pathname).toBe("https://crm.exemplo.com.br/api/v1/webhooks/pagamento/infinitepay");
     expect(url.searchParams.get("r")).toBe(REC);
-    expect(url.searchParams.get("t")).toBe(TOKEN);
-    expect(h.chamadas).toEqual([{ organizationId: ORG, conversationId: CONV, provedor: "infinitepay", valorCents: 15000 }]);
+    expect(url.searchParams.get("t")).toBe(PAYMENT_TOKEN);
+    expect(h.chamadas).toEqual([{ organizationId: ORG, conversationId: CONVERSATION, provedor: "infinitepay", valorCents: 15000 }]);
   });
 
-  it("⭐ auditoria do registro sem o segredo", async () => {
-    await pedir();
+  it("⭐ audits the record without the secret", async () => {
+    await requestPayment();
     expect(h.auditorias).toHaveLength(1);
     expect(h.auditorias[0]).toMatchObject({ action: "pagamento.link_registrado", organizationId: ORG, resourceId: REC });
-    expect(JSON.stringify(h.auditorias)).not.toContain(TOKEN);
+    expect(JSON.stringify(h.auditorias)).not.toContain(PAYMENT_TOKEN);
   });
 
-  it("⭐ módulo desligado: 404 e nada registrado", async () => {
+  it("⭐ returns 404 and records nothing when the module is disabled", async () => {
     h.ligado = false;
-    expect((await pedir()).status).toBe(404);
+    expect((await requestPayment()).status).toBe(404);
     expect(h.chamadas).toEqual([]);
   });
 
-  it("⭐ instalação sem endereço https público: 503 ANTES de gravar (o aviso nunca chegaria)", async () => {
-    for (const base of ["http://localhost:3000", "https://placeholder.invalid"]) {
-      h.base = base;
-      const r = await pedir();
-      expect(r.status).toBe(503);
+  it("⭐ returns 503 BEFORE writing when the installation has no public https address (the notification would never arrive)", async () => {
+    for (const baseUrl of ["http://localhost:3000", "https://placeholder.invalid"]) {
+      h.base = baseUrl;
+      const response = await requestPayment();
+      expect(response.status).toBe(503);
     }
     expect(h.chamadas).toEqual([]);
   });
 
-  it("sem papel de agent: a resposta do RBAC, e nada registrado", async () => {
+  it("returns the RBAC denial without recording anything when the user lacks the agent role", async () => {
     h.autorizado = false;
-    expect((await pedir()).status).toBe(403);
+    expect((await requestPayment()).status).toBe(403);
     expect(h.chamadas).toEqual([]);
   });
 
-  it("corpo com campo a mais (o organization_id do corpo NUNCA vale): 400", async () => {
-    const r = await pedir({ provedor: "infinitepay", valor_cents: 15000, organization_id: "outra" });
-    expect(r.status).toBe(400);
+  it("returns 400 for an extra body field (the body organization_id is NEVER trusted)", async () => {
+    const response = await requestPayment({ provedor: "infinitepay", valor_cents: 15000, organization_id: "outra" });
+    expect(response.status).toBe(400);
     expect(h.chamadas).toEqual([]);
   });
 
   it.each([{ provedor: "outro", valor_cents: 100 }, { provedor: "infinitepay", valor_cents: 0 }])(
-    "pedido inválido %j: 400",
-    async (corpo) => {
-      expect((await pedir(corpo)).status).toBe(400);
+    "invalid request %j: 400",
+    async (body) => {
+      expect((await requestPayment(body)).status).toBe(400);
       expect(h.chamadas).toEqual([]);
     },
   );
 
-  it.each(["12a", "USD", "brl"])("⭐ moeda %j: 400 e nada registrado (só BRL)", async (moeda) => {
-    const r = await pedir({ provedor: "infinitepay", valor_cents: 15000, moeda });
-    expect(r.status).toBe(400);
+  it.each(["12a", "USD", "brl"])("⭐ currency %j: 400 and nothing recorded (BRL only)", async (currency) => {
+    const response = await requestPayment({ provedor: "infinitepay", valor_cents: 15000, moeda: currency });
+    expect(response.status).toBe(400);
     expect(h.chamadas).toEqual([]);
   });
 
-  it("controle: moeda BRL explícita registra", async () => {
-    const r = await pedir({ provedor: "infinitepay", valor_cents: 15000, moeda: "BRL" });
-    expect(r.status).toBe(201);
-    expect(h.chamadas).toEqual([{ organizationId: ORG, conversationId: CONV, provedor: "infinitepay", valorCents: 15000, moeda: "BRL" }]);
+  it("control: explicitly specifying BRL records the payment", async () => {
+    const response = await requestPayment({ provedor: "infinitepay", valor_cents: 15000, moeda: "BRL" });
+    expect(response.status).toBe(201);
+    expect(h.chamadas).toEqual([{ organizationId: ORG, conversationId: CONVERSATION, provedor: "infinitepay", valorCents: 15000, moeda: "BRL" }]);
   });
 
-  it("conversa que não é uuid: 400", async () => {
-    expect((await pedir(undefined, "nao-e-uuid")).status).toBe(400);
+  it("returns 400 when the conversation ID is not a UUID", async () => {
+    expect((await requestPayment(undefined, "nao-e-uuid")).status).toBe(400);
   });
 
-  it("⭐ a conversa é lida com a SESSÃO de quem pede, pelo id e pela organização da sessão", async () => {
-    await pedir();
-    const leituras = h.sessao.cadeias.filter((c) => c.tabela === "conversations");
-    expect(leituras).toHaveLength(1);
-    const filtros = leituras[0]!.passos.filter((p) => p.metodo === "eq").map((p) => p.args);
-    expect(filtros).toContainEqual(["id", CONV]);
-    expect(filtros).toContainEqual(["organization_id", ORG]);
+  it("⭐ reads the conversation through the requester's SESSION using its ID and organization", async () => {
+    await requestPayment();
+    const reads = h.sessao.cadeias.filter((c) => c.tabela === "conversations");
+    expect(reads).toHaveLength(1);
+    const filters = reads[0]!.passos.filter((p) => p.metodo === "eq").map((p) => p.args);
+    expect(filters).toContainEqual(["id", CONVERSATION]);
+    expect(filters).toContainEqual(["organization_id", ORG]);
   });
 
-  it("⭐ conversa que a sessão não enxerga (fora do escopo do atendente): 404 e nada gravado", async () => {
+  it("⭐ returns 404 and records nothing when the session cannot see the conversation", async () => {
     h.leituraDaSessao = { data: null };
-    const r = await pedir();
-    expect(r.status).toBe(404);
+    const response = await requestPayment();
+    expect(response.status).toBe(404);
     expect(h.chamadas).toEqual([]);
     expect(h.auditorias).toEqual([]);
   });
 
-  it("leitura da conversa pela sessão falhou: 500 e nada gravado", async () => {
+  it("returns 500 and records nothing when reading the conversation through the session fails", async () => {
     h.leituraDaSessao = { error: { code: "XX000", message: "queda" } };
-    expect((await pedir()).status).toBe(500);
+    expect((await requestPayment()).status).toBe(500);
     expect(h.chamadas).toEqual([]);
   });
 
-  it("⭐ as mensagens de erro saem no idioma de quem pede", async () => {
+  it("⭐ returns error messages in the requester's language", async () => {
     h.idioma = "es";
-    const mensagem = async (r: Response) => ((await r.json()) as { error: { message: string } }).error.message;
+    const readMessage = async (response: Response) =>
+      ((await response.json()) as { error: { message: string } }).error.message;
 
     h.leituraDaSessao = { data: null };
-    expect(await mensagem(await pedir())).toBe("Conversación no encontrada.");
+    expect(await readMessage(await requestPayment())).toBe("Conversation not found.");
 
-    h.leituraDaSessao = { data: { id: CONV } };
-    expect(await mensagem(await pedir({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Solicitud inválida.");
+    h.leituraDaSessao = { data: { id: CONVERSATION } };
+    expect(await readMessage(await requestPayment({ provedor: "infinitepay", valor_cents: 15000, moeda: "USD" }))).toBe("Invalid request.");
 
-    h.resultado = { ok: false, code: "internal_error", message: "Não foi possível registrar o pagamento.", status: 500 };
-    expect(await mensagem(await pedir())).toBe("No fue posible registrar el pago.");
+    h.resultado = { ok: false, code: "internal_error", message: "Couldn't record the payment.", status: 500 };
+    expect(await readMessage(await requestPayment())).toBe("Couldn't record the payment.");
   });
 
-  it("recusa do registro (conversa de outra empresa): repassa o 404", async () => {
-    h.resultado = { ok: false, code: "not_found", message: "Conversa não encontrada.", status: 404 };
-    expect((await pedir()).status).toBe(404);
+  it("passes through a 404 when recording rejects a conversation from another organization", async () => {
+    h.resultado = { ok: false, code: "not_found", message: "Conversation not found.", status: 404 };
+    expect((await requestPayment()).status).toBe(404);
     expect(h.auditorias).toEqual([]);
   });
 });

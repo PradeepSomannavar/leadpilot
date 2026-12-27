@@ -1,9 +1,5 @@
 "use client";
-/**
- * RunsTable — tabela de execuções com Realtime (S-13.12).
- *
- * Mostra a página mais recente (limit 25). Click numa row → drawer com trace.
- */
+/** RunsTable — executions table with Realtime (S-13.12). */
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +57,7 @@ export function RunsTable({ agentId, active }: Props) {
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">
-          {isLoading ? t("Carregando…") : `${rows.length} ${t("execuções recentes")}`}
+          {isLoading ? t("Loading…") : `${rows.length} ${t("recent runs")}`}
         </p>
         <Button
           variant="outline"
@@ -69,13 +65,13 @@ export function RunsTable({ agentId, active }: Props) {
           onClick={() => refetch()}
           disabled={isFetching}
         >
-          {isFetching ? t("Atualizando…") : t("Atualizar")}
+          {isFetching ? t("Refreshing…") : t("Refresh")}
         </Button>
       </div>
 
       {error ? (
         <p className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-          {t("Erro ao carregar execuções.")}
+          {t("Error loading runs.")}
         </p>
       ) : null}
 
@@ -83,21 +79,21 @@ export function RunsTable({ agentId, active }: Props) {
         <Table className="max-md:block">
           <TableHeader className="max-md:hidden">
             <TableRow>
-              <TableHead className="w-[170px]">{t("Início")}</TableHead>
+              <TableHead className="w-[170px]">{t("Start")}</TableHead>
               <TableHead>{t("Status")}</TableHead>
-              <TableHead>{t("Tipo")}</TableHead>
+              <TableHead>{t("Type")}</TableHead>
               <TableHead>{t("Tokens (in/out)")}</TableHead>
-              <TableHead>{t("Custo")}</TableHead>
-              <TableHead>{t("Latência")}</TableHead>
+              <TableHead>{t("Cost")}</TableHead>
+              <TableHead>{t("Latency")}</TableHead>
               <TableHead>{t("Steps")}</TableHead>
-              <TableHead className="text-right">{t("Ações")}</TableHead>
+              <TableHead className="text-right">{t("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody className="max-md:block">
             {rows.length === 0 && !isLoading ? (
               <TableRow className="max-md:block">
                 <TableCell colSpan={8} className="text-center text-sm text-muted-foreground max-md:block">
-                  {t("Nenhuma execução ainda.")}
+                  {t("No runs yet.")}
                 </TableCell>
               </TableRow>
             ) : null}
@@ -122,20 +118,20 @@ export function RunsTable({ agentId, active }: Props) {
                 <TableCell className="text-xs max-md:hidden">
                   {r.is_dry_run ? (
                     <Badge variant="outline" className="text-xs">
-                      {t("teste")}
+                      {t("test")}
                     </Badge>
                   ) : (
-                    <span className="text-muted-foreground">{t("produção")}</span>
+                    <span className="text-muted-foreground">{t("production")}</span>
                   )}
                 </TableCell>
                 <TableCell className="font-mono text-xs max-md:hidden">
                   {(r.tokens_in ?? 0).toLocaleString()} /{" "}
                   {(r.tokens_out ?? 0).toLocaleString()}
                 </TableCell>
-                <TableCell className="font-mono text-xs max-md:p-0 max-md:before:mr-1 max-md:before:font-sans max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]" data-rotulo={t("Custo")}>
+                <TableCell className="font-mono text-xs max-md:p-0 max-md:before:mr-1 max-md:before:font-sans max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]" data-rotulo={t("Cost")}>
                   {fmtCost(r.cost_cents)}
                 </TableCell>
-                <TableCell className="font-mono text-xs max-md:p-0 max-md:before:mr-1 max-md:before:font-sans max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]" data-rotulo={t("Latência")}>
+                <TableCell className="font-mono text-xs max-md:p-0 max-md:before:mr-1 max-md:before:font-sans max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]" data-rotulo={t("Latency")}>
                   {fmtLatency(r.latency_ms)}
                 </TableCell>
                 <TableCell className="font-mono text-xs max-md:hidden">{r.steps_count ?? 0}</TableCell>
@@ -149,7 +145,7 @@ export function RunsTable({ agentId, active }: Props) {
                       setOpen(true);
                     }}
                   >
-                    {t("Detalhes")}
+                    {t("Details")}
                   </Button>
                 </TableCell>
               </TableRow>

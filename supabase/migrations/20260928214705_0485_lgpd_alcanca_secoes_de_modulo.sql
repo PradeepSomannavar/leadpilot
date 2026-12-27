@@ -1,6 +1,6 @@
 -- 0485 — A anonimização de LGPD alcança as SEÇÕES DE MÓDULO declaradas (D8 da ADR-0002, #1114)
 --
--- Lei: `docs/adr/0002-tabelas-de-modulo-num-banco-so.md`, D8:
+-- Lei: `docs/adr/0002-tables-of-module-in-a-database-only.md`, D8:
 --   "Anonimização e retenção alcançam as tabelas do módulo por SQL dinâmico protegido por
 --    `to_regclass`: onde o módulo não está instalado, pulam sem erro. Uma cascata que citasse
 --    a tabela pelo nome abortaria a anonimização inteira em toda instalação sem o módulo —
@@ -47,7 +47,7 @@
 --
 -- Reaplicável (tripla da casa): `if not exists`, `create or replace`, `drop trigger if exists`.
 -- O apêndice do `baseline.sql` entra ANTES do bloco da `VARREDURA anon` (0116), que proíbe
--- `create function` depois dela — ver `tests/unit/varredura-anon-e-o-ultimo-bloco.test.ts`.
+-- `create function` depois dela — ver `tests/unit/sweep-anon-and-the-latest-block.test.ts`.
 
 create table if not exists public.modulo_secoes_lgpd (
   modulo text not null check (modulo ~ '^[a-z][a-z0-9_]{1,40}$'),

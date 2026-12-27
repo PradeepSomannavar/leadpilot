@@ -1,20 +1,4 @@
-/**
- * Um lançamento: pagar, ou apagar enquanto ainda não é dinheiro.
- *
- * ⚠️ PAGO É IMUTÁVEL, e quem garante isso é o TRIGGER
- * `fn_lancamento_pago_e_imutavel`, não esta rota. As checagens aqui existem para
- * a recusa chegar com nome e em português; se alguém contornar a rota, o banco
- * continua recusando.
- *
- * ⚠️ DELETE SÓ DE PENDENTE, e é o mesmo raciocínio do item de comanda aberta: um
- * lançamento pendente ainda não é dinheiro que passou. Depois de pago ele é
- * história, e o caminho de desfazer é um contra-lançamento — nunca o delete.
- *
- * ⚠️ LANÇAMENTO DE COMANDA NÃO SE MEXE POR AQUI. `origin <> 'manual'` é recusado
- * mesmo quando pendente: quem o criou foi a finalização, e apagá-lo deixaria a
- * comanda finalizada sem a entrada correspondente — os dois números divergindo
- * em silêncio, que é exatamente o que o módulo inteiro existe para impedir.
- */
+/** One entry: pay it, or delete it while it isn't money yet. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -30,8 +14,8 @@ export const dynamic = "force-dynamic";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-const alterarSchema = z.object({
-  /** O único caminho de mudança: pendente vira pago. Nunca o contrário. */
+const updateSchema = z.object({
+  /** The only path of change: pending becomes paid. Never the other way around. */
   pay: z.literal(true),
 });
 
@@ -43,24 +27,24 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = alterarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", "Só é possível marcar como pago.", 422, { requestId });
+  const parsed = updateSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", "It can only be marked as paid.", 422, { requestId });
   }
 
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  const { data: atual } = await supabase
+  const { data: current } = await supabase
     .from("financial_entries")
     .select("id, status, origin, amount_cents, direction")
     .eq("id", id)
     .maybeSingle();
-  if (!atual) return fail("not_found", "Lançamento não encontrado.", 404, { requestId });
+  if (!current) return fail("not_found", "Entry not found.", 404, { requestId });
 
-  if (atual.status === "paid") {
-    // Não é erro do usuário: ele clicou duas vezes. Devolver o mesmo desfecho é
-    // melhor que um 409 que a tela teria de explicar.
+  if (current.status === "paid") {
+    // It isn't the user's error: they clicked twice. Returning the same outcome is
+    // better than a 409 the screen would have to explain.
     return ok({ id, status: "paid", ja_pago: true }, { requestId });
   }
 
@@ -75,7 +59,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "financial_entry",
     resourceId: id,
     requestId,
-    metadata: { amount_cents: atual.amount_cents, direction: atual.direction },
+    metadata: { amount_cents: current.amount_cents, direction: current.direction },
   });
 
   return ok({ id, status: "paid" }, { requestId });
@@ -92,25 +76,25 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  const { data: atual } = await supabase
+  const { data: current } = await supabase
     .from("financial_entries")
     .select("id, status, origin, amount_cents")
     .eq("id", id)
     .maybeSingle();
-  if (!atual) return fail("not_found", "Lançamento não encontrado.", 404, { requestId });
+  if (!current) return fail("not_found", "Entry not found.", 404, { requestId });
 
-  if (atual.status === "paid") {
+  if (current.status === "paid") {
     return fail(
       "conflict",
-      "Lançamento pago não se apaga. Para desfazer, registre um lançamento contrário.",
+      "A paid entry isn't deleted. To undo it, record an opposite entry.",
       409,
       { requestId },
     );
   }
-  if (atual.origin !== "manual") {
+  if (current.origin !== "manual") {
     return fail(
       "conflict",
-      "Este lançamento veio de uma comanda. Para desfazer, estorne a comanda.",
+      "This entry came from a tab. To undo it, reverse the tab.",
       409,
       { requestId },
     );
@@ -124,7 +108,7 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "financial_entry",
     resourceId: id,
     requestId,
-    metadata: { amount_cents: atual.amount_cents },
+    metadata: { amount_cents: current.amount_cents },
   });
 
   return ok({ id, removed: true }, { requestId });

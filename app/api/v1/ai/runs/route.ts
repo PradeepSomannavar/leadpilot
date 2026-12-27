@@ -1,70 +1,51 @@
-/**
- * GET /api/v1/ai/runs — as execuções de IA, com o que deu errado.
- *
- * A tela de uso (`/app/ai/usage`) responde "quanto gastei". Esta responde "o que
- * aconteceu, e por que falhou" — que é outra pergunta e não tinha lugar nenhum.
- *
- * Filtros: ponto (`purpose`), status, provedor. O eixo principal é o ponto,
- * porque é assim que o operador pensa depois de configurar o painel: "troquei o
- * modelo do classificador de estágio, está funcionando?".
- */
+/** GET /api/v1/ai/runs — the AI executions, with what went wrong. */
 import { z } from "zod";
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { PROVEDOR_DO_JEV } from "@/lib/ai/decisao/credencial";
-import { CONFERENCIA_DE_CAMPO, PEDIDOS_DO_CLIENTE, rotuloDaChamadaDoJev } from "@/lib/ai/decisao/tarefas";
+import { JEV_PROVIDER } from "@/lib/ai/decision/credential";
+import { FIELD_CHECK, CUSTOMER_REQUESTS, jevCallLabel } from "@/lib/ai/decision/tasks";
 import {
-  JEV_FALHOU_AO_LADO,
-  JEV_FALHOU_E_A_IA_COBRIU,
-  JEV_FALHOU_SEM_RESERVA,
-  O_QUE_FAZER_DO_JEV,
-} from "@/lib/ai/decisao/textos";
-import { rotuloDoProvedor } from "@/lib/ai/pontos/provedores";
-import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
-import { EXPLICACAO_DA_ORIGEM, type OrigemDaEscolha } from "@/lib/ai/pontos/resolver";
+  JEV_FAILED_IN_PARALLEL,
+  JEV_FAILED_AI_TOOK_OVER,
+  JEV_FAILED_WITHOUT_FALLBACK,
+  JEV_NEXT_STEPS,
+} from "@/lib/ai/decision/text";
+import { providerLabel } from "@/lib/ai/points/providers";
+import { POINT_BY_ID } from "@/lib/ai/points/record";
+import { SOURCE_EXPLANATION, type ChoiceSource } from "@/lib/ai/points/resolver";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * O que fazer a respeito, por código de erro.
- *
- * O `error_code` já é normalizado no seam pela AÇÃO que o problema exige. Aqui
- * essa ação vira frase — porque um painel que mostra `credencial_recusada` e
- * para por aí devolve ao operador o mesmo trabalho de adivinhação que ele tinha
- * antes de a tela existir.
- */
-const O_QUE_FAZER: Record<string, string> = {
+/** What to do about it, per error code. */
+const WHAT_TO_DO: Record<string, string> = {
   credencial_recusada:
-    "O provedor não aceitou a chave. Confira se ela ainda é válida em Credenciais — chaves são revogadas ou expiram.",
+    "The provider didn't accept the key. Check whether it's still valid in Credentials — keys get revoked or expire.",
   modelo_inexistente:
-    "O modelo escolhido não existe mais nesse provedor. Escolha outro no painel de Provedores.",
+    "The chosen model no longer exists with that provider. Choose another one in the Providers panel.",
   limite_ou_saldo:
-    "O provedor recusou por limite de uso ou saldo. Verifique o faturamento na conta do provedor.",
+    "The provider declined due to a usage limit or balance. Check the billing on the provider's account.",
   provedor_indisponivel:
-    "O provedor está fora do ar ou demorou demais. Costuma se resolver sozinho; se persistir, troque de provedor nesse ponto.",
+    "The provider is down or took too long. It usually resolves itself; if it persists, switch providers for this point.",
   modelo_sem_ferramentas:
-    "O modelo escolhido não sabe usar as ferramentas do CRM. Troque por um que saiba, no painel de Provedores.",
-  // A única linha desta tabela em que o produto parou de propósito. Ela existe
-  // porque o `throw` do gate de orçamento caía FORA do `try` que grava a falha:
-  // a tela que nasceu para explicar o silêncio da IA nunca mostrava o único
-  // caso em que o silêncio é intencional.
+    "The chosen model doesn't know how to use the CRM's tools. Switch to one that does, in the Providers panel.",
+  // The only row in this table where the product stopped on purpose.
   orcamento_esgotado:
-    "A IA parou porque o gasto do mês atingiu o limite que você definiu. Ajuste o limite (ou desligue a parada) em Uso de IA › Orçamento.",
-  // A outra recusa deliberada: o ponto aponta para um endereço escolhido pela
-  // empresa, e a chave que ia junto era a da instalação (decisão 22-a).
+    "The AI stopped because this month's spend hit the limit you set. Adjust the limit (or turn off the stop) in AI Usage › Budget.",
+  // The other deliberate refusal: the point targets an address chosen by the
+  // company, and the key that went with it was the installation's (decision 22-a).
   endereco_exige_chave_da_empresa:
-    "A chamada foi recusada porque este ponto usa um endereço próprio e a empresa não tem chave cadastrada para ele — a chave da instalação não vai para endereço escolhido pela empresa. Cadastre a chave da empresa em Agente de IA › Provedores, ou tire o endereço próprio do ponto.",
+    "The call was declined because this point uses a custom address and the company doesn't have a key registered for it — the installation's key isn't sent to an address chosen by the company. Register the company's key in AI Agent › Providers, or remove the custom address from the point.",
   erro_desconhecido:
-    "Não conseguimos classificar esta falha. A mensagem original do provedor está abaixo.",
-  // As falhas do Jev (`jev_*`), escritas junto do cliente dele.
-  ...O_QUE_FAZER_DO_JEV,
+    "We couldn't classify this failure. The provider's original message is below.",
+  // Jev's failures (`jev_*`), written next to its own client.
+  ...JEV_NEXT_STEPS,
 };
 
-interface LinhaDeExecucao {
+interface ExecutionRow {
   id: string;
   purpose: string;
   provider: string;
@@ -81,11 +62,11 @@ interface LinhaDeExecucao {
   created_at: string;
 }
 
-const filtrosDaQuery = z.object({
+const queryFilters = z.object({
   purpose: z.string().min(1).max(64).optional(),
   status: z.enum(["ok", "erro"]).optional(),
-  // O cabeçalho desta rota prometia o filtro por provedor desde o primeiro dia,
-  // e ele não existia: `?provider=` era descartado e a lista vinha inteira.
+  // This route's header promised the provider filter from day one,
+  // and it didn't exist: `?provider=` was dropped and the list came whole.
   provider: z.string().min(1).max(64).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(100),
 });
@@ -93,18 +74,16 @@ const filtrosDaQuery = z.object({
 export async function GET(req: NextRequest): Promise<Response> {
   const authz = await requireRole("manager", { resource: "ai_runs" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
-  // Zod na query string, como a rota irmã de uso já faz. `Math.min(Number(…))`
-  // não valida nada: `?limit=abc` virava `NaN` e `?limit=-5` passava direto,
-  // o PostgREST recusava, e o erro dele voltava como **500** com a mensagem
-  // crua no corpo — resposta de servidor para um erro do cliente.
-  const filtros = filtrosDaQuery.safeParse(Object.fromEntries(new URL(req.url).searchParams));
-  if (!filtros.success) {
-    return fail("invalid_query", t("filtros inválidos"), 422, { details: filtros.error.issues });
+  // Zod on the query string, as the sibling usage route already does. `Math.min(Number(…))`
+  // validates nothing:
+  const filters = queryFilters.safeParse(Object.fromEntries(new URL(req.url).searchParams));
+  if (!filters.success) {
+    return fail("invalid_query", t("invalid filters"), 422, { details: filters.error.issues });
   }
-  const { purpose, status, provider, limit: limite } = filtros.data;
+  const { purpose, status, provider, limit: limitCount } = filters.data;
 
   const db = await createClient();
   let q = db
@@ -114,15 +93,14 @@ export async function GET(req: NextRequest): Promise<Response> {
     )
     .eq("organization_id", org.orgId)
     .order("created_at", { ascending: false })
-    .limit(limite);
+    .limit(limitCount);
 
   if (purpose) q = q.eq("purpose", purpose);
   if (status) q = q.eq("status", status);
-  // "Só o Jev" inclui as linhas da reserva que o cobriu: são as que o cartão
-  // conta em "Vezes que a IA de sempre cobriu o Jev", e o link do cartão traz
-  // para cá. Filtrar só pelo provedor escondia justamente elas.
-  if (provider === PROVEDOR_DO_JEV) {
-    q = q.or(`provider.eq.${PROVEDOR_DO_JEV},origem_da_escolha.eq.reserva_do_jev`);
+  // "Only Jev" includes the rows of the backup that covered it: they're what the card
+  // counts in "Times your usual AI covered for Jev", and the card's link brings …
+  if (provider === JEV_PROVIDER) {
+    q = q.or(`provider.eq.${JEV_PROVIDER},origem_da_escolha.eq.reserva_do_jev`);
   } else if (provider) {
     q = q.eq("provider", provider);
   }
@@ -130,75 +108,62 @@ export async function GET(req: NextRequest): Promise<Response> {
   const { data, error } = await q;
   if (error) return fail("query_failed", error.message, 500);
 
-  const execucoes = ((data ?? []) as LinhaDeExecucao[]).map((l) => {
-    const ponto = PONTO_POR_ID.get(l.purpose);
-    // As chamadas do Jev sem ponto (os pedidos, a conferência de campo) têm o porquê delas.
-    const chamadaSemPonto = [PEDIDOS_DO_CLIENTE, CONFERENCIA_DE_CAMPO].find((c) => c.purpose === l.purpose);
+  const executions = ((data ?? []) as ExecutionRow[]).map((l) => {
+    const point = POINT_BY_ID.get(l.purpose);
+    // Jev's calls without a point (the requests, the field check) have their own reason.
+    const callWithoutPoint = [CUSTOMER_REQUESTS, FIELD_CHECK].find((c) => c.purpose === l.purpose);
     return {
       ...l,
-      // O nome de gente do ponto. Sem isto a tela mostraria `flywheel_judge`, e
-      // o operador não tem por que saber o que é isso. A chamada do Jev que não
-      // é de ponto nenhum (os pedidos do cliente) tem o nome dela.
-      pontoRotulo: ponto?.rotulo ?? rotuloDaChamadaDoJev(l.purpose) ?? l.purpose,
-      // "typesafe" na coluna, "Jev (TypeSafe AI)" na tela.
-      provedorRotulo: rotuloDoProvedor(l.provider) ?? l.provider,
-      // A consequência daquele ponto falhar, que é o que liga uma linha de log
-      // a algo que a pessoa já viu acontecer no negócio dela. Só em `erro`, e
-      // só quando alguém ficou sem decisão. Não ficou em dois casos:
-      //  - `jev_cobriu`: a IA de sempre caiu em observação, mas a nota do Jev
-      //    já estava na mão e decidiu;
-      //  - `jev_observacao`: o Jev falhou numa tarefa do turno (a manipulação,
-      //    o roteador, a resposta ao follow-up) — o turno seguiu como sem ele;
-      //  - `reserva_do_jev` numa linha de erro: o roteador decidindo, e a IA de
-      //    sempre escolheu o agente no lugar do Jev;
-      //  - `economico_coberto_pela_reserva`: o modelo econômico foi recusado e a
-      //    mesma chamada se repetiu no modelo de antes.
-      // A falha do Jev com origem `jev` é a do clima sem reserva: aí é real.
+      // The point's human name. Without it the screen would show `flywheel_judge`, and
+      // the operator has no reason to know what that is.
+      pontoRotulo: point?.rotulo ?? jevCallLabel(l.purpose) ?? l.purpose,
+      // "typesafe" in the column, "Jev (TypeSafe AI)" on the screen.
+      provedorRotulo: providerLabel(l.provider) ?? l.provider,
+      // The consequence of that point failing, which is what links a log row
+      // to something the person has already seen happen in their business.
       consequencia:
         l.status === "erro" &&
         l.origem_da_escolha !== "jev_cobriu" &&
         l.origem_da_escolha !== "jev_observacao" &&
         l.origem_da_escolha !== "reserva_do_jev" &&
         l.origem_da_escolha !== "economico_coberto_pela_reserva"
-          ? (ponto?.sintomaDeFalha ?? null)
+          ? (point?.sintomaDeFalha ?? null)
           : null,
-      oQueFazer: l.status === "erro" ? (O_QUE_FAZER[l.error_code ?? ""] ?? null) : null,
-      // Nas linhas de falha do Jev, a frase da origem ("O Jev decidiu.", "O Jev
-      // observou…") seria falsa — ele não respondeu. As chamadas sem ponto têm as
-      // delas: nos pedidos ele não decide nem compara, e sem ele vale a regra; na
-      // conferência de campo, sem ele o campo é gravado como antes.
+      oQueFazer: l.status === "erro" ? (WHAT_TO_DO[l.error_code ?? ""] ?? null) : null,
+      // On Jev's failure rows, the origin's sentence ("Jev decided.", "Jev
+      // observed…") would be false — it didn't answer.
       porQueEsteModelo:
-        chamadaSemPonto !== undefined
+        callWithoutPoint !== undefined
           ? l.status === "erro"
-            ? chamadaSemPonto.porQueNaFalha
-            : chamadaSemPonto.porQue
+            ? callWithoutPoint.porQueNaFalha
+            : callWithoutPoint.porQue
           : l.status === "erro" && l.origem_da_escolha === "jev"
-          ? JEV_FALHOU_SEM_RESERVA
+          ? JEV_FAILED_WITHOUT_FALLBACK
           : l.status === "erro" && l.origem_da_escolha === "jev_observacao"
-            ? JEV_FALHOU_AO_LADO
+            ? JEV_FAILED_IN_PARALLEL
             : l.status === "erro" && l.origem_da_escolha === "reserva_do_jev"
-              ? JEV_FALHOU_E_A_IA_COBRIU
+              ? JEV_FAILED_AI_TOOK_OVER
             : l.origem_da_escolha
-              ? (EXPLICACAO_DA_ORIGEM[l.origem_da_escolha as OrigemDaEscolha] ?? null)
+              ? (SOURCE_EXPLANATION[l.origem_da_escolha as ChoiceSource] ?? null)
               : null,
     };
   });
 
-  // O resumo existe para a tela abrir respondendo "está tudo bem?" antes de
-  // obrigar a ler cem linhas.
-  const erros = execucoes.filter((e) => e.status === "erro");
-  const porCodigo = new Map<string, number>();
-  for (const e of erros) porCodigo.set(e.error_code ?? "?", (porCodigo.get(e.error_code ?? "?") ?? 0) + 1);
+  // The summary exists so the screen opens answering "is everything fine?" before
+  // forcing you to read a hundred rows.
+  const errors = executions.filter((e) => e.status === "erro");
+  const byCode = new Map<string, number>();
+  for (const e of errors) byCode.set(e.error_code ?? "?", (byCode.get(e.error_code ?? "?") ?? 0) + 1);
 
   return ok({
-    execucoes,
+    execucoes: executions,
     resumo: {
-      total: execucoes.length,
-      erros: erros.length,
-      porCodigo: [...porCodigo.entries()].map(([codigo, quantas]) => ({
-        codigo,
-        quantas,
-        oQueFazer: O_QUE_FAZER[codigo] ?? null,
+      total: executions.length,
+      erros: errors.length,
+      porCodigo: [...byCode.entries()].map(([code, count]) => ({
+        codigo: code,
+        quantas: count,
+        oQueFazer: WHAT_TO_DO[code] ?? null,
       })),
     },
   });

@@ -11,18 +11,6 @@ import {
   seedPlatformPlaybook,
 } from "@/lib/agent-engine/agent/playbook-seed";
 
-/**
- * Seed da camada platform no boot do worker (fix self-host: sem ele, o 1º
- * inbound_turn de todo clone morre "ponteiro da camada plataforma ausente").
- *
- * Congela, contra o PG efêmero do test-db.sh (baseline aplicado):
- *   1. estado limpo → seed 2x = exatamente +1 versão e 1 ponteiro, e
- *      loadPlaybook PARA de lançar;
- *   2. regra dura nº 10: ponteiro existente + arquivo divergente → seed não
- *      muda NADA (nem versão nova, nem ponteiro movido);
- *   3. concorrência: 2 seeds simultâneos (2 workers subindo) = 1 seed só.
- */
-
 const container = process.env.TEST_DB_CONTAINER;
 if (!container) {
   throw new Error("TEST_DB_CONTAINER not set — rode via `pnpm test:invariants` (scripts/test-db.sh)");
@@ -34,7 +22,7 @@ const pool = new pg.Pool({
   max: 4,
 });
 
-// Org qualquer: loadPlaybook só a usa como filtro das camadas tenant/campaign.
+
 const ORG = "cccccccc-0000-4000-8000-000000000001";
 
 async function platformState(): Promise<{ versions: number; pointerVersionId: string | null }> {
@@ -53,20 +41,20 @@ async function deletePlatformPointer(): Promise<void> {
 }
 
 beforeAll(async () => {
-  // Estado "self-host limpo": sem ponteiro global. Versões antigas podem
-  // sobrar de outros testes — as asserções são por DELTA, não por absoluto.
+
+
   await deletePlatformPointer();
 });
 
 afterAll(async () => {
-  // Deixa o banco num estado válido pros demais arquivos (ponteiro presente).
+
   await seedPlatformPlaybook(pool);
   await pool.end();
 });
 
 describe("seedPlatformPlaybook (boot do worker, self-host)", () => {
-  it("estado limpo: loadPlaybook lança; seed 2x = +1 versão, 1 ponteiro; loadPlaybook para de lançar", async () => {
-    await expect(loadPlaybook(pool, ORG)).rejects.toThrow(/ponteiro da camada plataforma ausente/);
+  it("clean state: loadPlaybook launches; seed 2x = +1 version, 1 pointer; loadPlaybook stops launching", async () => {
+    await expect(loadPlaybook(pool, ORG)).rejects.toThrow(/platform layer pointer missing/);
 
     const before = await platformState();
     expect(before.pointerVersionId).toBeNull();
@@ -84,15 +72,15 @@ describe("seedPlatformPlaybook (boot do worker, self-host)", () => {
     expect(loaded.versionIds.platform).toBe(after.pointerVersionId);
   });
 
-  it("regra dura nº 10: ponteiro existente + arquivo divergente → seed não muda NADA", async () => {
+  it("hard rule #10: existing pointer + divergent file → seed changes NOTHING", async () => {
     const before = await platformState();
     expect(before.pointerVersionId).not.toBeNull();
 
     const dir = mkdtempSync(path.join(tmpdir(), "playbook-seed-"));
-    const divergente = path.join(dir, "platform.md");
-    writeFileSync(divergente, "## Divergente\n\nConteúdo que NUNCA pode entrar sozinho no banco.\n");
+    const divergent = path.join(dir, "platform.md");
+    writeFileSync(divergent, "## Divergente\n\nConteúdo que NUNCA pode entrar sozinho no banco.\n");
 
-    await expect(seedPlatformPlaybook(pool, { filePath: divergente })).resolves.toBe("kept");
+    await expect(seedPlatformPlaybook(pool, { filePath: divergent })).resolves.toBe("kept");
 
     const after = await platformState();
     expect(after.versions).toBe(before.versions);
@@ -103,7 +91,7 @@ describe("seedPlatformPlaybook (boot do worker, self-host)", () => {
     expect(rows.length).toBe(0);
   });
 
-  it("concorrência: 2 workers subindo ao mesmo tempo = exatamente 1 seed", async () => {
+  it("competition: 2 workers rising at the same time = exactly 1 seed", async () => {
     await deletePlatformPointer();
     const before = await platformState();
 

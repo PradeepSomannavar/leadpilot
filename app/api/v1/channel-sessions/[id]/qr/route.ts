@@ -1,33 +1,12 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET /api/v1/channel-sessions/[id]/qr — proxy do QR de UM canal específico.
- *
- * Como o onboarding, faz proxy do WAHA para o browser poder <img src="..." />
- * sem expor a API key — mas resolve a sessão por `id` (multi-número), não pelo
- * nome derivado do org. organization_id vem da sessão autenticada.
- *
- * Canal EXCLUÍDO (arquivado) é recusado aqui, e não lá no WAHA. Escanear um QR é
- * o ato que RELIGA um número: se ele aparecer para um canal arquivado, o operador
- * pareia o aparelho e a linha continua arquivada — o mesmo "vivo e surdo" que a
- * rota de reconectar recusa, só que consumado no celular, fora do nosso alcance.
- *
- * Hoje o WAHA responderia 404 (a exclusão deslogou e apagou a sessão lá), mas
- * essa é uma correção EMPRESTADA do estado de um sistema externo, não uma decisão
- * nossa: basta a sessão sobreviver do outro lado para o QR voltar a aparecer.
- * Quem resolve um canal para religá-lo decide sobre `archived_at` — as três rotas
- * irmãs (conectar oficial, reconectar, retomar o onboarding) decidem, esta
- * faltava.
- *
- * Canal OFICIAL também não passa daqui: ele não tem sessão no transporte (nem QR
- * a mostrar), e o `null` seguia para a URL como se fosse nome de sessão.
- */
+/** GET /api/v1/channel-sessions/[id]/qr — proxies the QR code for ONE specific channel. */
 import { NextResponse } from "next/server";
 
 import { loadAuthUser } from "@/lib/auth/server";
-import { orgAtivaDaApi } from "@/lib/auth/require-role";
+import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { ARCHIVED_AT, queryTolerantToMissingArchived } from "@/lib/channels/archived";
 import { createClient } from "@/lib/supabase/server";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -40,46 +19,42 @@ export async function GET(
   const { id } = await params;
 
   const user = await loadAuthUser();
-  if (!user) return comIdDaRequisicao(new NextResponse(null, { status: 401 }), _req);
-  const ativa = await orgAtivaDaApi(user);
-  if (!ativa.ok) return ativa.response;
-  const activeOrg = ativa.org;
-  if (!activeOrg) return comIdDaRequisicao(new NextResponse(null, { status: 403 }), _req);
+  if (!user) return withRequestId(new NextResponse(null, { status: 401 }), _req);
+  const activeResult = await apiActiveOrganization(user);
+  if (!activeResult.ok) return activeResult.response;
+  const activeOrg = activeResult.org;
+  if (!activeOrg) return withRequestId(new NextResponse(null, { status: 403 }), _req);
 
   const supabase = await createClient();
-  const buscar = (colunas: string) =>
+  const querySession = (columns: string) =>
     supabase
       .from("channel_sessions")
-      .select(colunas)
+      .select(columns)
       .eq("organization_id", activeOrg.orgId)
       .eq("id", id)
       .maybeSingle();
-  // Tolerante à coluna ausente: num clone sem a migration 0106 nada está
-  // arquivado, e exigir a coluna aqui apagaria o QR de quem está pareando agora
-  // — o passo mais frágil da primeira instalação.
+  // Tolerant of a missing column: on a clone without migration 0106, nothing is
+  // archived, and requiring the column here would remove the QR from someone pairing now …
   const { data: sessionRaw } = await queryTolerantToMissingArchived(
-    () => buscar(`waha_session_name, ${ARCHIVED_AT}`),
-    () => buscar("waha_session_name"),
+    () => querySession(`waha_session_name, ${ARCHIVED_AT}`),
+    () => querySession("waha_session_name"),
   );
   const session = sessionRaw as {
     waha_session_name: string | null;
     archived_at?: string | null;
   } | null;
-  if (!session) return comIdDaRequisicao(new NextResponse(null, { status: 404 }), _req);
-  // 409, não 404: o canal ESTÁ na organização — foi excluído. O corpo é vazio
-  // porque quem consome isto é um <img>; o cabeçalho é para quem depura.
+  if (!session) return withRequestId(new NextResponse(null, { status: 404 }), _req);
+  // 409, not 404: the channel EXISTS in the organization — it was deleted. The body is empty
+  // because this is consumed by an <img>; the header is for whoever is debugging.
   if (session.archived_at) {
-    return comIdDaRequisicao(new NextResponse(null, {
+    return withRequestId(new NextResponse(null, {
       status: 409,
       headers: { "x-channel-state": "archived" },
     }), _req);
   }
-  // Canal oficial não pareia por QR: `waha_session_name` é NULL nele por CHECK.
-  // Afirmar `string` aqui (era um cast) só adiava a mentira até a URL, que virava
-  // `/api/null/auth/qr` — 404 do transporte, indistinguível de "o QR ainda não
-  // ficou pronto", que é exatamente o estado em que a tela fica insistindo.
+  // Official channels don't pair by QR: `waha_session_name` is NULL due to a CHECK constraint.
   if (!session.waha_session_name) {
-    return comIdDaRequisicao(new NextResponse(null, {
+    return withRequestId(new NextResponse(null, {
       status: 409,
       headers: { "x-channel-state": "no-session" },
     }), _req);
@@ -88,7 +63,7 @@ export async function GET(
   const baseUrl = process.env.WAHA_API_BASE_URL;
   const apiKey = process.env.WAHA_API_KEY;
   if (!baseUrl || !apiKey || apiKey === "dev_plaintext_change_me") {
-    return comIdDaRequisicao(new NextResponse(null, { status: 503 }), _req);
+    return withRequestId(new NextResponse(null, { status: 503 }), _req);
   }
 
   const upstream = await fetch(
@@ -96,7 +71,7 @@ export async function GET(
     { headers: { "X-Api-Key": apiKey }, cache: "no-store" },
   );
   if (!upstream.ok) {
-    return comIdDaRequisicao(new NextResponse(null, {
+    return withRequestId(new NextResponse(null, {
       status: upstream.status,
       headers: { "x-waha-status": String(upstream.status) },
     }), _req);
@@ -104,7 +79,7 @@ export async function GET(
 
   const ct = upstream.headers.get("content-type") ?? "image/png";
   const buf = await upstream.arrayBuffer();
-  return comIdDaRequisicao(new NextResponse(buf, {
+  return withRequestId(new NextResponse(buf, {
     status: 200,
     headers: { "content-type": ct, "cache-control": "no-store, max-age=0" },
   }), _req);

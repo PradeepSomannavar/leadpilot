@@ -1,13 +1,5 @@
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
-/**
- * GET /api/v1/integrations/nuvemshop/callback
- *
- * OAuth callback. Validates state, exchanges code for token, encrypts it,
- * upserts tenant_integrations, and registers the 8 mandatory webhooks.
- *
- * Failure modes redirect back to the UI with `?error=<code>`. The action is
- * audited either way.
- */
+/** GET /api/v1/integrations/nuvemshop/callback */
 
 import { randomBytes, randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
@@ -18,13 +10,13 @@ import { getConfig, SUBSCRIBED_EVENTS, eventToSlug } from "@/lib/nuvemshop/confi
 import { exchangeCodeForToken } from "@/lib/nuvemshop/oauth";
 import { NuvemshopApiClient } from "@/lib/nuvemshop/api-client";
 import { verifyState } from "@/lib/nuvemshop/state";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
 function redirectTo(path: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  return comIdDaRequisicao(NextResponse.redirect(new URL(path, base)), req);
+  return withRequestId(NextResponse.redirect(new URL(path, base)), req);
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -59,12 +51,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
   const admin = createAdminClient();
 
-  // O retorno vale UMA vez: o nonce do `state` é queimado ANTES da troca, na
-  // mesma tabela e pela mesma razão do callback do Google Agenda
-  // (`app/api/v1/agenda/google/callback/route.ts`). Todo `state` emitido hoje
-  // carrega a pessoa (`connectNuvemshop`); sem ela não há linha a gravar, e
-  // sem gravar não há uso único a garantir — recusa, como qualquer outro erro.
-  const { error: erroDoNonce } = state.userId
+  // The callback is single-use: consume the `state` nonce BEFORE the exchange,
+  // in the same table and for the same reason as the Google Calendar callback …
+  const { error: nonceError } = state.userId
     ? await admin.from("calendar_oauth_nonces").insert({
         nonce: state.nonce,
         organization_id: state.orgId,
@@ -72,11 +61,11 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
         expira_em: new Date(state.expMs).toISOString(),
       })
     : { error: { code: "sem_pessoa" } };
-  if (erroDoNonce) {
+  if (nonceError) {
     await audit({
       action: "nuvemshop.oauth_failed",
       organizationId: state.orgId,
-      metadata: { reason: erroDoNonce.code === "23505" ? "state_reused" : "nonce_unavailable" },
+      metadata: { reason: nonceError.code === "23505" ? "state_reused" : "nonce_unavailable" },
     });
     return redirectTo(`/app/integrations/nuvemshop?error=invalid_state`, req);
   }
@@ -95,10 +84,7 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const { accessToken, scope, storeId } = tokenRes;
 
   // Encrypt access token + webhook secret (we keep the client_secret in env, but
-  // tenant_integrations.webhook_secret_encrypted is NOT NULL — we store the
-  // app's client_secret encrypted so the webhook handler can read it via the
-  // same per-row decrypt path used by other providers). This also keeps the
-  // door open for per-tenant rotation later.
+  // tenant_integrations.webhook_secret_encrypted is NOT NULL — we store the …
   const encrypted = await admin.rpc("fn_encrypt_oauth", { plaintext: accessToken });
   if (encrypted.error || !encrypted.data) {
     await audit({
@@ -175,10 +161,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     .eq("organization_id", state.orgId)
     .eq("provider", "nuvemshop");
 
-  // CARGA INICIAL DO CATÁLOGO. Sem ela, a loja recém-conectada só ganhava
-  // material quando alguém editasse um produto — e o acervo do agente ficava
-  // vazio enquanto a tela dizia "conectado". O worker trata este evento
-  // listando a loja inteira, que é o único modo que `pedacosDeCatalogo` tem.
+  // INITIAL CATALOG LOAD. Without it, a newly connected store only got
+  // catalog content when someone edited a product — and the agent's collection stayed …
   const { error: backfillErr } = await admin.rpc("emit_event", {
     p_event_type: "nuvemshop.product_synced",
     p_entity_kind: "nuvemshop_integration",
@@ -188,8 +172,8 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     p_organization_id: state.orgId,
   });
   if (backfillErr) {
-    // Não derruba a conexão: ela está feita, e o catálogo pode ser
-    // sincronizado depois. O que não pode é a falha passar em silêncio.
+    // Keep the established connection: the catalog can be synced later.
+    // What matters is that the failure does not go unnoticed.
     console.error("[nuvemshop.callback] carga inicial não enfileirada", backfillErr.message);
   }
 

@@ -1,0 +1,218 @@
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { z } from "zod";
+
+import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
+import { logger } from "@/lib/logger";
+
+import { decrypt } from "../cipher";
+
+
+export const MAX_SERVERS_PER_AGENT = 5;
+
+export const AUTH_MODES = ["nenhuma", "chave_estatica", "oauth_por_contato"] as const;
+export type AuthMode = (typeof AUTH_MODES)[number];
+
+
+export const OauthMetadataSchema = z.object({
+  /** O `resource` (RFC 8707) — o identificador do servidor MCP no authorization server. */
+  recurso: z.url(),
+  emissor: z.url(),
+  authorization_endpoint: z.url(),
+  token_endpoint: z.url(),
+  registration_endpoint: z.url().optional(),
+  revocation_endpoint: z.url().optional(),
+  escopos_suportados: z.array(z.string()).default([]),
+
+  cliente_dinamico: z.boolean().default(false),
+  /**
+   * `token_endpoint_auth_methods_supported` do AS. `["none"]` = só cliente
+   * público: o Deskcomm nunca manda segredo, mesmo que haja um gravado.
+   */
+  metodos_no_token: z.array(z.string()).optional(),
+
+  descoberto_em: z.string(),
+  /**
+   * O que um turno com token de contato já viu o servidor anunciar (só nome,
+   * descrição e `readOnlyHint` — nunca dado).
+   */
+  ferramentas_vistas: z
+    .array(z.object({ name: z.string(), description: z.string().optional(), somenteLeitura: z.boolean().optional() }))
+    .max(200)
+    .optional(),
+});
+export type OauthMetadata = z.infer<typeof OauthMetadataSchema>;
+
+/** O servidor como o runtime e a tela o entendem (sem segredo). */
+export interface AgentServer {
+  id: string;
+  organizationId: string;
+  agentId: string;
+  nome: string;
+  slug: string;
+  endpoint: string;
+  modo: AuthMode;
+  chaveLast4: string | null;
+  oauthClientId: string | null;
+  temClientSecret: boolean;
+  oauth: OauthMetadata | null;
+  escoposPedidos: string[];
+  escritaDelegada: boolean;
+  retencaoHoras: number;
+  ativo: boolean;
+}
+
+/** O mesmo servidor com os segredos abertos — só para quem vai falar com ele. */
+export interface AgentServerWithSecret extends AgentServer {
+  chave: string | null;
+  oauthClientSecret: string | null;
+}
+
+export const SERVER_COLUMNS =
+  "id, organization_id, agent_id, nome, slug, endpoint, modo_autenticacao, chave_encrypted, chave_iv, chave_tag, chave_last4, oauth_client_id, oauth_client_secret_encrypted, oauth_client_secret_iv, oauth_client_secret_tag, oauth_metadados, escopos_pedidos, escrita_delegada, retencao_apos_encerramento_horas, ativo";
+
+
+export function readServerRow(row: Record<string, unknown>): AgentServerWithSecret | null {
+  const mode = row.modo_autenticacao;
+  if (typeof row.id !== "string" || !AUTH_MODES.includes(mode as AuthMode)) {
+    return null;
+  }
+  const oauth = OauthMetadataSchema.safeParse(row.oauth_metadados);
+  return {
+    id: row.id,
+    organizationId: String(row.organization_id),
+    agentId: String(row.agent_id),
+    nome: String(row.nome),
+    slug: String(row.slug),
+    endpoint: String(row.endpoint),
+    modo: mode as AuthMode,
+    chaveLast4: typeof row.chave_last4 === "string" ? row.chave_last4 : null,
+    oauthClientId: typeof row.oauth_client_id === "string" ? row.oauth_client_id : null,
+    temClientSecret: row.oauth_client_secret_encrypted != null,
+    oauth: oauth.success ? oauth.data : null,
+    escoposPedidos: Array.isArray(row.escopos_pedidos) ? (row.escopos_pedidos as string[]) : [],
+    escritaDelegada: row.escrita_delegada === true,
+    retencaoHoras: typeof row.retencao_apos_encerramento_horas === "number" ? row.retencao_apos_encerramento_horas : 0,
+    ativo: row.ativo !== false,
+    chave: decrypt("chave", row),
+    oauthClientSecret: decrypt("oauth_client_secret", row),
+  };
+}
+
+/** Tira os segredos — o que pode ir para a tela, para o log e para a auditoria. */
+export function withoutSecret(s: AgentServerWithSecret): AgentServer {
+  const { chave: _key, oauthClientSecret: _secret, ...rest } = s;
+  return rest;
+}
+
+/**
+ * Os servidores de UM agente. Nunca lança: erro de leitura é `[]` (o turno
+ * segue com o catálogo compilado) com o motivo no log.
+ */
+export async function readAgentServers(
+  supabase: SupabaseClient,
+  organizationId: string,
+  agentId: string,
+  options?: { somenteAtivos?: boolean },
+): Promise<AgentServerWithSecret[]> {
+  let q = supabase
+    .from("ai_agent_mcp_servers")
+    .select(SERVER_COLUMNS)
+    .eq("organization_id", organizationId)
+    .eq("agent_id", agentId)
+    .order("created_at", { ascending: true })
+    .limit(MAX_SERVERS_PER_AGENT);
+  if (options?.somenteAtivos) q = q.eq("ativo", true);
+  const { data, error } = await q;
+  if (error) {
+    logger.warn("nao foi possivel ler os servidores MCP do agente", {
+      organization_id: organizationId,
+      error: error.message,
+    });
+    return [];
+  }
+  return ((data ?? []) as Record<string, unknown>[])
+    .map(readServerRow)
+    .filter((s): s is AgentServerWithSecret => s !== null);
+}
+
+/** Um servidor pelo id, sempre dentro da organização dada. */
+export async function readServer(
+  supabase: SupabaseClient,
+  organizationId: string,
+  serverId: string,
+): Promise<AgentServerWithSecret | null> {
+  const { data, error } = await supabase
+    .from("ai_agent_mcp_servers")
+    .select(SERVER_COLUMNS)
+    .eq("organization_id", organizationId)
+    .eq("id", serverId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return readServerRow(data as Record<string, unknown>);
+}
+
+
+
+const NAME_OF_PROTOCOL = /^[A-Za-z0-9_-]{1,64}$/;
+
+
+export function nameSlug(name: string): string {
+  const base = name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "")
+    .slice(0, 16);
+  return base === "" ? "mcp" : base;
+}
+
+
+export function modelFacingName(slug: string, nameRemote: string): string | null {
+  const name = `${slug}__${nameRemote}`;
+  return NAME_OF_PROTOCOL.test(name) ? name : null;
+}
+
+
+export function accessToolName(slug: string): string {
+  return `solicitar_acesso_${slug}`;
+}
+
+
+
+const scope = z.string().trim().regex(/^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/, "invalid scope");
+
+/** O que a action de cadastro recebe. `chave`/`clientSecret` vazios = manter o atual. */
+export const ServerInputSchema = z
+  .object({
+    nome: z.string().trim().min(1).max(80),
+    endpoint: z.url().max(2048),
+    modo: z.enum(AUTH_MODES),
+    chave: z.string().trim().max(4096).optional().default(""),
+    oauthClientId: z.string().trim().max(512).optional().default(""),
+    oauthClientSecret: z.string().trim().max(4096).optional().default(""),
+    escoposPedidos: z.array(scope).max(50).default([]),
+    escritaDelegada: z.boolean().default(false),
+    retencaoHoras: z.number().int().min(0).max(720).default(0),
+    ativo: z.boolean().default(true),
+  })
+  .strict()
+  .refine((e) => !e.escritaDelegada || e.modo === "oauth_por_contato", {
+    message: "escrita_delegada_so_com_oauth",
+    path: ["escritaDelegada"],
+  });
+export type ServerInput = z.infer<typeof ServerInputSchema>;
+
+/** O endereço é seguro para cadastrar? Mesma régua do servidor da organização: */
+export function checkServerEndpoint(endpoint: string): void {
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    throw new Error("unsafe_url:invalid");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("unsafe_url:invalid");
+  if (url.username !== "" || url.password !== "") throw new Error("unsafe_url:invalid");
+  if (url.search !== "" || url.hash !== "") throw new Error("unsafe_url:invalid");
+  assertSafeOutboundUrl(endpoint);
+}

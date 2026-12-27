@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { CamposDoVinculo, VINCULO_VAZIO, type Vinculo } from "@/components/crm-b2b/CamposDoVinculo";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/LinkFields";
 
 interface EmpresaEscolhida {
   id: string;
@@ -32,8 +32,7 @@ interface EmpresaEscolhida {
 
 /**
  * Campo Empresa da "Nova pessoa" (issue #3198): busca curta, sem diálogo por
- * cima do diálogo. Opcional — a pessoa pode nascer sem empresa e ser ligada
- * depois pela ficha.
+ * cima do diálogo.
  */
 function CampoEmpresa({
   valor,
@@ -80,7 +79,7 @@ function CampoEmpresa({
       <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2 text-sm">
         <span className="font-medium">{valor.nome}</span>
         <Button size="sm" variant="ghost" onClick={() => onChange(null)}>
-          {t("Trocar")}
+          {t("Switch")}
         </Button>
       </div>
     );
@@ -90,7 +89,7 @@ function CampoEmpresa({
       <Input
         value={busca}
         onChange={(e) => setBusca(e.target.value)}
-        placeholder={t("Buscar empresa por nome ou CNPJ")}
+        placeholder={t("Search company by name or tax ID")}
         autoComplete="new-password"
       />
       {opcoes.length > 0 ? (
@@ -135,7 +134,7 @@ export function PeopleListClient() {
   const [email, setEmail] = useState("");
   const [saving, setSaving] = useState(false);
   const [empresa, setEmpresa] = useState<EmpresaEscolhida | null>(null);
-  const [vinculo, setVinculo] = useState<Vinculo>(VINCULO_VAZIO);
+  const [vinculo, setVinculo] = useState<Relationship>(EMPTY_RELATIONSHIP);
   const [erroAoCriar, setErroAoCriar] = useState<string | null>(null);
 
   useEffect(() => {
@@ -180,11 +179,11 @@ export function PeopleListClient() {
       setFullName("");
       setEmail("");
       setEmpresa(null);
-      setVinculo(VINCULO_VAZIO);
+      setVinculo(EMPTY_RELATIONSHIP);
       void load();
     } else {
       const json = await res.json().catch(() => null);
-      setErroAoCriar((json?.error?.message as string | undefined) || t("Não foi possível salvar."));
+      setErroAoCriar((json?.error?.message as string | undefined) || t("Couldn't save."));
     }
   }
 
@@ -192,14 +191,14 @@ export function PeopleListClient() {
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold">{t("Pessoas")}</h1>
+          <h1 className="text-xl font-semibold">{t("People")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Decisores e contatos — telefones ficam em Contatos.")}
+            {t("Decision-makers and contacts — phone numbers stay in Contacts.")}
           </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 size-4" />
-          {t("Nova pessoa")}
+          {t("New person")}
         </Button>
       </div>
 
@@ -209,7 +208,7 @@ export function PeopleListClient() {
           className="pl-8"
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
-          placeholder={t("Buscar por nome ou e-mail")}
+          placeholder={t("Search by name or email")}
           autoComplete="new-password"
         />
       </div>
@@ -218,21 +217,21 @@ export function PeopleListClient() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("Nome")}</TableHead>
+              <TableHead>{t("Name")}</TableHead>
               <TableHead>E-mail</TableHead>
-              <TableHead>{t("Atualizado")}</TableHead>
+              <TableHead>{t("Updated")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={3}>{t("Carregando…")}</TableCell>
+                <TableCell colSpan={3}>{t("Loading…")}</TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={3} className="py-10 text-center text-muted-foreground">
                   <UserCircle className="mx-auto mb-2 size-8 opacity-40" />
-                  {t("Nenhuma pessoa ainda.")}
+                  {t("No people yet.")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -262,18 +261,18 @@ export function PeopleListClient() {
           setCreateOpen(aberto);
           if (!aberto) {
             setEmpresa(null);
-            setVinculo(VINCULO_VAZIO);
+            setVinculo(EMPTY_RELATIONSHIP);
             setErroAoCriar(null);
           }
         }}
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Nova pessoa")}</DialogTitle>
+            <DialogTitle>{t("New person")}</DialogTitle>
           </DialogHeader>
           <div className="grid gap-3">
             <div className="grid gap-1.5">
-              <Label>{t("Nome completo")}</Label>
+              <Label>{t("Full name")}</Label>
               <Input value={fullName} onChange={(e) => setFullName(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
@@ -281,10 +280,10 @@ export function PeopleListClient() {
               <Input value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label>{t("Empresa (opcional)")}</Label>
+              <Label>{t("Company (optional)")}</Label>
               <CampoEmpresa valor={empresa} onChange={setEmpresa} />
             </div>
-            {empresa ? <CamposDoVinculo valor={vinculo} onChange={setVinculo} /> : null}
+            {empresa ? <RelationshipFields valor={vinculo} onChange={setVinculo} /> : null}
             {erroAoCriar ? (
               <p className="text-sm text-destructive" role="alert">
                 {erroAoCriar}
@@ -297,14 +296,14 @@ export function PeopleListClient() {
               onClick={() => {
                 setCreateOpen(false);
                 setEmpresa(null);
-                setVinculo(VINCULO_VAZIO);
+                setVinculo(EMPTY_RELATIONSHIP);
                 setErroAoCriar(null);
               }}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button disabled={!fullName.trim() || saving} onClick={() => void create()}>
-              {t("Criar")}
+              {t("Create")}
             </Button>
           </DialogFooter>
         </DialogContent>

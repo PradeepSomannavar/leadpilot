@@ -2,21 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { lastLine, sql } from "./gov-helpers";
 
-/**
- * G4-00 — hardening (INB-07): 6 funções SECURITY DEFINER de ESCRITA NÃO podem
- * ser executáveis por `anon` (migration 0034). O ALTER DEFAULT PRIVILEGES do
- * baseline (paridade Supabase) concede EXECUTE a anon em toda função nova de
- * public, e `revoke from public` não cobre esse grant direto — sem o revoke
- * explícito o PostgREST as exporia como RPC à anon key pública.
- *
- * Prova SOB role `anon` REAL no container (set role anon + JWT vazio, o mesmo
- * shape do PostgREST anônimo) que cada função → permission denied, e que o
- * caminho service_role continua com EXECUTE (probe positivo).
- */
-
-// [nome, chamada com args dummy, assinatura regprocedure].
-// O permission denied acontece na resolução da função (antes do corpo), então
-// args dummy bastam. A assinatura exata é a que o revoke/regprocedure exige.
 const DEFINER_WRITE_FNS: ReadonlyArray<readonly [string, string, string]> = [
   [
     "fn_upsert_wa_contact",
@@ -46,8 +31,8 @@ const DEFINER_WRITE_FNS: ReadonlyArray<readonly [string, string, string]> = [
   ["fn_audit_log_row", "public.fn_audit_log_row()", "public.fn_audit_log_row()"],
 ];
 
-/** Executa a chamada sob role anon real; devolve o stderr do psql (permission denied esperado). */
-function callAsAnon(call: string): string {
+
+function callAnon(call: string): string {
   try {
     sql(`
       set role anon;
@@ -67,15 +52,15 @@ function hasExecute(role: string, signature: string): boolean {
   );
 }
 
-describe("G4-00 — hardening: anon sem EXECUTE em SECURITY DEFINER de escrita", () => {
-  it.each(DEFINER_WRITE_FNS)("%s → permission denied sob role anon", (_name, call) => {
-    const stderr = callAsAnon(call);
+describe("G4-00 — hardening: anon without EXECUTE in writing SECURITY DEFINER", () => {
+  it.each(DEFINER_WRITE_FNS)("%s → permission denied under role anon", (name, call) => {
+    const stderr = callAnon(call);
     expect(stderr).toContain("permission denied");
   });
 
   it.each(DEFINER_WRITE_FNS)(
-    "%s: EXECUTE revogado de anon, preservado em service_role (probe positivo)",
-    (_name, _call, signature) => {
+    "%s: EXECUTE revoked from anon, preserved in service_role (positive probe)",
+    (name, callLocal, signature) => {
       expect(hasExecute("anon", signature)).toBe(false);
       expect(hasExecute("service_role", signature)).toBe(true);
     },

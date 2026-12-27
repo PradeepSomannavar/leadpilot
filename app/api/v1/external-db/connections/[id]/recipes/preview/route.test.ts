@@ -1,12 +1,3 @@
-/**
- * Pré-visualização de receitas — rota. O que a prova precisa mostrar:
- *   - requireSupportWrite e requireRole("admin") são respeitados;
- *   - a organização vem da sessão;
- *   - instância inexistente → 404;
- *   - parâmetros de busca inválidos → 422;
- *   - fonte não liberada → fonte_nao_liberada (com dialeto dublê);
- *   - auditoria só com CONTAGENS, nenhum valor de linha no metadata.
- */
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,14 +17,14 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: deps.role }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.support }));
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: deps.admin }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 vi.mock("@/lib/ai/dispatcher/rate-limit", () => ({ checkRateLimit: deps.rate }));
-vi.mock("@/lib/external-db/receitas/instancias", () => ({
-  lerReceitasDoBanco: deps.receitas,
+vi.mock("@/lib/external-db/recipes/instances", () => ({
+  readRecipesFromDatabase: deps.receitas,
 }));
-vi.mock("@/lib/external-db/receitas/registro", () => ({ receitaDe: deps.receitaDe }));
-import type { receitaDe } from "@/lib/external-db/receitas/registro";
-vi.mock("@/lib/external-db/acesso", () => ({ abrirAcesso: deps.acessar }));
+vi.mock("@/lib/external-db/recipes/record", () => ({ receitaDe: deps.receitaDe }));
+import type { receitaDe } from "@/lib/external-db/recipes/record";
+vi.mock("@/lib/external-db/access", () => ({ openAccess: deps.acessar }));
 
 import { POST } from "./route";
 
@@ -41,22 +32,22 @@ const ORG = "11111111-1111-4111-8111-111111111111";
 const ID = "22222222-2222-4222-8222-222222222222";
 const INSTANCIA_ID = "33333333-3333-4333-8333-333333333333";
 
-function banco(resposta: { data: unknown; error?: unknown }) {
-  const visto: { select?: string; eq: Array<[string, unknown]> } = { eq: [] };
-  const cadeia: Record<string, unknown> = {};
-  cadeia.select = (cols: string) => ((visto.select = cols), cadeia);
-  cadeia.eq = (c: string, v: unknown) => (visto.eq.push([c, v]), cadeia);
-  cadeia.maybeSingle = async () => ({ data: resposta.data, error: resposta.error ?? null });
-  return { visto, client: { from: () => cadeia } };
+function database(response: { data: unknown; error?: unknown }) {
+  const seen: { select?: string; eq: Array<[string, unknown]> } = { eq: [] };
+  const chain: Record<string, unknown> = {};
+  chain.select = (cols: string) => ((seen.select = cols), chain);
+  chain.eq = (c: string, v: unknown) => (seen.eq.push([c, v]), chain);
+  chain.maybeSingle = async () => ({ data: response.data, error: response.error ?? null });
+  return { visto: seen, client: { from: () => chain } };
 }
 
-function post(corpo: unknown) {
+function post(body: unknown) {
   return new NextRequest(
     `http://localhost/api/v1/external-db/connections/${ID}/recipes/preview`,
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(corpo),
+      body: JSON.stringify(body),
     },
   );
 }
@@ -75,7 +66,7 @@ beforeEach(() => {
   deps.receitas.mockReturnValue({
     ok: true,
     instancias: [
-      { id: INSTANCIA_ID, receita: "woocommerce-produtos", rotulo: "Produtos", fixos: { prefixo: "wp_" }, ativa: true },
+      { id: INSTANCIA_ID, receita: "woocommerce-produtos", rotulo: "Products", fixos: { prefixo: "wp_" }, ativa: true },
     ],
   });
   deps.receitaDe.mockReturnValue({
@@ -105,7 +96,7 @@ beforeEach(() => {
 });
 
 describe("POST /connections/:id/recipes/preview", () => {
-  it("requireSupportWrite e requireRole('admin') são respeitados", async () => {
+  it("requireSupportWrite and requireRole('admin') are respected", async () => {
     deps.support.mockResolvedValue(new Response(null, { status: 403 }));
     const res = await POST(post({ instancia_id: INSTANCIA_ID }), ctx);
     expect(res.status).toBe(403);
@@ -118,17 +109,17 @@ describe("POST /connections/:id/recipes/preview", () => {
     expect(deps.support).toHaveBeenCalled();
   });
 
-  it("a organização vem da sessão (organization_id)", async () => {
-    const { visto, client } = banco({ data: { receitas: [INSTANCIA_ID], db_type: "mysql" } });
+  it("the organization comes from the session (organization_id)", async () => {
+    const { visto: seen, client } = database({ data: { receitas: [INSTANCIA_ID], db_type: "mysql" } });
     deps.admin.mockReturnValue(client);
     await POST(post({ instancia_id: INSTANCIA_ID, busca: { termos: ["camisa"] } }), ctx);
-    expect(visto.eq[0]).toEqual(["organization_id", ORG]);
-    expect(visto.eq[1]).toEqual(["id", ID]);
+    expect(seen.eq[0]).toEqual(["organization_id", ORG]);
+    expect(seen.eq[1]).toEqual(["id", ID]);
   });
 
-  it("instância inexistente → 404", async () => {
+  it("nonexistent instance → 404", async () => {
     deps.receitas.mockReturnValue({ ok: true, instancias: [] });
-    const { client } = banco({ data: { receitas: [], db_type: "mysql" } });
+    const { client } = database({ data: { receitas: [], db_type: "mysql" } });
     deps.admin.mockReturnValue(client);
 
     const res = await POST(post({ instancia_id: "00000000-0000-0000-0000-000000000000" }), ctx);
@@ -137,7 +128,7 @@ describe("POST /connections/:id/recipes/preview", () => {
     expect(deps.acessar).not.toHaveBeenCalled();
   });
 
-  it("parâmetros de busca inválidos → 422", async () => {
+  it("invalid search parameters → 422", async () => {
     deps.receitaDe.mockReturnValue({
       id: "woocommerce-produtos",
       motores: ["mysql"],
@@ -151,12 +142,12 @@ describe("POST /connections/:id/recipes/preview", () => {
     const res = await POST(post({ instancia_id: INSTANCIA_ID, busca: { preco_max: "lixo" } }), ctx);
 
     expect(res.status).toBe(422);
-    const texto = JSON.stringify(await res.json());
-    expect(texto).toContain("validation_failed");
+    const text = JSON.stringify(await res.json());
+    expect(text).toContain("validation_failed");
     expect(deps.acessar).not.toHaveBeenCalled();
   });
 
-  it("fonte não liberada → fonte_nao_liberada (com dialeto dublê)", async () => {
+  it("source not released → fonte_nao_liberada (with a stub dialect)", async () => {
     deps.acessar.mockResolvedValue({
       ok: true,
       conexao: { id: ID, organizationId: ORG },
@@ -170,12 +161,12 @@ describe("POST /connections/:id/recipes/preview", () => {
     const res = await POST(post({ instancia_id: INSTANCIA_ID }), ctx);
 
     expect(res.status).toBe(422);
-    const texto = JSON.stringify(await res.json());
-    expect(texto).toContain("fonte_nao_liberada");
+    const text = JSON.stringify(await res.json());
+    expect(text).toContain("fonte_nao_liberada");
   });
 
-  it("sucesso: auditoria só com contagens, nenhum valor de linha", async () => {
-    const { client } = banco({ data: { receitas: [INSTANCIA_ID], db_type: "mysql" } });
+  it("success: audit with counts only, no row values", async () => {
+    const { client } = database({ data: { receitas: [INSTANCIA_ID], db_type: "mysql" } });
     deps.admin.mockReturnValue(client);
 
     const res = await POST(post({ instancia_id: INSTANCIA_ID, busca: { termos: ["camisa"], preco_max: 60 } }), ctx);
@@ -183,28 +174,28 @@ describe("POST /connections/:id/recipes/preview", () => {
     expect(res.status).toBe(200);
     expect(deps.acessar).toHaveBeenCalled();
     expect(deps.audit).toHaveBeenCalledOnce();
-    const evento = deps.audit.mock.calls[0]![0] as {
+    const event = deps.audit.mock.calls[0]![0] as {
       action: string;
       metadata: Record<string, unknown>;
     };
-    expect(evento.action).toBe("external_db_recipes.previewed");
-    expect(evento.metadata).toEqual({
+    expect(event.action).toBe("external_db_recipes.previewed");
+    expect(event.metadata).toEqual({
       instancia: INSTANCIA_ID,
       receita: "woocommerce-produtos",
       linhas: 1,
       colunas: 2,
       truncado: false,
     } as Record<string, unknown>);
-    const texto = JSON.stringify(evento.metadata);
-    expect(texto).not.toContain("Camisa");
-    expect(texto).not.toContain("camisa");
-    expect(texto).not.toContain("60");
+    const text = JSON.stringify(event.metadata);
+    expect(text).not.toContain("Camisa");
+    expect(text).not.toContain("camisa");
+    expect(text).not.toContain("60");
   });
 
-  it("com dois termos, o dialeto recebe limiteMax = 2 × o limite por termo", async () => {
-    let limiteMaxRecebido: number | undefined;
-    const executarReceita = vi.fn(async (_opcoes: unknown, opts?: { limiteMax?: number }) => {
-      limiteMaxRecebido = opts?.limiteMax;
+  it("with two terms, the dialect receives limiteMax = 2 × the per-term limit", async () => {
+    let receivedMaxLimit: number | undefined;
+    const executarReceita = vi.fn(async (_options: unknown, opts?: { limiteMax?: number }) => {
+      receivedMaxLimit = opts?.limiteMax;
       return {
         colunas: ["id", "titulo"],
         linhas: [{ id: "1", titulo: "Camisa" }],
@@ -218,7 +209,7 @@ describe("POST /connections/:id/recipes/preview", () => {
       conexao: { id: ID, organizationId: ORG },
       dialeto: { executarReceita },
     });
-    const { client } = banco({ data: { receitas: [INSTANCIA_ID], db_type: "mysql" } });
+    const { client } = database({ data: { receitas: [INSTANCIA_ID], db_type: "mysql" } });
     deps.admin.mockReturnValue(client);
 
     const res = await POST(
@@ -228,6 +219,6 @@ describe("POST /connections/:id/recipes/preview", () => {
 
     expect(res.status).toBe(200);
     expect(executarReceita).toHaveBeenCalledTimes(1);
-    expect(limiteMaxRecebido).toBe(10);
+    expect(receivedMaxLimit).toBe(10);
   });
 });

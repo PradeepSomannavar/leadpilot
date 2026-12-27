@@ -3,7 +3,7 @@ title: Sub-PRD 03 — Canal WhatsApp via WAHA Plus
 parent: 00-prd-master.md
 depends_on: 01-prd-platform-base.md, 02-prd-customer-360.md
 version: 0.1
-status: em revisão
+status: under review
 date: 2026-04-28
 owner: Rafael Melgaço
 referencia_arquitetural: docs/research/reference-synthesis.md
@@ -11,444 +11,444 @@ referencia_arquitetural: docs/research/reference-synthesis.md
 
 # Sub-PRD 03 — Canal WhatsApp via WAHA Plus
 
-> Define como o DeskcommCRM se conecta ao WhatsApp via WAHA Plus (API não-oficial) — desde a conexão de número via QR code, recebimento e envio de mensagens, suporte a mídia, multi-número e multi-atendente, até as defesas anti-banimento que sustentam a operação. É o canal primário do produto; sem ele, o CRM não opera. Profundidade de schema, payloads exatos e código de handlers ficam pra `docs/specs/03-spec-whatsapp-waha.md`.
+> Defines how DeskcommCRM connects to WhatsApp via WAHA Plus (unofficial API) — from number connection via QR code, receiving and sending messages, media support, multi-number and multi-attendant, to the anti-ban defenses that underpin the operation. It is the primary channel for the product; without it, the CRM does not operate. Schema depth, exact payloads and handler code are for `docs/specs/03-spec-whatsapp-waha.md`.
 
 ---
 
-## 1. Contexto & Posicionamento
+## 1. Context & Positioning
 
-WhatsApp é o canal **dominante** no e-commerce brasileiro PME — onde 80%+ das interações cliente↔loja acontecem. A API oficial Meta (Cloud API) é restritiva (template aprovado pra mensagem proativa fora da janela de 24h, custo por conversa, latência de aprovação), inadequada pra operação BPO de alto volume com tráfego majoritariamente reativo.
+WhatsApp is the **dominant** channel in Brazilian SME e-commerce — where 80%+ of customer↔store interactions take place. The official API Meta (Cloud API) is restrictive (template approved for proactive messaging outside the 24-hour window, cost per conversation, approval latency), unsuitable for high-volume BPO operations with mostly reactive traffic.
 
-O DeskcommCRM adota **WAHA Plus** (não Core) como solução de canal: API não-oficial baseada em engenharia reversa do WhatsApp Web, **multi-tenant nativo** (1 instância suporta N sessões), com auth via SHA512 hash em `WAHA_API_KEY`. Trade-off explícito: WAHA não tem SLA contratual com Meta — números podem ser banidos a qualquer momento se o tráfego destoar de comportamento humano. **Toda a engenharia deste sub-PRD é, em última análise, defesa contra banimento.**
+DeskcommCRM adopts **WAHA Plus** (non-Core) as a channel solution: unofficial API based on WhatsApp Web reverse engineering, **native multi-tenant** (1 instance supports N sessions), with auth via SHA512 hash on `WAHA_API_KEY`. Explicit trade-off: WAHA has no contractual SLA with Meta — numbers can be banned at any time if traffic clashes with human behavior. **All engineering of this sub-PRD is ultimately ban defense.**
 
-A arquitetura aqui definida governa: (a) sessões (1 sessão = 1 número WhatsApp por tenant); (b) ingestão de inbound via webhook HMAC-protegido com idempotência forte; (c) envio com persistência otimista; (d) anti-banimento por throttle + warm-up + spinning + STOP detection; (e) crons de auto-recovery; (f) suporte a multi-número e multi-atendente desde o dia 1.
+The architecture defined here governs: (a) sessions (1 session = 1 number WhatsApp per tenant); (b) inbound ingestion via HMAC-protected webhook with strong idempotence; (c) sending with optimistic persistence; (d) anti-ban by throttle + warm-up + spinning + STOP detection; (e) auto-recovery crons; (f) multi-number and multi-attendant support from day 1.
 
-A janela de 24h da Meta (envio proativo só com template aprovado fora da janela) **não se aplica diretamente ao WAHA Plus** porque WAHA não usa Cloud API; mas é mantida como **boa prática operacional** porque o WhatsApp detecta padrões e pune. Templates aprovados via API oficial são **fora do escopo do MVP**.
+Meta's 24-hour window (proactive submission only with approved template outside the window) **does not apply directly to WAHA Plus** because WAHA does not use Cloud API; but it is maintained as **good operational practice** because WhatsApp detects patterns and punishes. Templates approved via the official API are **outside the scope of the MVP**.
 
 ---
 
-## 2. Escopo
+## 2. Scope
 
-### Dentro do escopo deste sub-PRD
+### Within the scope of this sub-PRD
 
-1. Modelo de **`channel_sessions`** (1 sessão = 1 número WhatsApp por tenant) e seu ciclo de vida (STARTING → SCAN_QR_CODE → WORKING → STOPPED → FAILED)
-2. Conexão de número via **QR code** pela UI (frontend faz polling em endpoint `/qr`)
-3. Recebimento de mensagens via **webhook HMAC-SHA512** com idempotência por `(organization_id, external_id)`
-4. **Envio de mensagens** com optimistic UI (status `sending` antes de despachar pra WAHA)
+1. **`channel_sessions`** model (1 session = 1 number WhatsApp per tenant) and its life cycle (STARTING → SCAN_QR_CODE → WORKING → STOPPED → FAILED)
+2. Number connection via **QR code** through the UI (frontend polls endpoint `/qr`)
+3. Receiving messages via **webhook HMAC-SHA512** with idempotency via `(organization_id, external_id)`
+4. **Sending messages** with optimistic UI (status `sending` before dispatching to WAHA)
 5. **Tipos de mensagem suportados**: text, image, video, audio, document, sticker, location, contact, reaction, system
-6. **Mídia via Supabase Storage** (NUNCA inline base64), com URL assinada passada pra WAHA
-7. **Anti-banimento**: throttle, jitter, warm-up, spinning de copy, STOP detection, limites diários, janela de horário
-8. **Multi-número por tenant** (1-2 números no MVP-B), com health check próprio
+6. **Media via Supabase Storage** (NEVER inline base64), with signed URL passed to WAHA
+7. **Anti-ban**: throttle, jitter, warm-up, copy spinning, STOP detection, daily limits, time window
+8. **Multi-number per tenant** (1-2 numbers in MVP-B), with own health check
 9. **Multi-atendente**: assinar `message.any` pra capturar mensagens enviadas por outros devices vinculados; tratamento de `fromMe=true`
-10. **Crons obrigatórios**: `sync-sessions`, `recover-stuck-messages`, `process-pending-webhooks`
-11. **Hospedagem WAHA** (Railway no MVP, VPS Hostgator em produção; BYO documentado como Fase 2)
-12. Tratamento de **edge cases** críticos (sessão cai, QR expira, número banido, mensagem fora de ordem, mensagem duplicada, mídia grande, áudio Safari, texto >4096, grupos)
+10. **Mandatory Crons**: `sync-sessions`, `recover-stuck-messages`, `process-pending-webhooks`
+11. **Hosting WAHA** (Railway in MVP, VPS Hostgator in production; BYO documented as Phase 2)
+12. Handling of critical **edge cases** (session crashes, QR expires, number banned, message out of order, duplicate message, large media, Safari audio, text >4096, groups)
 
-### Fora do escopo deste sub-PRD (referências cruzadas)
+### Outside the scope of this sub-PRD (cross references)
 
-- Modelo de Contact e identity resolution a partir de telefone E.164 → vide Sub-PRD 02 §3.1 e §3.3
-- Modelo de Lead, timeline polimórfica `crm_lead_activities` (`whatsapp_inbound`, `whatsapp_outbound`) → vide Sub-PRD 02 §3.5
-- Auth, RLS, audit log, `event_log` consumido por workers, convenções API → vide Sub-PRD 01 §3.2, §3.5, §3.8
-- Pipeline Kanban, atribuição de conversas a atendentes, roteamento → vide Sub-PRD 04
+- Contact model and identity resolution from E.164 telephone → see Sub-PRD 02 §3.1 and §3.3
+- Lead Model, polymorphic timeline `crm_lead_activities` (`whatsapp_inbound`, `whatsapp_outbound`) → see Sub-PRD 02 §3.5
+- Auth, RLS, audit log, `event_log` consumed by workers, API conventions → see Sub-PRD 01 §3.2, §3.5, §3.8
+- Pipeline Kanban, assigning conversations to agents, routing → see Sub-PRD 04
 - IA respondendo automaticamente, sentiment detection, handoff → vide Sub-PRD 05
-- Janela de 24h Meta com templates aprovados via Cloud API oficial → Fase 2, fora do MVP
+- 24h window Meta with templates approved via official Cloud API → Phase 2, outside of MVP
 - Webhooks Nuvemshop e LGPD → vide Sub-PRD 06
 
 ---
 
 ## 3. Capacidades Funcionais
 
-### 3.1 Modelo de `channel_sessions` e ciclo de vida
+### 3.1 `channel_sessions` model and life cycle
 
-**O que provê.** Representação canônica no DB de cada número WhatsApp conectado a um tenant. 1 sessão = 1 número = 1 instância WAHA com nome único (ex: `tenant_<org_id>_<seq>`). Todo inbound/outbound é amarrado a uma sessão.
+**What it provides.** Canonical representation in the DB of each number WhatsApp connected to a tenant. 1 session = 1 number = 1 WAHA instance with unique name (ex: `tenant_<org_id>_<seq>`). Every inbound/outbound is tied to a session.
 
-**Princípios.**
-- Tabela `channel_sessions` (tenant-aware, RLS via `fn_user_org_ids()`); colunas-chave: `organization_id`, `session_name` (único), `phone_number` (E.164, populado após pareamento), `status` enum-text, `engine` (`NOWEB` default, `WEBJS` opcional), `webhook_secret` (gerado por sessão), `last_health_check_at`, `metadata` jsonb
-- Estados canônicos: `STARTING`, `SCAN_QR_CODE`, `WORKING`, `STOPPED`, `FAILED`
-- **Engine NOWEB por default** (mais leve, sem Chromium); **WEBJS apenas pra features específicas** (stickers animados, listas/botões interativos) — decisão por feature, não por sessão inteira; revisitar na Spec
-- `webhook_secret` é **único por sessão** (não global) — facilita revogação e rotação
-- 1 tenant pode ter N sessões (MVP-B: 1-2 por tenant; arquitetura suporta mais)
-- Auth WAHA: `WAHA_API_KEY` armazenada como **SHA512 do plaintext** no servidor WAHA; o backend DeskcommCRM guarda o plaintext no `.env` da instalação (permissão 600)
-- Mudança de status é evento de timeline + audit (`channel_session.status_changed`)
+**Principles.**
+- Table `channel_sessions` (tenant-aware, RLS via `fn_user_org_ids()`); key columns: `organization_id`, `session_name` (single), `phone_number` (E.164, populated after pairing), `status` enum-text, `engine` (`NOWEB` default, `WEBJS` optional), `webhook_secret` (session generated), `last_health_check_at`, `metadata` jsonb
+- Canonical states: `STARTING`, `SCAN_QR_CODE`, `WORKING`, `STOPPED`, `FAILED`
+- **Engine NOWEB by default** (lighter, without Chromium); **WEBJS only for specific features** (animated stickers, interactive lists/buttons) — decision per feature, not per entire session; revisit at Spec
+- `webhook_secret` is **unique per session** (not global) — facilitates revocation and rotation
+- 1 tenant can have N sessions (MVP-B: 1-2 per tenant; architecture supports more)
+- Auth WAHA: `WAHA_API_KEY` stored as plaintext **SHA512 on server WAHA; the backend DeskcommCRM stores the plaintext in `.env` of the installation (permission 600)
+- Status change is a timeline event + audit (`channel_session.status_changed`)
 
-**ACs principais.**
-- Super-admin ou admin do tenant cria sessão via UI/API; backend cria registro em `channel_sessions` com status `STARTING` e dispara `POST /api/sessions` na WAHA
-- Sessão recém-criada transita pra `SCAN_QR_CODE` em ≤10s (ou retorna `FAILED` com `metadata.error_code`)
-- Listagem de sessões mostra: número, status, último health check, contagem de mensagens nas últimas 24h
-- Tentativa de criar sessão duplicada (mesmo `session_name`) retorna 409 `session_already_exists`
-- Mudança de status registra atividade `channel_session.status_changed` com `metadata.from` e `metadata.to`
+**ACs main.**
+- Super-admin or tenant admin creates session via UI/API; backend creates record at `channel_sessions` with status `STARTING` and fires `POST /api/sessions` at WAHA
+- Newly created session transitions to `SCAN_QR_CODE` in ≤10s (or returns `FAILED` with `metadata.error_code`)
+- Session list shows: number, status, last health check, message count in the last 24 hours
+- Attempt to create duplicate session (same `session_name`) returns 409 `session_already_exists`
+- Status change records activity `channel_session.status_changed` with `metadata.from` and `metadata.to`
 
-### 3.2 Conexão de número via QR code
+### 3.2 Number connection via QR code
 
-**O que provê.** Fluxo de pareamento WhatsApp pelo usuário (admin do tenant ou super-admin) escaneando QR code com o app WhatsApp do telefone.
+**What it provides.** Pairing flow WhatsApp by the user (tenant admin or super-admin) scanning QR code with the phone's WhatsApp app.
 
-**Princípios.**
-- Frontend abre tela "Conectar número"; backend cria sessão (se ainda não existir) e expõe endpoint proxy `/api/v1/channel-sessions/:id/qr`
-- Frontend faz **polling** a cada 5s no proxy enquanto status = `SCAN_QR_CODE`; backend faz fetch interno pra `GET /api/sessions/<name>/auth/qr` da WAHA
-- QR code expira em **~60s** (regra do WhatsApp); frontend força **auto-refresh a cada 30s** mesmo sem mudança de estado
-- Conclusão do scan dispara webhook `session.status` da WAHA → backend atualiza status pra `WORKING` e extrai `phone_number` do `me.id` no payload
-- UI mostra estados: "Gerando QR…", "Escaneie agora" (com QR + countdown), "Conectado!" (com phone_number), "Falhou" (com retry)
-- Polling termina automaticamente quando status muda pra `WORKING` ou `FAILED`
+**Principles.**
+- Frontend opens "Connect number" screen; backend creates session (if not already exists) and exposes proxy endpoint `/api/v1/channel-sessions/:id/qr`
+- Frontend does **polling** every 5s on the proxy while status = `SCAN_QR_CODE`; backend does internal fetch for `GET /api/sessions/<name>/auth/qr` from WAHA
+- QR code expires in **~60s** (WhatsApp rule); frontend forces **auto-refresh every 30s** even without state change
+- Scan completion triggers webhook `session.status` from WAHA → backend updates status to `WORKING` and extracts `phone_number` from `me.id` in the payload
+- UI shows states: "Generating QR…", "Scan now" (with QR + countdown), "Connected!" (with phone_number), "Failed" (with retry)
+- Polling ends automatically when status changes to `WORKING` or `FAILED`
 
-**ACs principais.**
-- Usuário inicia conexão; vê QR em tela em ≤15s
-- QR não escaneado em 60s é substituído por novo QR sem reload manual
-- Após escanear, status muda pra `WORKING` em ≤5s e UI mostra confirmação com número conectado
-- Tentativa de obter QR de sessão já `WORKING` retorna 409 `session_already_connected`
-- Webhook `session.status=FAILED` (ex: usuário fechou WhatsApp Web no telefone) transita sessão pra `FAILED` e UI sinaliza
+**ACs main.**
+- User initiates connection; sees QR on screen in ≤15s
+- QR not scanned in 60s is replaced by new QR without manual reload
+- After scanning, status changes to `WORKING` in ≤5s and UI shows confirmation with connected number
+- Attempt to get session QR already `WORKING` returns 409 `session_already_connected`
+- Webhook `session.status=FAILED` (e.g. user closed WhatsApp Web on phone) transitions session to `FAILED` and UI signals
 
-### 3.3 Recebimento de mensagens via webhook
+### 3.3 Receiving messages via webhook
 
-**O que provê.** Endpoint receptor do DeskcommCRM que valida HMAC, persiste mensagem inbound com idempotência forte, e dispara o pipeline de processamento (Customer 360, IA, automações).
+**What it provides.** DeskcommCRM receiving endpoint that validates HMAC, persists inbound message with strong idempotence, and triggers the processing pipeline (Customer 360, IA, automations).
 
-**Princípios.**
-- Endpoint canônico `/api/v1/webhooks/waha/:session_name` (ou path-token equivalente — decisão na Spec)
-- **Validação HMAC-SHA512** com timing-safe compare; ler `req.text()` **cru** (antes de qualquer parse) pra que o hash bata; chave = `webhook_secret` da sessão
-- **Idempotência** via constraint `unique (organization_id, external_id)` em `messages`; em colisão Postgres retorna `code === '23505'` que é capturado e tratado como **no-op com 200 OK** (não 4xx, pra não acionar retry do WAHA)
-- **Toda mensagem inbound é logada CRUA em `webhook_events_log`** (append-only) **antes** do parse — fonte de verdade pra debug e replay
-- Sequência canônica do handler:
-  1. Validar HMAC; falha → 401 sem corpo
+**Principles.**
+- Canonical endpoint `/api/v1/webhooks/waha/:session_name` (or equivalent path-token — decision in Spec)
+- **HMAC validation-SHA512** with timing-safe compare; read `req.text()` **raw** (before any parse) so that the hash matches; key = session `webhook_secret`
+- **Idempotence** via constraint `unique (organization_id, external_id)` on `messages`; in collision Postgres returns `code === '23505'` which is captured and treated as **no-op with 200 OK** (not 4xx, so as not to trigger a retry of WAHA)
+- **Every inbound message is logged RAW at `webhook_events_log`** (append-only) **before** parse — source of truth for debug and replay
+- Canonical handler string:
+  1. Validate HMAC; failure → 401 no body
   2. `INSERT INTO webhook_events_log (...)` raw
-  3. Parse do payload; resolver tenant via `session_name`
-  4. **Upsert contact** via Sub-PRD 02 §3.3 (telefone E.164 derivado de `from`)
-  5. **Upsert conversation** (1 conversation por `(org, contact, channel_session)`)
-  6. **INSERT message** (capturando `code === '23505'` em duplicata)
-  7. INSERT atividade `whatsapp_inbound` em `crm_lead_activities`
-  8. Emit `event_log` (`whatsapp.message_received`) — workers consomem pra disparar IA, automações, sentiment (Sub-PRDs 04 e 05)
-  9. Responder 200
-- **Trigger Postgres NUNCA faz HTTP** (regra herdada): toda integração externa passa por worker que lê `event_log`
-- Ordenação por `sent_at` (vinda do payload WAHA), **não** por `created_at` do DB — mensagens podem chegar fora de ordem (vide Riscos §7)
-- Mensagens em **grupos** (`chatId.endsWith('@g.us')`) são persistidas mas **NÃO** disparam binding de lead/deal (evita "deal infinito" em grupos)
+  3. Payload parse; resolve tenant via `session_name`
+  4. **Upsert contact** via Sub-PRD 02 §3.3 (E.164 phone derived from `from`)
+  5. **Upsert conversation** (1 conversation by `(org, contact, channel_session)`)
+  6. **INSERT message** (capturing `code === '23505'` in duplicate)
+  7. INSERT activity `whatsapp_inbound` into `crm_lead_activities`
+  8. Emit `event_log` (`whatsapp.message_received`) — workers consume to trigger AI, automations, sentiment (Sub-PRDs 04 and 05)
+  9. Reply 200
+- **Trigger Postgres NEVER does HTTP** (inherited rule): all external integration goes through a worker that reads `event_log`
+- Ordering by `sent_at` (coming from payload WAHA), **not** by `created_at` from DB — messages may arrive out of order (see Risks §7)
+- Messages in **groups** (`chatId.endsWith('@g.us')`) are persisted but **DO NOT** trigger lead/deal binding (avoids "infinite deal" in groups)
 
-**ACs principais.**
-- Webhook com HMAC inválido retorna 401 e nada é gravado em `webhook_events_log`
-- Webhook com HMAC válido grava raw em `webhook_events_log` mesmo se o parse falhar depois
-- Mensagem com `external_id` já existente retorna 200 sem inserir duplicata (idempotência)
-- Mensagem inbound de telefone novo cria contact + conversation + message + activity em <2s p95
-- Mensagem em grupo (`@g.us`) é gravada em `messages` com `is_group=true`, sem criar/atualizar lead
-- Carga de 100 webhooks/s sustentada por 1min sem perda nem duplicação
+**ACs main.**
+- Webhook with invalid HMAC returns 401 and nothing is written to `webhook_events_log`
+- Webhook with valid HMAC writes raw to `webhook_events_log` even if parse fails later
+- Message with already existing `external_id` returns 200 without inserting duplicates (idempotence)
+- Inbound message from new phone creates contact + conversation + message + activity in <2s p95
+- Group message (`@g.us`) is written to `messages` with `is_group=true`, without creating/updating lead
+- Load of 100 webhooks/s sustained for 1min without loss or duplication
 
-### 3.4 Envio de mensagens (outbound)
+### 3.4 Sending messages (outbound)
 
-**O que provê.** Atendente (ou worker da IA) dispara mensagem; sistema persiste imediatamente com `status='sending'`, despacha pra WAHA, e atualiza status conforme acks (`sent`, `delivered`, `read`, `failed`).
+**What it provides.** Attendant (or AI worker) triggers message; system persists immediately with `status='sending'`, dispatches to WAHA, and updates status according to acks (`sent`, `delivered`, `read`, `failed`).
 
-**Princípios.**
-- **Optimistic UI**: backend faz `INSERT INTO messages (..., status='sending')` **antes** de chamar WAHA; UI mostra a mensagem imediatamente com indicador de envio
-- Endpoints WAHA usados: `POST /api/sendText`, `/api/sendImage`, `/api/sendFile`, `/api/sendVoice`, `/api/sendLocation` (lista canônica MVP)
-- `chatId` formato `<phone_e164_sem_+>@c.us` (ex: `5511999998888@c.us`)
-- Resposta WAHA com sucesso → backend atualiza `external_id` e `status='sent'`
-- Resposta WAHA com erro → `status='failed'` + `metadata.error_code` + atividade na timeline
-- Acks subsequentes (delivered/read) chegam via webhook `message.ack` e atualizam `status` + `delivered_at` / `read_at`
-- Respeita **anti-banimento** (vide §3.7): toda chamada de send passa por fila com throttle por sessão
-- **Janela de 24h**: UI alerta atendente quando última inbound do contato foi há >23h (badge vermelho); envio não é bloqueado (WAHA não exige template), mas é desencorajado fora da janela
+**Principles.**
+- **Optimistic UI**: backend does `INSERT INTO messages (..., status='sending')` **before** calling WAHA; UI shows message immediately with sending indicator
+- Endpoints WAHA used: `POST /api/sendText`, `/api/sendImage`, `/api/sendFile`, `/api/sendVoice`, `/api/sendLocation` (canonical MVP list)
+- `chatId` format `<phone_e164_sem_+>@c.us` (ex: `5511999998888@c.us`)
+- Response WAHA successfully → backend updates `external_id` and `status='sent'`
+- Response WAHA with error → `status='failed'` + `metadata.error_code` + activity on timeline
+- Subsequent acks (delivered/read) arrive via webhook `message.ack` and update `status` + `delivered_at` / `read_at`
+- Respects **anti-ban** (see §3.7): every send call goes through a queue with throttle per session
+- **24h window**: UI alerts attendant when the last inbound contact was >23h ago (red badge); sending is not blocked (WAHA does not require a template), but is discouraged outside the window
 
-**ACs principais.**
-- Atendente clica "Enviar"; mensagem aparece na thread em <200ms com indicador "enviando"
-- Despacho bem-sucedido pra WAHA atualiza status pra `sent` em <2s p95
-- Falha de despacho marca `status='failed'`, mostra retry na UI, e cria atividade `whatsapp_send_failed`
-- Texto >4096 chars é **chunkado** em N mensagens preservando ordem (algoritmo na Spec)
-- Send pra `chatId` em formato inválido retorna 422 `invalid_chat_id`
-- Envio fora da janela 24h NÃO é bloqueado mas UI mostra warning "última interação há Xh"
+**ACs main.**
+- Attendant clicks "Send"; message appears in the thread in <200ms with "sending" indicator
+- Successful dispatch to WAHA updates status to `sent` in <2s p95
+- Dispatch failure marks `status='failed'`, shows retry in the UI, and creates activity `whatsapp_send_failed`
+- Text >4096 chars is **chunked** into N messages preserving order (algorithm in Spec)
+- Send to `chatId` in invalid format returns 422 `invalid_chat_id`
+- Sending outside the 24h window is NOT blocked but UI shows warning "last interaction Xh ago"
 
-### 3.5 Tipos de mensagem suportados
+### 3.5 Supported message types
 
-**O que provê.** Suporte multi-tipo no MVP, cobrindo o uso real de e-commerce.
+**What it provides.** Multi-type support in MVP, covering real-world e-commerce usage.
 
-| Tipo | Inbound | Outbound | Notas |
+| Type | Inbound | Outbound | Notes |
 |---|---|---|---|
-| `text` | sim | sim | UTF-8; chunking em >4096 chars no outbound |
+| `text` | yes | yes | UTF-8; chunking in >4096 chars in outbound |
 | `image` | sim | sim | jpeg/png/webp; max 16MB no outbound |
 | `video` | sim | sim | mp4 preferido; max 16MB |
-| `audio` | sim | sim | OGG inbound (padrão WhatsApp); ver §3.6 sobre Safari |
+| `audio` | yes | yes | OGG inbound (default WhatsApp); see §3.6 on Safari |
 | `document` | sim | sim | PDF, DOCX, XLSX; max 16MB |
 | `sticker` | sim | sim | requer engine WEBJS pra animados |
 | `location` | sim | sim | lat/lng + label opcional |
-| `contact` | sim | sim | vCard; cartão e prévias de resposta/citação mostram o nome, e o telefone aceita propriedades `TEL` com grupo (`item1.TEL`) |
-| `reaction` | sim | sim | emoji em mensagem específica |
-| `system` | sim | não | eventos do WhatsApp (revogação, edit) — registra na timeline |
+| `contact` | yes | yes | vCard; card and reply/quote previews show name, and phone accepts properties `TEL` with group (`item1.TEL`) |
+| `reaction` | yes | yes | emoji in specific message |
+| `system` | yes | no | WhatsApp events (revocation, edit) — records in timeline |
 
-**Princípios.**
-- Cada tipo tem `messages.type` enum-text canônico
-- `payload` jsonb por tipo (estrutura definida na Spec)
-- Mensagens **editadas** ou **revogadas** (deletadas pelo cliente) chegam como `system` e atualizam o registro original (mantendo histórico em `metadata.previous_text`)
-
-**ACs principais.**
-- Recebimento de cada um dos 10 tipos é persistido com `type` correto e payload parseado
-- Outbound de imagem com upload + URL assinada passa por WAHA e chega no cliente em <10s p95
-- Mensagem revogada é marcada (`revoked_at`) na thread, com o timestamp original preservado; a bolha fica cinza e diz quem apagou. O **texto** segue a régua de `lib/messaging/apagada.ts`: a revogada **pelo contato** não mostra o texto; a revogada **pelo atendente** segue visível à equipe, marcada "Visível só aqui no CRM". Busca, citação e PDF da conversa não trazem o texto apagado. Quem apaga pelo **aplicativo do WhatsApp** (o contato, ou o próprio número pelo celular) deixa trilha de auditoria (`message.revoked_in_channel`: o evento, nunca o corpo); o apagar feito pela tela do CRM é auditado como `message.revoked`, com o ator, e o eco que o WhatsApp devolve dele não gera trilha em dobro quando chega depois de a rota carimbar `revoked_at`, nem numa reentrega do mesmo evento (o ingest só registra a linha que ainda não estava apagada). Se o eco chegar antes do carimbo — a rota carimba depois de o WAHA responder, e a ordem não é garantida nem foi medida —, sai uma `message.revoked_in_channel` a mais ao lado da `message.revoked`
-
-### 3.6 Mídia via Supabase Storage
-
-**O que provê.** Pipeline de mídia que **NUNCA** trafega base64 inline pra WAHA (evita timeouts, OOM, custos de banda); usa Supabase Storage como CDN intermediário.
-
-**Princípios.**
-- **Outbound**: atendente faz upload pelo frontend → Supabase Storage (bucket por tenant) → backend gera **URL assinada** com TTL curto (≤30min) → URL passada pra WAHA via campo `file.url`
-- **Inbound**: WAHA entrega URL temporária da própria WAHA OU base64 (depende da config); backend faz fetch e **persiste em Supabase Storage** com path canônico `<org>/<conversation>/<message_id>.<ext>`; URL pública assinada usada na UI
-- **Limite de tamanho**: UI rejeita arquivos >**16MB** no outbound (limite WhatsApp); arquivos >**50MB** no inbound usam estratégia alternativa (S3 do WAHA Plus ou stream em chunks — Spec)
-- **Áudio OGG no Safari**: re-encode server-side pra MP4/AAC OU UI usa `<audio preload="none">` com fallback de download (decisão na Spec)
-- Mídia anonimizada via LGPD (Sub-PRD 01 §3.6) é deletada do Storage; metadado fica como tombstone
+**Principles.**
+- Each type has `messages.type` canonical enum-text
+- `payload` jsonb by type (structure defined in Spec)
+- Messages **edited** or **revoked** (deleted by the client) arrive as `system` and update the original record (keeping history at `metadata.previous_text`)
 
 **ACs principais.**
-- Upload de imagem 5MB pelo frontend persiste em Storage e gera URL assinada em <3s
-- WAHA recebe URL (não base64) e envia ao cliente com sucesso
-- Tentativa de upload de arquivo >16MB no outbound é rejeitada na UI com mensagem clara
-- Inbound de áudio OGG é tocável em Chrome/Firefox/Safari (algum dos paths funciona)
-- Mídia inbound persistida não vaza cross-tenant (path inclui `organization_id` + RLS no bucket)
+- Receipt of each of the 10 types is persisted with correct `type` and parsed payload
+- Outbound image with upload + signed URL passes through WAHA and arrives at the client in <10s p95
+- Revoked message is marked (`revoked_at`) in the thread, with the original timestamp preserved; the bubble turns gray and says who deleted it. The **text** follows the `lib/messaging/deleted.ts` rule: the one revoked **by contact** does not show the text; the one revoked **by the attendant** remains visible to the team, marked "Only visible here in the CRM". Search, citation and PDF of the conversation do not show the deleted text. Whoever deletes it via the WhatsApp** app (the contact, or the number itself on the cell phone) leaves an audit trail (`message.revoked_in_channel`: the event, never the body); the erase made by the CRM screen is audited as `message.revoked`, with the actor, and the echo that the WhatsApp returns from it does not generate a double track when it arrives after the route stamps `revoked_at`, nor in a re-delivery of the same event (the ingest only records the line that was not yet erased). If the echo arrives before the stamp — the route stamps after the WAHA responds, and the order is not guaranteed or measured —, an extra `message.revoked_in_channel` comes out next to the `message.revoked`
 
-### 3.7 Anti-banimento (CRÍTICO)
+### 3.6 Media via Supabase Storage
 
-**O que provê.** Conjunto de defesas que reduz probabilidade de WhatsApp banir o número. **Esta é a capacidade mais importante do sub-PRD** — a perda de número é o pior incidente operacional possível e não tem fix técnico (vide Riscos §7).
+**What it provides.** Media pipeline that **NEVER** passes base64 inline to WAHA (avoids timeouts, OOM, bandwidth costs); uses Supabase Storage as intermediate CDN.
 
-**Princípios obrigatórios pro MVP:**
+**Principles.**
+- **Outbound**: the attendant uploads through the frontend → Supabase Storage (per-tenant bucket) → the backend generates a **signed URL** with a short TTL (≤30min) → the URL is passed to WAHA through `file.url`
+- **Inbound**: WAHA delivers temporary URL from WAHA OR base64 (depends on config); backend fetches and **persists in Supabase Storage** with canonical path `<org>/<conversation>/<message_id>.<ext>`; Signed public URL used in the UI
+- **Size limit**: UI rejects files >**16MB** in outbound (limit WhatsApp); files >**50MB** in inbound use alternative strategy (S3 of WAHA Plus or stream in chunks — Spec)
+- **OGG audio on Safari**: re-encode server-side to MP4/AAC OR UI uses `<audio preload="none">` with download fallback (spec decision)
+- Media anonymized via LGPD (Sub-PRD 01 §3.6) is deleted from Storage; metadata looks like tombstone
 
-1. **Throttle de envio**:
-   - Conversa 1:1: **1 mensagem a cada 1.2s** + jitter aleatório de até **800ms** por sessão
-   - Campanha (envio em lote): **1 mensagem a cada 5s** + jitter
-   - Implementação via fila por sessão (Inngest, Trigger.dev, ou pg_boss — decisão na Spec)
+**ACs principais.**
+- 5MB image upload via frontend persists in Storage and generates signed URL in <3s
+- WAHA receives URL (not base64) and sends to client successfully
+- Attempt to upload file >16MB in outbound is rejected in the UI with a clear message
+- Inbound OGG audio is playable in Chrome/Firefox/Safari (some of the paths work)
+- Persisted inbound media does not leak cross-tenant (path includes `organization_id` + RLS in bucket)
 
-2. **Warm-up de número novo**:
-   - Número recém-conectado tem **período de warm-up de 7-14 dias** com tráfego "humano" (volume baixo, conversas reais com clientes existentes) **antes** de entrar em campanha ou alto volume
-   - Limites diários durante warm-up: 50 → 100 → 200 mensagens/dia (escalada gradual)
-   - UI/runbook documenta o protocolo
+### 3.7 Anti-ban (CRITICAL)
 
-3. **Limites diários pós-warm-up**:
-   - Número novo (warm-up concluído): **200-500 msgs/dia**
-   - Número maduro (>3 meses ativo, baixa taxa de bloqueio): **1000+/dia**
-   - Soft-cap configurável por tenant; hard-cap no produto (block com erro `daily_limit_exceeded`)
+**What it provides.** Set of defenses that reduces the probability of WhatsApp banning the number. **This is the most important capability of the sub-PRD** — loss of number is the worst possible operational incident and has no technical fix (see Risks §7).
 
-4. **Spinning de copy** (pra envios em lote):
-   - Mín **5 variações** de copy por campanha
-   - Suporte a placeholders `{{var}}` (substituição de variáveis: nome, pedido, etc.)
-   - Suporte a alternâncias inline `{opt1|opt2|opt3}` (escolha aleatória)
-   - Validação na criação de campanha: rejeita campanha com <5 variações
+**Mandatory principles for MVP:**
 
-5. **Janela de horário**:
-   - Envio automático/campanha **somente entre 7h e 22h** (timezone do tenant)
-   - **Domingo evitado** por default (configurável)
-   - Atendente humano pode enviar fora da janela (com warning)
+1. **Send Throttle**:
+   - 1:1 conversation: **1 message every 1.2s** + random jitter of up to **800ms** per session
+   - Campaign (batch sending): **1 message every 5s** + jitter
+   - Implementation via per-session queue (Inngest, Trigger.dev, or pg_boss — decision in Spec)
 
-6. **Detecção STOP automática**:
-   - Inbound reconhecido por `ehPedidoDeOptOut` (`lib/opt-out/deteccao.ts`) → marca
-     `contacts.is_blocked=true` automaticamente + bloqueia envios automáticos (campanhas, IA)
-     pra esse contato. **A regra não é mais a palavra solta na frase** (2026-08-21, PR #295):
-     é palavra ISOLADA ou verbo de cessação com objeto de COMUNICAÇÃO. A regex antiga bloqueava
-     "tem como parar a dor?" e deixava passar "não quero mais receber nada". Ver W-02 em
+2. **New number warm-up**:
+   - Newly connected number has **7-14 day warm-up period** with "human" traffic (low volume, real conversations with existing customers) **before** going into campaign or high volume
+   - Daily limits during warm-up: 50 → 100 → 200 messages/day (gradual escalation)
+   - UI/runbook documents the protocol
+
+3. **Daily post-warm-up limits**:
+   - New number (warm-up completed): **200-500 msgs/day**
+   - Mature number (>3 months active, low blocking rate): **1000+/day**
+   - Soft-cap configurable per tenant; hard-cap in the product (block with error `daily_limit_exceeded`)
+
+4. **Copy Spinning** (for batch sends):
+   - Min **5 copy variations** per campaign
+   - Support for placeholders `{{var}}` (variable replacement: name, order, etc.)
+   - Support inline toggles `{opt1|opt2|opt3}` (random choice)
+   - Validation when creating a campaign: rejects campaigns with <5 variations
+
+5. **Time window**:
+   - Automatic sending/campaign **only between 7am and 10pm** (tenant timezone)
+   - **Sunday avoided** by default (configurable)
+   - Human attendant can send outside the window (with warning)
+
+6. **Automatic STOP detection**:
+   - Inbound recognized by `ehPedidoDeOptOut` (`lib/opt-out/detection.ts`) → brand
+     `contacts.is_blocked=true` automatically + blocks automatic submissions (campaigns, AI)
+     for this contact. **The rule is no longer the single word in the sentence** (2026-08-21, PR #295):
+     It is an ISOLATED word or verb of cessation with the object of COMMUNICATION. The old regex blocked
+     "Is there any way to stop the pain?" and let it go "I don't want to receive anything anymore". See W-02 at
      `docs/business-rules/00-business-rules-catalog.md`.
-   - Atendente humano ainda pode responder (decisão consciente de tirar do block é manual)
-   - Atividade `whatsapp_stop_detected` na timeline
+   - Human attendant can still respond (conscious decision to remove from the block is manual)
+   - Activity `whatsapp_stop_detected` on timeline
 
-7. **Health monitoring**: cron `sync-sessions` (vide §3.10) detecta sessão fora de `WORKING` e alerta antes que escale
+7. **Health monitoring**: cron `sync-sessions` (see §3.10) detects session outside `WORKING` and alerts before it escalates
 
-**ACs principais.**
-- Envio em lote de 100 mensagens leva no mínimo `100 × (1.2s + jitter médio 0.4s)` ≈ 160s, não menos
-- Tentativa de criar campanha com 3 variações de copy retorna 422 `min_5_variations_required`
-- Inbound "PARAR" marca contato como bloqueado em <2s e bloqueia próximas tentativas de envio automático
-- Envio automático fora de janela (ex: 23h de qualquer dia) é enfileirado pra próxima janela válida, não enviado. **Domingo não veta por default** desde 2026-08-20 — ver W-07 em `docs/business-rules/00-business-rules-catalog.md`
-- Número novo bloqueado de campanha durante 7 dias após conexão (configurável até 14)
+**ACs main.**
+- Batching 100 messages takes at least `100 × (1.2s + jitter médio 0.4s)` ≈ 160s, no less
+- Attempt to create campaign with 3 copy variations returns 422 `min_5_variations_required`
+- Inbound "STOP" marks contact as blocked in <2s and blocks future automatic sending attempts
+- Automatic sending outside of a window (e.g. 11pm on any day) is queued for the next valid window, not sent. **Domingo does not veto by default** since 2026-08-20 — see W-07 at `docs/business-rules/00-business-rules-catalog.md`
+- New campaign number blocked for 7 days after connection (configurable up to 14)
 
-### 3.8 Multi-número por tenant
+### 3.8 Multi-number per tenant
 
-**O que provê.** Tenant pode operar **2+ números** simultâneos (ex: 1 vendas, 1 suporte). MVP-B suporta 1-2 por tenant; arquitetura escala.
+**What it provides.** Tenant can operate **2+ numbers** simultaneously (e.g. 1 sales, 1 support). MVP-B supports 1-2 per tenant; scale architecture.
 
-**Princípios.**
-- Cada número = 1 row em `channel_sessions` com `phone_number` distinto
-- Conversation amarra `channel_session_id` (não só `organization_id`) — sabemos por qual número o cliente falou
-- UI mostra dropdown de seleção de "número de saída" no envio (default = mesmo número que recebeu última inbound)
-- Cada sessão tem **health check próprio** (cron §3.10)
-- Roteamento automático de inbound pra atendente (Sub-PRD 04) considera o número receptor
-- Limites diários, warm-up status, e métricas são **por sessão**
+**Principles.**
+- Each number = 1 row in `channel_sessions` with distinct `phone_number`
+- Conversation ties `channel_session_id` (not just `organization_id`) — we know which number the customer spoke with
+- UI shows "outgoing number" selection dropdown when sending (default = same number that received last inbound)
+- Each session has its own **health check** (cron §3.10)
+- Automatic inbound routing for attendant (Sub-PRD 04) considers the receiving number
+- Daily limits, warm-up status, and metrics are **per session**
 
-**ACs principais.**
-- Tenant com 2 números recebe inbound em cada um e os mantém separados por `channel_session_id` na conversation
-- Atendente envia resposta pelo mesmo número que recebeu (default); pode escolher outro via dropdown
-- Health check falha em 1 sessão sem afetar a outra; alerta operacional dispara apenas pra sessão afetada
+**ACs main.**
+- Tenant with 2 numbers receives inbound on each one and keeps them separated by `channel_session_id` in the conversation
+- Attendant sends a response using the same number he received (default); you can choose another one via dropdown
+- Health check fails in 1 session without affecting the other; operational alert only triggers for the affected session
 
-### 3.9 Multi-atendente (assinatura `message.any`)
+### 3.9 Multi-attendant (subscription `message.any`)
 
-**O que provê.** Suporte a múltiplos atendentes humanos respondendo pelo mesmo número, incluindo casos onde a mensagem foi enviada por um device vinculado (celular do gerente, WhatsApp Web aberto em outra máquina) e não pelo CRM.
+**What it provides.** Support for multiple human attendants responding to the same number, including cases where the message was sent by a linked device (manager's cell phone, WhatsApp Web opened on another machine) and not by the CRM.
 
-**Princípios.**
-- WAHA permite assinar evento `message` (apenas inbound) ou `message.any` (inbound + outbound de qualquer device, incluindo `fromMe=true`)
-- DeskcommCRM **assina `message.any`** pra não perder contexto quando atendente responde fora do CRM
-- Mensagens com `fromMe=true` são tratadas como outbound:
-  - Se `external_id` corresponde a uma mensagem que o CRM mesmo enviou → no-op (já temos)
-  - Se `external_id` é novo → INSERT como outbound com `metadata.sent_via='external_device'`
-- Evita **duplicação** via `unique (organization_id, external_id)`
-- Atribuição da conversation a um atendente humano (Sub-PRD 04) é feita por roteamento, não por quem responde fora do CRM
+**Principles.**
+- WAHA allows you to subscribe to event `message` (inbound only) or `message.any` (inbound + outbound from any device, including `fromMe=true`)
+- DeskcommCRM **sign `message.any`** so as not to lose context when the agent responds outside of the CRM
+- Messages with `fromMe=true` are treated as outbound:
+  - If `external_id` corresponds to a message that the CRM itself sent → no-op (we already have it)
+  - If `external_id` is new → INSERT as outbound with `metadata.sent_via='external_device'`
+- Avoids **duplication** via `unique (organization_id, external_id)`
+- Attribution of the conversation to a human attendant (Sub-PRD 04) is done by routing, not by whoever responds outside the CRM
 
-**ACs principais.**
-- Gerente envia mensagem pelo celular → CRM recebe via `message.any` e exibe na thread em <2s, marcada como `sent_via='external_device'`
-- CRM envia mensagem → webhook `message.any` chega de volta com `fromMe=true` mesmo `external_id` → no-op (idempotência)
-- Conversation com mensagens enviadas via CRM e via celular mostra histórico unificado em ordem cronológica
+**ACs main.**
+- Manager sends message via cell phone → CRM receives it via `message.any` and displays it in the thread in <2s, marked as `sent_via='external_device'`
+- CRM sends message → webhook `message.any` gets back with `fromMe=true` same `external_id` → no-op (idempotency)
+- Conversation with messages sent via CRM and via cell phone shows unified history in chronological order
 
-### 3.10 Crons obrigatórios
+### 3.10 Mandatory Crons
 
-**O que provê.** Tarefas agendadas — no self-host, pelo serviço `scheduler` do `docker-compose.prod.yml` — que sustentam consistência e auto-recovery. A tabela abaixo é o requisito deste PRD, não o crontab em vigor: esse sai de `grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u`.
+**What it provides.** Scheduled tasks — on the self-host, by the `scheduler` service from `docker-compose.prod.yml` — that support consistency and self-recovery. The table below is the requirement of this PRD, not the current crontab: this comes from `grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u`.
 
-| Cron | Frequência | Responsabilidade |
+| Cron | Frequency | Responsibility |
 |---|---|---|
-| `sync-sessions` | a cada 1 min | Health check de todas sessões; faz `GET /api/sessions/<name>` na WAHA; sincroniza status DB ↔ WAHA; alerta se >5min em status não-`WORKING` |
-| `recover-stuck-messages` | a cada 1 min | Marca mensagens com `status='sending'` há >5min como `failed` + atividade na timeline; permite retry manual |
-| `process-pending-webhooks` (no código: `webhook-replay`) | a cada 1 min | Re-processa webhooks que entraram em `webhook_events_log` mas não foram fully processados (fallback caso WAHA Plus tenha falha de retry) |
+| `sync-sessions` | every 1 min | Health check of all sessions; do `GET /api/sessions/<name>` at WAHA; synchronize status DB ↔ WAHA; alert if >5min in non-`WORKING` status |
+| `recover-stuck-messages` | every 1 min | Mark messages with `status='sending'` >5min ago as `failed` + activity on the timeline; allows manual retry |
+| `process-pending-webhooks` (in code: `webhook-replay`) | every 1 min | Re-processes webhooks that entered `webhook_events_log` but were not fully processed (fallback if WAHA Plus has a retry failure) |
 
-**Princípios.**
-- Crons são autenticados via `INTERNAL_SECRET` (header) — distinto de `SUPABASE_SERVICE_ROLE_KEY` (Sub-PRD 01 §4.1)
-- Cada execução é logada em `cron_runs` (started_at, finished_at, items_processed, errors)
-- Falha em cron individual não derruba os outros (isolamento)
-- Idempotência forte: re-rodar 2x não duplica efeito
+**Principles.**
+- Crons are authenticated via `INTERNAL_SECRET` (header) — distinct from `SUPABASE_SERVICE_ROLE_KEY` (Sub-PRD 01 §4.1)
+- Each execution is logged to `cron_runs` (started_at, finished_at, items_processed, errors)
+- Failure in individual cron does not take down others (isolation)
+- Strong idempotence: re-rolling 2x does not double the effect
 
-**ACs principais.**
-- Sessão derrubada manualmente (stop no WAHA) é detectada pelo cron e marcada como `STOPPED` em <2min
-- Mensagem em `sending` há 6min é marcada como `failed` na próxima rodada do cron
-- Webhook cuja ingestão falhou por banco indisponível responde 503 + `Retry-After` (o WAHA reentrega) e fica `error` com `transitoria:`; o cron `webhook-replay` o re-tenta até 20x; depois vai pra dead-letter `webhook_events_log.status='dead'` com aviso na Central
+**ACs main.**
+- Session dropped manually (stop at WAHA) is detected by cron and marked as `STOPPED` in <2min
+- Message in `sending` 6min ago is marked as `failed` in the next cron round
+- Webhook whose ingestion failed due to an unavailable bank responds 503 + `Retry-After` (the WAHA redelivers) and gets `error` with `transitoria:`; cron `webhook-replay` re-tries up to 20x; then it goes to the dead-letter `webhook_events_log.status='dead'` with notice in the Central
 
 ---
 
-## 4. Requisitos Não-Funcionais
+## 4. Non-Functional Requirements
 
 ### 4.1 Performance
-- p95 de processamento de webhook inbound (do receipt até event_log emitido): <1s
-- p95 de envio de mensagem text simples (do clique até `status='sent'`): <2s
-- p95 de listagem de últimas 50 mensagens de uma conversation: <300ms
-- Throughput sustentado por sessão: 1 msg/1.2s ± jitter (anti-banimento; piso técnico do produto)
-- Throughput agregado por tenant (com 2 sessões): ~50-100 msgs/min
+- p95 of inbound webhook processing (from receipt to event_log issued): <1s
+- p95 for sending a simple text message (from click to `status='sent'`): <2s
+- p95 listing the last 50 messages of a conversation: <300ms
+- Sustained throughput per session: 1 msg/1.2s ± jitter (anti-ban; product technical floor)
+- Aggregated throughput per tenant (with 2 sessions): ~50-100 msgs/min
 
-### 4.2 Confiabilidade
-- Idempotência forte de inbound: zero duplicatas observáveis em 30 dias de operação
-- Recovery automático de sessão `STOPPED` por crash WAHA: <5min via cron
-- Zero perda de mensagem: toda inbound vai pra `webhook_events_log` raw antes de qualquer processamento
-- SLA WAHA upstream: 99% (Railway/Hostgator não dão SLA forte; aceito como tradeoff)
+### 4.2 Reliability
+- Strong inbound idempotency: zero duplicates observable in 30 days of operation
+- Automatic session recovery `STOPPED` due to crash WAHA: <5min via cron
+- Zero message loss: all inbound goes to `webhook_events_log` raw before any processing
+- SLA WAHA upstream: 99% (Railway/Hostgator do not give strong SLA; accepted as tradeoff)
 
-### 4.3 Segurança
-- `WAHA_API_KEY` plaintext armazenada apenas no `.env` da instalação (permissão 600); SHA512 no servidor WAHA
-- `webhook_secret` por sessão (não global); rotação suportada
-- HMAC-SHA512 com timing-safe compare; nunca comparação ingênua de strings
-- Mídia em Supabase Storage com RLS por bucket; URLs assinadas com TTL ≤30min
-- Logs sanitizam `webhook_secret`, `WAHA_API_KEY`, e payloads de mídia binária (vide Sub-PRD 01 §4.1)
+### 4.3 Security
+- `WAHA_API_KEY` plaintext stored only in `.env` of the installation (permission 600); SHA512 on server WAHA
+- `webhook_secret` per session (not global); rotation supported
+- HMAC-SHA512 with timing-safe compare; never naive string comparison
+- Media in Supabase Storage with RLS per bucket; URLs signed with TTL ≤30min
+- Logs sanitize `webhook_secret`, `WAHA_API_KEY`, and binary media payloads (see Sub-PRD 01 §4.1)
 
 ### 4.4 Compliance
-- Anti-banimento como requisito não-funcional crítico (vide §3.7) — métrica de banimento em KPIs do produto (PRD-Mestre §8)
-- Detecção STOP é **obrigatória** pra adequação à LGPD (consentimento revogável; Sub-PRD 01 §3.6)
-- Audit log captura: criação/deleção de sessão, reconexão de QR, mudança de status, envio em lote (campanha), STOP detection
+- Anti-ban as critical non-functional requirement (see §3.7) — ban metric in product KPIs (PRD-Master §8)
+- STOP detection is **mandatory** to adapt to LGPD (revocable consent; Sub-PRD 01 §3.6)
+- Audit log capture: session creation/deletion, QR reconnection, status change, batch send (campaign), STOP detection
 
-### 4.5 Observabilidade
-- Métricas custom por sessão: msgs enviadas/dia, msgs recebidas/dia, taxa de erro, latência de envio, status atual
-- Dashboard de saúde por tenant + cross-tenant (super-admin) — definição visual na Spec
-- Alertas (Sentry/PagerDuty): sessão `FAILED`, sessão >5min sem health, dead-letter de webhooks, dead-letter de mensagens stuck
+### 4.5 Observability
+- Custom metrics per session: messages sent/day, messages received/day, error rate, sending latency, current status
+- Health dashboard per tenant + cross-tenant (super-admin) — visual definition in Spec
+- Alerts (Sentry/PagerDuty): session `FAILED`, session >5min without health, dead-letter of webhooks, dead-letter of stuck messages
 
 ---
 
 ## 5. Acceptance Criteria do sub-PRD
 
-O canal WhatsApp é considerado **MVP-completo** quando:
+Channel WhatsApp is considered **MVP-complete** when:
 
-1. ✅ Tenant cria sessão, escaneia QR, e número fica `WORKING` em ≤2min, com `phone_number` extraído corretamente
-2. ✅ Inbound de telefone novo cria contact + conversation + message + activity `whatsapp_inbound` em <2s p95, com HMAC validado
-3. ✅ Inbound duplicado (mesmo `external_id`) não duplica registro; webhook responde 200
-4. ✅ Webhook com HMAC inválido retorna 401 e nada é gravado em `messages`; `webhook_events_log` registra apenas se HMAC válido
-5. ✅ Atendente envia text, image, audio, document; cada um aparece com `status='sending'` imediatamente e atualiza pra `sent` após despacho
-6. ✅ Mídia outbound passa por Supabase Storage (não base64 inline); upload >16MB é rejeitado na UI
-7. ✅ Throttle de 1 msg/1.2s + jitter é respeitado em envio em lote (mensurável: 100 msgs levam ≥160s)
-8. ✅ Inbound "PARAR" marca contato como `is_blocked=true` automaticamente e bloqueia envios automáticos posteriores
-9. ✅ Tenant com 2 números recebe e responde por cada um separadamente, com `channel_session_id` correto na conversation
-10. ✅ Mensagem enviada pelo celular do gerente (fora do CRM) aparece na thread via `message.any` em <2s, sem duplicar
-11. ✅ Cron `sync-sessions` detecta sessão derrubada manualmente em <2min e atualiza status no DB
-12. ✅ Cron `recover-stuck-messages` marca mensagens `sending` há >5min como `failed`
-13. ✅ Mensagem em grupo (`@g.us`) é gravada mas NÃO cria/atualiza lead (sem "deal infinito")
-14. ✅ Audit log captura: criação/deleção de sessão, mudança de status, STOP detection, criação de campanha
-15. ✅ Runbook de troca-de-número (banimento) documentado e validado em dry-run
+1. ✅ Tenant creates session, scans QR, and number becomes `WORKING` in ≤2min, with `phone_number` extracted correctly
+2. ✅ Inbound from new phone creates contact + conversation + message + activity `whatsapp_inbound` in <2s p95, with validated HMAC
+3. ✅ Duplicate inbound (even `external_id`) does not duplicate records; webhook responds 200
+4. ✅ Webhook with invalid HMAC returns 401 and nothing is written to `messages`; `webhook_events_log` logs only if HMAC is valid
+5. ✅ Attendant sends text, image, audio, document; each one appears with `status='sending'` immediately and updates to `sent` after dispatch
+6. ✅ Outbound media goes through Supabase Storage (not base64 inline); upload >16MB is rejected in the UI
+7. ✅ Throttle of 1 msg/1.2s + jitter is respected in batch sending (measurable: 100 msgs takes ≥160s)
+8. ✅ Inbound "STOP" marks contact as `is_blocked=true` automatically and blocks subsequent automatic sends
+9. ✅ Tenant with 2 numbers receives and responds for each one separately, with `channel_session_id` correct in the conversation
+10. ✅ Message sent from the manager's cell phone (outside the CRM) appears in the thread via `message.any` in <2s, without duplication
+11. ✅ Cron `sync-sessions` detects session dropped manually in <2min and updates status in DB
+12. ✅ Cron `recover-stuck-messages` marks messages `sending` >5min ago as `failed`
+13. ✅ Group message (`@g.us`) is recorded but DOES NOT create/update lead (no "infinite deal")
+14. ✅ Audit log capture: session creation/deletion, status change, STOP detection, campaign creation
+15. ✅ Number-change (ban) runbook documented and validated in dry-run
 
 ---
 
-## 6. Dependências
+## 6. Dependencies
 
 ### Internas (outros sub-PRDs)
-- **Sub-PRD 01 (Plataforma Base)** — auth, RLS via `fn_user_org_ids()`, `event_log`, `webhook_events_log`, audit log, convenções de API. Bloqueante.
+- **Sub-PRD 01 (Base Platform)** — auth, RLS via `fn_user_org_ids()`, `event_log`, `webhook_events_log`, audit log, API conventions. Blocking.
 - **Sub-PRD 02 (Customer 360°)** — modelo de Contact, identity resolution por telefone E.164, timeline `crm_lead_activities`. Bloqueante.
 
-### Consumidores deste sub-PRD
-- **Sub-PRD 04 (Pipeline + Atendimento)** consome `event_log:whatsapp.message_received` pra roteamento e atribuição
-- **Sub-PRD 05 (IA + RAG + Handoff)** consome o mesmo evento pra rodar sentiment + resposta automática
+### Consumers of this sub-PRD
+- **Sub-PRD 04 (Pipeline + Service)** consumes `event_log:whatsapp.message_received` for routing and assignment
+- **Sub-PRD 05 (IA + RAG + Handoff)** consumes the same event to run sentiment + automatic response
 
 ### Externas
-- **WAHA Plus** — instância hospedada (Railway $5-10/mês no MVP; VPS Hostgator plano Turing ~R$140/mês em produção com Nginx + Let's Encrypt; datacenter São Paulo)
-- **Supabase Storage** (bucket por tenant pra mídia)
-- **Agendamento de crons** — 3 jobs previstos (sync-sessions, recover-stuck-messages, process-pending-webhooks) no serviço `scheduler` do `docker-compose.prod.yml`. Previsto: nem todo job desta linha está no crontab de hoje, que sai de `grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u`
-- **Fila de envio**: Inngest, Trigger.dev, ou pg_boss (decisão na Spec)
+- **WAHA Plus** — hosted instance (Railway $5-10/month on MVP; VPS Hostgator Turing plan ~R$140/month in production with Nginx + Let's Encrypt; São Paulo datacenter)
+- **Supabase Storage** (bucket per tenant for media)
+- **Crons scheduling** — 3 scheduled jobs (sync-sessions, recover-stuck-messages, process-pending-webhooks) in `scheduler` service `docker-compose.prod.yml`. Expected: not every job in this line is in today's crontab, which comes from `grep -oE 'api/v1/cron/[a-z0-9-]+' docker/scheduler/entrypoint.sh | sort -u`
+- **Send queue**: Inngest, Trigger.dev, or pg_boss (spec decision)
 
-### Decisões deferidas pra Spec
+### Decisions granted to Spec
 1. Schema SQL completo de `channel_sessions`, `webhook_events_log`, `messages`, `conversations`
-2. Fluxo exato de QR refresh (proxy de polling vs Server-Sent Events vs Realtime channel)
-3. Payload exato de cada handler de tipo de mensagem (text, image, audio, etc.)
+2. Exact QR refresh flow (polling proxy vs Server-Sent Events vs Realtime channel)
+3. Exact payload of each message type handler (text, image, audio, etc.)
 4. Fila escolhida pra outbound (Inngest? Trigger.dev? pg_boss?)
-5. Algoritmo exato de chunking de texto >4096 chars (palavra-boundary? sentence-boundary?)
-6. Estratégia de re-encode de áudio OGG pra Safari (ffmpeg server-side? `<audio preload="none">`?)
-7. Estrutura de spinning de copy (DSL, parser, validação)
+5. Exact text chunking algorithm >4096 chars (word-boundary? sentence-boundary?)
+6. OGG audio re-encode strategy for Safari (ffmpeg server-side? `<audio preload="none">`?)
+7. Copy spinning structure (DSL, parser, validation)
 8. Roteamento (header vs path) do webhook receiver
-9. Tabela auxiliar `channel_session_warmup` (track de dias + volumes acumulados) ou cálculo on-demand
-10. Rotação de `webhook_secret` (procedimento manual vs automatizado)
+9. Auxiliary table `channel_session_warmup` (track of days + accumulated volumes) or on-demand calculation
+10. Rotation of `webhook_secret` (manual vs automated procedure)
 
 ---
 
-## 7. Riscos Específicos do sub-PRD
+## 7. Sub-PRD Specific Risks
 
-| # | Risco | Severidade | Mitigação |
+| # | Risk | Severity | Mitigation |
 |---|---|---|---|
-| W1 | **Banimento de número WhatsApp** (detectado como API não-oficial; tráfego destoa de humano) | Crítico | Anti-banimento §3.7 obrigatório (throttle, warm-up, spinning, STOP, janela horário, limites diários); número backup pré-aquecido por tenant; runbook de troca-de-número; **NÃO há fix técnico pós-banimento** — só prevenção |
-| W2 | **Perda de sessão sem aviso** (WAHA crash, container reiniciado, volume `/app/.sessions` corrompido, `STARTING` indefinido) | Alto | Cron `sync-sessions` com alerta em >5min fora de `WORKING`; runbook de rebuild do volume `/app/.sessions`; backup periódico do estado da sessão (decisão na Spec) |
-| W3 | **Falha de webhook** (WAHA down, network partition, handler crash) | Alto | `webhook_events_log` raw como fonte de verdade; a rota devolve 503 em falha transitória do banco para o WAHA reentregar, e o cron `webhook-replay` re-processa o que as reentregas não salvaram; dead-letter com aviso na Central após 20 tentativas |
-| W4 | **Inconsistência multi-device** (mensagem enviada por celular não aparece no CRM, ou aparece duplicada) | Médio | Assinar `message.any` (não `message`); idempotência por `(org, external_id)`; teste de regressão simulando envio cross-device |
-| W5 | **Abuso de envio em campanha** (atendente faz blast de 1000 msgs sem warm-up) | Alto | Hard-cap diário por sessão; validação de min 5 variações de copy; bloqueio de campanha durante warm-up; revisão manual de campanhas >500 msgs no MVP |
-| W6 | **Vazamento de credentials WAHA** (`WAHA_API_KEY` em log, repo, ou env exposto) | Crítico | Plaintext apenas no `.env` da instalação (permissão 600); sanitização agressiva em logs; `gitleaks` pre-commit (Sub-PRD 01 §4.1); rotação trimestral; SHA512 no servidor WAHA garante que comprometimento do servidor não vaza o plaintext |
-| W7 | **Dependência de upstream WAHA Plus** (mudança de política, deprecação, ban da WAHA pelo WhatsApp) | Alto | Variante BYO documentada (cliente roda WAHA próprio) como Fase 2; consideração futura de migração pra Cloud API oficial Meta como Fase 2.5; monitoramento de release notes WAHA; contrato de suporte explícito com mantenedor da WAHA Plus |
-| W8 | **Mensagem fora de ordem** (webhook chega depois de mensagem mais nova) | Médio | Ordenar timeline por `sent_at` (do payload), não `created_at` do DB; UI re-renderiza ao receber out-of-order |
-| W9 | **Mídia >50MB inviável** (WhatsApp aceita até 100MB pra alguns tipos, mas WAHA pode falhar) | Médio | UI rejeita >16MB no outbound (limite WhatsApp para a maioria dos tipos); inbound >50MB usa S3 do WAHA Plus ou stream em chunks; fallback de download |
-| W10 | **Áudio OGG inbound não toca em Safari** | Baixo | Re-encode server-side pra MP4/AAC OU `<audio preload="none">` com download fallback; documentado na UX |
-| W11 | **"Deal infinito" em grupos** (cada mensagem em grupo cria novo lead) | Médio | SKIP de binding CRM se `chatId.endsWith('@g.us')`; mensagem é gravada mas não vira atividade de lead |
-| W12 | **Texto >4096 chars** (limite WhatsApp) | Baixo | Chunkar via função antes do envio; preserva ordem; UI mostra "Mensagem dividida em N partes" |
+| W1 | **Ban number WhatsApp** (detected as unofficial API; traffic does not match human) | Critical | Anti-ban §3.7 mandatory (throttle, warm-up, spinning, STOP, time window, daily limits); number of pre-warmed backups per tenant; number-change runbook; **There is NO post-ban technical fix** — just prevention |
+| W2 | **Session loss without warning** (WAHA crash, container restarted, volume `/app/.sessions` corrupted, `STARTING` undefined) | High | Cron `sync-sessions` with alert in >5min outside of `WORKING`; volume `/app/.sessions` rebuild runbook; periodic session state backup (spec decision) |
+| W3 | **Webhook failure** (WAHA down, network partition, handler crash) | High | `webhook_events_log` raw as source of truth; the route returns 503 on transient bank failure for WAHA to redeliver, and cron `webhook-replay` re-processes what the redeliveries did not save; dead-letter with warning at Central after 20 attempts |
+| W4 | **Multi-device inconsistency** (message sent by cell phone does not appear in the CRM, or appears duplicated) | Medium | Subscribe `message.any` (not `message`); idempotence by `(org, external_id)`; regression test simulating cross-device shipping |
+| W5 | **Abuse of campaign sending** (attendant blasts 1000 msgs without warm-up) | High | Daily hard-cap per session; validation of min 5 copy variations; campaign blocking during warm-up; manual review of campaigns >500 msgs in MVP |
+| W6 | **Leak of credentials WAHA** (`WAHA_API_KEY` in log, repo, or exposed env) | Critical | Plaintext only on `.env` of the installation (permission 600); aggressive sanitization on logs; `gitleaks` pre-commit (Sub-PRD 01 §4.1); quarterly rotation; SHA512 on server WAHA ensures that server compromise does not leak plaintext |
+| W7 | **Upstream dependency WAHA Plus** (policy change, deprecation, ban from WAHA by WhatsApp) | High | Documented BYO variant (client runs WAHA own) as Phase 2; future consideration of migration to official Cloud API Meta as Phase 2.5; monitoring release notes WAHA; explicit support contract with WAHA Plus maintainer |
+| W8 | **Message out of order** (webhook arrives after newer message) | Medium | Sort timeline by `sent_at` (from the payload), not `created_at` from the DB; UI re-renders when receiving out-of-order |
+| W9 | **Media >50MB unfeasible** (WhatsApp accepts up to 100MB for some types, but WAHA may fail) | Medium | UI rejects >16MB in outbound (limit WhatsApp for most types); inbound >50MB uses S3 from WAHA Plus or stream in chunks; download fallback |
+| W10 | **OGG inbound audio does not play in Safari** | Bass | Re-encode server-side to MP4/AAC OR `<audio preload="none">` with download fallback; documented in UX |
+| W11 | **"Infinite Deal" in groups** (each group message creates a new lead) | Medium | CRM binding SKIP if `chatId.endsWith('@g.us')`; message is recorded but does not become lead activity |
+| W12 | **Text >4096 chars** (limit WhatsApp) | Bass | Chunkar via function before sending; preserves order; UI shows "Message divided into N parts" |
 
 ---
 
-## 8. Fora de Escopo (deste sub-PRD)
+## 8. Out of Scope (of this sub-PRD)
 
-- **Templates aprovados Cloud API oficial Meta** (mensagem proativa fora da janela de 24h via API oficial) — Fase 2
-- **WhatsApp Business API oficial Meta** como canal alternativo — Fase 2.5 (consideração de migração se WAHA Plus deixar de ser viável)
-- **Chamadas de voz/vídeo** WhatsApp — fora de escopo permanente do MVP
-- **WhatsApp Pay / Carrinho** — fora do MVP
-- **Variante BYO** (cliente roda WAHA próprio em infra dele) — documentada mas implementada na Fase 2
-- **Multi-canal além de WhatsApp** (Instagram DM, email, web chat) — Fase 4 (PRD-Mestre §9)
-- **Campanhas avançadas com segmentação por SQL/RAG** — pós-MVP; MVP só tem campanha simples com spinning + filtros básicos
-- **Auto-resposta por palavra-chave** sem LLM — sub-feature da IA (Sub-PRD 05)
-- **Encryption end-to-end de mensagens dentro do CRM** (além do TLS) — fora do MVP
+- **Approved templates Official Cloud API Meta** (proactive message outside the 24h window via official API) — Phase 2
+- **WhatsApp Official Business API Meta** as alternate channel — Phase 2.5 (migration consideration if WAHA Plus is no longer viable)
+- **Voice/Video Calls** WhatsApp — out of permanent MVP scope
+- **WhatsApp Pay / Cart** — outside of MVP
+- **BYO variant** (client runs WAHA own on their own infrastructure) — documented but implemented in Phase 2
+- **Multi-channel plus WhatsApp** (Instagram DM, email, web chat) — Phase 4 (PRD-Master §9)
+- **Advanced campaigns with SQL/RAG segmentation** — post-MVP; MVP only has a simple campaign with spinning + basic filters
+- **Auto-response by keyword** without LLM — AI sub-feature (Sub-PRD 05)
+- **End-to-end encryption of messages within CRM** (in addition to TLS) — outside of MVP
 
 ---
 
-## 9. Decisões deferidas pra Spec (Fase 3)
+## 9. Decisions granted for Spec (Phase 3)
 
-A serem decididas no spec correspondente (`docs/specs/03-spec-whatsapp-waha.md`):
+To be decided in the corresponding spec (`docs/specs/03-spec-whatsapp-waha.md`):
 
-1. **Schema SQL completo** de `channel_sessions`, `webhook_events_log`, `messages`, `conversations`, `cron_runs`
-2. **Fila de outbound**: escolha entre Inngest, Trigger.dev, pg_boss (com prós/contras documentados)
-3. **Roteamento do webhook receiver**: path com `:session_name` vs header vs path-token assinado
-4. **Algoritmo de chunking** de texto >4096 chars (palavra-boundary preferido)
-5. **Estratégia de áudio OGG no Safari**: ffmpeg server-side vs preload=none + download
-6. **Estrutura DSL do spinning de copy** (formato de placeholders e alternâncias; parser; validação)
-7. **Tabela `channel_session_warmup`** (track de dias + volumes) vs cálculo on-demand a partir de `messages`
-8. **Engine WEBJS vs NOWEB**: política exata de quando subir uma sessão WEBJS (apenas se feature requer? ou sessão dedicada?)
-9. **Health check granularidade**: além de status WAHA, validar pareamento (chamada test) vs apenas status?
-10. **Rotação de `webhook_secret`**: procedimento manual com janela de overlap vs automatizado por cron
-11. **Política de retenção de `webhook_events_log`** (raw): 30 dias hot + cold storage S3 vs 90 dias hot
-12. **Estratégia de migração entre Railway (MVP) e Hostgator VPS (produção)** sem downtime de sessão
-13. **Limite exato do hard-cap diário** por status de warm-up (50/100/200/500/1000)
-14. **Lista canônica de regex de STOP detection** (incluir variações regionais? português brasileiro)
-15. **UI específica do super-admin pra gestão cross-tenant de sessões** (mockups)
+1. **Complete SQL Schema** of `channel_sessions`, `webhook_events_log`, `messages`, `conversations`, `cron_runs`
+2. **Outbound queue**: choose between Inngest, Trigger.dev, pg_boss (with documented pros/cons)
+3. **Receiver webhook routing**: path with `:session_name` vs header vs signed path-token
+4. **Text chunking algorithm** >4096 chars (word-boundary preferred)
+5. **OGG audio strategy in Safari**: ffmpeg server-side vs preload=none + download
+6. **Copy spinning DSL structure** (placeholders and alternations format; parser; validation)
+7. **Table `channel_session_warmup`** (track of days + volumes) vs on-demand calculation from `messages`
+8. **Engine WEBJS vs NOWEB**: exact policy on when to upload a WEBJS session (only if feature requires? or dedicated session?)
+9. **Health check granularity**: in addition to status WAHA, validate pairing (test call) vs just status?
+10. **Rotation of `webhook_secret`**: manual procedure with overlap window vs automated by cron
+11. **`webhook_events_log`** (raw) retention policy: 30 days hot + cold storage S3 vs 90 days hot
+12. **Migration strategy between Railway (MVP) and Hostgator VPS (production)** without session downtime
+13. **Exact daily hard-cap limit** per warm-up status (50/100/200/500/1000)
+14. **Canonical list of STOP detection regex** (include regional variations? Brazilian Portuguese)
+15. **Specific super-admin UI for cross-tenant session management** (mockups)
 
 ---
 
 ## Anexos
 
 - `docs/research/reference-synthesis.md` — pontos herdados (especialmente §5 WAHA, §8 Webhooks, §11 Anti-banimento)
-- `docs/prd/00-prd-master.md` — visão geral
-- `docs/prd/01-prd-platform-base.md` — auth, RLS, audit, event_log, convenções API
-- `docs/prd/02-prd-customer-360.md` — Contact, identity resolution, timeline polimórfica
-- `tasks/todo.md` — fluxo de construção
+- `docs/prd/00-prd-master.md` — overview
+- `docs/prd/01-prd-platform-base.md` — auth, RLS, audit, event_log, API conventions
+- `docs/prd/02-prd-customer-360.md` — Contact, identity resolution, polymorphic timeline
+- `tasks/todo.md` — build flow

@@ -2,29 +2,14 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { GOV_AGENT_A, GOV_AGENT_B, GOV_ORG, GOV_SESSION, seedGov, sql } from "./gov-helpers";
 
-/**
- * Eixo 4 / G5-02 — worker de roteamento via event_log (AT-03, spec 13 §5).
- *
- * Camada TRANSACIONAL (o que toca trigger/fn/tx): prova no Postgres descartável
- * que (a) a ENTRADA na fila emite conversation.routing_requested, (b) o trigger
- * NÃO emite quando a conversa nasce com dono / fechada-bot, (c) o assign via
- * fn_conversation_assign(reason='routing') é atômico + idempotente (replay não
- * duplica), e (d) ANTI-ECO: o UPDATE de atribuição do worker NÃO re-emite o
- * evento (senão loop infinito). A lógica de decisão (modo/rodízio/backoff) é
- * testada por unit puro em lib/routing/decide.test.ts.
- *
- * Namespace 4040/3040 (não colide com o cccc-4444/3333 do gov-helpers nem com
- * os demais arquivos de invariante paralelos).
- */
 
-// Conversas novas SEM dono numa fila aberta ⇒ o trigger deve emitir.
 const CONV_NEW = "cccccccc-4040-4000-8000-000000000001";
-// Conversa criada JÁ com dono ⇒ não entra na fila ⇒ não emite.
+
 const CONV_ASSIGNED = "cccccccc-4040-4000-8000-000000000002";
-// Conversa nova sob a IA (ai_handling) ⇒ não entra na fila humana ⇒ não emite.
+
 const CONV_AI = "cccccccc-4040-4000-8000-000000000003";
-// Conversa usada no fluxo assign + replay (idempotência + anti-eco).
-const CONV_IDEM = "cccccccc-4040-4000-8000-000000000004";
+
+const CONV_SAME = "cccccccc-4040-4000-8000-000000000004";
 
 const CONTACT = (n: number) => `cccccccc-3040-4000-8000-00000000000${n}`;
 
@@ -65,22 +50,22 @@ beforeAll(() => {
 
     -- Conversa do fluxo idempotência/anti-eco: nasce na fila (emite 1x).
     insert into public.conversations (id, organization_id, contact_id, channel_session_id, status)
-      values ('${CONV_IDEM}', '${GOV_ORG}', '${CONTACT(4)}', '${GOV_SESSION}', 'open')
+      values ('${CONV_SAME}', '${GOV_ORG}', '${CONTACT(4)}', '${GOV_SESSION}', 'open')
       on conflict do nothing;
 
     -- Assign do worker: 2x o MESMO evento (replay). expected=null + enforce ⇒ só
     -- atribui enquanto sem dono; a 2ª chamada (já com dono) retorna 0 rows.
-    select 1 from public.fn_conversation_assign('${GOV_ORG}', '${CONV_IDEM}', '${GOV_AGENT_A}', 'routing', null, true);
-    select 1 from public.fn_conversation_assign('${GOV_ORG}', '${CONV_IDEM}', '${GOV_AGENT_A}', 'routing', null, true);
+    select 1 from public.fn_conversation_assign('${GOV_ORG}', '${CONV_SAME}', '${GOV_AGENT_A}', 'routing', null, true);
+    select 1 from public.fn_conversation_assign('${GOV_ORG}', '${CONV_SAME}', '${GOV_AGENT_A}', 'routing', null, true);
   `);
 });
 
-describe("G5-02 — emissão (trigger AFTER INSERT, sem HTTP)", () => {
-  it("nova conversa sem dono na fila aberta ⇒ emite conversation.routing_requested (1)", () => {
+describe("G5-02 — emission (AFTER INSERT trigger, without HTTP)", () => {
+  it("new unowned conversation in open queue ⇒ emits conversation.routing_requested (1)", () => {
     expect(routingEventCount(CONV_NEW)).toBe(1);
   });
 
-  it("payload carrega conversation_id + organization_id (fonte confiável p/ o worker)", () => {
+  it("payload carries conversation_id + organization_id (trusted source for the worker)", () => {
     const out = sql(
       `select count(*) from public.event_log
         where event_type = 'conversation.routing_requested'
@@ -90,36 +75,33 @@ describe("G5-02 — emissão (trigger AFTER INSERT, sem HTTP)", () => {
     expect(Number(out)).toBe(1);
   });
 
-  it("conversa criada JÁ com dono ⇒ NÃO emite (0) — não entra na fila", () => {
+  it("conversation ALREADY created with owner ⇒ DOES NOT issue (0) — does not enter the queue", () => {
     expect(routingEventCount(CONV_ASSIGNED)).toBe(0);
   });
 
-  it("conversa nova sob a IA (ai_handling) ⇒ NÃO emite (0) — não é fila humana", () => {
+  it("new conversation under AI (ai_handling) ⇒ DOES NOT emit (0) — not human queue", () => {
     expect(routingEventCount(CONV_AI)).toBe(0);
   });
 });
 
 describe("G5-02 — assign do worker (fn_conversation_assign reason='routing')", () => {
-  it("atribui a conversa ao agente (assigned_to_user_id = agente elegível)", () => {
+  it("assigns the conversation to the agent (assigned_to_user_id = eligible agent)", () => {
     const out = sql(
       `select (assigned_to_user_id = '${GOV_AGENT_A}')::int
-         from public.conversations where id = '${CONV_IDEM}';`,
+         from public.conversations where id = '${CONV_SAME}';`,
     );
     expect(out).toBe("1");
   });
 
-  it("grava conversation_assignment_events reason=routing na MESMA transação — exatamente 1 (idempotência: replay não duplica)", () => {
+  it("writes conversation_assignment_events reason=routing in the SAME transaction — exactly 1 (idempotence: replay does not duplicate)", () => {
     const out = sql(
       `select count(*) from public.conversation_assignment_events
-        where conversation_id = '${CONV_IDEM}' and reason = 'routing' and to_user_id = '${GOV_AGENT_A}';`,
+        where conversation_id = '${CONV_SAME}' and reason = 'routing' and to_user_id = '${GOV_AGENT_A}';`,
     );
     expect(Number(out)).toBe(1);
   });
 
-  it("ANTI-ECO: o UPDATE de atribuição NÃO re-emitiu routing_requested (segue 1, não 2/3)", () => {
-    // A conversa emitiu 1x no INSERT; os 2 assigns (UPDATE) NÃO podem ter emitido
-    // — não há trigger de UPDATE. Se isto for >1, há loop de eco (worker
-    // reprocessaria o próprio assign).
-    expect(routingEventCount(CONV_IDEM)).toBe(1);
+  it("ANTI-ECHO: assignment UPDATE did NOT re-issue routing_requested (follows 1, not 2/3)", () => {
+    expect(routingEventCount(CONV_SAME)).toBe(1);
   });
 });

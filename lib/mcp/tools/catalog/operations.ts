@@ -1,0 +1,172 @@
+
+import { declareTools } from "./types";
+
+export const TOOLS_OPERATIONS = declareTools([
+
+  {
+    name: "crm_list_stages",
+    category: "read",
+    rotulo: "View the steps in a sales funnel",
+    explicacao:
+      "Shows the sales funnel's columns in board order, with each one's win probability and cooling window, so the agent knows where it can put each deal and how long without movement is still normal.",
+    oQueToca: "Sales funnel",
+    risco: "seguro",
+    pacotes: ["organizar", "vender"],
+  },
+  {
+    name: "crm_create_stage",
+    category: "write",
+    rotulo: "Create a sales funnel step",
+    explicacao:
+      "Adds a new column at the end of the sales funnel, when the company's way of working has a step that isn't on the board yet.",
+    oQueToca: "Sales funnel",
+    risco: "atencao",
+    pacotes: ["organizar"],
+    apenasHumano: true,
+  },
+  {
+    name: "crm_update_stage",
+    category: "write",
+    rotulo: "Rename or reorder a step",
+    explicacao:
+      "Renames a sales funnel column, changes its place in the order, sets which one marks a deal as closed or lost, adjusts the win probability used in the sales forecast and sets how long without movement the step is considered cooling.",
+    oQueToca: "Sales funnel",
+    risco: "atencao",
+    pacotes: ["organizar"],
+    apenasHumano: true,
+  },
+  {
+    name: "crm_archive_stage",
+    category: "write",
+    rotulo: "Archive a sales funnel step",
+    explicacao:
+      "Removes a column from the board and moves the deals that were in it to another column you choose. The history stays saved.",
+    oQueToca: "Sales funnel",
+    risco: "critico",
+    pacotes: ["organizar"],
+    apenasHumano: true,
+  },
+
+
+  {
+    name: "crm_list_tags",
+    category: "read",
+    rotulo: "View labels in use",
+    explicacao:
+      "Shows which labels the company already uses and in how many conversations, so the agent reuses them instead of inventing a similar one.",
+    oQueToca: "Operation organization",
+    risco: "seguro",
+    pacotes: ["organizar", "atender"],
+  },
+
+
+  {
+    name: "crm_list_message_templates",
+    category: "read",
+    rotulo: "View quick replies",
+    explicacao:
+      "Lists the texts the company shared with the team to answer common situations, with each one's shortcut and the variables each text uses.",
+    oQueToca: "Quick replies",
+    risco: "seguro",
+    pacotes: ["atender", "organizar"],
+  },
+  {
+    name: "crm_render_message_template",
+    category: "read",
+    rotulo: "Fill in a quick reply",
+    explicacao:
+      "Takes a quick reply and fills in the blanks with the client's data and the values the external system provides, flagging if any were left unfilled. Doesn't send anything.",
+    oQueToca: "Quick replies",
+    risco: "seguro",
+    pacotes: ["atender", "organizar"],
+  },
+
+
+  {
+    name: "crm_list_webhook_sources",
+    category: "read",
+    rotulo: "View automatic contact intakes",
+    explicacao:
+      "Shows the channels through which contacts arrive automatically from the website or another system, whether each one is on, and when it last received a contact.",
+    oQueToca: "Automatic contact intake",
+    risco: "seguro",
+    pacotes: ["organizar"],
+  },
+  {
+    name: "crm_list_webhook_source_events",
+    category: "read",
+    rotulo: "View what came in through an intake",
+    explicacao:
+      "Shows the latest contacts that came in through a source and what information came with them, to find out why something didn't arrive as it should.",
+    oQueToca: "Automatic contact intake",
+    risco: "seguro",
+    pacotes: ["organizar"],
+  },
+  {
+    name: "crm_create_webhook_source",
+    category: "write",
+    rotulo: "Create an automatic contact intake",
+    explicacao:
+      "Opens a new address for the company's website to send contacts straight into a sales funnel. From then on it starts receiving outside contacts on its own.",
+    oQueToca: "Automatic contact intake",
+    risco: "critico",
+    pacotes: ["organizar"],
+    apenasHumano: true,
+  },
+  {
+    name: "crm_set_webhook_source_active",
+    category: "write",
+    rotulo: "Turn a contact intake on or off",
+    explicacao:
+      "Turns a source's contact intake back on, or off. When off, your site's form stays live and no one on the other end is notified.",
+    oQueToca: "Automatic contact intake",
+    risco: "critico",
+    pacotes: ["organizar"],
+    apenasHumano: true,
+  },
+
+
+  {
+    name: "crm_list_automation_rules",
+    category: "read",
+    rotulo: "View automatic rules",
+    explicacao:
+      "Shows what the company set up to happen on its own, what triggers each rule, and whether it's on.",
+    oQueToca: "Automatic rules",
+    risco: "seguro",
+    pacotes: ["organizar"],
+  },
+  {
+    name: "crm_list_automation_runs",
+    category: "read",
+    rotulo: "View what the rules triggered",
+    explicacao:
+      "Shows what ran on its own recently and what went wrong, to find out what stopped working without anyone noticing.",
+    oQueToca: "Automatic rules",
+    risco: "seguro",
+    pacotes: ["organizar"],
+  },
+  {
+    name: "crm_set_automation_rule_active",
+    category: "write",
+    rotulo: "Turn an automatic rule on or off",
+    explicacao:
+      "Makes a rule start running on its own, whenever its trigger happens, or stop running. When on, it can talk to real clients.",
+    oQueToca: "Automatic rules",
+    risco: "critico",
+    pacotes: ["organizar"],
+    apenasHumano: true,
+  },
+
+
+  {
+    name: "crm_list_team_members",
+    category: "read",
+    rotulo: "View who works at the company",
+    explicacao:
+      "Lists the people on the team and what each one can do here, so the agent knows who to hand a conversation to.",
+    oQueToca: "Support team",
+    risco: "seguro",
+    pacotes: ["organizar", "escalar"],
+  },
+]);

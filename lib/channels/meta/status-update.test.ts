@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { statusUpdate } from "./status-update";
 import type { MessageStatusEvent } from "./webhook";
 
-const AGORA = "2026-09-21T12:00:00.000Z";
+const NOW = "2026-09-21T12:00:00.000Z";
 
-function evento(over: Partial<MessageStatusEvent>): MessageStatusEvent {
+function event(over: Partial<MessageStatusEvent>): MessageStatusEvent {
   return {
     kind: "message_status",
     wabaId: "waba-1",
@@ -19,51 +19,51 @@ function evento(over: Partial<MessageStatusEvent>): MessageStatusEvent {
 }
 
 describe("statusUpdate", () => {
-  it("guarda o motivo quando a Meta reprova a entrega", () => {
+  it("Stores the reason when Meta rejects delivery", () => {
     const u = statusUpdate(
-      evento({ status: "failed", errorCode: 131026, errorTitle: "Message Undeliverable" }),
-      AGORA,
+      event({ status: "failed", errorCode: 131026, errorTitle: "Message Undeliverable" }),
+      NOW,
     );
     expect(u.status).toBe("failed");
     expect(u.error_code).toBe("131026");
     expect(u.error_message).toBe("Message Undeliverable");
   });
 
-  it("carimba entrega e leitura em vez de achatar tudo em sent", () => {
-    expect(statusUpdate(evento({ status: "delivered" }), AGORA)).toMatchObject({
+  it("Timestamps delivery and reading instead of flattening everything to sent", () => {
+    expect(statusUpdate(event({ status: "delivered" }), NOW)).toMatchObject({
       status: "sent",
-      delivered_at: AGORA,
+      delivered_at: NOW,
     });
-    expect(statusUpdate(evento({ status: "read" }), AGORA)).toMatchObject({
-      delivered_at: AGORA,
-      read_at: AGORA,
+    expect(statusUpdate(event({ status: "read" }), NOW)).toMatchObject({
+      delivered_at: NOW,
+      read_at: NOW,
     });
   });
 
-  it("não inventa carimbo nem erro no sent cru", () => {
-    const u = statusUpdate(evento({ status: "sent" }), AGORA);
-    expect(u).toEqual({ status: "sent", updated_at: AGORA });
+  it("Invents neither timestamp nor error for raw sent", () => {
+    const u = statusUpdate(event({ status: "sent" }), NOW);
+    expect(u).toEqual({ status: "sent", updated_at: NOW });
   });
 
-  describe("#4316 — a hora da entrega é de uma vez só", () => {
-    it("(a) delivered grava delivered_at e não toca read_at", () => {
-      const u = statusUpdate(evento({ status: "delivered" }), AGORA, { delivered_at: null });
-      expect(u).toMatchObject({ status: "sent", delivered_at: AGORA });
+  describe("#4316 — delivery time is recorded only once", () => {
+    it("(a) delivered saves delivered_at without touching read_at", () => {
+      const u = statusUpdate(event({ status: "delivered" }), NOW, { delivered_at: null });
+      expect(u).toMatchObject({ status: "sent", delivered_at: NOW });
       expect(u).not.toHaveProperty("read_at");
     });
 
-    it("(b) read preserva o delivered_at que já estava na linha", () => {
-      const ENTREGUE_ANTES = "2026-09-21T11:59:30.000Z";
-      const u = statusUpdate(evento({ status: "read" }), AGORA, {
-        delivered_at: ENTREGUE_ANTES,
+    it("(b) read preserves the existing delivered_at", () => {
+      const DELIVERED_BEFORE = "2026-09-21T11:59:30.000Z";
+      const u = statusUpdate(event({ status: "read" }), NOW, {
+        delivered_at: DELIVERED_BEFORE,
       });
-      expect(u).toMatchObject({ status: "sent", read_at: AGORA });
+      expect(u).toMatchObject({ status: "sent", read_at: NOW });
       expect(u.delivered_at).toBeUndefined();
     });
 
-    it("(c) read sem delivered antes carimba a entrega uma vez", () => {
-      const u = statusUpdate(evento({ status: "read" }), AGORA, { delivered_at: null });
-      expect(u).toMatchObject({ delivered_at: AGORA, read_at: AGORA });
+    it("(c) read without prior delivery timestamps delivery once", () => {
+      const u = statusUpdate(event({ status: "read" }), NOW, { delivered_at: null });
+      expect(u).toMatchObject({ delivered_at: NOW, read_at: NOW });
     });
   });
 });

@@ -1,42 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/channels/graph-partner/templates — o espelho desta conexão, com os slots.
- * POST /api/v1/channels/graph-partner/templates — sincroniza, CRIA, EDITA ou APAGA.
- *
- * As definições aprovadas do canal parceiro que espelha a Cloud API (recorte do
- * #1130, de @vgamkt). Espelha a rota do outro parceiro, com três diferenças que
- * importam:
- *
- *  1. resolve a conexão pelo seam deste canal (`findGraphPartnerSession`);
- *  2. grava `contract_hash` REAL (`hashContract`), e não string vazia — sem ele
- *     a trava de obsolescência não acusa que o modelo mudou na plataforma;
- *  3. o GET devolve os SLOTS derivados do contrato, como a rota do canal
- *     oficial: sem eles o seletor da janela fechada não pede os `{{n}}`, e o
- *     pré-voo do envio recusa todo modelo que tenha variável.
- *
- * ─── Editar e apagar por VARIANTE (issue #1734) ─────────────────────────────
- *
- * Foram recusados aqui (422) até a #1734, porque o DELETE desta plataforma, por
- * nome só, leva TODAS as variantes de idioma enquanto a tela apagaria uma. Agora
- * o alvo resolve o id da variante por nome+idioma antes de falar com a
- * plataforma (`lib/channels/graph-parceiro/templates.ts`), e a rota passa a
- * mesma `executarGestao` da rota do outro parceiro — a regra de "apagar pergunta
- * onde o modelo está em uso" é uma só, e duas cópias envelheceriam separadas.
- *
- * ─── Desligado por padrão ───────────────────────────────────────────────────
- *
- * Canal opcional da INSTALAÇÃO (decisão do dono, doc 54, opção b): com o
- * interruptor desligado, 404 antes de qualquer outra coisa — nem o papel é
- * perguntado, como na rota de conexão.
- *
- * ─── Quem pode ──────────────────────────────────────────────────────────────
- *
- * Ler (`agent`): é a lista que o seletor do inbox usa, e quem atende precisa
- * dela. Sincronizar e criar (`admin`): escreve na conta da empresa na
- * plataforma, como a gestão de modelos do canal oficial.
- *
- * A rota não nomeia o provider: pede o adapter da sessão e chama
- * `adapter.templates`. Todo o nome vive em `lib/channels/` (`lint:channels`).
+ * GET  /api/v1/channels/graph-partner/templates — this connection's mirror, with slots.
+ * POST /api/v1/channels/graph-partner/templates — syncs, CREATES, EDITS, or DELETES.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -53,13 +18,13 @@ import {
   type ChannelProvider,
   type ChannelSessionRef,
 } from "@/lib/channels";
-import { canalGraphParceiroLigado } from "@/lib/channels/graph-parceiro/credentials";
-import { findGraphPartnerSession } from "@/lib/channels/graph-parceiro/session";
-import { acaoApagarSchema, acaoEditarSchema, executarGestao } from "@/lib/channels/gestao-de-modelos";
+import { graphPartnerChannelEnabled } from "@/lib/channels/partner-graph/credentials";
+import { findGraphPartnerSession } from "@/lib/channels/partner-graph/session";
+import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/template-management";
 import { slotKey } from "@/lib/channels/meta/build-components";
 import { hashContract } from "@/lib/channels/meta/contract-hash";
 import { deriveTemplateContract, describeAddress } from "@/lib/channels/meta/template-contract";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -68,11 +33,10 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * O corpo do POST. `components` viaja cru até a plataforma — ela é quem valida
- * o formato e devolve o motivo; aqui só se garante a forma (lista de objetos,
- * com teto) e o vocabulário fechado da categoria.
+ * The POST body. `components` travels raw to the platform — it validates
+ * the format and returns the reason;
  */
-const corpoSchema = z.discriminatedUnion("acao", [
+const bodySchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("sincronizar") }),
   z.object({
     acao: z.literal("criar"),
@@ -81,10 +45,10 @@ const corpoSchema = z.discriminatedUnion("acao", [
     category: z.enum(["AUTHENTICATION", "MARKETING", "UTILITY"]).default("UTILITY"),
     components: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
   }),
-  // Editar e apagar pela tela (ver lib/channels/gestao-de-modelos.ts). Os dois
-  // exigem name + language: é o par que identifica a VARIANTE na plataforma.
-  acaoEditarSchema,
-  acaoApagarSchema,
+  // Edit and delete through the screen (see lib/channels/template-management.ts). Both
+  // require name + language: this pair identifies the VARIANT on the platform.
+  editActionSchema,
+  deleteActionSchema,
 ]);
 
 interface Contexto {
@@ -96,47 +60,42 @@ interface Contexto {
   idioma: Idioma;
 }
 
-/**
- * Interruptor + papel + conexão, ou a resposta de erro pronta.
- *
- * A organização vem da sessão autenticada e a conexão do banco — nunca do
- * corpo (anti-pattern nº 10: daria a um tenant a lista do outro).
- */
+/** Switch + role + connection, or the ready-to-send error response. */
 async function contexto(
   requestId: string,
-  papel: "agent" | "admin",
+  role: "agent" | "admin",
 ): Promise<{ ok: true; ctx: Contexto } | { ok: false; res: Response }> {
-  if (!canalGraphParceiroLigado()) {
+  if (!graphPartnerChannelEnabled()) {
     return { ok: false, res: fail("not_found", "not found", 404, { requestId }) };
   }
-  const authz = await requireRole(papel, { requestId, resource: "channels_graph_partner_templates" });
+  const authz = await requireRole(role, { requestId, resource: "channels_graph_partner_templates" });
   if (!authz.ok) return { ok: false, res: authz.response };
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const orgId = authz.org.orgId;
 
   const admin = createAdminClient();
-  const sessao = await findGraphPartnerSession(admin, orgId);
-  if (!sessao || sessao.archivedAt) {
+  const session = await findGraphPartnerSession(admin, orgId);
+  if (!session || session.archivedAt) {
     return {
       ok: false,
-      res: fail("not_found", t("Nenhuma conexão de parceiro ativa."), 404, { requestId }),
+      res: fail("not_found", t("No active partner connection."), 404, { requestId }),
     };
   }
 
-  const { data: linha } = await admin
+  const { data: row } = await admin
     .from("channel_sessions")
-    // As COLUNAS do ref vêm do seam — escrevê-las à mão aqui nomeia providers.
+    // The ref COLUMNS come from the seam — writing them by hand here names providers.
     .select(`id, ${CHANNEL_SESSION_REF_COLUMNS}`)
     .eq("organization_id", orgId)
-    .eq("id", sessao.id)
+    .eq("id", session.id)
     .maybeSingle();
 
-  const provider = ((linha?.provider as string) ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider;
-  const sessionRef = linha ? resolveSessionRef(linha as unknown as ChannelSessionRef) : null;
+  const provider = ((row?.provider as string) ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider;
+  const sessionRef = row ? resolveSessionRef(row as unknown as ChannelSessionRef) : null;
   if (!sessionRef) {
     return {
       ok: false,
-      res: fail("failed_precondition", t("Conexão sem identificador utilizável."), 409, { requestId }),
+      res: fail("failed_precondition", t("Connection has no usable identifier."), 409, { requestId }),
     };
   }
 
@@ -145,7 +104,7 @@ async function contexto(
     ctx: {
       orgId,
       userId: authz.user.id,
-      sessionId: sessao.id,
+      sessionId: session.id,
       sessionRef,
       provider,
       idioma: authz.user.idioma,
@@ -186,8 +145,8 @@ export async function GET(): Promise<Response> {
           rejectedReason: (row.rejected_reason as string | null) ?? null,
           syncedAt: row.synced_at as string,
           components: (row.components as unknown[]) ?? [],
-          // A MESMA derivação da rota do canal oficial: é daqui que o seletor
-          // da janela fechada monta os campos, com a chave que o envio confere.
+          // The SAME derivation as the official channel route: this is where the closed-window
+          // selector builds the fields, with the key the sender checks.
           slots: contrato.slots.map((s) => ({
             key: s.key,
             expects: s.expects,
@@ -208,57 +167,57 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const r = await contexto(requestId, "admin");
   if (!r.ok) return r.res;
-  const t = (texto: string) => traduzir(texto, r.ctx.idioma);
+  const t = (text: string) => translate(text, r.ctx.idioma);
 
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_request", t("Faltam nome, idioma ou conteúdo."), 422, { requestId });
+    return fail("invalid_request", t("Missing name, language, or content."), 422, { requestId });
   }
-  const corpo = parsed.data;
+  const body = parsed.data;
 
   const adapter = getAdapter(r.ctx.provider);
   if (!adapter.templates) {
-    return fail("not_implemented", t("Este canal não gerencia definições."), 501, { requestId });
+    return fail("not_implemented", t("This channel doesn't manage definitions."), 501, { requestId });
   }
 
   try {
-    if (corpo.acao === "editar" || corpo.acao === "apagar") {
-      const gestao = await executarGestao(
+    if (body.acao === "editar" || body.acao === "apagar") {
+      const management = await executeManagement(
         adapter.templates,
         createAdminClient(),
         { orgId: r.ctx.orgId, sessionId: r.ctx.sessionId, sessionRef: r.ctx.sessionRef },
-        corpo,
+        body,
       );
-      if (!gestao.ok) {
-        // Apagar um modelo em uso faria o passo do follow-up pular e o agente
-        // errar o envio, em silêncio. A tela mostra ONDE e pede a confirmação.
-        return fail("template_in_use", t("Este modelo está em uso. Confirme para apagar assim mesmo."), 409, {
+      if (!management.ok) {
+        // Deleting a template in use would make the follow-up step skip and the agent
+        // fail to send, silently. The screen shows WHERE and asks for confirmation.
+        return fail("template_in_use", t("This template is in use. Confirm to delete it anyway."), 409, {
           requestId,
           details: {
-            usos: gestao.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agente")} «${u.nome}»`),
+            usos: management.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agent")} «${u.nome}»`),
           },
         });
       }
       await audit({
-        action: gestao.acao === "editar" ? "template.updated" : "template.deleted",
+        action: management.acao === "editar" ? "template.updated" : "template.deleted",
         actorUserId: r.ctx.userId,
         organizationId: r.ctx.orgId,
         resourceType: "channel_session",
         resourceId: r.ctx.sessionId,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
-    if (corpo.acao === "criar") {
+    if (body.acao === "criar") {
       await adapter.templates.create({
         organizationId: r.ctx.orgId,
         sessionRef: r.ctx.sessionRef,
         draft: {
-          name: corpo.name,
-          language: corpo.language,
-          category: corpo.category,
-          components: corpo.components,
+          name: body.name,
+          language: body.language,
+          category: body.category,
+          components: body.components,
         },
       });
       await audit({
@@ -268,18 +227,18 @@ export async function POST(req: NextRequest): Promise<Response> {
         resourceType: "channel_session",
         resourceId: r.ctx.sessionId,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
-    // Sincroniza sempre — inclusive depois de criar: a definição nasce em
-    // revisão e o operador precisa VER que ela existe e está pendente.
+    // Always sync — even after creating: a definition is born in
+    // review and the operator needs to SEE that it exists and is pending.
     const remotas = await adapter.templates.list({
       organizationId: r.ctx.orgId,
       sessionRef: r.ctx.sessionRef,
     });
     const admin = createAdminClient();
-    const agora = new Date().toISOString();
+    const now = new Date().toISOString();
 
     let gravadas = 0;
     for (const tpl of remotas) {
@@ -288,10 +247,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         {
           organization_id: r.ctx.orgId,
           channel_session_id: r.ctx.sessionId,
-          // O nome da coluna é da época em que só havia um canal: aqui ela
-          // guarda o identificador da CONEXÃO no provider (sessionRef), como no
-          // outro parceiro. Com a conta de verdade, uma WABA ligada também pelo
-          // canal oficial colidiria na chave única e trocaria o dono da linha.
+          // The column name dates from when there was only one channel: here it
+          // stores the CONNECTION identifier in the provider (sessionRef), as in the channel seam.
           waba_id: r.ctx.sessionRef,
           name: tpl.name,
           language: tpl.language,
@@ -299,11 +256,11 @@ export async function POST(req: NextRequest): Promise<Response> {
           category: tpl.category,
           rejected_reason: tpl.rejectedReason ?? null,
           components: tpl.components,
-          // Hash REAL: é o que faz o pré-voo acusar "mudou na plataforma".
+          // REAL hash: it makes the preflight report "changed on the platform".
           contract_hash: hashContract(tpl.components, parameterFormat),
           parameter_format: parameterFormat,
-          synced_at: agora,
-          updated_at: agora,
+          synced_at: now,
+          updated_at: now,
         },
         { onConflict: "organization_id,waba_id,name,language" },
       );
@@ -318,8 +275,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "erro";
     logger.error("[graph-partner/templates] falhou", { detail: msg, requestId });
-    // A mensagem da plataforma CHEGA ao operador: é ela que distingue "nome
-    // inválido" de "conta sem permissão". Nunca carrega o token (vai no header).
+    // The platform's message REACHES the operator: it distinguishes "invalid name"
+    // from "account lacks permission". It never carries the token (sent in the header).
     return fail("upstream_error", msg, 502, { requestId });
   }
 }

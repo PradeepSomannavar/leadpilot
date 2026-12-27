@@ -13,11 +13,11 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { waitConfigSchema } from "@/lib/followup/graph-schema";
-import { MODOS_DE_ESPERA, opcoes } from "@/lib/followup/vocabulario";
-import type { HorarioDaEspera } from "@/lib/followup/espera-no-horario";
+import { WAIT_MODES, options } from "@/lib/followup/vocabulary";
+import type { WaitSchedule } from "@/lib/followup/wait-in-time";
 import { useT } from "@/hooks/i18n/useT";
 
-import { HorarioDaEsperaEditor } from "./HorarioDaEsperaEditor";
+import { WaitTimeEditor } from "./WaitEditorTime";
 import { msToMin, minToMs, type ConfigOf } from "./shared";
 
 export function WaitForm({
@@ -35,17 +35,14 @@ export function WaitForm({
   const [minMin, setMinMin] = useState(config.mode === "smart" ? msToMin(config.min_ms) : 5);
   const [maxMin, setMaxMin] = useState(config.mode === "smart" ? msToMin(config.max_ms) : 60);
   const [guidance, setGuidance] = useState(config.mode === "smart" ? (config.guidance ?? "") : "");
-  const [horario, setHorario] = useState<HorarioDaEspera | null>(
+  const [horario, setHorario] = useState<WaitSchedule | null>(
     config.mode === "fixed" ? (config.ate_o_horario ?? null) : null,
   );
   const [error, setError] = useState<string | null>(null);
 
-  // ⚠️ O QUE ESTE FORMULÁRIO NÃO EDITA, ELE CONSERVA. `commit` remontava a
-  // config só com o que a tela mostra, e qualquer campo sem controle aqui
-  // sumia no primeiro clique: `immune_to_reply` (a espera imune, que o grafo
-  // importado ou montado por modelo traz) virava espera comum ao mudar a
-  // duração. Ela não tem controle nesta tela; continua viajando intacta.
-  const imune = config.mode === "fixed" && config.immune_to_reply === true;
+// ⚠️ THIS FORM PRESERVES WHAT IT DOES NOT EDIT. `commit` rebuilt the
+// config using only fields shown in the UI, so any field without a control here …
+  const unchanged = config.mode === "fixed" && config.immune_to_reply === true;
 
   const commit = (next: {
     mode: "fixed" | "smart";
@@ -53,14 +50,14 @@ export function WaitForm({
     minMin: number;
     maxMin: number;
     guidance: string;
-    horario: HorarioDaEspera | null;
+    horario: WaitSchedule | null;
   }) => {
     const candidate =
       next.mode === "fixed"
         ? {
             mode: "fixed" as const,
             duration_ms: minToMs(next.durationMin),
-            ...(imune ? { immune_to_reply: true } : {}),
+            ...(unchanged ? { immune_to_reply: true } : {}),
             ...(next.horario ? { ate_o_horario: next.horario } : {}),
           }
         : {
@@ -71,7 +68,7 @@ export function WaitForm({
           };
     const parsed = waitConfigSchema.safeParse(candidate);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
     setError(null);
@@ -81,7 +78,7 @@ export function WaitForm({
   return (
     <div className="space-y-3">
       <div className="space-y-2">
-        <Label htmlFor="wait-mode">{t("Como calcular a espera")}</Label>
+        <Label htmlFor="wait-mode">{t("How to calculate the wait")}</Label>
         <Select
           value={mode}
           onValueChange={(v) => {
@@ -94,9 +91,9 @@ export function WaitForm({
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {opcoes(MODOS_DE_ESPERA).map(({ valor, rotulo }) => (
-              <SelectItem key={valor} value={valor}>
-                {t(rotulo)}
+            {options(WAIT_MODES).map(({ valor: value, rotulo: label }) => (
+              <SelectItem key={value} value={value}>
+                {t(label)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -105,7 +102,7 @@ export function WaitForm({
 
       {mode === "fixed" ? (
         <div className="space-y-2">
-          <Label htmlFor="wait-duration">{t("Duração (minutos)")}</Label>
+          <Label htmlFor="wait-duration">{t("Duration (minutes)")}</Label>
           <Input
             id="wait-duration"
             type="number"
@@ -117,7 +114,7 @@ export function WaitForm({
               commit({ mode, durationMin: v, minMin, maxMin, guidance, horario });
             }}
           />
-          <HorarioDaEsperaEditor
+          <WaitTimeEditor
             value={horario}
             onChange={(h) => {
               setHorario(h);
@@ -129,7 +126,7 @@ export function WaitForm({
         <>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              <Label htmlFor="wait-min">{t("Mínimo (min)")}</Label>
+              <Label htmlFor="wait-min">{t("Minimum (min)")}</Label>
               <Input
                 id="wait-min"
                 type="number"
@@ -143,7 +140,7 @@ export function WaitForm({
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="wait-max">{t("Máximo (min)")}</Label>
+              <Label htmlFor="wait-max">{t("Maximum (min)")}</Label>
               <Input
                 id="wait-max"
                 type="number"
@@ -158,7 +155,7 @@ export function WaitForm({
             </div>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="wait-guidance">{t("Orientação (opcional)")}</Label>
+            <Label htmlFor="wait-guidance">{t("Guidance (optional)")}</Label>
             <Textarea
               id="wait-guidance"
               maxLength={500}

@@ -1,11 +1,4 @@
-/**
- * Handoff finalizer for the agent runtime (S-13.08).
- *
- * Wraps lib/ai/handoff/orchestrator.triggerHandoff and stamps the run row with
- * status='handoff'. Two sources:
- *   - 'sentinel'         keyword regex on inbound (no LLM call, cost=0)
- *   - 'tool'             agent invoked crm_request_human_handoff during the loop
- */
+/** Handoff finalizer for the agent runtime (S-13.08). */
 import { triggerHandoff, type HandoffReason } from "@/lib/ai/handoff/orchestrator";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { finalizeRun, type FinalizeRunInput } from "./finalize";
@@ -65,8 +58,8 @@ export async function finalizeHandoff(input: FinalizeHandoffInput): Promise<void
     latencyMs: input.latencyMs,
     tokensIn: input.tokensIn ?? 0,
     tokensOut: input.tokensOut ?? 0,
-    // `costCents` passa sem `?? 0` de propósito: custo desconhecido (null)
-    // não pode virar 0 ("grátis") na linha do run — ver contrato em cost.ts.
+
+
     costCents: input.costCents,
     stepsCount: input.stepsCount ?? 0,
     toolCalls: input.toolCalls,

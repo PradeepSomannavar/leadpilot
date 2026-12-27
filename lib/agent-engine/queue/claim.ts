@@ -1,5 +1,5 @@
 import type { JobRow } from "./queue";
-/** Instante textual devolvido pelo UPDATE de claim, preservando microssegundos. */
+
 export interface JobClaim {
   worker_id: string;
   acquired_at: string;

@@ -1,9 +1,7 @@
 "use server";
 /**
- * Server actions thin para a tela de credentials. A lógica pesada (AES-GCM
- * encrypt + async provider validation) vive nas rotas REST `/api/v1/ai/credentials/*`
- * e o cliente usa `apiClient` direto. Esta action existe apenas para revalidar
- * o `usage_map` rendered no Server Component após mutations.
+ * Thin server actions for the credentials screen. AES-GCM encryption and
+ * asynchronous provider validation live in the `/api/v1/ai/credentials/*` REST routes.
  */
 import { revalidatePath } from "next/cache";
 

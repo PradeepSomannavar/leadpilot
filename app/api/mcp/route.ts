@@ -1,13 +1,4 @@
-/**
- * MCP server endpoint (Spec 11 §2 + §5.4).
- *
- * Streamable HTTP transport via `WebStandardStreamableHTTPServerTransport`
- * (Next.js App Router recebe Web `Request`). Stateless: cada request abre
- * um transport+server fresh. Auth via Bearer (`api_tokens`).
- *
- * NUNCA logamos plaintext do bearer. Em erro retornamos JSON-RPC 2.0
- * envelope com `error.code` MCP (-32001/-32002/etc).
- */
+/** MCP server endpoint (Spec 11 §2 + §5.4). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -15,10 +6,10 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 
 import { createMcpServer } from "@/lib/mcp/server";
 import { McpAuthError, validateBearerToken } from "@/lib/mcp/auth";
-import { modulosLigados } from "@/lib/instalacao/modulos";
+import { enabledModules } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
+import { requestKey } from "@/lib/api/idempotency";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +25,7 @@ function jsonRpcError(code: number, message: string, status: number, requestId: 
     }),
     {
       status,
-      // #4107: o MESMO id que a rota põe na resposta de sucesso e no log.
+      // #4107: the SAME ID used by this route in the success response and log.
       headers: { "content-type": "application/json", "X-Request-Id": requestId },
     },
   );
@@ -44,8 +35,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   let auth;
   try {
-    // Empresa suspensa entra marcada: o servidor só deixa a privacidade
-    // responder (LGPD nunca é bloqueada — decisão do dono, 30/09).
+    // Suspended organizations are marked: the server allows only privacy
+    // requests through (LGPD is never blocked — owner decision, 30/09).
     auth = await validateBearerToken(req.headers.get("authorization"), { permiteOrgSuspensa: true });
   } catch (err) {
     if (err instanceof McpAuthError) {
@@ -55,7 +46,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return jsonRpcError(-32603, msg, 500, requestId);
   }
 
-  const idempotencyKey = chaveDaRequisicao(req);
+  const idempotencyKey = requestKey(req);
   if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return jsonRpcError(-32602, "Idempotency-Key deve ser UUID", 400, requestId);
   }
@@ -65,8 +56,8 @@ async function handle(req: NextRequest): Promise<Response> {
   const server = createMcpServer(
     auth,
     requestId,
-    await modulosLigados(admin),
-    await capacidadesDaOrganizacao(admin, auth.organizationId),
+    await enabledModules(admin),
+    await organizationCapabilities(admin, auth.organizationId),
     idempotencyKey ?? undefined,
   );
 

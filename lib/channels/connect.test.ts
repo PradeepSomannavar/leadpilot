@@ -2,19 +2,19 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 import { validatePartnerCredentials } from "./connect";
 
-const contaZap = {
+const accountZap = {
   _id: "a".repeat(24),
   platform: "whatsapp",
-  displayName: "Loja",
+  displayName: "Store",
   metadata: { displayPhoneNumber: "5511999999999", qualityRating: "GREEN" },
 };
 
-function respostasContas(contas: unknown[], perfis: unknown[] = [], perfisFalham = false) {
+function responsesAccounts(accountsLocal: unknown[], profilesLocal: unknown[] = [], profilesFail = false) {
   return async (url: string) => {
-    if (String(url).endsWith("/v1/accounts")) return new Response(JSON.stringify({ accounts: contas }));
+    if (String(url).endsWith("/v1/accounts")) return new Response(JSON.stringify({ accounts: accountsLocal }));
     if (String(url).endsWith("/v1/profiles")) {
-      if (perfisFalham) throw new Error("rede caiu");
-      return new Response(JSON.stringify({ profiles: perfis }));
+      if (profilesFail) throw new Error("rede caiu");
+      return new Response(JSON.stringify({ profiles: profilesLocal }));
     }
     return new Response("{}", { status: 404 });
   };
@@ -25,58 +25,58 @@ beforeEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("aceita a conta de WhatsApp ao alcance da chave", async () => {
-  vi.stubGlobal("fetch", respostasContas([contaZap]));
+it("Accepts a WhatsApp account accessible to the key", async () => {
+  vi.stubGlobal("fetch", responsesAccounts([accountZap]));
   await expect(
     validatePartnerCredentials({ accountId: "a".repeat(24), apiKey: "chave-valida" }),
-  ).resolves.toMatchObject({ ok: true, displayName: "Loja" });
+  ).resolves.toMatchObject({ ok: true, displayName: "Store" });
 });
 
-it("diz que a chave não lista nada quando a lista vem vazia", async () => {
-  vi.stubGlobal("fetch", respostasContas([]));
+it("Reports that the key lists nothing when the list is empty", async () => {
+  vi.stubGlobal("fetch", responsesAccounts([]));
   await expect(
     validatePartnerCredentials({ accountId: "b".repeat(24), apiKey: "chave-valida" }),
   ).resolves.toEqual({
     ok: false,
-    reason: "A chave não lista nenhuma conta. Confira o perfil e a conta no painel do provedor.",
+    reason: "The key doesn't list any account. Check the profile and the account in the provider's dashboard.",
   });
 });
 
-it("avisa que ali vai id de CONTA quando colam um id de PERFIL", async () => {
-  const perfil = "c".repeat(24);
-  vi.stubGlobal("fetch", respostasContas([], [{ _id: perfil, name: "Empresa" }]));
+it("Explains that an ACCOUNT ID is required when a PROFILE ID is pasted", async () => {
+  const profile = "c".repeat(24);
+  vi.stubGlobal("fetch", responsesAccounts([], [{ _id: profile, name: "Business" }]));
   await expect(
-    validatePartnerCredentials({ accountId: perfil, apiKey: "chave-valida" }),
+    validatePartnerCredentials({ accountId: profile, apiKey: "chave-valida" }),
   ).resolves.toEqual({
     ok: false,
-    reason: "Este id é de um PERFIL. Aqui vai o id da CONTA.",
+    reason: "This id is a PROFILE's. The ACCOUNT's id goes here.",
   });
 });
 
-it("distingue conta fora do alcance quando a chave lista outras contas", async () => {
-  vi.stubGlobal("fetch", respostasContas([contaZap]));
+it("Distinguishes an inaccessible account when the key lists other accounts", async () => {
+  vi.stubGlobal("fetch", responsesAccounts([accountZap]));
   await expect(
     validatePartnerCredentials({ accountId: "b".repeat(24), apiKey: "chave-valida" }),
   ).resolves.toEqual({
     ok: false,
-    reason: "Conta fora do alcance desta chave. Confira se a conta pertence ao perfil desta chave.",
+    reason: "Account out of this key's reach. Check that the account belongs to this key's profile.",
   });
 });
 
-it("a checagem de perfil é best-effort: falhou, vale a mensagem do caso", async () => {
-  vi.stubGlobal("fetch", respostasContas([], [], true));
+it("Profile checking is best-effort: failure preserves the case-specific message", async () => {
+  vi.stubGlobal("fetch", responsesAccounts([], [], true));
   await expect(
     validatePartnerCredentials({ accountId: "b".repeat(24), apiKey: "chave-valida" }),
-  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("não lista nenhuma conta") });
+  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("doesn't list any account") });
 });
 
-it("recusa conta de outra rede e chave recusada como antes", async () => {
-  vi.stubGlobal("fetch", respostasContas([{ ...contaZap, platform: "instagram" }]));
+it("Rejects another network's account and a rejected key as before", async () => {
+  vi.stubGlobal("fetch", responsesAccounts([{ ...accountZap, platform: "instagram" }]));
   await expect(
     validatePartnerCredentials({ accountId: "a".repeat(24), apiKey: "chave-valida" }),
-  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("não de WhatsApp") });
+  ).resolves.toMatchObject({ ok: false, reason: expect.stringContaining("not WhatsApp") });
   vi.stubGlobal("fetch", async () => new Response("{}", { status: 401 }));
   await expect(
     validatePartnerCredentials({ accountId: "a".repeat(24), apiKey: "chave-errada" }),
-  ).resolves.toEqual({ ok: false, reason: "Chave recusada pelo provedor." });
+  ).resolves.toEqual({ ok: false, reason: "Key refused by the provider." });
 });

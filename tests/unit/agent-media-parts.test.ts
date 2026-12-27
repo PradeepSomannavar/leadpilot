@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { buildNativeMediaParts } from "@/lib/agent-engine/agent/media-parts";
 
-// Mock do admin storage: download() devolve um Blob com bytes (path embutido nos
-// bytes p/ o teste de recência conseguir distinguir qual mídia foi baixada).
+
+
 function signer(ok = true) {
   return {
     storage: {
@@ -27,35 +27,35 @@ describe("buildNativeMediaParts", () => {
     const parts = await buildNativeMediaParts({ messages: [imgMsg], provider: "anthropic", model: "claude", multimodalInput: false, admin: signer() as never });
     expect(parts).toEqual([]);
   });
-  it("provider capaz + imagem → part file com mediaType da imagem (AI SDK v7)", async () => {
+  it("capable provider + image → part file with mediaType of image (AI SDK v7)", async () => {
     const parts = await buildNativeMediaParts({ messages: [imgMsg], provider: "anthropic", model: "claude-sonnet-4-6", multimodalInput: true, admin: signer() as never });
     expect(parts).toHaveLength(1);
     expect(parts[0]).toMatchObject({ type: "file", mediaType: "image/jpeg" });
   });
-  it("pdf em provider com pdf → part file", async () => {
+  it("pdf in provider with pdf → part file", async () => {
     const parts = await buildNativeMediaParts({ messages: [pdfMsg], provider: "google", model: "gemini-2.5-pro", multimodalInput: true, admin: signer() as never });
     expect(parts[0]).toMatchObject({ type: "file", mediaType: "application/pdf" });
   });
-  it("provider incapaz (desconhecido) → [] (derivado cobre)", async () => {
+  it("provider unable (unknown) → [] (copper derivative)", async () => {
     const parts = await buildNativeMediaParts({ messages: [imgMsg], provider: "nova-ia", model: "x", multimodalInput: true, admin: signer() as never });
     expect(parts).toEqual([]);
   });
-  it("texto puro → []", async () => {
+  it("plain text → []", async () => {
     const parts = await buildNativeMediaParts({ messages: [textMsg], provider: "anthropic", model: "claude", multimodalInput: true, admin: signer() as never });
     expect(parts).toEqual([]);
   });
-  it("só a mídia inbound MAIS RECENTE entra (evita re-enviar histórico caro)", async () => {
+  it("only the MOST RECENT inbound media goes in (avoids expensive history re-sending)", async () => {
     const older = { ...imgMsg, media_storage_path: "org/conv/old.jpg" };
     const parts = await buildNativeMediaParts({ messages: [older, imgMsg], provider: "anthropic", model: "claude", multimodalInput: true, admin: signer() as never, maxItems: 1 });
     expect(parts).toHaveLength(1);
-    // os bytes baixados contêm o path (mock) — confirma que baixou a mídia MAIS RECENTE.
+
     expect(new TextDecoder().decode((parts[0] as { data: Uint8Array }).data)).toContain("m.jpg");
   });
-  it("imagem seguida de texto (turno atual é texto) → [] (não re-cobra visão)", async () => {
+  it("image followed by text (current turn is text) → [] (does not re-charge vision)", async () => {
     const parts = await buildNativeMediaParts({ messages: [imgMsg, textMsg], provider: "anthropic", model: "claude", multimodalInput: true, admin: signer() as never });
     expect(parts).toEqual([]);
   });
-  it("falha de download → [] sem lançar (derivado cobre)", async () => {
+  it("download failure → [] without launching (copper derivative)", async () => {
     await expect(
       buildNativeMediaParts({ messages: [imgMsg], provider: "anthropic", model: "claude", multimodalInput: true, admin: signer(false) as never }),
     ).resolves.toEqual([]);

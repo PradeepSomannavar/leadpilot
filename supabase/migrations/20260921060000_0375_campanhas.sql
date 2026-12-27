@@ -44,7 +44,7 @@ create table if not exists public.campaigns (
   description text,
 
   -- Os nove estados da Spec 12 §7.1. As transições válidas vivem em
-  -- `lib/campanhas/maquina-de-estados.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
+  -- `lib/campaigns/state-machine.ts` — CHECK aqui guarda o VOCABULÁRIO, não a
   -- ordem: uma matriz de transição em SQL exigiria trigger, e trigger que decide
   -- fluxo é lógica de produto fora do lugar onde ela é testável.
   status text not null default 'draft',

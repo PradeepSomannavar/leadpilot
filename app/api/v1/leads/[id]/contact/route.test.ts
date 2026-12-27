@@ -5,17 +5,17 @@ import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createContactHandler } from "@/app/api/v1/contacts/_handler";
 import { fail } from "@/lib/api/wrappers";
-import { donoDaConversaDoCadastro } from "@/lib/contacts/conversa-do-criador";
+import { signupConversationOwner } from "@/lib/contacts/creator-conversation";
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({ cookieClient: true })),
 }));
-vi.mock("@/lib/legal/perfil-do-pais", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/legal/perfil-do-pais")>(
-    "@/lib/legal/perfil-do-pais",
+vi.mock("@/lib/legal/country-profile", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/legal/country-profile")>(
+    "@/lib/legal/country-profile",
   );
-  return { ...actual, perfilDaOrganizacao: vi.fn(async () => actual.perfilDoPais("BR")) };
+  return { ...actual, organizationProfile: vi.fn(async () => actual.countryProfile("BR")) };
 });
 vi.mock("@/app/api/v1/contacts/_handler", () => ({ createContactHandler: vi.fn() }));
 const id = "44444444-4444-4444-8444-444444444444";
@@ -38,11 +38,11 @@ beforeEach(() => {
     action: "created",
   } as never);
 });
-describe("criar contato no negócio · autorização", () => {
-  it("ignora a organização e vínculo do corpo; usa sessão e card do path", async () => {
+describe("creating a contact on a deal — authorization", () => {
+    it("ignores the body's organization and link; uses the session and path card", async () => {
     const res = await POST(
       req({
-        name: "Pessoa",
+        name: "Person",
         phone_number: "+5511999998888",
         organization_id: "org-alheia",
         contact_id: "existing",
@@ -60,13 +60,13 @@ describe("criar contato no negócio · autorização", () => {
       id,
     );
   });
-  it("readonly interrompe antes de criar", async () => {
-    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "Somente leitura", 403));
+    it("read-only support stops before creation", async () => {
+    vi.mocked(requireSupportWrite).mockResolvedValue(fail("forbidden", "Read only", 403));
     expect((await POST(req({ phone_number: "+5511999998888" }), ctx)).status).toBe(403);
     expect(requireRole).not.toHaveBeenCalled();
     expect(createContactHandler).not.toHaveBeenCalled();
   });
-  it("viewer sem permissão não cria", async () => {
+    it("a viewer without permission can't create", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Sem permissão", 403),
@@ -75,34 +75,30 @@ describe("criar contato no negócio · autorização", () => {
     expect(requireRole).toHaveBeenCalledWith("agent", expect.anything());
     expect(createContactHandler).not.toHaveBeenCalled();
   });
-  it("telefone sem DDD não passa na validação", async () => {
-    expect((await POST(req({ name: "Pessoa", phone_number: "2655-9389" }), ctx)).status).toBe(422);
+    it("a phone without area code fails validation", async () => {
+    expect((await POST(req({ name: "Person", phone_number: "2655-9389" }), ctx)).status).toBe(422);
     expect(createContactHandler).not.toHaveBeenCalled();
   });
 });
-// No "Só os seus" a conversa do contato novo só nasce do Atendente se o ator
-// levar o PAPEL — a decisão real (`donoDaConversaDoCadastro`) sai cedo sem ele.
-// Pela porta comum (Contatos › Novo contato) o papel sempre foi junto; por aqui
-// faltava, e a conversa nascia sem dono, invisível na Inbox de quem cadastrou.
-describe("criar contato no negócio · dono da conversa no modo own", () => {
-  const atorPassado = () => vi.mocked(createContactHandler).mock.calls[0]![1].actor;
-  it("Atendente: a conversa nasce dele, e o papel do corpo é ignorado", async () => {
+describe("creating a contact on a deal — conversation owner in own mode", () => {
+  const passedActor = () => vi.mocked(createContactHandler).mock.calls[0]![1].actor;
+    it("an attendant owns the new conversation, and the body role is ignored", async () => {
     const res = await POST(
-      req({ name: "Pessoa", phone_number: "+5511999998888", role: "manager" }),
+      req({ name: "Person", phone_number: "+5511999998888", role: "manager" }),
       ctx,
     );
     expect(res.status).toBe(201);
-    expect(donoDaConversaDoCadastro(atorPassado(), "own")).toBe("user-a");
+    expect(signupConversationOwner(passedActor(), "own")).toBe("user-a");
   });
-  it("controle: Gerente segue sem dono, como na porta comum", async () => {
+    it("control: a manager still has no owner, as on the regular path", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: { id: "user-g", idioma: "pt-BR" },
       org: { orgId: "org-a", role: "manager" },
     } as never);
-    const res = await POST(req({ name: "Pessoa", phone_number: "+5511999998888" }), ctx);
+    const res = await POST(req({ name: "Person", phone_number: "+5511999998888" }), ctx);
     expect(res.status).toBe(201);
-    expect(atorPassado()).toEqual({ type: "user", id: "user-g", role: "manager" });
-    expect(donoDaConversaDoCadastro(atorPassado(), "own")).toBeNull();
+    expect(passedActor()).toEqual({ type: "user", id: "user-g", role: "manager" });
+    expect(signupConversationOwner(passedActor(), "own")).toBeNull();
   });
 });

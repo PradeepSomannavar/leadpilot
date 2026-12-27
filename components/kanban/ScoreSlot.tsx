@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import { bandLabel, type ScoreBand } from "@/lib/kanban/score-band";
 
-interface Fator {
+interface Factor {
   pontos: number;
   frase: string;
   ancora?: { kind: string; id: string };
@@ -14,48 +14,31 @@ interface Fator {
 
 interface ScoreSlotProps {
   probability: number;
-  /** A faixa PERSISTIDA — este componente NÃO a deriva do número. */
   band: ScoreBand;
   reason: string;
-  /** Até três, as que existem. */
-  factors: Fator[];
+  factors: Factor[];
 }
 
-/**
- * A faixa ③ quando há score: medidor, número, e o porquê a um gesto de distância.
- *
- * UM COMPORTAMENTO, DOIS GATILHOS: clique/toque abre, e onde há ponteiro o
- * hover também abre. Hover-only sumiria com as evidências no tablet, e decidir
- * isso depois viraria retrabalho de layout dentro de um card de altura fixa —
- * que é contrato do §5.
- *
- * A faixa vem PRONTA do banco. Derivá-la do número aqui ignoraria a histerese e
- * traria de volta o card piscando na fronteira, no único lugar onde o CHECK de
- * coerência não alcança.
- */
 export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps) {
   const t = useT();
-  const [aberto, setAberto] = useState(false);
+  const [openLocal, setOpen] = useState(false);
 
-  const pare = (e: MouseEvent) => {
-    // O card inteiro seleciona ao clique; abrir o porquê não é selecionar.
+  const stop = (e: MouseEvent) => {
     e.stopPropagation();
   };
 
   return (
-    <Popover open={aberto} onOpenChange={setAberto}>
+    <Popover open={openLocal} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
           type="button"
           onClick={(e) => {
-            pare(e);
-            setAberto((v) => !v);
+            stop(e);
+            setOpen((v) => !v);
           }}
-          onMouseEnter={() => setAberto(true)}
-          onMouseLeave={() => setAberto(false)}
-          // O rótulo acessível carrega o número E a faixa: "72%" lido sozinho
-          // não diz se é bom ou ruim para quem não vê a barra.
-          aria-label={`${t("Probabilidade")} ${probability}%, ${bandLabel(band, t)}. ${t("Ver o porquê.")}`}
+          onMouseEnter={() => setOpen(true)}
+          onMouseLeave={() => setOpen(false)}
+          aria-label={`${t("Probability")} ${probability}%, ${bandLabel(band, t)}. ${t("See why.")}`}
           className="flex min-w-0 items-center gap-2 rounded-md text-left"
         >
           <span
@@ -79,7 +62,7 @@ export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps
       <PopoverContent
         align="start"
         className="w-72 text-xs"
-        onClick={pare}
+        onClick={stop}
         data-testid="score-evidencias"
       >
         <p className="font-medium text-text">{bandLabel(band, t)} · {probability}%</p>
@@ -100,13 +83,9 @@ export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps
                 </span>
                 <span className="min-w-0 flex-1 text-text">
                   {f.frase}
-                  {/* O rótulo diz O QUE a evidência é. Chamar um checkpoint de
-                      "momento da conversa" seria prometer um destino que ele não
-                      tem — e fabricar âncora de mensagem para cumprir a frase é
-                      pior que âncora nenhuma. */}
                   {f.ancora && (
                     <span className="ml-1 text-text-muted">
-                      ({f.ancora.kind === "message" ? t("ver a mensagem") : t("registro que sustenta")})
+                      ({f.ancora.kind === "message" ? t("view the message") : t("supporting record")})
                     </span>
                   )}
                 </span>
@@ -114,9 +93,7 @@ export function ScoreSlot({ probability, band, reason, factors }: ScoreSlotProps
             ))}
           </ul>
         ) : (
-          // Vazio com DESENHO PRÓPRIO: não há evidência a mostrar, e dizer isso
-          // é melhor que deixar um espaço que parece defeito de carregamento.
-          <p className="mt-2 text-text-muted">{t("Sem evidências registradas.")}</p>
+          <p className="mt-2 text-text-muted">{t("No evidence recorded.")}</p>
         )}
       </PopoverContent>
     </Popover>

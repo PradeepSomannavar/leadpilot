@@ -12,18 +12,6 @@ interface PauseResponse {
   data: { paused: boolean; assumiu_ao_pausar: boolean };
 }
 
-/**
- * Pausa o atendimento automático nesta conversa — o lado que faltava do par.
- *
- * `useResumeAiAttendance` existia sozinho: a tela sabia LIGAR o automático de
- * volta e não sabia desligá-lo. Ele só calava por efeito colateral (o agente
- * escalando, ou a janela de 5 minutos que um envio manual abre), então a pessoa
- * não tinha como dizer "daqui eu cuido" sem mandar uma mensagem primeiro.
- *
- * Invalida as CONTAGENS junto: pausar move a conversa entre abas (sem dono →
- * minhas), e um badge que conta o que a aba não mostra manda o atendente procurar
- * trabalho que não existe.
- */
 export function usePauseAiAttendance() {
   const qc = useQueryClient();
 

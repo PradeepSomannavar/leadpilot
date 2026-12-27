@@ -157,7 +157,6 @@ export function newerOfficialRelease(installed: string, latest: string): boolean
   return false;
 }
 
-/** A capacidade vem do agente em execução e só vale com identidade oficial recente. */
 export function supportsForcedUpdate(
   raw: unknown,
   receivedAt: string | null | undefined,

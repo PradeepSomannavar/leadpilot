@@ -1,0 +1,49 @@
+"use client";
+
+import { Card } from "@/components/ui/card";
+import { useT } from "@/hooks/i18n/useT";
+
+/**
+ * "IA COPIADA DO MOLDE" — o efeito do gatilho `fn_molde_de_ia_na_org_nova`
+ * (migration 9096), lido da auditoria DESTA empresa (`ai.molde_de_ia_aplicado`).
+ */
+export interface TemplateAi {
+  /** `null` = o molde já foi excluído; a linha da auditoria continua dizendo que houve cópia. */
+  readonly nomeDoMolde: string | null;
+  readonly funcoes: number;
+  readonly padrao: string | null;
+  /** Já formatado pelo servidor, com fuso fixo — mesmo motivo de `/admin/sistema`. */
+  readonly quando: string;
+}
+
+const EMPRESA = "{empresa}";
+const N = "{n}";
+
+export function AiTemplateCard({ ia }: { ia: TemplateAi }) {
+  const t = useT();
+  return (
+    <Card className="space-y-2 p-5" data-testid="ia-do-molde">
+      <h2 className="text-base font-semibold">{t("AI copied from the template")}</h2>
+      <p className="text-sm">
+        {ia.nomeDoMolde
+          ? t("This company started with {empresa}'s AI.").replace(EMPRESA, ia.nomeDoMolde)
+          : t("This company started with the AI of a company that has since been deleted.")}{" "}
+        <span className="text-muted-foreground">{ia.quando}</span>
+      </p>
+      <p className="text-sm text-muted-foreground">
+        {ia.funcoes === 1
+          ? t("1 AI function copied")
+          : t("{n} AI functions copied").replace(N, String(ia.funcoes))}
+        {ia.padrao ? (
+          <>
+            {" · "}
+            {t("Default model:")} <span className="font-mono">{ia.padrao}</span>
+          </>
+        ) : null}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {t("Once created, the AI belongs to this company: changing the template doesn't change what it already has.")}
+      </p>
+    </Card>
+  );
+}

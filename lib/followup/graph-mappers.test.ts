@@ -6,7 +6,7 @@ import type { FlowGraph } from "./graph-schema";
 /** Exercises all 6 node types + all 3 edge condition variants, non-trivial positions. */
 const SAMPLE_GRAPH: FlowGraph = {
   nodes: [
-    { id: "n1", type: "trigger", label: "Início", position: { x: 12.5, y: -30 }, config: {} },
+    { id: "n1", type: "trigger", label: "Start", position: { x: 12.5, y: -30 }, config: {} },
     {
       id: "n2",
       type: "wait",
@@ -37,7 +37,7 @@ const SAMPLE_GRAPH: FlowGraph = {
     {
       id: "n5",
       type: "ai_classify",
-      label: "Classificar resposta",
+      label: "Classify reply",
       position: { x: 480, y: 260 },
       config: {
         classes: ["hot", "cold"],
@@ -49,7 +49,7 @@ const SAMPLE_GRAPH: FlowGraph = {
     {
       id: "n6",
       type: "action",
-      label: "Enviar mensagem",
+      label: "Send message",
       position: { x: 720, y: 100 },
       config: { mode: "ai_message", prompt_hint: "reforce o benefício" },
     },
@@ -165,16 +165,10 @@ describe("graphsEqual", () => {
   });
 });
 
-/**
- * `sourceHandle` é derivado da condição da aresta, nunca guardado no grafo. Sem
- * isto, reabrir um fluxo salvo desenharia TODA aresta saindo da primeira
- * bolinha: o roteamento seguiria certo e só o desenho mentiria — defeito que
- * ninguém percebe a tempo, porque nada quebra.
- */
-describe("toReactFlow — de qual bolinha a aresta sai", () => {
-  const GRAFO: FlowGraph = {
+describe("toReactFlow — edge source handles", () => {
+  const GRAPH: FlowGraph = {
     nodes: [
-      { id: "t1", type: "trigger", label: "Início", position: { x: 0, y: 0 }, config: {} },
+      { id: "t1", type: "trigger", label: "Start", position: { x: 0, y: 0 }, config: {} },
       {
         id: "c1",
         type: "condition",
@@ -189,7 +183,7 @@ describe("toReactFlow — de qual bolinha a aresta sai", () => {
           ],
         },
       },
-      { id: "fim", type: "end", label: "Fim", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
+      { id: "fim", type: "end", label: "End", position: { x: 0, y: 200 }, config: { outcome: "exhausted" } },
     ],
     edges: [
       { id: "x1", source: "t1", target: "c1", priority: 0, condition: { type: "always" } },
@@ -200,21 +194,21 @@ describe("toReactFlow — de qual bolinha a aresta sai", () => {
   };
 
   const bySourceHandle = () =>
-    Object.fromEntries(toReactFlow(GRAFO).edges.map((e) => [e.id, e.sourceHandle]));
+    Object.fromEntries(toReactFlow(GRAPH).edges.map((e) => [e.id, e.sourceHandle]));
 
-  it("cada aresta de um nó que ramifica volta ancorada no SEU ramo", () => {
+  it("branching-node edges anchor to their OWN branches", () => {
     const handles = bySourceHandle();
     expect(handles.x2).toBe("chk_vip");
     expect(handles.x3).toBe("chk_frio");
     expect(handles.x4).toBe("else"); // a saída "nenhuma delas"
   });
 
-  it("nó de saída única não ganha handle nomeado — a bolinha de sempre no rodapé", () => {
+  it("single-output nodes retain ordinary unnamed bottom handles", () => {
     expect(bySourceHandle().x1).toBeUndefined();
   });
 
-  it("o campo é derivado: a volta pelo mapper não o grava no grafo", () => {
-    const { nodes, edges } = toReactFlow(GRAFO);
-    expect(fromReactFlow(nodes, edges)).toEqual(GRAFO);
+  it("derived handles are not persisted by round-trip mapping", () => {
+    const { nodes, edges } = toReactFlow(GRAPH);
+    expect(fromReactFlow(nodes, edges)).toEqual(GRAPH);
   });
 });

@@ -2,10 +2,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { z } from "zod";
 import { encryptWebhookSecret, decryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { metadataInicialDoCanal } from "@/lib/ai/elegibilidade/pre-go-live";
-import { lerLimiteEstourado } from "@/lib/cobranca/limites";
-import { fecharAvisoDePausaDoCanalArquivado } from "@/lib/channels/central-de-pausa";
-import { resolverSaudeDaConexaoRemovida } from "@/lib/channels/health";
+import { initialChannelMetadata } from "@/lib/ai/eligibility/pre-go-live";
+import { readExceededLimit } from "@/lib/billing/limits";
+import { closeArchivedChannelPauseNotice } from "@/lib/channels/pause-center";
+import { resolveRemovedConnectionHealth } from "@/lib/channels/health";
 import { logger } from "@/lib/logger";
 import { inboxSupported, SOCIAL_PROVIDER } from "./catalog";
 import { listSocialAccounts, socialRequest, SocialError } from "./client";
@@ -16,23 +16,16 @@ export async function readSocialIntegration(db: SupabaseClient, org: string) {
     .select("profile_id, credential_encrypted")
     .eq("organization_id", org)
     .maybeSingle();
-  if (error) throw new SocialError("Não foi possível ler a integração.", 500);
+  if (error) throw new SocialError("Couldn't read the integration.", 500);
   if (!data) return null;
   const key = await decryptWebhookSecret(db, data.credential_encrypted as string);
   if (!key)
     throw new SocialError(
-      "A credencial não pôde ser aberta. Configure a integração novamente.",
+      "The credential couldn't be opened. Set up the integration again.",
       422,
     );
   return { profileId: data.profile_id as string, key };
 }
-/**
- * Salva a chave do perfil e ressincroniza a cópia por canal (spec 22, D1).
- *
- * O update abaixo NÃO filtra arquivamento de propósito: ele alcança ativas E
- * arquivadas, porque a arquivada pode voltar e uma cópia velha nela é a
- * divergência que prende a faixa. Travado por `sincronia.test.ts`.
- */
 export async function configureSocialIntegration(
   db: SupabaseClient,
   org: string,
@@ -43,27 +36,27 @@ export async function configureSocialIntegration(
     .object({ profiles: z.array(z.object({ _id: z.string() })) })
     .parse(await socialRequest(key, "profiles"));
   if (!profiles.profiles.some((p) => p._id === profileId))
-    throw new SocialError("Perfil não encontrado para esta chave.", 422);
+    throw new SocialError("Profile not found for this key.", 422);
   const { data: existing, error: readError } = await db
     .from("channel_integrations")
     .select("profile_id")
     .eq("organization_id", org)
     .maybeSingle();
-  if (readError) throw new SocialError("Não foi possível ler a configuração atual.", 500);
+  if (readError) throw new SocialError("Couldn't read the current settings.", 500);
   if (existing && existing.profile_id !== profileId)
     throw new SocialError(
-      "Este CRM já está vinculado a outro perfil. Preserve as conexões existentes.",
+      "This CRM is already linked to another profile. Keep the existing connections.",
       409,
     );
   const encrypted = await encryptWebhookSecret(db, key);
-  if (!encrypted) throw new SocialError("Cifra indisponível; a chave não foi gravada.", 422);
+  if (!encrypted) throw new SocialError("Encryption unavailable; the key wasn't saved.", 422);
   const { error } = await db.from("channel_integrations").upsert({
     organization_id: org,
     profile_id: profileId,
     credential_encrypted: encrypted,
     updated_at: new Date().toISOString(),
   });
-  if (error) throw new SocialError("Não foi possível salvar a integração.", 500);
+  if (error) throw new SocialError("Couldn't save the integration.", 500);
   const { error: channelError } = await db
     .from("channel_sessions")
     .update({ zernio_token_encrypted: encrypted })
@@ -71,59 +64,51 @@ export async function configureSocialIntegration(
     .eq("provider", SOCIAL_PROVIDER);
   if (channelError)
     throw new SocialError(
-      "Credencial salva; não foi possível atualizar os canais. Salve novamente.",
+      "Credential saved; couldn't update the channels. Save again.",
       500,
     );
 }
-/**
- * Desvincula o perfil social da organização (spec 22, D2).
- *
- * Apaga `channel_integrations` e NADA mais: se existir canal social ativo
- * (não arquivado), recusa com 409 e nomeia a saída — arquivar ou excluir os
- * canais antes. Nunca arquiva sozinho. Os avisos de saúde das sessões sociais
- * são fechados em best-effort, no mesmo contrato de `channel-sessions/[id]`.
- */
-export async function desvincularPerfilSocial(db: SupabaseClient, org: string) {
-  const ativos = await socialChannels(db, org);
-  if (ativos.length > 0)
+export async function unlinkSocialProfile(db: SupabaseClient, org: string) {
+  const activeItems = await socialChannels(db, org);
+  if (activeItems.length > 0)
     throw new SocialError(
-      "Há canais sociais ativos. Arquive ou exclua os canais antes de desvincular o perfil.",
+      "There are active social channels. Archive or delete the channels before unlinking the profile.",
       409,
     );
-  const { data: removida, error: deleteError } = await db
+  const { data: removed, error: deleteError } = await db
     .from("channel_integrations")
     .delete()
     .eq("organization_id", org)
     .select("organization_id")
     .maybeSingle();
-  if (deleteError) throw new SocialError("Não foi possível desvincular o perfil.", 500);
-  if (!removida) throw new SocialError("Nenhum perfil vinculado para desvincular.", 404);
-  let avisosFechados: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
+  if (deleteError) throw new SocialError("Couldn't unlink the profile.", 500);
+  if (!removed) throw new SocialError("No linked profile to unlink.", 404);
+  let noticesClosed: "resolvido" | "sem_mudanca" | "falhou" = "sem_mudanca";
   try {
-    const { data: sessoes, error: sessoesError } = await db
+    const { data: sessions, error: sessionsError } = await db
       .from("channel_sessions")
       .select("id")
       .eq("organization_id", org)
       .eq("provider", SOCIAL_PROVIDER);
-    if (sessoesError) throw sessoesError;
-    let fechou = false;
-    for (const sessao of (sessoes ?? []) as { id: string }[]) {
-      const estado = await resolverSaudeDaConexaoRemovida(db, {
-        id: sessao.id,
+    if (sessionsError) throw sessionsError;
+    let closed = false;
+    for (const session of (sessions ?? []) as { id: string }[]) {
+      const state = await resolveRemovedConnectionHealth(db, {
+        id: session.id,
         organization_id: org,
         status: "STOPPED",
       });
-      if (estado === "resolvido") fechou = true;
+      if (state === "resolvido") closed = true;
     }
-    if (fechou) avisosFechados = "resolvido";
+    if (closed) noticesClosed = "resolvido";
   } catch (err) {
-    avisosFechados = "falhou";
+    noticesClosed = "falhou";
     logger.warn("Falha ao fechar os avisos das conexões sociais desvinculadas", {
       organization_id: org,
       erro: err instanceof Error ? err.message : String(err),
     });
   }
-  return { desvinculado: true as const, avisos_fechados: avisosFechados };
+  return { desvinculado: true as const, avisos_fechados: noticesClosed };
 }
 export async function socialChannels(db: SupabaseClient, org: string) {
   const { data, error } = await db
@@ -132,7 +117,7 @@ export async function socialChannels(db: SupabaseClient, org: string) {
     .eq("organization_id", org)
     .eq("provider", SOCIAL_PROVIDER)
     .is("archived_at", null);
-  if (error) throw new SocialError("Não foi possível ler os canais sociais.", 500);
+  if (error) throw new SocialError("Couldn't read the social channels.", 500);
   return (data ?? []).map((row) => ({
     id: row.id as string,
     updated_at: row.updated_at as string,
@@ -149,13 +134,13 @@ export async function connectSocialInbox(
   publicBase: string,
 ) {
   const integration = await readSocialIntegration(db, org);
-  if (!integration) throw new SocialError("Configure a integração primeiro.", 422);
+  if (!integration) throw new SocialError("Set up the integration first.", 422);
   const accounts = await listSocialAccounts(integration.key, integration.profileId);
   const account = accounts.find((a) => a._id === accountId);
   if (!account || !account.isActive)
-    throw new SocialError("Conta ausente ou desconectada neste perfil.", 422);
+    throw new SocialError("Account missing or disconnected in this profile.", 422);
   if (!inboxSupported(account.platform))
-    throw new SocialError("O atendimento desta rede ainda não está disponível no CRM.", 422);
+    throw new SocialError("Support for this network isn't available in the CRM yet.", 422);
   const existing = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
   if (existing?.metadata.social_webhook_id && existing.status === "WORKING")
     return { channel_id: existing.id, already_connected: true };
@@ -165,7 +150,7 @@ export async function connectSocialInbox(
     // A compare-and-swap lease prevents concurrent retries from creating two subscriptions.
     if (existing.status === "STARTING" && Date.now() - Date.parse(existing.updated_at) < 90_000)
       throw new SocialError(
-        "A conexão ainda está sendo configurada. Aguarde e atualize a lista.",
+        "The connection is still being set up. Wait and refresh the list.",
         409,
       );
     const { data: lease, error: leaseError } = await db
@@ -178,7 +163,7 @@ export async function connectSocialInbox(
       .maybeSingle();
     if (leaseError || !lease)
       throw new SocialError(
-        "Outra configuração está em andamento. Aguarde e atualize a lista.",
+        "Another setup is in progress. Wait and refresh the list.",
         409,
       );
     const { data, error } = await db
@@ -188,18 +173,18 @@ export async function connectSocialInbox(
       .eq("id", existing.id)
       .single();
     if (error || !data)
-      throw new SocialError("Não foi possível recuperar a conexão pendente.", 500);
+      throw new SocialError("Couldn't recover the pending connection.", 500);
     const savedSecret = await decryptWebhookSecret(db, data.webhook_secret_encrypted as string);
     if (!savedSecret || !data.webhook_path_token)
-      throw new SocialError("Não foi possível recuperar a assinatura da conexão.", 422);
+      throw new SocialError("We couldn't retrieve the connection's subscription.", 422);
     token = data.webhook_path_token as string;
     secret = savedSecret;
   }
   const keyEnc = await encryptWebhookSecret(db, integration.key);
   const secretEnc = await encryptWebhookSecret(db, secret);
-  if (!keyEnc || !secretEnc) throw new SocialError("Cifra indisponível.", 422);
+  if (!keyEnc || !secretEnc) throw new SocialError("Encryption unavailable.", 422);
   const metadata = {
-    ...(existing?.metadata ?? metadataInicialDoCanal()),
+    ...(existing?.metadata ?? initialChannelMetadata()),
     social_platform: account.platform,
   };
   let channelId = existing?.id;
@@ -219,11 +204,10 @@ export async function connectSocialInbox(
       })
       .select("id")
       .single();
-    // Limite de números do plano (spec cobrança §5): sobe CRU para a rota dizer o número.
-    if (lerLimiteEstourado(error)) throw error;
+    if (readExceededLimit(error)) throw error;
     if (error || !data)
       throw new SocialError(
-        "Não foi possível criar o canal. Atualize a lista antes de tentar novamente.",
+        "Couldn't create the channel. Refresh the list before trying again.",
         409,
       );
     channelId = data.id as string;
@@ -239,7 +223,7 @@ export async function connectSocialInbox(
     const found = list.webhooks.find((w) => w.url === webhookUrl);
     if (found && !found.isActive)
       throw new SocialError(
-        "O webhook foi desativado pelo provedor. Reative-o após corrigir a falha.",
+        "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
         409,
       );
     const webhookId =
@@ -265,7 +249,7 @@ export async function connectSocialInbox(
       .eq("organization_id", org)
       .eq("id", channelId);
     if (updateError)
-      throw new SocialError("Webhook criado; não foi possível confirmar o estado no CRM.", 500);
+      throw new SocialError("Webhook created; couldn't confirm the state in the CRM.", 500);
     return { channel_id: channelId, already_connected: !!existing };
   } catch (error) {
     await db
@@ -276,102 +260,55 @@ export async function connectSocialInbox(
     throw error;
   }
 }
-/**
- * Ressincroniza a URL da assinatura de webhook de um canal social pela ORIGEM
- * ATUAL, mantendo caminho (token), segredo e eventos (issue #2863).
- *
- * ─── O defeito ──────────────────────────────────────────────────────────────
- *
- * Trocar o domínio da instalação (`install.sh --yes` com `DOMAIN` novo) subia o
- * CRM no endereço novo, mas a assinatura do Zernio continuava apontando para o
- * antigo — e os canais seguiam `WORKING`, sem aviso. Não havia como reconciliar
- * pela tela: `connectSocialInbox` devolve `already_connected` para quem já tem
- * `social_webhook_id`, e "Desconectar" ARQUIVA a linha (canal novo, agentes
- * publicados desligados). O operador só resolvia editando a URL no painel do
- * provedor na mão.
- *
- * ─── Por que casa pelo SUFIXO e grava por id ─────────────────────────────────
- *
- * A assinatura certa é a que aponta para o `webhook_path_token` DESTA linha —
- * o mesmo casamento que `connectSocialInbox` faz contra duplicação e que
- * `apagarAssinaturaSemId` faz para apagar. Casa-se pelo SUFIXO do caminho, e
- * não pela origem completa, justamente porque a origem pode ter mudado desde a
- * conexão. A gravação é `PUT webhooks/settings` com `webhookId`, `url` e
- * `isActive: true`. A documentação do provedor
- * (docs.zernio.com/webhooks/update-webhook-settings) diz que o PUT é parcial:
- * "only provided fields will be updated" — segredo, eventos e nome ficam como
- * estão. Isso é o que a documentação afirma, não o que esta suíte mede: o
- * provedor aqui é dublado.
- *
- * ─── Por que religa a assinatura ─────────────────────────────────────────────
- *
- * O provedor desliga a assinatura quando o endereço passa dias sem receber
- * nenhuma entrega (pela documentação dele: 3 dias sem sucesso e 20 falhas
- * seguidas), e um domínio antigo fora do ar pode chegar a isso. Trocar a URL
- * sem religar deixaria a tela dizendo "ressincronizado" com nada chegando. Aqui
- * a causa da falha (o endereço) é o que está sendo corrigido, então a troca
- * religa. Já a assinatura desligada que JÁ aponta para a origem atual pode ter
- * falhado por outro motivo (ou alguém já corrigiu a URL à mão no painel): essa
- * não é religada às cegas — recusa com a mesma frase de `connectSocialInbox`.
- *
- * ─── O que NÃO faz ──────────────────────────────────────────────────────────
- *
- * Não arquiva `channel_sessions` e não cria canal: a linha e os agentes
- * publicados continuam os mesmos. Idempotente — se a assinatura já está na
- * origem atual, é no-op e nada é gravado no provedor.
- */
-export async function ressincronizarAssinaturaSocial(
+export async function resynchronizeSocialSubscription(
   db: SupabaseClient,
   org: string,
   accountId: string,
   publicBase: string,
 ): Promise<{ channel_id: string; resynced: boolean }> {
   const integration = await readSocialIntegration(db, org);
-  if (!integration) throw new SocialError("Configure a integração primeiro.", 422);
-  const canal = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
-  if (!canal) throw new SocialError("Nenhum canal social para ressincronizar.", 404);
+  if (!integration) throw new SocialError("Set up the integration first.", 422);
+  const channelLocal = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
+  if (!channelLocal) throw new SocialError("No social channel to resync.", 404);
   const { data, error } = await db
     .from("channel_sessions")
     .select("webhook_path_token")
     .eq("organization_id", org)
-    .eq("id", canal.id)
+    .eq("id", channelLocal.id)
     .maybeSingle();
   if (error)
-    throw new SocialError("Não foi possível ler o canal para ressincronizar o webhook.", 500);
+    throw new SocialError("We couldn't read the channel to resync the webhook.", 500);
   const token = data?.webhook_path_token;
   if (typeof token !== "string" || token.length === 0)
-    throw new SocialError("Não foi possível recuperar a assinatura da conexão.", 422);
-  const caminho = `/api/v1/webhooks/channel/${token}`;
-  const assinaturas = async () =>
+    throw new SocialError("We couldn't retrieve the connection's subscription.", 422);
+  const pathLocal = `/api/v1/webhooks/channel/${token}`;
+  const subscriptions = async () =>
     z
       .object({
         webhooks: z.array(z.object({ _id: z.string(), url: z.string(), isActive: z.boolean() })),
       })
       .parse(await socialRequest(integration.key, "webhooks/settings")).webhooks;
-  const achada = (await assinaturas()).find((w) => w.url.endsWith(caminho));
-  if (!achada) throw new SocialError("Não há assinatura de webhook para ressincronizar.", 422);
-  const url = `${publicBase}${caminho}`;
-  if (achada.url === url) {
-    if (!achada.isActive)
+  const foundLocal = (await subscriptions()).find((w) => w.url.endsWith(pathLocal));
+  if (!foundLocal) throw new SocialError("There's no webhook subscription to resync.", 422);
+  const url = `${publicBase}${pathLocal}`;
+  if (foundLocal.url === url) {
+    if (!foundLocal.isActive)
       throw new SocialError(
-        "O webhook foi desativado pelo provedor. Reative-o após corrigir a falha.",
+        "The webhook was deactivated by the provider. Reactivate it after fixing the failure.",
         409,
       );
-    return { channel_id: canal.id, resynced: false };
+    return { channel_id: channelLocal.id, resynced: false };
   }
   await socialRequest(
     integration.key,
     "webhooks/settings",
-    { webhookId: achada._id, url, isActive: true },
+    { webhookId: foundLocal._id, url, isActive: true },
     "PUT",
   );
-  // Um 200 não prova a troca: um provedor que ignora o corpo responde ok e a
-  // tela diria "ressincronizado" com a assinatura ainda no domínio antigo, ou
-  // ainda desligada. A prova é reler a assinatura pelo id e ver as duas coisas.
-  const relida = (await assinaturas()).find((w) => w._id === achada._id);
-  if (relida?.url !== url || !relida.isActive)
-    throw new SocialError("O provedor não confirmou o novo endereço do webhook.", 502);
-  return { channel_id: canal.id, resynced: true };
+  const reread = (await subscriptions()).find((w) => w._id === foundLocal._id);
+  if (reread?.url !== url || !reread.isActive)
+    throw new SocialError("The provider didn't confirm the new webhook address.", 502);
+  return { channel_id: channelLocal.id, resynced: true };
 }
 /** 404 on a provider DELETE means a previous attempt already removed it; retries must converge. */
 async function deleteAtProvider(key: string, path: string) {
@@ -381,36 +318,7 @@ async function deleteAtProvider(key: string, path: string) {
     if (!(error instanceof SocialError && error.upstreamStatus === 404)) throw error;
   }
 }
-/**
- * Apaga no provedor a assinatura cujo id o CRM nunca chegou a gravar (issue #2364).
- *
- * ─── Como a assinatura fica órfã ────────────────────────────────────────────
- *
- * `connectSocialInbox` só escreve `metadata.social_webhook_id` DEPOIS de criar
- * a assinatura no Zernio. Se a gravação falhar (ou a conexão morrer no meio),
- * o canal vira `FAILED` com a assinatura viva lá fora e nenhuma referência a
- * ela aqui. Daí `disconnectSocialAccount` não apagava nada: arquivava a linha,
- * rotacionava o token, e a assinatura seguia mandando evento para uma URL que
- * agora resolve 404 — para sempre, sem erro do nosso lado.
- *
- * ─── Por que a reconciliação é pela URL ─────────────────────────────────────
- *
- * É o mesmo casamento que `connectSocialInbox` já faz contra duplicação: a
- * assinatura certa é a que aponta para o `webhook_path_token` DESTA linha — o
- * token que ainda está válido, porque o arquivamento só o rotaciona depois
- * (daí esta função rodar ANTES do patch). Casa-se pelo SUFIXO do caminho e não
- * pela origem completa: a instância pode ter mudado de domínio desde a conexão
- * e a assinatura continua apontando para o token certo.
- *
- * Só roda quando o id NÃO existe — quem já tem `social_webhook_id` continua
- * pelo caminho normal de baixo, que não muda.
- *
- * `webhooks/settings` fora do ar ou num formato que não dá para ler LANÇA, como
- * o resto das chamadas de provedor desta função: a linha fica intacta e a
- * desconexão pode ser tentada de novo. Silenciar aqui seria trocar a assinatura
- * viva por uma assinatura viva sem ninguém saber.
- */
-async function apagarAssinaturaSemId(
+async function deleteSubscriptionWithoutId(
   db: SupabaseClient,
   org: string,
   channelId: string,
@@ -423,25 +331,18 @@ async function apagarAssinaturaSemId(
     .eq("id", channelId)
     .maybeSingle();
   if (error)
-    throw new SocialError("Não foi possível ler o canal para reconciliar o webhook.", 500);
+    throw new SocialError("Couldn't read the channel to reconcile the webhook.", 500);
   const token = data?.webhook_path_token;
   if (typeof token !== "string" || token.length === 0) return;
-  const caminho = `/api/v1/webhooks/channel/${token}`;
-  const lista = z
+  const pathLocal2 = `/api/v1/webhooks/channel/${token}`;
+  const listLocal = z
     .object({ webhooks: z.array(z.object({ _id: z.string(), url: z.string() })) })
     .parse(await socialRequest(key, "webhooks/settings"));
-  const achada = lista.webhooks.find((w) => w.url.endsWith(caminho));
-  if (!achada) return;
-  await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(achada._id)}`);
+  const foundLocal2 = listLocal.webhooks.find((w) => w.url.endsWith(pathLocal2));
+  if (!foundLocal2) return;
+  await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(foundLocal2._id)}`);
 }
-/**
- * A regra ÚNICA de "qual assinatura apagar", usada pelo desconectar e pelo DELETE
- * da Central de Conexões (#2424): id gravado e não vazio → apaga pelo id; senão →
- * reconcilia pela URL. Eram duas cópias e já divergiam: uma aceitava `""` e
- * mandava `DELETE webhooks/settings?webhookId=` vazio, sem achar a assinatura.
- * Tem de rodar ANTES do patch que rotaciona o token, ou a URL não casa mais.
- */
-async function apagarAssinaturaDoCanal(
+async function deleteSubscriptionOfChannel(
   db: SupabaseClient,
   org: string,
   channelId: string,
@@ -450,23 +351,9 @@ async function apagarAssinaturaDoCanal(
 ) {
   if (typeof webhookId === "string" && webhookId.length > 0)
     await deleteAtProvider(key, `webhooks/settings?webhookId=${encodeURIComponent(webhookId)}`);
-  else await apagarAssinaturaSemId(db, org, channelId, key);
+  else await deleteSubscriptionWithoutId(db, org, channelId, key);
 }
-/**
- * Apaga no provedor a assinatura de webhook de UM canal social (issue #2419).
- *
- * Cobre os dois estados da referência: com `metadata.social_webhook_id` apaga
- * pelo id; sem ele reconcilia pela URL do token ainda válido — a mesma
- * `apagarAssinaturaSemId` do #2364. Devolve `"sem_integracao"` quando a chave do
- * perfil já saiu do banco (perfil desvinculado): sem chave não há como falar com
- * o provedor, e o chamador registra e segue em best-effort, no mesmo contrato do
- * ramo da Meta em `channel-sessions/[id]`.
- *
- * Erro de provedor LANÇA — o chamador decide entre falhar fechado (como
- * `disconnectSocialAccount`) ou seguir em best-effort (como o DELETE da Central
- * de Conexões). 404 no DELETE é "já saiu" e converge, via `deleteAtProvider`.
- */
-export async function apagarAssinaturaSocial(
+export async function deleteSocialSubscription(
   db: SupabaseClient,
   org: string,
   channelId: string,
@@ -480,8 +367,8 @@ export async function apagarAssinaturaSocial(
     .eq("id", channelId)
     .maybeSingle();
   if (error)
-    throw new SocialError("Não foi possível ler o canal para apagar o webhook.", 500);
-  await apagarAssinaturaDoCanal(
+    throw new SocialError("Couldn't read the channel to delete the webhook.", 500);
+  await deleteSubscriptionOfChannel(
     db,
     org,
     channelId,
@@ -492,8 +379,7 @@ export async function apagarAssinaturaSocial(
 }
 /**
  * Stops the inbox for one account and, with `removeAccount`, disconnects it from the provider.
- * Provider calls run first: if one fails the channel stays intact and the action can be retried.
- * Conversations are kept; the channel is archived, never deleted (issue #1314).
+ * Provider calls run first:
  */
 export async function disconnectSocialAccount(
   db: SupabaseClient,
@@ -502,16 +388,14 @@ export async function disconnectSocialAccount(
   removeAccount: boolean,
 ) {
   const integration = await readSocialIntegration(db, org);
-  if (!integration) throw new SocialError("Configure a integração primeiro.", 422);
+  if (!integration) throw new SocialError("Set up the integration first.", 422);
   const listed = (await listSocialAccounts(integration.key, integration.profileId)).some(
     (a) => a._id === accountId,
   );
   const channel = (await socialChannels(db, org)).find((c) => c.accountId === accountId);
-  if (!listed && !channel) throw new SocialError("Conta não encontrada neste perfil.", 404);
-  // Antes do patch de arquivamento: sem id gravado, a assinatura só é achada pela
-  // URL do token que esta linha ainda tem (issue #2364).
+  if (!listed && !channel) throw new SocialError("Account not found in this profile.", 404);
   if (channel)
-    await apagarAssinaturaDoCanal(
+    await deleteSubscriptionOfChannel(
       db,
       org,
       channel.id,
@@ -539,32 +423,28 @@ export async function disconnectSocialAccount(
     })
     .eq("organization_id", org)
     .eq("id", channel.id);
-  if (error) throw new SocialError("Não foi possível arquivar o canal. Tente novamente.", 500);
+  if (error) throw new SocialError("Couldn't archive the channel. Try again.", 500);
   // Best-effort: the channel is already out; an open health alert must not block that.
-  // But the failure is not swallowed: it goes to the log and, via the route's audit
-  // spread, to the audit metadata — same contract as channel-sessions/[id].
-  let avisosFechados: "resolvido" | "sem_mudanca" | "falhou";
+  // But the failure is not swallowed:
+  let noticesClosedLocal: "resolvido" | "sem_mudanca" | "falhou";
   try {
-    avisosFechados = await resolverSaudeDaConexaoRemovida(db, {
+    noticesClosedLocal = await resolveRemovedConnectionHealth(db, {
       id: channel.id,
       organization_id: org,
       status: "STOPPED",
     });
   } catch (err) {
-    avisosFechados = "falhou";
+    noticesClosedLocal = "falhou";
     logger.warn("Falha ao fechar os avisos de saúde da conexão social removida", {
       channel_session_id: channel.id,
       organization_id: org,
       erro: err instanceof Error ? err.message : String(err),
     });
   }
-  // A conta pode ter sido pausada em Conexões (o mesmo PATCH …/disabled): o aviso
-  // de pausa resolve aqui, ou ficaria pedindo para retomar um canal arquivado.
-  // Best-effort e nunca lança, como o fechador de saúde acima (issue #2389).
-  await fecharAvisoDePausaDoCanalArquivado(db, { id: channel.id, organization_id: org });
+  await closeArchivedChannelPauseNotice(db, { id: channel.id, organization_id: org });
   return {
     channel_id: channel.id,
     account_removed: removeAccount && listed,
-    avisos_fechados: avisosFechados,
+    avisos_fechados: noticesClosedLocal,
   };
 }

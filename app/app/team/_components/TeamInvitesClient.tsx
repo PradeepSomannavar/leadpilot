@@ -4,7 +4,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useTeamInvites, type TeamInvite } from "@/hooks/team/useTeamInvites";
 import { useResendInvite } from "@/hooks/team/useResendInvite";
 import { useRevokeInvite } from "@/hooks/team/useRevokeInvite";
@@ -34,15 +34,15 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowsClockwise, Copy, DotsThree, Warning } from "@/lib/ui/icons";
 import { copyToClipboard } from "@/lib/clipboard";
-import type { StatusConvite } from "@/lib/team/convite-status";
-import { rotuloDoPapel } from "@/lib/auth/types";
+import type { InvitationStatus } from "@/lib/team/invitation-status";
+import { roleLabel } from "@/lib/auth/types";
 
 interface Props {
   /** admin: mostra as ações de reenviar/revogar. Manager só lê. */
   canManage: boolean;
 }
 
-const BADGE_VARIANT: Record<StatusConvite, "default" | "outline" | "secondary" | "destructive"> = {
+const BADGE_VARIANT: Record<InvitationStatus, "default" | "outline" | "secondary" | "destructive"> = {
   aceito: "default",
   pendente: "outline",
   expirado: "secondary",
@@ -51,58 +51,58 @@ const BADGE_VARIANT: Record<StatusConvite, "default" | "outline" | "secondary" |
 
 export function TeamInvitesClient({ canManage }: Props) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const { data, isLoading, isError } = useTeamInvites();
   const resend = useResendInvite();
   const revoke = useRevokeInvite();
 
   const [revokeDialog, setRevokeDialog] = useState<TeamInvite | null>(null);
 
-  const STATUS_LABEL: Record<StatusConvite, string> = {
-    aceito: t("Aceito"),
-    pendente: t("Pendente"),
-    expirado: t("Expirado"),
-    revogado: t("Revogado"),
+  const STATUS_LABEL: Record<InvitationStatus, string> = {
+    aceito: t("Accepted"),
+    pendente: t("Pending"),
+    expirado: t("Expired"),
+    revogado: t("Revoked"),
   };
 
   async function copyLink(url: string) {
     // Helper do repo (funciona em http://IP, self-host sem TLS), nunca a API crua.
-    if (await copyToClipboard(url)) toast.success(t("Link do convite copiado."));
-    else toast.error(t("Não foi possível copiar. Copie da barra do navegador."));
+    if (await copyToClipboard(url)) toast.success(t("Invitation link copied."));
+    else toast.error(t("Couldn't copy. Copy it from the browser bar."));
   }
 
   if (isLoading) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>;
   }
   if (isError) {
-    return <p className="text-sm text-destructive">{t("Erro ao carregar convites.")}</p>;
+    return <p className="text-sm text-destructive">{t("Error loading invitations.")}</p>;
   }
   const invites = data?.data ?? [];
 
   return (
     <section className="flex flex-col gap-3">
       <div>
-        <h2 className="text-sm font-semibold">{t("Convites")}</h2>
+        <h2 className="text-sm font-semibold">{t("Invitations")}</h2>
         <p className="text-xs text-muted-foreground">
-          {t("Convites enviados e seu status. Um convite aceito vira membro na lista acima.")}
+          {t("Invitations sent and their status. An accepted invitation becomes a member in the list above.")}
         </p>
       </div>
 
       {invites.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t("Nenhum convite enviado.")}</p>
+        <p className="text-sm text-muted-foreground">{t("No invitations sent.")}</p>
       ) : (
         <div className="overflow-x-auto rounded-md border">
           <Table className="max-md:block">
             <TableHeader className="max-md:hidden">
               <TableRow>
-                <TableHead>{t("E-mail")}</TableHead>
-                <TableHead>{t("Papel")}</TableHead>
+                <TableHead>{t("Email")}</TableHead>
+                <TableHead>{t("Role")}</TableHead>
                 <TableHead>{t("Interface")}</TableHead>
                 <TableHead>{t("Status")}</TableHead>
-                <TableHead>{t("E-mail enviado")}</TableHead>
-                <TableHead>{t("Enviado em")}</TableHead>
-                <TableHead>{t("Expira em")}</TableHead>
-                <TableHead>{t("Convidado por")}</TableHead>
+                <TableHead>{t("Email sent")}</TableHead>
+                <TableHead>{t("Sent on")}</TableHead>
+                <TableHead>{t("Expires in")}</TableHead>
+                <TableHead>{t("Invited by")}</TableHead>
                 {canManage ? <TableHead className="w-[60px]" /> : null}
               </TableRow>
             </TableHeader>
@@ -118,14 +118,14 @@ export function TeamInvitesClient({ canManage }: Props) {
                       {inv.email}
                     </TableCell>
                     <TableCell className="max-md:p-0">
-                      <Badge variant="secondary">{t(rotuloDoPapel(inv.role))}</Badge>
+                      <Badge variant="secondary">{t(roleLabel(inv.role))}</Badge>
                     </TableCell>
                     <TableCell className="text-sm max-md:hidden">
                       {inv.interface_settings?.destinos
-                        ? t("Personalizada")
+                        ? t("Custom")
                         : inv.interface_settings?.preset === "simplificada"
-                          ? t("Simplificada")
-                          : t("Completa")}
+                          ? t("Simplified")
+                          : t("Full")}
                     </TableCell>
                     <TableCell className="max-md:p-0">
                       <Badge variant={BADGE_VARIANT[inv.status]}>{STATUS_LABEL[inv.status]}</Badge>
@@ -133,16 +133,16 @@ export function TeamInvitesClient({ canManage }: Props) {
                     {/* No celular o cabeçalho some: o rótulo vem do atributo,
                         senão o «Sim» fica solto sem dizer do quê. */}
                     <TableCell
-                      data-rotulo={t("E-mail enviado")}
+                      data-rotulo={t("Email sent")}
                       className="max-md:basis-full max-md:p-0 max-md:before:mr-1.5 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]"
                     >
                       {inv.email_dispatched ? (
-                        <span className="text-sm text-muted-foreground">{t("Sim")}</span>
+                        <span className="text-sm text-muted-foreground">{t("Yes")}</span>
                       ) : (
                         <div className="flex flex-col gap-1">
                           <span className="flex items-center gap-1 text-sm text-destructive">
                             <Warning size={14} weight="fill" />
-                            {t("Não saiu")}
+                            {t("Not sent")}
                           </span>
                           {emAberto && inv.accept_url ? (
                             <Button
@@ -152,7 +152,7 @@ export function TeamInvitesClient({ canManage }: Props) {
                               onClick={() => copyLink(inv.accept_url!)}
                             >
                               <Copy size={13} />
-                              {t("Copiar link")}
+                              {t("Copy link")}
                             </Button>
                           ) : null}
                         </div>
@@ -162,12 +162,12 @@ export function TeamInvitesClient({ canManage }: Props) {
                       {new Date(inv.last_sent_at).toLocaleString(tagDoIdioma)}
                       {inv.resend_count > 0 ? (
                         <span className="ml-1 text-xs">
-                          ({t("reenviado")} {inv.resend_count}×)
+                          ({t("resent")} {inv.resend_count}×)
                         </span>
                       ) : null}
                     </TableCell>
                     <TableCell
-                      data-rotulo={t("Expira em")}
+                      data-rotulo={t("Expires in")}
                       className="text-sm text-muted-foreground max-md:flex-auto max-md:p-0 max-md:text-xs max-md:before:mr-1.5 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]"
                     >
                       {inv.status === "aceito"
@@ -182,7 +182,7 @@ export function TeamInvitesClient({ canManage }: Props) {
                         {emAberto ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" aria-label={t("Ações")}>
+                              <Button variant="ghost" size="icon" aria-label={t("Actions")}>
                                 <DotsThree size={20} />
                               </Button>
                             </DropdownMenuTrigger>
@@ -192,26 +192,26 @@ export function TeamInvitesClient({ canManage }: Props) {
                                 onClick={async () => {
                                   try {
                                     await resend.mutateAsync(inv.id);
-                                    toast.success(t("Convite reenviado."));
+                                    toast.success(t("Invitation resent."));
                                   } catch {
                                     /* showApiError já disparou */
                                   }
                                 }}
                               >
                                 <ArrowsClockwise size={16} />
-                                {t("Reenviar")}
+                                {t("Resend")}
                               </DropdownMenuItem>
                               {inv.accept_url ? (
                                 <DropdownMenuItem onClick={() => copyLink(inv.accept_url!)}>
                                   <Copy size={16} />
-                                  {t("Copiar link")}
+                                  {t("Copy link")}
                                 </DropdownMenuItem>
                               ) : null}
                               <DropdownMenuItem
                                 className="text-destructive focus:text-destructive"
                                 onClick={() => setRevokeDialog(inv)}
                               >
-                                {t("Revogar")}
+                                {t("Revoke")}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -229,17 +229,17 @@ export function TeamInvitesClient({ canManage }: Props) {
       <Dialog open={!!revokeDialog} onOpenChange={(o) => !o && setRevokeDialog(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t("Revogar convite")}</DialogTitle>
+            <DialogTitle>{t("Revoke invitation")}</DialogTitle>
             <DialogDescription>
               {revokeDialog?.email}{" "}
               {t(
-                "não poderá mais usar este convite para entrar. Você pode enviar um novo depois.",
+                "won't be able to use this invitation to join anymore. You can send a new one later.",
               )}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setRevokeDialog(null)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button
               variant="destructive"
@@ -248,14 +248,14 @@ export function TeamInvitesClient({ canManage }: Props) {
                 if (!revokeDialog) return;
                 try {
                   await revoke.mutateAsync(revokeDialog.id);
-                  toast.success(t("Convite revogado."));
+                  toast.success(t("Invitation revoked."));
                   setRevokeDialog(null);
                 } catch {
                   /* showApiError já disparou */
                 }
               }}
             >
-              {t("Revogar")}
+              {t("Revoke")}
             </Button>
           </DialogFooter>
         </DialogContent>

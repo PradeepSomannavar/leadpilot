@@ -1,20 +1,18 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET   /api/v1/ai/agents/:id/versions/:vid  — fetch (manager+).
- * PATCH /api/v1/ai/agents/:id/versions/:vid  — edit (admin) — apenas se status='draft'.
- *
- * Spec 10 §4.4. Versões published/superseded/archived são imutáveis (409).
+ * PATCH /api/v1/ai/agents/:id/versions/:vid  — edit (admin) — only if status='draft'.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { versionPatchSchema } from "@/lib/ai/agents/validation";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -29,7 +27,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id, vid } = await ctx.params;
   if (!UUID_RX.test(id) || !UUID_RX.test(vid)) {
-    return fail("invalid_request", "ids inválidos.", 400, { requestId });
+    return fail("invalid_request", "invalid ids.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -40,7 +38,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, supabase } = authz;
 
   const { data, error } = await supabase
@@ -51,8 +49,8 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("id", vid)
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao buscar version.", 500, { requestId });
-  if (!data) return fail("not_found", t("Version não encontrada."), 404, { requestId });
+  if (error) return fail("internal_error", "Error fetching version.", 500, { requestId });
+  if (!data) return fail("not_found", t("Version not found."), 404, { requestId });
   return ok(data, { requestId });
 }
 
@@ -63,7 +61,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id, vid } = await ctx.params;
   if (!UUID_RX.test(id) || !UUID_RX.test(vid)) {
-    return fail("invalid_request", "ids inválidos.", 400, { requestId });
+    return fail("invalid_request", "invalid ids.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -74,29 +72,29 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
   const parsed = versionPatchSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
   const patch = parsed.data;
   if (Object.keys(patch).length === 0) {
-    return fail("invalid_request", "Body vazio.", 400, { requestId });
+    return fail("invalid_request", "Empty body.", 400, { requestId });
   }
 
   const admin = createAdminClient();
@@ -108,15 +106,15 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("agent_id", id)
     .maybeSingle();
 
-  if (!existing) return fail("not_found", t("Version não encontrada."), 404, { requestId });
+  if (!existing) return fail("not_found", t("Version not found."), 404, { requestId });
   if (existing.status !== "draft") {
-    return fail("version_immutable", t("Apenas versões 'draft' podem ser editadas."), 409, {
+    return fail("version_immutable", t("Only 'draft' versions can be edited."), 409, {
       requestId,
       details: { current_status: existing.status },
     });
   }
 
-  const escopo = await validarEscopoDaVersao(admin, organizationId, {
+  const escopo = await validateVersionScope(admin, organizationId, {
     provider: patch.provider,
     credential_id: patch.credential_id,
     channel_session_id: patch.channel_session_id,
@@ -125,7 +123,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     skill_names: patch.skill_names,
   });
   if (!escopo.ok) {
-    return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+    return fail(scopeCode(escopo), scopeMessage(escopo), 422, { requestId });
   }
 
   const update: Record<string, unknown> = {};
@@ -157,12 +155,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (patch.split_max_chars !== undefined) update.split_max_chars = patch.split_max_chars;
   if (patch.inbound_debounce_ms !== undefined) update.inbound_debounce_ms = patch.inbound_debounce_ms;
   if (patch.reply_min_interval_ms !== undefined) update.reply_min_interval_ms = patch.reply_min_interval_ms;
-  // Os dois escopos da versão entravam só no schema, não neste objeto: o PATCH
-  // respondia 200 com a lista antiga e o agente seguia sem o funil ou sem o
-  // material. Integrações por token chegam aqui; a tela usa
-  // `saveAgentDraftAction`, que já gravava.
-  // Criar uma versão nova gravava (`lib/ai/agents/create-draft.ts`); editar,
-  // não.
+  // The two version scopes were included only in the schema, not in this object:
   if (patch.pipeline_ids !== undefined) update.pipeline_ids = patch.pipeline_ids;
   if (patch.knowledge_source_ids !== undefined)
     update.knowledge_source_ids = patch.knowledge_source_ids;
@@ -188,7 +181,7 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
     .single();
 
   if (error || !data) {
-    return fail("internal_error", "Erro ao atualizar version.", 500, { requestId });
+    return fail("internal_error", "Error updating version.", 500, { requestId });
   }
 
   void audit({

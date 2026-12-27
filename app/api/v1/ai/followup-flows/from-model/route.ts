@@ -1,41 +1,19 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/followup-flows/from-model — instala um modelo pronto do
- * catálogo (`lib/followup/modelos/`) como fluxo RASCUNHO da organização ativa.
- *
- * O que ela grava, de uma vez: o ponteiro com o nome do modelo, o `draft_graph`
- * inteiro (textos e prazos), o `trigger_config` já armado e a política de
- * handoff. O que ela NÃO faz, e as duas omissões são deliberadas:
- *
- *   • **não publica.** Texto que vai para paciente é lido por uma pessoa antes
- *     de sair. O fluxo nasce `draft`, e publicar continua sendo o botão do
- *     construtor — que roda o mesmo `validateFlowForPublish` de sempre.
- *   • **não mexe em agente nenhum.** Gatilho automático só enrolla se um agente
- *     PUBLICADO tem o ponteiro em `followup.flow_pointer_ids`
- *     (`agent-followup-gate.ts`). Ligar isso sozinha seria mudar o
- *     comportamento de um agente que já atende, sem ninguém pedir. Quem avisa
- *     que falta esse passo é a tela.
- *
- * ⚠️ O GRAFO É VALIDADO AQUI, ANTES DO INSERT. `draft_graph` é `jsonb` sem
- * CHECK: um modelo quebrado entraria no banco em silêncio e só apareceria
- * quando o dono da clínica abrisse o construtor. O catálogo é código nosso, e
- * por isso a falha é 500 `modelo_invalido` — defeito do produto, não do pedido.
- *
- * Auth: sessão de navegador OU Bearer `dsk_...` (api_tokens) via
- * `lib/api/auth-dual.ts` — a mesma dualidade das demais rotas de configuração
- * que aceitam token. No ramo do token, a org sai da linha do token.
+ * POST /api/v1/ai/followup-flows/from-model — installs a ready-made template from the
+ * catalog (`lib/followup/templates/`) as a DRAFT flow of the active organization.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { instalarModeloSchema, triggerConfigSchema } from "@/lib/followup/api-schemas";
+import { installTemplateSchema, triggerConfigSchema } from "@/lib/followup/api-schemas";
 import { flowGraphSchema } from "@/lib/followup/graph-schema";
 import { validateFlowForPublish } from "@/lib/followup/validate-publish";
-import { modeloPorId } from "@/lib/followup/modelos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { templateById } from "@/lib/followup/templates";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -51,105 +29,101 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId, supabase } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "followup_flows", requestId);
-  if (teto) return teto;
+  const cap = await tokenWriteLimit(authz, "followup_flows", requestId);
+  if (cap) return cap;
 
   let raw: unknown;
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  const parsed = instalarModeloSchema.safeParse(raw);
+  const parsed = installTemplateSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
 
-  const modelo = modeloPorId(parsed.data.model_id);
-  if (!modelo) {
-    return fail("not_found", t("Este modelo não existe mais."), 404, { requestId });
+  const template = templateById(parsed.data.model_id);
+  if (!template) {
+    return fail("not_found", t("This template no longer exists."), 404, { requestId });
   }
 
-  // A etapa é conferida AQUI, com alguém na tela — e não só no publish. Etapa de
-  // outra organização, apagada ou arquivada deixa o fluxo `active` sem nunca
-  // enrollar ninguém: fluxo morto com cara de vivo.
-  if (modelo.pedeEtapa) {
+  // The stage is checked HERE, with someone on screen — and not only at publish.
+  if (template.pedeEtapa) {
     if (!parsed.data.stage_id) {
       return fail(
         "trigger_stage_missing",
-        t("Escolha a etapa do funil que dispara este fluxo."),
+        t("Choose the pipeline stage that triggers this flow."),
         422,
         { requestId },
       );
     }
-    const { data: etapa, error: etapaErr } = await supabase
+    const { data: stage, error: stageError } = await supabase
       .from("crm_stages")
       .select("id, name, is_archived")
       .eq("id", parsed.data.stage_id)
       .eq("organization_id", organizationId)
       .maybeSingle();
-    if (etapaErr) return fail("internal_error", etapaErr.message, 500, { requestId });
-    if (!etapa) {
+    if (stageError) return fail("internal_error", stageError.message, 500, { requestId });
+    if (!stage) {
       return fail(
         "trigger_stage_not_found",
-        t("A etapa escolhida não existe neste funil — escolha outra."),
+        t("The chosen stage doesn't exist in this pipeline — choose another."),
         422,
         { requestId },
       );
     }
-    if (etapa.is_archived) {
+    if (stage.is_archived) {
       return fail(
         "trigger_stage_archived",
-        `A etapa «${etapa.name}» está arquivada e nunca receberia um negócio — escolha uma etapa ativa.`,
+        `The «${stage.name}» stage is archived and would never receive a deal — choose an active stage.`,
         422,
         { requestId },
       );
     }
   }
 
-  const gatilho = triggerConfigSchema.safeParse(modelo.gatilho({ stageId: parsed.data.stage_id }));
-  const grafo = flowGraphSchema.safeParse(modelo.grafo);
-  // Sem contexto de conexão: o modelo do catálogo tem de ser publicável em
-  // QUALQUER organização, inclusive a que tem canal com janela de 24 h.
-  const publicavel = grafo.success ? validateFlowForPublish(grafo.data) : null;
-  if (!gatilho.success || !grafo.success || (publicavel && !publicavel.ok)) {
+  const trigger = triggerConfigSchema.safeParse(template.gatilho({ stageId: parsed.data.stage_id }));
+  const graph = flowGraphSchema.safeParse(template.grafo);
+  // Without connection context: the catalog template must be publishable in
+  // ANY organization, including one with a 24h-window channel.
+  const publicavel = graph.success ? validateFlowForPublish(graph.data) : null;
+  if (!trigger.success || !graph.success || (publicavel && !publicavel.ok)) {
     return fail(
       "internal_error",
-      `modelo_invalido: ${modelo.id}`,
+      `modelo_invalido: ${template.id}`,
       500,
       { requestId },
     );
   }
 
-  const nome = parsed.data.name ?? modelo.nome;
-  const { data: criado, error: insErr } = await supabase
+  const name = parsed.data.name ?? template.nome;
+  const { data: created, error: insErr } = await supabase
     .from("followup_flow_pointers")
     .insert({
       organization_id: organizationId,
-      name: nome,
-      draft_graph: grafo.data,
-      trigger_config: gatilho.data,
-      handoff_policy: modelo.handoffPolicy,
+      name: name,
+      draft_graph: graph.data,
+      trigger_config: trigger.data,
+      handoff_policy: template.handoffPolicy,
     })
     .select("*")
     .single();
 
-  if (insErr || !criado) {
-    // Instalar duas vezes é engano comum (a pessoa não vê o fluxo na lista e
-    // clica de novo). O 409 nomeia o fluxo que JÁ existe em vez de criar um
-    // segundo com o mesmo desenho disputando o mesmo paciente — só uma
-    // inscrição por contato vive por vez (`idx_followup_enrollments_one_live`).
+  if (insErr || !created) {
+    // Installing twice is a common mistake (the person doesn't see the flow in the list and
+    // clicks again).
     if (insErr?.code === "23505") {
       return fail(
         "conflict",
-        `Você já tem um fluxo chamado «${nome}». Abra esse ou instale com outro nome.`,
+        `You already have a flow named «${name}». Open that one or install it with another name.`,
         409,
         { requestId },
       );
@@ -165,10 +139,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     actorApiTokenId: apiTokenId ?? null,
     organizationId,
     resourceType: "followup_flow_pointer",
-    resourceId: criado.id,
+    resourceId: created.id,
     requestId,
-    metadata: { name: nome, model_id: modelo.id, trigger_kind: gatilho.data.kind },
+    metadata: { name: name, model_id: template.id, trigger_kind: trigger.data.kind },
   });
 
-  return ok(criado, { requestId, status: 201 });
+  return ok(created, { requestId, status: 201 });
 }

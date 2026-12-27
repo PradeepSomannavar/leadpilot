@@ -6,18 +6,18 @@ import { createClient } from "@/lib/supabase/server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { requestTurnDeps } from "@/lib/agent-engine/agent/request-deps";
 import { generateReplyDraft } from "@/lib/agent-engine/agent/reply-drafts";
-import { listarSugestoesDaConversa } from "@/lib/agent-engine/agent/sugestoes-da-conversa";
-import { motivoDaFalha } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { listConversationSuggestions } from "@/lib/agent-engine/agent/suggestions-of-the-conversation";
+import { failureReason } from "@/lib/agent-engine/agent/reply-suggestion";
 import { logger } from "@/lib/logger";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 export const dynamic = "force-dynamic";
-type Ctx = { params: Promise<{ id: string }> };
-async function context(ctx: Ctx, requestId: string) {
+type RouteContext = { params: Promise<{ id: string }> };
+async function loadContext(ctx: RouteContext, requestId: string) {
   const auth = await requireRole("agent", { requestId, resource: "conversations" });
   if (!auth.ok) return { response: auth.response } as const;
-  const t = (texto: string) => traduzir(texto, auth.user.idioma);
+  const t = (text: string) => translate(text, auth.user.idioma);
   const { id } = await ctx.params;
   const db = await createClient();
   const { data: conversation } = await db
@@ -27,25 +27,25 @@ async function context(ctx: Ctx, requestId: string) {
     .eq("id", id)
     .maybeSingle();
   if (!conversation)
-    return { response: fail("not_found", t("Conversa não encontrada."), 404, { requestId }) } as const;
+    return { response: fail("not_found", t("Conversation not found."), 404, { requestId }) } as const;
   return { auth, conversation, t } as const;
 }
-export async function GET(_req: NextRequest, ctx: Ctx) {
+export async function GET(_req: NextRequest, ctx: RouteContext) {
   const requestId = randomUUID(),
-    c = await context(ctx, requestId);
+    c = await loadContext(ctx, requestId);
   if ("response" in c) return c.response;
-  const rows = await listarSugestoesDaConversa(
+  const suggestions = await listConversationSuggestions(
     getRequestPool(),
     c.auth.org.orgId,
     c.conversation.id,
   );
-  return ok({ drafts: rows }, { requestId });
+  return ok({ drafts: suggestions }, { requestId });
 }
-export async function POST(_req: NextRequest, ctx: Ctx) {
+export async function POST(_req: NextRequest, ctx: RouteContext) {
   const denied = await requireSupportWrite();
   if (denied) return denied;
   const requestId = randomUUID(),
-    c = await context(ctx, requestId);
+    c = await loadContext(ctx, requestId);
   if ("response" in c) return c.response;
   const {
     contact_id: contactId,
@@ -53,7 +53,7 @@ export async function POST(_req: NextRequest, ctx: Ctx) {
     id: conversationId,
   } = c.conversation;
   if (!contactId || !channelId)
-    return fail("unprocessable", c.t("Conversa sem contato/canal."), 422, { requestId });
+    return fail("unprocessable", c.t("Conversation has no contact/channel."), 422, { requestId });
   try {
     const draft = await generateReplyDraft(getRequestPool(), requestTurnDeps(), {
       organizationId: c.auth.org.orgId,
@@ -73,18 +73,17 @@ export async function POST(_req: NextRequest, ctx: Ctx) {
       { draft: draft.original_body ?? "", draft_id: draft.id, status: draft.status },
       { requestId },
     );
-  } catch (erro) {
-    const motivo = motivoDaFalha(erro);
-    // O `catch` daqui era SEM NOME, e a causa morria nesta linha. Registrar é
-    // metade do conserto: a outra metade é a frase, que antes mandava conferir
-    // a publicação do agente mesmo quando o problema era outro.
+  } catch (error) {
+    const reason = failureReason(error);
+    // This `catch` used to have NO NAME, and the cause died here. Logging is
+    // half of the fix:
     logger.error("[draft-reply] não foi possível gerar a sugestão", {
       requestId,
       organizationId: c.auth.org.orgId,
       conversationId,
-      motivo: motivo.codigo,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      motivo: reason.codigo,
+      erro: error instanceof Error ? error.message : String(error),
     });
-    return fail(motivo.codigo, c.t(motivo.texto), 422, { requestId });
+    return fail(reason.codigo, c.t(reason.texto), 422, { requestId });
   }
 }

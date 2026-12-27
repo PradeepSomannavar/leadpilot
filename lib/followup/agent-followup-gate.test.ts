@@ -1,10 +1,10 @@
 import { describe, it, expect } from "vitest";
 
 import {
-  agenteDoGatilhoAutomatico,
-  fluxoPedeAgente,
+  automaticTriggerAgent,
+  flowRequiresAgent,
   isPointerEnabledForAutomaticTrigger,
-  noDeGatilhoDoGrafo,
+  graphTriggerNode,
   resolveAgentForAutomaticTrigger,
   type EnabledFollowupAgent,
   type FollowupGateDb,
@@ -73,7 +73,7 @@ describe("resolveAgentForAutomaticTrigger (pick determinístico)", () => {
 describe("fluxoPedeAgente", () => {
   it("texto fixo, template, match_reply e espera fixa não pedem agente", () => {
     expect(
-      fluxoPedeAgente({
+      flowRequiresAgent({
         nodes: [
           { id: "t", type: "trigger" },
           { id: "a", type: "action", config: { mode: "text" } },
@@ -86,30 +86,30 @@ describe("fluxoPedeAgente", () => {
   });
 
   it("ai_classify, espera smart e ai_message pedem agente", () => {
-    expect(fluxoPedeAgente({ nodes: [{ id: "c", type: "ai_classify" }] })).toBe(true);
-    expect(fluxoPedeAgente({ nodes: [{ id: "w", type: "wait", config: { mode: "smart" } }] })).toBe(true);
-    expect(fluxoPedeAgente({ nodes: [{ id: "a", type: "action", config: { mode: "ai_message" } }] })).toBe(true);
+    expect(flowRequiresAgent({ nodes: [{ id: "c", type: "ai_classify" }] })).toBe(true);
+    expect(flowRequiresAgent({ nodes: [{ id: "w", type: "wait", config: { mode: "smart" } }] })).toBe(true);
+    expect(flowRequiresAgent({ nodes: [{ id: "a", type: "action", config: { mode: "ai_message" } }] })).toBe(true);
   });
 });
 
 describe("agenteDoGatilhoAutomatico", () => {
   it("sem agente, texto fixo enrolla com agent_id nulo", () => {
-    expect(agenteDoGatilhoAutomatico(null, false)).toEqual({ agentId: null, barrado: false });
+    expect(automaticTriggerAgent(null, false)).toEqual({ agentId: null, barrado: false });
   });
 
   it("sem agente, grafo que pede IA é barrado", () => {
-    expect(agenteDoGatilhoAutomatico(null, true)).toEqual({ agentId: null, barrado: true });
+    expect(automaticTriggerAgent(null, true)).toEqual({ agentId: null, barrado: true });
   });
 
   it("com agente, pina o id mesmo em fluxo de texto", () => {
-    expect(agenteDoGatilhoAutomatico(AGENT_LOW, false)).toEqual({ agentId: AGENT_LOW, barrado: false });
+    expect(automaticTriggerAgent(AGENT_LOW, false)).toEqual({ agentId: AGENT_LOW, barrado: false });
   });
 });
 
 describe("noDeGatilhoDoGrafo", () => {
   it("devolve o trigger e se o grafo pede agente", () => {
     expect(
-      noDeGatilhoDoGrafo({
+      graphTriggerNode({
         nodes: [
           { id: "t1", type: "trigger" },
           { id: "a1", type: "action", config: { mode: "text" } },
@@ -119,6 +119,6 @@ describe("noDeGatilhoDoGrafo", () => {
   });
 
   it("sem trigger devolve null", () => {
-    expect(noDeGatilhoDoGrafo({ nodes: [{ id: "e1", type: "end" }] })).toBeNull();
+    expect(graphTriggerNode({ nodes: [{ id: "e1", type: "end" }] })).toBeNull();
   });
 });

@@ -9,41 +9,15 @@ import type { AdminTenantRow } from "@/hooks/useAdminTenants";
 import { SuspendDialog } from "./SuspendDialog";
 import { ReactivateDialog } from "./ReactivateDialog";
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantRowActionsProps {
   row: AdminTenantRow;
 }
 
-// ---------------------------------------------------------------------------
 // Componente
-// ---------------------------------------------------------------------------
 
-/**
- * Os três atalhos da linha da listagem (#2778) — um clique, sem abrir o tenant.
- *
- * A assimetria é de PROPÓSITO, não de implementação:
- *
- *  - **Acompanhar** e **Editar** são leituras/formulários que não cabem numa
- *    linha, então NAVEGAM (`Link`, com `href` conferível) — a saúde fica em
- *    `/health` e a edição na própria ficha do tenant.
- *  - **Suspender/Reativar** é a suspensão ADMINISTRATIVA, reversível, então
- *    acontece AQUI, com diálogo de confirmação mostrando o `display_name` e sem
- *    navegar: a posição na lista é preservada.
- *
- * O terceiro botão LÊ o `status` que a linha já traz — é o defeito que a issue
- * aponta como "o único risco real". `suspended` vira **Reativar** — exceto a
- * suspensão por falta de pagamento (`suspended_kind === "cobranca"`), que a
- * rota `/reactivate` recusa com 409: ali o atalho leva à ficha, onde o card
- * Cobrança dá prazo ou torna isenta (a mesma regra de `TenantActions`).
- * `redacted` não mostra nenhum dos três — um tenant anonimizado não tem dados
- * para editar nem organização para acompanhar —, só o link para a ficha, que
- * continua sendo a única porta para ele.
- *
- * Guard de permissão NÃO é daqui: toda a tela já roda sob `requirePlatformAdmin`.
- */
+/** Os três atalhos da linha da listagem (#2778) — um clique, sem abrir o tenant. */
 export function TenantRowActions({ row }: TenantRowActionsProps) {
   const t = useT();
   const [dialogo, setDialogo] = useState<null | "suspender" | "reativar">(null);
@@ -57,7 +31,7 @@ export function TenantRowActions({ row }: TenantRowActionsProps) {
           href={`/admin/tenants/${row.id}`}
           className="text-xs font-medium text-accent hover:underline"
         >
-          {t("Ver")}
+          {t("View")}
         </Link>
       </div>
     );
@@ -68,14 +42,13 @@ export function TenantRowActions({ row }: TenantRowActionsProps) {
   const porCobranca = suspenso && row.suspended_kind === "cobranca";
   // Chaves com `{nome}` (o padrão do repo: `t()` traduz, `.replace()` cola o
   // dado) — o rótulo precisa dizer QUEM, numa lista de 30 linhas iguais.
-  const saude = t("Acompanhar a saúde de {nome}").replace("{nome}", nome);
-  const edicao = t("Editar os dados de {nome}").replace("{nome}", nome);
+  const saude = t("Check the health of {nome}").replace("{nome}", nome);
+  const edicao = t("Edit the data of {nome}").replace("{nome}", nome);
   // Mesmo espaço na linha, rótulo que muda com o estado: suspender um tenant já
-  // suspenso (ou reativar um ativo) é o defeito que esta linha existe para
-  // impedir. "Reativar" é chave solta, do dicionário, e devolve "Reativar X".
+  // suspenso (ou reativar um ativo) é o defeito que esta linha existe para …
   const ciclo = suspenso
-    ? `${t("Reativar")} ${nome}`
-    : t("Suspender {nome}").replace("{nome}", nome);
+    ? `${t("Reactivate")} ${nome}`
+    : t("Suspend {nome}").replace("{nome}", nome);
 
   return (
     <>
@@ -104,8 +77,8 @@ export function TenantRowActions({ row }: TenantRowActionsProps) {
           <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
             <Link
               href={`/admin/tenants/${row.id}`}
-              title={`${t("Suspensa por falta de pagamento")} — ${nome}`}
-              aria-label={`${t("Suspensa por falta de pagamento")} — ${nome}`}
+              title={`${t("Suspended for non-payment")} — ${nome}`}
+              aria-label={`${t("Suspended for non-payment")} — ${nome}`}
             >
               <Receipt size={16} weight="regular" aria-hidden />
             </Link>

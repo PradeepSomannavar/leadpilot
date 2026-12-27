@@ -1,7 +1,3 @@
-/**
- * Enriquecimento de empresa via BrasilAPI — não bloqueia o INSERT.
- * Atualiza enrichment_status e brasilapi_raw; pronto para retry.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -13,15 +9,10 @@ import { logger } from "@/lib/logger";
 
 type SB = SupabaseClient;
 
-/**
- * A resposta da BrasilAPI traz o quadro de sócios (`qsa`): nome e parte do CPF
- * de gente que não é cliente de ninguém aqui. Nenhuma tela usa, e guardar seria
- * dado pessoal sem finalidade nem caminho de anonimização — sai antes de gravar.
- */
-function semSocios(raw: unknown): Record<string, unknown> | null {
+function withoutPartners(raw: unknown): Record<string, unknown> | null {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
-  const { qsa: _qsa, ...resto } = raw as Record<string, unknown>;
-  return resto;
+  const { qsa: _qsa, ...rest } = raw as Record<string, unknown>;
+  return rest;
 }
 
 export async function enrichCompanyFromBrasilApi(
@@ -38,7 +29,7 @@ export async function enrichCompanyFromBrasilApi(
     .maybeSingle();
 
   if (loadErr || !row) {
-    return { status: "failed", error: loadErr?.message ?? "empresa não encontrada" };
+    return { status: "failed", error: loadErr?.message ?? "company not found" };
   }
 
   const normalized = normalizeCnpj(opts.cnpj ?? row.normalized_cnpj ?? row.cnpj);
@@ -47,12 +38,12 @@ export async function enrichCompanyFromBrasilApi(
       .from("companies")
       .update({
         enrichment_status: "failed",
-        enrichment_error: "CNPJ inválido para enriquecimento",
+        enrichment_error: "invalid CNPJ for enrichment",
         enriched_at: new Date().toISOString(),
       })
       .eq("organization_id", organizationId)
       .eq("id", companyId);
-    return { status: "failed", error: "CNPJ inválido" };
+    return { status: "failed", error: "invalid CNPJ" };
   }
 
   await supabase
@@ -72,9 +63,6 @@ export async function enrichCompanyFromBrasilApi(
         enrichment_error: `${result.code}: ${result.message}`,
         enriched_at: new Date().toISOString(),
         normalized_cnpj: normalized,
-        // Uma falha de enriquecimento NÃO pode trocar o CNPJ formatado pelo
-        // valor sem máscara (relato #1937: `33547054000120` no lugar de
-        // `33.547.054/0001-20`). O dígito fica em normalized_cnpj.
         cnpj: formatCnpj(normalized),
       })
       .eq("organization_id", organizationId)
@@ -97,7 +85,7 @@ export async function enrichCompanyFromBrasilApi(
       enrichment_status: "completed",
       enrichment_error: null,
       enriched_at: new Date().toISOString(),
-      brasilapi_raw: semSocios(result.raw),
+      brasilapi_raw: withoutPartners(result.raw),
     })
     .eq("organization_id", organizationId)
     .eq("id", companyId);

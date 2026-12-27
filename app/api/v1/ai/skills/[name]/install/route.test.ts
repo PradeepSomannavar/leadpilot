@@ -8,11 +8,6 @@ import { installPlatformSkill } from "@/lib/ai/skills/install";
 import { fail } from "@/lib/api/wrappers";
 import type { AuthUser } from "@/lib/auth/types";
 
-/**
- * Task 5 — POST /api/v1/ai/skills/[name]/install: instala (fork) skill do
- * catálogo de plataforma pra org, org SEMPRE de requireRole; audit ai.skill_installed.
- */
-
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
@@ -29,7 +24,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -70,7 +65,7 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/ai/skills/[name]/install", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("without auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -81,7 +76,7 @@ describe("POST /api/v1/ai/skills/[name]/install", () => {
     expect(installPlatformSkill).not.toHaveBeenCalled();
   });
 
-  it("skill no catálogo de plataforma → installPlatformSkill com org de requireRole, responde {version_id}, audita", async () => {
+  it("skill in the platform catalog → installPlatformSkill with the org from requireRole, returns {version_id} and audits", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub(true) as never);
     vi.mocked(installPlatformSkill).mockResolvedValue({ versionId: "ver-fork-1" });
@@ -102,7 +97,7 @@ describe("POST /api/v1/ai/skills/[name]/install", () => {
     );
   });
 
-  it("skill não existe no catálogo → 404, sem chamar installPlatformSkill", async () => {
+  it("skill missing from the catalog → 404 without calling installPlatformSkill", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(makeAdminStub(false) as never);
 
@@ -115,7 +110,7 @@ describe("POST /api/v1/ai/skills/[name]/install", () => {
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authority is exercised in its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

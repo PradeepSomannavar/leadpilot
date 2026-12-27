@@ -1,0 +1,50 @@
+/** As capacidades do catálogo que o MOTOR do agente nunca monta num turno. */
+
+export interface HarnessTool {
+
+  id: string;
+
+  motivo: string;
+}
+
+export const HARNESS_TOOLS: ReadonlyArray<HarnessTool> = [
+  {
+    id: 'crm_send_whatsapp_message',
+    motivo:
+      'The agent already sends on its own, through the system\'s safe path — with opt-out and the anti-ban rule applied. There\'s nothing to turn on here.',
+  },
+  {
+    id: 'crm_send_material',
+    motivo:
+      'The agent already sends company material through the native `send_message` (argument `material_id`), with the turn\'s resend brakes. Turning this tool on in support would give the model a second sending door to choose wrongly.',
+  },
+  {
+    id: 'crm_request_human_handoff',
+    motivo:
+      'The agent already hands the conversation to a person through the system\'s safe path, which silences automation immediately. There\'s nothing to turn on here.',
+  },
+];
+
+
+export const HARNESS_IDS: ReadonlySet<string> = new Set(
+  HARNESS_TOOLS.map((f) => f.id),
+);
+
+
+export function harnessReason(id: string): string | null {
+  return HARNESS_TOOLS.find((f) => f.id === id)?.motivo ?? null;
+}
+
+
+export const COVERED_BY_NATIVE_TOOL: Readonly<Record<string, { nativa: string; nota: string }>> = {
+  crm_search_knowledge: {
+    nativa: 'search_knowledge',
+    nota:
+      'In support conversations, when the agent has published reference material, the search is done by the agent\'s built-in tool, and that usage isn\'t included in this count: here, "never used" doesn\'t mean the agent never searched the knowledge base. Without published material, this is the one that does the search.',
+  },
+  crm_schedule_followup: {
+    nativa: 'schedule_followup',
+    nota:
+      'In support conversations, when automatic follow-up is on, the follow-up is scheduled by the agent\'s built-in tool, and that usage isn\'t included in this count: here, "never used" doesn\'t mean the agent never scheduled a follow-up. Keeping this one on is what lets the built-in tool choose which of the customer\'s deals the follow-up is recorded on, and remind the agent that a follow-up is not a booked appointment.',
+  },
+};

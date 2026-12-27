@@ -18,7 +18,7 @@
 -- com a régua da 0809 e, havendo vaga, já TOMA a vaga (status `STARTING`) sob a
 -- mesma trava: conferir e tomar são um passo só.
 -- Sem vaga: PT402 `limite_do_plano:canais:<teto>`, o contrato que
--- `lib/cobranca/limites.ts` traduz para 409 `plan_limit_reached`.
+-- `lib/billing/limits.ts` traduz para 409 `plan_limit_reached`.
 --
 -- O que NÃO muda: número pareado (`FAILED` inclusive) e conexão em curso não
 -- passam pela conferência — reconectar um número que já é da empresa nunca é
@@ -28,7 +28,7 @@
 --
 -- `fn_reserve_channel_connection` é o corpo da 0233 com UMA linha a mais, antes
 -- do `update ... set status='STARTING'`. Grants iguais aos dela.
--- Gate: `tests/invariants/cobranca-canais-reviver-respeita-vaga.test.ts`.
+-- Gate: `tests/invariants/billing-channels-reviver-respects-slot.test.ts`.
 -- Idempotente: `create or replace`. Sem BEGIN/COMMIT.
 
 create or replace function public.fn_vaga_ao_reviver_canal(p_org uuid, p_canal uuid)

@@ -48,5 +48,5 @@
 #
 # O caminho tem de ser o MESMO que o bind mount do compose declara; se os dois
 # divergirem o glob não acha nada e só avisa no log (a régua em
-# tests/unit/ponto-de-extensao-do-caddy.test.ts acopla os dois).
+# tests/unit/point-of-caddy-extension.test.ts acopla os dois).
 import /etc/caddy/sites/*.caddy

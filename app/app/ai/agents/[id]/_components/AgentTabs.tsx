@@ -1,18 +1,16 @@
 "use client";
-/**
- * Tabs do detalhe de agent. Wave 12 (S-13.12) entrega Test, Runs e History.
- */
+/** Agent detail tabs. Wave 12 (S-13.12) adds Test, Runs and History. */
 import * as React from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useT } from "@/hooks/i18n/useT";
 import { AgentForm, type ChannelSessionLite } from "./AgentForm";
-import type { CoberturaPorFunil } from "./FunisDoAgente";
-import type { MaterialDoAcervo } from "./BasesDoAgente";
-import type { SkillDisponivel } from "@/lib/ai/skills/skills-do-agente";
-import type { FunilDaResposta } from "@/hooks/pipelines/usePipelines";
+import type { CoverageByPipeline } from "./PipelinesAgent";
+import type { CollectionMaterial } from "./BasesAgent";
+import type { AvailableSkill } from "@/lib/ai/skills/skills-agent";
+import type { PipelineResponseItem } from "@/hooks/pipelines/usePipelines";
 import { TestPanel } from "./TestPanel";
 import { RunsTable } from "./RunsTable";
-import { UsoDasCapacidades } from "./UsoDasCapacidades";
+import { CapabilityUsage } from "./CapabilityUsage";
 import { VersionHistory } from "./VersionHistory";
 import { ProposalsPanel } from "./ProposalsPanel";
 import type { AgentRow } from "@/hooks/ai/useAgent";
@@ -20,31 +18,31 @@ import type { AgentVersionRow } from "@/hooks/ai/useAgentVersions";
 import type { CredentialRow } from "@/hooks/ai/useCredentials";
 
 interface Props {
-  /** Funis da org, para a marcação de escopo do agente (spec 17 passo 3). */
-  funis?: FunilDaResposta[];
-  cobertura?: CoberturaPorFunil;
-  /** O acervo da organização, para a seção "o que ele consulta" (0181). */
-  materiais?: MaterialDoAcervo[];
-  /** As skills da organização, para a seção "quais skills ele usa" (9107). */
-  skills?: SkillDisponivel[];
+/** Organization pipelines, for setting the agent's scope (spec 17 step 3). */
+  funis?: PipelineResponseItem[];
+  cobertura?: CoverageByPipeline;
+/** The organization's knowledge base, for the "what it consults" section (0181). */
+  materiais?: CollectionMaterial[];
+/** The organization's skills, for the "which skills it uses" section (9107). */
+  skills?: AvailableSkill[];
   agent: AgentRow;
   draft: AgentVersionRow | null;
   published: AgentVersionRow | null;
-  /** De onde o formulário se hidrata — ver `lib/ai/agents/versoes-da-tela.ts`. */
+/** What hydrates the form — see `lib/ai/agents/screen-versions.ts`. */
   base?: AgentVersionRow | null;
-  /** Rascunho anterior à publicada: existe, mas não abre nem publica. */
+/** Draft older than the published version: exists, but cannot be opened or published. */
   draftObsoleto?: AgentVersionRow | null;
   versions: AgentVersionRow[];
   credentials: CredentialRow[];
-  /** Provedores cuja chave veio na instalação — ver `AgentForm`. */
+/** Providers whose key came with the installation — see `AgentForm`. */
   provedoresDaInstalacao?: string[];
-  /** Os provedores que a instalação oferece — ver `AgentForm`. */
+/** Providers offered by the installation — see `AgentForm`. */
   provedoresOferecidos?: readonly string[];
   channelSessions: ChannelSessionLite[];
   routerMembership?: { routerId: string; routerName: string; channelSessionId: string; channelStatus: string | null } | null;
   readOnly?: boolean;
   organizationTimezone?: string;
-  /** Módulo opcional `mcp_por_agente` ligado — ver `AgentForm`. */
+/** Optional `mcp_por_agente` module enabled — see `AgentForm`. */
   mcpPorAgente?: boolean;
 }
 
@@ -62,14 +60,14 @@ export function AgentTabs(props: Props) {
       className="flex flex-col gap-4"
     >
       <TabsList>
-        <TabsTrigger value="configuration">{t("Configuração")}</TabsTrigger>
+        <TabsTrigger value="configuration">{t("Configuration")}</TabsTrigger>
         <TabsTrigger value="test" disabled={!hasVersion}>
-          {t("Teste")}
+          {t("Test")}
         </TabsTrigger>
-        <TabsTrigger value="capacidades">{t("Capacidades")}</TabsTrigger>
-        <TabsTrigger value="runs">{t("Execuções")}</TabsTrigger>
-        <TabsTrigger value="history">{t("Histórico")}</TabsTrigger>
-        <TabsTrigger value="proposals">{t("Propostas")}</TabsTrigger>
+        <TabsTrigger value="capacidades">{t("Capabilities")}</TabsTrigger>
+        <TabsTrigger value="runs">{t("Runs")}</TabsTrigger>
+        <TabsTrigger value="history">{t("History")}</TabsTrigger>
+        <TabsTrigger value="proposals">{t("Proposals")}</TabsTrigger>
       </TabsList>
 
       <TabsContent value="configuration" className="m-0">
@@ -106,7 +104,7 @@ export function AgentTabs(props: Props) {
       </TabsContent>
 
       <TabsContent value="capacidades" className="m-0">
-        <UsoDasCapacidades agentId={props.agent.id} active={tab === "capacidades"} />
+        <CapabilityUsage agentId={props.agent.id} active={tab === "capacidades"} />
       </TabsContent>
 
       <TabsContent value="runs" className="m-0">

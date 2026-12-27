@@ -1,0 +1,58 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const h = vi.hoisted(() => ({
+  linha: null as { organization_id: string } | null,
+  erro: null as { message: string } | null,
+  filtros: [] as unknown[][],
+}));
+
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => ({
+    from: () => {
+      const chain = {
+        select: () => chain,
+        eq: (...args: unknown[]) => {
+          h.filtros.push(args);
+          return chain;
+        },
+        is: (...args: unknown[]) => {
+          h.filtros.push(args);
+          return chain;
+        },
+        limit: () => chain,
+        maybeSingle: async () => ({ data: h.linha, error: h.erro }),
+      };
+      return chain;
+    },
+  }),
+}));
+
+import { activeLink } from "./provision";
+
+describe("vinculoAtivo", () => {
+  beforeEach(() => {
+    h.linha = null;
+    h.erro = null;
+    h.filtros = [];
+  });
+
+  it('falha de leitura LANÇA — não devolve o `null` de "não há vínculo"', async () => {
+    h.erro = { message: "conexão caiu" };
+
+    await expect(activeLink("u1")).rejects.toThrow(/active membership/);
+  });
+
+  it("conta sem vínculo continua devolvendo `null` — o caso legítimo não muda", async () => {
+    await expect(activeLink("u1")).resolves.toBeNull();
+  });
+
+  it("vínculo vivo devolve o id da organização, e a leitura filtra revogado", async () => {
+    h.linha = { organization_id: "org-1" };
+
+    await expect(activeLink("u1")).resolves.toBe("org-1");
+    expect(h.filtros).toEqual([
+      ["user_id", "u1"],
+      ["revoked_at", null],
+    ]);
+  });
+});

@@ -23,9 +23,7 @@ export interface AgentVersionRow {
   history_token_window: number;
   handoff_keywords: string[];
   handoff_tool_enabled: boolean;
-  /** Passagem por ASSUNTO JURÍDICO ligada nesta versão (#2156). Padrão: `true`. */
   handoff_legal_enabled: boolean;
-  /** O agente vê as fotos que o cliente envia (9108). Ligado por padrão. */
   image_vision_enabled: boolean;
   proposal_ai_draft_enabled: boolean;
   cases_enabled: boolean;
@@ -34,7 +32,6 @@ export interface AgentVersionRow {
   operator_tool_ids: string[];
   pipeline_ids: string[];
   knowledge_source_ids: string[];
-  /** Skills que esta versão usa (9107). `null` = todas; `[]` = nenhuma. */
   skill_names: string[] | null;
   split_messages: boolean;
   split_max_chars: number;

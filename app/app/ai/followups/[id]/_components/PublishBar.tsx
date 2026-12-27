@@ -59,9 +59,9 @@ interface Props {
 }
 
 const HANDOFF_LABEL: Record<FollowupFlowDetailRow["handoff_policy"], string> = {
-  pause: "Pausar durante handoff",
-  cancel: "Cancelar durante handoff",
-  allow: "Permitir durante handoff",
+  pause: "Pause during handoff",
+  cancel: "Cancel during handoff",
+  allow: "Allow during handoff",
 };
 
 export function PublishBar({
@@ -85,7 +85,7 @@ export function PublishBar({
   const rollback = useRollbackFollowupFlow(flowId);
   const handoffPolicy = useUpdateHandoffPolicy(flowId);
   const sendWhenAssigned = useUpdateSendWhenAssigned(flowId);
-  const deRoteiro = flow.surface === "atendimento";
+  const fromServiceFlow = flow.surface === "atendimento";
 
   const onSave = () => {
     save.mutate(graph, { onSuccess: () => onSaved(graph) });
@@ -111,7 +111,7 @@ export function PublishBar({
             else flowLevel.push(e.message);
           }
           onPublishErrors(byNode);
-          toast.error(t("Fluxo reprovado na validação — corrija os nós destacados."), {
+          toast.error(t("Flow failed validation — fix the highlighted nodes."), {
             description: flowLevel.length > 0 ? flowLevel.join(" ") : undefined,
           });
           return;
@@ -131,7 +131,7 @@ export function PublishBar({
 
   const busy =
     save.isPending || publish.isPending || disable.isPending || rollback.isPending;
-  const busyDaOpcao = busy || sendWhenAssigned.isPending;
+  const optionBusy = busy || sendWhenAssigned.isPending;
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-surface px-4 py-3">
@@ -146,21 +146,21 @@ export function PublishBar({
         <FlowStatusBadge status={flow.status} />
         {dirty && (
           <Badge variant="warning" data-testid="dirty-indicator">
-            {t("Alterações não salvas")}
+            {t("Unsaved changes")}
           </Badge>
         )}
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        {/* O roteiro de atendimento começa por palavra-gatilho ou roteador (no
-            Início do grafo) e encerra quando um humano assume (0397): o gatilho
-            de relógio e a política de handoff do follow-up não valem para ele —
-            na prova do #1130 esta barra aparecia igual e confundia. */}
-        {!deRoteiro && <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />}
+        {/* A service playbook starts with a trigger word or router (at the
+            graph's start) and ends when a human takes over (0397): the follow-up's
+            clock trigger and handoff policy do not apply —
+            in the #1130 proof this identical bar caused confusion. */}
+        {!fromServiceFlow && <TriggerConfigControl flowId={flowId} triggerConfig={flow.trigger_config} />}
 
-        {!deRoteiro && (
+        {!fromServiceFlow && (
           <Select value={flow.handoff_policy} onValueChange={(v) => handoffPolicy.mutate(v as FollowupFlowDetailRow["handoff_policy"])}>
-            <SelectTrigger className="w-56" aria-label={t("Política de handoff")}>
+            <SelectTrigger className="w-56" aria-label={t("Handoff policy")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -173,32 +173,32 @@ export function PublishBar({
           </Select>
         )}
 
-        {/* #3974 — a opção do FLUXO, ao lado da política de handoff: o que muda
-            é o follow-up PROGRAMADO poder sair com uma pessoa dona da conversa.
-            A política de handoff continua valendo para a IA responder. */}
-        {!deRoteiro && (
+        {/* #3974 — the FLOW setting alongside handoff policy: it allows
+            a SCHEDULED follow-up to send while a person owns the conversation.
+            Handoff policy still governs AI replies. */}
+        {!fromServiceFlow && (
           <label
             className="flex items-center gap-2 text-xs text-text"
             title={t(
-              "Os passos de texto deste fluxo saem mesmo quando um atendente é o dono da conversa. A IA continua calada nessa conversa, e contatos com opt-out, bloqueados ou fora da janela de envio não recebem.",
+              "Text steps in this flow still go out when an agent owns the conversation. The AI stays silent in that conversation, and contacts who opted out, are blocked, or are outside the sending window receive nothing.",
             )}
           >
             <Switch
               checked={flow.send_when_assigned === true}
               onCheckedChange={(v) => sendWhenAssigned.mutate(v)}
-              disabled={busyDaOpcao}
-              aria-label={t("Enviar mesmo com a conversa atribuída a uma pessoa")}
+              disabled={optionBusy}
+              aria-label={t("Send even when the conversation is assigned to a person")}
               data-testid="send-when-assigned"
             />
-            <span>{t("Enviar com a conversa atribuída")}</span>
+            <span>{t("Send with an assigned conversation")}</span>
           </label>
         )}
 
         <Button type="button" variant="secondary" size="sm" disabled={!dirty || busy} onClick={onSave}>
-          {save.isPending ? t("Salvando…") : t("Salvar")}
+          {save.isPending ? t("Saving…") : t("Save")}
         </Button>
         <Button type="button" size="sm" disabled={busy} onClick={onPublish} data-testid="publish-button">
-          {publish.isPending ? t("Publicando…") : t("Publicar")}
+          {publish.isPending ? t("Publishing…") : t("Publish")}
         </Button>
         <Button
           type="button"
@@ -207,7 +207,7 @@ export function PublishBar({
           disabled={busy || flow.status === "disabled"}
           onClick={onDisable}
         >
-          {t("Desativar")}
+          {t("Disable")}
         </Button>
         <Button
           type="button"
@@ -229,7 +229,7 @@ export function PublishBar({
             data-testid="auto-fit-flow"
           >
             <TreeStructure size={14} aria-hidden className="mr-1" />
-            {t("Organizar")}
+            {t("Arrange")}
           </Button>
         )}
         {selection ? (
@@ -243,22 +243,22 @@ export function PublishBar({
               onClick={() => setOpenDeleteSelection(true)}
             >
               <Trash size={14} aria-hidden className="mr-1" />
-              {selection === "node" ? t("Excluir nó") : t("Excluir aresta")}
+              {selection === "node" ? t("Delete node") : t("Delete edge")}
             </Button>
             <AlertDialog open={openDeleteSelection} onOpenChange={setOpenDeleteSelection}>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>
-                    {selection === "node" ? t("Excluir este nó?") : t("Excluir esta aresta?")}
+                    {selection === "node" ? t("Delete this node?") : t("Delete this edge?")}
                   </AlertDialogTitle>
                   <AlertDialogDescription>
                     {selection === "node"
-                      ? t("Este nó e as arestas ligadas a ele são apagados. Não é possível desfazer.")
-                      : t("A aresta entre os dois nós é apagada. Não é possível desfazer.")}
+                      ? t("This node and the edges connected to it will be deleted. This can't be undone.")
+                      : t("The edge between the two nodes will be deleted. This can't be undone.")}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
+                  <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={(e) => {
                       e.preventDefault();
@@ -266,7 +266,7 @@ export function PublishBar({
                       onDeleteSelection();
                     }}
                   >
-                    {t("Excluir")}
+                    {t("Delete")}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -277,7 +277,7 @@ export function PublishBar({
             flowId={flowId}
             flowName={flow.name}
             redirectToList
-            listHref={deRoteiro ? "/app/ai/atendimento" : "/app/ai/followups"}
+            listHref={fromServiceFlow ? "/app/ai/atendimento" : "/app/ai/followups"}
           />
         )}
       </div>

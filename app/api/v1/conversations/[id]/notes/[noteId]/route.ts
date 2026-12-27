@@ -1,7 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * DELETE /api/v1/conversations/[id]/notes/[noteId] — apaga uma nota interna.
- * Autor da nota OU manager+ pode apagar; qualquer outro agent recebe 403.
+ * DELETE /api/v1/conversations/[id]/notes/[noteId] — deletes an internal note.
+ * The note's author OR manager+ can delete it; any other agent gets 403.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -11,7 +11,7 @@ import { fail, noContent } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -26,14 +26,13 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversation_notes" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id, noteId } = await params;
 
   const supabase = await createClient();
-  // Filtra também por conversation_id do path: a nota tem que pertencer À
-  // conversa da URL (não só à org), senão o `[id]` seria decorativo e uma nota
-  // poderia ser apagada via a URL de outra conversa.
+  // Also filter by the path's conversation_id: the note must belong to the URL
+  // conversation (not just the organization), otherwise `[id]` would be decorative and a note …
   const { data: note } = await supabase
     .from("conversation_notes")
     .select("created_by_user_id")
@@ -41,10 +40,10 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .eq("conversation_id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!note) return fail("not_found", t("Nota não encontrada."), 404, { requestId });
+  if (!note) return fail("not_found", t("Note not found."), 404, { requestId });
 
   if (note.created_by_user_id !== user.id && !roleAtLeast(org.role, "manager")) {
-    return fail("forbidden", t("Só o autor ou manager+ pode apagar esta nota."), 403, { requestId });
+    return fail("forbidden", t("Only the author or manager+ can delete this note."), 403, { requestId });
   }
 
   const { data: deleted, error } = await supabase
@@ -55,8 +54,8 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .eq("organization_id", org.orgId)
     .select("id")
     .maybeSingle();
-  if (error) return fail("internal_error", "Erro ao excluir nota.", 500, { requestId });
-  if (!deleted) return fail("not_found", t("Nota não encontrada."), 404, { requestId });
+  if (error) return fail("internal_error", "Error deleting note.", 500, { requestId });
+  if (!deleted) return fail("not_found", t("Note not found."), 404, { requestId });
 
   void audit({
     action: "conversation.note_deleted",

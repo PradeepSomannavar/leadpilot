@@ -1,34 +1,22 @@
-/**
- * Seed E2E da fila (G5-03): 1 contato + 1 channel_session + 1 conversa SEM dono,
- * aberta, com last_inbound_at conhecido → aparece na visão "Fila" do inbox com
- * posição + "aguardando há X". Alimenta o e2e queue-assign.spec.ts.
- *
- * Idempotente E auto-reset: a cada run devolve a conversa ao estado de fila
- * (assigned_to_user_id=null, status='open', unread=3) — o teste pode rodar de
- * novo após uma atribuição anterior. Depende de .e2e-creds.json
- * (rode scripts/seed-e2e-credentials.ts antes). Grava o bloco `queue`.
- *
- * Run: npx tsx scripts/seed-e2e-queue.ts
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { anunciarDestino, credenciaisSupabaseDeTeste } from "./lib/env-de-teste";
+import { announceTarget, testSupabaseCredentials } from "./lib/test-env";
 
-// `process.env` VENCE o `.env.local` (ver scripts/lib/env-de-teste.ts).
-//
-// A versão anterior lia `.env.local` DIRETO do disco, ignorando o ambiente — e
-// por isso a suíte E2E semeava no banco de PRODUÇÃO mesmo com o `.env.e2e`
-// injetado no webServer do Playwright: este script nunca olhava para lá.
-const credenciais = credenciaisSupabaseDeTeste();
-anunciarDestino("seed-e2e-queue", credenciais);
+// `process.env` VENCE o `.env.local` (ver scripts/lib/test-env.ts).
+const credentials = testSupabaseCredentials();
+announceTarget("seed-e2e-queue", credentials);
 const env = {
-  NEXT_PUBLIC_SUPABASE_URL: credenciais.url,
-  SUPABASE_SERVICE_ROLE_KEY: credenciais.serviceRole,
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: credenciais.anonKey,
-  NEXT_PUBLIC_APP_URL: credenciais.appUrl,
-  SUPABASE_DB_URL: credenciais.dbUrl,
+  NEXT_PUBLIC_SUPABASE_URL: credentials.url,
+  SUPABASE_SERVICE_ROLE_KEY: credentials.serviceRole,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: credentials.anonKey,
+  NEXT_PUBLIC_APP_URL: credentials.appUrl,
+  SUPABASE_DB_URL: credentials.dbUrl,
 } as Record<string, string>;
 
 const SUPABASE_URL = env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -97,7 +85,7 @@ async function main(): Promise<void> {
   const sessionId = await ensureSession(orgId);
   const contactId = await ensureContact(orgId);
 
-  // Estado de fila: sem dono, aberta, esperando há 20 min.
+
   const queueState = {
     assigned_to_user_id: null,
     assignee_kind: null,

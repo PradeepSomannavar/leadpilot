@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Pipeline, Stage } from "@/lib/kanban/types";
-import type { WebhookFormField } from "@/lib/webhooks/formulario";
+import type { WebhookFormField } from "@/lib/webhooks/form";
 
 export interface WebhookSourceRow {
   id: string;
@@ -12,9 +12,7 @@ export interface WebhookSourceRow {
   path_token: string;
   is_active: boolean;
   authorize_ai_on_capture: boolean;
-  /** Opção do #2316: atualizar o card quando o envio repete o external_id. */
   update_existing_lead_on_capture: boolean;
-  /** Opção do #3101: reusar o card aberto do contato no funil da fonte. */
   reuse_open_lead_on_capture: boolean;
   kind: string;
   last_received_at: string | null;
@@ -24,15 +22,11 @@ export interface WebhookSourceRow {
   field_map: Record<string, unknown>;
   form_fields: WebhookFormField[];
   has_secret: boolean;
-  /** Formulário da Meta (#3768): a página que a fonte representa. */
   meta_page_id: string | null;
-  /** Buscar as respostas na Meta — desligada por padrão. */
   meta_lead_retrieval: boolean;
-  /** O token da página existe? O valor nunca volta. */
   has_meta_page_token: boolean;
   created_at: string;
   updated_at: string;
-  /** Quem mexeu por último (migration 0101). `null` nas fontes anteriores a ela. */
   last_change_actor_kind: string | null;
   last_change_at: string | null;
 }
@@ -74,23 +68,6 @@ export function useCreateWebhookSource() {
   });
 }
 
-/**
- * `secret` entra pelo MESMO caminho de `is_active` (a rota é um PATCH só), e o
- * corpo é o que sobra depois do `id` — enumerar campo a campo já congelou esta
- * mutação em `{ is_active }` e deixou a tela sem como mandar o segredo.
- * O plaintext passa por aqui de ida e NUNCA volta: a resposta traz só
- * `has_secret`.
- *
- * ⚠️ `gcTime: 0` É PARTE DA PROMESSA, NÃO AFINAÇÃO DE MEMÓRIA.
- *
- * O TanStack guarda as `variables` de cada mutação no `MutationCache` do
- * `QueryClient` — que é singleton da aplicação (`app/providers.tsx`) — pelo
- * `gcTime` padrão de 5 minutos. Com o segredo dentro das `variables`, a tela
- * pode ter descartado o valor e ele seguir legível por `getMutationCache()`
- * durante esses minutos, para qualquer código que rode na página. Zerando,
- * a mutação sai do cache assim que termina, e o único lugar onde o plaintext
- * sobrevive passa a ser o estado local que o componente apaga ao fechar.
- */
 export function useUpdateWebhookSource() {
   const qc = useQueryClient();
   return useMutation({
@@ -104,11 +81,9 @@ export function useUpdateWebhookSource() {
       is_active?: boolean;
       authorize_ai_on_capture?: boolean;
       update_existing_lead_on_capture?: boolean;
-      /** A opção do #3101 — reusar o card aberto do contato no funil da fonte. */
       reuse_open_lead_on_capture?: boolean;
       secret?: string | null;
       form_fields?: WebhookFormField[];
-      /** Formulário da Meta (#3768). O token vai de ida e nunca volta, como `secret`. */
       meta_page_id?: string | null;
       meta_page_token?: string | null;
       meta_lead_retrieval?: boolean;

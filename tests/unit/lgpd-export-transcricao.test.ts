@@ -1,25 +1,3 @@
-/**
- * LGPD Art. 18 II — a exportação do titular deve trazer a transcrição da mídia.
- *
- * ═══ O defeito que este arquivo fecha ═══
- *
- * O export (`data.json` + `report.pdf`) nunca leva o binário da mídia: a
- * mensagem diz só que TEM mídia (`has_media`). O `media-derive-worker`
- * (migration 0497) guarda o que a IA TRANSCREVEU/extraiu de cada mídia em
- * `messages.media_derived_text` — e a anonimização o APAGA quando o titular
- * pede eliminação (#1989). No Art. 18 II vale a mesma régua do resto do
- * coletor: o que se apaga a pedido dele é o que se entrega a pedido dele. O
- * export lia de `messages` sem `media_derived_text`, então quem pedia acesso
- * não recebia o texto que a organização efetivamente leu do áudio/imagem dele.
- *
- * ═══ Onde mora o resto da prova ═══
- *
- * Aqui o foco é o PAYLOAD — que é literalmente o `data.json` gerado pelo
- * worker (`JSON.stringify(data, null, 2)`), nos dois caminhos que leem
- * `messages`: as do titular e as de grupo que ele escreveu. A linha do PDF é
- * provada em `lgpd-pdf-transcricao.test.ts`; a máscara da prévia da
- * solicitação, em `lgpd-preview-mascara-transcricao.test.ts`.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({ admin: vi.fn() }));
@@ -97,7 +75,7 @@ class ReadQuery {
 beforeEach(() => {
   rows = {
     organizations: [
-      { id: ORG, legal_name: "Clínica Teste", display_name: "Teste", dpo_email: null },
+      { id: ORG, legal_name: "Clínica Teste", display_name: "Test", dpo_email: null },
     ],
     contacts: [
       {
@@ -127,8 +105,8 @@ beforeEach(() => {
   mock.admin.mockReturnValue({ from: (table: string) => new ReadQuery(table) });
 });
 
-describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () => {
-  it("entrega media_derived_text nas mensagens recentes do titular", async () => {
+describe("LGPD: export from the holder brings the media transcription (#1990)", () => {
+  it("delivers media_derived_text in the subject's recent messages", async () => {
     const payload = await collectExportData(request);
     expect(payload.messages_recent).toEqual([
       expect.objectContaining({
@@ -139,7 +117,7 @@ describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () =>
     ]);
   });
 
-  it("mensagem de OUTRO contato não vaza a transcrição no export", async () => {
+  it("message from ANOTHER contact does not leak the transcription in export", async () => {
     rows.messages!.push({
       id: "msg-outro",
       organization_id: ORG,
@@ -166,9 +144,9 @@ describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () =>
     ).toBe(false);
   });
 
-  it("mensagem com mídia sem transcrição sai com media_derived_text nulo", async () => {
-    const semTranscricao: Row = { ...rows.messages![0], media_derived_text: null };
-    rows.messages = [semTranscricao];
+  it("message with media without transcription leaves with null media_derived_text", async () => {
+    const withoutTranscription: Row = { ...rows.messages![0], media_derived_text: null };
+    rows.messages = [withoutTranscription];
     const payload = await collectExportData(request);
     expect(payload.messages_recent).toEqual([
       expect.objectContaining({
@@ -179,7 +157,7 @@ describe("LGPD: export do titular traz a transcrição da mídia (#1990)", () =>
     ]);
   });
 
-  it("entrega media_derived_text nas mensagens de grupo que o titular escreveu", async () => {
+  it("delivers media_derived_text in group messages that the holder wrote", async () => {
     rows.contacts![0] = { ...rows.contacts![0], wa_lid: "lid-titular" };
     rows.messages!.push({
       id: "msg-grupo",

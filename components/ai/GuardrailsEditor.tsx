@@ -24,27 +24,27 @@ const KIND_LABELS: Record<GuardrailKind, string> = {
   regex_output_block: "Regex output block",
   rag_must_hit: "RAG must hit",
   regex_input_block: "Regex input block",
-  window_check: "Janela horária",
+  window_check: "Time window",
   contact_flag: "Contact flag",
 };
 
-function defaultForKind(kind: GuardrailKind, t: (texto: string) => string = (texto) => texto): GuardrailItem {
+function defaultForKind(kind: GuardrailKind, t: (text: string) => string = (textLocal) => textLocal): GuardrailItem {
   switch (kind) {
     case "regex_output_block":
       return {
         kind: "regex_output_block",
         pattern: "",
         flags: "i",
-        reason: t("Bloquear conteúdo sensível na resposta"),
+        reason: t("Block sensitive content in the response"),
       };
     case "rag_must_hit":
-      return { kind: "rag_must_hit", min_citations: 1, reason: t("Exigir citação da base") };
+      return { kind: "rag_must_hit", min_citations: 1, reason: t("Require citation from the knowledge base") };
     case "regex_input_block":
       return {
         kind: "regex_input_block",
         pattern: "",
         flags: "i",
-        reason: t("Bloquear input com termo proibido"),
+        reason: t("Block input containing a banned term"),
       };
     case "window_check":
       return {
@@ -52,14 +52,14 @@ function defaultForKind(kind: GuardrailKind, t: (texto: string) => string = (tex
         start_hour: 7,
         end_hour: 22,
         timezone: "America/Sao_Paulo",
-        reason: t("Janela operacional 7h-22h"),
+        reason: t("Operating window 7am-10pm"),
       };
     case "contact_flag":
       return {
         kind: "contact_flag",
         field: "force_human",
         expected: false,
-        reason: t("Skip se contato pediu humano"),
+        reason: t("Skip if the contact asked for a human"),
       };
   }
 }
@@ -85,7 +85,7 @@ export function GuardrailsEditor({ value, onChange, disabled }: Props) {
     <div className="space-y-4">
       <div className="flex items-end gap-2">
         <div className="flex-1 space-y-1">
-          <Label className="text-xs">{t("Tipo do novo guardrail")}</Label>
+          <Label className="text-xs">{t("Type of the new guardrail")}</Label>
           <Select
             value={pendingKind}
             onValueChange={(v) => setPendingKind(v as GuardrailKind)}
@@ -104,13 +104,13 @@ export function GuardrailsEditor({ value, onChange, disabled }: Props) {
           </Select>
         </div>
         <Button type="button" onClick={add} disabled={disabled}>
-          {t("Adicionar guardrail")}
+          {t("Add guardrail")}
         </Button>
       </div>
 
       {value.length === 0 ? (
         <p className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-          {t("Nenhum guardrail definido. O agent responde sem restrições adicionais.")}
+          {t("No guardrail defined. The agent responds without additional restrictions.")}
         </p>
       ) : (
         <ul className="space-y-3">
@@ -133,13 +133,13 @@ export function GuardrailsEditor({ value, onChange, disabled }: Props) {
                     onClick={() => remove(idx)}
                     disabled={disabled}
                   >
-                    {t("Remover")}
+                    {t("Remove")}
                   </Button>
                 </div>
                 <GuardrailFields item={item} onPatch={(p) => update(idx, p)} disabled={disabled} />
                 {invalid && (
                   <p className="mt-2 text-xs text-destructive">
-                    {t("Campos inválidos. Ajuste antes de salvar.")}
+                    {t("Invalid fields. Fix them before saving.")}
                   </p>
                 )}
               </li>
@@ -163,7 +163,7 @@ function GuardrailFields({
   const t = useT();
   const reasonField = (
     <div className="space-y-1">
-      <Label className="text-xs">{t("Motivo")}</Label>
+      <Label className="text-xs">{t("Reason")}</Label>
       <Input
         value={item.reason}
         onChange={(e) => onPatch({ reason: e.target.value } as Partial<GuardrailItem>)}
@@ -202,7 +202,7 @@ function GuardrailFields({
     return (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="space-y-1">
-          <Label className="text-xs">{t("Citações mínimas")}</Label>
+          <Label className="text-xs">{t("Minimum citations")}</Label>
           <Input
             type="number"
             min={1}
@@ -225,7 +225,7 @@ function GuardrailFields({
     return (
       <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
         <div className="space-y-1">
-          <Label className="text-xs">{t("Hora início (0-23)")}</Label>
+          <Label className="text-xs">{t("Start hour (0-23)")}</Label>
           <Input
             type="number"
             min={0}
@@ -238,7 +238,7 @@ function GuardrailFields({
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-xs">{t("Hora fim (0-23)")}</Label>
+          <Label className="text-xs">{t("End hour (0-23)")}</Label>
           <Input
             type="number"
             min={0}
@@ -267,7 +267,7 @@ function GuardrailFields({
   return (
     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
       <div className="space-y-1">
-        <Label className="text-xs">{t("Campo")}</Label>
+        <Label className="text-xs">{t("Field")}</Label>
         <Select
           value={item.field}
           onValueChange={(v) =>
@@ -292,7 +292,7 @@ function GuardrailFields({
           disabled={disabled}
         />
         <Label className="text-xs">
-          {t("Valor esperado")}: {item.expected ? "true" : "false"}
+          {t("Expected value")}: {item.expected ? "true" : "false"}
         </Label>
       </div>
       <div className="md:col-span-3">{reasonField}</div>

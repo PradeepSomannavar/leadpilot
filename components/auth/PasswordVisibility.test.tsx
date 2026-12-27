@@ -9,55 +9,54 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 vi.mock("@/app/actions/auth/signInWithPassword", () => ({ signInWithPassword: vi.fn() }));
 vi.mock("@/app/actions/auth/signUp", () => ({ signUp: vi.fn() }));
 
-describe("visibilidade de senha no acesso", () => {
-  it("mostra e oculta a senha no login sem alterar o preenchimento", () => {
+describe("Password visibility during sign-in", () => {
+  it("Shows and hides the login password without changing its value", () => {
     render(<LoginForm />);
-    const password = screen.getByLabelText("Senha");
+    const password = screen.getByLabelText("Password");
     fireEvent.change(password, { target: { value: "Senha123!" } });
     expect(password).toHaveAttribute("type", "password");
 
-    fireEvent.click(screen.getByRole("button", { name: "Mostrar senha" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect(password).toHaveAttribute("type", "text");
     expect(password).toHaveValue("Senha123!");
-    expect(screen.getByRole("button", { name: "Ocultar senha" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Ocultar senha" }));
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
     expect(password).toHaveAttribute("type", "password");
   });
 
-  // As specs e2e entram com getByLabel(/senha/i); nome do botão em aria-label o faria casar junto do campo.
-  it("o botão não entra na busca por rótulo de senha", () => {
+  it("The button does not match password label searches", () => {
     render(<LoginForm />);
-    expect(screen.getAllByLabelText(/senha/i)).toEqual([screen.getByLabelText("Senha")]);
+    expect(screen.getAllByLabelText(/Password/i)).toEqual([screen.getByLabelText("Password")]);
   });
 
   it.each(["cadastro", "convite"])(
-    "mostra cada senha separadamente no %s e informa a força",
-    (modo) => {
+    "Shows each password separately in %s and reports its strength",
+    (mode) => {
       render(
         <SignupForm
           convite={
-            modo === "convite" ? { token: "convite-teste", email: "teste@example.com" } : undefined
+            mode === "convite" ? { token: "convite-teste", email: "teste@example.com" } : undefined
           }
         />,
       );
-      const password = screen.getByLabelText("Senha");
-      const confirmation = screen.getByLabelText("Confirmar senha");
+      const password = screen.getByLabelText("Password");
+      const confirmation = screen.getByLabelText("Confirm password");
       expect(password).toHaveAttribute("type", "password");
       expect(confirmation).toHaveAttribute("type", "password");
 
       fireEvent.change(password, { target: { value: "Senha123!" } });
-      expect(screen.getByRole("meter", { name: "Força da senha" })).toHaveAttribute(
+      expect(screen.getByRole("meter", { name: "Password strength" })).toHaveAttribute(
         "aria-valuenow",
         "4",
       );
-      fireEvent.click(screen.getByRole("button", { name: "Mostrar senha" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show password" }));
       expect(password).toHaveAttribute("type", "text");
       expect(confirmation).toHaveAttribute("type", "password");
-      fireEvent.click(screen.getByRole("button", { name: "Mostrar confirmação da senha" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show password confirmation" }));
       expect(confirmation).toHaveAttribute("type", "text");
     },
   );

@@ -21,14 +21,14 @@ import {
 import { useT } from "@/hooks/i18n/useT";
 
 const STATUS_OPTIONS: { value: IncidentStatus; label: string }[] = [
-  { value: "open", label: "Abertos" },
-  { value: "acknowledged", label: "Reconhecidos" },
-  { value: "resolved", label: "Resolvidos" },
+  { value: "open", label: "Open" },
+  { value: "acknowledged", label: "Acknowledged" },
+  { value: "resolved", label: "Resolved" },
 ];
 
 const SEVERITY_OPTIONS: { value: IncidentSeverity; label: string }[] = [
-  { value: "critical", label: "Crítico" },
-  { value: "warning", label: "Atenção" },
+  { value: "critical", label: "Critical" },
+  { value: "warning", label: "Warning" },
   { value: "info", label: "Info" },
 ];
 
@@ -49,11 +49,11 @@ export function IncidentsClient() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{t("Incidentes")}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{t("Incidents")}</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {isLoading
-              ? t("Carregando...")
-              : `${total} ${total !== 1 ? t("incidentes") : t("incidente")}${hasNextPage ? "+" : ""}`}
+              ? t("Loading...")
+              : `${total} ${total !== 1 ? t("incidents") : t("incident")}${hasNextPage ? "+" : ""}`}
           </p>
         </div>
       </div>
@@ -88,10 +88,10 @@ export function IncidentsClient() {
           }
         >
           <SelectTrigger className="w-[160px]">
-            <SelectValue placeholder={t("Severidade")} />
+            <SelectValue placeholder={t("Severity")} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todas severidades")}</SelectItem>
+            <SelectItem value="all">{t("All severities")}</SelectItem>
             {SEVERITY_OPTIONS.map((opt) => (
               <SelectItem key={opt.value} value={opt.value}>
                 {t(opt.label)}
@@ -106,7 +106,7 @@ export function IncidentsClient() {
             size="sm"
             onClick={() => setFilters((f) => ({ status: f.status }))}
           >
-            {t("Limpar filtros")}
+            {t("Clear filters")}
           </Button>
         )}
       </div>

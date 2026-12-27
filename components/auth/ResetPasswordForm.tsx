@@ -7,20 +7,20 @@ import { useState } from "react";
 import { useT } from "@/hooks/i18n/useT";
 import {
   resetPasswordSchema,
-  SENHA_LONGA_DEMAIS,
+  PASSWORD_TOO_LONG,
   type ResetPasswordInput,
 } from "@/lib/auth/schemas";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { updatePassword } from "@/app/actions/auth/updatePassword";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
 import { Eye, EyeSlash } from "@/lib/ui/icons";
 import { PasswordStrength } from "@/components/auth/PasswordStrength";
 
 export function ResetPasswordForm() {
   const t = useT();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
   const [serverError, setServerError] = useState<string | null>(null);
   const [needsMfa, setNeedsMfa] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -39,31 +39,28 @@ export function ResetPasswordForm() {
 
   const onSubmit = (values: ResetPasswordInput) => {
     setServerError(null);
-    // Sucesso redireciona server-side para /login?reset=success.
-    void enviar(() => updatePassword(values), (res) => {
+    void send(() => updatePassword(values), (res) => {
       if (!res) return;
       if (res.error === "mfa_required") {
         setNeedsMfa(true);
         setServerError(
           t(
-            "Sua conta tem verificação em duas etapas. Digite o código de 6 dígitos do seu app autenticador para concluir.",
+            "Your account has two-factor verification. Enter the 6-digit code from your authenticator app to continue.",
           ),
         );
       } else if (res.error === "mfa_invalid") {
         setNeedsMfa(true);
-        setServerError(t("Código de verificação inválido. Tente de novo."));
+        setServerError(t("Invalid verification code. Try again."));
       } else if (res.error === "session_expired") {
-        setServerError(t("Sessão de redefinição expirada. Peça um novo link em Recuperar senha."));
+        setServerError(t("Reset session expired. Request a new link in Reset password."));
       } else if (res.error === "same_password") {
-        setServerError(t("A nova senha precisa ser diferente da atual."));
+        setServerError(t("The new password must be different from the current one."));
       } else if (res.error === "password_too_long") {
-        // O GoTrue recusou por tamanho depois do schema: a frase é a mesma do
-        // erro de campo, para a explicação não depender do caminho.
-        setServerError(t(SENHA_LONGA_DEMAIS));
+        setServerError(t(PASSWORD_TOO_LONG));
       } else if (res.error === "validation_error") {
-        setServerError(t("Dados inválidos. Confira os campos."));
+        setServerError(t("Invalid data. Check the fields."));
       } else {
-        setServerError(t("Não foi possível redefinir a senha. Tente novamente."));
+        setServerError(t("Couldn't reset the password. Please try again."));
       }
     });
   };
@@ -77,7 +74,7 @@ export function ResetPasswordForm() {
       noValidate
     >
       <div className="space-y-1.5">
-        <Label htmlFor="password">{t("Nova senha")}</Label>
+        <Label htmlFor="password">{t("New password")}</Label>
         <div className="relative">
           <Input
             id="password"
@@ -91,7 +88,7 @@ export function ResetPasswordForm() {
           <button
             type="button"
             className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden focus-visible:ring-inset"
-            aria-label={t(showPassword ? "Ocultar nova senha" : "Mostrar nova senha")}
+            aria-label={t(showPassword ? "Hide new password" : "Show new password")}
             aria-pressed={showPassword}
             onClick={() => setShowPassword((visible) => !visible)}
           >
@@ -104,7 +101,7 @@ export function ResetPasswordForm() {
         <PasswordStrength password={password} />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="password_confirm">{t("Confirmar nova senha")}</Label>
+        <Label htmlFor="password_confirm">{t("Confirm new password")}</Label>
         <div className="relative">
           <Input
             id="password_confirm"
@@ -118,7 +115,7 @@ export function ResetPasswordForm() {
             type="button"
             className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-accent-500 focus-visible:outline-hidden focus-visible:ring-inset"
             aria-label={t(
-              showPasswordConfirm ? "Ocultar confirmação da senha" : "Mostrar confirmação da senha",
+              showPasswordConfirm ? "Hide password confirmation" : "Show password confirmation",
             )}
             aria-pressed={showPasswordConfirm}
             onClick={() => setShowPasswordConfirm((visible) => !visible)}
@@ -136,7 +133,7 @@ export function ResetPasswordForm() {
       </div>
       {needsMfa && (
         <div className="space-y-1.5">
-          <Label htmlFor="mfa_code">{t("Código de verificação (2 etapas)")}</Label>
+          <Label htmlFor="mfa_code">{t("Verification code (2-step)")}</Label>
           <Input
             id="mfa_code"
             inputMode="numeric"
@@ -156,9 +153,9 @@ export function ResetPasswordForm() {
           {serverError}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? t("Salvando...") : t("Definir nova senha")}
+        {isPending ? t("Saving...") : t("Set new password")}
       </Button>
     </form>
   );

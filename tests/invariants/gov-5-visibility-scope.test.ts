@@ -14,23 +14,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * Eixo 5 — Escopo de visualização (spec 13 §1; fecha em G4-01).
- * docs/specs/13-spec-governanca-atendimento.md — dor: '"select sem where":
- * atendente vê tudo; métricas sem filtro por responsável'. Matriz alvo §4
- * (agent = own*; visibility_mode em §3.5, default 'own_and_unassigned' — G1-06a).
- *
- * A RLS (migration 0035) aplica fn_can_view_conversation no SELECT de
- * conversations/messages: só o role `agent` é restrito por visibility_mode;
- * viewer/manager/admin seguem org-wide. Realtime (postgres_changes) HERDA esta
- * mesma policy de SELECT — a subscription do inbox não entrega conversa fora do
- * escopo (evidência: os counts=0 abaixo são exatamente o filtro que o Realtime
- * usa; ver hooks/inbox/useConversationsRealtime.ts).
- */
-
-// Fixtures locais deste arquivo — nunca mutam o GOV_ORG compartilhado (paralelo
-// com os outros gov-*.test.ts). Namespace ffffffff = exclusivo deste arquivo
-// (cccccccc/dddddddd/eeeeeeee já são usados por outros invariantes paralelos).
 const OWN_ORG = "ffffffff-0000-4000-8000-000000000001";
 const OWN_SESSION = "ffffffff-2222-4000-8000-000000000001";
 const OWN_CONTACT = "ffffffff-3333-4000-8000-000000000001";
@@ -40,7 +23,7 @@ const GOV_CAE_AGENT_B = "ffffffff-8888-4000-8000-000000000001";
 
 beforeAll(() => {
   seedGov();
-  // 1 mensagem na conversa do agent B (probe de herança messages←conversation).
+
   sql(`
     insert into public.messages
       (id, organization_id, conversation_id, channel_session_id, contact_id, type, direction, body)
@@ -85,8 +68,8 @@ beforeAll(() => {
   `);
 });
 
-describe("eixo 5 — escopo de visualização", () => {
-  it("agent vê a própria conversa atribuída (controle positivo)", () => {
+describe("axis 5 — viewing scope", () => {
+  it("agent sees its own assigned conversation (positive control)", () => {
     expect(
       countAs(
         GOV_AGENT_B,
@@ -95,7 +78,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(1);
   });
 
-  it("agent NÃO vê conversa atribuída a outro agent (spec 13 §4: agent = own*)", () => {
+  it("agent does NOT see conversation assigned to another agent (spec 13 §4: agent = own*)", () => {
     expect(
       countAs(
         GOV_AGENT_A,
@@ -104,7 +87,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(0);
   });
 
-  it("agent vê a fila não-atribuída no default 'own_and_unassigned' (G1-06a)", () => {
+  it("agent sees unassigned queue in default 'own_and_unassigned' (G1-06a)", () => {
     expect(
       countAs(
         GOV_AGENT_A,
@@ -113,7 +96,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(1);
   });
 
-  it("agent NÃO vê a fila não-atribuída quando visibility_mode='own'", () => {
+  it("agent does NOT see the unassigned queue when visibility_mode='own'", () => {
     expect(
       countAs(
         GOV_AGENT_A,
@@ -122,7 +105,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(0);
   });
 
-  it("manager vê TODAS as conversas da org (org-wide read)", () => {
+  it("manager sees ALL conversations in the org (org-wide read)", () => {
     expect(
       countAs(
         GOV_MANAGER,
@@ -132,7 +115,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(2);
   });
 
-  it("mensagem herda o escopo: agent A NÃO lê msg de conversa fora do escopo", () => {
+  it("message inherits scope: agent A DOES NOT read message from conversation outside scope", () => {
     expect(
       countAs(
         GOV_AGENT_A,
@@ -141,7 +124,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(0);
   });
 
-  it("mensagem herda o escopo: agent B lê a msg da própria conversa", () => {
+  it("message inherits the scope: agent B reads the message from the conversation itself", () => {
     expect(
       countAs(
         GOV_AGENT_B,
@@ -150,7 +133,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(1);
   });
 
-  it("histórico de atribuição herda o escopo: agent A NÃO lê a auditoria de conversa fora do escopo", () => {
+  it("assignment history inherits scope: agent A does NOT read out-of-scope conversation audit", () => {
     expect(
       countAs(
         GOV_AGENT_A,
@@ -160,9 +143,9 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(0);
   });
 
-  it("histórico de atribuição herda o escopo: agent B lê a auditoria da própria conversa", () => {
-    // O controle do caso anterior. Sem ele, um 0 não distingue "policy herdando o
-    // escopo" de "a linha não foi semeada".
+  it("assignment history inherits scope: agent B reads audit of own conversation", () => {
+
+
     expect(
       countAs(
         GOV_AGENT_B,
@@ -172,7 +155,7 @@ describe("eixo 5 — escopo de visualização", () => {
     ).toBe(1);
   });
 
-  it("histórico de atribuição herda o escopo: manager lê org-wide", () => {
+  it("assignment history inherits scope: manager reads org-wide", () => {
     expect(
       countAs(
         GOV_MANAGER,

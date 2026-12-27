@@ -1,14 +1,4 @@
-/**
- * Policy file ingestion helpers for the RAG pipeline.
- *
- * Supports PDF and Markdown policy documents. Text is extracted, split on
- * markdown headings first (semantic sections), then chunked at ~400 tokens
- * (~1600 chars) with ~50 token (~200 char) overlap.
- *
- * The embedding step is deferred — ingestPolicyFile returns the extracted
- * chunks and emits a knowledge_source.updated event for the rag-indexer to
- * consume asynchronously.
- */
+/** Policy file ingestion helpers for the RAG pipeline. */
 
 import { createAdminClient } from "@/lib/supabase/admin";
 import { chunkText } from "@/lib/ai/rag/chunker";
@@ -28,12 +18,6 @@ const HEADING_RE = /^#{1,2}\s+.+$/m;
 /**
  * Splits policy text into overlapping chunks, respecting markdown heading
  * boundaries first before falling back to paragraph/sentence splitting.
- *
- * Strategy:
- *   1. If text contains heading markers (# / ##), split on those boundaries.
- *   2. Pass each section through the standard `chunkText` chunker at policy
- *      params (1600 chars / 200 overlap).
- *   3. Concatenate all section chunks (overlap already applied within section).
  */
 export function chunkPolicyText(text: string): string[] {
   if (!HEADING_RE.test(text)) {
@@ -84,13 +68,7 @@ export interface IngestPolicyResult {
   chunkCount: number;
 }
 
-/**
- * Downloads a policy file from Supabase Storage, extracts text, and chunks it.
- * Returns the chunk count — actual embedding is handled by the rag-indexer
- * worker that listens to knowledge_source.updated events.
- *
- * Throws `PdfExtractError` if PDF extraction fails.
- */
+/** Downloads a policy file from Supabase Storage, extracts text, and chunks it. */
 export async function ingestPolicyFile(args: IngestPolicyArgs): Promise<IngestPolicyResult> {
   const { organizationId, knowledgeSourceId, blobPath, ext } = args;
   const admin = createAdminClient();

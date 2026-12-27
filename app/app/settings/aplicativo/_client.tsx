@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 import { ensureNotifyServiceWorker } from "@/lib/notifications/service_worker";
-import { estadoDoApp, type AmbienteDoAparelho } from "@/lib/pwa/estado-da-instalacao";
-import { pedirInstalacao, usePedidoDeInstalacao } from "@/lib/pwa/pedido-de-instalacao";
+import { appState, type DeviceEnvironment } from "@/lib/pwa/installation-state";
+import { requestInstallation, useInstallationRequest } from "@/lib/pwa/installation-request";
 
-type Aparelho = Omit<AmbienteDoAparelho, "temPedido">;
+type Aparelho = Omit<DeviceEnvironment, "temPedido">;
 
 interface NavegadorComExtras {
   readonly standalone?: boolean;
@@ -43,9 +43,9 @@ function Caixa({ estado, children }: { estado: string; children: ReactNode }) {
   );
 }
 
-export function AplicativoNoCelular() {
+export function MobileApp() {
   const t = useT();
-  const temPedido = usePedidoDeInstalacao();
+  const temPedido = useInstallationRequest();
   const [aparelho, setAparelho] = useState<Aparelho | null>(null);
 
   useEffect(() => {
@@ -59,13 +59,13 @@ export function AplicativoNoCelular() {
   }, []);
 
   if (!aparelho) return null;
-  const estado = estadoDoApp({ ...aparelho, temPedido });
+  const estado = appState({ ...aparelho, temPedido });
   const avisos = (
     <Link
       href="/app/settings/notifications"
       className="inline-flex min-h-11 items-center font-medium text-accent underline-offset-4 hover:underline"
     >
-      {t("Ligar os avisos em Notificações")}
+      {t("Turn on alerts in Notifications")}
     </Link>
   );
 
@@ -73,10 +73,10 @@ export function AplicativoNoCelular() {
     case "sem-https":
       return (
         <Caixa estado={estado}>
-          <p className="font-medium">{t("Esta instalação não tem app no celular.")}</p>
+          <p className="font-medium">{t("This installation doesn't have a mobile app.")}</p>
           <p className="text-muted-foreground">
             {t(
-              "O endereço não usa conexão segura (https), e sem ela nenhum navegador instala o app nem entrega aviso com o app fechado. Quem administra o servidor pode ligar um domínio com https.",
+              "The address doesn't use a secure connection (https), and without it no browser installs the app or delivers alerts with the app closed. Whoever manages the server can set up a domain with https.",
             )}
           </p>
         </Caixa>
@@ -84,13 +84,13 @@ export function AplicativoNoCelular() {
     case "sem-sw":
       return (
         <Caixa estado={estado}>
-          <p className="font-medium">{t("Este navegador não conseguiu preparar o app neste endereço.")}</p>
+          <p className="font-medium">{t("This browser couldn't prepare the app at this address.")}</p>
           <p className="text-muted-foreground">
-            {t("Se o sistema acabou de ser atualizado, espere um pouco e recarregue a página.")}
+            {t("If the system was just updated, wait a moment and reload the page.")}
           </p>
           <p className="text-muted-foreground">
             {t(
-              "Isso acontece no modo privado e quando o certificado de segurança do endereço não é reconhecido. Abra o endereço no Chrome ou no Safari, fora do modo privado; se continuar, quem administra o servidor precisa de um certificado válido.",
+              "This happens in private mode and when the address's security certificate isn't recognized. Open the address in Chrome or Safari, outside private mode; if it continues, whoever manages the server needs a valid certificate.",
             )}
           </p>
         </Caixa>
@@ -98,7 +98,7 @@ export function AplicativoNoCelular() {
     case "instalado":
       return (
         <Caixa estado={estado}>
-          <p className="font-medium">{t("Você já está usando o app.")}</p>
+          <p className="font-medium">{t("You're already using the app.")}</p>
           {avisos}
         </Caixa>
       );
@@ -107,12 +107,12 @@ export function AplicativoNoCelular() {
       return (
         <Caixa estado={estado}>
           <p className="font-medium">
-            {t("Este navegador, aberto de dentro de outro aplicativo, não instala o app.")}
+            {t("This browser, opened from inside another app, doesn't install the app.")}
           </p>
           <p className="text-muted-foreground">
             {estado === "iphone-embutido"
-              ? t("Toque no menu (⋯) e escolha Abrir no Safari. Depois, volte a esta tela.")
-              : t("Toque no menu (⋮) e escolha Abrir no Chrome. Depois, volte a esta tela.")}
+              ? t("Tap the menu (⋯) and choose Open in Safari. Then come back to this screen.")
+              : t("Tap the menu (⋮) and choose Open in Chrome. Then come back to this screen.")}
           </p>
         </Caixa>
       );
@@ -123,19 +123,19 @@ export function AplicativoNoCelular() {
           <ol className="list-decimal space-y-2 pl-5">
             <li>
               {estado === "iphone"
-                ? t("Toque em Compartilhar, na barra do Safari.")
-                : t("Toque em Compartilhar, no menu ou na barra de endereço do navegador.")}
+                ? t("Tap Share, in Safari's bar.")
+                : t("Tap Share, in the menu or the browser's address bar.")}
             </li>
-            <li>{t("Escolha Adicionar à Tela de Início.")}</li>
-            <li>{t("Abra pelo ícone novo, entre de novo com seu e-mail e senha e ligue os avisos em Notificações.")}</li>
+            <li>{t("Choose Add to Home Screen.")}</li>
+            <li>{t("Open it from the new icon, sign in again with your email and password and turn on alerts in Notifications.")}</li>
           </ol>
           <p className="text-muted-foreground">
-            {t("No iPhone, os avisos só funcionam no app aberto pela tela de início, com iOS 16.4 ou mais novo.")}
+            {t("On iPhone, alerts only work in the app opened from the home screen, with iOS 16.4 or newer.")}
           </p>
           {estado === "iphone" && (
             <p className="text-muted-foreground">
               {t(
-                "Não achou a opção? Se o link foi aberto por outro aplicativo (como o WhatsApp), toque em Abrir no Safari e repita.",
+                "Can't find the option? If the link was opened by another app (like WhatsApp), tap Open in Safari and repeat.",
               )}
             </p>
           )}
@@ -144,9 +144,9 @@ export function AplicativoNoCelular() {
     case "android-botao":
       return (
         <Caixa estado={estado}>
-          <p>{t("Instale o app para abrir pelo ícone e receber os avisos.")}</p>
-          <Button size="lg" className="self-start" onClick={() => void pedirInstalacao()}>
-            {t("Instalar app")}
+          <p>{t("Install the app to open it from the icon and receive alerts.")}</p>
+          <Button size="lg" className="self-start" onClick={() => void requestInstallation()}>
+            {t("Install app")}
           </Button>
           {avisos}
         </Caixa>
@@ -154,13 +154,13 @@ export function AplicativoNoCelular() {
     case "android-menu":
       return (
         <Caixa estado={estado}>
-          <p>{t("No menu do navegador (⋮), toque em Instalar app ou Adicionar à tela inicial.")}</p>
+          <p>{t("In the browser menu (⋮), tap Install app or Add to home screen.")}</p>
           <p className="text-muted-foreground">
-            {t("Depois, abra pelo ícone novo e ligue os avisos em Notificações.")}
+            {t("Then open it from the new icon and turn on alerts in Notifications.")}
           </p>
           <p className="text-muted-foreground">
             {t(
-              "Não achou a opção? Se o link foi aberto por outro aplicativo (como o WhatsApp), toque no menu (⋮), escolha Abrir no Chrome e repita.",
+              "Can't find the option? If the link was opened by another app (like WhatsApp), tap the menu (⋮), choose Open in Chrome and repeat.",
             )}
           </p>
         </Caixa>
@@ -170,7 +170,7 @@ export function AplicativoNoCelular() {
         <Caixa estado={estado}>
           <p>
             {t(
-              "Abra este endereço no celular. No computador, Chrome e Edge instalam pelo ícone na barra de endereço.",
+              "Open this address on your phone. On a computer, Chrome and Edge install it from the icon in the address bar.",
             )}
           </p>
         </Caixa>

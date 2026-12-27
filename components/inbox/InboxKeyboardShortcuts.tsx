@@ -36,12 +36,8 @@ export function InboxKeyboardShortcuts({
   enabled = true,
 }: Props) {
   const t = useT();
-  const [confirmFecharOpen, setConfirmFecharOpen] = useState(false);
-  // Com a confirmação aberta, os atalhos param: o `window.confirm()` travava a
-  // página e ninguém trocava de conversa por trás dele. Sem isto, "e" e depois
-  // "j" deixariam o "Fechar" de dentro encerrar a conversa SEGUINTE, não a que
-  // estava na tela quando a pergunta foi feita.
-  const ativo = enabled && !confirmFecharOpen;
+  const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  const active = enabled && !confirmCloseOpen;
   function step(delta: number) {
     if (visibleIds.length === 0) return;
     const idx = selectedId ? visibleIds.indexOf(selectedId) : -1;
@@ -53,35 +49,35 @@ export function InboxKeyboardShortcuts({
     if (id) onSelect(id);
   }
 
-  useHotkeys("j", () => step(1), { enabled: ativo, preventDefault: true }, [
+  useHotkeys("j", () => step(1), { enabled: active, preventDefault: true }, [
     visibleIds,
     selectedId,
   ]);
-  useHotkeys("k", () => step(-1), { enabled: ativo, preventDefault: true }, [
+  useHotkeys("k", () => step(-1), { enabled: active, preventDefault: true }, [
     visibleIds,
     selectedId,
   ]);
-  useHotkeys("r", () => onFocusReply(), { enabled: ativo, preventDefault: true });
-  useHotkeys("a", () => onClaim(), { enabled: ativo, preventDefault: true });
+  useHotkeys("r", () => onFocusReply(), { enabled: active, preventDefault: true });
+  useHotkeys("a", () => onClaim(), { enabled: active, preventDefault: true });
   useHotkeys(
     "e",
-    () => setConfirmFecharOpen(true),
-    { enabled: ativo, preventDefault: true },
+    () => setConfirmCloseOpen(true),
+    { enabled: active, preventDefault: true },
   );
-  useHotkeys("shift+/", () => onToggleHelp(), { enabled: ativo, preventDefault: true });
+  useHotkeys("shift+/", () => onToggleHelp(), { enabled: active, preventDefault: true });
 
   return (
-    <AlertDialog open={confirmFecharOpen} onOpenChange={setConfirmFecharOpen}>
+    <AlertDialog open={confirmCloseOpen} onOpenChange={setConfirmCloseOpen}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>{t("Fechar conversa?")}</AlertDialogTitle>
+          <AlertDialogTitle>{t("Close conversation?")}</AlertDialogTitle>
           <AlertDialogDescription>
-            {t("O atendimento é encerrado. Se o cliente escrever de novo, você pode reabrir.")}
+            {t("Support is closed. If the client writes again, you can reopen it.")}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("Cancelar")}</AlertDialogCancel>
-          <AlertDialogAction onClick={onClose}>{t("Fechar")}</AlertDialogAction>
+          <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
+          <AlertDialogAction onClick={onClose}>{t("Close")}</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

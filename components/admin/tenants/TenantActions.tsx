@@ -9,24 +9,18 @@ import { ImpersonateButton } from "@/components/admin/ImpersonateButton";
 import type { TenantCounts, TenantOrganization } from "@/hooks/useTenantDetail";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Props
-// ---------------------------------------------------------------------------
 
 interface TenantActionsProps {
   organization: TenantOrganization;
   counts: TenantCounts;
 }
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 /**
  * O ciclo de vida do tenant, na ordem em que ele acontece: editar → suspender
- * ⇄ reativar → excluir. Excluir só existe para o tenant JÁ SUSPENSO — a
- * suspensão é a primeira metade da decisão (reversível) e deixa o tenant parado
- * antes de sumir; o servidor recusa a exclusão de um tenant ativo do mesmo jeito.
+ * ⇄ reativar → excluir.
  */
 export function TenantActions({ organization, counts }: TenantActionsProps) {
   const t = useT();
@@ -38,7 +32,7 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
   const { id: organizationId, status, display_name: displayName } = organization;
   const canSuspend = status === "active";
   const isSuspended = status === "suspended";
-  // Nulo vale como administrativa (lib/organizacao/operante.ts). A por
+  // Nulo vale como administrativa (lib/organization/operante.ts). A por
   // cobrança não se exclui: a assinatura seguiria cobrando no provedor.
   const suspensaPorCobranca = isSuspended && organization.suspended_kind === "cobranca";
   const isRedacted = status === "redacted";
@@ -47,7 +41,7 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
     <>
       <div className="rounded-lg border bg-card p-5 space-y-4">
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-          {t("Ações")}
+          {t("Actions")}
         </h2>
 
         {/* Impersonate (S-11.07) */}
@@ -56,13 +50,13 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
           displayName={displayName}
           disabled={isRedacted}
           disabledReason={
-            isRedacted ? t("Tenant redigido — ação não disponível") : undefined
+            isRedacted ? t("Tenant anonymized — action not available") : undefined
           }
         />
 
         {!isRedacted && (
           <Button className="w-full" variant="outline" onClick={() => setEditOpen(true)}>
-            {t("Editar dados")}
+            {t("Edit details")}
           </Button>
         )}
 
@@ -72,9 +66,9 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
             className="w-full"
             variant="destructive"
             onClick={() => setSuspendOpen(true)}
-            aria-label={t("Suspender tenant")}
+            aria-label={t("Suspend tenant")}
           >
-            {t("Suspender tenant")}
+            {t("Suspend tenant")}
           </Button>
         )}
 
@@ -83,12 +77,12 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
             com `suspensao_de_cobranca`, então o botão genérico some para ela. */}
         {isSuspended && (
           <p data-testid="tipo-da-suspensao" className="text-sm font-medium">
-            {suspensaPorCobranca ? t("Suspensa por falta de pagamento") : t("Suspensão administrativa")}
+            {suspensaPorCobranca ? t("Suspended for non-payment") : t("Administrative suspension")}
           </p>
         )}
         {suspensaPorCobranca && (
           <p className="text-xs text-muted-foreground">
-            {t("Para reativar, use o card Cobrança: Dar prazo ou Tornar isenta.")}
+            {t("To reactivate, use the Billing card: Give extension or Make exempt.")}
           </p>
         )}
 
@@ -98,9 +92,9 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
             className="w-full"
             variant="outline"
             onClick={() => setReactivateOpen(true)}
-            aria-label={t("Reativar tenant")}
+            aria-label={t("Reactivate tenant")}
           >
-            {t("Reativar tenant")}
+            {t("Reactivate tenant")}
           </Button>
         )}
 
@@ -110,25 +104,25 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
             className="w-full"
             variant="destructive"
             onClick={() => setDeleteOpen(true)}
-            aria-label={t("Excluir tenant")}
+            aria-label={t("Delete tenant")}
           >
-            {t("Excluir tenant")}
+            {t("Delete tenant")}
           </Button>
         )}
         {canSuspend && (
           <p className="text-xs text-muted-foreground">
-            {t("Para excluir um tenant, suspenda-o primeiro.")}
+            {t("To delete a tenant, suspend it first.")}
           </p>
         )}
         {suspensaPorCobranca && (
           <p className="text-xs text-muted-foreground">
-            {t("Suspensa por falta de pagamento: não pode ser excluída enquanto houver cobrança pendente.")}
+            {t("Suspended for non-payment: it can't be deleted while there's a pending charge.")}
           </p>
         )}
 
         {isRedacted && (
           <p className="text-xs text-muted-foreground text-center py-2">
-            {t("Tenant redigido — ações de gestão não disponíveis.")}
+            {t("Tenant anonymized — management actions not available.")}
           </p>
         )}
       </div>

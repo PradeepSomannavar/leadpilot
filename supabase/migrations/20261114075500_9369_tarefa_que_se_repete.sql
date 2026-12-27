@@ -17,7 +17,7 @@
 -- produto já usa para configuração em lista (`task_plans`, `lost_reasons`).
 --
 -- `dias` é o dia da semana LOCAL da organização, domingo = 0 — a mesma régua
--- de `diaDaSemanaLocal` (`lib/agenda/fuso.ts`) e do `dow` da jornada de
+-- de `diaDaSemanaLocal` (`lib/calendar/time-zone.ts`) e do `dow` da jornada de
 -- trabalho. `hora` é 0–23 na hora de PAREDE da organização; o instante nasce
 -- de `instanteDe(parede, fuso)`, nunca de UTC cru.
 --
@@ -56,7 +56,7 @@ comment on column public.crm_tasks.recurrence_source_id is
   'A série que gerou esta ocorrência. Nula nas tarefas avulsas e na própria série (que é quem carrega a regra).';
 
 -- Forma do JSON. `jsonb_typeof` e não uma lista de chaves: o leitor tolerante
--- (`lib/tarefas/recorrencia.ts`) descarta dia/hora inválidos um a um, e uma
+-- (`lib/tasks/recurrence.ts`) descarta dia/hora inválidos um a um, e uma
 -- constraint que exigisse o shape exato recusaria linha escrita à mão que o
 -- produto sabe ler — o mesmo motivo pelo qual `task_plans` não tem schema.
 alter table public.crm_tasks drop constraint if exists crm_tasks_recurrence_forma;

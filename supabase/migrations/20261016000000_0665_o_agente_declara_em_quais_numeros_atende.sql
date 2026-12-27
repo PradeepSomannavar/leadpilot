@@ -37,7 +37,7 @@
 -- `conversations` em lugar nenhum — citar a tabela de conversas dentro de uma
 -- policy é o caminho para recursão infinita de RLS, e a tabela é só
 -- `organization_id` + duas FKs (mesmo molde de `team_invites`, 0238). Há cerca
--- própria para isso em `tests/invariants/vinculo-do-agente-ao-numero.test.ts`.
+-- própria para isso em `tests/invariants/link-agent-on-number.test.ts`.
 --
 -- Idempotente: `if not exists` na tabela e no índice, `drop policy if exists`
 -- e `drop trigger if exists` antes de recriar. O `update.sh` de um clone

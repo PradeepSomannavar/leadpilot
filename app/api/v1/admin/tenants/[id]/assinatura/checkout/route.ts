@@ -1,42 +1,38 @@
 /**
- * POST /api/v1/admin/tenants/[id]/assinatura/checkout — "Gerar link de
- * pagamento" (spec da cobrança do revendedor §7g, D-15). O dono gera o link que
- * manda à empresa: as mesmas três fases do "Assinar" dela
- * (`lib/cobranca/checkout.ts`), com a org do PATH e o e-mail do admin mais
- * antigo da empresa — nunca o do dono, que ficaria gravado no cliente do provedor.
- * Fatura já aberta no provedor não é recusa aqui: o dono quer o link, e é ele.
+ * POST /api/v1/admin/tenants/[id]/assinatura/checkout — "Generate payment link"
+ * (reseller billing spec §7g, D-15).
  */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import {
-  falhaDaEscritaDePlatformAdmin,
-  requirePlatformAdminEscrita,
+  platformAdminWriteFailure,
+  requirePlatformAdminWrite,
   type PlatformAdminContext,
 } from "@/lib/auth/requirePlatformAdmin";
-import { gerarLinkDePagamento } from "@/lib/cobranca/checkout";
-import { emailDoAdminDaEmpresa } from "@/lib/cobranca/emails";
-import { urlDoPainelDaEmpresa } from "@/lib/cobranca/url";
+import { generatePaymentLink } from "@/lib/billing/checkout";
+import { companyAdminEmail } from "@/lib/billing/emails";
+import { companyDashboardUrl } from "@/lib/billing/url";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-const corpoSchema = z.strictObject({
-  /** CPF ou CNPJ de quem paga, com ou sem máscara. Vai direto ao provedor e NÃO é guardado (spec §2.3, LGPD). */
+const bodySchema = z.strictObject({
+  /** Payer's CPF or CNPJ, with or without formatting. Sent directly to the provider and NOT stored (spec §2.3, LGPD). */
   documento: z.string().max(32).optional(),
 });
 
-/** As frases do núcleo falam com a empresa ("fale com quem administra o sistema"); estas falam com o dono. */
-const FRASE_DO_DONO: Record<string, string> = {
-  not_found: "Esta empresa é isenta: atribua um plano antes de gerar o link.",
-  provedor_nao_conectado: "Conecte o provedor de pagamento em Cobrança › Conexão antes de gerar o link.",
-  sem_link_de_pagamento: "A empresa já tem assinatura, mas não há cobrança aberta agora. Ela precisa atualizar o cartão em Plano e cobrança.",
-  provedor_recusou: "O provedor de pagamento recusou o pedido. Confira a chave em Cobrança › Conexão e tente de novo; o motivo aparece no painel do provedor.",
+/** Core messages address the company ("contact your system administrator"); these address the owner. */
+const OWNER_MESSAGES: Record<string, string> = {
+  not_found: "This company is exempt: assign a plan before generating the link.",
+  provedor_nao_conectado: "Connect the payment provider in Billing › Connection before generating the link.",
+  sem_link_de_pagamento: "The company already has a subscription, but there's no open charge right now. It needs to update the card in Plan and billing.",
+  provedor_recusou: "The payment provider rejected the request. Check the key in Billing › Connection and try again; the reason appears in the provider's dashboard.",
 };
 
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -47,41 +43,41 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
 
   let adminCtx: PlatformAdminContext;
   try {
-    adminCtx = await requirePlatformAdminEscrita();
+    adminCtx = await requirePlatformAdminWrite();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
+  if (!(await isModuleEnabled(admin, "cobranca")) || !z.string().uuid().safeParse(tenantId).success) {
     return fail("not_found", "Not found", 404, { requestId });
   }
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  const idempotencyKey = requestKey(req);
+  if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return fail("validation_failed", "Pedido inválido.", 400, { requestId, details: corpo.error.flatten() });
+  const body = bodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!body.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: body.error.flatten() });
 
   let email: string | null;
   try {
-    email = await emailDoAdminDaEmpresa(admin, tenantId);
+    email = await companyAdminEmail(admin, tenantId);
   } catch (e) {
-    // A mensagem leva só o código do PostgREST/Auth, nunca o endereço (`lib/cobranca/emails.ts`).
+    // The message carries only the PostgREST/Auth error code, never the email address (`lib/billing/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no link do dono", {
       requestId,
       organizationId: tenantId,
       motivo: e instanceof Error ? e.message : "desconhecido",
     });
-    return fail("internal_error", "Não foi possível ler os administradores da empresa.", 500, { requestId });
+    return fail("internal_error", "We couldn't read the company's administrators.", 500, { requestId });
   }
 
-  const r = await gerarLinkDePagamento(admin, {
+  const r = await generatePaymentLink(admin, {
     orgId: tenantId,
-    documentoBruto: corpo.data.documento,
+    documentoBruto: body.data.documento,
     email,
-    chaveIdempotencia: chave ?? randomUUID(),
-    urlDeVolta: urlDoPainelDaEmpresa(),
+    chaveIdempotencia: idempotencyKey ?? randomUUID(),
+    urlDeVolta: companyDashboardUrl(),
     actorUserId: adminCtx.user.id,
     requestId,
     comoDono: true,
@@ -89,7 +85,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   if (r.ok) return ok({ url: r.url }, { requestId });
   const vivo = (r.details as { link_de_pagamento?: unknown } | undefined)?.link_de_pagamento;
   if (r.code === "pagamento_em_andamento" && typeof vivo === "string") return ok({ url: vivo }, { requestId });
-  return fail(r.code, FRASE_DO_DONO[r.code] ?? r.message, r.status, {
+  return fail(r.code, OWNER_MESSAGES[r.code] ?? r.message, r.status, {
     requestId,
     ...(r.details === undefined ? {} : { details: r.details }),
     ...(r.headers === undefined ? {} : { headers: r.headers }),

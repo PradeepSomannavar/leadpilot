@@ -7,28 +7,28 @@ const ctx = {
 };
 
 describe("renderTemplate", () => {
-  it("variável simples", () => expect(renderTemplate("Oi {{contact.name}}!", ctx)).toBe("Oi Ana!"));
-  it("path aninhado", () =>
+  it("simple variable", () => expect(renderTemplate("Oi {{contact.name}}!", ctx)).toBe("Oi Ana!"));
+  it("nested path", () =>
     expect(renderTemplate("Use {{lead.custom_fields.cupom}}", ctx)).toBe("Use BF10"));
-  it("alias {{nome}} resolve contact.name", () =>
+  it("alias {{nome}} resolves contact.name", () =>
     expect(renderTemplate("Oi {{nome}}", ctx)).toBe("Oi Ana"));
-  it("{{nome}} cai no nome do perfil do WhatsApp quando não há nome cadastrado", () => {
-    // Contato que chega pelo WhatsApp tem `name` nulo e o pushName em
-    // `display_name` — a automação "lead.created" saía "Olá , ..." em produção.
-    const doWhatsApp = { contact: { name: null, display_name: "Rafael Melgaço" } };
-    expect(renderTemplate("Olá {{nome}},", doWhatsApp)).toBe("Olá Rafael Melgaço,");
-    expect(renderTemplate("Olá {{primeiro_nome}},", doWhatsApp)).toBe("Olá Rafael,");
+  it("{{nome}} falls back to WhatsApp profile name when no name is registered", () => {
+
+
+    const ofWhatsApp = { contact: { name: null, display_name: "Rafael Melgaço" } };
+    expect(renderTemplate("Olá {{nome}},", ofWhatsApp)).toBe("Olá Rafael Melgaço,");
+    expect(renderTemplate("Olá {{primeiro_nome}},", ofWhatsApp)).toBe("Olá Rafael,");
   });
-  it("{{nome}} não usa identificador técnico como nome de gente", () =>
+  it("{{nome}} does not use technical identifiers as human names", () =>
     expect(
       renderTemplate("Oi {{nome}}", { contact: { name: null, display_name: "59782320914646@lid" } }),
     ).toBe("Oi "));
-  it("variável ausente vira vazio, não '{{...}}' cru", () =>
+  it("missing variables become empty, not raw '{{...}}'", () =>
     expect(renderTemplate("X{{lead.ghost}}Y", ctx)).toBe("XY"));
-  it("espaços dentro das chaves tolerados", () =>
+  it("spaces inside braces are tolerated", () =>
     expect(renderTemplate("Oi {{ contact.name }}", ctx)).toBe("Oi Ana"));
-  describe("{{campo}} curto para campo personalizado do lead (issue #1993)", () => {
-    const comCampos = {
+  describe("short {{campo}} syntax for lead custom fields (issue #1993)", () => {
+    const withFields = {
       contact: { name: "Ana" },
       lead: {
         custom_fields: {
@@ -39,78 +39,78 @@ describe("renderTemplate", () => {
         },
       },
     };
-    it("resolve o nome do campo que o formulário mandou", () =>
-      expect(renderTemplate("Oi {{nome}}, você quer {{servico}}", comCampos)).toBe(
+    it("resolves field names submitted by the form", () =>
+      expect(renderTemplate("Oi {{nome}}, você quer {{servico}}", withFields)).toBe(
         "Oi Ana, você quer projeto_customizado",
       ));
-    it("número e lista saem legíveis", () => {
-      expect(renderTemplate("{{qtd}} itens", comCampos)).toBe("3 itens");
-      expect(renderTemplate("{{interesses}}", comCampos)).toBe("a, b");
+    it("numbers and lists render readably", () => {
+      expect(renderTemplate("{{qtd}} itens", withFields)).toBe("3 itens");
+      expect(renderTemplate("{{interesses}}", withFields)).toBe("a, b");
     });
-    it("campo que não existe vira vazio, como qualquer variável ausente", () =>
-      expect(renderTemplate("X{{fantasma}}Y", comCampos)).toBe("XY"));
-    it("o caminho longo continua funcionando", () =>
-      expect(renderTemplate("{{lead.custom_fields.servico}}", comCampos)).toBe(
+    it("nonexistent fields become empty like any missing variable", () =>
+      expect(renderTemplate("X{{fantasma}}Y", withFields)).toBe("XY"));
+    it("long paths still work", () =>
+      expect(renderTemplate("{{lead.custom_fields.servico}}", withFields)).toBe(
         "projeto_customizado",
       ));
-    it("alias e caminho direto GANHAM do campo de mesmo nome (nada que funcionava muda)", () => {
-      const colisao = {
+    it("aliases and direct paths take precedence over identically named fields without regressions", () => {
+      const collision = {
         contact: { name: "Ana" },
-        lead: { custom_fields: { nome: "Outro", email: "x@y.com" } },
+        lead: { custom_fields: { nome: "Other", email: "x@y.com" } },
       };
-      expect(renderTemplate("{{nome}}", colisao)).toBe("Ana");
-      expect(renderTemplate("{{nome}}", { contact: { name: null }, lead: colisao.lead })).toBe("");
+      expect(renderTemplate("{{nome}}", collision)).toBe("Ana");
+      expect(renderTemplate("{{nome}}", { contact: { name: null }, lead: collision.lead })).toBe("");
     });
-    it("sem lead no contexto, não quebra", () =>
+    it("no lead in context does not crash", () =>
       expect(renderTemplate("{{servico}}", { contact: { name: "Ana" } })).toBe(""));
-    it("custom_fields que não é objeto é ignorado", () =>
+    it("non-object custom_fields are ignored", () =>
       expect(renderTemplate("{{servico}}", { lead: { custom_fields: ["servico"] } })).toBe(""));
   });
-  it("{{primeiro_nome}} é a primeira palavra do nome, como no Inbox (#1616)", () =>
+  it("{{primeiro_nome}} is the first word of the name, as in Inbox (#1616)", () =>
     expect(
       renderTemplate("Olá, {{primeiro_nome}}!", { contact: { name: "  Maria  Souza " } }),
     ).toBe("Olá, Maria!"));
-  it("{{primeiro_nome}} sem contato vira vazio, para a lacuna continuar visível", () => {
+  it("{{primeiro_nome}} without a contact becomes empty, leaving the gap visible", () => {
     expect(renderTemplate("Olá, {{primeiro_nome}}!", {})).toBe("Olá, !");
     expect(renderTemplate("{{primeiro_nome}}", { contact: { name: null } })).toBe("");
   });
 });
 
-describe('renderTemplate: texto de reserva {{variavel|"reserva"}}', () => {
-  const semNome = { contact: { name: null }, lead: { custom_fields: { cupom: "" } } };
+describe("renderTemplate: fallback text {{variavel|\"reserva\"}}", () => {
+  const withoutName = { contact: { name: null }, lead: { custom_fields: { cupom: "" } } };
 
-  it("sem o dado, sai a reserva", () => {
-    expect(renderTemplate('Oi {{primeiro_nome|"aluno"}}!', semNome)).toBe("Oi aluno!");
-    expect(renderTemplate('Oi {{nome|"aluno"}}!', semNome)).toBe("Oi aluno!");
-    expect(renderTemplate('Use {{cupom|"sem cupom"}}', semNome)).toBe("Use sem cupom");
-    expect(renderTemplate('{{lead.ghost|"nada"}}', semNome)).toBe("nada");
+  it("missing data uses the fallback", () => {
+    expect(renderTemplate('Oi {{primeiro_nome|"aluno"}}!', withoutName)).toBe("Oi aluno!");
+    expect(renderTemplate('Oi {{nome|"aluno"}}!', withoutName)).toBe("Oi aluno!");
+    expect(renderTemplate('Use {{cupom|"sem cupom"}}', withoutName)).toBe("Use sem cupom");
+    expect(renderTemplate('{{lead.ghost|"nada"}}', withoutName)).toBe("nada");
   });
 
-  it("com o dado, a reserva é ignorada", () => {
+  it("present data ignores the fallback", () => {
     expect(renderTemplate('Oi {{primeiro_nome|"aluno"}}!', ctx)).toBe("Oi Ana!");
     expect(renderTemplate('Use {{cupom|"sem cupom"}}', ctx)).toBe("Use BF10");
   });
 
-  it("aceita aspas tipográficas e espaços", () => {
-    expect(renderTemplate("Oi {{ nome | “aluno” }}", semNome)).toBe("Oi aluno");
+  it("accepts typographic quotes and spaces", () => {
+    expect(renderTemplate("Oi {{ nome | “aluno” }}", withoutName)).toBe("Oi aluno");
   });
 
-  it("a reserva é texto de quem escreveu: não passa pelo formatarValor", () => {
-    const escapar = (v: string) => v.replace(/&/g, "&amp;");
-    expect(renderTemplate('{{nome|"R&D"}}', semNome, escapar)).toBe("R&D");
-    expect(renderTemplate("{{nome}}", { contact: { name: "R&D" } }, escapar)).toBe("R&amp;D");
+  it("fallback is author-written text and bypasses formatarValor", () => {
+    const escape = (v: string) => v.replace(/&/g, "&amp;");
+    expect(renderTemplate('{{nome|"R&D"}}', withoutName, escape)).toBe("R&D");
+    expect(renderTemplate("{{nome}}", { contact: { name: "R&D" } }, escape)).toBe("R&amp;D");
   });
 
-  it("reserva torta não casa e fica como escrita", () => {
-    expect(renderTemplate('{{nome|"a{b"}}', semNome)).toBe('{{nome|"a{b"}}');
-    expect(renderTemplate("{{nome|aluno}}", semNome)).toBe("{{nome|aluno}}");
+  it("malformed fallback does not match and remains as written", () => {
+    expect(renderTemplate('{{nome|"a{b"}}', withoutName)).toBe('{{nome|"a{b"}}');
+    expect(renderTemplate("{{nome|aluno}}", withoutName)).toBe("{{nome|aluno}}");
   });
 
-  it("o nome da agenda continua só da equipe, mesmo com reserva", () => {
+  it("calendar name remains team-only, even with a fallback", () => {
     expect(renderTemplate('{{contact.address_book_name|"x"}}', { contact: { address_book_name: "Fulano Interno" } })).toBe("");
   });
 
-  it("as colunas de CPF do contato não saem em mensagem", () => {
+  it("contact CPF columns are never included in messages", () => {
     expect(renderTemplate("[{{contact.cpf_hash}}]", { contact: { cpf_hash: "valor-interno" } })).toBe("[]");
     expect(renderTemplate("[{{ contact.cpf_encrypted }}]", { contact: { cpf_encrypted: "valor-interno" } })).toBe("[]");
   });

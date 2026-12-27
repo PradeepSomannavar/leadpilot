@@ -1,48 +1,25 @@
 /**
- * GET/POST /api/v1/cron/webhook-replay — a mensagem que não terminou de entrar
- * volta a ser tentada, pelo arquivo do webhook.
- *
- * Duas metades, cada uma com a sua regra em `lib/channels/`:
- *
- *   - o canal por QR devolve 503 quando o banco falha de forma transitória e o
- *     transporte reentrega por alguns segundos; o que não entrar nessa janela
- *     fica no arquivo marcado `transitoria:` (`reprocessar-arquivo-de-webhook.ts`);
- *   - a entrada que responde ao provedor ANTES de processar deixa a linha
- *     `received` e aceita quando a ingestão não termina — o contêiner reiniciou
- *     no meio, ou ela falhou (`reprocessar-entradas-aceitas.ts`).
- *
- * As duas rodam a cada minuto, uma depois da outra, e a falha de uma não impede
- * a outra: são filas diferentes, e o banco que recusou a primeira leitura pode
- * aceitar a segunda. As duas ficam DEPOIS do portão do piso ocioso, e por isso o
- * sinal `webhook_replay` de `lib/cron/piso-ocioso.ts` cobre as duas filas. Aqui
- * ficam só a autenticação e a auditoria.
- *
- * Auth: mesmo contrato dos demais crons (Bearer INTERNAL_CRON_SECRET|
- * INTERNAL_SECRET, fail-closed). Agendado no serviço `scheduler`
- * (`docker/scheduler/entrypoint.sh`).
+  * GET/POST /api/v1/cron/webhook-replay — the message that didn't finish coming in
+  * gets tried again, from the webhook file.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
+import { authorizeCron } from "@/lib/auth/cron-auth";
 import {
-  reprocessarArquivoDeWebhooks,
-  type ResultadoDoReplay,
-} from "@/lib/channels/reprocessar-arquivo-de-webhook";
-import { reprocessarEntradasAceitas } from "@/lib/channels/reprocessar-entradas-aceitas";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+  replayWebhookArchive,
+  type ReplayResult,
+} from "@/lib/channels/reprocess-webhook-file";
+import { replayAcceptedInbounds } from "@/lib/channels/reprocess-entries-accepted";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/**
- * Os passos que rodam DEPOIS do portão do piso ocioso, na ordem do arquivo.
- * `tests/unit/cron-passa-pelo-portao.test.ts` lê o AST e reprova se divergir:
- * passo novo aqui embaixo NÃO roda numa instalação sem trabalho no arquivo.
- */
+/** The steps that run AFTER the idle-floor gate, in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const admin",
   "const agora",
@@ -58,39 +35,35 @@ const PASSOS_DEPOIS_DO_PORTAO = [
 ] as const;
 void PASSOS_DEPOIS_DO_PORTAO;
 
-const VAZIO: ResultadoDoReplay = { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
+const EMPTY: ReplayResult = { lidas: 0, processadas: 0, ainda_falhando: 0, desistidas: 0 };
 
-const efeito = (r: ResultadoDoReplay) => r.processadas + r.desistidas;
+const efeito = (r: ReplayResult) => r.processadas + r.desistidas;
 
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // #3694 (crédito: @webtecnica): sem NENHUMA linha transitória no arquivo, a
-  // rodada saía vazia em 143 de 144 tiques (medido na issue). O piso ocioso
-  // responde isso de um retrato em memória (lib/cron/piso-ocioso.ts), sem
-  // trazer as 50 linhas com `payload_parsed` que o replay carrega. O sinal é um
-  // SUPERCONJUNTO dos filtros das duas metades (não aplica o corte de espera),
-  // de propósito: linha recém-arquivada nunca fica invisível para o replay.
-  if (await recursoOcioso("webhook_replay")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  // #3694 (credit: @webtecnica): with NO transitional row in the file, the
+  // run came out empty in 143 of 144 ticks (measured in the issue).
+  if (await idleResource("webhook_replay")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   const admin = createAdminClient();
   const agora = new Date();
   let falhou = false;
 
-  let porQr: ResultadoDoReplay = VAZIO;
+  let porQr: ReplayResult = EMPTY;
   try {
-    porQr = await reprocessarArquivoDeWebhooks(admin, agora, requestId);
+    porQr = await replayWebhookArchive(admin, agora, requestId);
   } catch (err) {
     falhou = true;
     logger.error("[webhook-replay] falhou", { error: err instanceof Error ? err.message : String(err), requestId });
   }
 
-  let aceitas: ResultadoDoReplay = VAZIO;
+  let aceitas: ReplayResult = EMPTY;
   try {
-    aceitas = await reprocessarEntradasAceitas(admin, agora);
+    aceitas = await replayAcceptedInbounds(admin, agora);
   } catch (err) {
     falhou = true;
     logger.error("[webhook-replay] entradas aceitas falharam", {
@@ -99,11 +72,11 @@ async function handle(req: NextRequest): Promise<Response> {
     });
   }
 
-  // O formato de antes continua no topo (é o do canal por QR); a metade nova
-  // vai numa chave própria, para quem lê a auditoria saber de qual fila veio.
+  // The old format stays at the top (it's the one of the QR channel); the new half
+  // goes in a key of its own, so whoever reads the audit knows which queue it came from.
   const result = { ...porQr, entradas_aceitas: aceitas };
 
-  // Rodada que não reprocessou nem desistiu de nada não é mutação e não audita.
+  // A run that neither reprocessed nor gave up on anything isn't a mutation and doesn't audit.
   if (efeito(porQr) + efeito(aceitas) > 0) {
     void audit({
       action: "webhook.replay_run",

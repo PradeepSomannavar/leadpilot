@@ -5,29 +5,17 @@ import {
   type FlowNode,
   type NodeType,
 } from "./graph-schema";
-import { rotuloDoRamo } from "./rotulo-do-ramo";
-import type { NomesDeValor } from "./vocabulario";
+import { branchLabel } from "./branch-label";
+import type { ValueNames } from "./vocabulary";
 
-/**
- * Empilha o grafo do construtor de follow-up em camadas de cima pra baixo.
- * Ranking pelo caminho mais longo (compacto no eixo Y), ordem inicial pela
- * sequência dos ramos do nó, baricentro pra desfazer cruzamentos. Nó com
- * várias saídas desenha as bolinhas à direita: os filhos ficam nesse corredor,
- * com folga da etiqueta da aresta — senão o primeiro ramo cai à esquerda do
- * pai, o SmoothStep dá a volta e a etiqueta senta em cima da aresta vizinha.
- * Arestas de ciclo (corpo do `repeat` voltando) não entram no ranking — senão
- * o grafo não tem topo.
- *
- * Não usa Dagre/ELK: o canvas já conhece ramos e handles, e uma lib de grafo
- * genérica ignoraria essa ordem. Pure, sem DOM.
- */
+
 
 export const LAYOUT_NODE_WIDTH = 224;
 export const LAYOUT_NODE_HEIGHT = 64;
 const BRANCH_ROW_HEIGHT = 26;
 const H_GAP = 48;
 const V_GAP = 80;
-/** Offset padrão do SmoothStep do XYFlow — o primeiro segmento sai da bolinha. */
+
 const SMOOTHSTEP_OFFSET = 20;
 const EDGE_LABEL_PAD_X = 20;
 const EDGE_LABEL_CHAR_W = 7;
@@ -43,12 +31,12 @@ const TYPE_ORDER: Record<NodeType, number> = {
   repeat: 5,
   collect: 6,
   skill: 7,
-  // Lembrete interno (#1540) entra DEPOIS de tudo que o cliente vê — o layout
-  // automático ordena por papel no fluxo, e este nó é o epílogo.
+
+
   internal_task: 10,
   action: 8,
-  // #2065 — ações que também não falam com o cliente: entram junto do envio,
-  // porque são o MEIO do caminho (mover o card, etiquetar) e não o epílogo.
+
+
   move_lead: 8.5,
   edit_lead_tag: 8.6,
   end: 9,
@@ -66,12 +54,8 @@ export function estimateNodeSize(node: FlowNode): NodeSize {
 export function layoutFlowGraph(
   graph: { nodes: FlowNode[]; edges: FlowEdge[] },
   sizes?: ReadonlyMap<string, NodeSize>,
-  /**
-   * Os nomes que a TELA usa na etiqueta da aresta. Sem eles, a regra de etapa
-   * mede "(não encontrada)" e o corredor reservado fica menor que o rótulo
-   * desenhado — o layout mede uma coisa e o canvas desenha outra.
-   */
-  nomes: NomesDeValor = {},
+
+  names: ValueNames = {},
 ): { nodes: FlowNode[]; edges: FlowEdge[] } {
   if (graph.nodes.length === 0) return graph;
 
@@ -89,7 +73,7 @@ export function layoutFlowGraph(
 
   for (const ids of connected) {
     const sub = subgraph(graph, ids);
-    const packed = packLayered(sub, sizeOf, nomes);
+    const packed = packLayered(sub, sizeOf, names);
     for (const [id, p] of packed.positions) {
       positions.set(id, { x: p.x + cursorX, y: p.y });
     }
@@ -177,7 +161,7 @@ type SizeOf = (id: string, node: FlowNode) => NodeSize;
 function packLayered(
   graph: { nodes: FlowNode[]; edges: FlowEdge[] },
   sizeOf: SizeOf,
-  nomes: NomesDeValor,
+  namesLocal: ValueNames,
 ): { positions: Map<string, { x: number; y: number }>; width: number; height: number } {
   const byId = new Map(graph.nodes.map((n) => [n.id, n]));
   const forward = uniquePairs(forwardEdges(graph));
@@ -216,7 +200,7 @@ function packLayered(
         if (!parent) continue;
         const parentPos = positions.get(parent.id);
         if (!parentPos) continue;
-        const exit = rightExitGap(parent, graph.edges, nomes);
+        const exit = rightExitGap(parent, graph.edges, namesLocal);
         if (exit <= 0) continue;
         fromParents = Math.max(
           fromParents,
@@ -225,7 +209,7 @@ function packLayered(
       }
       const x = Math.max(cursor, fromParents);
       positions.set(id, { x, y: layerY[r]! });
-      cursor = x + size.width + Math.max(H_GAP, rightExitGap(node, graph.edges, nomes));
+      cursor = x + size.width + Math.max(H_GAP, rightExitGap(node, graph.edges, namesLocal));
       maxRight = Math.max(maxRight, x + size.width);
     }
   }
@@ -240,8 +224,8 @@ function estimateEdgeLabelWidth(text: string): number {
   );
 }
 
-/** Folga à direita de um nó com bolinhas laterais: offset do SmoothStep + etiqueta. */
-function rightExitGap(node: FlowNode, edges: readonly FlowEdge[], nomes: NomesDeValor): number {
+
+function rightExitGap(node: FlowNode, edges: readonly FlowEdge[], namesLocal2: ValueNames): number {
   const branches = nodeBranches(node);
   if (branches.length <= 1) return 0;
   let widest = 0;
@@ -252,16 +236,16 @@ function rightExitGap(node: FlowNode, edges: readonly FlowEdge[], nomes: NomesDe
       bid === null
         ? branches.find((b) => b.kind === "fallback")
         : branches.find((b) => b.id === bid);
-    // Sem ramo resolvido, a aresta é a de escape de um nó de saída única, e é lá
-    // que "Sempre" continua sendo o texto desenhado.
-    const text = branch ? rotuloDoRamo(branch, nomes) : "Sempre";
+
+
+    const text = branch ? branchLabel(branch, namesLocal2) : "Always";
     widest = Math.max(widest, estimateEdgeLabelWidth(text));
   }
   if (widest === 0) return 0;
   return SMOOTHSTEP_OFFSET + widest;
 }
 
-/** DFS: aresta pra um ancestral (cinza) é ciclo e sai do ranking. */
+
 function forwardEdges(graph: { nodes: FlowNode[]; edges: FlowEdge[] }): FlowEdge[] {
   const outgoing = new Map<string, FlowEdge[]>();
   for (const e of graph.edges) {
@@ -284,8 +268,8 @@ function forwardEdges(graph: { nodes: FlowNode[]; edges: FlowEdge[] }): FlowEdge
   };
 
   const starts = [...graph.nodes].sort((a, b) => {
-    // Gatilho e `repeat` são cabeças: se o DFS começar pelo corpo do loop,
-    // a aresta de volta vira a árvore e o header fica abaixo.
+
+
     const pri = (n: FlowNode) => (n.type === "trigger" ? 0 : n.type === "repeat" ? 1 : 2);
     const d = pri(a) - pri(b);
     return d !== 0 ? d : a.id.localeCompare(b.id);
@@ -421,8 +405,8 @@ function orderRanks(
           if (ba === null && bb === null) return 0;
           if (ba === null) return 1;
           if (bb === null) return -1;
-          // Empate conserva a ordem dos ramos — localeCompare no desempate
-          // reordenaria "hot/cold/else" por id e cruzaria o leque.
+
+
           return ba - bb;
         });
       }

@@ -27,12 +27,6 @@ describe("cookieSecure — derivado do protocolo do app, não de NODE_ENV", () =
     expect(cookieSecure()).toBe(false);
   });
 
-  /**
-   * Regressão da 2ª causa raiz (VPS): `process.env.NEXT_PUBLIC_*` como acesso
-   * literal é INLINADO pelo compilador do Next em build time — a imagem Docker
-   * genérica builda com placeholder https e Secure congela em true. O valor
-   * TEM de vir de lib/env (parse do objeto process.env em runtime).
-   */
   it("nunca lê process.env.NEXT_PUBLIC_* direto (inline de build quebraria o runtime)", () => {
     const source = readFileSync(join(__dirname, "cookie-secure.ts"), "utf8");
     expect(source).not.toMatch(/process\.env\.NEXT_PUBLIC_/);

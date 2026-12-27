@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { useT } from "@/hooks/i18n/useT";
-import { avisarSeNadaMudou, type ResultadoDaTransicao } from "@/hooks/avisarSeNadaMudou";
+import { notifyIfUnchanged, type TransitionResult } from "@/hooks/notifyIfNadaChanged";
 
 export interface SuspendTenantPayload {
   id: string;
@@ -16,14 +16,14 @@ export function useSuspendTenant() {
 
   return useMutation({
     mutationFn: ({ id, reason }: SuspendTenantPayload) =>
-      apiClient.post<ResultadoDaTransicao>(`/api/v1/admin/tenants/${id}/suspend`, { reason }),
-    onSuccess: (resposta, variables) => {
+      apiClient.post<TransitionResult>(`/api/v1/admin/tenants/${id}/suspend`, { reason }),
+    onSuccess: (response, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["admin", "tenant", variables.id] });
       void queryClient.invalidateQueries({ queryKey: ["admin", "tenants"] });
-      if (!avisarSeNadaMudou(resposta, t)) toast.success(t("Tenant suspenso com sucesso"));
+      if (!notifyIfUnchanged(response, t)) toast.success(t("Tenant suspended successfully"));
     },
     onError: (err: Error) => {
-      toast.error(t("Erro ao suspender tenant"), { description: err.message });
+      toast.error(t("Error suspending tenant"), { description: err.message });
     },
   });
 }

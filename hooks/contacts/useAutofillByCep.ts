@@ -1,0 +1,66 @@
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { apiClient } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/types";
+import { normalizeCep, type CepLookup } from "@/lib/contacts/address-by-cep";
+
+export type CepLookupState =
+  "parado" | "buscando" | "preenchido" | "invalido" | "nao_encontrado" | "falhou";
+
+export function useCepAutofill(): {
+  estado: CepLookupState;
+  buscar: (rawCep: string) => Promise<CepLookup | null>;
+  cancelar: () => void;
+} {
+  const [state, setState] = useState<CepLookupState>("parado");
+  const currentQuery = useRef(0);
+
+  useEffect(
+    () => () => {
+      currentQuery.current += 1;
+    },
+    [],
+  );
+
+  const cancel = useCallback(() => {
+    currentQuery.current += 1;
+    setState("parado");
+  }, []);
+
+  const search = useCallback(async (rawCep: string): Promise<CepLookup | null> => {
+    currentQuery.current += 1;
+    const thisQuery = currentQuery.current;
+    const cep = normalizeCep(rawCep);
+    if (!cep) {
+      setState("invalido");
+      return null;
+    }
+
+    setState("buscando");
+    try {
+      const response = await apiClient.get<{ data: CepLookup }>(
+        `/api/v1/contacts/cep?cep=${cep}`,
+      );
+      if (thisQuery !== currentQuery.current) return null;
+      setState("preenchido");
+      return response.data;
+    } catch (err) {
+      if (thisQuery !== currentQuery.current) return null;
+      if (err instanceof ApiError) {
+        if (err.code === "cep_nao_encontrado") {
+          setState("nao_encontrado");
+          return null;
+        }
+        if (err.status === 422) {
+          setState("invalido");
+          return null;
+        }
+      }
+      setState("falhou");
+      return null;
+    }
+  }, []);
+
+  return { estado: state, buscar: search, cancelar: cancel };
+}

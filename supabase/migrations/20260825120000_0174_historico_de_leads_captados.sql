@@ -90,7 +90,7 @@ create table if not exists public.webhook_lead_captures (
   outcome text not null
     check (outcome in ('criado', 'duplicado', 'recusado')),
   -- Só quando `outcome = 'recusado'`: o que impediu. Vocabulário no TypeScript
-  -- (`lib/webhooks/captacao.ts`), sem CHECK — motivo novo não pode quebrar o
+  -- (`lib/webhooks/lead-capture.ts`), sem CHECK — motivo novo não pode quebrar o
   -- `update.sh` de um clone com linhas antigas.
   reject_reason text,
 

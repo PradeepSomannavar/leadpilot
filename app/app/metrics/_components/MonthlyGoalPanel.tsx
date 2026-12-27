@@ -1,0 +1,198 @@
+"use client";
+
+/** Meta do mês e progresso no Desempenho (issue #3025, fatia 1). */
+import { useT } from "@/hooks/i18n/useT";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { PeriodValues } from "@/lib/metrics/period-values";
+import { readableMonth } from "@/lib/goals/period";
+import { DEFAULT_CURRENCY, formatDealValue } from "@/lib/money";
+import Link from "next/link";
+
+export interface CompanyGoal {
+  id: string;
+  escopo: "empresa" | "funil";
+  pipeline_id: string | null;
+  pipeline_nome: string | null;
+  alvo: number;
+  realizado: number;
+  percentual: number;
+  falta: number;
+  atingida: boolean;
+}
+
+export type GoalState = "carregando" | "erro" | "vazio" | "ok";
+
+interface Props {
+  estado: GoalState;
+  /** O 1º dia do mês da meta, como `YYYY-MM-01`; nulo quando não há meta. */
+  periodo: string | null;
+  metas: readonly CompanyGoal[];
+  /** manager+: mostra a porta do cadastro em Configurações. */
+  podeConfigurar: boolean;
+  /**
+   * As duas parcelas do período (fatia 2, item 1, da #3602). Ausente ou
+   * `null` = nada a mostrar (resposta antiga ou leitura ainda sem o bloco).
+   */
+  valores?: PeriodValues | null;
+}
+
+export function MonthlyGoalPanel({ estado, periodo, metas, podeConfigurar, valores }: Props) {
+  const t = useT();
+  const mes = readableMonth(periodo);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">
+          {t("Monthly goal")}
+          {mes ? ` · ${mes}` : ""}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {estado === "carregando" ? (
+          <div
+            className="flex flex-col gap-2"
+            aria-busy="true"
+            aria-label={t("Loading the monthly goal")}
+          >
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-2 w-full" />
+          </div>
+        ) : null}
+
+        {estado === "erro" ? (
+          <p className="text-sm text-muted-foreground">
+            {t(
+              "I couldn't load the monthly goal — this is a read failure, not the absence of a goal.",
+            )}
+          </p>
+        ) : null}
+
+        {estado === "vazio" ? (
+          <div className="flex flex-col gap-2">
+            <p className="text-sm text-muted-foreground">
+              {t("No goal registered for this month.")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {t(
+                "Set the goal in Settings › Sales goal to see here how much has been done and how much is left.",
+              )}
+            </p>
+            {podeConfigurar ? (
+              <Link
+                href="/app/settings/metas"
+                className="text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {t("Set the goal")}
+              </Link>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                {t("Only whoever manages the company sets the goal.")}
+              </p>
+            )}
+          </div>
+        ) : null}
+
+        {estado === "ok"
+          ? metas.map((m) => (
+              <div key={m.id} className="flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="truncate text-sm">
+                    {m.escopo === "funil" ? (m.pipeline_nome ?? t("Pipeline")) : t("Business")}
+                  </span>
+                  <span className="shrink-0 text-sm tabular-nums">
+                    <span data-meta="percentual">{m.percentual}%</span> {t("of the goal")}
+                  </span>
+                </div>
+
+                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    data-meta="barra"
+                    className={`h-full rounded-full transition-[width] ${
+                      m.atingida ? "bg-emerald-500" : "bg-primary"
+                    }`}
+                    style={{ width: `${Math.min(100, Math.max(0, m.percentual))}%` }}
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+                  <span>
+                    <span className="tabular-nums" data-meta="realizado">
+                      {m.realizado}
+                    </span>{" "}
+                    {t("of")}{" "}
+                    <span className="tabular-nums" data-meta="alvo">
+                      {m.alvo}
+                    </span>{" "}
+                    {t("Won sales")}
+                  </span>
+                  <span>
+                    {m.atingida ? (
+                      t("Goal reached.")
+                    ) : (
+                      <>
+                        {t("Remaining")}{" "}
+                        <span className="tabular-nums" data-meta="falta">
+                          {m.falta}
+                        </span>{" "}
+                        {t("to the goal")}
+                      </>
+                    )}
+                  </span>
+                </div>
+              </div>
+            ))
+          : null}
+
+        {/* As DUAS parcelas do período (fatia 2, item 1, da #3602). Só aparecem
+            quando há recorrência preenchida: quem nunca usa o campo continua
+            vendo exatamente o painel de antes. Cada moeda na sua linha — somar
+            dólar com real produziria um número que não existe (Régua 3). */}
+        {valores && valores.negocios_com_recorrencia > 0 ? (
+          <div className="flex flex-col gap-2 border-t pt-3" data-valores="periodo">
+            {valores.por_moeda.map((balde) => (
+              <div
+                key={balde.moeda ?? "sem-moeda"}
+                className="flex flex-col gap-1 text-sm"
+                data-valores="moeda"
+              >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                  <span>
+                    <span className="text-muted-foreground">{t("One-time sold")}: </span>
+                    <span className="tabular-nums" data-valores="unico">
+                      {formatDealValue(balde.unico_centavos, balde.moeda ?? DEFAULT_CURRENCY)}
+                    </span>
+                  </span>
+                  <span>
+                    <span className="text-muted-foreground">
+                      {t("New recurring (monthly)")}:{" "}
+                    </span>
+                    <span className="tabular-nums" data-valores="recorrente-mensal">
+                      {formatDealValue(
+                        balde.recorrente_mensal_centavos,
+                        balde.moeda ?? DEFAULT_CURRENCY,
+                      )}
+                    </span>
+                    <span className="text-muted-foreground">{t("/month")}</span>
+                  </span>
+                </div>
+                <span className="text-xs text-muted-foreground" data-valores="com-recorrencia">
+                  {balde.negocios_com_recorrencia}{" "}
+                  {balde.negocios_com_recorrencia === 1
+                    ? t("deal with recurring revenue")
+                    : t("deals with recurring revenue")}
+                </span>
+              </div>
+            ))}
+            {valores.truncado ? (
+              <p className="text-xs text-muted-foreground" data-valores="piso">
+                {t("Partial read: the parts add up what was read in the period.")}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  );
+}

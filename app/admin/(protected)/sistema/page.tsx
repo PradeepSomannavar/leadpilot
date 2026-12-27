@@ -1,44 +1,43 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { notFound } from "next/navigation";
 
-import { LinhaDoRecurso } from "@/components/recursos-opcionais/LinhaDoRecurso";
+import { FeatureRow } from "@/components/optional-features/FeatureRow";
 import { loadAuthUser } from "@/lib/auth/server";
-import { lerAssinaturaDasEntregas } from "@/lib/channels/assinatura-das-entregas";
-import { tagDeIdioma } from "@/lib/i18n/datas";
-import { carregarComportamentoDaInstalacao } from "@/lib/instalacao/comportamento-servidor";
-import { empresasParaMolde, lerMoldeDeIa, resumoDoMoldeNoBanco } from "@/lib/instalacao/molde-de-ia-servidor";
-import { MODULOS_AINDA_NAO_LIGAVEIS, MODULOS_OPCIONAIS_POR_FLAG, modulosLigados, type ModuloOpcional } from "@/lib/instalacao/modulos";
-import type { TipoDeSuspensao } from "@/lib/organizacao/operante";
+import { readDeliverySignature } from "@/lib/channels/deliveries-subscription";
+import { tagDeIdioma } from "@/lib/i18n/dates";
+import { loadInstallationBehavior } from "@/lib/installation/behavior-server";
+import { companiesForTemplate, readAiTemplate, databaseTemplateSummary } from "@/lib/installation/ai-template-server";
+import { MODULES_NOT_YET_ENABLEABLE, OPTIONAL_MODULES_BY_FLAG, enabledModules as loadEnabledModules, type OptionalModule } from "@/lib/installation/modules";
+import type { SuspensionType } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import {
-  RECURSOS_OPCIONAIS,
-  ROTULO_DO_ESTADO,
-  estadoDoRecurso,
-  type EstadoDoRecurso,
-} from "@/lib/recursos-opcionais/catalogo";
-import { detectarServidor } from "@/lib/recursos-opcionais/estado";
+  OPTIONAL_FEATURES,
+  STATE_LABEL,
+  featureState,
+  type FeatureState,
+} from "@/lib/optional-features/catalog";
+import { detectServer } from "@/lib/optional-features/state";
 
-import { FormularioDeComportamento, FormularioDeModulos } from "./_form";
-import { FormularioDoMoldeDeIa } from "./_molde-de-ia";
+import { BehaviorForm, ModulesForm } from "./_form";
+import { AiTemplateForm } from "./_ai-template";
 
-export const metadata = { title: "Recursos opcionais" };
+export const metadata = { title: "Optional features" };
 
-/** Para o que depende do servidor, a voz é "configurado", não "ligado". */
-const ROTULO_NO_SERVIDOR: Record<EstadoDoRecurso, string> = {
-  ...ROTULO_DO_ESTADO,
-  ligado: "Configurado",
-  desligado: "Não configurado",
-  nao_verificado: "Não dá para ver daqui",
+/** For server-dependent settings, say "configured", not "enabled". */
+const SERVER_LABEL: Record<FeatureState, string> = {
+  ...STATE_LABEL,
+  ligado: "Configured",
+  desligado: "Not configured",
+  nao_verificado: "Can't be seen from here",
 };
 export const dynamic = "force-dynamic";
 
 /**
- * Formata no SERVIDOR, com fuso fixo: no cliente, o HTML servido (fuso do
- * contêiner) e a hidratação (fuso do navegador) divergiriam. Mesmo motivo e
- * mesma escolha de `/admin/marca` e `/admin/google`.
+ * Format on the SERVER, with a fixed timezone: client-side, served HTML
+ * (container timezone) and hydration (browser timezone) would differ.
  */
-function instanteLegivel(iso: string | null, tag: string): string | null {
+function formatInstant(iso: string | null, tag: string): string | null {
   if (!iso) return null;
   return new Date(iso).toLocaleString(tag, {
     timeZone: "America/Sao_Paulo",
@@ -47,94 +46,58 @@ function instanteLegivel(iso: string | null, tag: string): string | null {
   });
 }
 
-/**
- * A tela onde o dono da instalação decide COMO ela se comporta, sem SSH.
- *
- * ── O defeito que ela fecha (issue #1034) ───────────────────────────────────
- *
- * As chaves que decidem o comportamento de uma instalação JÁ EM OPERAÇÃO — o
- * kill switch do orçamento de IA, a exigência de assinatura no webhook do
- * canal, o modo do portão de divulgação e a camada semântica de promessa — só
- * existiam no `.env`: quem instalou a VPS era o único que conseguia mudá-las,
- * por SSH. É a decisão de produto escondida atrás de infraestrutura.
- *
- * ── Por que `/admin`, e não `/app/settings` ─────────────────────────────────
- *
- * O objeto é a INSTALAÇÃO inteira, não uma empresa. Num revendedor que hospeda
- * várias organizações, deixar o admin de um tenant desligar o bloqueio de gasto
- * mudaria o comportamento de TODOS os clientes daquele servidor. Mesmo
- * argumento de `/admin/cadastro`, `/admin/marca` e `/admin/google` — esta tela
- * é irmã das três, e usa o mesmo `traduzir`/`_form` das irmãs.
- *
- * ── Por que `notFound()`, e não `redirect('/403')` ──────────────────────────
- *
- * Para quem não administra a instalação, esta tela não faz parte do produto. O
- * layout de `(protected)` já roda `requirePlatformAdmin()`, então o gate abaixo
- * é redundante HOJE; ele fica porque a garantia precisa ser local, e um layout
- * pode ser movido. Mesma decisão, mesma frase, de `/admin/cadastro`.
- *
- * ── Por que ela virou "Recursos opcionais" (doc 80) ─────────────────────────
- *
- * Os módulos se ligavam aqui, e a porta se chamava "Comportamento": o
- * mantenedor procurou onde ligar recursos e não achou. Agora são três blocos —
- * Módulos, Comportamento e o que Depende do servidor (só leitura, detectado
- * pelos mesmos leitores das telas de cada recurso). Os dois primeiros continuam
- * gravando pelos formulários de sempre; a lista de recursos é
- * `lib/recursos-opcionais/catalogo.ts`.
- */
+/** The screen where the installation owner decides HOW it behaves, without SSH. */
 export default async function Page() {
-  const usuario = await loadAuthUser();
-  if (!usuario?.is_platform_admin) notFound();
-  const idioma = usuario.idioma;
+  const user = await loadAuthUser();
+  if (!user?.is_platform_admin) notFound();
+  const idioma = user.idioma;
 
-  // O valor EFETIVO (linha acima, `.env` como piso): a tela mostra o que está
-  // valendo de verdade, e não o que a linha diria se ela existisse.
+  // The EFFECTIVE value (database row, `.env` as baseline): show what is
+  // actually in effect, not what the row would say if it existed.
   const admin = createAdminClient();
-  const [comportamento, ligados, servidor, assinatura, molde] = await Promise.all([
-    carregarComportamentoDaInstalacao(),
-    modulosLigados(admin),
-    detectarServidor(),
-    lerAssinaturaDasEntregas(admin),
-    lerMoldeDeIa(admin),
+  const [behavior, enabledModules, servidor, subscription, aiTemplate] = await Promise.all([
+    loadInstallationBehavior(),
+    loadEnabledModules(admin),
+    detectServer(),
+    readDeliverySignature(admin),
+    readAiTemplate(admin),
   ]);
-  // O molde de IA das empresas novas (migration 9096). Leitura que falhou vira
-  // "nenhum" na tela, com a lista travada: o seletor não oferece escolha sobre
-  // um estado que ninguém leu.
-  const moldeAtual = molde ?? null;
-  const [empresasDoMolde, resumoDoMolde] = await Promise.all([
-    molde === undefined ? Promise.resolve(null) : empresasParaMolde(admin, moldeAtual),
-    moldeAtual ? resumoDoMoldeNoBanco(admin, moldeAtual) : Promise.resolve(null),
+  // AI template for new companies (migration 9096). A failed read becomes
+  // "none" on screen, with the list disabled:
+  const currentTemplate = aiTemplate ?? null;
+  const [templateCompanies, templateSummary] = await Promise.all([
+    aiTemplate === undefined ? Promise.resolve(null) : companiesForTemplate(admin, currentTemplate),
+    currentTemplate ? databaseTemplateSummary(admin, currentTemplate) : Promise.resolve(null),
   ]);
-  // Spec da cobrança §7(h): o aviso de quantas o desligar libera só existe com ela ligada.
-  const suspensasPorCobranca = ligados.includes("cobranca") ? await contarSuspensasPorCobranca(admin) : 0;
-  // Módulo que ainda não se liga nesta versão só aparece se já estiver ligado
-  // (pelo banco): dá para desligar, e quem nunca ligou não vê interruptor que recusa.
-  const escondidos = MODULOS_AINDA_NAO_LIGAVEIS.filter((m) => !ligados.includes(m));
-  // `telefonia: null` porque esta tela é da INSTALAÇÃO: o sinal de telefonia é
-  // por organização (o tronco salvo) e não existe um "da instalação toda" para
-  // ler. `null` é "não lido", nunca "desligado".
-  const fontes = { modulos: ligados, settings: null, servidor, telefonia: null };
+  // Billing spec §7(h): the notice of how many disabling it releases appears only when enabled.
+  const suspendedForBilling = enabledModules.includes("cobranca") ? await countSuspendedForBilling(admin) : 0;
+  // A module not yet enableable in this version appears only if already enabled
+  // in the database: it can be disabled, and others do not see a toggle that rejects them.
+  const hiddenModules = MODULES_NOT_YET_ENABLEABLE.filter((m) => !enabledModules.includes(m));
+  // `telefonia: null` because this screen is for the INSTALLATION: telephony is
+  // configured per organization (the saved trunk), with no installation-wide value …
+  const sources = { modulos: enabledModules, settings: null, servidor, telefonia: null };
 
-  // Os módulos que NÃO se ligam por interruptor aqui (módulo de tabela, ADR-0002)
-  // aparecem com o caminho de onde se instalam — saem do catálogo, sem lista escrita.
-  const modulosDeOutraTela = RECURSOS_OPCIONAIS.filter(
+  // Modules NOT enabled with a toggle here (table modules, ADR-0002) appear with
+  // their installation path, derived from the catalog rather than a hard-coded list.
+  const modulesOnOtherScreen = OPTIONAL_FEATURES.filter(
     (r) =>
       r.nivel === "instalacao" &&
       r.modulo &&
-      !(MODULOS_OPCIONAIS_POR_FLAG as readonly ModuloOpcional[]).includes(r.modulo),
+      !(OPTIONAL_MODULES_BY_FLAG as readonly OptionalModule[]).includes(r.modulo),
   );
-  const outrasChaves = RECURSOS_OPCIONAIS.filter(
+  const otherKeys = OPTIONAL_FEATURES.filter(
     (r) => r.nivel === "instalacao" && !r.modulo && r.href !== "/admin/sistema",
   );
-  const doServidor = RECURSOS_OPCIONAIS.filter((r) => r.nivel === "servidor");
+  const serverResources = OPTIONAL_FEATURES.filter((r) => r.nivel === "servidor");
 
   return (
     <div className="space-y-8">
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Recursos opcionais", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Optional features", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
-            "Tudo o que se liga e desliga nesta instalação, num lugar só. Vale para todas as empresas hospedadas aqui.",
+          {translate(
+            "Everything that turns on and off in this installation, in one place. It applies to every company hosted here.",
             idioma,
           )}
         </p>
@@ -142,19 +105,19 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-modulos">
         <h2 id="bloco-modulos" className="text-lg font-semibold">
-          {traduzir("Módulos", idioma)}
+          {translate("Modules", idioma)}
         </h2>
-        <FormularioDeModulos ligados={ligados} escondidos={escondidos} suspensasPorCobranca={suspensasPorCobranca} />
-        {modulosDeOutraTela.length > 0 && (
+        <ModulesForm ligados={enabledModules} escondidos={hiddenModules} suspensasPorCobranca={suspendedForBilling} />
+        {modulesOnOtherScreen.length > 0 && (
           <ul className="space-y-3">
-            {modulosDeOutraTela.map((r) => {
-              const estado = estadoDoRecurso(r, fontes);
+            {modulesOnOtherScreen.map((r) => {
+              const resourceState = featureState(r, sources);
               return (
-                <LinhaDoRecurso
+                <FeatureRow
                   key={r.id}
                   recurso={r}
-                  estado={estado}
-                  rotuloDoEstado={traduzir(ROTULO_DO_ESTADO[estado], idioma)}
+                  estado={resourceState}
+                  rotuloDoEstado={translate(STATE_LABEL[resourceState], idioma)}
                   ajustar={r.href}
                   idioma={idioma}
                 />
@@ -166,26 +129,26 @@ export default async function Page() {
 
       <section className="space-y-3" aria-labelledby="bloco-comportamento">
         <h2 id="bloco-comportamento" className="text-lg font-semibold">
-          {traduzir("Comportamento", idioma)}
+          {translate("Behavior", idioma)}
         </h2>
-        <FormularioDeComportamento
-          inicial={comportamento}
+        <BehaviorForm
+          inicial={behavior}
           assinatura={
-            assinatura && {
-              assinadas: assinatura.assinadas,
-              ultimaAssinada: instanteLegivel(assinatura.ultimaAssinadaEm, tagDeIdioma(idioma)),
-              ultimaSemAssinatura: instanteLegivel(assinatura.ultimaSemAssinaturaEm, tagDeIdioma(idioma)),
+            subscription && {
+              assinadas: subscription.assinadas,
+              ultimaAssinada: formatInstant(subscription.ultimaAssinadaEm, tagDeIdioma(idioma)),
+              ultimaSemAssinatura: formatInstant(subscription.ultimaSemAssinaturaEm, tagDeIdioma(idioma)),
             }
           }
         />
-        <FormularioDoMoldeDeIa inicial={moldeAtual} empresas={empresasDoMolde} resumoInicial={resumoDoMolde} />
+        <AiTemplateForm inicial={currentTemplate} empresas={templateCompanies} resumoInicial={templateSummary} />
         <ul className="space-y-3">
-          {outrasChaves.map((r) => (
-            <LinhaDoRecurso
+          {otherKeys.map((r) => (
+            <FeatureRow
               key={r.id}
               recurso={r}
               estado="nao_verificado"
-              rotuloDoEstado={traduzir("Veja na tela dele", idioma)}
+              rotuloDoEstado={translate("See it on its own screen", idioma)}
               ajustar={r.href}
               idioma={idioma}
             />
@@ -196,24 +159,24 @@ export default async function Page() {
       <section className="space-y-3" aria-labelledby="bloco-servidor">
         <div className="space-y-1">
           <h2 id="bloco-servidor" className="text-lg font-semibold">
-            {traduzir("Depende do servidor", idioma)}
+            {translate("Depends on the server", idioma)}
           </h2>
           <p className="text-sm text-muted-foreground">
-            {traduzir(
-              "Só leitura. Estes dependem de credencial ou do arquivo de ambiente do servidor. Nenhum valor de segredo aparece aqui.",
+            {translate(
+              "Read-only. These depend on a credential or the server's environment file. No secret value appears here.",
               idioma,
             )}
           </p>
         </div>
         <ul className="space-y-3">
-          {doServidor.map((r) => {
-            const estado = estadoDoRecurso(r, fontes);
+          {serverResources.map((r) => {
+            const resourceState = featureState(r, sources);
             return (
-              <LinhaDoRecurso
+              <FeatureRow
                 key={r.id}
                 recurso={r}
-                estado={estado}
-                rotuloDoEstado={traduzir(ROTULO_NO_SERVIDOR[estado], idioma)}
+                estado={resourceState}
+                rotuloDoEstado={translate(SERVER_LABEL[resourceState], idioma)}
                 ajustar={r.href}
                 idioma={idioma}
               />
@@ -225,14 +188,14 @@ export default async function Page() {
   );
 }
 
-const SUSPENSA_POR_COBRANCA: TipoDeSuspensao = "cobranca";
+const SUSPENDED_FOR_BILLING: SuspensionType = "cobranca";
 
-/** Quantas empresas estão suspensas por falta de pagamento. `null` = a leitura falhou: a tela não afirma número que não leu. */
-async function contarSuspensasPorCobranca(db: SupabaseClient): Promise<number | null> {
+/** Number of companies suspended for nonpayment. `null` = read failed; the screen does not claim a number it did not read. */
+async function countSuspendedForBilling(db: SupabaseClient): Promise<number | null> {
   const { count, error } = await db
     .from("organizations")
     .select("id", { count: "exact", head: true })
     .eq("status", "suspended")
-    .eq("suspended_kind", SUSPENSA_POR_COBRANCA);
+    .eq("suspended_kind", SUSPENDED_FOR_BILLING);
   return error ? null : (count ?? 0);
 }

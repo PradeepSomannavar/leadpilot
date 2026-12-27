@@ -1,74 +1,26 @@
 /**
- * GET /api/v1/prospecting/:id/exportar — a LISTA DA CAMPANHA de volta para quem
- * opera, em CSV (issue #4360).
- *
- * ─── O que faltava ──────────────────────────────────────────────────────────
- *
- * A prospecção só importava: a busca no Maps e a planilha entram, a tela mostra
- * os candidatos, e não havia porta de saída. Quem buscou 80 empresas, iniciou a
- * campanha e quis a MESMA lista com outra estratégia (outro agente, outro
- * número, outra instrução) ficava sem caminho — nem para reusar aqui, nem para
- * levar a lista embora.
- *
- * ─── As duas listas (`?quem=`) ──────────────────────────────────────────────
- *
- * `nao_abordadas` (o padrão, e o único modo até esta versão): só quem ainda
- * pode ser abordado — o arquivo para reimportar aqui, porque quem já recebeu
- * mensagem é recusado pela triagem com "Contato já existe no CRM".
- *
- * `todas`: a lista INTEIRA da campanha, com a coluna `situacao` (respondeu,
- * abordada, envio não confirmado, não abordada ou fora da fila). A #4360
- * entregou só o primeiro modo e o botão sumia
- * quando todo mundo já tinha sido abordado: a campanha CONCLUÍDA, justamente a
- * que a pessoa quer reaproveitar para outra oferta, não tinha saída nenhuma. A
- * coluna `situacao` é o que tira do arquivo a promessa falsa que fez a #4360
- * cortar as abordadas: ela diz o que aconteceu com cada empresa.
- *
- * Nos DOIS modos não sai quem pediu para parar, ficha pessoal nem quem teve os
- * dados apagados (decisão D13; régua em `lib/prospecting/exportar.ts`,
- * `motivoForaDaLista`). O contato é achado pelo vínculo da linha e pelo
- * telefone, nas duas grafias do nono dígito, na ficha ou como telefone extra.
- *
- * `?resumo=1` devolve a CONTAGEM em JSON, com a mesma leitura e a mesma régua
- * do arquivo: é o que a tela mostra no menu, e por isso o número do menu e o
- * arquivo não divergem. Contar não é exportar e não vai para a auditoria.
- *
- * ─── Por que CSV e não "duplicar campanha" ──────────────────────────────────
- *
- * MEDIDO: `prospecting_candidates` tem `unique (organization_id, place_id)` e o
- * índice `prospecting_phone_once_org on (organization_id, phone)`
- * (`supabase/baseline.sql:35628`). A mesma empresa só pode estar em UMA campanha
- * por organização: copiar as linhas para uma campanha nova passa pelo
- * `insert ... on conflict do nothing` de `gravarCandidatos` e grava zero linha,
- * sem erro. Duplicar exige decisão de produto sobre essa unicidade — e sobre o
- * contato/negócio que o modo `on_start` cria para a fila inteira ao iniciar. O
- * PR da fatia declara a medição; esta rota entrega a saída que não depende dela.
- *
- * ─── É LEITURA ──────────────────────────────────────────────────────────────
- *
- * Só `select`: nenhum contato, campanha ou candidato é criado. Exportar é
- * devolver o que a tela mostra — o registro de que a lista saiu fica na
- * auditoria (`prospecting.exported`), com CONTAGEM, nunca com o conteúdo.
+ * GET /api/v1/prospecting/:id/exportar — returns the CAMPAIGN LIST to the
+ * operator as CSV (issue #4360).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { idiomaDaOrganizacao } from "@/lib/prospecting/idioma";
+import { organizationLanguage } from "@/lib/prospecting/language";
 import {
-  LISTAS,
-  csvDaLista,
-  entraNaLista,
-  nomeDoArquivoDaLista,
-  resumoDaLista,
-  type QualLista,
-} from "@/lib/prospecting/exportar";
-import { TETO_DA_LEITURA, lerListaDaCampanha } from "@/lib/prospecting/exportar-leitura";
+  LISTS,
+  listCsv,
+  qualifiesForList,
+  listFilename,
+  listSummary,
+  type ListChoice,
+} from "@/lib/prospecting/export";
+import { READ_CAP, readCampaignList } from "@/lib/prospecting/export-read";
 
 export const dynamic = "force-dynamic";
 
@@ -77,19 +29,17 @@ const headers = { "Cache-Control": "no-store" };
 
 type RouteCtx = { params: Promise<{ id: string }> };
 
-/** Recusa por lista: cada uma diz o que a pessoa vê no arquivo que pediu. */
-const SEM_EMPRESA: Record<QualLista, string> = {
+/** Rejection by list: each message explains what the requested file contains. */
+const NO_COMPANIES: Record<ListChoice, string> = {
   nao_abordadas:
-    "Nenhuma empresa desta campanha ainda pode ser abordada — não há lista para baixar. Quem já recebeu mensagem fica de fora do arquivo.",
+    "No company in this campaign can be approached yet — there's no list to download. Those who already received a message are left out of the file.",
   todas:
-    "Nenhuma empresa desta campanha pode sair no arquivo: quem pediu para parar, contato pessoal e quem teve os dados apagados ficam de fora.",
+    "No company in this campaign can go in the file: those who asked to stop, personal contacts and those whose data was deleted are left out.",
 };
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
-  // A MESMA porta do resto da prospecção (sessão de admin ou token com leitura):
-  // a lista de empresas é a base da área, e a saída dela não pode ser mais
-  // aberta que a entrada.
+  // Use the SAME access path as the rest of prospecting (admin session or read token):
   const auth = await resolveAuthDual(req, {
     requestId,
     resource: "prospecting",
@@ -98,56 +48,50 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   });
   if (!auth.ok) return auth.response;
 
-  // TETO DO TOKEN (#1999). Exportar é leitura e o teto se chama "de escrita",
-  // mas o que ele conta é a chamada feita com Bearer — e a cerca
-  // `rotas-bearer-aplicam-teto-de-escrita` cobra o par chamada+return em TODA
-  // rota que chama `resolveAuthDual`, sem distinguir método: quando o proxy
-  // não decide (a porta abaixo), nada a montante conta a chamada. Mesmo
-  // recurso de `prospecting/route.ts`: a cota é da área, não da rota.
-  const teto = await tetoDeEscritaDoToken(auth, "prospecting", requestId);
-  if (teto) return teto;
+  // TOKEN LIMIT (#1999). Export is read-only and the limit is called "write",
+  // but it counts calls made with Bearer; the guard applies before the query.
+  const limitResponse = await tokenWriteLimit(auth, "prospecting", requestId);
+  if (limitResponse) return limitResponse;
 
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "Campanha inválida.", 400, { requestId, headers });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "Invalid campaign.", 400, { requestId, headers });
 
-  const pedida = req.nextUrl.searchParams.get("quem") ?? "nao_abordadas";
-  if (!(LISTAS as readonly string[]).includes(pedida))
-    return fail("validation_failed", "Lista inválida: use 'nao_abordadas' ou 'todas'.", 422, {
+  const requestedList = req.nextUrl.searchParams.get("quem") ?? "nao_abordadas";
+  if (!(LISTS as readonly string[]).includes(requestedList))
+    return fail("validation_failed", "Invalid list: use 'nao_abordadas' or 'todas'.", 422, {
       requestId,
       headers,
     });
-  const quem = pedida as QualLista;
-  const soResumo = req.nextUrl.searchParams.get("resumo") === "1";
+  const actor = requestedList as ListChoice;
+  const summaryOnly = req.nextUrl.searchParams.get("resumo") === "1";
 
   const org = auth.organizationId;
   const db = getRequestPool();
 
-  // Organização vem da AUTENTICAÇÃO, nunca da URL: campanha de outra conta é
-  // "não encontrada", e não 403 (que já diria que ela existe).
-  const campanha = (
+  // Get the organization from AUTHENTICATION, never the URL: a campaign from
+  // another account is "not found", not 403 (which would reveal that it exists).
+  const campaign = (
     await db.query<{ id: string; name: string }>(
       "select id,name from prospecting_campaigns where organization_id=$1 and id=$2",
       [org, id],
     )
   ).rows[0];
-  if (!campanha)
-    return fail("not_found", "Campanha não encontrada.", 404, { requestId, headers });
+  if (!campaign)
+    return fail("not_found", "Campaign not found.", 404, { requestId, headers });
 
-  // As linhas e os contatos do CRM delas (pelo vínculo e pelo telefone), com a
-  // organização filtrada em cada ponta: este pool passa por cima da RLS. A
-  // leitura mora em `exportar-leitura.ts` para o invariante de banco chamá-la.
-  const candidatos = await lerListaDaCampanha(db, org, campanha.id, TETO_DA_LEITURA);
-  const resumo = resumoDaLista(candidatos);
-  const truncada = resumo.total >= TETO_DA_LEITURA;
+  // Read the rows and their CRM contacts (by link and phone), filtering the
+  // organization at each step: this pool bypasses RLS.
+  const candidates = await readCampaignList(db, org, campaign.id, READ_CAP);
+  const summary = listSummary(candidates);
+  const truncated = summary.total >= READ_CAP;
 
-  if (soResumo) return ok({ ...resumo, truncada }, { requestId, headers });
+  if (summaryOnly) return ok({ ...summary, truncada: truncated }, { requestId, headers });
 
-  const saem = candidatos.filter((c) => entraNaLista(c, quem));
-  if (saem.length === 0)
-    // Arquivo só com cabeçalho não explica nada a quem abriu a planilha; a tela
-    // também não oferece a lista vazia. O estado é que não tem o que exportar,
-    // não o pedido.
-    return fail("validation_failed", SEM_EMPRESA[quem], 422, { requestId, headers });
+  const exportedRows = candidates.filter((c) => qualifiesForList(c, actor));
+  if (exportedRows.length === 0)
+    // A header-only file explains nothing to the person opening the spreadsheet;
+    // the UI also does not offer an empty list.
+    return fail("validation_failed", NO_COMPANIES[actor], 422, { requestId, headers });
 
   await audit({
     action: "prospecting.exported",
@@ -155,38 +99,37 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     actorUserId: auth.actor.type === "user" ? auth.actor.id : null,
     actorApiTokenId: auth.apiTokenId ?? null,
     resourceType: "prospecting",
-    resourceId: campanha.id,
+    resourceId: campaign.id,
     requestId,
     metadata: {
-      campaign_id: campanha.id,
-      quem,
-      total: resumo.total,
-      nao_abordadas: resumo.nao_abordadas,
-      todas: resumo.todas,
-      fora_da_lista: resumo.fora_da_lista,
+      campaign_id: campaign.id,
+      quem: actor,
+      total: summary.total,
+      nao_abordadas: summary.nao_abordadas,
+      todas: summary.todas,
+      fora_da_lista: summary.fora_da_lista,
     },
   });
 
-  // A situação sai no idioma da ORGANIZAÇÃO, a mesma régua do que a prospecção
-  // manda para fora (`lib/prospecting/idioma.ts`); os nomes das colunas ficam
-  // como o importador os reconhece.
-  const idioma: Idioma = quem === "todas" ? await idiomaDaOrganizacao(db, org) : "pt-BR";
-  const csv = csvDaLista(saem, {
-    comSituacao: quem === "todas",
-    rotuloDaSituacao: (s) => traduzir(s, idioma),
+  // Render status in the ORGANIZATION'S language, matching outbound prospecting
+  // (`lib/prospecting/language.ts`).
+  const idioma: Idioma = actor === "todas" ? await organizationLanguage(db, org) : "en";
+  const csv = listCsv(exportedRows, {
+    comSituacao: actor === "todas",
+    rotuloDaSituacao: (s) => translate(s, idioma),
   });
 
-  return comIdDaRequisicao(
+  return withRequestId(
     new Response(csv, {
       status: 200,
       headers: {
-        // `;` + BOM + CRLF: o que o Excel em português abre em colunas e o que a
-        // importação de planilha lê de volta (mesmo formato do "Baixar modelo").
+        // `;` + BOM + CRLF: Portuguese Excel opens this in columns, and the
+        // spreadsheet importer reads it back (same format as "Download template").
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="${nomeDoArquivoDaLista(campanha.name, new Date(), quem)}"`,
+        "Content-Disposition": `attachment; filename="${listFilename(campaign.name, new Date(), actor)}"`,
         "Cache-Control": "no-store",
         "X-Request-Id": requestId,
-        ...(truncada ? { "X-Lista-Truncada": "true" } : {}),
+        ...(truncated ? { "X-Lista-Truncada": "true" } : {}),
       },
     }),
     requestId,

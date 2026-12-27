@@ -1,16 +1,3 @@
-/**
- * O fluxo publicado que não dispara vira aviso — e o aviso some quando o
- * problema some.
- *
- * Os dois casos que mais importam:
- *
- *  • **`manual` e `webhook` ficam de fora.** Eles funcionam sem agente nenhum;
- *    avisar sobre eles seria alarme falso, e alarme falso é o que ensina uma
- *    equipe a ignorar o alarme verdadeiro. Sem este caso, "avisa sobre tudo que
- *    está publicado" passaria.
- *  • **O aviso FECHA sozinho.** Quem consertou não pode ficar com um aviso
- *    permanente pedindo algo já feito. É a metade do laço que costuma faltar.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -23,10 +10,10 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { GET } from "./route";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
-const OUTRA_ORG = "22222222-2222-4222-8222-222222222222";
-const AGENTE = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "22222222-2222-4222-8222-222222222222";
+const AGENT = "33333333-3333-4333-8333-333333333333";
 
-interface Ponteiro {
+interface Pointer {
   id: string;
   organization_id: string;
   name: string;
@@ -39,36 +26,31 @@ interface Capturado {
   resolvidos: Array<Record<string, unknown>>;
 }
 
-/**
- * Client fake das três tabelas que a rota toca. `armados` é o que o gate real
- * leria de `ai_agent_versions` — a rota usa o adaptador de produção, então o
- * formato aqui é o da tabela, não o do gate.
- */
 function admin(opts: {
-  ponteiros: Ponteiro[];
+  ponteiros: Pointer[];
   followupPorOrg?: Record<string, unknown>;
   avisoAbertoDe?: Set<string>;
   versoes?: Array<{ id: string; graph: unknown }>;
   cap: Capturado;
 }) {
-  const { ponteiros, followupPorOrg = {}, avisoAbertoDe = new Set<string>(), versoes = [], cap } = opts;
+  const { ponteiros: pointers, followupPorOrg: followupByOrg = {}, avisoAbertoDe: openNoticeFor = new Set<string>(), versoes: versions = [], cap } = opts;
   return {
-    from(tabela: string) {
-      if (tabela === "followup_flow_pointers") {
+    from(table: string) {
+      if (table === "followup_flow_pointers") {
         return {
           select: () => ({
-            eq: () => ({ limit: async () => ({ data: ponteiros, error: null }) }),
+            eq: () => ({ limit: async () => ({ data: pointers, error: null }) }),
           }),
         };
       }
-      if (tabela === "followup_flow_versions") {
+      if (table === "followup_flow_versions") {
         return {
           select: () => ({
-            in: async () => ({ data: versoes, error: null }),
+            in: async () => ({ data: versions, error: null }),
           }),
         };
       }
-      if (tabela === "ai_agent_versions") {
+      if (table === "ai_agent_versions") {
         const c: Record<string, unknown> = {
           eq: (col: string, val: unknown) => {
             if (col === "organization_id") {
@@ -77,9 +59,9 @@ function admin(opts: {
             return c;
           },
           then: (r: (v: unknown) => unknown) => {
-            const followup = followupPorOrg[c.__org as string];
+            const followup = followupByOrg[c.__org as string];
             return Promise.resolve({
-              data: followup ? [{ agent_id: AGENTE, followup }] : [],
+              data: followup ? [{ agent_id: AGENT, followup }] : [],
               error: null,
             }).then(r);
           },
@@ -87,20 +69,20 @@ function admin(opts: {
         return { select: () => c };
       }
       // agent_inbox_items
-      let refAtual: string | null = null;
-      const consulta: Record<string, unknown> = {
+      let currentRef: string | null = null;
+      const query: Record<string, unknown> = {
         eq: (col: string, val: unknown) => {
-          if (col === "ref_id") refAtual = val as string;
-          return consulta;
+          if (col === "ref_id") currentRef = val as string;
+          return query;
         },
         maybeSingle: async () => ({
-          data: refAtual && avisoAbertoDe.has(refAtual) ? { id: `aviso-${refAtual}` } : null,
+          data: currentRef && openNoticeFor.has(currentRef) ? { id: `aviso-${currentRef}` } : null,
         }),
       };
       return {
-        select: () => consulta,
-        insert: async (linha: Record<string, unknown>) => {
-          cap.avisos.push(linha);
+        select: () => query,
+        insert: async (row: Record<string, unknown>) => {
+          cap.avisos.push(row);
           return { error: null };
         },
         update: (patch: Record<string, unknown>) => {
@@ -118,24 +100,24 @@ function admin(opts: {
   };
 }
 
-const vazio = (): Capturado => ({ avisos: [], resolvidos: [] });
+const emptyCapture = (): Capturado => ({ avisos: [], resolvidos: [] });
 const req = () => new NextRequest("http://localhost/x", { headers: { authorization: "Bearer segredo" } });
-const fluxo = (id: string, kind: string, org = ORG, name = `Fluxo ${id}`): Ponteiro => ({
+const flow = (id: string, kind: string, org = ORG, name = `Fluxo ${id}`): Pointer => ({
   id,
   organization_id: org,
   name,
   trigger_config: kind === "stage_change" ? { kind, params: { stage_id: id } } : { kind },
 });
-/** O que o gate real lê quando um agente publicado arma estes ponteiros. */
-const arma = (...ids: string[]) => ({ enabled: true, flow_pointer_ids: ids });
+/** What the real gate reads when a published agent arms these pointers. */
+const arm = (...ids: string[]) => ({ enabled: true, flow_pointer_ids: ids });
 
 beforeEach(() => vi.clearAllMocks());
 
 describe("GET /api/v1/cron/followup-sem-agente", () => {
-  it("abre aviso para o fluxo automático que nenhum agente arma", async () => {
-    const cap = vazio();
+  it("opens a notice for the automatic flow that no agent arms", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
-      admin({ ponteiros: [fluxo("f1", "silence", ORG, "Consulta · retomar quem sumiu")], cap }) as never,
+      admin({ ponteiros: [flow("f1", "silence", ORG, "Consulta · retomar quem sumiu")], cap }) as never,
     );
 
     const res = await GET(req());
@@ -150,36 +132,36 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
       ref_kind: "followup_flow",
       ref_id: "f1",
     });
-    // O aviso NOMEIA o fluxo e diz quando ele dispararia: sem isso, quem tem
-    // quatro modelos instalados não sabe qual está parado.
+    // The notice NAMES the flow and says when it would trigger: without that, whoever has
+    // four installed models doesn't know which one is stopped.
     expect(cap.avisos[0]!.title).toContain("Consulta · retomar quem sumiu");
-    expect(cap.avisos[0]!.body).toContain("sem o contato responder");
-    expect(cap.avisos[0]!.body).toContain("follow-ups que arma");
+    expect(cap.avisos[0]!.body).toContain("after a while without the contact replying");
+    expect(cap.avisos[0]!.body).toContain("Open AI › Agents, choose the agent that serves this number, check «Consulta · retomar quem sumiu» under \"follow-ups it arms\" and publish the version.");
   });
 
   it.each([
-    ["stage_change", "entra numa etapa do funil"],
-    ["case_opened", "atendimento é aberto"],
-    ["appointment_no_show", "não compareceu"],
-    ["inbound_after_silence", "volta a escrever"],
-    ["lead_created", "negócio nasce"],
-  ])("também vigia o gatilho %s, e diz em português quando ele dispararia", async (kind, frase) => {
-    const cap = vazio();
+    ["stage_change", "enters a pipeline stage"],
+    ["case_opened", "conversation is opened"],
+    ["appointment_no_show", "didn't show up"],
+    ["inbound_after_silence", "writes again"],
+    ["lead_created", "deal is created"],
+  ])("also watches trigger %s and explains when it would fire", async (kind, phrase) => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
-      admin({ ponteiros: [fluxo("f1", kind)], cap }) as never,
+      admin({ ponteiros: [flow("f1", kind)], cap }) as never,
     );
 
     await GET(req());
     expect(cap.avisos).toHaveLength(1);
-    expect(cap.avisos[0]!.body).toContain(frase);
+    expect(cap.avisos[0]!.body).toContain(phrase);
   });
 
   it.each(["manual", "webhook"])(
-    "NÃO avisa sobre o fluxo %s — ele funciona sem agente, e o alarme seria falso",
+    "does NOT flag flow %s — it works without an agent, so the alert would be false",
     async (kind) => {
-      const cap = vazio();
+      const cap = emptyCapture();
       vi.mocked(createAdminClient).mockReturnValue(
-        admin({ ponteiros: [fluxo("f1", kind)], cap }) as never,
+        admin({ ponteiros: [flow("f1", kind)], cap }) as never,
       );
 
       const res = await GET(req());
@@ -188,12 +170,12 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     },
   );
 
-  it("não avisa quando um agente publicado arma o fluxo", async () => {
-    const cap = vazio();
+  it("does not notify when a published agent arms the flow", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
-        ponteiros: [fluxo("f1", "silence")],
-        followupPorOrg: { [ORG]: arma("f1") },
+        ponteiros: [flow("f1", "silence")],
+        followupPorOrg: { [ORG]: arm("f1") },
         cap,
       }) as never,
     );
@@ -203,11 +185,11 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.avisos).toEqual([]);
   });
 
-  it("NÃO avisa sobre o fluxo automático cujo grafo é só texto fixo — ele dispara sem agente", async () => {
-    const cap = vazio();
+  it("does NOT notify about the automatic flow whose graph is only fixed text — it fires without an agent", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
-        ponteiros: [{ ...fluxo("f1", "silence", ORG, "Resposta automática"), active_version_id: "v1" }],
+        ponteiros: [{ ...flow("f1", "silence", ORG, "Resposta automática"), active_version_id: "v1" }],
         versoes: [
           {
             id: "v1",
@@ -228,11 +210,11 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.avisos).toEqual([]);
   });
 
-  it("FECHA o aviso quando o grafo passa a ser só texto fixo", async () => {
-    const cap = vazio();
+  it("CLOSES the notice when the graph becomes only fixed text", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
-        ponteiros: [{ ...fluxo("f1", "silence"), active_version_id: "v1" }],
+        ponteiros: [{ ...flow("f1", "silence"), active_version_id: "v1" }],
         versoes: [
           {
             id: "v1",
@@ -254,12 +236,12 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.resolvidos).toEqual([{ status: "resolved" }]);
   });
 
-  it("FECHA o aviso quando o vínculo com o agente aparece — o laço se completa", async () => {
-    const cap = vazio();
+  it("CLOSES the notice when the link to the agent appears — the loop closes", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
-        ponteiros: [fluxo("f1", "silence")],
-        followupPorOrg: { [ORG]: arma("f1") },
+        ponteiros: [flow("f1", "silence")],
+        followupPorOrg: { [ORG]: arm("f1") },
         avisoAbertoDe: new Set(["f1"]),
         cap,
       }) as never,
@@ -270,10 +252,10 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.resolvidos).toEqual([{ status: "resolved" }]);
   });
 
-  it("não abre um segundo aviso enquanto o primeiro está aberto", async () => {
-    const cap = vazio();
+  it("does not open a second notice while the first is open", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
-      admin({ ponteiros: [fluxo("f1", "silence")], avisoAbertoDe: new Set(["f1"]), cap }) as never,
+      admin({ ponteiros: [flow("f1", "silence")], avisoAbertoDe: new Set(["f1"]), cap }) as never,
     );
 
     const res = await GET(req());
@@ -281,28 +263,28 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(cap.avisos).toEqual([]);
   });
 
-  it("o agente de uma organização não arma o fluxo de outra", async () => {
-    const cap = vazio();
+  it("one organization's agent does not arm another's flow", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
-        ponteiros: [fluxo("f1", "silence", OUTRA_ORG)],
-        // O vínculo existe, mas na organização errada.
-        followupPorOrg: { [ORG]: arma("f1") },
+        ponteiros: [flow("f1", "silence", OTHER_ORG)],
+        // The link exists, but in the wrong organization.
+        followupPorOrg: { [ORG]: arm("f1") },
         cap,
       }) as never,
     );
 
     await GET(req());
     expect(cap.avisos).toHaveLength(1);
-    expect(cap.avisos[0]).toMatchObject({ organization_id: OUTRA_ORG, ref_id: "f1" });
+    expect(cap.avisos[0]).toMatchObject({ organization_id: OTHER_ORG, ref_id: "f1" });
   });
 
-  it("rodada que não mexeu em nada NÃO audita", async () => {
+  it("a run that touched nothing does NOT audit", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
       admin({
-        ponteiros: [fluxo("f1", "silence")],
-        followupPorOrg: { [ORG]: arma("f1") },
-        cap: vazio(),
+        ponteiros: [flow("f1", "silence")],
+        followupPorOrg: { [ORG]: arm("f1") },
+        cap: emptyCapture(),
       }) as never,
     );
 
@@ -310,9 +292,9 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("rodada que abriu ou fechou aviso audita com os dois números", async () => {
+  it("a run that opened or closed a notice audits with both numbers", async () => {
     vi.mocked(createAdminClient).mockReturnValue(
-      admin({ ponteiros: [fluxo("f1", "silence")], cap: vazio() }) as never,
+      admin({ ponteiros: [flow("f1", "silence")], cap: emptyCapture() }) as never,
     );
 
     await GET(req());
@@ -324,8 +306,8 @@ describe("GET /api/v1/cron/followup-sem-agente", () => {
     );
   });
 
-  it("sem o segredo do cron, 403 e nenhuma leitura", async () => {
-    const cap = vazio();
+  it("without the cron secret, 403 and no reads", async () => {
+    const cap = emptyCapture();
     vi.mocked(createAdminClient).mockReturnValue(admin({ ponteiros: [], cap }) as never);
 
     const res = await GET(new NextRequest("http://localhost/x"));

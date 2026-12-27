@@ -1,23 +1,13 @@
-/**
- * Shared handler: change a member's role (G2-02).
- *
- * Canonical route: PATCH /api/v1/team/[user_id]
- * Alias (EPIC-09, kept for existing callers): PATCH /api/v1/team/[user_id]/role
- *
- * Guardrails:
- *  - Caller must be admin of the active org (requireRole, spec 13 §4).
- *  - Cannot demote the last remaining admin (count check before write).
- *  - Cannot change role of a revoked member.
- */
+/** Shared handler: change a member's role (G2-02). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { changeRoleSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,7 +21,7 @@ export async function changeMemberRole(
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
   const { user: authUser, org: activeOrg } = authz;
-  const t = (texto: string) => traduzir(texto, authUser.idioma);
+  const t = (text: string) => translate(text, authUser.idioma);
 
   let input;
   try {
@@ -55,9 +45,9 @@ export async function changeMemberRole(
     .eq("user_id", targetUserId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!target) return fail("not_found", t("Membro não encontrado."), 404, { requestId });
+  if (!target) return fail("not_found", t("Member not found."), 404, { requestId });
   if (target.revoked_at) {
-    return fail("state_conflict", t("Membro está revogado."), 409, { requestId });
+    return fail("state_conflict", t("Member access is revoked."), 409, { requestId });
   }
 
   if (target.role === "admin" && input.role !== "admin") {
@@ -71,18 +61,16 @@ export async function changeMemberRole(
     if ((count ?? 0) <= 1) {
       return fail(
         "state_conflict",
-        t("Não é possível rebaixar o último admin do tenant."),
+        t("Can't demote the tenant's last admin."),
         409,
         { requestId },
       );
     }
   }
 
-  // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no
-  // meio do UPDATE e o guarda de novo. A invalidação de baixo, depois do
-  // commit, cobre o intervalo que sobra.
-  invalidarUsuario(targetUserId);
+  // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
+  // that updates "live" (event → `router.refresh`) asks for the old value in …
+  invalidateUser(targetUserId);
 
   const { error: updErr } = await supabase
     .from("user_organizations")
@@ -90,9 +78,9 @@ export async function changeMemberRole(
     .eq("id", target.id);
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
 
-  // #3696: papel novo vale a partir da PRÓXIMA requisição. Sem isto, uma
-  // promoção (ou um rebaixamento) ficaria até 30 s atrás do cache.
-  invalidarUsuario(targetUserId);
+  // #3696: the new role applies from the NEXT request on. Without this, a
+  // promotion (or a demotion) would stay up to 30 s behind the cache.
+  invalidateUser(targetUserId);
 
   await audit({
     action: "team.role_changed",

@@ -6,14 +6,14 @@ import { toast } from "sonner";
 import { useT } from "@/hooks/i18n/useT";
 
 const ERROR_MESSAGES: Record<string, string> = {
-  not_configured: "Integração não configurada — configure as credenciais em .env.local.",
-  invalid_state: "Sessão de autorização expirou. Tente novamente.",
-  missing_code: "Resposta da Nuvemshop incompleta — code ausente.",
-  token_exchange_failed: "Não foi possível trocar o code pelo access token.",
-  invalid_token_response: "Resposta inesperada da Nuvemshop.",
-  network_error: "Falha de rede ao contatar a Nuvemshop.",
-  encrypt_failed: "Falha ao criptografar o token. Verifique NUVEMSHOP_OAUTH_ENCRYPTION_KEY.",
-  db_upsert_failed: "Falha ao gravar a integração no banco.",
+  not_configured: "Integration not set up — set the credentials in .env.local.",
+  invalid_state: "The authorization session expired. Try again.",
+  missing_code: "Incomplete response from Nuvemshop — code missing.",
+  token_exchange_failed: "Couldn't exchange the code for the access token.",
+  invalid_token_response: "Unexpected response from Nuvemshop.",
+  network_error: "Network failure contacting Nuvemshop.",
+  encrypt_failed: "Failed to encrypt the token. Check NUVEMSHOP_OAUTH_ENCRYPTION_KEY.",
+  db_upsert_failed: "Failed to save the integration in the database.",
 };
 
 export function StatusToast() {
@@ -30,7 +30,7 @@ export function StatusToast() {
     handled.current = true;
 
     if (ok) {
-      toast.success(t("Nuvemshop conectada com sucesso."));
+      toast.success(t("Nuvemshop connected successfully."));
     } else if (error) {
       toast.error(t(ERROR_MESSAGES[error] ?? `Erro: ${error}`));
     }

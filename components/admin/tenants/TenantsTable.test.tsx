@@ -1,16 +1,3 @@
-/**
- * Os atalhos da linha da listagem de tenants (#2778): três botões de ícone em
- * TODA linha, e o terceiro deles reage ao `status` que a própria linha já traz.
- *
- * Por que pela TABELA e não pelo componente de ações: a prova da issue é
- * "na listagem, toda linha tem os três botões". Testar o componente isolado
- * deixaria a regressão de montagem (alguém esquecer de renderizar as ações na
- * célula) passando em verde.
- *
- * A assimetria é o assunto: Acompanhar e Editar NAVEGAM (link, href conferível),
- * Suspender é AÇÃO com diálogo na própria lista — por isso este teste também
- * guarda que cancelar não dispara a mutation e que a linha segue na tela.
- */
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -24,10 +11,6 @@ vi.mock("@/hooks/useSuspendTenant", () => ({
 }));
 
 import { TenantsTable } from "./TenantsTable";
-
-// ---------------------------------------------------------------------------
-// Fixtures
-// ---------------------------------------------------------------------------
 
 function linha(parcial: Partial<AdminTenantRow>): AdminTenantRow {
   return {
@@ -58,51 +41,43 @@ function montar(...data: AdminTenantRow[]) {
   );
 }
 
-// ---------------------------------------------------------------------------
-// (a) Os três botões existem em toda linha, com aria-label e title em PT-BR
-// ---------------------------------------------------------------------------
-
-describe("atalhos da linha — os três botões", () => {
-  it("aparecem em toda linha, cada um com aria-label e title em português", () => {
+describe("row shortcuts — the three buttons", () => {
+  it("appear on every row, each with an English aria-label and title", () => {
     montar(
       linha({}),
       linha({ id: "22222222-2222-4222-8222-222222222222", display_name: "Beta" }),
     );
 
     // Duas linhas × três botões — o "toda linha" da prova 1.
-    expect(screen.getAllByLabelText(/^Acompanhar a saúde de /)).toHaveLength(2);
-    expect(screen.getAllByLabelText(/^Editar os dados de /)).toHaveLength(2);
-    expect(screen.getAllByLabelText(/^Suspender /)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Check the health of (Acme|Beta)$/)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Edit the data of (Acme|Beta)$/)).toHaveLength(2);
+    expect(screen.getAllByLabelText(/^Suspend (Acme|Beta)$/)).toHaveLength(2);
 
-    const acompanhamento = screen.getByLabelText("Acompanhar a saúde de Acme");
-    expect(acompanhamento).toHaveAttribute("title", "Acompanhar a saúde de Acme");
+    const acompanhamento = screen.getByLabelText("Check the health of Acme");
+    expect(acompanhamento).toHaveAttribute("title", "Check the health of Acme");
 
-    const edicao = screen.getByLabelText("Editar os dados de Acme");
-    expect(edicao).toHaveAttribute("title", "Editar os dados de Acme");
+    const edicao = screen.getByLabelText("Edit the data of Acme");
+    expect(edicao).toHaveAttribute("title", "Edit the data of Acme");
 
-    const suspensao = screen.getByLabelText("Suspender Acme");
-    expect(suspensao).toHaveAttribute("title", "Suspender Acme");
+    const suspensao = screen.getByLabelText("Suspend Acme");
+    expect(suspensao).toHaveAttribute("title", "Suspend Acme");
     // Ícone só: o rótulo acessível é a ÚNICA coisa que o leitor de tela anuncia.
     expect(suspensao.tagName).toBe("BUTTON");
   });
 
-  it("Acompanhar e Editar NAVEGAM: são links para a página certa do tenant", () => {
+  it("Acompanhar and Editar NAVIGATE: links to the correct tenant page", () => {
     montar(linha({}));
 
-    const acompanhamento = screen.getByLabelText("Acompanhar a saúde de Acme");
+    const acompanhamento = screen.getByLabelText("Check the health of Acme");
     expect(acompanhamento).toHaveAttribute("href", "/admin/tenants/11111111-1111-4111-8111-111111111111/health");
 
-    const edicao = screen.getByLabelText("Editar os dados de Acme");
+    const edicao = screen.getByLabelText("Edit the data of Acme");
     expect(edicao).toHaveAttribute("href", "/admin/tenants/11111111-1111-4111-8111-111111111111");
   });
 });
 
-// ---------------------------------------------------------------------------
-// (b) O botão reage ao status: suspended → Reativar, e NUNCA Suspender
-// ---------------------------------------------------------------------------
-
-describe("o botão de ciclo de vida reage ao status da linha", () => {
-  it("tenant suspenso mostra Reativar e não mostra Suspender", () => {
+describe("the lifecycle button responds to the row's status", () => {
+  it("a suspended tenant shows Reativar, not Suspender", () => {
     montar(
       linha({
         id: "33333333-3333-4333-8333-333333333333",
@@ -112,11 +87,11 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
       }),
     );
 
-    expect(screen.getByLabelText(/Reativar/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/^Suspender/)).toBeNull();
+    expect(screen.getByLabelText(/Reactivate/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Suspend /)).toBeNull();
   });
 
-  it("suspensão por falta de pagamento NÃO oferece Reativar: o atalho leva à ficha", () => {
+  it("suspension for nonpayment does NOT offer Reativar: the shortcut leads to the record", () => {
     // A rota /reactivate recusa esta com 409 `suspensao_de_cobranca`; a saída é
     // o card Cobrança da ficha (Dar prazo / Tornar isenta).
     montar(
@@ -129,30 +104,26 @@ describe("o botão de ciclo de vida reage ao status da linha", () => {
       }),
     );
 
-    expect(screen.queryByLabelText(/Reativar/)).toBeNull();
-    expect(screen.queryByLabelText(/^Suspender/)).toBeNull();
-    expect(screen.getByLabelText("Suspensa por falta de pagamento — Zeta")).toHaveAttribute(
+    expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
+    expect(screen.queryByLabelText(/^Suspend /)).toBeNull();
+    expect(screen.getByLabelText("Suspended for non-payment — Zeta")).toHaveAttribute(
       "href",
       "/admin/tenants/77777777-7777-4777-8777-777777777777",
     );
   });
 
-  it("tenant ativo mantém Suspender (e a lista continua com os outros dois)", () => {
+  it("an active tenant keeps Suspender (and the list retains the other two)", () => {
     montar(linha({}));
 
-    expect(screen.getByLabelText(/^Suspender/)).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Reativar/)).toBeNull();
-    expect(screen.getByLabelText(/Acompanhar/)).toBeInTheDocument();
-    expect(screen.getByLabelText(/Editar/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Suspend Acme")).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
+    expect(screen.getByLabelText("Check the health of Acme")).toBeInTheDocument();
+    expect(screen.getByLabelText("Edit the data of Acme")).toBeInTheDocument();
   });
 });
 
-// ---------------------------------------------------------------------------
-// (c) redacted: NENHUM dos três
-// ---------------------------------------------------------------------------
-
-describe("tenant redigido", () => {
-  it("não oferece nenhum dos três atalhos", () => {
+describe("redacted tenant", () => {
+  it("offers none of the three shortcuts", () => {
     montar(
       linha({
         id: "44444444-4444-4444-8444-444444444444",
@@ -162,13 +133,13 @@ describe("tenant redigido", () => {
       }),
     );
 
-    expect(screen.queryByLabelText(/Acompanhar/)).toBeNull();
-    expect(screen.queryByLabelText(/Editar/)).toBeNull();
-    expect(screen.queryByLabelText(/Suspender/)).toBeNull();
-    expect(screen.queryByLabelText(/Reativar/)).toBeNull();
+    expect(screen.queryByLabelText(/^Check the health of /)).toBeNull();
+    expect(screen.queryByLabelText(/^Edit the data of /)).toBeNull();
+    expect(screen.queryByLabelText(/^Suspend /)).toBeNull();
+    expect(screen.queryByLabelText(/Reactivate/)).toBeNull();
   });
 
-  it("continua alcançável: a linha mantém o link para a ficha", () => {
+  it("remains reachable: the row retains the record link", () => {
     montar(
       linha({
         id: "44444444-4444-4444-8444-444444444444",
@@ -178,7 +149,7 @@ describe("tenant redigido", () => {
       }),
     );
 
-    expect(screen.getByRole("link", { name: "Ver" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: "View" })).toHaveAttribute(
       "href",
       "/admin/tenants/44444444-4444-4444-8444-444444444444",
     );
@@ -186,25 +157,20 @@ describe("tenant redigido", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// (d) Suspender é AÇÃO na própria lista: diálogo com o display_name, sem
-//     navegação, e cancelar não dispara a mutation
-// ---------------------------------------------------------------------------
-
-describe("suspender sem sair da listagem", () => {
-  it("abre o diálogo com o display_name e cancelar não dispara a mutation", async () => {
+describe("suspend without leaving the list", () => {
+  it("opens the dialog with display_name, and canceling does not trigger the mutation", async () => {
     const user = userEvent.setup();
     const urlAntes = window.location.href;
     montar(linha({ id: "55555555-5555-4555-8555-555555555555", display_name: "Delta" }));
 
-    await user.click(screen.getByLabelText("Suspender Delta"));
+    await user.click(screen.getByLabelText("Suspend Delta"));
 
     const dialogo = await screen.findByRole("alertdialog");
     // O nome do tenant TEM de estar no diálogo: suspender sem saber quem é o alvo
     // é como se derruba a instalação errada.
     expect(within(dialogo).getByText("Delta")).toBeInTheDocument();
 
-    await user.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+    await user.click(within(dialogo).getByRole("button", { name: "Cancel" }));
 
     expect(suspender).not.toHaveBeenCalled();
     // Não navega: a posição na lista é preservada.
@@ -212,18 +178,18 @@ describe("suspender sem sair da listagem", () => {
     expect(screen.getByText("Delta")).toBeInTheDocument();
   });
 
-  it("confirmar com motivo válido dispara a mutation certa — ação, não navegação", async () => {
+  it("confirming with a valid reason triggers the correct mutation — action, not navigation", async () => {
     const user = userEvent.setup();
     montar(linha({ id: "66666666-6666-4666-8666-666666666666", display_name: "Épsilon" }));
 
-    await user.click(screen.getByLabelText("Suspender Épsilon"));
+    await user.click(screen.getByLabelText("Suspend Épsilon"));
     const dialogo = await screen.findByRole("alertdialog");
 
     await user.type(
       within(dialogo).getByRole("textbox"),
       "CNPJ duplicado na base, revisão manual.",
     );
-    await user.click(within(dialogo).getByRole("button", { name: /Confirmar suspensão/ }));
+    await user.click(within(dialogo).getByRole("button", { name: /Confirm suspension/ }));
 
     expect(suspender).toHaveBeenCalledTimes(1);
     expect(suspender).toHaveBeenCalledWith(

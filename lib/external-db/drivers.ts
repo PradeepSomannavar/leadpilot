@@ -1,83 +1,72 @@
-/**
- * REGISTRO DE DRIVERS: o único lugar que sabe qual motor fala com qual banco.
- *
- * Quem abre, testa ou fecha uma conexão de banco externo passa por aqui e nunca
- * importa o driver de um motor (`pg`, e amanhã `mysql2`) diretamente. A conexão
- * traz o seu motor (`dbType`); o registro escolhe o driver. Trocar ou acrescentar
- * um motor é acrescentar UMA entrada em `DRIVERS` — nenhum chamador muda.
- *
- * Só o PostgreSQL está instalado. Pedir um motor sem driver falha ALTO
- * (`DriverIndisponivelError`): cair no PostgreSQL por engano leria o banco errado
- * com o protocolo errado e esconderia o defeito.
- */
-import { fecharPool as fecharPoolPostgres, fecharTodosOsPools as fecharTodosPostgres, obterPool, testarConexao as testarPostgres } from "./conexao";
-import type { ResultadoDeTeste } from "./conexao";
-import { criarDialetoPostgres, type Dialeto } from "./dialeto";
-import { criarDialetoMysql } from "./dialetos/mysql/dialeto";
-import { fecharPoolMysql, fecharTodosOsPoolsMysql, testarConexaoMysql } from "./dialetos/mysql/conexao";
-import type { ConexaoExterna, TipoBanco } from "./types";
 
-export type { ResultadoDeTeste };
+import { closePool as fecharPoolPostgres, closeAllPools as fecharTodosPostgres, getPool, testConnection as testarPostgres } from "./connection";
+import type { TestResult } from "./connection";
+import { createPostgresDialect, type Dialect } from "./dialect";
+import { createMysqlDialect } from "./dialects/mysql/dialect";
+import { closeMysqlPool, closeAllMysqlPools, testMysqlConnection } from "./dialects/mysql/connection";
+import type { ExternalConnection, DatabaseType } from "./types";
 
-export interface DriverDeBanco {
-  /** O dialeto de leitura da conexão, já com a regra de fontes liberadas aplicada. */
-  abrirDialeto(conexao: ConexaoExterna): Dialeto;
-  /** Testa a conexão com um cliente descartável (não polui o cache de pools). */
-  testar(conexao: ConexaoExterna): Promise<ResultadoDeTeste>;
+export type { TestResult };
+
+export interface DatabaseDriver {
+
+  abrirDialeto(connection: ExternalConnection): Dialect;
+
+  testar(connectionLocal: ExternalConnection): Promise<TestResult>;
   /** Derruba o pool da conexão, se houver (editar credencial, desativar, apagar). */
   fecharPool(connectionId: string): Promise<void>;
-  /** Encerra todos os pools do motor (testes e desligamento do processo). */
+
   fecharTodosOsPools(): Promise<void>;
 }
 
 export class DriverIndisponivelError extends Error {
-  constructor(tipo: TipoBanco) {
-    super(`driver do motor "${tipo}" não está instalado`);
+  constructor(type: DatabaseType) {
+    super(`engine driver "${type}" isn't installed`);
     this.name = "DriverIndisponivelError";
   }
 }
 
-const postgres: DriverDeBanco = {
-  abrirDialeto: (conexao) =>
-    criarDialetoPostgres(obterPool(conexao), { modo: conexao.sourceMode, fontes: conexao.fontes }),
-  testar: (conexao) => testarPostgres(conexao),
+const postgres: DatabaseDriver = {
+  abrirDialeto: (connectionLocal2) =>
+    createPostgresDialect(getPool(connectionLocal2), { modo: connectionLocal2.sourceMode, fontes: connectionLocal2.fontes }),
+  testar: (connectionLocal3) => testarPostgres(connectionLocal3),
   fecharPool: (connectionId) => fecharPoolPostgres(connectionId),
   fecharTodosOsPools: () => fecharTodosPostgres(),
 };
 
-const mysql: DriverDeBanco = {
-  abrirDialeto: (conexao) => criarDialetoMysql(conexao, { modo: conexao.sourceMode, fontes: conexao.fontes }),
-  testar: (conexao) => testarConexaoMysql(conexao),
-  fecharPool: (connectionId) => fecharPoolMysql(connectionId),
-  fecharTodosOsPools: () => fecharTodosOsPoolsMysql(),
+const mysql: DatabaseDriver = {
+  abrirDialeto: (connectionLocal4) => createMysqlDialect(connectionLocal4, { modo: connectionLocal4.sourceMode, fontes: connectionLocal4.fontes }),
+  testar: (connectionLocal5) => testMysqlConnection(connectionLocal5),
+  fecharPool: (connectionId) => closeMysqlPool(connectionId),
+  fecharTodosOsPools: () => closeAllMysqlPools(),
 };
 
 /** Os drivers instalados. */
-const DRIVERS: Partial<Record<TipoBanco, DriverDeBanco>> = { postgres, mysql };
+const DRIVERS: Partial<Record<DatabaseType, DatabaseDriver>> = { postgres, mysql };
 
-function instalados(): DriverDeBanco[] {
-  return Object.values(DRIVERS).filter((d): d is DriverDeBanco => d !== undefined);
+function installed(): DatabaseDriver[] {
+  return Object.values(DRIVERS).filter((d): d is DatabaseDriver => d !== undefined);
 }
 
-export function driverDe(tipo: TipoBanco): DriverDeBanco {
-  const driver = DRIVERS[tipo];
-  if (!driver) throw new DriverIndisponivelError(tipo);
+export function driverDe(typeLocal: DatabaseType): DatabaseDriver {
+  const driver = DRIVERS[typeLocal];
+  if (!driver) throw new DriverIndisponivelError(typeLocal);
   return driver;
 }
 
-export function abrirDialeto(conexao: ConexaoExterna): Dialeto {
-  return driverDe(conexao.dbType).abrirDialeto(conexao);
+export function openDialect(connectionLocal6: ExternalConnection): Dialect {
+  return driverDe(connectionLocal6.dbType).abrirDialeto(connectionLocal6);
 }
 
-export function testarConexao(conexao: ConexaoExterna): Promise<ResultadoDeTeste> {
-  return driverDe(conexao.dbType).testar(conexao);
+export function testConnection(connectionLocal7: ExternalConnection): Promise<TestResult> {
+  return driverDe(connectionLocal7.dbType).testar(connectionLocal7);
 }
 
-/** Fecha o pool dessa conexão em TODOS os drivers: quem chama só tem o id, não sabe o motor. */
-export async function fecharPool(connectionId: string): Promise<void> {
-  await Promise.all(instalados().map((d) => d.fecharPool(connectionId)));
+
+export async function closePool(connectionId: string): Promise<void> {
+  await Promise.all(installed().map((d) => d.fecharPool(connectionId)));
 }
 
-export async function fecharTodosOsPools(): Promise<void> {
-  await Promise.all(instalados().map((d) => d.fecharTodosOsPools()));
+export async function closeAllPools(): Promise<void> {
+  await Promise.all(installed().map((d) => d.fecharTodosOsPools()));
 }

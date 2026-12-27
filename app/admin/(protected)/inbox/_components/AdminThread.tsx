@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { useAdminConversation } from "@/hooks/useAdminConversation";
 import { MessageBubble } from "@/components/inbox/MessageBubble";
-import { separarReacoes } from "@/lib/inbox/reacoes-no-fio";
+import { splitReactions } from "@/lib/inbox/reactions-in-thread";
 import { TenantBadge } from "@/components/admin/inbox/TenantBadge";
 import { AdminSidePanel } from "./AdminSidePanel";
 import { CircleNotch, Lock } from "@/lib/ui/icons";
@@ -10,9 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Message } from "@/lib/types/messaging";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Status badge color
-// ---------------------------------------------------------------------------
 
 const STATUS_VARIANT: Record<string, "default" | "secondary" | "outline" | "destructive"> = {
   pending: "secondary",
@@ -21,9 +19,7 @@ const STATUS_VARIANT: Record<string, "default" | "secondary" | "outline" | "dest
   closed: "outline",
 };
 
-// ---------------------------------------------------------------------------
 // Component
-// ---------------------------------------------------------------------------
 
 interface Props {
   conversationId: string;
@@ -38,12 +34,12 @@ export function AdminThreadClient({ conversationId }: Props) {
     const msgs = data?.messages ?? [];
     return [...msgs].reverse() as Message[];
   }, [data?.messages]);
-  const fio = useMemo(() => separarReacoes(messages), [messages]);
+  const thread = useMemo(() => splitReactions(messages), [messages]);
 
   if (isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center text-muted-foreground">
-        <CircleNotch size={24} className="animate-spin" aria-label={t("Carregando")} />
+        <CircleNotch size={24} className="animate-spin" aria-label={t("Loading")} />
       </div>
     );
   }
@@ -51,13 +47,13 @@ export function AdminThreadClient({ conversationId }: Props) {
   if (isError || !data) {
     return (
       <div className="flex flex-1 items-center justify-center text-sm text-destructive">
-        {t("Falha ao carregar conversa.")}
+        {t("Failed to load conversation.")}
       </div>
     );
   }
 
   const { conversation, organization, contact } = data;
-  const contactName = contact?.name?.trim() || contact?.phone_number || t("Sem nome");
+  const contactName = contact?.name?.trim() || contact?.phone_number || t("No name");
   const statusVariant = STATUS_VARIANT[conversation.status] ?? "outline";
 
   return (
@@ -87,18 +83,15 @@ export function AdminThreadClient({ conversationId }: Props) {
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto py-2">
-          {fio.falas.length === 0 ? (
+          {thread.falas.length === 0 ? (
             <p className="p-4 text-center text-xs text-muted-foreground">
-              {t("Sem mensagens nesta conversa.")}
+              {t("No messages in this conversation.")}
             </p>
           ) : (
-            // Sem `viewerUserId` de propósito: quem lê aqui é o super-admin da
-            // plataforma, olhando a conversa de OUTRA organização. Nenhuma
-            // mensagem é dele, então "Você" seria falso em todas — sem o id, o
-            // balão rotula "Atendente", que é o que o dado sustenta.
-            // A reação não é balão: vira marca no alvo, como no fio da Inbox.
-            fio.falas.map((msg) => (
-              <MessageBubble key={msg.id} message={msg} reacoes={fio.reacoesPorAlvo.get(msg.id)} />
+            // Intentionally no `viewerUserId`: this is read by the platform
+            // super-admin, viewing a conversation from ANOTHER organization.
+            thread.falas.map((msg) => (
+              <MessageBubble key={msg.id} message={msg} reacoes={thread.reacoesPorAlvo.get(msg.id)} />
             ))
           )}
         </div>
@@ -107,9 +100,9 @@ export function AdminThreadClient({ conversationId }: Props) {
         <div className="flex items-center gap-2 border-t border-border bg-muted/40 px-4 py-3">
           <Lock size={14} className="shrink-0 text-muted-foreground" aria-hidden />
           <span className="text-xs text-muted-foreground">
-            {t("Modo somente-leitura.")}{" "}
+            {t("Read-only mode.")}{" "}
             <span className="font-medium">
-              {t("Use “Impersonate” (em breve, S-11.07) para responder.")}
+              {t("Use “Impersonate” (coming soon, S-11.07) to reply.")}
             </span>
           </span>
         </div>

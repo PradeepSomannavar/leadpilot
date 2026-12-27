@@ -2,11 +2,6 @@ import localFont from "next/font/local";
 
 // Note: next/font requires module-level constants; we expose all 4 pair vars
 // at once. CSS swaps via --font-display / --font-body / --font-mono picker.
-//
-// Arquivos em app/fonts/ (origem e licença no README de lá), para o build não
-// depender do Google. A família se chama como a variável JS ("bricolage"):
-// referencie sempre a custom property. "Times New Roman" nas serifadas é o
-// fallback que o next/font/google escolhia para elas.
 
 export const bricolage = localFont({
   src: "../../fonts/bricolage-grotesque-200-800-latin.woff2",

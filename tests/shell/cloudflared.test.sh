@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Cloudflare Tunnel (instalação atrás de NAT): REVERSE_PROXY=cloudflared.
+# Cloudflare Tunnel (installation behind NAT): REVERSE_PROXY=cloudflared.
 #
 #   bash tests/shell/cloudflared.test.sh
 #
-# Cobre o que o kit tem de saber e não pode envelhecer em silêncio:
-#   1. dc()/dc_files() entram o docker-compose.cloudflared.yml SÓ nesse modo;
-#   2. garantir_rede_do_proxy não exige rede externa (o cloudflared sobe na rede
-#      interna do compose);
-#   3. o install.sh exige o token, grava CLOUDFLARE_TUNNEL_TOKEN e recusa o
-#      single-server; o install-single-server.sh recusa; o update.sh não recria
-#      o Caddy.
+# It covers what the kit needs to know and cannot grow old in silence:
+#   1. dc()/dc_files() enter docker-compose.cloudflared.yml ONLY in this mode;
+#   2. garantir_rede_do_proxy does not require external network (cloudflared goes up on the network
+#      internal of compose);
+#   3. install.sh requires the token, writes CLOUDFLARE_TUNNEL_TOKEN and rejects
+#      single-server; install-single-server.sh
+#      refuses; update.sh does not recreate the Caddy.
 #
-# Nada aqui toca a máquina de quem roda: o `docker` é um dublê que só registra o
-# comando, e as guardas são verificadas no TEXTO dos scripts (é wiring, não
-# comportamento — o comportamento de dc() é exercitado de verdade).
+# Nothing here touches the machine of the person running it: `docker` is a double
+# that only registers the command, and the guards are checked in the TEXT of the
+# scripts (it's wiring, not behavior — the behavior of dc() is actually exercised).
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME SINGLE_SERVER REVERSE_PROXY CLOUDFLARE_TUNNEL_TOKEN
 
@@ -23,7 +23,7 @@ WORK="$(cd "$(mktemp -d)" && pwd -P)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   local d="$1"; shift
   if "$@"; then printf '  ✓ %s\n' "$d"; else printf '  ✗ %s\n' "$d"; FAILS=$((FAILS + 1)); fi
 }
@@ -31,7 +31,7 @@ igual() { [ "$1" = "$2" ] || { printf '    esperado [%s], veio [%s]\n' "$2" "$1"
 tem() { case "$1" in *"$2"*) return 0 ;; *) printf '    [%s] não está em [%s]\n' "$2" "$1"; return 1 ;; esac; }
 nao_tem() { case "$1" in *"$2"*) printf '    [%s] NÃO deveria estar em [%s]\n' "$2" "$1"; return 1 ;; *) return 0 ;; esac; }
 
-# ── Dublê de docker: registra o comando, nunca sobe nada ─────────────────────
+# ── docker's double: registers the command, nothing ever goes up ─────────────────────
 export DUBLE_LOG="$WORK/docker.log"
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/docker" <<'STUB'
@@ -43,9 +43,9 @@ chmod +x "$WORK/bin/docker"
 PATH="$WORK/bin:$PATH"
 
 # ════════════════════════════════════════════════════════════════════════════
-# (1) O que dc()/dc_files() MONTAM no modo comum
+# (1) What dc()/dc_files() ASSEMBLE in common mode
 # ════════════════════════════════════════════════════════════════════════════
-dc_de() {  # dc_de <proxy> <dc|dc_files> → o comando/lista
+dc_de() {  # dc_de <proxy> <dc|dc_files> → command/list
   local proxy="$1" fn="$2" vars=()
   [ "$proxy" = ausente ] || vars+=("REVERSE_PROXY=$proxy")
   : > "$DUBLE_LOG"
@@ -69,10 +69,10 @@ check "controle: dc_files caddy NÃO lista o override do Cloudflare" \
 check "controle: dc traefik não confunde os overlays" \
   nao_tem "$(dc_de traefik dc_files)" '-f docker-compose.cloudflared.yml'
 
-# A GÊMEA de install.sh — ele roda ANTES do clone, então tem cópia própria de
-# dc()/dc_files(); se mexer numa sem a outra, a instalação sobe o compose errado.
-# `INSTALL_SH_LIB=1` carrega só as funções (o return fica antes de qualquer efeito).
-dc_install() {  # dc_install <proxy> → 1ª linha do log do dublê (o comando montado)
+# THE TWIN of install.sh — it runs BEFORE the clone, so it has its own copy of
+# dc()/dc_files(); If you change one without the other, the installation uploads the wrong
+# compose. `INSTALL_SH_LIB=1` only loads the functions (the return is before any effect).
+dc_install() {  # dc_install <proxy> → 1st line of the stunt log (the mounted command)
   : > "$DUBLE_LOG"
   PATH="$WORK/bin:$PATH" REVERSE_PROXY="$1" bash -c '
     . "$1/_common.sh"
@@ -81,7 +81,7 @@ dc_install() {  # dc_install <proxy> → 1ª linha do log do dublê (o comando m
   ' _ "$KIT_DIR" >/dev/null 2>&1 || true
   head -1 "$DUBLE_LOG"
 }
-dc_install_files() {  # dc_install_files <proxy> → a lista de -f
+dc_install_files() {  # dc_install_files <proxy> → the list of -f
   PATH="$WORK/bin:$PATH" REVERSE_PROXY="$1" bash -c '
     . "$1/_common.sh"
     INSTALL_SH_LIB=1 . "$1/install.sh"
@@ -96,10 +96,10 @@ check "install.sh: a gêmea NÃO aplica o overlay sem REVERSE_PROXY=cloudflared"
   nao_tem "$(dc_install_files caddy)" '-f docker-compose.cloudflared.yml'
 
 # ════════════════════════════════════════════════════════════════════════════
-# (2) garantir_rede_do_proxy: cloudflared não usa rede externa
+# (2) garantir_rede_do_proxy: cloudflared does not use external network
 # ════════════════════════════════════════════════════════════════════════════
-# Dublê que responde "rede inexistente" a qualquer inspect: se a função tentasse
-# conferir uma rede externa, morreria pedindo TRAEFIK_NETWORK.
+# Double that responds "rede inexistente" to any inspect: if the function
+# tried to check an external network, it would die asking for TRAEFIK_NETWORK.
 mkdir -p "$WORK/bin-eu"
 cat > "$WORK/bin-eu/docker" <<'STUB'
 #!/usr/bin/env bash
@@ -115,7 +115,7 @@ else
 fi
 
 # ════════════════════════════════════════════════════════════════════════════
-# (3) O wiring dos scripts: guards, token e recriação de proxy
+# (3) The wiring of the scripts: guards, token and proxy recreation
 # ════════════════════════════════════════════════════════════════════════════
 echo "wiring do kit"
 check "install.sh exige CLOUDFLARE_TUNNEL_TOKEN no modo cloudflared" \
@@ -125,7 +125,7 @@ check "install.sh recusa cloudflared no modo single-server" \
 check "install.sh grava CLOUDFLARE_TUNNEL_TOKEN no .env" \
   bash -c 'grep -qE "envq CLOUDFLARE_TUNNEL_TOKEN" "$1"' _ "$KIT_DIR/install.sh"
 check "install-single-server.sh recusa cloudflared" \
-  bash -c 'grep -q "não suporta REVERSE_PROXY=cloudflared" "$1"' _ "$KIT_DIR/install-single-server.sh"
+  grep -qF "Single-server mode doesn't support REVERSE_PROXY=cloudflared" "$KIT_DIR/install-single-server.sh"
 check "update.sh não recria o Caddy em modo cloudflared" \
   bash -c 'grep -qE "traefik\|npm\|cloudflared\)" "$1"' _ "$KIT_DIR/update.sh"
 check "_common.sh declara COMPOSE_CLOUDFLARED" \

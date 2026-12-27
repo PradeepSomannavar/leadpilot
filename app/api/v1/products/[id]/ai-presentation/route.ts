@@ -6,14 +6,14 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  audioPertenceAoProduto,
-  BUCKET_DA_APRESENTACAO,
+  audioBelongsToProduct,
+  PRESENTATION_BUCKET,
   catalogProductPresentationPatchSchema,
   type CatalogProductPresentationRow,
   publicCatalogProductPresentation,
-} from "@/lib/catalogo/apresentacao";
-import { apresentacaoDoCatalogoLigada } from "@/lib/catalogo/apresentacao-ligada";
-import { traduzir } from "@/lib/i18n/dicionario";
+} from "@/lib/catalog/presentation";
+import { catalogPresentationEnabled } from "@/lib/catalog/presentation-enabled";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -61,7 +61,7 @@ async function sanitizedPresentation(
   productId: string,
 ) {
   if (!row?.audio_storage_path) return publicCatalogProductPresentation(row);
-  if (!audioPertenceAoProduto(row.audio_storage_path, organizationId, productId)) {
+  if (!audioBelongsToProduct(row.audio_storage_path, organizationId, productId)) {
     return publicCatalogProductPresentation({
       ...row,
       audio_storage_path: null,
@@ -70,7 +70,7 @@ async function sanitizedPresentation(
     });
   }
   const { data } = await createAdminClient()
-    .storage.from(BUCKET_DA_APRESENTACAO)
+    .storage.from(PRESENTATION_BUCKET)
     .createSignedUrl(row.audio_storage_path, 3600);
   return publicCatalogProductPresentation(row, data?.signedUrl ?? null);
 }
@@ -89,25 +89,25 @@ export async function GET(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = await parseProductId(params);
   if (!parsedParams.success) {
-    return fail("validation_failed", t("Produto inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid product."), 422, { requestId });
   }
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
   if (!(await readProduct(organizationId, productId))) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   try {
     const row = await readPresentation(organizationId, productId);
     return ok(await sanitizedPresentation(row, organizationId, productId), { requestId });
   } catch {
-    return fail("internal_error", t("Erro ao carregar a apresentação."), 500, { requestId });
+    return fail("internal_error", t("Error loading the presentation."), 500, { requestId });
   }
 }
 
@@ -124,13 +124,13 @@ export async function PATCH(
     resource: "catalog_product_presentations",
   });
   if (!authz.ok) return authz.response;
-  const t = (text: string) => traduzir(text, authz.user.idioma);
-  if (!(await apresentacaoDoCatalogoLigada(createAdminClient(), authz.org.orgId))) {
-    return fail("module_disabled", t("A apresentação do catálogo está desligada nesta empresa."), 422, { requestId });
+  const t = (text: string) => translate(text, authz.user.idioma);
+  if (!(await catalogPresentationEnabled(createAdminClient(), authz.org.orgId))) {
+    return fail("module_disabled", t("Catalog presentation is turned off for this company."), 422, { requestId });
   }
   const parsedParams = await parseProductId(params);
   if (!parsedParams.success) {
-    return fail("validation_failed", t("Produto inválido."), 422, { requestId });
+    return fail("validation_failed", t("Invalid product."), 422, { requestId });
   }
   const productId = parsedParams.data.id;
   const organizationId = authz.org.orgId;
@@ -138,29 +138,29 @@ export async function PATCH(
     await request.json().catch(() => null),
   );
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
   const product = await readProduct(organizationId, productId);
   if (!product) {
-    return fail("not_found", t("Produto não encontrado."), 404, { requestId });
+    return fail("not_found", t("Product not found."), 404, { requestId });
   }
 
   let current: CatalogProductPresentationRow | null;
   try {
     current = await readPresentation(organizationId, productId);
   } catch {
-    return fail("internal_error", t("Erro ao salvar a apresentação."), 500, { requestId });
+    return fail("internal_error", t("Error saving the presentation."), 500, { requestId });
   }
   if ((current?.updated_at ?? null) !== parsed.data.expected_updated_at) {
-    return fail("conflict", t("A apresentação mudou. Recarregue e tente novamente."), 409, {
+    return fail("conflict", t("The presentation changed. Reload and try again."), 409, {
       requestId,
     });
   }
   if (parsed.data.enabled && parsed.data.kind === "audio" && !current?.audio_storage_path) {
-    return fail("validation_failed", t("Envie o áudio antes de ativar a apresentação."), 422, {
+    return fail("validation_failed", t("Upload the audio before turning on the presentation."), 422, {
       requestId,
       details: { kind: ["missing_audio"] },
     });
@@ -168,7 +168,7 @@ export async function PATCH(
   if (parsed.data.enabled && parsed.data.use_catalog_photos && product.fotos.length === 0) {
     return fail(
       "validation_failed",
-      t("Cadastre fotos ou desative o uso das fotos antes de ativar a apresentação."),
+      t("Add photos or turn off the use of photos before turning on the presentation."),
       422,
       { requestId, details: { use_catalog_photos: ["missing_photos"] } },
     );
@@ -199,12 +199,12 @@ export async function PATCH(
         .maybeSingle();
 
   if (result.error?.code === "23505" || (!result.error && !result.data)) {
-    return fail("conflict", t("A apresentação mudou. Recarregue e tente novamente."), 409, {
+    return fail("conflict", t("The presentation changed. Reload and try again."), 409, {
       requestId,
     });
   }
   if (result.error) {
-    return fail("internal_error", t("Erro ao salvar a apresentação."), 500, { requestId });
+    return fail("internal_error", t("Error saving the presentation."), 500, { requestId });
   }
   const saved = result.data as unknown as CatalogProductPresentationRow;
   await audit({

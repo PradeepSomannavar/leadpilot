@@ -1,10 +1,3 @@
-/**
- * O diálogo chamava `rename.mutate` só com `onSuccess`. Quando o PATCH falhava
- * (nome já usado, rede), a tela não dizia nada: o botão voltava do "Salvando…"
- * e o usuário clicava de novo achando que o clique não pegou.
- *
- * O teste guarda o COMPORTAMENTO — o erro aparece e o nome digitado sobrevive.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -12,24 +5,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RenameFollowupFlowDialog } from "./RenameFollowupFlowDialog";
 
-const renomear = vi.fn();
+const rename = vi.fn();
 vi.mock("@/hooks/followup/useFollowupFlow", () => ({
-  useRenameFollowupFlow: () => ({ mutate: renomear, isPending: false }),
+  useRenameFollowupFlow: () => ({ mutate: rename, isPending: false }),
 }));
 
-interface OpcoesDeMutacao {
+interface MutationOptions {
   onSuccess?: () => void;
-  onError?: (erro: unknown) => void;
+  onError?: (error: unknown) => void;
 }
 
-function respondeCom(resposta: (opts: OpcoesDeMutacao) => void): void {
-  renomear.mockImplementation((...args: unknown[]) => {
-    const opts = args[1] as OpcoesDeMutacao | undefined;
-    if (opts) resposta(opts);
+function respondsWith(response: (opts: MutationOptions) => void): void {
+  rename.mockImplementation((...args: unknown[]) => {
+    const opts = args[1] as MutationOptions | undefined;
+    if (opts) response(opts);
   });
 }
 
-function montar() {
+function renderForm() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
@@ -43,42 +36,42 @@ function montar() {
   );
 }
 
-async function envia(nome: string): Promise<HTMLElement> {
+async function submit(name: string): Promise<HTMLElement> {
   const user = userEvent.setup({ delay: null });
-  montar();
-  const campo = screen.getByLabelText("Nome");
-  await user.clear(campo);
-  await user.type(campo, nome);
-  await user.click(screen.getByRole("button", { name: "Salvar" }));
-  return campo;
+  renderForm();
+  const field = screen.getByLabelText("Name");
+  await user.clear(field);
+  await user.type(field, name);
+  await user.click(screen.getByRole("button", { name: "Save" }));
+  return field;
 }
 
-describe("RenameFollowupFlowDialog — o PATCH que falha não pode sumir", () => {
-  beforeEach(() => renomear.mockReset());
+describe("RenameFollowupFlowDialog — failed PATCH must be visible", () => {
+  beforeEach(() => rename.mockReset());
 
-  it("mostra a mensagem do servidor e mantém o nome digitado", async () => {
-    respondeCom((opts) => opts.onError?.(new Error("Já existe um fluxo com este nome.")));
+  it("shows the server message and keeps the entered name", async () => {
+    respondsWith((opts) => opts.onError?.(new Error("A flow with this name already exists.")));
 
-    const campo = await envia("Outro nome");
+    const field = await submit("Outro nome");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Já existe um fluxo com este nome.");
-    expect(campo).toHaveValue("Outro nome");
+    expect(await screen.findByRole("alert")).toHaveTextContent("A flow with this name already exists.");
+    expect(field).toHaveValue("Outro nome");
   });
 
-  it("erro sem mensagem ainda vira frase de gente, nunca silêncio", async () => {
-    respondeCom((opts) => opts.onError?.(new Error("")));
+  it("shows a human-readable message even when the error has no message", async () => {
+    respondsWith((opts) => opts.onError?.(new Error("")));
 
-    await envia("Qualquer coisa");
+    await submit("Qualquer coisa");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não consegui renomear o fluxo. Tente de novo.",
+      "Couldn't rename the flow. Try again.",
     );
   });
 
-  it("sucesso não deixa alerta na tela", async () => {
-    respondeCom((opts) => opts.onSuccess?.());
+  it("does not leave an alert on screen after success", async () => {
+    respondsWith((opts) => opts.onSuccess?.());
 
-    await envia("Nome novo");
+    await submit("Nome novo");
 
     expect(screen.queryByRole("alert")).toBeNull();
   });

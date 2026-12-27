@@ -23,9 +23,6 @@ const PROPOSTA_BASE = {
   moeda: "BRL",
 };
 
-// P5: o DocumentoCanvas busca a lista de modelos da organização em paralelo —
-// o mock roteia pela URL (a chamada de modelos devolve 1 item; o foco destes
-// testes é a proposta, não o seletor).
 function responderProposta(envelope: { data: unknown }) {
   const dado = envelope.data;
   get.mockImplementation(async (url: string) =>
@@ -35,27 +32,27 @@ function responderProposta(envelope: { data: unknown }) {
   );
 }
 
-describe("ProposalEditorClient — desfecho do envio (D3)", () => {
-  it("mostra o motivo da ultima falha de envio quando a proposta esta em rascunho com falha registrada", async () => {
+describe("ProposalEditorClient — sending outcome (D3)", () => {
+  it("shows the last sending failure reason when the proposal is a draft with a recorded failure", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: "canal desconectado" } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
     await waitFor(() => expect(screen.getByText(/canal desconectado/i)).toBeInTheDocument());
   });
 
-  it("nao mostra aviso de falha quando rascunho nunca falhou", async () => {
+  it("does not show a failure warning when the draft has never failed", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
     await waitFor(() => expect(screen.getByDisplayValue("Proposta X")).toBeInTheDocument());
-    expect(screen.queryByText(/o último envio falhou/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/The last send failed/i)).not.toBeInTheDocument();
   });
 
-  it("mostra 'na fila do WhatsApp' quando enviando", async () => {
+  it("shows 'na fila do WhatsApp' while sending", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "enviando", ultima_falha_envio: null } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    await waitFor(() => expect(screen.getByText(/na fila do whatsapp/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/In the WhatsApp queue — goes out as soon as the channel connects\./i)).toBeInTheDocument());
   });
 
-  it("item sem preço mostra 'A definir' no lugar do subtotal, nunca R$ 0,00", async () => {
+  it("an item without a price shows 'A definir' instead of a subtotal, never R$ 0,00", async () => {
     responderProposta({
       data: {
         ...PROPOSTA_BASE,
@@ -67,21 +64,21 @@ describe("ProposalEditorClient — desfecho do envio (D3)", () => {
       },
     });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    expect(await screen.findByText("A definir")).toBeInTheDocument();
+    expect(await screen.findByText("To be defined")).toBeInTheDocument();
   });
 
-  it("adicionar item manual novo: nasce com preço vazio ('A definir'), não com R$ 0,00", async () => {
+  it("adding a new manual item: starts with an empty price ('A definir'), not R$ 0,00", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    const botaoAdicionar = await screen.findByRole("button", { name: /item à mão/i });
+    const botaoAdicionar = await screen.findByRole("button", { name: /\+ Manual item/i });
     fireEvent.click(botaoAdicionar);
-    const camposDePreco = screen.getAllByPlaceholderText("A definir");
+    const camposDePreco = screen.getAllByPlaceholderText("To be defined");
     expect(camposDePreco.length).toBeGreaterThan(0);
   });
 });
 
-describe("ProposalEditorClient — drift de preço do catálogo (N4)", () => {
-  it("item com preço de catálogo desatualizado: mostra a faixa de aviso com 'Atualizar preços' e 'Ignorar aviso', com o aviso honesto de que o preço muda ao salvar de qualquer forma (achado Importante da revisão final da C3b+E1)", async () => {
+describe("ProposalEditorClient — catalog price drift (N4)", () => {
+  it("an item with an outdated catalog price shows the warning banner with 'Atualizar preços' and 'Ignorar aviso', honestly warning that the price changes on save either way (Important finding from the final C3b+E1 review)", async () => {
     responderProposta({
       data: {
         ...PROPOSTA_BASE,
@@ -93,17 +90,14 @@ describe("ProposalEditorClient — drift de preço do catálogo (N4)", () => {
       },
     });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    expect(await screen.findByText(/1 item mudou de preço no catálogo/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /atualizar preços/i })).toBeInTheDocument();
-    // O botão antigo dizia "Manter" mas nada travava — resolverItensDaProposta
-    // sempre reaplica o preço do catálogo no Salvar. Não existe mais botão
-    // "manter" (nenhum, nem "manter preço") — só "Ignorar aviso", honesto.
-    expect(screen.queryByRole("button", { name: /^manter$/i })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /ignorar aviso/i })).toBeInTheDocument();
-    expect(screen.getByText(/o preço do catálogo será aplicado de qualquer forma/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 item changed price in the catalog/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Update prices/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Keep$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ignore warning/i })).toBeInTheDocument();
+    expect(screen.getByText(/the catalog price will be applied either way/i)).toBeInTheDocument();
   });
 
-  it("clicar 'Atualizar preços': troca o preco_unitario_cents do item pelo valor atual do catálogo, localmente (não salva sozinho)", async () => {
+  it("clicking 'Atualizar preços' replaces the item's preco_unitario_cents with the current catalog value locally (does not save automatically)", async () => {
     responderProposta({
       data: {
         ...PROPOSTA_BASE,
@@ -115,14 +109,14 @@ describe("ProposalEditorClient — drift de preço do catálogo (N4)", () => {
       },
     });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: /atualizar preços/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /Update prices/i }));
     // 6000/100 = 60 no input de preço (desabilitado para item de catálogo, mas exibe o valor).
     expect(screen.getByDisplayValue("60")).toBeInTheDocument();
     // local: não chamou PATCH sozinho.
     expect(vi.mocked(apiClient.patch)).not.toHaveBeenCalled();
   });
 
-  it("nenhum item com drift: não mostra a faixa", async () => {
+  it("no items with drift: does not show the banner", async () => {
     responderProposta({
       data: {
         ...PROPOSTA_BASE,
@@ -140,33 +134,33 @@ describe("ProposalEditorClient — drift de preço do catálogo (N4)", () => {
   });
 });
 
-describe("ProposalEditorClient — C1: enviar exige modelo confirmado", () => {
-  it("sem template_slug: o botão 'Enviar ao cliente' fica desabilitado e o motivo aparece na tela", async () => {
+describe("ProposalEditorClient — C1: sending requires a confirmed template", () => {
+  it("without template_slug, the 'Enviar ao cliente' button is disabled and the reason appears on screen", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null, template_slug: null } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    await waitFor(() => expect(screen.getByRole("button", { name: /enviar ao cliente/i })).toBeDisabled());
-    expect(screen.getByText(/escolha e confirme o modelo da proposta antes de enviar/i)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Send to client/i })).toBeDisabled());
+    expect(screen.getByText(/Choose and confirm the proposal's template before sending/i)).toBeInTheDocument();
   });
 
-  it("com template_slug: o botão fica disponível e o aviso some", async () => {
+  it("with template_slug, the button is available and the warning disappears", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null, template_slug: "site_institucional" } });
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    await waitFor(() => expect(screen.getByRole("button", { name: /enviar ao cliente/i })).toBeEnabled());
-    expect(screen.queryByText(/escolha e confirme o modelo da proposta antes de enviar/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: /Send to client/i })).toBeEnabled());
+    expect(screen.queryByText(/Choose and confirm the proposal's template before sending/i)).not.toBeInTheDocument();
   });
 });
 
-describe("ProposalEditorClient — C2: ver como o cliente recebe", () => {
-  it("o botão existe em qualquer status (é leitura: não precisa de rascunho)", async () => {
+describe("ProposalEditorClient — C2: see what the customer receives", () => {
+  it("the button exists in any status (read-only: does not require a draft)", async () => {
     for (const status of ["rascunho", "enviada", "aceita"]) {
       responderProposta({ data: { ...PROPOSTA_BASE, status, ultima_falha_envio: null, template_slug: "site_institucional" } });
       const { unmount } = render(<ProposalEditorClient id="p1" podeEditar={true} />);
-      expect(await screen.findByRole("button", { name: /ver como o cliente recebe/i })).toBeInTheDocument();
+      expect(await screen.findByRole("button", { name: /See how the client receives it/i })).toBeInTheDocument();
       unmount();
     }
   });
 
-  it("sucesso: abre o PDF numa aba nova, sem recarregar a página", async () => {
+  it("success: opens the PDF in a new tab without reloading the page", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null, template_slug: "site_institucional" } });
     // jsdom não implementa `URL.createObjectURL` — o duviê é instalado à mão e
     // desfeito no fim, senão ele vaza para os outros testes do arquivo.
@@ -182,7 +176,7 @@ describe("ProposalEditorClient — C2: ver como o cliente recebe", () => {
     );
     try {
       render(<ProposalEditorClient id="p1" podeEditar={true} />);
-      fireEvent.click(await screen.findByRole("button", { name: /ver como o cliente recebe/i }));
+      fireEvent.click(await screen.findByRole("button", { name: /See how the client receives it/i }));
       await waitFor(() => expect(abrir).toHaveBeenCalledWith("blob:previa", "_blank", "noopener"));
     } finally {
       URL.createObjectURL = createObjectURLOriginal;
@@ -191,74 +185,65 @@ describe("ProposalEditorClient — C2: ver como o cliente recebe", () => {
     }
   });
 
-  it("recusa 422: mostra a mensagem do corpo JSON no bloco de erro da tela", async () => {
+  it("422 rejection: shows the JSON body's message in the screen's error block", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null, template_slug: "site_institucional" } });
     vi.stubGlobal(
       "fetch",
       vi.fn(async () =>
-        new Response(JSON.stringify({ error: { code: "validation_failed", message: "Escolha e confirme o modelo da proposta antes de enviar." } }), {
+        new Response(JSON.stringify({ error: { code: "validation_failed", message: "Choose and confirm the proposal's template before sending." } }), {
           status: 422,
           headers: { "Content-Type": "application/json" },
         }),
       ),
     );
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: /ver como o cliente recebe/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /See how the client receives it/i }));
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent(/escolha e confirme o modelo/i);
+    expect(alerta).toHaveTextContent(/Choose and confirm the proposal's template before sending\./i);
     vi.unstubAllGlobals();
   });
 
-  it("corpo que não é JSON: mostra a frase genérica, nunca silêncio", async () => {
+  it("a non-JSON body shows the generic sentence, never silence", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "rascunho", ultima_falha_envio: null, template_slug: "site_institucional" } });
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("<html>502</html>", { status: 502, headers: { "Content-Type": "text/html" } })),
     );
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: /ver como o cliente recebe/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /See how the client receives it/i }));
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent("Não foi possível gerar a prévia agora.");
+    expect(alerta).toHaveTextContent("Could not generate the preview right now.");
     vi.unstubAllGlobals();
   });
 });
 
-describe("ProposalEditorClient — revisar cria a v2 (D4)", () => {
-  it("proposta enviada mostra o botão 'Revisar esta proposta'", async () => {
+describe("ProposalEditorClient — revising creates v2 (D4)", () => {
+  it("a sent proposal shows the 'Revisar esta proposta' button", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, status: "enviada", ultima_falha_envio: null } });
     render(<ProposalEditorClient id="prop-1" podeEditar={false} />);
-    expect(await screen.findByRole("button", { name: /revisar esta proposta/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Review this proposal/i })).toBeInTheDocument();
   });
 
-  it("clicar em 'Revisar esta proposta' chama a rota e navega para a v2", async () => {
+  it("clicking 'Revisar esta proposta' calls the route and navigates to v2", async () => {
     responderProposta({ data: { ...PROPOSTA_BASE, id: "prop-1", status: "enviada", ultima_falha_envio: null } });
     const mockPost = vi.mocked(apiClient.post).mockResolvedValue({ data: { id: "v2-id" } } as never);
     render(<ProposalEditorClient id="prop-1" podeEditar={false} />);
-    const botao = await screen.findByRole("button", { name: /revisar esta proposta/i });
+    const botao = await screen.findByRole("button", { name: /Review this proposal/i });
     fireEvent.click(botao);
     await waitFor(() => expect(mockPost).toHaveBeenCalledWith("/api/v1/proposals/prop-1/revise", {}));
   });
 
-  it("proposta rascunho/aceita/recusada/vencida: NÃO mostra o botão de revisar", async () => {
+  it("a draft/accepted/rejected/expired proposal does NOT show the revise button", async () => {
     for (const status of ["rascunho", "aceita", "recusada", "vencida"]) {
       responderProposta({ data: { ...PROPOSTA_BASE, status, ultima_falha_envio: null } });
       const { unmount } = render(<ProposalEditorClient id="prop-1" podeEditar={false} />);
       await waitFor(() => expect(screen.getByDisplayValue("Proposta X")).toBeInTheDocument());
-      expect(screen.queryByRole("button", { name: /revisar esta proposta/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Review this proposal/i })).not.toBeInTheDocument();
       unmount();
     }
   });
 });
 
-/**
- * A LINHA EM BRANCO E O "CAMPOS INVÁLIDOS" QUE NÃO DIZ QUAL CAMPO.
- *
- * O que o dono viu na tela: um "Campos inválidos." sem nome de campo, ao salvar.
- * A causa era a linha que "+ Item à mão" deixa para trás quando ninguém escreve
- * nada nela — `descricao` é `min(1)`, e a rota recusa o PATCH inteiro sem dizer
- * que era aquela linha. E a mesma frase saía quando o motivo era outro: o 409
- * do conflito de revisão, que descreve um caso que não era o que acontecia.
- */
 const ITEM_DE_REFERENCIA = {
   id: "i1",
   product_id: null,
@@ -281,14 +266,14 @@ function rascunhoComItens(itens: unknown[]) {
   });
 }
 
-describe("ProposalEditorClient — o que realmente sai no PATCH", () => {
+describe("ProposalEditorClient — what actually goes into PATCH", () => {
   beforeEach(() => {
     get.mockReset();
     vi.mocked(apiClient.patch).mockReset();
     vi.mocked(apiClient.post).mockReset();
   });
 
-  it("linha em branco (sem descrição e sem preço) é DESCARTADA: o PATCH não a leva", async () => {
+  it("a blank row (no description or price) is DISCARDED: PATCH excludes it", async () => {
     // A linha existe porque alguém clicou "+ Item à mão" e não escreveu nada.
     // Mandá-la é jogar fora a gravação inteira por um resíduo de formulário.
     rascunhoComItens([ITEM_DE_REFERENCIA]);
@@ -297,8 +282,8 @@ describe("ProposalEditorClient — o que realmente sai no PATCH", () => {
       .mockResolvedValue({ data: { id: "p1", revision: 2, total_cents: 500000 } } as never);
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: /item à mão/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^Salvar$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /\+ Manual item/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Save$/ }));
 
     await waitFor(() => expect(patch).toHaveBeenCalled());
     const gravado = patch.mock.calls[0]![1] as { itens: Array<{ descricao: string }> };
@@ -306,7 +291,7 @@ describe("ProposalEditorClient — o que realmente sai no PATCH", () => {
     expect(gravado.itens[0]!.descricao).toBe("Site institucional");
   });
 
-  it("item com preço e SEM descrição não é enviado: a tela diz o número dele", async () => {
+  it("an item with a price and NO description is not sent: the screen reports its number", async () => {
     // Preço sem nome é proposta pela metade, e apagar a linha seria apagar o
     // dinheiro que a pessoa já digitou. A tela recusa e aponta qual é.
     rascunhoComItens([
@@ -316,13 +301,13 @@ describe("ProposalEditorClient — o que realmente sai no PATCH", () => {
     const patch = vi.mocked(apiClient.patch);
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Salvar$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Save$/ }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Preencha a descrição do item 2.");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Fill in the description for item 2.");
     expect(patch).not.toHaveBeenCalled();
   });
 
-  it("422 com `details` mostra o CAMPO recusado, não a frase do conflito de revisão", async () => {
+  it("422 with `details` shows the rejected FIELD, not the revision-conflict sentence", async () => {
     rascunhoComItens([ITEM_DE_REFERENCIA]);
     vi.mocked(apiClient.patch).mockRejectedValue(
       new ApiError(
@@ -330,21 +315,21 @@ describe("ProposalEditorClient — o que realmente sai no PATCH", () => {
         "validation_failed",
         { formErrors: [], fieldErrors: { "itens.0.descricao": ["Too small"] } },
         "req-1",
-        "Campos inválidos.",
+        "Invalid fields.",
       ),
     );
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: /^Salvar$/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Save$/ }));
 
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent("O servidor recusou estes campos: item 1 · descricao.");
+    expect(alerta).toHaveTextContent("The server rejected these fields: item 1 · descricao.");
     // A frase antiga descrevia o 409 e era falsa aqui.
     expect(alerta).not.toHaveTextContent(/recarregue antes de editar/i);
   });
 });
 
-describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
+describe("ProposalEditorClient — Enviar sends what is ON SCREEN", () => {
   beforeEach(() => {
     get.mockReset();
     vi.mocked(apiClient.patch).mockReset();
@@ -356,10 +341,7 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     preco_unitario_cents: null,
   };
 
-  it("alteração não salva: o PATCH acontece ANTES do POST de envio", async () => {
-    // O defeito medido: a pessoa digita o preço, clica em Enviar e recebe
-    // "Item sem preço" — porque o envio leu a versão GRAVADA, e o preço
-    // digitado estava só na tela.
+  it("unsaved changes: PATCH happens BEFORE the sending POST", async () => {
     const ordem: string[] = [];
     rascunhoComItens([COM_PRECO_A_DIGITAR]);
     const patch = vi.mocked(apiClient.patch).mockImplementation(async () => {
@@ -372,8 +354,8 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     });
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.change(await screen.findByPlaceholderText("A definir"), { target: { value: "1200" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar ao cliente" }));
+    fireEvent.change(await screen.findByPlaceholderText("To be defined"), { target: { value: "1200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to client" }));
 
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(ordem).toEqual(["patch", "post /api/v1/proposals/p1/send"]);
@@ -381,7 +363,7 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     expect(gravado.itens[0]!.preco_unitario_cents).toBe(120000);
   });
 
-  it("sem alteração, o Enviar vai direto ao POST (não grava o que não mudou)", async () => {
+  it("without changes, Enviar goes directly to POST (does not save unchanged data)", async () => {
     const ordem: string[] = [];
     rascunhoComItens([ITEM_DE_REFERENCIA]);
     const patch = vi.mocked(apiClient.patch);
@@ -391,14 +373,14 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     });
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Enviar ao cliente" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Send to client" }));
 
     await waitFor(() => expect(post).toHaveBeenCalled());
     expect(patch).not.toHaveBeenCalled();
     expect(ordem).toEqual(["post /api/v1/proposals/p1/send"]);
   });
 
-  it("se a gravação falha, o envio NÃO sai — mandar o rascunho velho é pior que não mandar", async () => {
+  it("if saving fails, sending does NOT proceed — sending the old draft is worse than not sending", async () => {
     rascunhoComItens([COM_PRECO_A_DIGITAR]);
     vi.mocked(apiClient.patch).mockRejectedValue(
       new ApiError(409, "proposal_context_stale", undefined, "req-1", "A proposta mudou."),
@@ -406,10 +388,10 @@ describe("ProposalEditorClient — Enviar envia o que está NA TELA", () => {
     const post = vi.mocked(apiClient.post);
 
     render(<ProposalEditorClient id="p1" podeEditar={true} />);
-    fireEvent.change(await screen.findByPlaceholderText("A definir"), { target: { value: "1200" } });
-    fireEvent.click(screen.getByRole("button", { name: "Enviar ao cliente" }));
+    fireEvent.change(await screen.findByPlaceholderText("To be defined"), { target: { value: "1200" } });
+    fireEvent.click(screen.getByRole("button", { name: "Send to client" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(/recarregue antes de editar/i);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Reload before editing\./i);
     expect(post).not.toHaveBeenCalled();
   });
 });

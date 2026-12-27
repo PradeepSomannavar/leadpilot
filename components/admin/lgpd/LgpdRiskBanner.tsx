@@ -36,17 +36,17 @@ export function LgpdRiskBanner({ requests }: LgpdRiskBannerProps) {
         <span>
           <strong>{count}</strong>{" "}
           {count === 1
-            ? t("solicitação vencendo em menos de 24h ou já vencida")
-            : t("solicitações vencendo em menos de 24h ou já vencidas")}
+            ? t("request due in less than 24h or already overdue")
+            : t("requests due in less than 24h or already overdue")}
           {" — "}
-          {t("ação imediata requerida.")}
+          {t("immediate action required.")}
         </span>
       </div>
       <Link
         href="/admin/lgpd?risk_level=expired"
         className="shrink-0 text-xs font-medium underline underline-offset-2 hover:opacity-80"
       >
-        {t("Ver detalhes")}
+        {t("View details")}
       </Link>
     </div>
   );

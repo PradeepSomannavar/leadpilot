@@ -1,22 +1,14 @@
-/**
- * GET /api/v1/admin/incidents (S-11.11)
- *
- * Lists incidents cross-tenant. Requires platform admin.
- * Filters: status (default 'open'), severity, tenant_id.
- * Cursor-based pagination by (created_at desc, id).
- */
+/** GET /api/v1/admin/incidents (S-11.11) */
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 
-// ---------------------------------------------------------------------------
 // Schemas
-// ---------------------------------------------------------------------------
 
 const querySchema = z.object({
   status: z.enum(["open", "acknowledged", "resolved"]).default("open"),
@@ -26,9 +18,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(30),
 });
 
-// ---------------------------------------------------------------------------
 // Cursor helpers
-// ---------------------------------------------------------------------------
 
 interface CursorPayload {
   created_at: string;
@@ -47,9 +37,7 @@ function decodeCursor(cursor: string): CursorPayload | null {
   }
 }
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/incidents
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest) {
   const requestId = randomUUID();
@@ -58,7 +46,7 @@ export async function GET(req: NextRequest) {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const parsed = querySchema.safeParse(
@@ -136,13 +124,8 @@ export async function GET(req: NextRequest) {
     metadata: { status, severity, tenant_id, count: shaped.length },
   });
 
-  // `meta` vai como OPÇÃO do ok(), não dentro do payload. Passar
-  // `ok({ data, meta })` produzia o corpo aninhado `{ data: { data, meta } }`;
-  // o hook então lia `page.data` como se fosse a lista e recebia o objeto
-  // envelope, renderizando uma linha fantasma sem `created_at`. Aí
-  // `formatDistanceToNow(new Date(undefined))` estourava RangeError e a página
-  // inteira caía no error boundary — o digest que o usuário via no lugar da
-  // tabela, mesmo com zero incidentes cadastrados.
+  // Pass `meta` as an OPTION to ok(), not inside the payload.
+  // `ok({ data, meta })` produced a nested `{ data:` response.
   return ok(shaped, {
     requestId,
     meta: { has_more, cursor: nextCursor },

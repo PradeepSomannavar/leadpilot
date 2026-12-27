@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { format } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
 import { ArrowBendUpLeft, ArrowBendUpRight, CalendarX, CaretDown, Check, Checks, Clock, DownloadSimple, FileText, PencilSimple, Robot, Trash, WarningOctagon } from "@/lib/ui/icons";
@@ -18,48 +18,43 @@ import {
 import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Message } from "@/lib/types/messaging";
-import type { ReacaoNoBalao } from "@/lib/inbox/reacoes-no-fio";
-import { lerMencoesDeGrupo, textoComMencoesResolvidas } from "@/lib/messaging/mencoes-de-grupo";
-import { lerRemetenteDeGrupo, rotuloDoRemetente } from "@/lib/messaging/remetente-de-grupo";
-import { motivoDaFalhaDaMensagem } from "@/lib/inbox/motivo-da-falha";
-import { primeiroNomeDeQuemEnviou } from "@/lib/inbox/nome-no-balao";
-import { hrefDoCompromisso, puloDaAgendaDaMensagem } from "@/lib/inbox/pulo-da-agenda";
+import type { BubbleReaction } from "@/lib/inbox/reactions-in-thread";
+import { readGroupMentions, textWithResolvedMentions } from "@/lib/messaging/group-mencoes";
+import { readGroupSender, senderLabel as groupSenderLabel } from "@/lib/messaging/group-sender";
+import { messageFailureReason } from "@/lib/inbox/failure-reason";
+import { senderFirstName } from "@/lib/inbox/name-in-bubble";
+import { appointmentHref, calendarJumpFromMessage } from "@/lib/inbox/calendar-skip";
 import { CitationButton } from "@/components/ai/CitationButton";
 import { MediaRenderer } from "@/components/inbox/media/MediaRenderer";
 import { MediaUnavailable } from "@/components/inbox/media/MediaUnavailable";
 import { ContactCard } from "@/components/inbox/media/ContactCard";
 import { LocationCard } from "@/components/inbox/media/LocationCard";
-import { localizacaoDaMensagem } from "@/lib/messaging/localizacao";
-import { lerBotoesDoModelo } from "@/lib/messaging/botoes-do-modelo";
-import { reenvioDaMensagem } from "@/lib/messaging/reenvio";
+import { messageLocation } from "@/lib/messaging/location";
+import { readTemplateButtons } from "@/lib/messaging/template-buttons";
+import { messageRetry } from "@/lib/messaging/retry";
 import { ApiError } from "@/lib/api/types";
 import { resolveSharedContact } from "@/lib/messaging/contact-card";
-import { lerAnuncioDaMensagem } from "@/lib/leads/atribuicao-de-anuncio";
-import { marcadorDaApagada, textoDaApagadaApareceNaInbox } from "@/lib/messaging/apagada";
-import { TextoRetidoDaMensagem } from "@/components/inbox/TextoRetidoDaMensagem";
-import { AnuncioCard } from "@/components/inbox/AnuncioCard";
-import { TextoComLinks } from "@/components/inbox/TextoComLinks";
+import { readMessageAd } from "@/lib/leads/ad-attribution";
+import { deletedMessageMarker, deletedMessageTextAppearsInInbox } from "@/lib/messaging/deleted";
+import { RetainedMessageText } from "@/components/inbox/WithheldMessageText";
+import { AdCard } from "@/components/inbox/AdCard";
+import { TextWithLinks } from "@/components/inbox/TextWithLinks";
 import {
   extractCitations,
   isAiGeneratedMessage,
 } from "@/lib/ai/citations/types";
 
-const PickerDeReacao = lazy(() => import("@emoji-mart/react"));
-const REACOES_INICIAIS = ["👍", "❤️", "😂", "😮", "🙏"];
+const PickerOfReaction = lazy(() => import("@emoji-mart/react"));
+const REACTIONS_INITIALS = ["👍", "❤️", "😂", "😮", "🙏"];
 
-// O emoji-mart tem largura fixa de `colunas × 36px + 28px` (9 colunas = 352px), e o
-// modal só oferece `janela − 2rem − p-3 − borda` = janela − 58px. A 375px isso dá
-// 317px, e o seletor de 9 colunas vazava 22px pela borda do modal. As colunas saem
-// da largura da janela, entre 6 e 9.
-export function colunasDoSeletorDeReacao(larguraDaJanela: number): number {
-  return Math.max(6, Math.min(9, Math.floor((larguraDaJanela - 58 - 28) / 36)));
+export function reactionPickerColumns(widthOfWindow: number): number {
+  return Math.max(6, Math.min(9, Math.floor((widthOfWindow - 58 - 28) / 36)));
 }
-// Identificador persistido no navegador; não é texto de marca exibido ao usuário.
-const REACOES_STORAGE = ["desk", "comm:reacoes-frequentes:v1"].join("");
+const REACTIONS_STORAGE = ["desk", "comm:reacoes-frequentes:v1"].join("");
 
-function lerContagens(): Record<string, number> {
+function readCounts(): Record<string, number> {
   try {
-    const data: unknown = JSON.parse(localStorage.getItem(REACOES_STORAGE) ?? "{}");
+    const data: unknown = JSON.parse(localStorage.getItem(REACTIONS_STORAGE) ?? "{}");
     if (!data || typeof data !== "object" || Array.isArray(data)) return {};
     return Object.fromEntries(Object.entries(data).filter(([emoji, n]) =>
       emoji.length > 0 && emoji.length <= 64 && typeof n === "number" && Number.isFinite(n) && n > 0,
@@ -67,135 +62,72 @@ function lerContagens(): Record<string, number> {
   } catch { return {}; }
 }
 
-function cincoMaisUsados(contagens: Record<string, number>): string[] {
-  const usados = Object.entries(contagens).sort((a, b) => b[1] - a[1]).map(([emoji]) => emoji);
-  return [...new Set([...usados, ...REACOES_INICIAIS])].slice(0, 5);
+function fiveMoreUsedItems(counts: Record<string, number>): string[] {
+  const usedItems = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([emoji]) => emoji);
+  return [...new Set([...usedItems, ...REACTIONS_INITIALS])].slice(0, 5);
 }
 
-/** Quem não tem histórico recebe cinco opções; as escolhas confirmadas sobem para o início. */
-function registrarReacao(emoji: string): string[] {
-  const contagens = lerContagens();
-  contagens[emoji] = (contagens[emoji] ?? 0) + 1;
-  try { localStorage.setItem(REACOES_STORAGE, JSON.stringify(contagens)); } catch { /* Sem armazenamento, o menu ainda funciona. */ }
-  return cincoMaisUsados(contagens);
+function registerReaction(emoji: string): string[] {
+  const countsLocal = readCounts();
+  countsLocal[emoji] = (countsLocal[emoji] ?? 0) + 1;
+  try { localStorage.setItem(REACTIONS_STORAGE, JSON.stringify(countsLocal)); } catch { /* Sem armazenamento, o menu ainda funciona. */ }
+  return fiveMoreUsedItems(countsLocal);
 }
 
 interface Props {
   message: Message;
   searchMatch?: boolean;
   debugCitations?: boolean;
-  /** Escolher esta mensagem para responder "em cima" dela. */
   onResponder?: (m: Message) => void;
-  /**
-   * Escolher esta mensagem para ENCAMINHAR a outra conversa (#2835). O gesto
-   * abre a escolha de destino; quem executa é o hook da tela.
-   */
   onEncaminhar?: (m: Message) => void;
-  /** A mensagem citada por ESTA, quando houver — desenha o fio. */
   citada?: Message | null;
-  /**
-   * #4575 — o fio acabou de ser alcançado: o balão pisca por um instante.
-   *
-   * Quem sabe que a rolagem aconteceu é o `ChatThread` (dono do scroller), não
-   * esta bolha. Aqui só se desenha o destaque que ele liga e desliga.
-   */
   destacada?: boolean;
-  /**
-   * #4575 — tocar no trecho citado leva à mensagem original.
-   *
-   * O gesto mora na bolha, mas a rolagem (e, quando a original ficou fora da
-   * página, o carregamento do histórico até ela) é do `ChatThread`: ele é quem
-   * tem o scroller e as páginas. Sem este callback o fio continua desenhado,
-   * só não é clicável — é a leitura do super-admin, que não tem o fio inteiro.
-   */
   onIrParaCitada?: (id: string) => void;
-  /** As reações a ESTA mensagem — marca no canto do balão, nunca balão próprio. */
-  reacoes?: ReacaoNoBalao[];
+  reacoes?: BubbleReaction[];
   onReagir?: (emoji: string) => Promise<void>;
-  /**
-   * QUEM está lendo a conversa. É o que separa "Você" de "Atendente": a coluna
-   * `sent_via='user'` só diz *"um humano digitou no CRM"*, nunca QUAL humano.
-   *
-   * Sem este id, uma organização com dois atendentes mostrava "Você" nas
-   * mensagens do colega — cada um lia o atendimento do outro como se fosse o
-   * seu. Por isso a ausência do id NÃO cai em "Você": quem não sabe quem está
-   * lendo (a leitura do super-admin em `AdminThread`, por exemplo) rotula
-   * "Atendente", que é verdadeiro para todo mundo.
-   */
   viewerUserId?: string | null;
   onEditar?: (text: string) => Promise<void>;
   onApagar?: () => Promise<void>;
   onOcultar?: () => Promise<void>;
   onRestaurar?: () => Promise<void>;
-  /**
-   * Enviar de novo uma mensagem que falhou ou ficou parada. Só quem tem a
-   * conversa na mão passa (o `ChatThread`); a leitura do super-admin não
-   * passa, e a bolha não desenha o botão. Quem decide SE a mensagem pode ser
-   * reenviada é `reenvioDaMensagem`, a mesma regra da rota.
-   */
-  onReenviar?: (confirmado: boolean) => Promise<void>;
-  /** Gerente para cima reenvia mensagem de colega — a mesma régua da rota. */
+  onReenviar?: (confirmed: boolean) => Promise<void>;
   podeReenviarDeOutros?: boolean;
 }
 
-/** Quem tem um motor que reenvia sozinho quando a conexão volta (`redriveQueued`). */
-const SAI_SOZINHA_QUANDO_VOLTAR = new Set(["ai", "automation", "system"]);
+const EXITS_AUTOMATICALLY_WHEN_RETURN = new Set(["ai", "automation", "system"]);
 
-function AckIndicator({ status, deliveredAt, readAt, paradaSemConexao, saiSozinha, t }: {
+function AckIndicator({ status, deliveredAt, readAt, paradaSemConexao: stoppedWithoutConnection, saiSozinha: exitsAutomatically, t }: {
   status: string;
-  /** Carimbo da entrega (`delivered_at`) — o canal oficial só tem aqui o "entregue". */
   deliveredAt?: string | null;
-  /** Carimbo da leitura (`read_at`) — idem para o "lida". */
   readAt?: string | null;
-  paradaSemConexao: boolean; saiSozinha: boolean; t: (texto: string) => string;
+  paradaSemConexao: boolean; saiSozinha: boolean; t: (textLocal: string) => string;
 }) {
-  // Só a linha que o envio PAROU por falta de conexão (`queued_reason`). Todo
-  // envio nasce `queued` por um instante; mostrar o relógio nele diria
-  // "aguardando" a cada mensagem que sai normalmente.
-  if (paradaSemConexao) {
-    // "Aguardando" só promete o que acontece: a mensagem de pessoa não é
-    // reenviada por ninguém quando o número volta, e fica com o botão.
-    return saiSozinha ? (
+  if (stoppedWithoutConnection) {
+    return exitsAutomatically ? (
       <span className="inline-flex items-center gap-0.5 font-semibold">
-        <Clock size={10} weight="bold" aria-hidden /> {t("Aguardando conexão")}
+        <Clock size={10} weight="bold" aria-hidden /> {t("Waiting for connection")}
       </span>
     ) : (
       <span className="inline-flex items-center gap-0.5 font-semibold">
-        <WarningOctagon size={10} weight="bold" aria-hidden /> {t("Não enviada — sem conexão")}
+        <WarningOctagon size={10} weight="bold" aria-hidden /> {t("Not sent — no connection")}
       </span>
     );
   }
-  // A Cloud API oficial NÃO muda `status` — ele fica colapsado em `sent |
-  // failed` de propósito (`lib/channels/meta/status-update.ts`), e entrega e
-  // leitura vivem só nos carimbos. Por isso o tique parte dos FATOS, na ordem
-  // em que acontecem (leitura > entrega > status), e o `status` fica como
-  // último recurso para o canal que ainda usa o domínio fino.
   if (readAt || status === "read") {
-    return <Checks size={12} weight="bold" className="text-blue-400" aria-label={t("Lida")} />;
+    return <Checks size={12} weight="bold" className="text-blue-400" aria-label={t("Read")} />;
   }
   if (deliveredAt || status === "delivered") {
-    return <Checks size={12} weight="bold" className="text-current/70" aria-label={t("Entregue")} />;
+    return <Checks size={12} weight="bold" className="text-current/70" aria-label={t("Delivered")} />;
   }
   if (status === "sent") {
-    return <Check size={12} weight="bold" className="text-current/70" aria-label={t("Enviada")} />;
+    return <Check size={12} weight="bold" className="text-current/70" aria-label={t("Sent")} />;
   }
   return null;
 }
 
-/**
- * O trecho da citação: BOTÃO quando o fio sabe rolar até a original, TEXTO
- * quando não sabe.
- *
- * #4575 — a citação virou o caminho para a mensagem original, mas o `MessageBubble`
- * também é renderizado onde não existe fio rolável (o super-admin lê a conversa
- * de outra organização em `app/admin`, sem a paginação do `ChatThread`). Com
- * `disabled` amarrado ao handler, o controle nascia cinza em toda linha dessas
- * telas — ausência com cara de permissão. Aqui ele deixa de ser controle: onde
- * não há para onde ir, não há botão.
- */
-function CitacaoDaBolha({
-  aoTocar,
-  rotulo,
+function CitationOfBubble({
+  aoTocar: onPlay,
+  rotulo: label,
   className,
   children,
 }: {
@@ -204,19 +136,17 @@ function CitacaoDaBolha({
   className?: string;
   children: ReactNode;
 }) {
-  // O aria-label dá o nome da AÇÃO e apaga o conteúdo do nome acessível:
-  // o trecho citado volta ao leitor de tela como descrição do botão.
-  const idDoTrecho = useId();
-  if (!aoTocar) return <div className={className}>{children}</div>;
+  const idOfExcerpt = useId();
+  if (!onPlay) return <div className={className}>{children}</div>;
   return (
     <button
       type="button"
-      onClick={aoTocar}
-      aria-label={rotulo}
-      aria-describedby={idDoTrecho}
+      onClick={onPlay}
+      aria-label={label}
+      aria-describedby={idOfExcerpt}
       className={className}
     >
-      <span id={idDoTrecho} className="contents">
+      <span id={idOfExcerpt} className="contents">
         {children}
       </span>
     </button>
@@ -228,282 +158,173 @@ export function MessageBubble({
   searchMatch = false,
   debugCitations,
   onResponder,
-  onEncaminhar,
-  citada,
-  destacada = false,
-  onIrParaCitada,
-  reacoes,
-  onReagir,
+  onEncaminhar: onForward,
+  citada: quoted,
+  destacada: highlighted = false,
+  onIrParaCitada: onGoToQuoted,
+  reacoes: reactions,
+  onReagir: onReact,
   viewerUserId,
-  onEditar,
-  onApagar,
-  onOcultar,
-  onRestaurar,
-  onReenviar,
-  podeReenviarDeOutros = false,
+  onEditar: onEdit,
+  onApagar: onDelete,
+  onOcultar: onHide,
+  onRestaurar: onRestore,
+  onReenviar: onResend,
+  podeReenviarDeOutros: canResendOfOthers = false,
 }: Props) {
-  const [editando, setEditando] = useState(false);
-  const [texto, setTexto] = useState(message.body ?? "");
-  const [apagando, setApagando] = useState(false);
-  const [ocultando, setOcultando] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
-  const [confirmandoReenvio, setConfirmandoReenvio] = useState(false);
-  const [seletorDeReacaoAberto, setSeletorDeReacaoAberto] = useState(false);
-  const [reacoesFrequentes, setReacoesFrequentes] = useState(REACOES_INICIAIS);
-  const reacaoPendente = useRef(false);
-  const enviarReacao = async (emoji: string) => {
-    if (!onReagir || reacaoPendente.current) return;
-    reacaoPendente.current = true;
+  const [editing, setEditing] = useState(false);
+  const [textLocal2, setText] = useState(message.body ?? "");
+  const [deleting, setDeleting] = useState(false);
+  const [hiding, setHiding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [confirmingResending, setConfirmingResending] = useState(false);
+  const [selectorOfReactionOpen, setSelectorOfReactionOpen] = useState(false);
+  const [reactionsFrequent, setReactionsFrequent] = useState(REACTIONS_INITIALS);
+  const reactionPending = useRef(false);
+  const sendReaction = async (emoji: string) => {
+    if (!onReact || reactionPending.current) return;
+    reactionPending.current = true;
     try {
-      await onReagir(emoji);
-      setReacoesFrequentes(registrarReacao(emoji));
+      await onReact(emoji);
+      setReactionsFrequent(registerReaction(emoji));
     } finally {
-      reacaoPendente.current = false;
+      reactionPending.current = false;
     }
   };
-  const salvandoEdicao = useRef(false);
+  const savingEditing = useRef(false);
   const editorRef = useRef<HTMLDivElement | null>(null);
-  const abrindoEdicao = useRef(false);
-  const [agora, setAgora] = useState(() => Date.now());
+  const openingEditing = useRef(false);
+  const [nowLocal, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => setAgora(Date.now()), 60_000);
+    const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
-    if (!editando) return;
-    // O editor aumenta a altura da última bolha; sem rolar o fio, os botões
-    // ficam escondidos atrás da área de resposta até a pessoa usar o mouse.
+    if (!editing) return;
     editorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "nearest" });
-  }, [editando]);
-  const localeDaData = useLocaleDeData();
+  }, [editing]);
+  const localeOfData = useDateLocale();
   const t = useT();
   const isOutbound = message.direction === "outbound";
-  const time = format(new Date(message.sent_at), "HH:mm", { locale: localeDaData });
+  const time = format(new Date(message.sent_at), "HH:mm", { locale: localeOfData });
   const isFailed = message.status === "failed";
   const hasMedia = Boolean(message.media_url || message.media_storage_path);
-  // A retenção marcou `metadata.media_status = 'expired'` (migration 0557) e a
-  // poda anulou os DOIS campos — a partir daí `hasMedia` é false e esta mensagem
-  // de mídia perde o render. O aviso é o do issue #1534.
-  const mediaExpirada = (message.metadata as Record<string, unknown> | null)?.media_status === "expired";
-  // O texto do aviso carrega os DIAS que a organização configurou — a 0557
-  // guarda `media_retention_days` (já com o piso de 30) junto do marcador,
-  // porque a bolha não tem acesso à configuração da organização e "por política"
-  // sem o número é uma promessa sem medida. Sem o campo (mensagem marcada por
-  // uma versão anterior), o aviso genérico.
-  const diasDaRetencao = (() => {
+  const mediaExpired = (message.metadata as Record<string, unknown> | null)?.media_status === "expired";
+  const daysOfRetention = (() => {
     const meta = message.metadata as Record<string, unknown> | null;
     return typeof meta?.media_retention_days === "number" ? meta.media_retention_days : null;
   })();
-  const avisoDeExpiracao =
-    diasDaRetencao !== null
-      ? t("Mídia apagada pela política de retenção ({n} dias)").replace("{n}", String(diasDaRetencao))
-      : t("Mídia apagada pela política de retenção.");
+  const noticeOfExpiration =
+    daysOfRetention !== null
+      ? t("Media deleted by the retention policy ({n} days)").replace("{n}", String(daysOfRetention))
+      : t("Media deleted by the retention policy.");
   const isContact = message.type === "contact";
-  // Pino com coordenadas: o cartão substitui o corpo, que é só o mesmo link em texto.
-  const localizacao = localizacaoDaMensagem(message);
-  // Saiu por MODELO aprovado: o balão diz qual e mostra as opções que o cliente
-  // recebeu — sem isso, a resposta dele ("Quero mudar algo") ficava solta.
-  const porModelo = message.type === "template";
-  const botoesDoModelo = porModelo ? lerBotoesDoModelo(message.metadata) : [];
-  // Figurinha sem caption: sem moldura de bolha (padrão WhatsApp).
+  const location = messageLocation(message);
+  const byTemplate = message.type === "template";
+  const buttonsOfTemplate = byTemplate ? readTemplateButtons(message.metadata) : [];
   const isBareSticker = hasMedia && message.type === "sticker" && !message.body;
-  // Apagada pelo autor ("apagar para todos"). A linha continua no histórico —
-  // sumir com ela deixaria a resposta seguinte respondendo ao nada —, mas o
-  // texto do CLIENTE não aparece: mostrá-lo seria expor justamente o que ele
-  // pediu para tirar do ar. A régua mora em `lib/messaging/apagada.ts`.
-  const apagada = Boolean(message.revoked_at);
-  const textoApagadoVisivel = apagada && textoDaApagadaApareceNaInbox(message.direction);
-  const ocultaNoCrm = Boolean(message.metadata?.crm_hidden_at);
-  const editada = Boolean(message.edited_at) && !apagada;
-  const enviadaPeloAtendente = isOutbound && ["user", "crm"].includes(message.sent_via)
-    && Boolean(message.external_id) && !apagada
+  const deleted = Boolean(message.revoked_at);
+  const textDeletedVisible = deleted && deletedMessageTextAppearsInInbox(message.direction);
+  const hiddenInCrm = Boolean(message.metadata?.crm_hidden_at);
+  const edited = Boolean(message.edited_at) && !deleted;
+  const sentByAttendant = isOutbound && ["user", "crm"].includes(message.sent_via)
+    && Boolean(message.external_id) && !deleted
     && ["sent", "delivered", "read"].includes(message.status);
-  const podeEditar = enviadaPeloAtendente && message.type === "text" && Boolean(message.body)
-    && agora - new Date(message.sent_at).getTime() <= 15 * 60 * 1000;
-  const podeApagar = enviadaPeloAtendente && Boolean(onApagar);
-  const podeOcultar = !isOutbound && !apagada && Boolean(ocultaNoCrm ? onRestaurar : onOcultar);
-  // Encaminhar vale para qualquer mensagem com conteúdo — recebida ou enviada.
-  // Só não se encaminha o que foi apagado: o conteúdo saiu do ar de propósito.
-  const podeEncaminhar = Boolean(onEncaminhar) && !apagada;
-  const podeReagir = Boolean(onReagir) && !apagada && !ocultaNoCrm;
-  // Baixar vale para toda mídia que a tela mostra (foto, vídeo, áudio, documento,
-  // figurinha). Não para a apagada nem para a oculta: o conteúdo saiu de cena de
-  // propósito, e o menu não deve ser o atalho de volta a ele.
-  const podeBaixar = hasMedia && !apagada && !ocultaNoCrm;
-  const temMenu = Boolean(onResponder || podeEncaminhar || podeBaixar || (podeEditar && onEditar) || podeApagar || podeOcultar || podeReagir);
-  const cartaoDeDocumentoVisivel = hasMedia && message.type === "document"
-    && !editando && !apagada && !ocultaNoCrm;
-  const reenvio = onReenviar
-    ? reenvioDaMensagem(message, { userId: viewerUserId, podeReenviarDeOutros, agora })
+  const canEdit = sentByAttendant && message.type === "text" && Boolean(message.body)
+    && nowLocal - new Date(message.sent_at).getTime() <= 15 * 60 * 1000;
+  const canDelete = sentByAttendant && Boolean(onDelete);
+  const canHide = !isOutbound && !deleted && Boolean(hiddenInCrm ? onRestore : onHide);
+  const canForward = Boolean(onForward) && !deleted;
+  const canReact = Boolean(onReact) && !deleted && !hiddenInCrm;
+  const canDownload = hasMedia && !deleted && !hiddenInCrm;
+  const temMenu = Boolean(onResponder || canForward || canDownload || (canEdit && onEdit) || canDelete || canHide || canReact);
+  const cardOfDocumentVisible = hasMedia && message.type === "document"
+    && !editing && !deleted && !hiddenInCrm;
+  const resending = onResend
+    ? messageRetry(message, { userId: viewerUserId, podeReenviarDeOutros: canResendOfOthers, agora: nowLocal })
     : "nenhum";
-  // PULO DA AGENDA (#3848): o fluxo escolheu não enviar porque o contato tem
-  // compromisso marcado. A linha do banco carrega `failed` + o código do pulo
-  // (é o par que já identifica o caso — ver lib/inbox/pulo-da-agenda.ts), e é
-  // aqui que os dois desfechos se separam na tela: falha de verdade continua
-  // com "Falhou" e com o botão; pulo ganha selo próprio e NÃO oferece reenvio
-  // (a regra é `reenvioDaMensagem`, a mesma da rota — acrescentar um botão aqui
-  // seria oferecer um toque que o servidor recusa).
-  const pulo = puloDaAgendaDaMensagem(message);
-  const puloHref = pulo ? hrefDoCompromisso(pulo) : null;
-  // O motivo medido pela guarda muda a frase: horário no futuro, atendimento
-  // acontecendo agora e presença sem confirmação são coisas diferentes para
-  // quem lê o fio.
-  const fraseDoPulo =
-    pulo?.motivo === "em_atendimento"
-      ? t("O contato está na agenda agora — o fluxo está configurado para não enviar quando isso acontece.")
-      : pulo?.motivo === "presenca_pendente"
-        ? t("O compromisso do contato já terminou e a presença ainda não foi confirmada — o fluxo está configurado para não enviar quando isso acontece.")
-        : t("O contato tem compromisso marcado na agenda — o fluxo está configurado para não enviar quando isso acontece.");
-  const paradaSemConexao = message.status === "queued" && Boolean(message.metadata?.queued_reason)
+  const skip = calendarJumpFromMessage(message);
+  const skipHref = skip ? appointmentHref(skip) : null;
+  const phraseOfSkip =
+    skip?.motivo === "em_atendimento"
+      ? t("The contact is on the calendar right now — the flow is set not to send when that happens.")
+      : skip?.motivo === "presenca_pendente"
+        ? t("The contact's appointment has already ended and attendance hasn't been confirmed yet — the flow is set not to send when that happens.")
+        : t("The contact has an appointment on the calendar — the flow is set not to send when that happens.");
+  const stoppedWithoutConnectionLocal = message.status === "queued" && Boolean(message.metadata?.queued_reason)
     && !message.metadata?._optimistic;
-  // O MOTIVO à vista, e não só no Tooltip: o dedo não abre Tooltip. O texto
-  // cru do canal fica fora daqui — ele pode trazer endereço interno do serviço.
-  const motivoDaFalha = motivoDaFalhaDaMensagem(message, t);
+  const reasonOfFailure = messageFailureReason(message, t);
   const aiGenerated = isAiGeneratedMessage(message.metadata);
   const citations = extractCitations(message.metadata);
   const showCitationButton =
     isOutbound && aiGenerated && (debugCitations ?? false);
-  // De quem saiu esta linha. `external_device` é a resposta pelo CELULAR — o
-  // operador atendeu pelo WhatsApp do telefone, fora do CRM, e o ingest carimba
-  // aqui. Antes isto voltava null para tudo que não fosse IA, e a bolha ficava
-  // sem nome: o dono lia a conversa como se tudo tivesse sido digitado no CRM.
-  // Os rótulos passam por t() no render (ver dicionario.ts para o espanhol).
-  //
-  // `'automation'` é a categoria de quem não é pessoa nem IA: regra de
-  // automação, texto fixo do follow-up e lembrete de agenda (#652, decidida pelo
-  // mantenedor em 16/09). Enquanto ninguém gravava o valor, um ramo aqui seria
-  // controle decorativo — a tela oferecendo uma distinção que o motor não fazia.
-  // O carimbo vive em `origemDaMensagem` (`app/api/v1/messages/_handler.ts`) e o
-  // par é vigiado nas duas direções por tests/unit/rotulo-de-origem-tem-emissor.
   const senderLabel = (() => {
     if (!isOutbound) return null;
-    // #1613: a autoria "em nome de" sobe a MESA. Quem apertou foi o token, mas
-    // quem decidiu foi uma pessoa no outro sistema — sem este ramo a conversa
-    // leria "Sistema" e perderia quem mandou. Os nomes vêm GRAVADOS na própria
-    // linha (`metadata.sent_on_behalf`, escrito pelo handler), porque o balão
-    // não faz join: o que não está na linha não aparece em lugar nenhum.
-    const emNomeDe = message.sent_on_behalf_of_user_id
+    const inNameOf = message.sent_on_behalf_of_user_id
       ? (message.metadata?.sent_on_behalf as
           | { user_name?: string | null; token_name?: string | null }
           | undefined)
       : undefined;
-    if (emNomeDe) {
-      const nome = emNomeDe.user_name?.trim() || t("Atendente");
-      // "Fulano · via {token}": só a palavra "via" passa por `t()`; os nomes
-      // são dado do operador e saem como cadastrados — traduzir nome próprio é
-      // o mesmo erro de #1046.
-      return emNomeDe.token_name ? `${nome} · ${t("via")} ${emNomeDe.token_name}` : nome;
+    if (inNameOf) {
+      const nameLocal = inNameOf.user_name?.trim() || t("Agent");
+      return inNameOf.token_name ? `${nameLocal} · ${t("via")} ${inNameOf.token_name}` : nameLocal;
     }
     if (message.sent_via === "ai") {
-      // #3649: o nome do agente vem GRAVADO na linha, como o de `sent_on_behalf`.
-      // Só `ai_actor_name`: é o campo que o handler grava DEPOIS de
-      // `input.metadata`, então o cliente não o forja; outro apelido em
-      // `metadata` seria entrada do cliente. Sem nome (linha antiga), "IA".
-      // "IA" passa por `t()`; o nome do agente sai como cadastrado (#1046).
-      const gravado = message.metadata?.ai_actor_name;
-      const nome = typeof gravado === "string" ? gravado.trim() : "";
-      return nome ? `${t("IA")} · ${nome}` : "IA";
+      const stored = message.metadata?.ai_actor_name;
+      const nameLocal2 = typeof stored === "string" ? stored.trim() : "";
+      return nameLocal2 ? `${t("AI")} · ${nameLocal2}` : "AI";
     }
-    // A REGRA falou, e não a IA: texto fixo de automação, follow-up ou lembrete
-    // de agenda (#652). O ramo passou a existir porque o valor passou a ser
-    // gravado — antes dele, um rótulo aqui seria promessa sem dado atrás.
-    if (message.sent_via === "automation") return "Automação";
-    // A integração falou, a IA não. Sem este ramo a bolha omite a autoria e o
-    // dono lê a conversa como se tudo tivesse saído do CRM — que é o defeito do
-    // #866 visto de dentro da tela.
-    if (message.sent_via === "system") return "Sistema";
-    if (message.sent_via === "external_device") return "Celular";
+    if (message.sent_via === "automation") return "Automation";
+    if (message.sent_via === "system") return "System";
+    if (message.sent_via === "external_device") return "Mobile";
     if (message.sent_via === "user" || message.sent_via === "crm") {
-      // "Você" exige as DUAS pontas: saber quem lê e saber quem enviou. Falta
-      // qualquer uma, o rótulo cai para "Atendente" — que continua dizendo o
-      // que `sent_via` de fato garante (um humano, pelo CRM) sem afirmar uma
-      // identidade que o dado não sustenta.
-      if (viewerUserId != null && message.sent_by_user_id === viewerUserId) return "Você";
+      if (viewerUserId != null && message.sent_by_user_id === viewerUserId) return "You";
       // #4031: com o nome no PAYLOAD (resolvido uma vez por página na rota, que
-      // é quem tem service role), o balão diz QUAL pessoa da equipe falou —
-      // "Atendente · Andreia", no mesmo formato de "IA · Clara". Sem nome
-      // (linha antiga, lookup caído, self-host sem service role), "Atendente":
-      // o id continua sendo a verdade, o nome é a cortesia. O nome NUNCA é
-      // lido de `metadata` — ali é entrada do cliente, como no #3649.
-      const nome = message.sent_by_user_id
-        ? primeiroNomeDeQuemEnviou(message.sent_by_user_name)
+      // é quem tem service role), o balão diz QUAL pessoa da equipe falou …
+      const nameLocal3 = message.sent_by_user_id
+        ? senderFirstName(message.sent_by_user_name)
         : null;
-      return nome ? `${t("Atendente")} · ${nome}` : "Atendente";
+      return nameLocal3 ? `${t("Agent")} · ${nameLocal3}` : "Agent";
     }
     return null;
   })();
-  // QUEM MANDOU, num grupo. Só faz sentido em mensagem RECEBIDA: uma mensagem
-  // que ESTE CRM enviou não tem remetente a descobrir, é sempre o atendente (ou
-  // a IA) — e `senderLabel`, acima, já diz quem foi. A leitura do dado bruto é
-  // `lerRemetenteDeGrupo` (Task 2): este componente não conhece o formato de
-  // `metadata.group_sender`, só o resultado já validado.
-  const remetente = !isOutbound ? lerRemetenteDeGrupo(message.metadata) : null;
-  // #3566 — AS MENÇÕES do grupo. Em grupo o WhatsApp escreve `@<lid>` no texto,
-  // e `metadata.mentions` guarda quem é cada identificador. O corpo GRAVADO
-  // continua cru (é o dado do provedor, auditável); a troca acontece aqui, por
-  // ocorrência e pelo PRÓPRIO lid — menção repetida resolve cada uma pelo seu, e
-  // dois contatos chamados "João" não trocam de lugar. Sem menção conhecida, o
-  // texto sai idêntico (o número que já estava lá é a informação disponível).
-  const mencoes = lerMencoesDeGrupo(message.metadata);
-  const corpo = textoComMencoesResolvidas(message.body, mencoes) ?? "";
-  // O anúncio que gerou ESTA mensagem (a ingestão grava em `metadata.anuncio`
-  // a mensagem nascida de um clique). Só na recebida: é o cliente que chega
-  // pelo anúncio, como o WhatsApp mostra no celular.
-  const anuncio = !isOutbound ? lerAnuncioDaMensagem(message.metadata?.anuncio) : null;
-  /**
-   * #4575 — QUEM É A CITADA, mesmo quando ela não está carregada.
-   *
-   * O `citada` vem resolvido pela lista que já está na tela. Quando a original
-   * é antiga e ficou fora da página carregada, ele vem nulo — e o fio, até
-   * aqui, simplesmente desaparecia. Era o defeito registrado na issue: some o
-   * trecho E o gesto. Com o id do vínculo (`reply_to_message_id`, que a linha
-   * sempre traz) o bloco continua desenhado com um rótulo genérico, e o clique
-   * pede ao `ChatThread` que carregue o histórico até ela.
-   */
-  const idDaCitada = citada?.id ?? message.reply_to_message_id ?? null;
+  const sender = !isOutbound ? readGroupSender(message.metadata) : null;
+  const mentions = readGroupMentions(message.metadata);
+  const bodyLocal = textWithResolvedMentions(message.body, mentions) ?? "";
+  const ad = !isOutbound ? readMessageAd(message.metadata?.anuncio) : null;
+  const idOfQuoted = quoted?.id ?? message.reply_to_message_id ?? null;
 
-  async function reenviar(confirmado: boolean) {
-    if (!onReenviar || ocupado) return;
-    setOcupado(true);
-    try { await onReenviar(confirmado); setConfirmandoReenvio(false); }
+  async function resend(confirmedLocal: boolean) {
+    if (!onResend || busy) return;
+    setBusy(true);
+    try { await onResend(confirmedLocal); setConfirmingResending(false); }
     catch (err) {
-      // A rota viu "pode ter chegado" onde a bolha viu "nada saiu": pergunta antes.
-      // Os outros erros o hook mostra; a bolha continua com o botão.
-      if (err instanceof ApiError && err.code === "confirmacao_necessaria") setConfirmandoReenvio(true);
+      if (err instanceof ApiError && err.code === "confirmacao_necessaria") setConfirmingResending(true);
     }
-    finally { setOcupado(false); }
+    finally { setBusy(false); }
   }
 
-  async function salvarEdicao() {
-    const novoTexto = texto.trim();
-    if (!onEditar || !novoTexto || salvandoEdicao.current) return;
-    // Enter e clique podem chegar antes de React atualizar `ocupado`; o ref
-    // impede duas chamadas ao WhatsApp para a mesma edição.
-    salvandoEdicao.current = true;
-    setOcupado(true);
-    try { await onEditar(novoTexto); setEditando(false); }
+  async function saveEditing() {
+    const newText = textLocal2.trim();
+    if (!onEdit || !newText || savingEditing.current) return;
+    savingEditing.current = true;
+    setBusy(true);
+    try { await onEdit(newText); setEditing(false); }
     catch { /* O hook mostra o erro; manter o texto para nova tentativa. */ }
-    finally { salvandoEdicao.current = false; setOcupado(false); }
+    finally { savingEditing.current = false; setBusy(false); }
   }
 
   return (
     <div
       data-search-match={searchMatch || undefined}
-      // #4575 — a identidade da mensagem no DOM. É por este atributo que o
-      // clique na citação acha o alvo (o `id` do banco é uuid: nenhum
-      // caractere precisa de escape em seletor de atributo entre aspas).
       data-message-id={message.id}
-      data-destacada={destacada || undefined}
+      data-destacada={highlighted || undefined}
       className={cn(
         "group flex w-full min-w-0 items-center gap-1 px-4 py-1",
         isOutbound ? "justify-end" : "justify-start",
       )}
     >
       <div
-        // Identidade, não aparência. O e2e de citação contava bolhas por
-        // `[class*='rounded-2xl']`, e qualquer componente novo com a mesma
-        // classe utilitária entrava na conta — foi assim que o painel flutuante
-        // fez a spec achar que havia mensagem onde não havia (issue #1318).
         data-testid="message-bubble"
         className={cn(
           "relative max-w-[75%] min-w-0 text-sm",
@@ -512,42 +333,25 @@ export function MessageBubble({
             : cn(
                 "rounded-2xl px-3 py-2 shadow-sm",
                 temMenu && "pr-8",
-                // A área de toque da seta ocupa 48px. O documento precisa
-                // terminar antes dela, inclusive quando o cartão encolhe.
-                temMenu && cartaoDeDocumentoVisivel && "pointer-coarse:pr-12 pointer-coarse:max-w-[85%]",
+                temMenu && cardOfDocumentVisible && "pointer-coarse:pr-12 pointer-coarse:max-w-[85%]",
                 isOutbound
                   ? "rounded-br-sm bg-primary text-primary-foreground"
                   : "rounded-bl-sm bg-muted text-foreground",
               ),
-          // O pulo da agenda não é falha: o selo diz isso, e a moldura de erro
-          // diria o contrário (#3850).
-          isFailed && !pulo && "border border-destructive",
-          // Apagada sai das cores da DIREÇÃO e vai para o CINZA: a diferença
-          // entre o que foi apagado e o que está vivo tem de ser vista de
-          // relance, e o fundo é justamente o que diz de quem é a mensagem —
-          // trocá-lo é o ponto.
-          apagada && "bg-muted/60 text-muted-foreground ring-1 ring-border",
-          // A marca da busca é ANEL, não cor de fundo: o fundo já diz de quem é
-          // a mensagem, e trocá-lo apagaria essa leitura justo na bolha achada.
+          isFailed && !skip && "border border-destructive",
+          deleted && "bg-muted/60 text-muted-foreground ring-1 ring-border",
           searchMatch && "ring-2 ring-foreground ring-offset-2 ring-offset-background",
-          // #4575 — o "achei" do clique na citação: o MESMO desenho do achado
-          // da busca, em cor de destaque e passageiro (quem liga e desliga é o
-          // ChatThread). Sem ele o fio rola até a original e ninguém sabe qual
-          // bolha era.
-          destacada && "ring-2 ring-primary ring-offset-2 ring-offset-background",
-          // Espaço para a marca de reação, que fica metade para fora do balão.
-          Boolean(reacoes?.length) && "mb-3",
+          highlighted && "ring-2 ring-primary ring-offset-2 ring-offset-background",
+          Boolean(reactions?.length) && "mb-3",
         )}
       >
         {temMenu && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button type="button" aria-label={t("Opções da mensagem")} disabled={ocupado}
-                onClick={() => setReacoesFrequentes(cincoMaisUsados(lerContagens()))}
+              <button type="button" aria-label={t("Message options")} disabled={busy}
+                onClick={() => setReactionsFrequent(fiveMoreUsedItems(readCounts()))}
                 className={cn(
                   "absolute right-1 top-1 z-10 rounded-md p-0.5 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-1",
-                  // No toque, a área que pega o dedo passa a ~48px sem mudar o desenho:
-                  // a setinha é o único caminho para "Responder a esta mensagem".
                   "pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5 pointer-coarse:before:content-['']",
                   "opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100",
                   isOutbound ? "text-primary-foreground hover:bg-primary-foreground/15" : "text-muted-foreground hover:bg-background/70",
@@ -557,137 +361,108 @@ export function MessageBubble({
             </DropdownMenuTrigger>
             <DropdownMenuContent align={isOutbound ? "end" : "start"} sideOffset={4}
               onCloseAutoFocus={(event) => {
-                if (!abrindoEdicao.current) return;
-                // O Radix devolve o foco à setinha ao fechar o menu. Isso rola o
-                // fio de volta e esconde o Salvar logo depois de abrir o editor.
+                if (!openingEditing.current) return;
                 event.preventDefault();
-                abrindoEdicao.current = false;
+                openingEditing.current = false;
                 editorRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
                 editorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest", inline: "nearest" });
               }}>
               {onResponder && (
                 <DropdownMenuItem onSelect={() => onResponder(message)}>
-                  <ArrowBendUpLeft size={16} aria-hidden />{t("Responder a esta mensagem")}
+                  <ArrowBendUpLeft size={16} aria-hidden />{t("Reply to this message")}
                 </DropdownMenuItem>
               )}
-              {podeReagir && reacoesFrequentes.map((emoji) => (
-                <DropdownMenuItem key={emoji} aria-label={t("Reagir com {emoji}").replace("{emoji}", emoji)} onSelect={() => void enviarReacao(emoji).catch(() => undefined)}>
+              {canReact && reactionsFrequent.map((emoji) => (
+                <DropdownMenuItem key={emoji} aria-label={t("React with {emoji}").replace("{emoji}", emoji)} onSelect={() => void sendReaction(emoji).catch(() => undefined)}>
                   {emoji}
                 </DropdownMenuItem>
               ))}
-              {podeReagir && (
-                <DropdownMenuItem onSelect={() => setSeletorDeReacaoAberto(true)}>
-                  {t("Mais emojis")}
+              {canReact && (
+                <DropdownMenuItem onSelect={() => setSelectorOfReactionOpen(true)}>
+                  {t("More emojis")}
                 </DropdownMenuItem>
               )}
-              {podeEncaminhar && (
-                <DropdownMenuItem onSelect={() => onEncaminhar?.(message)}>
-                  <ArrowBendUpRight size={16} aria-hidden />{t("Encaminhar")}
+              {canForward && (
+                <DropdownMenuItem onSelect={() => onForward?.(message)}>
+                  <ArrowBendUpRight size={16} aria-hidden />{t("Forward")}
                 </DropdownMenuItem>
               )}
-              {podeBaixar && (
+              {canDownload && (
                 <DropdownMenuItem asChild>
                   <a href={mediaDownloadSrc(message.id)} download>
-                    <DownloadSimple size={16} aria-hidden />{t("Baixar")}
+                    <DownloadSimple size={16} aria-hidden />{t("Download")}
                   </a>
                 </DropdownMenuItem>
               )}
-              {podeEditar && onEditar && (
+              {canEdit && onEdit && (
                 <DropdownMenuItem onSelect={() => {
-                  abrindoEdicao.current = true;
-                  setTexto(message.body ?? "");
-                  setEditando(true);
+                  openingEditing.current = true;
+                  setText(message.body ?? "");
+                  setEditing(true);
                 }}>
-                  <PencilSimple size={16} aria-hidden />{t("Editar mensagem")}
+                  <PencilSimple size={16} aria-hidden />{t("Edit message")}
                 </DropdownMenuItem>
               )}
-              {podeApagar && (
+              {canDelete && (
                 <>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => setApagando(true)} className="text-destructive focus:text-destructive">
-                    <Trash size={16} aria-hidden />{t("Apagar para todos")}
+                  <DropdownMenuItem onSelect={() => setDeleting(true)} className="text-destructive focus:text-destructive">
+                    <Trash size={16} aria-hidden />{t("Delete for everyone")}
                   </DropdownMenuItem>
                 </>
               )}
-              {podeOcultar && (ocultaNoCrm ? onRestaurar : onOcultar) && (
+              {canHide && (hiddenInCrm ? onRestore : onHide) && (
                 <DropdownMenuItem onSelect={() => {
-                  if (ocultaNoCrm && onRestaurar) void onRestaurar().catch(() => undefined);
-                  else setOcultando(true);
+                  if (hiddenInCrm && onRestore) void onRestore().catch(() => undefined);
+                  else setHiding(true);
                 }}>
-                  {ocultaNoCrm ? <PencilSimple size={16} aria-hidden /> : <Trash size={16} aria-hidden />}
-                  {t(ocultaNoCrm ? "Restaurar no CRM" : "Ocultar no CRM")}
+                  {hiddenInCrm ? <PencilSimple size={16} aria-hidden /> : <Trash size={16} aria-hidden />}
+                  {t(hiddenInCrm ? "Restore in the CRM" : "Hide in the CRM")}
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {/*
-          A CITAÇÃO, dentro da bolha e acima do texto — o fio.
-
-          Mostra de quem era e um trecho. `line-clamp-2` porque serve para
-          reconhecer, não para reler: a original está logo acima no histórico.
-
-          #4575 — e o trecho é um BOTÃO: tocar nele leva à mensagem original e
-          a destaca por um instante, como no WhatsApp. Quem rola é o
-          `ChatThread`; aqui só se avisa QUAL id foi pedido. Vale para as duas
-          direções (resposta do cliente e da equipe), porque o gesto é do fio,
-          não do autor.
-        */}
-        {idDaCitada && (
-          <CitacaoDaBolha
-            aoTocar={onIrParaCitada ? () => onIrParaCitada(idDaCitada) : undefined}
-            rotulo={t("Ir para a mensagem citada")}
+        {idOfQuoted && (
+          <CitationOfBubble
+            aoTocar={onGoToQuoted ? () => onGoToQuoted(idOfQuoted) : undefined}
+            rotulo={t("Go to the quoted message")}
             className={cn(
               "mb-1 block w-full rounded-md border-l-2 px-2 py-1 text-left text-xs",
               isOutbound
                 ? "border-primary-foreground/50 bg-primary-foreground/10"
                 : "border-primary bg-background/60",
-              // O trecho inteiro é a área de toque — no celular o fio é estreito
-              // e o gesto é o ponto do pedido, então não se economiza alvo.
-              onIrParaCitada
+              onGoToQuoted
                 ? "cursor-pointer hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-1"
                 : "",
             )}
           >
             <span className="block font-medium opacity-80">
-              {citada
-                ? citada.direction === "outbound" ? t("Você") : t("Cliente")
-                : t("Mensagem citada")}
+              {quoted
+                ? quoted.direction === "outbound" ? t("You") : t("Client")
+                : t("Quoted message")}
             </span>
-            {/*
-              A CITADA PODE TER SIDO APAGADA — e aí o texto dela não volta aqui.
-
-              A bolha principal já trata isto (`apagada`, acima): "mostrá-lo
-              seria expor justamente o que o cliente pediu para tirar do ar". A
-              citação é o mesmo texto, num segundo lugar da tela — sem esta
-              linha, o "apagar para todos" do cliente sumia da bolha original e
-              continuava legível dentro de cada resposta que a citou. O fio
-              permanece (a citação some, não a resposta); o conteúdo, não.
-            */}
-            <span className={cn("line-clamp-2 wrap-anywhere opacity-70", Boolean(citada?.revoked_at || citada?.metadata?.crm_hidden_at) && "italic")}>
-              {!citada
-                ? t("Toque para carregar a original")
-                : citada.revoked_at
-                ? t("Esta mensagem foi apagada")
-                : citada.metadata?.crm_hidden_at
-                ? t("Mensagem ocultada no CRM")
-                : citada.type === "contact"
-                ? resolveSharedContact(citada)?.name || t("Contato")
-                : citada.body?.trim()
-                ? // Link dentro do <button> da citação é HTML inválido (controle
-                  // interativo aninhado): o clique no endereço também dispararia
-                  // o "ir para a original". Quando a citação é botão, o endereço
-                  // sai como texto; quando não há para onde ir, continua link (#4582).
-                  onIrParaCitada
-                  ? citada.body.trim()
-                  : <TextoComLinks texto={citada.body.trim()} />
-                : t("(sem texto)")}
+            <span className={cn("line-clamp-2 wrap-anywhere opacity-70", Boolean(quoted?.revoked_at || quoted?.metadata?.crm_hidden_at) && "italic")}>
+              {!quoted
+                ? t("Tap to load the original")
+                : quoted.revoked_at
+                ? t("This message was deleted")
+                : quoted.metadata?.crm_hidden_at
+                ? t("Message hidden in the CRM")
+                : quoted.type === "contact"
+                ? resolveSharedContact(quoted)?.name || t("Contact")
+                : quoted.body?.trim()
+                ?
+                  onGoToQuoted
+                  ? quoted.body.trim()
+                  : <TextWithLinks texto={quoted.body.trim()} />
+                : t("(no text)")}
             </span>
-          </CitacaoDaBolha>
+          </CitationOfBubble>
         )}
-        {remetente && (
+        {sender && (
           <p className="mb-0.5 text-[11px] font-medium text-muted-foreground">
-            {rotuloDoRemetente(remetente)}
+            {groupSenderLabel(sender)}
           </p>
         )}
         {senderLabel && (
@@ -695,120 +470,102 @@ export function MessageBubble({
             {message.sent_via === "ai" ? (
               <Robot size={10} weight="duotone" aria-hidden />
             ) : null}
-            {/*
-              `truncate` + `min-w-0` no pai: o rótulo pode ganhar um NOME
-              (#4031, "Atendente · Andreia") e o nome vem do cadastro de quem
-              usa o sistema, fora do nosso controle. Num fio estreito — a
-              gaveta do inbox no celular — o corte é do TEXTO, nunca do balão.
-            */}
             <span className="truncate">{senderLabel && t(senderLabel)}</span>
           </div>
         )}
 
-        {editando ? (
+        {editing ? (
           <div ref={editorRef} className="space-y-2">
             <textarea
-              aria-label={t("Editar mensagem")}
-              value={texto}
-              onChange={(event) => setTexto(event.target.value)}
+              aria-label={t("Edit message")}
+              value={textLocal2}
+              onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-                  // No toque, a tecla de retorno quebra linha e quem salva é o
-                  // botão — a mesma lei do composer (F2). Ctrl/Cmd+Enter salva.
-                  const forca = event.ctrlKey || event.metaKey;
-                  if (!forca && window.matchMedia?.("(pointer: coarse)").matches) return;
+                  const strength = event.ctrlKey || event.metaKey;
+                  if (!strength && window.matchMedia?.("(pointer: coarse)").matches) return;
                   event.preventDefault();
-                  void salvarEdicao();
+                  void saveEditing();
                 }
               }}
               maxLength={4096}
               className="min-h-20 w-full rounded-md border border-border bg-background p-2 text-base text-foreground md:text-sm"
             />
             <div className="flex justify-end gap-2">
-              <Button size="sm" variant="ghost" disabled={ocupado} onClick={() => setEditando(false)}>{t("Cancelar")}</Button>
-              <Button size="sm" disabled={ocupado || !texto.trim()} onClick={() => void salvarEdicao()}>{t("Salvar")}</Button>
+              <Button size="sm" variant="ghost" disabled={busy} onClick={() => setEditing(false)}>{t("Cancel")}</Button>
+              <Button size="sm" disabled={busy || !textLocal2.trim()} onClick={() => void saveEditing()}>{t("Save")}</Button>
             </div>
           </div>
-        ) : apagada ? (
+        ) : deleted ? (
           <div className="space-y-1">
-            <p className="italic leading-snug opacity-80">{t(marcadorDaApagada(message.direction))}</p>
-            {/* O WhatsApp revoga o envio; o CRM conserva o corpo para auditoria
-                interna. Não revelamos texto de uma mensagem apagada pelo cliente
-                (`textoDaApagadaApareceNaInbox`). */}
-            {textoApagadoVisivel && message.body && (
+            <p className="italic leading-snug opacity-80">{t(deletedMessageMarker(message.direction))}</p>
+            {textDeletedVisible && message.body && (
               <div className="border-t border-current/20 pt-1">
-                <p className="text-[10px] opacity-70">{t("Visível só aqui no CRM")}</p>
-                <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={message.body} /></p>
+                <p className="text-[10px] opacity-70">{t("Visible only here in the CRM")}</p>
+                <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextWithLinks texto={message.body} /></p>
               </div>
             )}
-            {/* Apagada pelo CONTATO: o corpo não vem no payload (#4500). Quem
-                decide se ele aparece é o servidor, ao clique — e o aviso de
-                exclusão CONTINUA acima, porque a mensagem segue apagada. O
-                botão só existe com `texto_retido`: o servidor só manda o sinal
-                quando há corpo guardado E a empresa autorizou algum perfil. */}
-            {!textoApagadoVisivel && message.texto_retido === true && (
-              <TextoRetidoDaMensagem mensagemId={message.id} />
+            {!textDeletedVisible && message.texto_retido === true && (
+              <RetainedMessageText mensagemId={message.id} />
             )}
           </div>
-        ) : ocultaNoCrm ? (
+        ) : hiddenInCrm ? (
           <p className="whitespace-pre-wrap wrap-anywhere italic leading-snug opacity-60">
-            {t("Mensagem ocultada no CRM")}
+            {t("Message hidden in the CRM")}
           </p>
         ) : (
           <>
-            {anuncio && <AnuncioCard anuncio={anuncio} compacto className="mb-1.5" />}
+            {ad && <AdCard anuncio={ad} compacto className="mb-1.5" />}
 
             {hasMedia && (
               <div className={cn(message.body && "mb-1")}>
-                <MediaRenderer message={message} agora={agora} />
+                <MediaRenderer message={message} agora={nowLocal} />
               </div>
             )}
 
-            {!hasMedia && mediaExpirada && (
+            {!hasMedia && mediaExpired && (
               <div className={cn(message.body && "mb-1")}>
-                <MediaUnavailable detalhe={avisoDeExpiracao} />
+                <MediaUnavailable detalhe={noticeOfExpiration} />
               </div>
             )}
 
-            {isContact && !hasMedia && !mediaExpirada && (
+            {isContact && !hasMedia && !mediaExpired && (
               <div className={cn(message.body && isContact && "mb-1")}>
                 <ContactCard message={message} />
               </div>
             )}
 
-            {localizacao && <LocationCard localizacao={localizacao} />}
+            {location && <LocationCard localizacao={location} />}
 
-            {porModelo && (
+            {byTemplate && (
               <div
                 data-testid="selo-do-modelo"
                 className="mb-1 inline-flex max-w-full items-center gap-1 rounded-sm bg-current/10 px-1.5 py-0.5 text-[10px] font-medium"
               >
                 <FileText size={11} weight="bold" aria-hidden />
                 <span className="truncate">
-                  {t("Modelo do WhatsApp")}
+                  {t("WhatsApp template")}
                   {message.template_name ? ` · ${message.template_name}` : ""}
                 </span>
               </div>
             )}
 
-            {message.body && !isContact && !localizacao && (
-              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextoComLinks texto={corpo} /></p>
+            {message.body && !isContact && !location && (
+              <p className="whitespace-pre-wrap wrap-anywhere leading-snug"><TextWithLinks texto={bodyLocal} /></p>
             )}
 
-            {botoesDoModelo.length > 0 && (
-              // As opções como o cliente as vê: abaixo do texto, uma por linha.
-              // Não são clicáveis aqui — quem responde é o cliente, no WhatsApp.
+            {buttonsOfTemplate.length > 0 && (
               <ul
-                aria-label={t("Opções enviadas ao cliente")}
+                aria-label={t("Options sent to the customer")}
                 className="mt-2 flex flex-col gap-1 border-t border-current/20 pt-2"
               >
-                {botoesDoModelo.map((botao, i) => (
+                {buttonsOfTemplate.map((buttonLocal, i) => (
                   <li
-                    key={`${i}-${botao}`}
+                    key={`${i}-${buttonLocal}`}
                     className="flex items-center justify-center gap-1 rounded-md bg-current/10 px-2 py-1 text-xs font-medium"
                   >
                     <ArrowBendUpLeft size={12} aria-hidden />
-                    <span className="wrap-anywhere">{botao}</span>
+                    <span className="wrap-anywhere">{buttonLocal}</span>
                   </li>
                 ))}
               </ul>
@@ -819,18 +576,11 @@ export function MessageBubble({
         <div
           className={cn(
             "mt-1 flex items-center justify-end gap-1 text-[10px]",
-            // O carimbo acompanha o FUNDO: numa bolha apagada (cinza) o
-            // `primary-foreground` do envio sumiria — hora e check invisíveis
-            // numa bolha que existe justamente para deixar registro.
-            apagada || !isOutbound ? "text-muted-foreground" : "text-primary-foreground",
+            deleted || !isOutbound ? "text-muted-foreground" : "text-primary-foreground",
           )}
         >
-          {editada && (
-            // Ao lado da hora, não no corpo: o texto mostrado JÁ é o novo, e o
-            // que falta é avisar que ele mudou. Sem isso, um combinado de preço
-            // ou endereço é lido como se sempre tivesse dito aquilo — e a
-            // divergência só aparece quando alguém cobra o que não foi.
-            <span title={t("O autor editou esta mensagem")}>{t("editada")}</span>
+          {edited && (
+            <span title={t("The author edited this message")}>{t("edited")}</span>
           )}
           <span>{time}</span>
           {showCitationButton && (
@@ -838,24 +588,21 @@ export function MessageBubble({
           )}
           {isOutbound && !isFailed && <AckIndicator status={message.status}
             deliveredAt={message.delivered_at} readAt={message.read_at}
-            paradaSemConexao={paradaSemConexao}
-            saiSozinha={SAI_SOZINHA_QUANDO_VOLTAR.has(message.sent_via)} t={t} />}
-          {isFailed && !pulo && (
-            // Provider local: o painel do inbox não tem TooltipProvider ancestral e
-            // este Tooltip só monta em mensagem failed — sem o provider, abrir uma
-            // conversa com falha de envio derrubava o painel inteiro (error boundary).
+            paradaSemConexao={stoppedWithoutConnectionLocal}
+            saiSozinha={EXITS_AUTOMATICALLY_WHEN_RETURN.has(message.sent_via)} t={t} />}
+          {isFailed && !skip && (
             <TooltipProvider delayDuration={200}>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <span className="inline-flex items-center gap-0.5 font-semibold text-destructive">
-                    <WarningOctagon size={10} weight="fill" aria-hidden /> {t("Falhou")}
+                    <WarningOctagon size={10} weight="fill" aria-hidden /> {t("Failed")}
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>{motivoDaFalha}</TooltipContent>
+                <TooltipContent>{reasonOfFailure}</TooltipContent>
               </Tooltip>
             </TooltipProvider>
           )}
-          {pulo && (
+          {skip && (
             <TooltipProvider delayDuration={200}>
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -863,131 +610,126 @@ export function MessageBubble({
                     data-testid="selo-pulada-pela-agenda"
                     className="inline-flex items-center gap-0.5 font-semibold"
                   >
-                    <CalendarX size={10} weight="bold" aria-hidden /> {t("Pulada pela agenda")}
+                    <CalendarX size={10} weight="bold" aria-hidden /> {t("Skipped because of the calendar")}
                   </span>
                 </TooltipTrigger>
-                <TooltipContent>{fraseDoPulo}</TooltipContent>
+                <TooltipContent>{phraseOfSkip}</TooltipContent>
               </Tooltip>
             </TooltipProvider>
           )}
         </div>
-        {(isFailed || reenvio !== "nenhum" || pulo) && (
+        {(isFailed || resending !== "nenhum" || skip) && (
           <div className="mt-1.5 space-y-1.5 border-t border-current/20 pt-1.5">
-            {isFailed && !pulo && <p data-testid="motivo-da-falha" className="text-xs leading-snug">{motivoDaFalha}</p>}
-            {pulo && (
-              // O pulo não tem botão de reenvio: quem decidiu não enviar foi a
-              // escolha do fluxo, e insistir por aqui a furaria em silêncio. A
-              // ação é abrir o compromisso que barrou; mandar assim mesmo é
-              // mudar a escolha do fluxo ou escrever pelo campo de resposta —
-              // a tela diz isso, em vez de esconder a saída.
+            {isFailed && !skip && <p data-testid="motivo-da-falha" className="text-xs leading-snug">{reasonOfFailure}</p>}
+            {skip && (
               <div data-testid="pulo-da-agenda" className="space-y-1">
-                <p className="text-xs leading-snug">{fraseDoPulo}</p>
-                {pulo.titulo && (
+                <p className="text-xs leading-snug">{phraseOfSkip}</p>
+                {skip.titulo && (
                   <p className="text-xs leading-snug opacity-80">
-                    {t("Compromisso: {titulo}").replace("{titulo}", pulo.titulo)}
+                    {t("Appointment: {titulo}").replace("{titulo}", skip.titulo)}
                   </p>
                 )}
-                {puloHref && (
-                  <Link href={puloHref} className="inline-flex text-xs underline">
-                    {t("Abrir compromisso")}
+                {skipHref && (
+                  <Link href={skipHref} className="inline-flex text-xs underline">
+                    {t("Open appointment")}
                   </Link>
                 )}
                 <p className="text-[10px] leading-snug opacity-70">
-                  {t("Para mandar mesmo assim, mude a escolha do fluxo ou escreva pelo campo de resposta.")}
+                  {t("To send anyway, change the flow's setting or write in the reply field.")}
                 </p>
               </div>
             )}
-            {reenvio !== "nenhum" && (
-              <Button size="sm" variant="secondary" disabled={ocupado}
-                onClick={() => (reenvio === "confirmar" ? setConfirmandoReenvio(true) : void reenviar(false))}>
-                {t("Tentar de novo")}
+            {resending !== "nenhum" && (
+              <Button size="sm" variant="secondary" disabled={busy}
+                onClick={() => (resending === "confirmar" ? setConfirmingResending(true) : void resend(false))}>
+                {t("Try again")}
               </Button>
             )}
           </div>
         )}
-        {reacoes?.length ? (
+        {reactions?.length ? (
           <span
             role="img"
             data-testid="message-reactions"
-            aria-label={reacoes
-              .map((r) => t(r.direction === "inbound" ? "Cliente reagiu com {emoji}" : "Atendente reagiu com {emoji}").replace("{emoji}", r.emoji))
+            aria-label={reactions
+              .map((r) => t(r.direction === "inbound" ? "Client reacted with {emoji}" : "Agent reacted with {emoji}").replace("{emoji}", r.emoji))
               .join(", ")}
             className={cn(
               "absolute -bottom-3 flex items-center gap-0.5 rounded-full border border-border bg-background px-1.5 py-0.5 text-xs leading-none text-foreground shadow-sm",
               isOutbound ? "right-2" : "left-2",
             )}
           >
-            {[...new Set(reacoes.map((r) => r.emoji))].join("")}
-            {reacoes.length > 1 && <span className="text-[10px] text-muted-foreground">{reacoes.length}</span>}
+            {[...new Set(reactions.map((r) => r.emoji))].join("")}
+            {reactions.length > 1 && <span className="text-[10px] text-muted-foreground">{reactions.length}</span>}
           </span>
         ) : null}
       </div>
-      <Dialog open={seletorDeReacaoAberto} onOpenChange={setSeletorDeReacaoAberto}>
+      <Dialog open={selectorOfReactionOpen} onOpenChange={setSelectorOfReactionOpen}>
         <DialogContent className="w-fit max-w-[calc(100vw-2rem)] p-3 sm:max-w-fit">
           <DialogHeader>
-            <DialogTitle>{t("Escolha uma reação")}</DialogTitle>
+            <DialogTitle>{t("Choose a reaction")}</DialogTitle>
           </DialogHeader>
-          {seletorDeReacaoAberto && (
+          {selectorOfReactionOpen && (
             <Suspense fallback={<Skeleton className="h-[420px] w-[min(352px,calc(100vw-4rem))]" />}>
-              <PickerDeReacao
+              <PickerOfReaction
                 data={async () => (await import("@emoji-mart/data")).default}
                 locale="pt"
                 previewPosition="none"
-                perLine={colunasDoSeletorDeReacao(window.innerWidth)}
+                perLine={reactionPickerColumns(window.innerWidth)}
                 onEmojiSelect={(e: { native: string }) => {
-                  setSeletorDeReacaoAberto(false);
-                  void enviarReacao(e.native).catch(() => undefined);
+                  setSelectorOfReactionOpen(false);
+                  void sendReaction(e.native).catch(() => undefined);
                 }}
               />
             </Suspense>
           )}
         </DialogContent>
       </Dialog>
-      <AlertDialog open={apagando} onOpenChange={setApagando}>
+      <AlertDialog open={deleting} onOpenChange={setDeleting}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Apagar mensagem para todos?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("O WhatsApp tentará remover esta mensagem também para o cliente.")}</AlertDialogDescription>
+            <AlertDialogTitle>{t("Delete message for everyone?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("WhatsApp will try to remove this message for the client too.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={ocupado}>{t("Cancelar")}</AlertDialogCancel>
-            <Button variant="destructive" disabled={ocupado} onClick={async () => {
-              if (!onApagar) return;
-              setOcupado(true);
-              try { await onApagar(); setApagando(false); }
+            <AlertDialogCancel disabled={busy}>{t("Cancel")}</AlertDialogCancel>
+            <Button variant="destructive" disabled={busy} onClick={async () => {
+              if (!onDelete) return;
+              setBusy(true);
+              try { await onDelete(); setDeleting(false); }
               catch { /* Mantém a confirmação aberta se o canal recusar. */ }
-              finally { setOcupado(false); }
-            }}>{t("Apagar para todos")}</Button>
+              finally { setBusy(false); }
+            }}>{t("Delete for everyone")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={confirmandoReenvio} onOpenChange={setConfirmandoReenvio}>
+      <AlertDialog open={confirmingResending} onOpenChange={setConfirmingResending}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Enviar esta mensagem de novo?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("Pode ser que esta mensagem já tenha chegado. Confira no WhatsApp do cliente antes de enviar de novo.")}</AlertDialogDescription>
+            <AlertDialogTitle>{t("Send this message again?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("This message may have already arrived. Check the customer's WhatsApp before sending it again.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={ocupado}>{t("Cancelar")}</AlertDialogCancel>
-            <Button disabled={ocupado} onClick={() => void reenviar(true)}>{t("Enviar de novo")}</Button>
+            <AlertDialogCancel disabled={busy}>{t("Cancel")}</AlertDialogCancel>
+            <Button disabled={busy} onClick={() => void resend(true)}>{t("Send again")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={ocultando} onOpenChange={setOcultando}>
+      <AlertDialog open={hiding} onOpenChange={setHiding}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>{t("Ocultar esta mensagem no CRM?")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("A mensagem continua na conversa do cliente e no registro da empresa. Um gestor pode restaurá-la aqui.")}</AlertDialogDescription>
+            <AlertDialogTitle>{t("Hide this message in the CRM?")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("The message stays in the client's conversation and in the company's record. A manager can restore it here.")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={ocupado}>{t("Cancelar")}</AlertDialogCancel>
-            <Button variant="destructive" disabled={ocupado} onClick={async () => {
-              if (!onOcultar) return;
-              setOcupado(true);
-              try { await onOcultar(); setOcultando(false); }
+            <AlertDialogCancel disabled={busy}>{t("Cancel")}</AlertDialogCancel>
+            <Button variant="destructive" disabled={busy} onClick={async () => {
+              if (!onHide) return;
+              setBusy(true);
+              try { await onHide(); setHiding(false); }
               catch { /* O hook já informa a falha; preservar a confirmação. */ }
-              finally { setOcupado(false); }
-            }}>{t("Ocultar no CRM")}</Button>
+              finally { setBusy(false); }
+            }}>{t("Hide in the CRM")}</Button>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>

@@ -4,10 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ContactsTable } from "./ContactsTable";
 import type { Contact } from "@/lib/types/contacts";
-import { contrasteNoTema, tokenDaClasse } from "@/tests/setup/contraste-do-utilitario";
+import { contrastInTheme, classToken } from "@/tests/setup/utilitario-contrast";
 
-// Issue #2715 — a linha ganha o atalho de edição: presença e ordem dos ícones,
-// e abertura do MESMO diálogo da ficha (EditContactDialog) pré-preenchido.
 
 vi.mock("sonner", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
@@ -16,8 +14,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/hooks/auth/AuthProvider", () => ({
   useActiveOrg: () => ({ country: "BR", cliente_pela_agenda: false }),
 }));
-vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
-  useConversaNovaComEscolhaDeCanal: () => ({
+vi.mock("@/components/channels/ChannelPickerForConversation", () => ({
+  useNewConversationWithChannelChoice: () => ({
     iniciarConversa: vi.fn(),
     abrindo: false,
     seletor: null,
@@ -25,7 +23,7 @@ vi.mock("@/components/channels/SeletorDeCanalParaConversa", () => ({
 }));
 vi.mock("@/hooks/contacts/useDeleteContact", () => ({
   useDeleteContact: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  mensagemDeBloqueioPorVinculo: vi.fn(() => "mensagem de bloqueio"),
+  relationshipBlockMessage: vi.fn(() => "mensagem de bloqueio"),
 }));
 vi.mock("@/lib/api/client", () => ({
   apiClient: {
@@ -36,7 +34,7 @@ vi.mock("@/lib/api/client", () => ({
   },
 }));
 
-const contato: Contact = {
+const contact: Contact = {
   id: "00000000-0000-4000-8000-000000000001",
   organization_id: "00000000-0000-4000-8000-000000000002",
   name: "Web Speed",
@@ -65,9 +63,9 @@ const contato: Contact = {
   first_service_at: null,
 };
 
-function renderTabela(
-  contacts: Contact[] = [contato],
-  selecao?: {
+function renderTable(
+  contacts: Contact[] = [contact],
+  selection?: {
     selecionados?: Set<string>;
     onAlternarSelecao?: (id: string) => void;
     onSelecionarTodosVisiveis?: () => void;
@@ -83,150 +81,140 @@ function renderTabela(
         orderBy="display_name"
         orderDir="asc"
         onSort={() => {}}
-        {...selecao}
+        {...selection}
       />
     </QueryClientProvider>,
   );
 }
 
-function linhaDoContato() {
-  const nome = screen.getByText("Web Speed");
-  return nome.closest("tr") as HTMLElement;
+function rowOfContact() {
+  const nameLocal = screen.getByText("Web Speed");
+  return nameLocal.closest("tr") as HTMLElement;
 }
 
-describe("ContactsTable — atalho de edição na linha (issue #2715)", () => {
+describe("ContactsTable — row editing shortcut (issue #2715)", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
 
-  it("mostra o lápis entre a ação de conversa e a de excluir, nomeando o contato", () => {
-    renderTabela();
-    const botoes = within(linhaDoContato()).getAllByRole("button");
-    const rotulos = botoes.map((b) => b.getAttribute("aria-label"));
-    expect(rotulos).toHaveLength(3);
-    expect(rotulos[0]).toMatch(/conversa/i);
-    expect(rotulos[1]).toBe("Editar contato Web Speed");
-    expect(rotulos[2]).toBe("Excluir contato Web Speed");
+  it("Shows the pencil between conversation and deletion actions, naming the contact", () => {
+    renderTable();
+    const buttons = within(rowOfContact()).getAllByRole("button");
+    const labels = buttons.map((b) => b.getAttribute("aria-label"));
+    expect(labels).toHaveLength(3);
+    expect(labels[0]).toMatch(/Conversation/i);
+    expect(labels[1]).toBe("Edit contact Web Speed");
+    expect(labels[2]).toBe("Delete contact Web Speed");
   });
 
-  it("abre o EditContactDialog pré-preenchido com a linha", async () => {
+  it("Opens EditContactDialog prefilled from the row", async () => {
     const user = userEvent.setup();
-    renderTabela();
-    await user.click(screen.getByRole("button", { name: "Editar contato Web Speed" }));
-    // O mesmo diálogo da ficha: título e campo de nome já com o valor da linha.
-    expect(await screen.findByText("Editar contato")).toBeInTheDocument();
+    renderTable();
+    await user.click(screen.getByRole("button", { name: "Edit contact Web Speed" }));
+    expect(await screen.findByText("Edit contact")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Web Speed")).toBeInTheDocument();
   });
 
-  it("fechar zera o state e o lápis reabre de novo", async () => {
+  it("Closing clears state and the pencil reopens it again", async () => {
     const user = userEvent.setup();
-    renderTabela();
-    const botaoEditar = () => screen.getByRole("button", { name: "Editar contato Web Speed" });
-    await user.click(botaoEditar());
-    await screen.findByText("Editar contato");
+    renderTable();
+    const buttonEdit = () => screen.getByRole("button", { name: "Edit contact Web Speed" });
+    await user.click(buttonEdit());
+    await screen.findByText("Edit contact");
     await user.keyboard("{Escape}");
     await waitFor(() =>
-      expect(screen.queryByText("Editar contato")).not.toBeInTheDocument(),
+      expect(screen.queryByText("Edit contact")).not.toBeInTheDocument(),
     );
-    await user.click(botaoEditar());
-    expect(await screen.findByText("Editar contato")).toBeInTheDocument();
+    await user.click(buttonEdit());
+    expect(await screen.findByText("Edit contact")).toBeInTheDocument();
   });
 
-  it("contato anonimizado não ganha o lápis, como na ficha; a linha comum segue tendo", () => {
-    const anonimizado: Contact = {
-      ...contato,
+  it("An anonymized contact gets no pencil, as in its record; an ordinary row still has one", () => {
+    const anonymized: Contact = {
+      ...contact,
       id: "00000000-0000-4000-8000-000000000003",
       name: "Cliente Anonimizado #7",
       phone_number: null,
       is_anonymized: true,
       anonymized_at: "2026-10-02T12:00:00.000Z",
     };
-    renderTabela([contato, anonimizado]);
-    const linhaAnon = screen.getByText("Cliente Anonimizado #7").closest("tr") as HTMLElement;
-    expect(within(linhaAnon).queryByRole("button", { name: /Editar contato/ })).toBeNull();
+    renderTable([contact, anonymized]);
+    const rowAnon = screen.getByText("Cliente Anonimizado #7").closest("tr") as HTMLElement;
+    expect(within(rowAnon).queryByRole("button", { name: /Edit contact/ })).toBeNull();
     expect(
-      within(linhaDoContato()).getByRole("button", { name: "Editar contato Web Speed" }),
+      within(rowOfContact()).getByRole("button", { name: "Edit contact Web Speed" }),
     ).toBeInTheDocument();
   });
 });
 
-// Issue #2484, fatia F3 — a tabela mede a seleção múltipla do lote de contatos.
-// O que estes testes prendem: SEM as props de seleção a tabela é exatamente a
-// de sempre (nenhuma caixa nasce sozinha); COM elas, cada linha ganha caixa e a
-// cabeça marca todos os visíveis de uma vez. A barra de ações em lote mora no
-// cliente da página e tem teste próprio — aqui só se mede a seleção.
-describe("ContactsTable — seleção múltipla (#2484, F3)", () => {
+describe("ContactsTable — multiple selection (#2484, F3)", () => {
   beforeEach(() => vi.clearAllMocks());
   afterEach(() => cleanup());
 
-  const outroContato: Contact = {
-    ...contato,
+  const otherContact: Contact = {
+    ...contact,
     id: "00000000-0000-4000-8000-000000000009",
     name: "Outro Contato",
     tags: [],
   };
 
-  it("sem as props de seleção, nenhuma caixa aparece", () => {
-    renderTabela([contato, outroContato]);
+  it("Without selection props, no checkboxes appear", () => {
+    renderTable([contact, otherContact]);
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("com as props, cada linha ganha caixa e o clique alterna o contato certo", async () => {
+  it("With selection props, each row gets a checkbox and clicking toggles the correct contact", async () => {
     const user = userEvent.setup();
-    const onAlternar = vi.fn();
-    renderTabela([contato, outroContato], {
-      selecionados: new Set([contato.id]),
-      onAlternarSelecao: onAlternar,
+    const onToggle = vi.fn();
+    renderTable([contact, otherContact], {
+      selecionados: new Set([contact.id]),
+      onAlternarSelecao: onToggle,
       onSelecionarTodosVisiveis: vi.fn(),
     });
 
-    const caixaDaWebSpeed = screen.getByTestId(`selecionar-contato-${contato.id}`);
-    const caixaDoOutro = screen.getByTestId(`selecionar-contato-${outroContato.id}`);
-    // A marca na caixa é lida do estado de seleção, não de um state interno:
-    // quem seleciona é a página, e a tabela só desenha o que recebe.
-    expect(caixaDaWebSpeed).toHaveAttribute("aria-checked", "true");
-    expect(caixaDoOutro).toHaveAttribute("aria-checked", "false");
+    const boxOfWebSpeed = screen.getByTestId(`selecionar-contato-${contact.id}`);
+    const boxOfOther = screen.getByTestId(`selecionar-contato-${otherContact.id}`);
+    expect(boxOfWebSpeed).toHaveAttribute("aria-checked", "true");
+    expect(boxOfOther).toHaveAttribute("aria-checked", "false");
 
-    await user.click(caixaDoOutro);
-    expect(onAlternar).toHaveBeenCalledWith(outroContato.id);
+    await user.click(boxOfOther);
+    expect(onToggle).toHaveBeenCalledWith(otherContact.id);
   });
 
-  it("a cabeça marca todos os visíveis de uma vez", async () => {
+  it("The header selects all visible contacts at once", async () => {
     const user = userEvent.setup();
-    const onSelecionarTodos = vi.fn();
-    renderTabela([contato, outroContato], {
+    const onSelectAll = vi.fn();
+    renderTable([contact, otherContact], {
       selecionados: new Set(),
       onAlternarSelecao: vi.fn(),
-      onSelecionarTodosVisiveis: onSelecionarTodos,
+      onSelecionarTodosVisiveis: onSelectAll,
     });
 
     await user.click(screen.getByTestId("selecionar-todos-contatos"));
-    expect(onSelecionarTodos).toHaveBeenCalledTimes(1);
+    expect(onSelectAll).toHaveBeenCalledTimes(1);
   });
 
-  it("a caixa da linha nomeia o contato, para quem lê a tela pela audição", () => {
-    renderTabela([contato], {
+  it("The row checkbox names the contact for screen reader users", () => {
+    renderTable([contact], {
       selecionados: new Set(),
       onAlternarSelecao: vi.fn(),
       onSelecionarTodosVisiveis: vi.fn(),
     });
-    expect(screen.getByRole("checkbox", { name: "Selecionar contato Web Speed" })).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select contact Web Speed" })).toBeInTheDocument();
   });
 
-  it("a borda da caixa DESMARCADA passa 3:1 contra a linha nos dois temas (WCAG 1.4.11)", () => {
-    renderTabela([contato], {
+  it("The UNCHECKED checkbox border exceeds 3:1 against the row in both themes (WCAG 1.4.11)", () => {
+    renderTable([contact], {
       selecionados: new Set(),
       onAlternarSelecao: vi.fn(),
       onSelecionarTodosVisiveis: vi.fn(),
     });
-    // Medido na prova do #2913 com `border-input`: 1.31:1 no escuro (e 1.28:1
-    // no claro, calculado) — a caixa sem marca quase sumia na linha.
-    for (const caixa of [
-      screen.getByTestId(`selecionar-contato-${contato.id}`),
+    for (const box of [
+      screen.getByTestId(`selecionar-contato-${contact.id}`),
       screen.getByTestId("selecionar-todos-contatos"),
     ]) {
-      const borda = tokenDaClasse(caixa.className, "border");
-      for (const tema of ["claro", "escuro"] as const) {
-        expect(contrasteNoTema(borda, "surface", tema), `${borda} no ${tema}`).toBeGreaterThanOrEqual(3);
+      const border = classToken(box.className, "border");
+      for (const theme of ["claro", "escuro"] as const) {
+        expect(contrastInTheme(border, "surface", theme), `${border} no ${theme}`).toBeGreaterThanOrEqual(3);
       }
     }
   });

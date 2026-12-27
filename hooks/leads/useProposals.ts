@@ -5,7 +5,7 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 
-export interface PropostaPendente {
+export interface PendingProposal {
   lead_id: string;
   lead_title: string;
   stage_name: string | null;
@@ -15,7 +15,7 @@ export interface PropostaPendente {
   proposed_at: string;
 }
 
-export interface DecisaoPassada {
+export interface PastDecision {
   activity_id: string;
   lead_id: string;
   lead_title: string;
@@ -25,9 +25,9 @@ export interface DecisaoPassada {
   decided_at: string;
 }
 
-export interface Propostas {
-  pending: PropostaPendente[];
-  history: DecisaoPassada[];
+export interface Proposals {
+  pending: PendingProposal[];
+  history: PastDecision[];
 }
 
 const QUERY_KEY = ["proposals"] as const;
@@ -36,23 +36,13 @@ export function useProposals() {
   return useQuery({
     queryKey: QUERY_KEY,
     queryFn: async () => {
-      const res = await apiClient.get<{ data: Propostas }>("/api/v1/leads/proposals");
+      const res = await apiClient.get<{ data: Proposals }>("/api/v1/leads/proposals");
       return res.data;
     },
   });
 }
 
-/**
- * Decide pela MESMA rota que o card do kanban usa
- * (`POST /api/v1/leads/{id}/next-action`), incluindo o `approved_seq`.
- *
- * ⚠️ O `seq` não é enfeite: ele é a trava que impede aprovar uma proposta que
- * já mudou. Numa LISTA isso importa mais que no card — a aba pode ficar aberta
- * enquanto o agente reescreve a próxima ação, e sem a trava o clique aprovaria
- * um texto que ninguém leu. O 409 devolvido nesse caso é sucesso do mecanismo,
- * não erro: recarregamos e a proposta nova aparece.
- */
-export function useDecidirProposta() {
+export function useDecideProposal() {
   const qc = useQueryClient();
 
   return useMutation({
@@ -72,9 +62,6 @@ export function useDecidirProposta() {
       showApiError(err);
     },
     onSettled: () => {
-      // Invalida a lista E o board: a decisão tira a proposta dos dois lugares,
-      // e deixar um deles velho faria o card mostrar um botão que não existe
-      // mais — o mesmo estado fantasma que a trava de seq combate.
       qc.invalidateQueries({ queryKey: QUERY_KEY });
       qc.invalidateQueries({ queryKey: ["board"] });
     },

@@ -1,37 +1,7 @@
-/**
- * Helpers de SQL cru pro E2E de jornada completa (Task 8.3):
- * `tests/e2e/followup-journey.spec.ts`. Cobre as 3 coisas que a API pública
- * genuinamente não expõe (confirmado por leitura das rotas antes de escrever
- * este script, mesma doutrina de scripts/seed-e2e-followup-promise.ts):
- *
- *   1. Fast-forward de `next_eval_at` — não dá pra dormir 5min/15min reais
- *      por chamada de tick; a spec pula o relógio via UPDATE direto.
- *   2. Simular uma resposta inbound sem WAHA real — insere `messages` +
- *      atualiza `conversations.last_inbound_at` + emite `message.received`
- *      via `emit_event()` (a MESMA função que `lib/waha/ingest.ts` chama no
- *      webhook real), pra `lib/followup/reactivity.ts` acordar o enrollment
- *      `waiting_reply` do jeito real (drenado por
- *      `POST /api/v1/cron/event-log-drain`, não simulado na mão).
- *   3. Injetar a DECISÃO do LLM em `completeTurnForEnrollment`
- *      (`lib/followup/turn-bridge.ts`) — o seam explícito documentado no
- *      brief da 8.3: model ids do gateway de dev são fictícios, então a spec
- *      NÃO roda um agente de IA real; ela chama a MESMA função que o worker
- *      24/7 chamaria depois de uma chamada de LLM real, com um resultado
- *      CONTROLADO. Tudo o resto (build/publish/link na UI, engine avançando
- *      nó a nó via `runFollowupTick`, roteamento de aresta, fila) é real.
- *
- * Conecta em Postgres DIRETO via `SUPABASE_DB_URL` (mesmo padrão de
- * `lib/agent-engine/db/pool.ts` / `scripts/flywheel-judge-live.ts`) — não
- * usa o client service-role supabase-js porque `createPgAdminClient`
- * (turn-bridge.ts) só existe em sabor `pg.Pool` (é o adapter que o worker
- * 24/7 usa em produção; não existe adapter Supabase equivalente ainda).
- *
- * CLI de subcomandos, 1 processo por chamada (mesmo padrão de
- * execFileSync(["npx","tsx",...]) já usado pelos outros specs) — cada
- * subcomando imprime 1 linha de JSON em stdout que a spec faz JSON.parse.
- *
- * Run: npx tsx scripts/e2e-followup-journey-helpers.ts <comando> [args...]
- */
+
+
+
+
 import * as fs from "node:fs";
 import * as path from "node:path";
 import pg from "pg";
@@ -41,9 +11,9 @@ import {
   completeTurnForEnrollment,
   type TurnResult,
 } from "@/lib/followup/turn-bridge";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 
 const DB_URL = env.SUPABASE_DB_URL;
 if (!DB_URL) throw new Error("Missing SUPABASE_DB_URL in .env.local");
@@ -69,9 +39,8 @@ async function main(): Promise<void> {
 
   try {
     switch (cmd) {
-      // ---- prepara os fixtures de agente pra PUBLICAR (não só salvar draft)
-      // ---- — a credential nasce sem validated_at e a sessão nasce 'STARTING'
-      // ---- (seed-e2e-followup-agent.ts, Task 7.2 — não precisava publicar).
+
+
       case "prepare-agent-fixtures": {
         const creds = loadCreds();
         const fixtures = creds.followup_agent_fixtures;
@@ -89,10 +58,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- seed-silent-contact <thresholdMinutes> <tag> — contato novo +
-      // ---- conversa cujo last_inbound_at já é mais velho que o threshold do
-      // ---- gatilho de silêncio (reusa o channel_session dos fixtures do
-      // ---- agente — não precisa de um 2º canal só pra isto).
+
+
       case "seed-silent-contact": {
         const thresholdMinutes = Number(args[0]);
         const tag = args[1] ?? "journey";
@@ -117,18 +84,8 @@ async function main(): Promise<void> {
         );
         const conversationId = convRows[0]!.id;
 
-        // A MENSAGEM PRECISA EXISTIR, e carimbada — mesma correção feita em
-        // `e2e-elegibilidade-helpers.ts`, e pelo mesmo motivo.
-        //
-        // Esta fixture nasceu antes da fronteira do atendimento e criava o
-        // silêncio como um CAMPO (`last_inbound_at`), sem linha em `messages`.
-        // A varredura passou a exigir PROCEDÊNCIA: ela lê a mensagem inbound
-        // mais nova e o carimbo dela, porque é isso que separa "calado neste
-        // atendimento" de "calado desde outro". Sem a mensagem, a conversa é
-        // invisível para o gatilho e o contato nunca é enrolado.
-        //
-        // O carimbo não se escreve aqui: `fn_service_inbound` dispara no INSERT
-        // e o grava. Escrevê-lo à mão provaria a forma da linha, não o caminho.
+
+
         await pool.query(
           `insert into messages
              (organization_id, conversation_id, channel_session_id, contact_id,
@@ -146,13 +103,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- abrir-caso <conversationId> [source] — abre um agent_case como o
-      // ---- agente abre, e é setup legítimo: NÃO existe rota de criação de
-      // ---- caso (app/api/v1/ai/cases só expõe GET e reply). Quem abre é
-      // ---- `openCase` dentro do turno do agente, que exigiria modelo + WAHA.
-      // ---- O INSERT aqui passa pelo MESMO trigger de produção (0148) que o
-      // ---- turno do agente dispararia — o gatilho não é atalhado, só o
-      // ---- caminho até ele.
+
+
       case "abrir-caso": {
         const conversationId = args[0];
         const source = args[1] ?? "agent";
@@ -176,8 +128,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- fechar-caso <caseId> — o outro lado do laço. O UPDATE de status
-      // ---- dispara `ai.case_closed`, que cancela o follow-up nascido dele.
+
+
       case "fechar-caso": {
         const caseId = args[0];
         if (!caseId) throw new Error("caseId obrigatório");
@@ -191,9 +143,7 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- fast-forward-enrollment <enrollmentId> — pula o relógio: o
-      // ---- próximo tick vai encontrar o enrollment devido, sem dormir
-      // ---- os 5min/15min reais do wait/grace.
+
       case "fast-forward-enrollment": {
         const enrollmentId = args[0];
         if (!enrollmentId) throw new Error("enrollmentId obrigatório");
@@ -216,9 +166,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- find-enrollment <orgId> <pointerId> <contactId> — usado logo
-      // ---- após a varredura de silêncio pra descobrir o id que ela criou
-      // ---- (a API de sweep não devolve id nenhum — é um cron fire-and-forget).
+
+
       case "find-enrollment": {
         const [orgId, pointerId, contactId] = args;
         if (!orgId || !pointerId || !contactId)
@@ -233,10 +182,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- find-job <contactId> <purpose> — última linha de job_queue
-      // ---- (kind='followup_turn') que o engine REALMENTE enfileirou pro
-      // ---- nó action/ai_classify — prova que o enqueue aconteceu de verdade,
-      // ---- não só que o enrollment avançou.
+
+
       case "find-job": {
         const [contactId, purpose] = args;
         if (!contactId || !purpose) throw new Error("contactId, purpose obrigatórios");
@@ -250,12 +197,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- simulate-inbound <orgId> <conversationId> <contactId> <channelSessionId> <body>
-      // ---- — insere a mensagem inbound + atualiza a conversa + emite
-      // ---- message.received via emit_event() (mesma função que o webhook
-      // ---- real da WAHA chama em lib/waha/ingest.ts) pra
-      // ---- lib/followup/reactivity.ts acordar o enrollment waiting_reply
-      // ---- quando o event-log-drain drenar esta linha.
+
+
       case "simulate-inbound": {
         const [orgId, conversationId, contactId, channelSessionId, body] = args;
         if (!orgId || !conversationId || !contactId || !channelSessionId || !body) {
@@ -295,9 +238,7 @@ async function main(): Promise<void> {
       }
 
       // ---- complete-turn <orgId> <enrollmentId> <nodeId> <resultJson> — o
-      // ---- SEAM: injeta a decisão do LLM (send/classify) via a MESMA
-      // ---- completeTurnForEnrollment que o worker 24/7 chamaria depois de
-      // ---- uma chamada real de modelo — ver header do arquivo.
+      // ---- SEAM:
       case "complete-turn": {
         const [orgId, enrollmentId, nodeId, resultJson] = args;
         if (!orgId || !enrollmentId || !nodeId || !resultJson) {
@@ -323,14 +264,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- cleanup-flow-enrollments <pointerId> — apaga TODOS os enrollments
-      // ---- de um pointer, não só o do contato desta run. O gatilho de
-      // ---- silêncio é cross-contato de propósito (varre a org inteira) — um
-      // ---- fluxo de teste que fica 'active' entre ticks pode enrollar
-      // ---- QUALQUER contato silencioso real da org de dev, não só o que
-      // ---- esta run semeou. Chamado ANTES de desativar o pointer (a
-      // ---- desativação já impede NOVOS enrollments; isto limpa os que já
-      // ---- foram criados nos ticks intermediários).
+
+
       case "cleanup-flow-enrollments": {
         const pointerId = args[0];
         if (!pointerId) throw new Error("pointerId obrigatório");
@@ -346,10 +281,8 @@ async function main(): Promise<void> {
         break;
       }
 
-      // ---- cleanup-contact <contactId> — apaga o que a jornada semeou
-      // ---- (mensagens → eventos de enrollment → enrollments → conversas →
-      // ---- contato, na ordem que respeita as FKs RESTRICT/CASCADE do
-      // ---- baseline) — não deixa lixo acumulando no dev DB compartilhado.
+
+
       case "cleanup-contact": {
         const contactId = args[0];
         if (!contactId) throw new Error("contactId obrigatório");

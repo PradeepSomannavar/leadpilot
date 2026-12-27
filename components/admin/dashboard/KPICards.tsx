@@ -54,38 +54,31 @@ export function KPICards({ kpis }: KPICardsProps) {
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
       <KPICard
-        label={t("Tenants Ativos")}
+        label={t("Active Tenants")}
         value={kpis.tenants_active}
-        subtitle={t("organizações ativas")}
+        subtitle={t("active organizations")}
         Icon={Buildings}
       />
       <KPICard
-        label={t("Pendentes >10min")}
+        label={t("Pending >10min")}
         value={kpis.conv_pending_10min}
-        subtitle={t("conversas sem resposta")}
+        subtitle={t("conversations without a response")}
         Icon={Clock}
         accent={kpis.conv_pending_10min > 0}
       />
       <KPICard
         // SEM `t()`, e não é esquecimento: "Alertas WAHA" é nome próprio, e o
-        // espanhol seria idêntico — a entrada no dicionário não mudaria uma
-        // letra na tela. O que ela mudaria é a superfície: `lint:channels`
-        // proíbe nomear o provider fora de `lib/channels/`, este arquivo já é
-        // dívida DECLARADA (issue #118) e o dicionário não era. Traduzir aqui
-        // espalharia o acoplamento para um arquivo novo em troca de nada.
-        //
-        // Quando o rótulo virar neutro de canal (Fase 3a, junto do seletor de
-        // canal), ele passa a ter tradução de verdade e volta para `t()`.
+        // espanhol seria idêntico — a entrada no dicionário não mudaria uma …
         label="Alertas WAHA"
         value={kpis.waha_ban_alerts}
-        subtitle={t("sessões com problema")}
+        subtitle={t("sessions with issues")}
         Icon={WifiSlash}
         accent={kpis.waha_ban_alerts > 0}
       />
       <KPICard
-        label={t("LGPD em Risco")}
+        label={t("LGPD at Risk")}
         value={kpis.lgpd_at_risk}
-        subtitle={t("requisições próximas do prazo")}
+        subtitle={t("requests close to the deadline")}
         Icon={Scales}
         danger={kpis.lgpd_at_risk > 0}
       />
@@ -96,9 +89,9 @@ export function KPICards({ kpis }: KPICardsProps) {
           divergência cresce com o tempo. Ver o comentário do cálculo em
           `app/api/v1/admin/dashboard/kpis/route.ts`. */}
       <KPICard
-        label={t("Budgets IA")}
+        label={t("AI Budgets")}
         value={kpis.ai_budget_warnings}
-        subtitle={t("tenants com gasto acumulado ≥80% do teto")}
+        subtitle={t("tenants with accumulated spend ≥80% of the cap")}
         Icon={ChartBar}
         accent={kpis.ai_budget_warnings > 0}
       />

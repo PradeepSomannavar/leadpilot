@@ -1,32 +1,14 @@
-/**
- * Provoca UM turno real do agente de IA pelo caminho de produção, para que a
- * cadeia `before_send` grave linhas em `before_send_traces`.
- *
- * Por que existe: a tabela exige `job_id` de `job_queue` — envio manual pelo
- * inbox NÃO gera trace. O baseline de gates do plano de canais
- * (`docs/superpowers/plans/2026-07-27-canais-seam-fases-0-2.md`, Task 0 Step 5)
- * seria um CSV só com header sem isto, e um CSV vazio passa em qualquer `diff`.
- *
- * O que faz: POST no webhook per-tenant do WAHA (mesma rota que o WAHA de
- * verdade chama) com um inbound de texto. A ingestão cria contato/conversa/
- * mensagem e emite `ai_agent.dispatch_requested`; o worker (`pnpm worker`)
- * drena o evento, enfileira `inbound_turn` e roda o turno.
- *
- * Uso (app já servida; worker rodando em paralelo):
- *   pnpm exec tsx --env-file=.env.local scripts/provoke-agent-turn.ts \
- *     [--text "..."] [--session <waha_session_name>] [--app-url http://localhost:3002]
- *
- * O `--env-file` não é opcional: `lib/crypto/aes_gcm` importa `lib/env`, que
- * valida o ambiente do PROCESSO (o parser de .env.local daqui alimenta só este
- * script).
- */
+
+
+
+
 
 import { createClient } from "@supabase/supabase-js";
 
 import { bufToBytea, encryptKey } from "@/lib/crypto/aes_gcm";
-import { carregarEnvLocal } from "../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "./lib/test-env";
 
-const env = carregarEnvLocal();
+const env = loadEnvLocal();
 
 const admin = createClient(env.NEXT_PUBLIC_SUPABASE_URL!, env.SUPABASE_SERVICE_ROLE_KEY!, {
   auth: { autoRefreshToken: false, persistSession: false },
@@ -42,33 +24,23 @@ const SESSION_NAME = arg("session", "e2e-radar-session");
 const TEXT = arg("text", "Oi! Vi o anuncio de voces. Quanto custa e como funciona a entrega?");
 const FROM = arg("from", "5531988887777");
 
-/**
- * Garante uma credencial BYOK REAL para a org.
- *
- * Sem isto o turno morre com `Invalid authentication tag length: 1`: os seeds de
- * e2e criam `ai_provider_credentials` com bytea placeholder (`\x00`) e um dos
- * specs marca `validated_at` — a resolução de credencial prefere a BYOK mais
- * recente ativa+validada e tenta decifrar o placeholder. Inserimos uma linha NOVA
- * (não mexemos na fixture alheia): mais recente vence o `order by created_at desc`.
- */
+/** Garante uma credencial BYOK REAL para a org. */
 async function ensureRealCredential(orgId: string): Promise<void> {
-  // Sem ANTHROPIC_API_KEY, a chave da OpenRouter vira a credencial da org: é por
-  // ela que a avaliação da parada roda (docs/runbooks/parada-apos-envio.md), e o
-  // agente publicado com `provider = 'openrouter'` a acha por provedor.
+  // Sem ANTHROPIC_API_KEY, a chave da OpenRouter vira a credencial da org:
   const provider = env.ANTHROPIC_API_KEY ? "anthropic" : "openrouter";
   const key = env.ANTHROPIC_API_KEY || env.OPENROUTER_API_KEY;
   if (!key) {
     // Provedor direto: as credenciais foram cadastradas pela tela (IA › Provedores)
     // e o turno as acha por provedor — nenhuma chave passa por aqui.
-    const { data: daOrg } = await admin
+    const { data: fromOrg } = await admin
       .from("ai_provider_credentials")
       .select("provider, api_key_last4")
       .eq("organization_id", orgId)
       .eq("is_active", true)
       .not("validated_at", "is", null);
-    const lista = (daOrg ?? []) as Array<{ provider: string; api_key_last4: string | null }>;
-    if (lista.length > 0) {
-      console.info(`[provoke] sem chave no ambiente: o turno usa as credenciais da organização (${lista.map((c) => `${c.provider} …${c.api_key_last4 ?? "?"}`).join(", ")})`);
+    const list = (fromOrg ?? []) as Array<{ provider: string; api_key_last4: string | null }>;
+    if (list.length > 0) {
+      console.info(`[provoke] sem chave no ambiente: o turno usa as credenciais da organização (${list.map((c) => `${c.provider} …${c.api_key_last4 ?? "?"}`).join(", ")})`);
       return;
     }
     throw new Error("ANTHROPIC_API_KEY e OPENROUTER_API_KEY ausentes e a organização sem credencial ativa e validada — sem uma delas não há turno real");
@@ -105,11 +77,10 @@ async function ensureRealCredential(orgId: string): Promise<void> {
   console.log(`[provoke] credencial real criada: ${(data as { id: string }).id}`);
 }
 
-/**
- * `organizations.settings.llm.default_model` — sem ele o turno morre com
- * "modelo LLM não definido". Numa instalação real quem preenche é a tela de
- * setup de IA; num banco fresco de baseline, preenchemos aqui.
- */
+
+
+
+
 async function ensureDefaultModel(orgId: string): Promise<void> {
   const { data: org, error } = await admin
     .from("organizations")
@@ -181,7 +152,7 @@ async function main(): Promise<void> {
   console.log(`[provoke] POST ${url} → ${res.status} ${text.slice(0, 200)}`);
   if (!res.ok) process.exit(1);
 
-  // Prova que a ingestão andou: a mensagem existe e o evento de dispatch nasceu.
+
   for (let i = 0; i < 20; i++) {
     const { data: ev } = await admin
       .from("event_log")

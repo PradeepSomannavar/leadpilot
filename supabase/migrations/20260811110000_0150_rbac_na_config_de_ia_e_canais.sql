@@ -24,7 +24,7 @@
 -- ficam para depois, de propósito: `job_queue`, `llm_calls`, `send_ledger`,
 -- `metrics` e afins são escritas pelo motor, e apertá-las no mesmo fôlego
 -- trocaria um furo de segurança por uma parada de produção. O gate que impede a
--- lista de crescer vem em `tests/invariants/rbac-config-ia-canais.test.ts`.
+-- lista de crescer vem em `tests/invariants/rbac-config-ai-channels.test.ts`.
 --
 -- FORMA: cada tabela vira PAR — SELECT só-tenancy (todo membro continua LENDO,
 -- inclusive o viewer, senão a tela quebra) + escrita com `fn_role_at_least`.
@@ -198,7 +198,7 @@ create policy tenant_isolation_ai_provider_credentials_write on public.ai_provid
 --
 -- Com grant por coluna, as três colunas do segredo ficam inalcançáveis pelo
 -- PostgREST e a view — que só lê as outras doze — continua funcionando. Medido
--- por controle positivo em tests/invariants/rbac-config-ia-canais.test.ts: a
+-- por controle positivo em tests/invariants/rbac-config-ai-channels.test.ts: a
 -- primeira versão desta migration revogava a tabela toda, e foi esse controle
 -- que reprovou.
 revoke select on public.ai_provider_credentials from authenticated, anon;

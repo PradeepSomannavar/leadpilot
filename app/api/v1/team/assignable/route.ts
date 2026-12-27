@@ -1,10 +1,6 @@
 /**
- * GET /api/v1/team/assignable — destinos válidos de transferência de conversa
- * (G3-01, ReassignDialog): membros ativos agent+ da org ativa.
- *
- * Exceção deliberada e MÍNIMA à matriz spec 13 §4 (team read = manager+): um
- * agent precisa escolher o destino pra transferir (decisão G1-06d). Exposto o
- * mínimo — user_id, nome e role. Sem e-mail, sem last_sign_in (LGPD/PII).
+ * GET /api/v1/team/assignable — valid conversation transfer targets
+ * (G3-01, ReassignDialog): active agent+ members of the active org.
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -27,11 +23,10 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const orgId = authz.org.orgId; // fonte confiável (cookie validado)
+  const orgId = authz.org.orgId; // trusted source (validated cookie)
 
-  // A RLS de user_organizations só mostra o próprio membership a um agent —
-  // admin client filtrado manualmente pela org resolvida acima (doutrina:
-  // service role + filtro explícito de organization_id de fonte confiável).
+  // user_organizations RLS only shows an agent their own membership —
+  // admin client filtered by hand with the org resolved above (doctrine …
   const client = isServiceRoleConfigured() ? createAdminClient() : await createClient();
   const { data: rows, error } = await client
     .from("user_organizations")

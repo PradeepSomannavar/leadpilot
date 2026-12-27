@@ -1,14 +1,4 @@
-/**
- * POST /api/v1/system/agent — endpoint ÚNICO do agente do host.
- *
- * O app não alcança o host: quem puxa é o `agent.sh`, por cron. Ele anuncia a
- * versão instalada e lê, na resposta, se alguém clicou em "Atualizar agora".
- * O que atravessa a fronteira é um booleano, nunca um comando — mesmo com o app
- * comprometido, o atacante não escolhe O QUE roda no host.
- *
- * Auth: `Authorization: Bearer <INTERNAL_CRON_SECRET|INTERNAL_SECRET>`, mesmo
- * esquema das demais rotas de cron. Nunca em query string.
- */
+/** POST /api/v1/system/agent — the host agent's SINGLE endpoint. */
 import { timingSafeEqual } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -26,24 +16,17 @@ export const dynamic = "force-dynamic";
 
 const heartbeat = z.object({
   kind: z.literal("heartbeat"),
-  // Só o código do agente que consome o booleano anuncia esta capacidade.
+  // Only agent code that consumes the boolean advertises this capability.
   supports_forced_update: z.boolean().optional().default(false),
   current_version: z.string().max(64),
   current_sha: z.string().max(64),
   off_release: z.boolean(),
   latest_version: z.string().max(64),
-  // "não consegui comparar" ≠ "não há nada novo". Opcional com default: o
-  // container do app atualiza antes do script do host (é literalmente o
-  // bootstrap desta feature), e um agente antigo não pode passar a receber 422
-  // — ele voltaria a ficar mudo, que é o defeito que este campo existe para
-  // impedir.
+  // "could not compare" ≠ "nothing new". Optional with a default:
   compare_failed: z.boolean().optional().default(false),
-  // "não anunciei tag" ≠ "nunca houve tag publicada" — a mesma dúvida do
-  // campo acima, mas para distinguir "à frente da última publicada" de
-  // "este fork nunca teve release nenhuma". Default `true` (não `false`) por
-  // compatibilidade: um agente antigo sem este campo preserva o comportamento
-  // anterior ("à frente da publicada"), em vez de virar silenciosamente
-  // "nunca houve release" para todo mundo.
+  // "no tag announced" ≠ "no tag was ever published" — the same doubt as the
+  // field above, but to distinguish "ahead of the last published release" from an
+  // unknown release line.
   has_known_release: z.boolean().optional().default(true),
   changelog: z.string().max(CHANGELOG_MAX_BYTES),
   runtime_confirmation: runtimeConfirmationSchema.nullable().optional(),
@@ -60,36 +43,14 @@ const runResult = z.object({
   run_id: z.string().uuid(),
   status: z.enum(["success", "failed", "failed_rolled_back"]),
   log_tail: z.string().max(16_000),
-  // O que a rodada do banco contou de si mesma: se a base estava ocupada, quantas
-  // retentativas custou e em qual passada fechou. Ausente quando o kit não mediu
-  // (rodada que não passou pelo banco) — e aí a tela fica calada, não afirma zero.
+  // What the database round reported about itself: whether the system was busy, how many
+  // retries it took, and which pass it closed in.
   disputa_de_banco: z.boolean().optional(),
   retentativas_do_banco: z.number().int().min(0).optional(),
   passada_do_banco: z.number().int().min(1).optional(),
 });
 
-/**
- * A volta que ninguém pediu (#2757).
- *
- * Quando o app não responde duas vezes seguidas nas 2 h depois de uma
- * atualização, o `agent.sh` volta a versão sozinho e manda este recado. Sem
- * ele, a volta ficava registrada só no `.update-agent.log` do servidor: quem
- * abre o painel vê a versão mudar e não tem como saber o que houve — o defeito
- * que o mantenedor apontou como o terceiro ajuste.
- *
- * `returned_to` é a versão em que o sistema ESTÁ agora; `failed_version` é a
- * que não respondeu. Os dois nomes são explícitos de propósito: "de/para" é
- * ambíguo numa volta (de qual lado?), e foi assim que esta rota já errou antes.
- *
- * `ok` é o DESFECHO da volta (#3271) — `true` quando o `update.sh --to` da
- * volta terminou com código 0. Ele não existia, e por isso o painel tratava
- * igual a volta que terminou bem e a que falhou: a tela dizia "é a que está no
- * ar agora" nos dois casos e oferecia o botão de voltar apontando para a versão
- * que já estava rodando. O campo é OPCIONAL por compatibilidade (o container do
- * app atualiza antes do script do host — ver `compare_failed`), e ausente quer
- * dizer "ninguém mediu o desfecho"; a rota trata isso como não terminado, para
- * não afirmar o que ninguém provou (ver o ramo `rollback` no `POST`).
- */
+/** The rollback nobody requested (#2757). */
 const rollback = z.object({
   kind: z.literal("rollback"),
   returned_to: z.string().min(1).max(64),
@@ -100,16 +61,8 @@ const rollback = z.object({
 
 const body = z.discriminatedUnion("kind", [heartbeat, runProgress, runResult, rollback]);
 
-/**
- * As três colunas da rodada do banco, numa escrita própria e best-effort.
- *
- * Não devolve nada e nunca lança: quem decide o desfecho da atualização é a
- * escrita de `status` logo depois, e uma coluna de frase não pode impedir o run
- * de fechar (o `post` do agente recebe vazio a cada 500 e o run ficaria preso em
- * `dispatched` para sempre). Ausente no payload = nada é escrito: `null` é "não
- * medido", e a tela distingue isso de zero.
- */
-async function gravarRodadaDoBanco(
+/** The database round's three columns, in its own best-effort write. */
+async function saveDatabaseRound(
   db: ReturnType<typeof createAdminClient>,
   payload: {
     run_id: string;
@@ -118,11 +71,11 @@ async function gravarRodadaDoBanco(
     passada_do_banco?: number;
   },
 ): Promise<void> {
-  const mediu =
+  const measured =
     payload.disputa_de_banco !== undefined ||
     payload.retentativas_do_banco !== undefined ||
     payload.passada_do_banco !== undefined;
-  if (!mediu) return;
+  if (!measured) return;
 
   const { error } = await db
     .from("system_update_runs")
@@ -146,8 +99,8 @@ function secretMatches(provided: string): boolean {
   return accepted.some((expected) => {
     const a = Buffer.from(provided);
     const b = Buffer.from(expected);
-    // timingSafeEqual LANÇA se os tamanhos diferirem — o curto-circuito aqui
-    // evita que um segredo de tamanho errado vire 500 em vez de 401.
+    // timingSafeEqual THROWS when lengths differ — the short circuit here
+    // prevents a wrong-sized secret from becoming 500 instead of 401.
     return a.length === b.length && timingSafeEqual(a, b);
   });
 }
@@ -157,27 +110,27 @@ export async function POST(req: NextRequest): Promise<Response> {
   const bearer = auth.startsWith("Bearer ") ? auth.slice("Bearer ".length).trim() : "";
   const provided = bearer || (req.headers.get("x-cron-secret")?.trim() ?? "");
   if (!provided || !secretMatches(provided)) {
-    return fail("unauthorized", "Credencial inválida.", 401);
+    return fail("unauthorized", "Invalid credential.", 401);
   }
 
   const parsed = body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", "Corpo inválido.", 422, { details: parsed.error.flatten() });
+    return fail("validation_failed", "Invalid body.", 422, { details: parsed.error.flatten() });
   }
 
   const db = createAdminClient();
   const payload = parsed.data;
 
   if (payload.kind === "heartbeat") {
-    const recebidoEm = new Date().toISOString();
-    const observacao = payload.runtime_confirmation
+    const receivedAt = new Date().toISOString();
+    const observation = payload.runtime_confirmation
       ? { ...payload.runtime_confirmation, supports_forced_update: payload.supports_forced_update }
       : null;
     const { error } = await db
       .from("system_version")
       .update({
         // An old heartbeat must invalidate earlier evidence, never refresh it.
-        runtime_confirmation: observacao,
+        runtime_confirmation: observation,
         current_version: payload.current_version,
         current_sha: payload.current_sha,
         off_release: payload.off_release,
@@ -185,35 +138,16 @@ export async function POST(req: NextRequest): Promise<Response> {
         compare_failed: payload.compare_failed,
         has_known_release: payload.has_known_release,
         changelog_raw: payload.changelog,
-        agent_last_seen_at: recebidoEm,
-        updated_at: recebidoEm,
+        agent_last_seen_at: receivedAt,
+        updated_at: receivedAt,
       })
       .eq("id", 1);
     if (error) {
       logger.error("[system/agent] heartbeat falhou", { error: error.message });
-      return fail("internal_error", "Não consegui gravar o estado.", 500);
+      return fail("internal_error", "I couldn't save the state.", 500);
     }
 
-    // "Há pedido?" tem UMA fonte de verdade: o run em `dispatched`. O flag
-    // `update_requested_at` respondia a mesma pergunta por outro caminho — e
-    // como os dois writes do POST /update não são uma transação, bastava o
-    // segundo falhar para o app responder 200, a tela mostrar a barra de
-    // passos por 15 minutos e o agente nunca ver o pedido. Um estado só, o que
-    // o agente executa, não pode divergir do que a tela mostra.
-    //
-    // O `to_version` sai junto (#2757): a ordem não é sempre "instale a
-    // última release" — o botão de voltar cria um run cujo alvo é a versão
-    // ANTERIOR, e o agente que instalasse a última publicada estaria
-    // reinstalando justamente a release que quebrou. O agente aplica o `--force`
-    // sozinho, quando o git mostrar que o alvo pedido é mais antigo que o que
-    // já roda aqui; daqui só viaja o alvo.
-    //
-    // O índice único parcial `uniq_system_update_runs_dispatched` (migration
-    // 0090) garante no máximo 1 linha "dispatched" — mas o `postgrest-js` NÃO
-    // lança se, apesar disso, o SELECT achar mais de uma linha: devolve
-    // `{ data: null, error: PGRST116 }`. Ler isso como "ninguém pediu" faria o
-    // pedido sumir em silêncio — por isso o erro é checado e vira 500, nunca um
-    // `update_requested: false` otimista.
+    // "Is there a request?" has ONE source of truth: the run in `dispatched`.
     const { data: run, error: runLookupError } = await db
       .from("system_update_runs")
       .select("id, status, to_version, force_requested")
@@ -226,31 +160,31 @@ export async function POST(req: NextRequest): Promise<Response> {
       logger.error("[system/agent] heartbeat não conseguiu achar o run pendente", {
         error: runLookupError.message,
       });
-      return fail("internal_error", "Não consegui checar o pedido de atualização.", 500);
+      return fail("internal_error", "I couldn't check the update request.", 500);
     }
 
-    // Um agente antigo pode assumir um pedido aceito por uma execução nova.
-    // Não entregar uma força que ele ignoraria e reportaria como sucesso normal.
-    if (run?.force_requested === true && !supportsForcedUpdate(observacao, recebidoEm)) {
-      const { data: encerrado, error: encerramentoError } = await db
+    // An old agent may pick up a request accepted by a new execution.
+    // Do not hand it a force it would ignore and report as ordinary success.
+    if (run?.force_requested === true && !supportsForcedUpdate(observation, receivedAt)) {
+      const { data: closedRun, error: closingError } = await db
         .from("system_update_runs")
         .update({
           status: "failed",
-          finished_at: recebidoEm,
+          finished_at: receivedAt,
           log_tail:
-            "O agente do servidor ainda não confirmou suporte para refazer a atualização pela tela.",
+            "The server agent hasn't confirmed support for redoing the update from the screen yet.",
         })
         .eq("id", run.id)
         .eq("status", "dispatched")
         .select("id")
         .maybeSingle();
-      if (encerramentoError) {
+      if (closingError) {
         logger.error("[system/agent] não consegui recusar o pedido de força sem suporte", {
-          error: encerramentoError.message,
+          error: closingError.message,
         });
-        return fail("internal_error", "Não consegui encerrar o pedido de atualização.", 500);
+        return fail("internal_error", "Couldn't close the update request.", 500);
       }
-      if (encerrado)
+      if (closedRun)
         await audit({
           action: "system.update_finished",
           resourceType: "system_update_run",
@@ -264,64 +198,44 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok({
       update_requested: Boolean(run),
       run_id: run?.id ?? null,
-      // Vazio = sem alvo nomeado no run (rota anterior a #2757, ou run sem
-      // `to_version`): o agente cai no de sempre, a última release publicada.
+      // Empty = no named target in the run (route older than #2757, or a run without
+      // `to_version`): the agent falls back to the usual last published release.
       to_version: run?.to_version ?? "",
       force_requested: run?.force_requested === true,
     });
   }
 
-  // ── A volta automática (#2757) ────────────────────────────────────────────
-  // Ela não tem `run_id`: ninguém pediu pela tela, então não existe run em
-  // `dispatched` para fechar. O recado VIRA uma linha de run já fechada, com o
-  // mesmo vocabulário das outras (`failed_rolled_back` quando a volta
-  // terminou, `failed` quando não — ver abaixo), porque é isso que a tela de
-  // Atualização já sabe ler — e `requested_by` fica NULO, que é a marca de
-  // "ninguém pediu isto" usada pela tela para dizer "sozinho".
-  //
-  // Antes do lookup de run pendente de propósito: esta mensagem não pergunta
-  // nada, só conta um fato.
+  // It has no `run_id`: nobody requested it through the UI, so there is no run in
+  // `dispatched` to close.
   if (payload.kind === "rollback") {
-    const agora = new Date().toISOString();
-    // O DESFECHO decide o status, e é o único lugar onde isso é decidido
-    // (#3271). `failed_rolled_back` é a volta que TERMINOU: o `update.sh --to`
-    // deu código 0, a versão anterior subiu, e a tela pode afirmar que é ela
-    // que está no ar e dispensar o botão de voltar (que ali apontaria para a
-    // versão que já roda). Quando a volta NÃO terminou, as duas frases deixam
-    // de se sustentar — a linha vai como `failed`, o desfecho em que a tela
-    // diz que não sabe o que está rodando e mantém a saída de um clique.
-    //
-    // `ok` ausente = agente anterior a este contrato (o app atualiza antes do
-    // script do host — o mesmo bootstrap do `compare_failed` no heartbeat).
-    // Sem o campo não há prova de que a volta terminou, e gravar
-    // `failed_rolled_back` seria afirmar o que ninguém mediu: vale o lado
-    // conservador, que erra para o de fazer conferir e não para o de
-    // tranquilizar sem base.
-    const voltouBem = payload.ok === true;
-    const desfechoDaVolta = voltouBem ? "failed_rolled_back" : "failed";
+    const nowIso = new Date().toISOString();
+    // The OUTCOME decides the status, and this is the only place that is decided
+    // (#3271). `failed_rolled_back` is the rollback that FINISHED:
+    const rolledBackOk = payload.ok === true;
+    const rollbackOutcome = rolledBackOk ? "failed_rolled_back" : "failed";
     const { error } = await db.from("system_update_runs").insert({
       from_version: payload.returned_to,
       to_version: payload.failed_version,
-      status: desfechoDaVolta,
+      status: rollbackOutcome,
       requested_by: null,
-      dispatched_at: agora,
-      finished_at: agora,
+      dispatched_at: nowIso,
+      finished_at: nowIso,
       log_tail: payload.reason,
     });
     if (error) {
-      // Fatal para ESTA mensagem, e só para ela: sem a linha, a volta some do
-      // painel e o agente não tem como saber (recebe 500 e anota no log dele).
+      // Fatal for THIS message only: without the row, the rollback disappears from
+      // the panel and the agent has no way to know (it gets a 500 and logs it).
       logger.error("[system/agent] a volta automática não foi registrada", {
         error: error.message,
       });
-      return fail("internal_error", "Não consegui registrar a volta automática.", 500);
+      return fail("internal_error", "Couldn't record the automatic rollback.", 500);
     }
     await audit({
       action: "system.update_finished",
       resourceType: "system_update_run",
-      // Sem id: a linha não foi pedida por ninguém e o insert não a devolve.
+      // No ID: nobody requested the row, and the insert does not return it.
       metadata: {
-        status: desfechoDaVolta,
+        status: rollbackOutcome,
         volta_automatica: true,
         de: payload.failed_version,
         para: payload.returned_to,
@@ -331,9 +245,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok({ update_requested: false });
   }
 
-  // Erro de leitura ≠ "não existe": sem checar, uma falha de banco viraria 404
-  // e o agente trataria o run como inexistente — o mesmo defeito que reprovou
-  // o lookup do heartbeat acima.
+  // Read error ≠ "does not exist": unchecked, a database failure would become a 404
+  // and the agent would treat the run as missing — the same defect that failed
+  // review before.
   const { data: run, error: runReadError } = await db
     .from("system_update_runs")
     .select("id, status")
@@ -345,14 +259,14 @@ export async function POST(req: NextRequest): Promise<Response> {
       error: runReadError.message,
       runId: payload.run_id,
     });
-    return fail("internal_error", "Não consegui ler a atualização.", 500);
+    return fail("internal_error", "I couldn't read the update.", 500);
   }
 
-  if (!run) return fail("not_found", "Atualização não encontrada.", 404);
+  if (!run) return fail("not_found", "Update not found.", 404);
 
   if (payload.kind === "run_progress") {
     if (run.status !== "dispatched") {
-      return fail("state_conflict", "Esta atualização já terminou.", 409);
+      return fail("state_conflict", "This update has already finished.", 409);
     }
     const { error } = await db
       .from("system_update_runs")
@@ -363,30 +277,21 @@ export async function POST(req: NextRequest): Promise<Response> {
         error: error.message,
         runId: payload.run_id,
       });
-      return fail("internal_error", "Não consegui gravar o passo.", 500);
+      return fail("internal_error", "I couldn't save the step.", 500);
     }
     return ok({ update_requested: false, run_id: payload.run_id });
   }
 
   if (!canTransition(run.status as RunStatus, payload.status)) {
-    return fail("invalid_state_transition", "Esta atualização já terminou.", 409);
+    return fail("invalid_state_transition", "This update has already finished.", 409);
   }
 
-  // As três colunas da RODADA DO BANCO saem numa escrita PRÓPRIA e best-effort,
-  // antes da que fecha o run: elas são cosméticas (viram uma frase na tela) e não
-  // podem derrubar o desfecho. Na escrita única de antes, qualquer erro ali —
-  // `42703` num banco anterior à migration da rodada, ou a CHECK recusando um
-  // número — virava 500, o `post` do agente voltava vazio e o run ficava preso em
-  // `dispatched` para sempre: o desfecho que ninguém detecta. Aqui, falha a
-  // rodada e o run fecha; falha o run, o agente tenta de novo.
-  await gravarRodadaDoBanco(db, payload);
+  // The three DATABASE ROUND columns go in a SEPARATE best-effort write,
+  // before the one that closes the run:
+  await saveDatabaseRound(db, payload);
 
-  // A escrita que FECHA o run é a última, e é a única fatal. Se ela falhar, nada
-  // mais acontece: sobra um run "dispatched" (estado real, o índice único da
-  // migration 0090 impede ambiguidade) em vez de um pedido limpo com um run que
-  // nunca fechou — essa ordem falha para o lado detectável e auto-curável (o
-  // próximo heartbeat ainda vê o pedido e o run em aberto), nunca para o órfão
-  // invisível.
+  // The write that CLOSES the run is last and is the only fatal one. If it fails,
+  // nothing else happens:
   const { error: runUpdateError } = await db
     .from("system_update_runs")
     .update({
@@ -401,11 +306,11 @@ export async function POST(req: NextRequest): Promise<Response> {
       error: runUpdateError.message,
       runId: payload.run_id,
     });
-    return fail("internal_error", "Não consegui finalizar a atualização.", 500);
+    return fail("internal_error", "I couldn't finish the update.", 500);
   }
 
-  // Nada a "limpar" além disto: fechar o run É o fim do pedido, porque o run
-  // é a única fonte da verdade sobre haver pedido (ver o heartbeat acima).
+  // Nothing else to "clean up": closing the run IS the end of the request, because the
+  // run is the only source of truth about a pending request (see the heartbeat above).
 
   await audit({
     action: "system.update_finished",

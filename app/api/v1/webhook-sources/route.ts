@@ -1,36 +1,24 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/webhook-sources — lista as entradas automáticas de contatos da org ativa.
- * POST /api/v1/webhook-sources — cria uma (gera path_token no server).
- *
- * `path_token` NÃO é segredo forte (é a identidade pública da URL, como o
- * webhook_path_token do WAHA) — diferente de api_tokens, ele volta no corpo de
- * GET/POST para a UI montar a URL de captação.
- *
- * `secret` é write-only na leitura: GET devolve só `has_secret` (padrão
- * api-tokens — o plaintext aparece apenas na resposta do POST/PATCH que o
- * definiu).
- *
- * ⚠️ A REGRA VIVE EM `lib/operacao/entradas-automaticas.ts`, compartilhada com o
- * agente de IA (BRIEFING §3, Decisão 4). Aqui só há transporte e a cifragem do
- * segredo, que depende do admin client e por isso fica na borda.
+ * GET  /api/v1/webhook-sources — lists automatic contact sources for the active organization.
+ * POST /api/v1/webhook-sources — creates one (generates path_token on the server).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
-import { respostaDeRecusa } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/rejection";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  criarEntradaAutomatica,
-  listarEntradasAutomaticas,
-  type DepsDaOperacao,
-} from "@/lib/operacao/entradas-automaticas";
+  createAutomaticIntake,
+  listAutomaticIntakes,
+  type OperationsDeps,
+} from "@/lib/operations/automatic-entries";
 import { createWebhookSourceSchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -41,15 +29,15 @@ export async function GET(): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const entradas = await listarEntradasAutomaticas({
+    const entries = await listAutomaticIntakes({
       supabase,
       organizationId: authz.org.orgId,
       actor: { type: "user", id: authz.user.id, role: authz.org.role },
       requestId,
     });
-    return ok(entradas, { requestId });
+    return ok(entries, { requestId });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }
 
@@ -60,7 +48,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "webhook_sources" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   let raw: unknown = {};
   try {
@@ -70,22 +58,21 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
   const parsed = createWebhookSourceSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("invalid_request", t("Dados inválidos."), 400, {
+    return fail("invalid_request", t("Invalid data."), 400, {
       requestId,
       details: parsed.error.flatten(),
     });
   }
 
-  // Secret nunca é armazenado em claro (migration 0041): cifra via admin RPC
-  // (grant service_role). Sem a chave de cifra configurada, recusa em vez de
-  // degradar pra plaintext.
+  // The secret is never stored in plaintext (migration 0041): encrypt via the admin RPC
+  // (grant service_role).
   let secretEncrypted: string | null = null;
   if (parsed.data.secret) {
     secretEncrypted = await encryptWebhookSecret(createAdminClient(), parsed.data.secret);
     if (secretEncrypted === null) {
       return fail(
         "encryption_unavailable",
-        t("Não foi possível guardar o segredo com segurança: a chave de cifra desta instalação não está ativa. Quem administra o servidor resolve rodando o update.sh, que gera e ativa a chave. Enquanto isso, você pode criar a fonte sem segredo."),
+        t("Couldn't securely save the secret: this installation's encryption key isn't active. Whoever administers the server can fix it by running update.sh, which generates and activates the key. In the meantime, you can create the source without a secret."),
         422,
         { requestId },
       );
@@ -93,7 +80,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   const supabase = await createClient();
-  const deps: DepsDaOperacao = {
+  const deps: OperationsDeps = {
     supabase,
     organizationId: authz.org.orgId,
     actor: { type: "user", id: authz.user.id, role: authz.org.role },
@@ -101,7 +88,7 @@ export async function POST(req: NextRequest): Promise<Response> {
   };
 
   try {
-    const criada = await criarEntradaAutomatica(deps, {
+    const createdRecord = await createAutomaticIntake(deps, {
       name: parsed.data.name,
       default_pipeline_id: parsed.data.default_pipeline_id,
       default_stage_id: parsed.data.default_stage_id,
@@ -110,8 +97,8 @@ export async function POST(req: NextRequest): Promise<Response> {
       form_fields: parsed.data.form_fields,
       secret_encrypted: secretEncrypted,
     });
-    return ok(criada, { requestId, status: 201 });
+    return ok(createdRecord, { requestId, status: 201 });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }

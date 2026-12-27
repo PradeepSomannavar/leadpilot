@@ -13,9 +13,9 @@ import { ArrowRight, Trash } from "@/lib/ui/icons";
 import { conditionKey } from "@/lib/followup/edge-condition-options";
 import { branchIdForCondition, nodeBranches } from "@/lib/followup/graph-schema";
 import type { FlowEdge, FlowNode } from "@/lib/followup/graph-schema";
-import { rotuloDoRamo } from "@/lib/followup/rotulo-do-ramo";
+import { branchLabel } from "@/lib/followup/branch-label";
 import { useT } from "@/hooks/i18n/useT";
-import { useEtapasDoFluxo } from "./EtapasDoFluxo";
+import { useFlowStages } from "./FlowStages";
 
 interface Props {
   sourceNode: FlowNode | undefined;
@@ -26,35 +26,27 @@ interface Props {
 }
 
 /**
- * Painel da aresta selecionada. As opções são as SAÍDAS DO NÓ DE ORIGEM, as
- * mesmas que o canvas desenha e com o mesmo texto — coerência por construção,
- * não por duas listas mantidas em paralelo.
- *
- * Antes a lista vinha do TIPO do nó, e por isso um nó no modo uma-saída-por-
- * regra continuava oferecendo "Sim"/"Não": opções que nenhum ramo dele casa.
- * Um controle que a tela oferece e o motor ignora é pior que um ausente — o
- * ausente o usuário contorna, o decorativo ele acredita.
+ * Selected edge panel. Options are the OUTPUTS OF THE SOURCE NODE, the same
+ * ones drawn by the canvas with the same text — consistency by construction …
  */
 export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, onDelete }: Props) {
   const t = useT();
-  const { nomes } = useEtapasDoFluxo();
+  const { nomes: names } = useFlowStages();
   const options = nodeBranches(
     sourceNode ?? { type: "trigger", config: {} },
   ).map((branch) => ({
     key: conditionKey(branch.condition),
-    label: t(rotuloDoRamo(branch, nomes)),
+    label: t(branchLabel(branch, names)),
     condition: branch.condition,
   }));
-  // Aresta apontando para um ramo que não existe mais (a regra foi apagada):
-  // nenhuma opção casa, o Select fica vazio em vez de mentir que está tudo bem,
-  // e o publish reprova com `missing_branch_edge` dizendo qual ramo ficou só.
-  const ramoAtual = branchIdForCondition(sourceNode, condition);
-  const currentKey = ramoAtual === null ? "" : conditionKey(condition);
+  // The edge points to a branch that no longer exists (the rule was deleted):
+  const currentBranch = branchIdForCondition(sourceNode, condition);
+  const currentKey = currentBranch === null ? "" : conditionKey(condition);
 
   return (
     <div className="flex h-full flex-col gap-5 overflow-y-auto" data-testid="edge-config-panel">
       <div className="space-y-1">
-        <h2 className="text-base font-semibold text-text">{t("Condição da aresta")}</h2>
+        <h2 className="text-base font-semibold text-text">{t("Edge condition")}</h2>
         <p className="flex items-center gap-1.5 text-sm text-text-muted">
           <span className="truncate">{sourceNode?.label ?? "?"}</span>
           <ArrowRight size={12} aria-hidden className="shrink-0" />
@@ -63,7 +55,7 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
       </div>
 
       <div className="space-y-2 border-t border-border pt-4">
-        <Label htmlFor="edge-condition">{t("Quando seguir por esta aresta")}</Label>
+        <Label htmlFor="edge-condition">{t("When to follow this edge")}</Label>
         <Select
           value={currentKey}
           onValueChange={(v) => {
@@ -84,7 +76,7 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
         </Select>
         {sourceNode && nodeBranches(sourceNode).length > 1 && (
           <p className="text-xs text-text-muted">
-            {t("São as saídas do nó")} &quot;{sourceNode.label}&quot; — {t("as mesmas que aparecem no card.")}
+            {t("These are the node's outputs")} &quot;{sourceNode.label}&quot; — {t("the same ones that appear on the card.")}
           </p>
         )}
       </div>
@@ -99,7 +91,7 @@ export function EdgeConfigPanel({ sourceNode, targetNode, condition, onChange, o
           onClick={onDelete}
         >
           <Trash size={14} aria-hidden className="mr-1" />
-          {t("Excluir aresta")}
+          {t("Delete edge")}
         </Button>
       </div>
     </div>

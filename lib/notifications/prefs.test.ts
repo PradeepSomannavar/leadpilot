@@ -1,36 +1,29 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { NOTIFY_UI_CATEGORIES, algumPushLigado, canalLigado, gravarCanal, lerPrefs, tiposCalados } from "./prefs";
+import { NOTIFY_UI_CATEGORIES, isAnyPushEnabled, isChannelEnabled, saveChannel, readPrefs, mutedTypes } from "./prefs";
 
-describe("prefs de notificação", () => {
+describe("prefs of notificaçãthe", () => {
   afterEach(() => {
     window.localStorage.clear();
   });
 
-  it("liga e desliga canal por categoria", () => {
-    expect(canalLigado("lead_assigned", "in_app")).toBe(true);
-    gravarCanal("lead_assigned", "in_app", false);
-    expect(lerPrefs().lead_assigned.in_app).toBe(false);
-    expect(canalLigado("lead_won", "push")).toBe(true);
+  it("liga and desliga channel by categoria", () => {
+    expect(isChannelEnabled("lead_assigned", "in_app")).toBe(true);
+    saveChannel("lead_assigned", "in_app", false);
+    expect(readPrefs().lead_assigned.in_app).toBe(false);
+    expect(isChannelEnabled("lead_won", "push")).toBe(true);
   });
 
-  it("o interruptor legado espelha 'algum push ligado', não o de mensagem", () => {
-    gravarCanal("message", "push", false);
+  it("the interruptor legado espelha 'algum push enabled', nãthe the of message", () => {
+    saveChannel("message", "push", false);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("1");
-    for (const cat of NOTIFY_UI_CATEGORIES) gravarCanal(cat, "push", false);
+    for (const cat of NOTIFY_UI_CATEGORIES) saveChannel(cat, "push", false);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("0");
-    gravarCanal("lead_assigned", "push", true);
+    saveChannel("lead_assigned", "push", true);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("1");
   });
 
-  /**
-   * Quem desligou o Push de "Nova mensagem" ANTES de cada tipo ter o seu: o
-   * código antigo gravava `message.push=false` e `alerts.enabled="0"`, e os
-   * outros tipos ficavam `true` no storage. Depois da atualização, nada pode
-   * voltar a tocar sozinho — nem a bandeja (`canalLigado` em `deliver.ts`) nem
-   * a inscrição (`algumPushLigado` em `syncPushSubscription`).
-   */
-  const ANTIGO = {
+  const OLD = {
     message: { in_app: true, push: false },
     lead_assigned: { in_app: true, push: true },
     lead_won: { in_app: true, push: true },
@@ -39,36 +32,36 @@ describe("prefs de notificação", () => {
     call_inbound: { in_app: true, push: true },
   };
 
-  it("aparelho desligado antes da atualização segue sem nenhum Push", () => {
-    window.localStorage.setItem("notify.prefs.v1", JSON.stringify(ANTIGO));
+  it("aparelho disabled before of the atualizaçãthe continues without none Push", () => {
+    window.localStorage.setItem("notify.prefs.v1", JSON.stringify(OLD));
     window.localStorage.setItem("alerts.enabled", "0");
-    for (const cat of NOTIFY_UI_CATEGORIES) expect(canalLigado(cat, "push"), cat).toBe(false);
-    expect(algumPushLigado(lerPrefs())).toBe(false);
-    // O In-app não é do aparelho: segue como estava.
-    expect(canalLigado("lead_assigned", "in_app")).toBe(true);
+    for (const cat of NOTIFY_UI_CATEGORIES) expect(isChannelEnabled(cat, "push"), cat).toBe(false);
+    expect(isAnyPushEnabled(readPrefs())).toBe(false);
+
+    expect(isChannelEnabled("lead_assigned", "in_app")).toBe(true);
   });
 
-  it("controle: o mesmo storage com o aparelho ligado mantém os outros tipos", () => {
-    window.localStorage.setItem("notify.prefs.v1", JSON.stringify(ANTIGO));
+  it("controle: the same storage with the aparelho enabled mantém the outros tipos", () => {
+    window.localStorage.setItem("notify.prefs.v1", JSON.stringify(OLD));
     window.localStorage.setItem("alerts.enabled", "1");
-    expect(canalLigado("message", "push")).toBe(false);
-    expect(canalLigado("lead_assigned", "push")).toBe(true);
+    expect(isChannelEnabled("message", "push")).toBe(false);
+    expect(isChannelEnabled("lead_assigned", "push")).toBe(true);
   });
 
-  it("religar um tipo depois disso liga só ele", () => {
-    window.localStorage.setItem("notify.prefs.v1", JSON.stringify(ANTIGO));
+  it("religar the tipo after disso liga só ele", () => {
+    window.localStorage.setItem("notify.prefs.v1", JSON.stringify(OLD));
     window.localStorage.setItem("alerts.enabled", "0");
-    gravarCanal("lead_assigned", "push", true);
+    saveChannel("lead_assigned", "push", true);
     expect(window.localStorage.getItem("alerts.enabled")).toBe("1");
-    expect(tiposCalados(lerPrefs())).toEqual(NOTIFY_UI_CATEGORIES.filter((c) => c !== "lead_assigned"));
+    expect(mutedTypes(readPrefs())).toEqual(NOTIFY_UI_CATEGORIES.filter((c) => c !== "lead_assigned"));
   });
 
-  it("os tipos calados são os de push desligado, e nenhum ligado encerra o aparelho", () => {
-    gravarCanal("message", "push", false);
-    gravarCanal("handoff", "push", false);
-    expect(tiposCalados(lerPrefs())).toEqual(["message", "handoff"]);
-    expect(algumPushLigado(lerPrefs())).toBe(true);
-    for (const cat of NOTIFY_UI_CATEGORIES) gravarCanal(cat, "push", false);
-    expect(algumPushLigado(lerPrefs())).toBe(false);
+  it("the tipos calados sãthe the of push disabled, and none enabled encerra the aparelho", () => {
+    saveChannel("message", "push", false);
+    saveChannel("handoff", "push", false);
+    expect(mutedTypes(readPrefs())).toEqual(["message", "handoff"]);
+    expect(isAnyPushEnabled(readPrefs())).toBe(true);
+    for (const cat of NOTIFY_UI_CATEGORIES) saveChannel(cat, "push", false);
+    expect(isAnyPushEnabled(readPrefs())).toBe(false);
   });
 });

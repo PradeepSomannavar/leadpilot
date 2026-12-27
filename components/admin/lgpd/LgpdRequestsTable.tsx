@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import Link from "next/link";
@@ -23,12 +23,10 @@ import type {
   AdminLgpdStatus,
   AdminLgpdRequestType,
 } from "@/hooks/useAdminLGPDRequests";
-import { contagemDoPrazo } from "@/lib/lgpd/contagem-do-prazo";
+import { deadlineCount } from "@/lib/lgpd/deadline-count";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function shortId(id: string): string {
   return id.slice(0, 8);
@@ -43,22 +41,20 @@ function relativeDate(iso: string, locale: Locale): string {
 }
 
 // A frase da coluna "Vence em" é `contagemDoPrazo`, de `lib/lgpd/`: ela decide um
-// número de compliance e mora com a aritmética de `due_at`. Aqui ficava, e
-// ancorava no INSTANTE — o que fazia a coluna dizer "12h em atraso" às nove da
-// manhã do dia em que o prazo vencia. Causa e medição no cabeçalho de lá.
+// número de compliance e mora com a aritmética de `due_at`.
 
 const TYPE_LABELS: Record<AdminLgpdRequestType, string> = {
-  redact: "Anonimização cliente",
-  data_request: "Solicitação de dados",
-  store_redact: "Anonimização tenant",
+  redact: "Client anonymization",
+  data_request: "Data request",
+  store_redact: "Tenant anonymization",
 };
 
 const STATUS_LABELS: Record<AdminLgpdStatus, string> = {
-  received: "Recebido",
-  processing: "Processando",
-  completed: "Concluído",
-  failed: "Falhou",
-  pending_review: "Revisão",
+  received: "Received",
+  processing: "Processing",
+  completed: "Completed",
+  failed: "Failed",
+  pending_review: "Review",
 };
 
 const STATUS_VARIANT: Record<
@@ -83,15 +79,13 @@ const RISK_VARIANT: Record<
 };
 
 const RISK_LABELS: Record<AdminLgpdRiskLevel, string> = {
-  expired: "Vencido",
-  at_risk: "Crítico",
-  warning: "Alerta",
+  expired: "Overdue",
+  at_risk: "Critical",
+  warning: "Alert",
   ok: "OK",
 };
 
-// ---------------------------------------------------------------------------
 // Skeleton
-// ---------------------------------------------------------------------------
 
 export function LgpdRequestsTableSkeleton() {
   const t = useT();
@@ -100,7 +94,7 @@ export function LgpdRequestsTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {["ID", t("Tipo"), "Tenant", t("Recebido em"), t("Vence em"), t("Risco"), t("Status"), ""].map(
+            {["ID", t("Type"), "Tenant", t("Received on"), t("Due on"), t("Risk"), t("Status"), ""].map(
               (h) => (
                 <TableHead key={h}>{h}</TableHead>
               ),
@@ -123,25 +117,21 @@ export function LgpdRequestsTableSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Empty state
-// ---------------------------------------------------------------------------
 
 function EmptyState() {
   const t = useT();
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
       <p className="text-sm font-medium text-muted-foreground">
-        {t("Nenhuma solicitação encontrada")}
+        {t("No request found")}
       </p>
-      <p className="mt-1 text-xs text-muted-foreground">{t("Ajuste os filtros para ver solicitações.")}</p>
+      <p className="mt-1 text-xs text-muted-foreground">{t("Adjust the filters to see requests.")}</p>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
 // Table
-// ---------------------------------------------------------------------------
 
 interface LgpdRequestsTableProps {
   data: AdminLgpdRequest[];
@@ -156,7 +146,7 @@ export function LgpdRequestsTable({
   isFetchingNextPage,
   onLoadMore,
 }: LgpdRequestsTableProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   if (data.length === 0) return <EmptyState />;
 
@@ -167,11 +157,11 @@ export function LgpdRequestsTable({
           <TableHeader>
             <TableRow>
               <TableHead className="w-[90px]">ID</TableHead>
-              <TableHead>{t("Tipo")}</TableHead>
+              <TableHead>{t("Type")}</TableHead>
               <TableHead className="w-[160px]">Tenant</TableHead>
-              <TableHead className="w-[130px]">{t("Recebido em")}</TableHead>
-              <TableHead className="w-[130px]">{t("Vence em")}</TableHead>
-              <TableHead className="w-[80px]">{t("Risco")}</TableHead>
+              <TableHead className="w-[130px]">{t("Received on")}</TableHead>
+              <TableHead className="w-[130px]">{t("Due on")}</TableHead>
+              <TableHead className="w-[80px]">{t("Risk")}</TableHead>
               <TableHead className="w-[100px]">{t("Status")}</TableHead>
               <TableHead className="w-[60px]" />
             </TableRow>
@@ -198,7 +188,7 @@ export function LgpdRequestsTable({
                   {relativeDate(row.received_at, localeDaData)}
                 </TableCell>
                 <TableCell className="text-xs whitespace-nowrap">
-                  {contagemDoPrazo(row.due_at, row.status, t)}
+                  {deadlineCount(row.due_at, row.status, t)}
                 </TableCell>
                 <TableCell>
                   <Badge variant={RISK_VARIANT[row.risk_level]} className="text-[10px]">
@@ -215,7 +205,7 @@ export function LgpdRequestsTable({
                 </TableCell>
                 <TableCell>
                   <Button asChild variant="ghost" size="sm" className="h-7 px-2 text-xs">
-                    <Link href={`/admin/lgpd/requests/${row.id}`}>{t("Ver")}</Link>
+                    <Link href={`/admin/lgpd/requests/${row.id}`}>{t("View")}</Link>
                   </Button>
                 </TableCell>
               </TableRow>
@@ -232,7 +222,7 @@ export function LgpdRequestsTable({
             disabled={isFetchingNextPage}
             onClick={onLoadMore}
           >
-            {isFetchingNextPage ? t("Carregando...") : t("Carregar mais")}
+            {isFetchingNextPage ? t("Loading...") : t("Load more")}
           </Button>
         </div>
       )}

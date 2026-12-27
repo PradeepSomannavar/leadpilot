@@ -1,22 +1,12 @@
-/**
- * Regressão: redefinição de senha para conta COM MFA. O link de recuperação dá
- * uma sessão AAL1; o GoTrue exige AAL2 para trocar a senha quando há fator
- * verificado. A tela de reset precisa pedir o código TOTP e elevar a sessão
- * antes do update — senão nenhuma conta com MFA consegue se recuperar.
- *
- * Usa a conta admin seedada (tem TOTP verified + secret conhecido em
- * .e2e-creds.json). Troca a senha durante o fluxo e RESTAURA no afterAll para
- * não quebrar as demais specs.
- */
 import * as fs from "node:fs";
 import * as path from "node:path";
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { test, expect } from "./helpers/test";
 
-import { seguirLinkDeAcesso } from "./helpers/auth";
+import { followAccessLink } from "./helpers/auth";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
 
@@ -27,8 +17,7 @@ interface Creds {
 }
 
 function readServiceEnv(): { url: string; serviceRole: string } {
-  // `process.env` vence o `.env.local` — ver scripts/lib/env-de-teste.ts.
-  const env = carregarEnvLocal();
+  const env = loadEnvLocal();
   return { url: env.NEXT_PUBLIC_SUPABASE_URL!, serviceRole: env.SUPABASE_SERVICE_ROLE_KEY! };
 }
 
@@ -39,8 +28,8 @@ const admin: SupabaseClient = createClient(url, serviceRole, {
 });
 
 async function adminUserId(email: string): Promise<string | null> {
-  const { data } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
-  return data.users.find((u) => u.email === email)?.id ?? null;
+  const { data: date } = await admin.auth.admin.listUsers({ page: 1, perPage: 200 });
+  return date.users.find((u) => u.email === email)?.id ?? null;
 }
 
 test.afterAll(async () => {
@@ -48,7 +37,7 @@ test.afterAll(async () => {
   if (id) await admin.auth.admin.updateUserById(id, { password: creds.password });
 });
 
-test("reset de senha com MFA pede o código TOTP e conclui", async ({ page }) => {
+test("password reset with MFA asks for TOTP code and completes", async ({ page }) => {
   expect(creds.admin_totp?.secret, "seed deve gravar admin_totp").toBeTruthy();
 
   const link = await admin.auth.admin.generateLink({
@@ -58,7 +47,7 @@ test("reset de senha com MFA pede o código TOTP e conclui", async ({ page }) =>
   const tokenHash = link.data.properties?.hashed_token;
   expect(tokenHash).toBeTruthy();
 
-  await seguirLinkDeAcesso(page, `/auth/confirm?token_hash=${tokenHash}&type=recovery`);
+  await followAccessLink(page, `/auth/confirm?token_hash=${tokenHash}&type=recovery`);
   await page.waitForURL(/\/login\/reset/);
 
   const temp = "TempReset!2026x";
@@ -66,7 +55,6 @@ test("reset de senha com MFA pede o código TOTP e conclui", async ({ page }) =>
   await page.locator("#password_confirm").fill(temp);
   await page.getByRole("button", { name: /definir nova senha/i }).click();
 
-  // Sem AAL2, o app revela o campo de código MFA em vez de falhar.
   await expect(page.locator("#mfa_code")).toBeVisible();
 
   if (msUntilNextTotpWindow() < 4_000) {

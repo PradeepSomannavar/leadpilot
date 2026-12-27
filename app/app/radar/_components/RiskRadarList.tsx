@@ -22,31 +22,29 @@ const RISK_META: Record<
   Exclude<RiskBucket, "em_dia">,
   { label: string; variant: "error" | "warning" | "info" }
 > = {
-  critico: { label: "Crítico", variant: "error" },
-  em_risco: { label: "Em risco", variant: "warning" },
-  em_voo: { label: "Em voo", variant: "info" },
+  critico: { label: "Critical", variant: "error" },
+  em_risco: { label: "At risk", variant: "warning" },
+  em_voo: { label: "In flight", variant: "info" },
 };
 
 function coldFor(hours: number, t: (texto: string) => string): string {
-  if (hours < 48) return `${t("parado há")} ${hours}h`;
-  return `${t("parado há")} ${Math.round(hours / 24)}d`;
+  if (hours < 48) return `${t("stopped for")} ${hours}h`;
+  return `${t("stopped for")} ${Math.round(hours / 24)}d`;
 }
 
 function followupWhen(iso: string, t: (texto: string) => string): string {
   const diffMs = new Date(iso).getTime() - Date.now();
-  if (diffMs <= 0) return t("agora");
+  if (diffMs <= 0) return t("now");
   const hours = Math.round(diffMs / 3_600_000);
-  if (hours < 48) return `${t("em")} ${Math.max(1, hours)}h`;
-  return `${t("em")} ${Math.round(hours / 24)}d`;
+  if (hours < 48) return `${t("in")} ${Math.max(1, hours)}h`;
+  return `${t("in")} ${Math.round(hours / 24)}d`;
 }
 
 /**
  * #2035 (Parte 1) — o destino do item "demanda aberta sem próximo passo".
- * Com conversa, abre a conversa VIGENTE da demanda no inbox; sem conversa, cai
- * na ficha do contato (onde o painel de demandas lista a demanda). Função pura,
- * testada à parte.
+ * Com conversa, abre a conversa VIGENTE da demanda no inbox;
  */
-export function destinoDaDemandaSemPasso(demanda: {
+export function requestWithoutNextStepDestination(demanda: {
   conversation_id: string | null;
   contact_id: string;
 }): string {
@@ -69,9 +67,7 @@ export function RiskRadarList() {
   }
 
   // O vazio só é vazio se as TRÊS listas estiverem vazias. Sem esta condição,
-  // uma organização com proposta vencida sem retomada e nenhum lead frio
-  // veria "Nenhuma demanda em risco" — escondendo exatamente o vazamento que
-  // a lista nova existe para denunciar (mesma armadilha do invariante 4).
+  // uma organização com proposta vencida sem retomada e nenhum lead frio …
   const semPasso = data?.sem_proximo_passo ?? [];
   const vencidas = data?.propostas_vencidas_sem_retomada ?? [];
   const esperandoRevisao = data?.propostas_esperando_revisao ?? [];
@@ -82,9 +78,9 @@ export function RiskRadarList() {
         data-testid="radar-empty"
       >
         <CheckCircle size={28} className="text-success-fg/70" aria-hidden />
-        <p className="text-sm font-medium">{t("Nenhuma demanda em risco")}</p>
+        <p className="text-sm font-medium">{t("No cases at risk")}</p>
         <p className="text-xs text-muted-foreground">
-          {t("Toda demanda aberta teve atividade recente ou já tem um retorno agendado.")}
+          {t("Every open case has had recent activity or already has a follow-up scheduled.")}
         </p>
       </div>
     );
@@ -103,26 +99,26 @@ export function RiskRadarList() {
           <p className="text-sm font-medium">
             {semPasso.length}{" "}
             {semPasso.length === 1
-              ? t("demanda aberta sem próximo passo")
-              : t("demandas abertas sem próximo passo")}
+              ? t("open case with no next step")
+              : t("open cases with no next step")}
           </p>
           <p className="mb-2 text-xs text-muted-foreground">
             {t(
-              "Ninguém marcou o que acontece a seguir. Cada uma é alguém esperando sem que nada esteja combinado.",
+              "Nobody set what happens next. Each one is someone waiting with nothing agreed on.",
             )}
           </p>
           <ul className="flex flex-col gap-1">
             {semPasso.slice(0, 8).map((d) => (
               <li key={d.id} className="flex items-baseline justify-between gap-3 text-xs max-md:items-center">
                 <Link
-                  href={destinoDaDemandaSemPasso(d)}
+                  href={requestWithoutNextStepDestination(d)}
                   className="truncate hover:underline max-md:block max-md:min-w-0 max-md:flex-1 max-md:py-3.5"
                   data-testid="radar-sem-passo-link"
                 >
-                  {d.contact_name ?? t("Contato sem nome")}
+                  {d.contact_name ?? t("Unnamed contact")}
                 </Link>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {t("aberta há")} {d.horas_aberta}h
+                  {t("open for")} {d.horas_aberta}h
                 </span>
               </li>
             ))}
@@ -141,20 +137,20 @@ export function RiskRadarList() {
           <p className="text-sm font-medium">
             {vencidas.length}{" "}
             {vencidas.length === 1
-              ? t("proposta vencida sem retomada")
-              : t("propostas vencidas sem retomada")}
+              ? t("expired proposal not followed up")
+              : t("expired proposals not followed up")}
           </p>
           <p className="mb-2 text-xs text-muted-foreground">
-            {t("O cliente recebeu e não decidiu. Retome antes que esfrie de vez.")}
+            {t("The client received it and hasn't decided. Follow up before it goes cold for good.")}
           </p>
           <ul className="flex flex-col gap-1">
             {vencidas.slice(0, 8).map((p) => (
               <li key={p.proposal_id} className="flex items-baseline justify-between gap-3 text-xs max-md:items-center">
                 <Link href={`/app/proposals/${p.proposal_id}`} className="truncate hover:underline max-md:block max-md:min-w-0 max-md:flex-1 max-md:py-3.5">
-                  {p.numero != null && p.ano != null ? `${String(p.numero).padStart(4, "0")}/${p.ano}` : t("Proposta sem número")}
+                  {p.numero != null && p.ano != null ? `${String(p.numero).padStart(4, "0")}/${p.ano}` : t("Proposal without a number")}
                 </Link>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {t("venceu em")} {p.valid_until ?? "—"}
+                  {t("expired on")} {p.valid_until ?? "—"}
                 </span>
               </li>
             ))}
@@ -173,17 +169,17 @@ export function RiskRadarList() {
           <p className="text-sm font-medium">
             {esperandoRevisao.length}{" "}
             {esperandoRevisao.length === 1
-              ? t("proposta esperando revisão")
-              : t("propostas esperando revisão")}
+              ? t("proposal awaiting review")
+              : t("proposals awaiting review")}
           </p>
           <p className="mb-2 text-xs text-muted-foreground">
-            {t("Rascunhos que a IA terminou e ninguém revisou. Confira antes de enviar.")}
+            {t("Drafts the AI finished and nobody reviewed. Check them before sending.")}
           </p>
           <ul className="flex flex-col gap-1">
             {esperandoRevisao.slice(0, 8).map((p) => (
               <li key={p.proposal_id} className="flex items-baseline justify-between gap-3 text-xs max-md:items-center">
                 <Link href={`/app/proposals/${p.proposal_id}`} className="truncate hover:underline max-md:block max-md:min-w-0 max-md:flex-1 max-md:py-3.5">
-                  {p.titulo ?? t("Proposta sem título")}
+                  {p.titulo ?? t("Proposal without a title")}
                 </Link>
                 <span className="shrink-0 truncate text-muted-foreground">
                   {p.contact_name ?? "—"}
@@ -196,13 +192,13 @@ export function RiskRadarList() {
 
       <div className="flex flex-wrap gap-2" data-testid="radar-counts">
         <Badge variant="error">
-          {data.counts.critico} {t("crítico")}
+          {data.counts.critico} {t("critical")}
         </Badge>
         <Badge variant="warning">
-          {data.counts.em_risco} {t("em risco")}
+          {data.counts.em_risco} {t("at risk")}
         </Badge>
         <Badge variant="info">
-          {data.counts.em_voo} {t("em voo")}
+          {data.counts.em_voo} {t("in follow-up")}
         </Badge>
       </div>
 
@@ -219,8 +215,7 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
   const t = useT();
   const meta = RISK_META[lead.risk as Exclude<RiskBucket, "em_dia">] ?? RISK_META.em_risco;
   // Sem conversa não há inbox para abrir: o destino é o QUADRO do funil onde o
-  // negócio está — e com o `?lead=` junto, porque sem ele o board abre no funil
-  // certo mas no card errado (a pessoa tinha de procurá-lo no quadro).
+  // negócio está — e com o `?lead=` junto, porque sem ele o board abre no funil …
   const href = lead.conversation_id
     ? `/app/inbox?id=${lead.conversation_id}`
     : `/app/pipelines/${lead.pipeline_id}?lead=${lead.id}`;
@@ -229,18 +224,15 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
   const qc = useQueryClient();
 
   // Dono do NEGÓCIO — humano OU agente (0070). Antes desta linha o radar lia só
-  // `owner_user_id`, então um lead que a IA trabalha há dezenas de turnos aparecia
-  // como "Sem dono" e mandava um humano resgatar o que já estava sendo tocado.
-  // A distinção é a MESMA do card (OwnerBadge): geométrica, nunca ícone de robô —
-  // uma fonte de verdade para "quem é o dono", em todas as telas.
+  // `owner_user_id`, então um lead que a IA trabalha há dezenas de turnos aparecia …
   const dono =
     lead.owner_kind === "ai"
-      ? `${t("Agente:")} ${lead.owner_agent_name ?? t("sem nome")}`
+      ? `${t("Agent:")} ${lead.owner_agent_name ?? t("no name")}`
       : lead.owner_user_id || lead.assignee_kind === "user"
-        ? t("Com atendente")
+        ? t("With agent")
         : lead.assignee_kind === "ai"
-          ? t("Assistente na conversa")
-          : t("Sem dono");
+          ? t("Assistant in the conversation")
+          : t("No owner");
 
   // "Assumir" é tirar da IA e trazer para si: continua valendo enquanto não há
   // dono HUMANO — dono agente não bloqueia o handoff, é justamente o caso dele.
@@ -254,7 +246,7 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
       {
         onSuccess: () => {
           qc.invalidateQueries({ queryKey: ["leads-at-risk"] });
-          toast.success(t("Você assumiu a demanda"));
+          toast.success(t("You took the case"));
         },
       },
     );
@@ -283,16 +275,16 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
             </span>
           </p>
           {lead.agenda?.appointment_id ? (
-            <p className="mt-1 text-xs text-info-fg">{t(lead.agenda.motivo === "presenca_vencida" ? "Presença não confirmada · revise o compromisso" : lead.agenda.motivo === "presenca_pendente" ? "Confirme a presença · cobrança aguardando" : "Compromisso agendado · cobrança aguardando")}</p>
+            <p className="mt-1 text-xs text-info-fg">{t(lead.agenda.motivo === "presenca_vencida" ? "Attendance not confirmed · review the appointment" : lead.agenda.motivo === "presenca_pendente" ? "Confirm attendance · message pending" : "Appointment scheduled · message pending")}</p>
           ) : lead.in_flight && lead.next_followup_at ? (
             <p className="mt-1 inline-flex items-center gap-1 text-xs text-info-fg">
               <PaperPlaneTilt size={13} aria-hidden />
-              {t("Assistente retorna")} {followupWhen(lead.next_followup_at, t)}
+              {t("Assistant follows up")} {followupWhen(lead.next_followup_at, t)}
             </p>
           ) : (
             <p className="mt-1 inline-flex items-center gap-1 text-xs text-warning-fg">
               <Warning size={13} aria-hidden />
-              {t("Sem próximo passo agendado")}
+              {t("No next step scheduled")}
             </p>
           )}
         </div>
@@ -307,7 +299,7 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
             : "max-md:hidden"
         }`}
       >
-        {lead.agenda?.appointment_id ? <Link className="text-xs underline max-md:inline-flex max-md:min-h-11 max-md:items-center" href={`/app/agenda?compromisso=${lead.agenda.appointment_id}`}>{t("Ver compromisso")}</Link> : null}
+        {lead.agenda?.appointment_id ? <Link className="text-xs underline max-md:inline-flex max-md:min-h-11 max-md:items-center" href={`/app/agenda?compromisso=${lead.agenda.appointment_id}`}>{t("View appointment")}</Link> : null}
         {canClaim ? (
           <Button
             size="sm"
@@ -316,7 +308,7 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
             onClick={handleClaim}
             data-testid="radar-claim"
           >
-            {t("Assumir")}
+            {t("Take over")}
           </Button>
         ) : null}
         <ArrowRight size={16} className="text-muted-foreground max-md:hidden" aria-hidden />

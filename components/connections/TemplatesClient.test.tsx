@@ -1,19 +1,10 @@
-/**
- * O link da mídia do modelo se salva na aba de Templates, sem enviar nada.
- *
- * Até aqui a única porta era o painel da janela fechada, que grava o link
- * DEPOIS de um envio: para deixar o modelo pronto, o operador tinha de disparar
- * para um cliente. Os casos abaixo prendem a porta nova: o campo vem com o link
- * salvo, "Salvar link" grava na chave do endereço (`header:1`), e campo vazio
- * esquece o link.
- */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import userEvent from "@testing-library/user-event";
 
 const mutateAsync = vi.fn();
-const salvos: { valores: Record<string, string> } = { valores: {} };
+const savedItems: { valores: Record<string, string> } = { valores: {} };
 
 vi.mock("@/hooks/channels/useTemplates", () => ({
   useTemplates: () => ({
@@ -32,9 +23,9 @@ vi.mock("@/hooks/channels/useTemplates", () => ({
             parameterFormat: "POSITIONAL",
             contractHash: "h",
             syncedAt: "2026-09-23T00:00:00Z",
-            slots: [{ key: "1", expects: "image", onde: "cabeçalho", valueKey: "header:1" }],
+            slots: [{ key: "1", expects: "image", onde: "header", valueKey: "header:1" }],
             previews: [],
-            savedValues: salvos.valores,
+            savedValues: savedItems.valores,
           },
         ],
       },
@@ -48,8 +39,6 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { TemplatesClient as TemplatesClientSemProvider } from "./TemplatesClient";
 
-// A tela passou a usar `useQueryClient`/`useMutation` direto (criar/editar/apagar,
-// #3635): sem o provider ela nem monta. Um cliente por render, como na tela real.
 function TemplatesClient() {
   return (
     <QueryClientProvider client={new QueryClient()}>
@@ -58,21 +47,21 @@ function TemplatesClient() {
   );
 }
 
-describe("TemplatesClient — link da mídia salvo no modelo", () => {
+describe("TemplatesClient — media link saved in the template", () => {
   beforeEach(() => {
     mutateAsync.mockReset().mockResolvedValue({ data: { savedValues: {} } });
-    salvos.valores = {};
+    savedItems.valores = {};
   });
 
-  it("salva o link na chave do endereço, sem enviar nada", async () => {
+  it("Saves the link under the address key without sending anything", async () => {
     render(<TemplatesClient />);
-    const campo = screen.getByTestId("template-link-midia");
-    const botao = screen.getByTestId("btn-salvar-link");
-    expect(botao).toBeDisabled();
+    const field = screen.getByTestId("template-link-midia");
+    const button = screen.getByTestId("btn-salvar-link");
+    expect(button).toBeDisabled();
 
-    await userEvent.type(campo, "https://exemplo.com/banner.jpg");
-    expect(botao).toBeEnabled();
-    await userEvent.click(botao);
+    await userEvent.type(field, "https://exemplo.com/banner.jpg");
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
 
     expect(mutateAsync).toHaveBeenCalledWith({
       name: "aviso_debriefing_adv",
@@ -81,16 +70,16 @@ describe("TemplatesClient — link da mídia salvo no modelo", () => {
     });
   });
 
-  it("vem com o link salvo, e campo vazio remove o link", async () => {
-    salvos.valores = { "header:1": "https://exemplo.com/antigo.jpg" };
+  it("Starts with the saved link; an empty field removes it", async () => {
+    savedItems.valores = { "header:1": "https://exemplo.com/antigo.jpg" };
     render(<TemplatesClient />);
-    const campo = screen.getByTestId("template-link-midia");
-    expect(campo).toHaveValue("https://exemplo.com/antigo.jpg");
+    const fieldLocal = screen.getByTestId("template-link-midia");
+    expect(fieldLocal).toHaveValue("https://exemplo.com/antigo.jpg");
 
-    await userEvent.clear(campo);
-    const botao = screen.getByTestId("btn-salvar-link");
-    expect(botao).toHaveTextContent("Remover link");
-    await userEvent.click(botao);
+    await userEvent.clear(fieldLocal);
+    const buttonLocal = screen.getByTestId("btn-salvar-link");
+    expect(buttonLocal).toHaveTextContent("Remove link");
+    await userEvent.click(buttonLocal);
 
     expect(mutateAsync).toHaveBeenCalledWith({
       name: "aviso_debriefing_adv",
@@ -99,17 +88,17 @@ describe("TemplatesClient — link da mídia salvo no modelo", () => {
     });
   });
 
-  it("link que não é https: avisa no campo e não deixa salvar", async () => {
+  it("A non-https link warns in the field and prevents saving", async () => {
     render(<TemplatesClient />);
     await userEvent.type(screen.getByTestId("template-link-midia"), "http://exemplo.com/a.jpg");
     expect(screen.getByTestId("btn-salvar-link")).toBeDisabled();
-    expect(screen.getByText(/comece com https/)).toBeInTheDocument();
+    expect(screen.getByText(/Use a public link that starts with https:\/\//)).toBeInTheDocument();
   });
 
-  it("link trocado por outra porta: o campo acompanha em vez de guardar o velho", () => {
-    salvos.valores = { "header:1": "https://exemplo.com/x1.jpg" };
+  it("When another entry point changes the link, the field follows instead of retaining the old value", () => {
+    savedItems.valores = { "header:1": "https://exemplo.com/x1.jpg" };
     const { rerender } = render(<TemplatesClient />);
-    salvos.valores = { "header:1": "https://exemplo.com/x2.jpg" };
+    savedItems.valores = { "header:1": "https://exemplo.com/x2.jpg" };
     rerender(<TemplatesClient />);
     expect(screen.getByTestId("template-link-midia")).toHaveValue("https://exemplo.com/x2.jpg");
     expect(screen.getByTestId("btn-salvar-link")).toBeDisabled();

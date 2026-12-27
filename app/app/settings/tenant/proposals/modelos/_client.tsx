@@ -21,14 +21,14 @@ interface ModeloListado {
 }
 
 const ROTULO_DA_ORIGEM: Record<ModeloListado["origem"], string> = {
-  plataforma: "Da plataforma",
-  personalizado: "Personalizado",
-  empresa: "Da empresa",
+  plataforma: "Platform's",
+  personalizado: "Custom",
+  empresa: "Company's",
 };
 
-export const CHAVE_DO_MODELO_IMPORTADO = "modelo-importado";
+export const IMPORTED_TEMPLATE_KEY = "modelo-importado";
 
-export function ModelosDeProposta() {
+export function ProposalTemplates() {
   const t = useT();
   const router = useRouter();
   const salvo = useSearchParams().get("salvo");
@@ -50,9 +50,7 @@ export function ModelosDeProposta() {
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
         // Com as propostas desligadas na organização, a rota responde 404
-        // `not_found` (lib/propostas/porta.ts): a tela mora num local que a
-        // empresa não habilitou. Em vez do toast cru e do "Carregando…"
-        // infinito, um estado próprio com o caminho para ligar.
+        // `not_found` (lib/proposals/entry-point.ts):
         if (e instanceof ApiError && e.code === "not_found") {
           setPropostasDesligadas(true);
           return;
@@ -77,9 +75,9 @@ export function ModelosDeProposta() {
   async function importar(file: File) {
     setOcupado(true);
     setMensagem(null);
-    setAndamento(t("Lendo o arquivo…"));
+    setAndamento(t("Reading the file…"));
     const avisoDeIa = setTimeout(
-      () => setAndamento(t("A IA está montando as seções (pode levar até um minuto)…")),
+      () => setAndamento(t("The AI is putting the sections together (this can take up to a minute)…")),
       3000,
     );
     try {
@@ -87,32 +85,31 @@ export function ModelosDeProposta() {
       form.append("file", file);
       const res = await fetch("/api/v1/settings/proposal-templates/importar", { method: "POST", body: form, credentials: "same-origin" });
       // O proxy pode cortar a resposta por tempo e devolver corpo que não é
-      // JSON: sem esta guarda o `res.json()` lançava e a tela ficava em
-      // silêncio, com o botão preso em "ocupado".
+      // JSON:
       const corpo = (await res.json().catch(() => null)) as {
         data?: { disponivel: boolean; motivo?: string; modelo?: unknown };
         error?: { message: string };
       } | null;
       if (!corpo) {
-        setMensagem(t("A leitura demorou demais e foi interrompida. Tente de novo; se repetir, envie um arquivo menor."));
+        setMensagem(t("Reading took too long and was interrupted. Try again; if it happens again, send a smaller file."));
         return;
       }
       if (!res.ok) {
-        setMensagem(corpo.error?.message ?? t("Não consegui ler este arquivo."));
+        setMensagem(corpo.error?.message ?? t("I couldn't read this file."));
         return;
       }
       if (!corpo.data?.disponivel) {
-        setMensagem(corpo.data?.motivo ?? t("A IA não está disponível agora."));
+        setMensagem(corpo.data?.motivo ?? t("The AI isn't available right now."));
         return;
       }
       if (!corpo.data.modelo) {
-        setMensagem(t("A IA não conseguiu montar um modelo com este arquivo."));
+        setMensagem(t("The AI couldn't build a template from this file."));
         return;
       }
       try {
-        window.sessionStorage.setItem(CHAVE_DO_MODELO_IMPORTADO, JSON.stringify(corpo.data.modelo));
+        window.sessionStorage.setItem(IMPORTED_TEMPLATE_KEY, JSON.stringify(corpo.data.modelo));
       } catch {
-        setMensagem(t("O navegador bloqueou o armazenamento temporário; libere e tente de novo."));
+        setMensagem(t("The browser blocked temporary storage; allow it and try again."));
         return;
       }
       router.push("/app/settings/tenant/proposals/modelos/novo");
@@ -126,42 +123,42 @@ export function ModelosDeProposta() {
   if (propostasDesligadas) {
     return (
       <div className="mx-auto w-full max-w-3xl space-y-3 p-6">
-        <h1 className="text-xl font-semibold">{t("Modelos de proposta")}</h1>
+        <h1 className="text-xl font-semibold">{t("Proposal templates")}</h1>
         <p>
-          {t("As propostas estão desligadas para esta organização. Para editar os modelos, ligue as propostas em Configurações › Propostas e salve.")}
+          {t("Proposals are turned off for this organization. To edit the templates, turn on proposals in Settings › Proposals and save.")}
         </p>
         <Button asChild variant="outline">
-          <Link href="/app/settings/tenant/proposals">{t("Ir para Configurações › Propostas")}</Link>
+          <Link href="/app/settings/tenant/proposals">{t("Go to Settings › Proposals")}</Link>
         </Button>
       </div>
     );
   }
 
-  if (!modelos) return <div className="p-6">{t("Carregando…")}</div>;
+  if (!modelos) return <div className="p-6">{t("Loading…")}</div>;
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-6">
-      <h1 className="text-xl font-semibold">{t("Modelos de proposta")}</h1>
+      <h1 className="text-xl font-semibold">{t("Proposal templates")}</h1>
 
       {salvo && !faixaFechada ? (
         <p role="status" className="flex items-center justify-between gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-800">
-          <span>{t("Modelo «{nome}» salvo.").replace("{nome}", salvo)}</span>
-          <button type="button" aria-label={t("Fechar")} onClick={() => setFaixaFechada(true)} className="rounded-md px-2 py-0.5 hover:bg-green-100">
+          <span>{t("Template «{nome}» saved.").replace("{nome}", salvo)}</span>
+          <button type="button" aria-label={t("Close")} onClick={() => setFaixaFechada(true)} className="rounded-md px-2 py-0.5 hover:bg-green-100">
             ×
           </button>
         </p>
       ) : null}
 
       <section className="space-y-2 rounded-lg border p-4">
-        <h2 className="font-medium">{t("Criar a partir da proposta que a empresa já usa")}</h2>
+        <h2 className="font-medium">{t("Create from the proposal the company already uses")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Envie um PDF, .md ou .txt de até 5 MB. A IA divide em seções, troca por campos o que muda de um cliente e de um projeto para outro, e você revisa antes de salvar.")}
+          {t("Send a PDF, .md or .txt file up to 5 MB. The AI splits it into sections, swaps in fields for whatever changes from one client and project to the next, and you review before saving.")}
         </p>
         <input
           ref={arquivo}
           type="file"
           accept=".pdf,.md,.txt,application/pdf,text/plain,text/markdown"
-          aria-label={t("Arquivo da proposta")}
+          aria-label={t("Proposal file")}
           disabled={ocupado}
           onChange={(e) => {
             const f = e.target.files?.[0];
@@ -175,8 +172,8 @@ export function ModelosDeProposta() {
 
       <section className="flex flex-col gap-2 sm:flex-row sm:items-end">
         <label className="flex-1 space-y-1">
-          <span className="text-sm font-medium">{t("Novo modelo em branco")}</span>
-          <Input value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} placeholder={t("Ex.: Locação por temporada")} />
+          <span className="text-sm font-medium">{t("New blank template")}</span>
+          <Input value={nomeNovo} onChange={(e) => setNomeNovo(e.target.value)} placeholder={t("E.g.: Seasonal rental")} />
         </label>
         <Button
           disabled={ocupado || nomeNovo.trim().length < 2}
@@ -187,7 +184,7 @@ export function ModelosDeProposta() {
             })
           }
         >
-          {t("Criar")}
+          {t("Create")}
         </Button>
       </section>
 
@@ -197,11 +194,11 @@ export function ModelosDeProposta() {
             <div>
               <div className="font-medium">{m.nome}</div>
               <div className="text-xs text-muted-foreground">
-                {t(ROTULO_DA_ORIGEM[m.origem])} · {m.secoes} {t("seções")}
+                {t(ROTULO_DA_ORIGEM[m.origem])} · {m.secoes} {t("sections")}
               </div>
               {m.oculto ? (
                 <div className="text-xs text-muted-foreground">
-                  {t("Desligado — não aparece para a IA nem no seletor")}
+                  {t("Off — doesn't appear for the AI or in the selector")}
                 </div>
               ) : null}
             </div>
@@ -214,7 +211,7 @@ export function ModelosDeProposta() {
                       slug: m.slug,
                     }),
                   )}>
-                  {m.oculto ? t("Usar") : t("Não usar")}
+                  {m.oculto ? t("Use") : t("Don't use")}
                 </Button>
               )}
               {m.origem === "plataforma" ? (
@@ -223,21 +220,21 @@ export function ModelosDeProposta() {
                     await apiClient.post("/api/v1/settings/proposal-templates", { acao: "personalizar", base_slug: m.slug });
                     router.push(`/app/settings/tenant/proposals/modelos/${m.slug}`);
                   })}>
-                  {t("Personalizar")}
+                  {t("Customize")}
                 </Button>
               ) : (
                 <>
                   <Button size="sm" variant="outline" asChild>
-                    <Link href={`/app/settings/tenant/proposals/modelos/${m.slug}`}>{t("Editar")}</Link>
+                    <Link href={`/app/settings/tenant/proposals/modelos/${m.slug}`}>{t("Edit")}</Link>
                   </Button>
                   <Button size="sm" variant="ghost" disabled={ocupado}
                     onClick={() => {
                       const pergunta = m.origem === "personalizado"
-                        ? t("Voltar ao modelo da plataforma? As mudanças da empresa deixam de valer nas próximas propostas.")
-                        : t("Remover este modelo? As propostas já enviadas não mudam.");
+                        ? t("Go back to the platform template? The company's changes will stop applying to future proposals.")
+                        : t("Remove this template? Proposals already sent won't change.");
                       if (window.confirm(pergunta)) void acao(() => apiClient.delete(`/api/v1/settings/proposal-templates/${m.slug}`));
                     }}>
-                    {m.origem === "personalizado" ? t("Voltar ao modelo da plataforma") : t("Remover")}
+                    {m.origem === "personalizado" ? t("Go back to the platform template") : t("Remove")}
                   </Button>
                 </>
               )}

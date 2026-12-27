@@ -11,29 +11,25 @@ vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 
-/** O que a rota mandou para o `insert` — é sobre isto que as asserções falam. */
+/** What the route passed to `insert` — the subject of the assertions. */
 let inserido: Record<string, unknown> | null = null;
-/** O org id que o `.eq()` de `organizations` recebeu — o alvo do hallazgo 4. */
-let orgIdLido: string | null = null;
+/** The organization ID passed to `.eq()` on `organizations` — finding 4. */
+let readOrganizationId: string | null = null;
 
-/**
- * Supabase de mentira com as DUAS tabelas que a rota toca: lê a moeda em
- * `organizations` e grava em `catalog_products`.
- */
-function supabaseCom(moedaDaOrg: string | null, capacidadeLigada = false) {
+function supabaseWith(moedaDaOrg: string | null, capabilityEnabled = false) {
   return {
-    from: (tabela: string) => {
-      if (tabela === "organizations") {
+    from: (table: string) => {
+      if (table === "organizations") {
         return {
           select: () => ({
-            eq: (_coluna: string, valor: string) => {
-              orgIdLido = valor;
+            eq: (_column: string, value: string) => {
+              readOrganizationId = value;
               return {
                 maybeSingle: async () => ({
                   data:
                     moedaDaOrg === null
                       ? null
-                      : { currency: moedaDaOrg, settings: { catalogo: { capacidade: capacidadeLigada } } },
+                      : { currency: moedaDaOrg, settings: { catalogo: { capacidade: capabilityEnabled } } },
                   error: null,
                 }),
               };
@@ -42,11 +38,11 @@ function supabaseCom(moedaDaOrg: string | null, capacidadeLigada = false) {
         };
       }
       return {
-        insert: (linha: Record<string, unknown>) => {
-          inserido = linha;
+        insert: (row: Record<string, unknown>) => {
+          inserido = row;
           return {
             select: () => ({
-              single: async () => ({ data: { id: "p1", ...linha }, error: null }),
+              single: async () => ({ data: { id: "p1", ...row }, error: null }),
             }),
           };
         },
@@ -55,20 +51,20 @@ function supabaseCom(moedaDaOrg: string | null, capacidadeLigada = false) {
   };
 }
 
-function pedido(corpo: unknown): NextRequest {
+function request(body: unknown): NextRequest {
   return new NextRequest("http://localhost/api/v1/products", {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 }
 
-const PRODUTO = { codigo: "IP15", nome: "iPhone 15", preco_cents: 549900 };
+const PRODUCT = { codigo: "IP15", nome: "iPhone 15", preco_cents: 549900 };
 
 beforeEach(() => {
   vi.clearAllMocks();
   inserido = null;
-  orgIdLido = null;
+  readOrganizationId = null;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: USER_ID },
@@ -76,229 +72,199 @@ beforeEach(() => {
   } as never);
 });
 
-describe("POST /api/v1/products — a moeda vem da organização", () => {
-  /**
-   * ⚠️ SABOTAGEM. A moeda do corpo não decide, pela mesma razão que o
-   * `organization_id` do corpo não decide (CLAUDE.md, multi-tenancy): quem
-   * escolhe unidade e escopo é a fonte confiável, nunca o cliente. Sem esta
-   * guarda, uma chamada direta à API grava um produto em USD num catálogo que
-   * a organização declarou em BRL — e o agente cota esse número ao cliente.
-   */
-  it("ignora a moeda que vem no corpo", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL") as never);
+describe("POST /api/v1/products — currency comes from the organization", () => {
+  it("ignores currency supplied in the request body", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL") as never);
     const { POST } = await import("./route");
 
-    const resposta = await POST(pedido({ ...PRODUTO, moeda: "USD" }));
+    const response = await POST(request({ ...PRODUCT, moeda: "USD" }));
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(inserido).toMatchObject({ moeda: "BRL" });
-    // O scope também vem de fonte confiável, nunca do body — o mock não pode
-    // só provar "moeda ignorada" enquanto deixa passar um `organization_id`
-    // vazado, que é a MESMA classe de bug (CLAUDE.md, multi-tenancy).
-    expect(orgIdLido).toBe(ORG_ID);
+    expect(readOrganizationId).toBe(ORG_ID);
   });
 
-  /**
-   * ⚠️ TESTE DISCRIMINANTE. O caso acima sozinho passa VERDE com a moeda
-   * chumbada em 'BRL' — que é exatamente o defeito que este PR conserta. Só a
-   * organização em MXN prova que a rota foi LER a coluna.
-   */
-  it("grava a moeda que a organização declarou, não o padrão", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("MXN") as never);
+  it("saves the currency declared by the organization, not the default", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("MXN") as never);
     const { POST } = await import("./route");
 
-    const resposta = await POST(pedido({ ...PRODUTO, moeda: "USD" }));
+    const response = await POST(request({ ...PRODUCT, moeda: "USD" }));
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(inserido).toMatchObject({ moeda: "MXN" });
-    expect(orgIdLido).toBe(ORG_ID);
+    expect(readOrganizationId).toBe(ORG_ID);
   });
 
-  /**
-   * A leitura da organização pode falhar (linha some, RLS nega). `moedaDaOrganizacao()`
-   * escreve `MOEDA_PADRAO` ('BRL') EXPLÍCITO no insert — não é o `default` da
-   * coluna que decide, porque a rota manda um valor no corpo do insert de
-   * qualquer forma. O nome deste teste dizia o contrário antes da revisão: o
-   * `default` da coluna nunca chega a ser exercitado por este caminho.
-   */
-  it("cai na moeda padrão quando a organização não responde, escrita explícita", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom(null) as never);
+  it("explicitly uses the default currency when the organization lookup fails", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith(null) as never);
     const { POST } = await import("./route");
 
-    const resposta = await POST(pedido({ ...PRODUTO, moeda: "USD" }));
+    const response = await POST(request({ ...PRODUCT, moeda: "USD" }));
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(inserido).toMatchObject({ moeda: "BRL" });
-    expect(orgIdLido).toBe(ORG_ID);
+    expect(readOrganizationId).toBe(ORG_ID);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authorization is covered by its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),
   authenticatedSessionId: vi.fn(async () => "f2200000-0000-4000-8000-000000000099"),
 }));
 
-// ─── GET: busca no servidor e paginação opcional ───────────────────────────
+// ─── GET: server-side search and optional pagination ────────────────────────
 
-/** As chamadas que a rota fez no construtor de consulta — o alvo das asserções. */
-interface ConsultaGravada {
+/** Calls made by the route's query builder — the subject of the assertions. */
+interface RecordedQuery {
   selectOpts: unknown;
   or: string[];
   range: [number, number] | null;
   limit: number | null;
 }
-let consulta: ConsultaGravada;
+let query: RecordedQuery;
 
-function supabaseDeLeitura(linhas: unknown[], total: number) {
-  consulta = { selectOpts: undefined, or: [], range: null, limit: null };
-  const resultado = { data: linhas, error: null, count: total };
-  const construtor = {
-    eq: () => construtor,
+function supabaseDeLeitura(rows: unknown[], total: number) {
+  query = { selectOpts: undefined, or: [], range: null, limit: null };
+  const result = { data: rows, error: null, count: total };
+  const builder = {
+    eq: () => builder,
     or: (f: string) => {
-      consulta.or.push(f);
-      return construtor;
+      query.or.push(f);
+      return builder;
     },
-    order: () => construtor,
-    range: async (de: number, ate: number) => {
-      consulta.range = [de, ate];
-      return resultado;
+    order: () => builder,
+    range: async (de: number, to: number) => {
+      query.range = [de, to];
+      return result;
     },
     limit: async (n: number) => {
-      consulta.limit = n;
-      return resultado;
+      query.limit = n;
+      return result;
     },
   };
   return {
     from: () => ({
-      select: (_colunas: string, opts?: unknown) => {
-        consulta.selectOpts = opts;
-        return construtor;
+      select: (_columns: string, opts?: unknown) => {
+        query.selectOpts = opts;
+        return builder;
       },
     }),
   };
 }
 
-function listar(qs: string): NextRequest {
+function listProducts(qs: string): NextRequest {
   return new NextRequest(`http://localhost/api/v1/products${qs}`, { method: "GET" });
 }
 
-describe("POST /api/v1/products — a capacidade obedece à chave da empresa", () => {
-  it("desligada, recusa com 422 e não grava", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL") as never);
+describe("POST /api/v1/products — the capability follows the organization setting", () => {
+  it("when disabled, returns 422 and does not write", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL") as never);
     const { POST } = await import("./route");
 
-    const resposta = await POST(pedido({ ...PRODUTO, capacidade: "256GB" }));
+    const response = await POST(request({ ...PRODUCT, capacidade: "256GB" }));
 
-    expect(resposta.status).toBe(422);
+    expect(response.status).toBe(422);
     expect(inserido).toBeNull();
   });
 
-  it("ligada, grava", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseCom("BRL", true) as never);
+  it("when enabled, writes the product", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseWith("BRL", true) as never);
     const { POST } = await import("./route");
 
-    const resposta = await POST(pedido({ ...PRODUTO, capacidade: "256GB" }));
+    const response = await POST(request({ ...PRODUCT, capacidade: "256GB" }));
 
-    expect(resposta.status).toBe(201);
+    expect(response.status).toBe(201);
     expect(inserido).toMatchObject({ capacidade: "256GB" });
   });
 });
 
-describe("GET /api/v1/products — o catálogo inteiro, não os 500 primeiros", () => {
-  it("sem `pagina`, responde como sempre: até 500 linhas e sem `meta`", async () => {
+describe("GET /api/v1/products — the entire catalog, not only the first 500", () => {
+  it("without `pagina`, returns the usual response: up to 500 rows and no `meta`", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([{ id: "p1" }], 1) as never);
     const { GET } = await import("./route");
 
-    const res = await GET(listar(""));
-    const corpo = await res.json();
+    const res = await GET(listProducts(""));
+    const body = await res.json();
 
-    expect(consulta.limit).toBe(500);
-    expect(consulta.range).toBeNull();
-    expect(corpo.meta).toBeUndefined();
+    expect(query.limit).toBe(500);
+    expect(query.range).toBeNull();
+    expect(body.meta).toBeUndefined();
   });
 
-  it.each(["0", "abc", "-1"])("`pagina=%s` inválida conta como ausente: formato antigo, sem `meta`", async (p) => {
+  it.each(["0", "abc", "-1"])("invalid `pagina=%s` counts as absent: legacy format without `meta`", async (p) => {
     vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([{ id: "p1" }], 1) as never);
     const { GET } = await import("./route");
 
-    const corpo = await (await GET(listar(`?pagina=${p}`))).json();
+    const body = await (await GET(listProducts(`?pagina=${p}`))).json();
 
-    expect(consulta.limit).toBe(500);
-    expect(consulta.range).toBeNull();
-    expect(corpo.meta).toBeUndefined();
+    expect(query.limit).toBe(500);
+    expect(query.range).toBeNull();
+    expect(body.meta).toBeUndefined();
   });
 
-  it("com `pagina=3`, pede ao banco a terceira fatia de 50 e devolve o total", async () => {
+  it("with `pagina=3`, requests the third slice of 50 from the database and returns the total", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([{ id: "p1" }], 4412) as never);
     const { GET } = await import("./route");
 
-    const res = await GET(listar("?pagina=3"));
-    const corpo = await res.json();
+    const res = await GET(listProducts("?pagina=3"));
+    const body = await res.json();
 
-    expect(consulta.range).toEqual([100, 149]);
-    expect(consulta.selectOpts).toEqual({ count: "exact" });
-    expect(corpo.meta).toMatchObject({ total: 4412, pagina: 3, por_pagina: 50, has_more: true });
+    expect(query.range).toEqual([100, 149]);
+    expect(query.selectOpts).toEqual({ count: "exact" });
+    expect(body.meta).toMatchObject({ total: 4412, pagina: 3, por_pagina: 50, has_more: true });
   });
 
-  it("a busca com vírgula não injeta condição no `.or()`", async () => {
+  it("a search containing a comma does not inject a condition into `.or()`", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([], 0) as never);
     const { GET } = await import("./route");
 
-    await GET(listar(`?busca=${encodeURIComponent("pistola,ativo.eq.false")}`));
+    await GET(listProducts(`?busca=${encodeURIComponent("pistola,ativo.eq.false")}`));
 
-    // Quatro colunas, quatro condições — nenhuma vinda do texto digitado.
-    expect(consulta.or).toHaveLength(1);
-    expect(consulta.or[0]?.split(",")).toHaveLength(4);
+    // Four columns, four conditions — none supplied by the search text.
+    expect(query.or).toHaveLength(1);
+    expect(query.or[0]?.split(",")).toHaveLength(4);
   });
 
-  // O banco do mock TEM produto: se a rota consultar sem filtro, `data` volta
-  // cheio. Medir só a ausência do `.or()` deixava passar justamente isso — o
-  // catálogo inteiro no seletor da proposta, que busca a cada tecla.
   it.each(["c", ", ,", "()"])(
-    "termo abaixo do piso (%j) devolve lista vazia, sem ir ao banco — como a busca de contatos",
-    async (termo) => {
+    "a term below the minimum (%j) returns an empty list without querying the database — like contact search",
+    async (term) => {
       vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([{ id: "p1" }], 1) as never);
       const { GET } = await import("./route");
 
-      const res = await GET(listar(`?busca=${encodeURIComponent(termo)}`));
-      const corpo = await res.json();
+      const res = await GET(listProducts(`?busca=${encodeURIComponent(term)}`));
+      const body = await res.json();
 
-      expect(corpo.data).toEqual([]);
-      expect(consulta.limit).toBeNull();
-      expect(consulta.range).toBeNull();
+      expect(body.data).toEqual([]);
+      expect(query.limit).toBeNull();
+      expect(query.range).toBeNull();
     },
   );
 
-  it("termo abaixo do piso com `pagina` devolve lista vazia COM `meta`", async () => {
+  it("a below-minimum term with `pagina` returns an empty list WITH `meta`", async () => {
     vi.mocked(createClient).mockResolvedValue(supabaseDeLeitura([{ id: "p1" }], 1) as never);
     const { GET } = await import("./route");
 
-    const res = await GET(listar("?busca=c&pagina=2"));
-    const corpo = await res.json();
+    const res = await GET(listProducts("?busca=c&pagina=2"));
+    const body = await res.json();
 
-    expect(corpo.data).toEqual([]);
-    expect(corpo.meta).toEqual({ total: 0, pagina: 2, por_pagina: 50, has_more: false });
+    expect(body.data).toEqual([]);
+    expect(body.meta).toEqual({ total: 0, pagina: 2, por_pagina: 50, has_more: false });
   });
 });
 
-describe("GET /api/v1/products — página além da última", () => {
-  /**
-   * O PostgREST responde 416 `PGRST103` quando o `range` começa depois do
-   * total (medido contra o Supabase local). A contagem que a rota faz em
-   * seguida é um `head` sem linhas, que resolve direto na consulta.
-   */
-  function supabaseAlemDoFim(totalAgora: number) {
-    const contagem = {
-      eq: () => contagem,
-      or: () => contagem,
-      then: (resolve: (v: unknown) => void) => resolve({ count: totalAgora, error: null }),
+describe("GET /api/v1/products — page beyond the last page", () => {
+  function supabaseBeyondLastPage(currentTotal: number) {
+    const count = {
+      eq: () => count,
+      or: () => count,
+      then: (resolve: (v: unknown) => void) => resolve({ count: currentTotal, error: null }),
     };
-    const listagem = {
-      eq: () => listagem,
-      or: () => listagem,
-      order: () => listagem,
+    const listing = {
+      eq: () => listing,
+      or: () => listing,
+      order: () => listing,
       range: async () => ({
         data: null,
         count: null,
@@ -307,20 +273,20 @@ describe("GET /api/v1/products — página além da última", () => {
     };
     return {
       from: () => ({
-        select: (_c: string, opts?: { head?: boolean }) => (opts?.head ? contagem : listagem),
+        select: (_c: string, opts?: { head?: boolean }) => (opts?.head ? count : listing),
       }),
     };
   }
 
-  it("devolve lista vazia com o total de agora, não erro 500", async () => {
-    vi.mocked(createClient).mockResolvedValue(supabaseAlemDoFim(529) as never);
+  it("returns an empty list with the current total, not a 500 error", async () => {
+    vi.mocked(createClient).mockResolvedValue(supabaseBeyondLastPage(529) as never);
     const { GET } = await import("./route");
 
-    const res = await GET(listar("?pagina=99"));
-    const corpo = await res.json();
+    const res = await GET(listProducts("?pagina=99"));
+    const body = await res.json();
 
     expect(res.status).toBe(200);
-    expect(corpo.data).toEqual([]);
-    expect(corpo.meta).toMatchObject({ total: 529, pagina: 99, has_more: false });
+    expect(body.data).toEqual([]);
+    expect(body.meta).toMatchObject({ total: 529, pagina: 99, has_more: false });
   });
 });

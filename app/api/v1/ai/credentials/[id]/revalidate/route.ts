@@ -1,11 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/credentials/:id/revalidate (admin)
- *
- * Decifra a credential, faz ping síncrono ao provider e atualiza
- * `validated_at` / `validation_error` / `models_available`. Diferente do POST
- * de criação, aqui esperamos o resultado pra devolver ao usuário (botão "Test").
- */
+/** POST /api/v1/ai/credentials/:id/revalidate (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -14,18 +8,18 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { byteaToBuffer, decryptKey } from "@/lib/crypto/aes_gcm";
 import { validateProviderKey } from "@/lib/ai/provider-validators";
-import { lerBaseUrlDaCredencial } from "@/lib/ai/credenciais/guardar";
-import { fecharAvisoDaAssinatura } from "@/lib/ai/credenciais/aviso-da-assinatura";
+import { readCredentialBaseUrl } from "@/lib/ai/credentials/store";
+import { closeSubscriptionNotice } from "@/lib/ai/credentials/subscription-notice";
 import {
-  FalhaAoListarModelosDaAssinatura,
-  listarModelosDaAssinatura,
-} from "@/lib/ai/catalogo/modelos-da-assinatura";
-import { renovarComTravaDeBanco } from "@/lib/ai/credenciais/login-codex";
-import { renovarPorRefreshToken } from "@/lib/ai/pontos/pkce-da-assinatura";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
+  SubscriptionModelListError,
+  listSubscriptionModels,
+} from "@/lib/ai/catalog/subscription-templates";
+import { renewWithDatabaseLock } from "@/lib/ai/credentials/login-codex";
+import { renewWithRefreshToken } from "@/lib/ai/points/subscription-pkce";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -44,13 +38,13 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
 
-  // Pra revalidate ignoramos o gate `validated_at` do loadCredential — fazemos
-  // a leitura bruta e decifragem direta.
+  // For revalidate we ignore loadCredential's `validated_at` gate — we do
+  // the raw read and direct decryption.
   const { data: row, error: fetchErr } = await admin
     .from("ai_provider_credentials")
     .select(
@@ -60,57 +54,41 @@ export async function POST(
     .maybeSingle();
 
   if (fetchErr) {
-    return fail("internal_error", "Erro ao consultar credential.", 500, { requestId });
+    return fail("internal_error", "Error querying credential.", 500, { requestId });
   }
   if (!row || row.organization_id !== activeOrg.orgId) {
-    return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+    return fail("not_found", t("Credential not found."), 404, { requestId });
   }
   if (!row.is_active) {
-    return fail("credential_inactive", t("Credential desativada."), 409, { requestId });
+    return fail("credential_inactive", t("Credential disabled."), 409, { requestId });
   }
 
-  // O RAMO DO LOGIN POR ASSINATURA (#1672, item 3): não existe endpoint de
-  // CHAVE para pingar — a única prova que este provider aceita é o refresh
-  // aceito. A renovação passa pela TRAVA DO BANCO (nenhum outro processo pode
-  // rodar o POST ao mesmo tempo) e regrava o par na MESMA linha, com
-  // `validated_at` renovado.
-  if (row.provider === PROVEDOR_POR_ASSINATURA) {
-    const renovado = await renovarComTravaDeBanco({
+  // THE SUBSCRIPTION LOGIN BRANCH (#1672, item 3): there's no KEY endpoint to
+  // ping — the only proof this provider accepts is the refresh …
+  if (row.provider === SUBSCRIPTION_PROVIDER) {
+    const renewed = await renewWithDatabaseLock({
       admin,
       orgId: activeOrg.orgId,
       credentialId: id,
       userId: authUser.id,
-      renovar: (atuais) => {
-        if (!atuais.client_id) throw new Error("credencial_siwc_sem_client_id");
-        return renovarPorRefreshToken({ refreshToken: atuais.refresh_token, clientId: atuais.client_id });
+      renovar: (current) => {
+        if (!current.client_id) throw new Error("credencial_siwc_sem_client_id");
+        return renewWithRefreshToken({ refreshToken: current.refresh_token, clientId: current.client_id });
       },
     });
-    if (renovado.ok) {
-      // ─── RELIGAR NÃO PODE QUEBRAR O PUBLISH (#3371, fatia 6) ────────────────
-      //
-      // Este ramo devolvia a credencial sem tocar em `models_available`: a lista
-      // ficava VAZIA até alguém abrir o seletor de modelos, e o primeiro
-      // "Publicar" respondia `422 model_not_found` — foi exatamente o que
-      // aconteceu ao religar a conta do cliente Obralivre, poucos segundos
-      // depois de a tela dizer que estava tudo certo.
-      //
-      // A listagem já existe e é a MESMA que o seletor usa; ela também grava o
-      // espelho `models_available` da credencial ativa. Chamada aqui, ela usa o
-      // token que a renovação acabou de gravar — e, pela fatia 5, não rotaciona
-      // de novo para isso. Falha na listagem NÃO derruba a revalidação: o login
-      // está bom, e transformar um 200 em 409 mandaria o operador reconectar uma
-      // conta que acabou de voltar.
+    if (renewed.ok) {
+      // This branch returned the credential without touching `models_available`:
       try {
-        await listarModelosDaAssinatura(activeOrg.orgId);
-      } catch (erro) {
+        await listSubscriptionModels(activeOrg.orgId);
+      } catch (error) {
         logger.warn("[ai.credentials] a conta voltou, mas a listagem de modelos falhou", {
           organizationId: activeOrg.orgId,
           motivo:
-            erro instanceof FalhaAoListarModelosDaAssinatura ? erro.motivo : "desconhecido",
+            error instanceof SubscriptionModelListError ? error.motivo : "desconhecido",
         });
       }
-      // O login voltou: o aviso único da Central fecha sozinho (#3371, fatia 2).
-      await fecharAvisoDaAssinatura(admin, activeOrg.orgId);
+      // The login came back: the Central's single notice closes itself (#3371, slice 2).
+      await closeSubscriptionNotice(admin, activeOrg.orgId);
       const { data: safe } = await admin
         .from("ai_provider_credentials_safe")
         .select(SAFE_COLUMNS)
@@ -127,11 +105,11 @@ export async function POST(
       });
       return ok(safe, { requestId });
     }
-    if (renovado.motivo === "em_curso" || renovado.motivo === "modulo_desligado") {
+    if (renewed.motivo === "em_curso" || renewed.motivo === "modulo_desligado") {
       return fail(
         "revalidate_in_progress",
         t(
-          "Outra renovação desta conta está em curso (ou o recurso está desligado). Aguarde alguns segundos e tente de novo.",
+          "Another renewal of this account is in progress (or the feature is off). Wait a few seconds and try again.",
         ),
         409,
         { requestId },
@@ -139,14 +117,14 @@ export async function POST(
     }
     return fail(
       "revalidate_failed",
-      t("A OpenAI recusou a renovação do login. Gere o link de novo e conecte a conta outra vez."),
+      t("OpenAI rejected the login renewal. Generate the link again and reconnect the account."),
       409,
       { requestId },
     );
   }
 
-  // Leitura direta + decifragem (sem passar pelo gate `validated_at` do
-  // loadCredential — revalidate aceita credenciais ainda não validadas).
+  // Direct read + decryption (without going through loadCredential's `validated_at`
+  // gate — revalidate accepts credentials not yet validated).
   let apiKey: string;
   try {
     apiKey = decryptKey({
@@ -159,13 +137,13 @@ export async function POST(
       credentialId: id,
       erro: err instanceof Error ? err.name : typeof err,
     });
-    return fail("decrypt_failed", t("Falha ao decifrar credential."), 500, { requestId });
+    return fail("decrypt_failed", t("Failed to decrypt credential."), 500, { requestId });
   }
 
-  // O provedor personalizado (#1642) valida pelo endereço GRAVADO na linha —
-  // sem ele, revalidar marcaria como inválida a credencial que funciona.
+  // The custom provider (#1642) validates by the address STORED in the row —
+  // without it, revalidating would mark the working credential as invalid.
   const baseUrl =
-    row.provider === "custom" ? await lerBaseUrlDaCredencial(admin, row.id) : undefined;
+    row.provider === "custom" ? await readCredentialBaseUrl(admin, row.id) : undefined;
   const result = await validateProviderKey(row.provider, apiKey, baseUrl);
   const patch = result.ok
     ? {
@@ -176,8 +154,8 @@ export async function POST(
     : {
         validated_at: null,
         validation_error: result.error,
-        // Não conservar o catálogo de uma validação anterior: a credencial
-        // deixou de ser confiável e a lista antiga faria a tela parecer pronta.
+        // Don't keep the catalog from a previous validation: the credential
+        // stopped being trustworthy and the old list would make the screen look ready.
         models_available: null,
       };
 
@@ -190,7 +168,7 @@ export async function POST(
     .single();
 
   if (updErr || !updated) {
-    return fail("internal_error", "Erro ao atualizar credential.", 500, { requestId });
+    return fail("internal_error", "Error updating credential.", 500, { requestId });
   }
 
   await audit({

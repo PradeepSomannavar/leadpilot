@@ -1,33 +1,26 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/conversations/[id]/release — atendente solta a conversa que
- * havia assumido. Volta status='open' e limpa assignee.
- *
- * Só funciona se o caller for o atual `assigned_to_user_id` (filtro no
- * UPDATE). RLS adiciona isolamento de tenant.
- *
- * G3-01: a mudança de dono acontece via rpc `fn_conversation_assign`
- * (migration 0031) — UPDATE condicional + evento `reason='release'` em
- * `conversation_assignment_events` na MESMA transação.
+ * POST /api/v1/conversations/[id]/release — the agent releases the conversation
+ * they took over. Status returns to 'open' and assignee is cleared.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import type { Conversation } from "@/lib/types/messaging";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteCtx {
+interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
+export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -35,16 +28,16 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id } = await ctx.params;
   const supabase = await createClient();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+  // Spec 13 §4: writes require agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const user = authz.user;
 
   const { data, error } = await supabase.rpc("fn_conversation_assign", {
     p_organization_id: authz.org.orgId,
     p_conversation_id: id,
-    // Release: volta à fila. A função aceita null (types gerados não expõem a nulabilidade do arg).
+    // Release returns to the queue. The function accepts null (generated types do not expose arg nullability).
     p_to_user_id: null as unknown as string,
     p_reason: "release",
     p_expected_assignee: user.id,
@@ -56,34 +49,33 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
   const row = data?.[0];
   if (!row) {
-    return fail("state_conflict", t("Você não está atribuído a essa conversa."), 409, { requestId });
+    return fail("state_conflict", t("You're not assigned to this conversation."), 409, { requestId });
   }
 
-  const conv = row as unknown as Conversation;
+  const conversation = row as unknown as Conversation;
 
   await audit({
     action: "conversation.released",
     actorUserId: user.id,
-    organizationId: conv.organization_id,
+    organizationId: conversation.organization_id,
     resourceType: "conversation",
-    resourceId: conv.id,
+    resourceId: conversation.id,
     requestId,
   });
 
-  // Liberar devolve o comando ao automático desde a 0173 (a RPC limpa
-  // `bot_silenced_until`), então a linha na timeline não é decoração: ela é o
-  // registro de que o cliente voltou a ser atendido por máquina.
-  await registrarTrocaDeComando({
+  // Releasing has returned control to automation since 0173 (the RPC clears
+  // `bot_silenced_until`), so the timeline entry is not decoration:
+  await recordControlChange({
     supabase,
-    organizationId: conv.organization_id,
-    conversationId: conv.id,
-    contactId: conv.contact_id,
+    organizationId: conversation.organization_id,
+    conversationId: conversation.id,
+    contactId: conversation.contact_id,
     tipo: "conversation_released",
     actor: { type: "user", id: user.id, role: authz.org.role },
-    // Canônico em português: quem traduz é a LEITURA (`t(item.reason)`). Ver o
-    // bloco "vocabulario de dominio persistido" em `lib/i18n/dicionario.ts`.
-    motivo: "Liberou a conversa de volta para a fila",
+    // Canonical persisted value: translation happens on READ (`t(item.reason)`).
+    // See the "vocabulario de dominio persistido" section in `lib/i18n/dicionario.ts`.
+    motivo: "Released the conversation back to the queue",
   });
 
-  return ok(conv, { requestId });
+  return ok(conversation, { requestId });
 }

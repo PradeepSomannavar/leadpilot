@@ -7,13 +7,13 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { MODELOS_BASE } from "@/lib/propostas/modelos/catalogo-base";
-import { listarModelosDaOrganizacao } from "@/lib/propostas/modelos/catalogo-da-organizacao";
-import { proximaVersao, secaoSchema, secoesParaGravar } from "@/lib/propostas/modelos/gravacao";
-import { ROTULO_DO_MODELO } from "@/lib/propostas/modelos/rotulos";
-import { slugDaEmpresa, validarModelo } from "@/lib/propostas/modelos/validar-modelo";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { translate } from "@/lib/i18n/dicionario";
+import { BASE_TEMPLATES } from "@/lib/proposals/templates/catalog-base";
+import { listOrganizationTemplates } from "@/lib/proposals/templates/organization-catalog";
+import { nextVersion, sectionSchema, sectionsToSave } from "@/lib/proposals/templates/recording";
+import { TEMPLATE_LABEL } from "@/lib/proposals/templates/labels";
+import { companySlug, validateTemplate } from "@/lib/proposals/templates/validate-template";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -24,17 +24,17 @@ const postSchema = z.union([
     acao: z.literal("novo"),
     nome: z.string().max(200),
     descricao: z.string().max(300).nullable().optional(),
-    sections: z.array(secaoSchema).max(40).optional(),
+    sections: z.array(sectionSchema).max(40).optional(),
     section_order: z.array(z.string().max(60)).max(40).optional(),
   }),
   z.object({ acao: z.union([z.literal("ocultar"), z.literal("mostrar")]), slug: z.string().min(1).max(100) }),
 ]);
 
-const SECAO_INICIAL = {
+const INITIAL_SECTION = {
   id: "summary",
-  title: "Resumo da proposta",
+  title: "Proposal summary",
   titleEs: null,
-  body: "Esta proposta apresenta {{project.name}} para {{client.company_or_name}}.",
+  body: "This proposal presents {{project.name}} to {{client.company_or_name}}.",
   bodyEs: null,
   required: true,
   conditional: false,
@@ -44,10 +44,10 @@ export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("viewer", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
+  const disabledSetting = await ifProposalsDisabled(authz.org.orgId, requestId);
+  if (disabledSetting) return disabledSetting;
   const admin = createAdminClient();
-  return ok(await listarModelosDaOrganizacao(admin, authz.org.orgId), { requestId });
+  return ok(await listOrganizationTemplates(admin, authz.org.orgId), { requestId });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -57,43 +57,40 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "proposal_templates" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledSetting = await ifProposalsDisabled(authz.org.orgId, requestId);
+  if (disabledSetting) return disabledSetting;
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   const parsed = postSchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   const admin = createAdminClient();
   const orgId = authz.org.orgId;
 
-  // Desligar um modelo da plataforma: some do seletor e da lista da IA, mas
-  // continua resolvendo para propostas que já o usam. Guardado em
-  // `settings.proposals.modelos_ocultos`, por MERGE — nunca sobrescrever
-  // `settings` nem `settings.proposals` (o mesmo cuidado do PATCH de
-  // `settings/proposals`, que manda só os campos dele).
+  // Disabling a platform template removes it from the picker and the AI list, but
+  // it still resolves for proposals that already use it.
   if (parsed.data.acao === "ocultar" || parsed.data.acao === "mostrar") {
     const slug = parsed.data.slug;
-    if (!Object.hasOwn(ROTULO_DO_MODELO, slug)) {
-      return fail("validation_failed", t("Modelo desconhecido."), 422, { requestId });
+    if (!Object.hasOwn(TEMPLATE_LABEL, slug)) {
+      return fail("validation_failed", t("Unknown template."), 422, { requestId });
     }
-    const { data: atual } = await admin.from("organizations").select("settings").eq("id", orgId).maybeSingle();
-    const bruto = (atual as { settings?: unknown } | null)?.settings;
-    const settingsAtual = bruto && typeof bruto === "object" && !Array.isArray(bruto) ? (bruto as Record<string, unknown>) : {};
-    const brutoPropostas = settingsAtual.proposals;
-    const proposalsAtual =
-      brutoPropostas && typeof brutoPropostas === "object" && !Array.isArray(brutoPropostas)
-        ? (brutoPropostas as Record<string, unknown>)
+    const { data: existingValue } = await admin.from("organizations").select("settings").eq("id", orgId).maybeSingle();
+    const rawValue = (existingValue as { settings?: unknown } | null)?.settings;
+    const existingSettings = rawValue && typeof rawValue === "object" && !Array.isArray(rawValue) ? (rawValue as Record<string, unknown>) : {};
+    const rawProposals = existingSettings.proposals;
+    const currentProposals =
+      rawProposals && typeof rawProposals === "object" && !Array.isArray(rawProposals)
+        ? (rawProposals as Record<string, unknown>)
         : {};
-    const brutoOcultos = proposalsAtual.modelos_ocultos;
-    const ocultosAtual = Array.isArray(brutoOcultos) ? brutoOcultos.filter((s): s is string => typeof s === "string") : [];
-    const lista =
+    const rawHidden = currentProposals.modelos_ocultos;
+    const currentHidden = Array.isArray(rawHidden) ? rawHidden.filter((s): s is string => typeof s === "string") : [];
+    const list =
       parsed.data.acao === "ocultar"
-        ? [...new Set([...ocultosAtual, slug])]
-        : ocultosAtual.filter((s) => s !== slug);
-    const settingsMesclado = { ...settingsAtual, proposals: { ...proposalsAtual, modelos_ocultos: lista } };
+        ? [...new Set([...currentHidden, slug])]
+        : currentHidden.filter((s) => s !== slug);
+    const mergedSettings = { ...existingSettings, proposals: { ...currentProposals, modelos_ocultos: list } };
 
-    const { error } = await admin.from("organizations").update({ settings: settingsMesclado }).eq("id", orgId);
-    if (error) return fail("internal_error", t("Falha ao salvar."), 500, { requestId });
+    const { error } = await admin.from("organizations").update({ settings: mergedSettings }).eq("id", orgId);
+    if (error) return fail("internal_error", t("Could not save."), 500, { requestId });
 
     void audit({
       action: parsed.data.acao === "ocultar" ? "proposal_template.hidden" : "proposal_template.shown",
@@ -107,78 +104,78 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok({ slug, oculto: parsed.data.acao === "ocultar" }, { requestId });
   }
 
-  let linha: Record<string, unknown>;
+  let row: Record<string, unknown>;
   if (parsed.data.acao === "personalizar") {
     const slug = parsed.data.base_slug;
-    if (!Object.hasOwn(MODELOS_BASE, slug)) return fail("not_found", t("Modelo da plataforma não encontrado."), 404, { requestId });
-    const { data: ativa } = await admin
+    if (!Object.hasOwn(BASE_TEMPLATES, slug)) return fail("not_found", t("Platform template not found."), 404, { requestId });
+    const { data: isActive } = await admin
       .from("proposal_templates")
       .select("id")
       .eq("organization_id", orgId)
       .eq("slug", slug)
       .eq("is_active", true)
       .maybeSingle();
-    if (ativa) return fail("state_conflict", t("Este modelo já foi personalizado."), 409, { requestId });
-    const base = MODELOS_BASE[slug]!;
-    linha = {
+    if (isActive) return fail("state_conflict", t("This template has already been customized."), 409, { requestId });
+    const base = BASE_TEMPLATES[slug]!;
+    row = {
       organization_id: orgId,
       slug,
-      version: await proximaVersao(admin, orgId, slug),
+      version: await nextVersion(admin, orgId, slug),
       base_slug: slug,
       base_version: base.version,
-      nome: ROTULO_DO_MODELO[slug] ?? null,
+      nome: TEMPLATE_LABEL[slug] ?? null,
       descricao: null,
-      sections: secoesParaGravar(base.sections),
+      sections: sectionsToSave(base.sections),
       section_order: base.sectionOrder,
       is_active: true,
     };
   } else if (parsed.data.acao === "novo") {
-    const nome = parsed.data.nome.trim();
-    const sections = parsed.data.sections ?? [SECAO_INICIAL];
+    const displayName = parsed.data.nome.trim();
+    const sections = parsed.data.sections ?? [INITIAL_SECTION];
     const sectionOrder = parsed.data.section_order ?? sections.map((s) => s.id);
-    const erros = validarModelo({
-      nome,
+    const validationErrors = validateTemplate({
+      nome: displayName,
       descricao: parsed.data.descricao ?? null,
       sections: sections.map((s) => ({ ...s, titleEs: null, bodyEs: null })),
       sectionOrder,
     });
-    if (erros.length > 0) {
-      return fail("validation_failed", t("O modelo tem problemas."), 422, { requestId, details: { erros } });
+    if (validationErrors.length > 0) {
+      return fail("validation_failed", t("The template has problems."), 422, { requestId, details: { erros: validationErrors } });
     }
-    let slug = slugDaEmpresa(nome);
+    let slug = companySlug(displayName);
     for (let n = 2; n <= 9; n++) {
-      const { data: existe } = await admin
+      const { data: exists } = await admin
         .from("proposal_templates")
         .select("id")
         .eq("organization_id", orgId)
         .eq("slug", slug)
         .eq("is_active", true)
         .maybeSingle();
-      if (!existe) break;
-      slug = `${slugDaEmpresa(nome).slice(0, 57)}_${n}`;
+      if (!exists) break;
+      slug = `${companySlug(displayName).slice(0, 57)}_${n}`;
     }
-    linha = {
+    row = {
       organization_id: orgId,
       slug,
-      version: await proximaVersao(admin, orgId, slug),
+      version: await nextVersion(admin, orgId, slug),
       base_slug: null,
       base_version: null,
-      nome,
+      nome: displayName,
       descricao: parsed.data.descricao ?? null,
-      sections: secoesParaGravar(sections),
+      sections: sectionsToSave(sections),
       section_order: sectionOrder,
       is_active: true,
     };
   } else {
-    // Inalcançável pelo schema — ocultar/mostrar já retornou acima. O else
-    // existe para o TS estreitar o union no ramo "novo".
-    return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+    // Unreachable under the schema: hide/show already returned above. The else
+    // lets TypeScript narrow the union in the "novo" branch.
+    return fail("validation_failed", t("Invalid fields."), 422, { requestId });
   }
 
-  const { error } = await admin.from("proposal_templates").insert({ ...linha, organization_id: orgId });
+  const { error } = await admin.from("proposal_templates").insert({ ...row, organization_id: orgId });
   if (error) {
-    if ((error as { code?: string }).code === "23505") return fail("state_conflict", t("Já existe um modelo ativo com este nome."), 409, { requestId });
-    return fail("internal_error", t("Falha ao salvar o modelo."), 500, { requestId });
+    if ((error as { code?: string }).code === "23505") return fail("state_conflict", t("An active template with this name already exists."), 409, { requestId });
+    return fail("internal_error", t("Could not save the template."), 500, { requestId });
   }
 
   void audit({
@@ -188,7 +185,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     resourceType: "proposal_templates",
     resourceId: null,
     requestId,
-    metadata: { slug: linha.slug, acao: parsed.data.acao, version: linha.version },
+    metadata: { slug: row.slug, acao: parsed.data.acao, version: row.version },
   });
-  return ok({ slug: linha.slug }, { requestId });
+  return ok({ slug: row.slug }, { requestId });
 }

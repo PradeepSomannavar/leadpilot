@@ -19,7 +19,7 @@ import { GET, POST } from "@/app/api/v1/agenda/enderecos/route";
 const ORG = "11111111-1111-4111-8111-111111111111";
 const EU = "22222222-2222-4222-8222-222222222222";
 
-function clientQueInsere(resultado: {
+function makeInsertClient(outcome: {
   data?: { address: string } | null;
   error?: { code: string; message: string } | null;
 }) {
@@ -33,8 +33,8 @@ function clientQueInsere(resultado: {
           return {
             select: () => ({
               single: async () => ({
-                data: resultado.data ?? null,
-                error: resultado.error ?? null,
+                data: outcome.data ?? null,
+                error: outcome.error ?? null,
               }),
             }),
           };
@@ -63,8 +63,8 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/agenda/enderecos", () => {
-  it("usa o client de SESSÃO — a RLS é quem autoriza, e o admin bypassaria", async () => {
-    const { client, capturado } = clientQueInsere({ data: { address: "Sala 2" } });
+  it("uses the SESSION client — RLS authorizes access, while admin would bypass it", async () => {
+    const { client, capturado } = makeInsertClient({ data: { address: "Sala 2" } });
     deps.criarClientDeSessao.mockResolvedValue(client);
 
     const res = await POST(req({ address: "Sala 2" }));
@@ -78,16 +78,16 @@ describe("POST /api/v1/agenda/enderecos", () => {
     );
   });
 
-  it("ignora organization_id do body — a org é da sessão", async () => {
-    const { client, capturado } = clientQueInsere({ data: { address: "Sala 2" } });
+  it("ignores organization_id in the body — the organization comes from the session", async () => {
+    const { client, capturado } = makeInsertClient({ data: { address: "Sala 2" } });
     deps.criarClientDeSessao.mockResolvedValue(client);
 
     await POST(req({ address: "Sala 2", organization_id: "33333333-3333-4333-8333-333333333333" }));
     expect(capturado.payload?.organization_id).toBe(ORG);
   });
 
-  it("endereço já salvo (23505) devolve 200 e não audita de novo", async () => {
-    const { client } = clientQueInsere({
+  it("an address already saved (23505) returns 200 without auditing again", async () => {
+    const { client } = makeInsertClient({
       error: { code: "23505", message: "duplicate key" },
     });
     deps.criarClientDeSessao.mockResolvedValue(client);
@@ -97,13 +97,13 @@ describe("POST /api/v1/agenda/enderecos", () => {
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("vazio não chega à escrita", async () => {
+  it("an empty value does not reach the write", async () => {
     const res = await POST(req({ address: "   " }));
     expect(res.status).toBe(422);
     expect(deps.criarClientDeSessao).not.toHaveBeenCalled();
   });
 
-  it("suporte somente leitura é barrado antes do efeito", async () => {
+  it("read-only support is blocked before any side effect", async () => {
     deps.support.mockResolvedValue(new Response("readonly", { status: 403 }));
     expect((await POST(req({ address: "Sala 2" }))).status).toBe(403);
     expect(deps.role).not.toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe("POST /api/v1/agenda/enderecos", () => {
   });
 });
 
-function clientQueLista() {
+function makeListClient() {
   const orgs: string[] = [];
   const thenable = () => {
     const q = {
@@ -133,7 +133,7 @@ function clientQueLista() {
 }
 
 describe("GET /api/v1/agenda/enderecos", () => {
-  it("recusa busca grande demais antes de consultar", async () => {
+  it("rejects an oversized search before querying", async () => {
     const res = await GET(
       new Request(`http://localhost/api/v1/agenda/enderecos?q=${"x".repeat(101)}`),
     );
@@ -141,8 +141,8 @@ describe("GET /api/v1/agenda/enderecos", () => {
     expect(deps.criarClientDeSessao).not.toHaveBeenCalled();
   });
 
-  it("filtra organization_id da sessão em cada fonte — nunca do query string", async () => {
-    const { client, orgs } = clientQueLista();
+  it("filters every source by the session's organization_id, never the query string", async () => {
+    const { client, orgs } = makeListClient();
     deps.criarClientDeSessao.mockResolvedValue(client);
 
     const res = await GET(

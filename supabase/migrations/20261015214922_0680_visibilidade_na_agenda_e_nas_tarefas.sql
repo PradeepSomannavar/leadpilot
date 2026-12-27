@@ -44,14 +44,14 @@
 --     INICIAL do formulário de criação (`responsavelInicial = responsavelPadrao
 --     ?? NINGUEM`), enquanto `POST /api/v1/tasks` aceita a falta de propósito
 --     (contrato declarado em
---     `tests/unit/tarefas-responsavel-da-mesma-equipe.test.ts`: "sem
+--     `tests/unit/tasks-same-team-assignee.test.ts`: "sem
 --     responsável, a equipe nem é consultada"). Recortando só por
 --     responsável, numa organização em `own` o `with check` barraria esse insert
 --     — 500 na cara de quem escreveu o combinado — e, se passasse, a linha
 --     ficaria invisível até para o autor, porque `own` não abre nada sem dono.
 --   · entregar a tarefa a um colega. A tela oferece a EQUIPE INTEIRA no campo
 --     de responsável (`useAssignableMembers`) e a rota confere que o membro é da
---     organização (`lib/tarefas/responsavel.ts`). Com o criador enxergando o que
+--     organização (`lib/tasks/assignee.ts`). Com o criador enxergando o que
 --     criou, o agent continua podendo ENTREGAR trabalho a um colega — o que a
 --     #2902 pede é parar de EDITAR e EXCLUIR o que o outro escreveu, e isso é o
 --     que fica barrado (tarefa de B, criada por B: o agent A não lê, não edita,
@@ -65,7 +65,7 @@
 --   · Painel de agenda (a rota e o realtime, que herda a policy de SELECT): o
 --     `agent` passa a ver a PRÓPRIA agenda; `viewer`, `manager` e `admin`
 --     seguem vendo a equipe inteira — o `viewer` continua lendo tudo, como
---     `tests/invariants/agenda-rls.test.ts` exige.
+--     `tests/invariants/calendar-rls.test.ts` exige.
 --   · Rota de tarefas (POST/PATCH/DELETE) e o selo do quadro do funil: mesmo
 --     recorte, pelo responsável. É o mesmo escopo que o kanban de negócios já
 --     aplica hoje com os cards.
@@ -77,7 +77,7 @@
 --     já a honrava e a RLS recusava o que o RPC permitia.
 --   · Quem escreve por `service_role` NÃO muda nada: o motor de follow-up
 --     (`lib/followup/engine.ts`), a ação de automação `create_task`
---     (`ctx.admin`), o aviso ao dono (`lib/carteira/aviso-ao-dono.ts`) e a
+--     (`ctx.admin`), o aviso ao dono (`lib/portfolio/notice-on-owner.ts`) e a
 --     exportação LGPD (`lib/lgpd/export-collector.ts`) passam por
 --     `createAdminClient()` e BYPASSAM RLS.
 --   · ⚠️ COLISÃO DECLARADA — `fn_colegas_podem_mexer_na_agenda` (#978) — E
@@ -101,7 +101,7 @@
 --         `agent` vê e escreve só o que é dele (mais a fila, em
 --         `own_and_unassigned`). É a restrição que a issue pede, e ela está
 --         medida em
---         `tests/invariants/visibilidade-na-agenda-e-nas-tarefas.test.ts`, nos
+--         `tests/invariants/visibility-in-calendar-and-in-tasks.test.ts`, nos
 --         dois lados.
 --
 --     O `or` entra DENTRO da conjunção de pertencimento nas policies de leitura
@@ -116,7 +116,7 @@
 -- ─── Por que as policies de escrita mantêm o NOME e o FOR ALL ───────────────
 --
 -- Os nomes `calendar_appointments_write` e `crm_tasks_write` são cobrados pelo
--- catálogo de `tests/invariants/platform-admin-full-so-escreve.test.ts`
+-- catálogo de `tests/invariants/platform-admin-full-only-writes.test.ts`
 -- (policy viva com `fn_is_platform_admin_full` dentro, e sem a função pura), e
 -- os corpos abaixo conservam isso.
 --

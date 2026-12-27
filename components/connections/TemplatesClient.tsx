@@ -7,8 +7,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { DialogoDeApagarModelo, type AlvoDoApagamento } from "./DialogoDeApagarModelo";
-import { FormularioDaDefinicao, type CorpoDoModelo, type ModeloEmEdicao } from "./FormularioDaDefinicao";
+import { DeleteTemplateDialog, type DeletionTarget } from "./DeleteTemplateDialog";
+import { DefinitionForm, type TemplateBody, type TemplateBeingEdited } from "./DefinitionForm";
 import {
   useSaveTemplateValues,
   useSyncTemplates,
@@ -22,7 +22,6 @@ import { apiClient } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/types";
 import { PencilSimple, Trash } from "@/lib/ui/icons";
 
-/** Só APPROVED pode ser disparado — o resto é informação, não opção. */
 function statusTone(status: string): "default" | "secondary" | "destructive" | "outline" {
   if (status === "APPROVED") return "default";
   if (status === "REJECTED" || status === "DISABLED") return "destructive";
@@ -30,35 +29,26 @@ function statusTone(status: string): "default" | "secondary" | "destructive" | "
   return "outline";
 }
 
-/**
- * O preview é a peça central desta tela. A Meta **não devolve** valores de exemplo
- * (`example` vem null nos templates reais), então o único jeito de o operador saber
- * o que preencher é ver o texto ao redor do parâmetro.
- *
- * O texto aparece INTEIRO e uma vez só, com todos os `{{n}}` marcados. A versão
- * anterior repetia o corpo a cada slot — cada linha destacava o seu e deixava o
- * vizinho cru, o que é tecnicamente correto e ilegível.
- */
 function Preview({ preview }: { preview: TemplatePreview }) {
   const t = useT();
-  const partes = preview.text.split(/(\{\{\w+\}\})/g);
+  const parts = preview.text.split(/(\{\{\w+\}\})/g);
   return (
     <div className="flex flex-col gap-0.5">
       <span className="text-xs uppercase tracking-wide text-muted-foreground">
         {t(preview.onde)}
       </span>
       <p className="whitespace-pre-wrap text-sm leading-relaxed">
-        {partes.map((parte, i) =>
-          /^\{\{\w+\}\}$/.test(parte) ? (
+        {parts.map((part, i) =>
+          /^\{\{\w+\}\}$/.test(part) ? (
             <span
               key={i}
               className="rounded-md bg-primary/10 px-1.5 py-0.5 font-mono text-xs font-medium text-primary ring-1 ring-primary/20"
             >
-              {parte.slice(2, -2)}
+              {part.slice(2, -2)}
             </span>
           ) : (
             <span key={i} className="text-muted-foreground">
-              {parte}
+              {part}
             </span>
           ),
         )}
@@ -67,37 +57,26 @@ function Preview({ preview }: { preview: TemplatePreview }) {
   );
 }
 
-function ehMidia(s: TemplateSlotView): boolean {
+function isMedia(s: TemplateSlotView): boolean {
   return s.expects === "image" || s.expects === "video" || s.expects === "document";
 }
 
-/**
- * O link da mídia do cabeçalho, salvo NO MODELO e não no disparo.
- *
- * A plataforma exige o link em todo envio de modelo com cabeçalho de mídia — o
- * arquivo enviado na aprovação é só amostra. Até aqui a única porta para salvar
- * era o painel da janela fechada, que só grava DEPOIS de um envio: para deixar o
- * modelo pronto, o operador tinha de disparar para um cliente. Aqui ele salva
- * sem enviar nada, na mesma tela em que sincroniza. Campo vazio esquece o link.
- */
-function LinkDaMidia({ tpl, slot }: { tpl: TemplateView; slot: TemplateSlotView }) {
+function LinkOfMedia({ tpl, slot }: { tpl: TemplateView; slot: TemplateSlotView }) {
   const t = useT();
-  const salvar = useSaveTemplateValues();
-  const salvo = tpl.savedValues[slot.valueKey] ?? "";
-  const [valor, setValor] = useState(salvo);
-  const limpo = valor.trim();
-  // A plataforma só baixa `https://` com host; a rota recusa o resto com um
-  // código (`link_invalido`) que chegaria cru ao aviso. Dizer antes, no campo.
-  const linkInvalido = limpo !== "" && !/^https:\/\/[^\s/]+/i.test(limpo);
+  const save = useSaveTemplateValues();
+  const saved = tpl.savedValues[slot.valueKey] ?? "";
+  const [valueLocal, setValue] = useState(saved);
+  const clean = valueLocal.trim();
+  const linkInvalid = clean !== "" && !/^https:\/\/[^\s/]+/i.test(clean);
   const id = `link:${tpl.name}:${tpl.language}:${slot.valueKey}`;
 
-  async function gravar() {
-    await salvar.mutateAsync({
+  async function saveLocal() {
+    await save.mutateAsync({
       name: tpl.name,
       language: tpl.language,
-      values: { [slot.valueKey]: limpo },
+      values: { [slot.valueKey]: clean },
     });
-    toast.success(limpo ? t("Link salvo no modelo.") : t("Link removido do modelo."));
+    toast.success(clean ? t("Link saved to the template.") : t("Link removed from the template."));
   }
 
   return (
@@ -111,33 +90,33 @@ function LinkDaMidia({ tpl, slot }: { tpl: TemplateView; slot: TemplateSlotView 
           type="url"
           inputMode="url"
           placeholder="https://"
-          value={valor}
-          onChange={(e) => setValor(e.target.value)}
-          disabled={salvar.isPending}
+          value={valueLocal}
+          onChange={(e) => setValue(e.target.value)}
+          disabled={save.isPending}
           data-testid="template-link-midia"
         />
         <Button
           variant="outline"
-          onClick={gravar}
-          disabled={limpo === salvo || linkInvalido || salvar.isPending}
+          onClick={saveLocal}
+          disabled={clean === saved || linkInvalid || save.isPending}
           data-testid="btn-salvar-link"
         >
-          {salvar.isPending
-            ? t("Salvando…")
-            : !limpo && salvo
-              ? t("Remover link")
-              : t("Salvar link")}
+          {save.isPending
+            ? t("Saving…")
+            : !clean && saved
+              ? t("Remove link")
+              : t("Save link")}
         </Button>
       </div>
-      {linkInvalido ? (
+      {linkInvalid ? (
         <span className="text-xs text-destructive" role="status">
-          {t("Use um link público que comece com https://")}
+          {t("Use a public link that starts with https://")}
         </span>
       ) : (
         <span className="text-xs text-muted-foreground">
-          {salvo
-            ? t("Link salvo: o painel do modelo na conversa já vem preenchido com ele.")
-            : t("Link público (https) do arquivo. Salvo aqui, o painel do modelo na conversa já vem preenchido.")}
+          {saved
+            ? t("Link saved: the template panel in the conversation now comes pre-filled with it.")
+            : t("Public (https) link to the file. Once saved here, the template panel in the conversation comes pre-filled.")}
         </span>
       )}
     </div>
@@ -150,49 +129,39 @@ export function TemplatesClient() {
   const sync = useSyncTemplates();
   const qc = useQueryClient();
 
-  // ─── Criar, editar e apagar pela TELA (#3635) ─────────────────────────────
-  //
-  // Antes daqui, quem opera o canal oficial direto criava o modelo no Gerenciador
-  // do WhatsApp, esperava a aprovação e voltava para "Sincronizar". O formulário
-  // e o diálogo de apagar são os MESMOS da tela do parceiro: a API é a mesma
-  // (`/{waba}/message_templates`), o que muda é a credencial, e isso é do
-  // servidor — esta tela só manda `acao`.
-  const [criando, setCriando] = useState(false);
-  const [editando, setEditando] = useState<ModeloEmEdicao | null>(null);
-  const [apagando, setApagando] = useState<AlvoDoApagamento | null>(null);
-  const formulario = useRef<HTMLDivElement>(null);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<TemplateBeingEdited | null>(null);
+  const [deleting, setDeleting] = useState<DeletionTarget | null>(null);
+  const form = useRef<HTMLDivElement>(null);
 
   const waba = data?.data.waba ?? null;
   const templates = data?.data.templates ?? null;
 
-  /** As duas listas que leem o espelho: o seletor do inbox e o construtor de fluxo. */
-  function invalidarEspelho() {
+  function invalidateMirror() {
     qc.invalidateQueries({ queryKey: ["channel-templates"] });
     qc.invalidateQueries({ queryKey: ["templates-da-conversa"] });
     qc.invalidateQueries({ queryKey: ["followup-modelos-aprovados"] });
   }
 
-  const gestao = useMutation({
-    mutationFn: (corpo: CorpoDoModelo) =>
-      apiClient.post<{ data: Record<string, number> }>("/api/v1/channels/templates", corpo),
-    onSuccess: (_r, corpo) => {
-      invalidarEspelho();
+  const management = useMutation({
+    mutationFn: (body: TemplateBody) =>
+      apiClient.post<{ data: Record<string, number> }>("/api/v1/channels/templates", body),
+    onSuccess: (_r, bodyLocal) => {
+      invalidateMirror();
       toast.success(
-        corpo.acao === "editar"
-          ? t("Modelo atualizado e enviado para revisão.")
-          : t("Modelo criado e enviado para revisão."),
+        bodyLocal.acao === "editar"
+          ? t("Template updated and submitted for review.")
+          : t("Template created and submitted for review."),
       );
-      setCriando(false);
-      setEditando(null);
+      setCreating(false);
+      setEditing(null);
     },
-    // A mensagem da ROTA chega ao operador: é ela que distingue "sem permissão
-    // na conta" de "nome inválido" de "não deu".
     onError: (e: unknown) =>
-      toast.error(e instanceof Error ? t(e.message) : t("Não consegui falar com a plataforma.")),
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform.")),
   });
 
-  const apagar = useMutation({
-    mutationFn: (v: { alvo: AlvoDoApagamento; confirmado: boolean }) =>
+  const deleteLocal = useMutation({
+    mutationFn: (v: { alvo: DeletionTarget; confirmado: boolean }) =>
       apiClient.post<{ data: Record<string, number> }>("/api/v1/channels/templates", {
         acao: "apagar",
         name: v.alvo.name,
@@ -200,54 +169,50 @@ export function TemplatesClient() {
         confirmado: v.confirmado,
       }),
     onSuccess: () => {
-      invalidarEspelho();
-      toast.success(t("Modelo apagado."));
-      setApagando(null);
+      invalidateMirror();
+      toast.success(t("Template deleted."));
+      setDeleting(null);
     },
     onError: (e: unknown, v) => {
-      // Modelo em uso: a rota devolve ONDE (follow-up, agente) e a caixa
-      // continua aberta com a lista à vista.
       if (e instanceof ApiError && e.code === "template_in_use") {
-        const usos = Array.isArray(e.details?.usos) ? (e.details.usos as string[]) : [];
-        setApagando({ ...v.alvo, usos });
+        const usages = Array.isArray(e.details?.usos) ? (e.details.usos as string[]) : [];
+        setDeleting({ ...v.alvo, usos: usages });
         return;
       }
-      toast.error(e instanceof Error ? t(e.message) : t("Não consegui falar com a plataforma."));
+      toast.error(e instanceof Error ? t(e.message) : t("Couldn't reach the platform."));
     },
   });
 
-  const abrirEdicao = (tpl: TemplateView) => {
-    setEditando({
+  const openEditing = (tpl: TemplateView) => {
+    setEditing({
       name: tpl.name,
       language: tpl.language,
       category: tpl.category,
       components: tpl.components ?? [],
     });
-    setCriando(true);
-    requestAnimationFrame(() => formulario.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    setCreating(true);
+    requestAnimationFrame(() => form.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
 
-  async function sincronizar() {
+  async function syncLocal() {
     const res = await sync.mutateAsync();
     const { inserted, updated, disabled } = res.data;
     toast.success(
-      `${t("Sincronizado:")} ${inserted} ${t("novo(s),")} ${updated} ${t("atualizado(s),")} ${disabled} ${t("desativado(s).")}`,
+      `${t("Synced:")} ${inserted} ${t("new,")} ${updated} ${t("updated,")} ${disabled} ${t("deactivated.")}`,
     );
   }
 
   if (isPending || templates === null) {
-    return <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>;
+    return <p className="text-sm text-muted-foreground">{t("Loading…")}</p>;
   }
 
-  // Estado vazio que ENSINA — distinguir "canal não conectado" de "conectado sem
-  // template" é a diferença entre o operador saber o próximo passo ou não.
   if (!waba) {
     return (
       <Card className="p-6">
-        <h2 className="font-medium">{t("Canal oficial não conectado")}</h2>
+        <h2 className="font-medium">{t("Official channel not connected")}</h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Os templates vivem na sua conta do WhatsApp Business (Meta) — esta tela é um espelho deles. Conecte o canal oficial em")}{" "}
-          <strong>{t("Conexões WhatsApp")}</strong> {t("para começar a sincronizar.")}
+          {t("Templates live in your WhatsApp Business account (Meta) — this screen just mirrors them. Connect the official channel in")}{" "}
+          <strong>{t("WhatsApp Connections")}</strong> {t("to start syncing.")}
         </p>
       </Card>
     );
@@ -257,47 +222,43 @@ export function TemplatesClient() {
     <div className="flex flex-col gap-4" data-testid="templates-root">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <p className="min-w-0 break-words text-sm text-muted-foreground">
-          {t("Espelho da conta")} <span className="font-mono text-xs">{waba}</span> ·{" "}
+          {t("Account mirror")} <span className="font-mono text-xs">{waba}</span> ·{" "}
           {templates.length} {t("template(s)")}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={sincronizar} disabled={sync.isPending} data-testid="btn-sync">
-            {sync.isPending ? t("Sincronizando…") : t("Sincronizar com a Meta")}
+          <Button onClick={syncLocal} disabled={sync.isPending} data-testid="btn-sync">
+            {sync.isPending ? t("Syncing…") : t("Sync with Meta")}
           </Button>
           <Button
             onClick={() => {
-              setEditando(null);
-              setCriando((v) => !v);
+              setEditing(null);
+              setCreating((v) => !v);
             }}
             data-testid="btn-criar-modelo"
           >
-            {criando ? t("Cancelar") : t("Criar modelo")}
+            {creating ? t("Cancel") : t("Create template")}
           </Button>
         </div>
       </div>
 
-      {criando && (
-        <div ref={formulario}>
-          <FormularioDaDefinicao
-            // A `key` remonta o formulário ao trocar de alvo: nascer do modelo
-            // escolhido, e não carregar o texto do anterior.
-            key={editando ? `${editando.name}:${editando.language}` : "novo"}
-            editando={editando}
-            salvando={gestao.isPending}
-            // A imagem do cabeçalho é guardada no NOSSO storage — a rota é a
-            // mesma para qualquer canal, com o caminho desta fonte.
+      {creating && (
+        <div ref={form}>
+          <DefinitionForm
+            key={editing ? `${editing.name}:${editing.language}` : "novo"}
+            editando={editing}
+            salvando={management.isPending}
             rotaDeMidia="/api/v1/channels/templates/media"
-            onEnviar={(corpo) => gestao.mutate(corpo)}
+            onEnviar={(bodyLocal2) => management.mutate(bodyLocal2)}
           />
         </div>
       )}
 
       {templates.length === 0 ? (
         <Card className="p-6">
-          <h2 className="font-medium">{t("Nenhum template ainda")}</h2>
+          <h2 className="font-medium">{t("No templates yet")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {t("Crie o modelo aqui mesmo em")} <strong>{t("Criar modelo")}</strong>.{" "}
-            {t("Só templates aprovados podem ser enviados fora da janela de 24 horas.")}
+            {t("Create the template right here in")} <strong>{t("Create template")}</strong>.{" "}
+            {t("Only approved templates can be sent outside the 24-hour window.")}
           </p>
         </Card>
       ) : (
@@ -317,14 +278,14 @@ export function TemplatesClient() {
                 ) : null}
                 <span className="ml-auto text-xs text-muted-foreground">
                   {tpl.slots.length === 0
-                    ? t("sem parâmetros")
-                    : `${tpl.slots.length} ${t("parâmetro(s)")}`}
+                    ? t("no parameters")
+                    : `${tpl.slots.length} ${t("parameter(s)")}`}
                 </span>
               </div>
 
               {tpl.rejectedReason ? (
                 <p className="mt-2 text-sm text-destructive">
-                  {t("Recusado:")} {tpl.rejectedReason}
+                  {t("Rejected:")} {tpl.rejectedReason}
                 </p>
               ) : null}
 
@@ -333,17 +294,11 @@ export function TemplatesClient() {
                   {tpl.previews.map((p, i) => (
                     <Preview key={`${p.onde}:${i}`} preview={p} />
                   ))}
-                  {/* Slots SEM texto ao redor: header de mídia. É justamente o
-                      parâmetro que contar `{{n}}` não enxerga. */}
                   {tpl.slots
                     .filter((s) => s.expects !== "text")
                     .map((s, i) =>
-                      ehMidia(s) ? (
-                        // `salvo` na chave: o campo nasce do link salvo e não o
-                        // acompanha depois. Se o link mudar por outra porta (o
-                        // painel da conversa), o refetch remonta o campo em vez
-                        // de deixar o valor velho pronto para ser gravado de volta.
-                        <LinkDaMidia
+                      isMedia(s) ? (
+                        <LinkOfMedia
                           key={`m:${s.valueKey}:${tpl.savedValues[s.valueKey] ?? ""}`}
                           tpl={tpl}
                           slot={s}
@@ -354,7 +309,7 @@ export function TemplatesClient() {
                             {t(s.onde)} · {s.expects}
                           </span>
                           <span className="text-sm text-muted-foreground">
-                            {t("arquivo de")} {s.expects} {t("enviado no disparo")}
+                            {t("file of")} {s.expects} {t("sent in the campaign")}
                           </span>
                         </div>
                       ),
@@ -362,24 +317,20 @@ export function TemplatesClient() {
                 </div>
               ) : null}
 
-              {/* Editar e apagar pela TELA: era o que faltava para o canal
-                  oficial direto. A categoria viaja junto porque é ela que o
-                  formulário mostra travada. Só no modelo DESTA conexão: o do
-                  parceiro também está no espelho, e a rota oficial o recusa. */}
               {tpl.daConexao ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => abrirEdicao(tpl)}>
+                  <Button variant="outline" size="sm" onClick={() => openEditing(tpl)}>
                     <PencilSimple size={14} className="mr-1.5" aria-hidden />
-                    {t("Editar")}
+                    {t("Edit")}
                   </Button>
                   <Button
                     variant="outline"
                     size="sm"
                     className="text-destructive hover:text-destructive"
-                    onClick={() => setApagando({ name: tpl.name, language: tpl.language, usos: null })}
+                    onClick={() => setDeleting({ name: tpl.name, language: tpl.language, usos: null })}
                   >
                     <Trash size={14} className="mr-1.5" aria-hidden />
-                    {t("Apagar")}
+                    {t("Delete")}
                   </Button>
                 </div>
               ) : null}
@@ -388,11 +339,11 @@ export function TemplatesClient() {
         </div>
       )}
 
-      <DialogoDeApagarModelo
-        alvo={apagando}
-        apagando={apagar.isPending}
-        onCancelar={() => setApagando(null)}
-        onConfirmar={(confirmado) => apagando && apagar.mutate({ alvo: apagando, confirmado })}
+      <DeleteTemplateDialog
+        alvo={deleting}
+        apagando={deleteLocal.isPending}
+        onCancelar={() => setDeleting(null)}
+        onConfirmar={(confirmed) => deleting && deleteLocal.mutate({ alvo: deleting, confirmado: confirmed })}
       />
     </div>
   );

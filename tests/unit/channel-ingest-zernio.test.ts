@@ -1,134 +1,97 @@
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * Ingestão: webhook → contato, conversa, mensagem.
- *
- * O que este módulo existe para gravar é `provider_conversation_id`. Uma
- * ingestão que salva a mensagem e esquece a thread deixa o inbox mostrando a
- * conversa e o operador SEM CONSEGUIR RESPONDER — porque o endereço deste canal
- * não se deriva do contato, e é só aqui que ele chega.
- *
- * Metade dos casos prova o que a ingestão RECUSA. Um webhook que aceita o que
- * não devia escreve lixo no banco de quem instalou, e ninguém descobre até a
- * conversa errada aparecer no inbox.
- */
-
 const ops: { tabela: string; op: string; payload?: unknown }[] = [];
 
-/**
- * O estado da linha que o dublê representa, para que os filtros MORDAM.
- *
- * A primeira versão deste fake tratava `.eq()`/`.neq()` como no-op e só
- * registrava a chamada. Isso deixou passar um defeito real: o update da thread
- * tinha um `.neq("provider_conversation_id", …)` que, numa conversa nova (coluna
- * NULL), nunca casa — porque em SQL `NULL <> 'valor'` é NULL, não TRUE. O teste
- * afirmava que o update foi CHAMADO com o payload certo, e não que ele tivesse
- * alcançado alguma linha. Em produção o webhook respondia "ingested" e a coluna
- * ficava nula.
- *
- * Agora o dublê aplica os filtros contra este estado e registra o que a linha
- * FICOU. Um teste só vale o que o dublê se recusa a fingir.
- */
-let linhaConversa: Record<string, unknown> = { provider_conversation_id: null };
-let rpcResposta: Record<string, unknown> = {
+let rowConversation: Record<string, unknown> = { provider_conversation_id: null };
+let rpcAnswer: Record<string, unknown> = {
   fn_upsert_wa_contact: "contact-1",
   fn_upsert_wa_conversation: "conv-1",
 };
-let insertErro: { code?: string; message: string } | null = null;
-/** Conversa que o provider já associou a esta thread — o caminho curto. */
-let conversaExistente: { id: string; contact_id: string } | null = null;
-/** O erro da leitura da conversa pela thread (o PostgREST devolve, não lança). */
-let erroDaThread: { code?: string; message: string } | null = null;
-/** A linha já gravada que o `23505` esconde, e o que a ingestão interrompida deixou. */
-let mensagemGravada: Record<string, unknown> | null = null;
-let carimboDaConversa: string | null = null;
-let despachoPedido = false;
-let erroDaRetomada: { message: string } | null = null;
+let insertError: { code?: string; message: string } | null = null;
 
-/** Imita o builder do PostgREST: encadeável, resolve no `maybeSingle`. */
-function chain(tabela: string, op: string, payload?: unknown): Record<string, unknown> {
-  let casa = true;
+let conversationExisting: { id: string; contact_id: string } | null = null;
+
+let errorOfThread: { code?: string; message: string } | null = null;
+
+let messageRecorded: Record<string, unknown> | null = null;
+let stampOfConversation: string | null = null;
+let dispatchOrder = false;
+let errorOfResume: { message: string } | null = null;
+
+
+function chain(table: string, op: string, payload?: unknown): Record<string, unknown> {
+  let home = true;
   const proxy: Record<string, unknown> = new Proxy(
     {},
     {
-      get(_t, prop) {
+      get(t, prop) {
         if (prop === "maybeSingle" || prop === "single") {
-          // A busca pela THREAD é um `select` em conversations; o insert de
-          // mensagem também termina em maybeSingle. Separar por tabela+op é o
-          // que impede o dublê de responder a pergunta errada.
-          if (tabela === "conversations" && op === "select") {
+          if (table === "conversations" && op === "select") {
             return async () =>
               payload === "last_inbound_at"
-                ? { data: { last_inbound_at: carimboDaConversa }, error: null }
-                : { data: erroDaThread ? null : conversaExistente, error: erroDaThread };
+                ? { data: { last_inbound_at: stampOfConversation }, error: null }
+                : { data: errorOfThread ? null : conversationExisting, error: errorOfThread };
           }
-          if (tabela === "messages" && op === "select") {
-            return async () => ({ data: erroDaRetomada ? null : mensagemGravada, error: erroDaRetomada });
+          if (table === "messages" && op === "select") {
+            return async () => ({ data: errorOfResume ? null : messageRecorded, error: errorOfResume });
           }
-          if (tabela === "event_log" && op === "select") {
-            return async () => ({ data: despachoPedido ? { id: "evento-1" } : null, error: null });
+          if (table === "event_log" && op === "select") {
+            return async () => ({ data: dispatchOrder ? { id: "evento-1" } : null, error: null });
           }
-          if (tabela === "contacts" && op === "select") {
+          if (table === "contacts" && op === "select") {
             return async () => ({ data: null, error: null });
           }
           return async () =>
-            insertErro ? { data: null, error: insertErro } : { data: { id: "msg-1" }, error: null };
+            insertError ? { data: null, error: insertError } : { data: { id: "msg-1" }, error: null };
         }
         if (prop === "then") {
-          // O efeito acontece AQUI, no await — depois de TODOS os filtros da
-          // cadeia terem sido aplicados. Fazê-lo a cada elo (como a primeira
-          // versão fazia) grava antes de o `.neq()` sequer ser avaliado, e o
-          // dublê volta a mentir exatamente sobre o que precisa vigiar.
           return (ok: (v: unknown) => unknown) => {
-            if (tabela === "conversations" && op === "update" && casa && payload) {
-              Object.assign(linhaConversa, payload as Record<string, unknown>);
+            if (table === "conversations" && op === "update" && home && payload) {
+              Object.assign(rowConversation, payload as Record<string, unknown>);
             }
-            // Devolve as linhas AFETADAS, não `null` fixo: quem chama lê o
-            // tamanho para saber se a gravação valeu, e um dublê que sempre diz
-            // "nenhuma" faz um caminho correto parecer quebrado.
-            return ok({ data: casa ? [{ id: "row-1" }] : [], error: null });
+            return ok({ data: home ? [{ id: "row-1" }] : [], error: null });
           };
         }
         return (...args: unknown[]) => {
           if (prop === "eq" || prop === "neq") {
-            const [coluna, valor] = args as [string, unknown];
-            const atual = tabela === "conversations" ? linhaConversa[coluna] : undefined;
-            if (coluna === "provider_conversation_id") {
-              // A semântica de SQL, não a intuição: comparação com NULL é NULL,
-              // e NULL não é TRUE — a linha NÃO casa.
-              if (atual === null || atual === undefined) casa = false;
-              else if (prop === "eq" ? atual !== valor : atual === valor) casa = false;
+            const [column, value] = args as [string, unknown];
+            const current = table === "conversations" ? rowConversation[column] : undefined;
+            if (column === "provider_conversation_id") {
+
+
+              if (current === null || current === undefined) home = false;
+              else if (prop === "eq" ? current !== value : current === value) home = false;
             }
           }
           if (["update", "eq", "neq", "not", "is"].includes(String(prop))) {
-            ops.push({ tabela, op: `${op}.${String(prop)}`, payload: args[0] });
+            ops.push({ tabela: table, op: `${op}.${String(prop)}`, payload: args[0] });
           }
           return proxy;
         };
       },
     },
   ) as Record<string, unknown>;
-  ops.push({ tabela, op, payload });
+  ops.push({ tabela: table, op, payload });
   return proxy;
 }
 
 const admin = {
-  rpc: async (nome: string, args: unknown) => {
-    ops.push({ tabela: "rpc", op: nome, payload: args });
-    const v = rpcResposta[nome];
+  rpc: async (name: string, args: unknown) => {
+    ops.push({ tabela: "rpc", op: name, payload: args });
+    const v = rpcAnswer[name];
     return v === null ? { data: null, error: { message: "falhou" } } : { data: v, error: null };
   },
-  from: (tabela: string) => ({
-    select: (colunas: string) => chain(tabela, "select", colunas),
-    insert: (payload: unknown) => chain(tabela, "insert", payload),
-    update: (payload: unknown) => chain(tabela, "update", payload),
+  from: (table: string) => ({
+    select: (columns: string) => chain(table, "select", columns),
+    insert: (payload: unknown) => chain(table, "insert", payload),
+    update: (payload: unknown) => chain(table, "update", payload),
   }),
 } as never;
 
 vi.mock("@/lib/channels/zernio/credentials", async (orig) => ({
   ...(await orig<typeof import("@/lib/channels/zernio/credentials")>()),
-  // Sem retorno configurado = sem credencial: a busca do pino nem começa.
+
   resolveZernioCreds: vi.fn(),
 }));
 
@@ -137,7 +100,7 @@ import { ingestZernioInbound, waIdentityFrom } from "@/lib/channels/zernio/inges
 import { verifyZernioSignature } from "@/lib/channels/zernio/webhook";
 import { acceptsInboundWebhook, handleInboundWebhook } from "@/lib/channels/inbound";
 
-const evento = (msg: Record<string, unknown> = {}) => ({
+const eventLocal = (msg: Record<string, unknown> = {}) => ({
   id: "evt_1",
   event: "message.received",
   account: { id: "acc_1" },
@@ -155,71 +118,68 @@ const evento = (msg: Record<string, unknown> = {}) => ({
   },
 });
 
-const ENTRADA = { organizationId: "org-1", channelSessionId: "sess-1" };
+const ENTRY = { organizationId: "org-1", channelSessionId: "sess-1" };
 
 beforeEach(() => {
   ops.length = 0;
-  linhaConversa = { provider_conversation_id: null };
-  conversaExistente = null;
-  erroDaThread = null;
-  mensagemGravada = null;
-  carimboDaConversa = null;
-  despachoPedido = false;
-  erroDaRetomada = null;
-  insertErro = null;
-  rpcResposta = { fn_upsert_wa_contact: "contact-1", fn_upsert_wa_conversation: "conv-1" };
+  rowConversation = { provider_conversation_id: null };
+  conversationExisting = null;
+  errorOfThread = null;
+  messageRecorded = null;
+  stampOfConversation = null;
+  dispatchOrder = false;
+  errorOfResume = null;
+  insertError = null;
+  rpcAnswer = { fn_upsert_wa_contact: "contact-1", fn_upsert_wa_conversation: "conv-1" };
 });
 
-describe("identidade → wa_identity", () => {
-  it("telefone vira phone:, o mesmo vocabulário do canal por QR", () => {
+describe("identity → wa_identity", () => {
+  it("phone becomes phone:, the same vocabulary as the channel via QR", () => {
     expect(
       waIdentityFrom({ phone: "+595991733685", bsuid: null, username: null, displayName: null, anchor: { kind: "phone", value: "+595991733685" } }),
     ).toBe("phone:+595991733685");
   });
 
-  it("BSUID vira lid: — mesma NATUREZA de id, então é o MESMO contato nos dois canais", () => {
-    // Inventar um terceiro prefixo criaria dois contatos para uma pessoa só.
+  it("BSUID becomes lid: — same NATURE of id, so it is the SAME contact on both channels", () => {
+
     expect(
       waIdentityFrom({ phone: null, bsuid: "BS_1", username: null, displayName: null, anchor: { kind: "bsuid", value: "BS_1" } }),
     ).toBe("lid:BS_1");
   });
 
-  it("sem âncora devolve null", () => {
+  it("without anchor returns null", () => {
     expect(
       waIdentityFrom({ phone: null, bsuid: null, username: "@x", displayName: null, anchor: null }),
     ).toBeNull();
   });
 });
 
-describe("o que a ingestão GRAVA", () => {
-  it("grava a thread do provider — é o motivo deste módulo existir", async () => {
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+describe("what intake RECORDS", () => {
+  it("writes the provider thread — this is the reason this module exists", async () => {
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r.status).toBe("ingested");
-    // O que importa não é a CHAMADA, é a linha ter ficado com o valor. Foi
-    // exatamente essa diferença que deixou o defeito passar para produção.
-    expect(linhaConversa.provider_conversation_id).toBe("6a76a2dc4b8fe115e5f6c300");
+
+
+    expect(rowConversation.provider_conversation_id).toBe("6a76a2dc4b8fe115e5f6c300");
   });
 
-  it("grava a thread mesmo quando a coluna está NULL — o caso de TODA conversa nova", async () => {
-    // O defeito que foi a produção: `NULL <> 'valor'` é NULL, e um filtro
-    // condicional nunca alcançava a linha recém-criada.
-    linhaConversa = { provider_conversation_id: null };
-  conversaExistente = null;
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
-    expect(linhaConversa.provider_conversation_id).toBe("6a76a2dc4b8fe115e5f6c300");
+  it("writes the thread even when the column is NULL — the case for EVERY new conversation", async () => {
+
+
+    rowConversation = { provider_conversation_id: null };
+  conversationExisting = null;
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
+    expect(rowConversation.provider_conversation_id).toBe("6a76a2dc4b8fe115e5f6c300");
   });
 
-  it("atualiza a thread quando o provider abre uma NOVA para o mesmo contato", async () => {
-    // Aconteceu de verdade no canal por QR: reconectar abriu threads novas e
-    // partiu o histórico de 12 contatos. Guardar a mais recente é o que mantém
-    // a resposta indo para onde a pessoa escreveu.
-    linhaConversa = { provider_conversation_id: "thread-antiga" };
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
-    expect(linhaConversa.provider_conversation_id).toBe("6a76a2dc4b8fe115e5f6c300");
+  it("updates the thread when the provider opens a NEW one for the same contact", async () => {
+    rowConversation = { provider_conversation_id: "thread-antiga" };
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
+    expect(rowConversation.provider_conversation_id).toBe("6a76a2dc4b8fe115e5f6c300");
   });
 
-  it("a mensagem entra como inbound com o wamid como external_id", async () => {
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("the message enters as inbound with wamid as external_id", async () => {
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     const ins = ops.find((o) => o.tabela === "messages" && o.op === "insert");
     expect(ins?.payload).toMatchObject({
       organization_id: "org-1",
@@ -231,10 +191,10 @@ describe("o que a ingestão GRAVA", () => {
     });
   });
 
-  it("ancora o clique CTWA da mensagem inbound, sem confundir source_id do anúncio", async () => {
+  it("anchors the CTWA click from the inbound message, without confusing the ad's source_id", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: evento({ referral: { source_type: "ad", source_id: "ad-123", ctwa_clid: "click-456" } }),
+      ...ENTRY,
+      payload: eventLocal({ referral: { source_type: "ad", source_id: "ad-123", ctwa_clid: "click-456" } }),
     });
     const ins = ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
     expect(ins.metadata).toMatchObject({
@@ -243,61 +203,53 @@ describe("o que a ingestão GRAVA", () => {
 
     ops.length = 0;
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: evento({ referral: { source_type: "ad", source_id: "ad-123" } }),
+      ...ENTRY,
+      payload: eventLocal({ referral: { source_type: "ad", source_id: "ad-123" } }),
     });
-    const somenteAnuncio = ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
-    expect(somenteAnuncio.metadata).not.toHaveProperty("meta_ctwa_message_v1");
+    const onlyAd = ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
+    expect(onlyAd.metadata).not.toHaveProperty("meta_ctwa_message_v1");
   });
 
-  it("anexo define o tipo e a url fica no metadata, não no body", async () => {
+  it("attachment defines the type and the url is in the metadata, not in the body", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: evento({ attachments: [{ type: "image", url: "https://z/media/1" }] }),
+      ...ENTRY,
+      payload: eventLocal({ attachments: [{ type: "image", url: "https://z/media/1" }] }),
     });
     const ins = ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
     expect(ins.type).toBe("image");
-    // A url é endpoint AUTENTICADO e expira: guardar é ponteiro, não conteúdo.
+
     expect(ins.metadata).toEqual({ provider_attachments: [{ type: "image", url: "https://z/media/1" }] });
   });
 
-  it("grava o TELEFONE mesmo quando a âncora é o id opaco", async () => {
-    // O payload traz os dois. Descartar o telefone deixou o contato sem número:
-    // o envio parou em `missing_phone_number` e a tela não tinha o que mostrar
-    // ao atendente.
+  it("records the PHONE even when the anchor is the opaque id", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: evento({ sender: { phoneNumber: "+595991733685", businessScopedUserId: "PY.853", name: "M" } }),
+      ...ENTRY,
+      payload: eventLocal({ sender: { phoneNumber: "+595991733685", businessScopedUserId: "PY.853", name: "M" } }),
     });
     const up = ops.find((o) => o.tabela === "contacts" && o.op === "update");
     expect(up?.payload).toEqual({ phone_number: "+595991733685" });
-    // E a âncora segue sendo o BSUID: é a que sobrevive a trocar de número.
+
     const rpc = ops.find((o) => o.op === "fn_upsert_wa_contact");
     expect((rpc?.payload as Record<string, unknown>).p_lid).toBe("PY.853");
     expect((rpc?.payload as Record<string, unknown>).p_phone).toBe("+595991733685");
   });
 
-  it("reusa a RPC do canal por QR para o contato — a corrida já está resolvida lá", async () => {
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("reuse the channel's RPC via QR for the contact — the race is already resolved there", async () => {
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     const rpc = ops.find((o) => o.op === "fn_upsert_wa_contact");
     expect(rpc?.payload).toMatchObject({ p_org: "org-1", p_kind: "phone", p_phone: "+595991733685" });
   });
 });
 
-describe("o pino do WhatsApp — as coordenadas vêm no próprio webhook", () => {
-  // Medido em 24/09/2026: o evento chegava com `text: "📍 Location"` e nada mais,
-  // e a ingestão buscava as coordenadas na API DENTRO da requisição do webhook.
-  // Medido de novo em 27/10/2026 no log de entregas do provedor (30 dias): os 50
-  // pinos chegaram com `metadata.location`, e 29 das 129 entregas de pino tinham
-  // vencido o limite de 5 s. A API saiu do caminho da requisição.
-  const pinoDoWebhook = (location: Record<string, unknown>, texto = "📍 Location", id = "wamid.PINO") => ({
-    ...evento({ text: texto, platformMessageId: id }),
+describe("the WhatsApp pin — the coordinates come in the webhook itself", () => {
+  const pinWebhook = (location: Record<string, unknown>, text = "📍 Location", id = "wamid.PINO") => ({
+    ...eventLocal({ text: text, platformMessageId: id }),
     metadata: { location },
   });
-  const pinoSemCoordenadas = () => evento({ text: "📍 Location", platformMessageId: "wamid.PINO" });
-  const chamadasAoProvedor = (f: { mock: { calls: unknown[][] } }) =>
+  const pinWithoutCoordinates = () => eventLocal({ text: "📍 Location", platformMessageId: "wamid.PINO" });
+  const callsToProvider = (f: { mock: { calls: unknown[][] } }) =>
     f.mock.calls.filter(([u]) => String(u).includes("z.test")).length;
-  const pediuNovaBusca = () =>
+  const pediuNewSearch = () =>
     ops.find(
       (o) => o.op === "emit_event" && (o.payload as { p_event_type?: string }).p_event_type === "message.location_retry_requested",
     )?.payload as Record<string, unknown> | undefined;
@@ -313,27 +265,27 @@ describe("o pino do WhatsApp — as coordenadas vêm no próprio webhook", () =>
     vi.mocked(resolveZernioCreds).mockReset();
   });
 
-  it("⭐ grava tipo location, link do mapa e coordenadas do webhook — sem nenhuma chamada ao provedor", async () => {
+  it("⭐ records location type, map link and webhook coordinates — without any calls to the provider", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: pinoDoWebhook({ latitude: -23.561414, longitude: -46.655881 }),
+      ...ENTRY,
+      payload: pinWebhook({ latitude: -23.561414, longitude: -46.655881 }),
     });
 
-    expect(chamadasAoProvedor(f), "a ingestão perguntou ao provedor o que o webhook já trouxe").toBe(0);
+    expect(callsToProvider(f), "a ingestão perguntou ao provedor o que o webhook já trouxe").toBe(0);
     const ins = ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
     expect(ins.type).toBe("location");
     expect(ins.body).toBe("📍 https://maps.google.com/?q=-23.561414,-46.655881");
     expect(ins.metadata).toEqual({ location: { latitude: -23.561414, longitude: -46.655881 } });
-    // Com coordenadas, nada a buscar de novo.
-    expect(pediuNovaBusca()).toBeUndefined();
+
+    expect(pediuNewSearch()).toBeUndefined();
   });
 
-  it("lugar com nome ('📍 Praça…'): nome e endereço do webhook entram no corpo", async () => {
+  it("place with name ('📍 Praça…'): name and address of the webhook enter the body", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: pinoDoWebhook(
+      ...ENTRY,
+      payload: pinWebhook(
         { latitude: -23.55, longitude: -46.63, name: "Praça da Matriz", address: "Centro, São Paulo, SP" },
         "📍 Praça da Matriz",
         "wamid.PRACA",
@@ -344,15 +296,15 @@ describe("o pino do WhatsApp — as coordenadas vêm no próprio webhook", () =>
     expect(ins.body).toBe("📍 Praça da Matriz — Centro, São Paulo, SP — https://maps.google.com/?q=-23.55,-46.63");
   });
 
-  it("⭐ webhook SEM coordenadas: nenhuma chamada ao provedor dentro da requisição — a busca vai para depois", async () => {
+  it("⭐ webhook WITHOUT coordinates: no call to the provider within the request — the search goes to later", async () => {
     const f = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 200 }));
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: pinoSemCoordenadas() });
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: pinWithoutCoordinates() });
 
     expect(r.status).toBe("ingested");
-    expect(chamadasAoProvedor(f), "a busca do pino segurou a resposta ao provedor").toBe(0);
+    expect(callsToProvider(f), "a busca do pino segurou a resposta ao provedor").toBe(0);
     const ins = ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
     expect(ins).toMatchObject({ type: "text", body: "📍 Location", metadata: {} });
-    expect(pediuNovaBusca()).toMatchObject({
+    expect(pediuNewSearch()).toMatchObject({
       p_event_type: "message.location_retry_requested",
       p_entity_id: "msg-1",
       p_organization_id: "org-1",
@@ -360,87 +312,83 @@ describe("o pino do WhatsApp — as coordenadas vêm no próprio webhook", () =>
     });
   });
 
-  it("texto que só COMEÇA com o alfinete segue como texto (quem decide, depois, é a API)", async () => {
+  it("text that only STARTS with the pin continues as text (the API decides later)", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      payload: evento({ text: "📍 minha casa é a do portão azul", platformMessageId: "wamid.TXT" }),
+      ...ENTRY,
+      payload: eventLocal({ text: "📍 minha casa é a do portão azul", platformMessageId: "wamid.TXT" }),
     });
     const ins = ops.find((o) => o.tabela === "messages" && o.op === "insert")?.payload as Record<string, unknown>;
     expect(ins).toMatchObject({ type: "text", body: "📍 minha casa é a do portão azul" });
   });
 
-  it("o mesmo pedido de nova busca no caminho da conversa JÁ associada à thread", async () => {
-    conversaExistente = { id: "conv-existente", contact_id: "contact-1" };
+  it("the same request for a new search in the conversation path ALREADY associated with the thread", async () => {
+    conversationExisting = { id: "conv-existente", contact_id: "contact-1" };
     const f = vi.spyOn(globalThis, "fetch");
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: pinoSemCoordenadas() });
+    await ingestZernioInbound(admin, { ...ENTRY, payload: pinWithoutCoordinates() });
     expect(f).not.toHaveBeenCalled();
-    expect(pediuNovaBusca()).toMatchObject({ p_payload: { message_id: "msg-1", external_id: "wamid.PINO" } });
+    expect(pediuNewSearch()).toMatchObject({ p_payload: { message_id: "msg-1", external_id: "wamid.PINO" } });
   });
 
-  it("texto comum não consulta a API — nem pede nova busca", async () => {
+  it("Ordinary text does not consult the API — nor does it request a new search", async () => {
     const f = vi.spyOn(globalThis, "fetch");
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(f).not.toHaveBeenCalled();
-    expect(pediuNovaBusca()).toBeUndefined();
+    expect(pediuNewSearch()).toBeUndefined();
   });
 });
 
-describe("o que a ingestão RECUSA", () => {
-  const recusa = async (payload: unknown, motivo: string) => {
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload });
+describe("what intake REFUSES", () => {
+  const refusal = async (payload: unknown, reason: string) => {
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload });
     expect(r.status).toBe("ignored");
-    expect(r.reason).toBe(motivo);
+    expect(r.reason).toBe(reason);
     expect(ops.some((o) => o.tabela === "messages")).toBe(false);
   };
 
-  it("outra plataforma na mesma conta", () =>
-    recusa(evento({ platform: "instagram" }), "evento_sem_interesse"));
+  it("another platform on the same account", () =>
+    refusal(eventLocal({ platform: "instagram" }), "evento_sem_interesse"));
 
-  it("sem identidade utilizável — criar contato anônimo faria a próxima mensagem virar um segundo contato", () =>
-    recusa(evento({ sender: { whatsappUsername: "@x" } }), "sem_identidade_utilizavel"));
+  it("no usable identity — creating anonymous contact would make the next message become a second contact", () =>
+    refusal(eventLocal({ sender: { whatsappUsername: "@x" } }), "sem_identidade_utilizavel"));
 });
 
-describe("a THREAD é a prova de identidade", () => {
-  it("conversa já associada à thread REUSA o contato — não cria um segundo", async () => {
-    // O defeito que apareceu em produção: a entrada traz o BSUID (âncora
-    // preferida) e a saída só traz o telefone do participante. Resolver pela
-    // âncora criava DOIS contatos e DUAS conversas para a mesma pessoa, ambas
-    // apontando para a mesma thread do provider.
-    conversaExistente = { id: "conv-existente", contact_id: "contato-existente" };
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+describe("THREAD is proof of identity", () => {
+  it("conversation already associated with the thread REUSE the contact — do not create a second one", async () => {
+    conversationExisting = { id: "conv-existente", contact_id: "contato-existente" };
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
 
     expect(r.conversationId).toBe("conv-existente");
-    // E NÃO cria contato nem conversa novos.
+
     expect(ops.some((o) => o.op === "fn_upsert_wa_contact")).toBe(false);
     expect(ops.some((o) => o.op === "fn_upsert_wa_conversation")).toBe(false);
   });
 
-  it("a mensagem entra na conversa achada pela thread", async () => {
-    conversaExistente = { id: "conv-existente", contact_id: "contato-existente" };
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("the message enters the conversation found by the thread", async () => {
+    conversationExisting = { id: "conv-existente", contact_id: "contato-existente" };
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     const ins = ops.find((o) => o.tabela === "messages" && o.op === "insert")
       ?.payload as Record<string, unknown>;
     expect(ins.conversation_id).toBe("conv-existente");
     expect(ins.contact_id).toBe("contato-existente");
   });
 
-  it("sem conversa para a thread, cai no caminho normal e CRIA", async () => {
-    conversaExistente = null;
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("no conversation for the thread, it falls back to the normal path and CREATES", async () => {
+    conversationExisting = null;
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(ops.some((o) => o.op === "fn_upsert_wa_contact")).toBe(true);
   });
 });
 
-describe("envio feito FORA do CRM aparece no histórico", () => {
-  it("mensagem de saída entra como outbound", async () => {
-    // Mandada do celular do operador, ou por outra plataforma na mesma conta.
-    // Antes era descartada, e o histórico do cliente ficava pela metade.
+describe("sending made OUTSIDE the CRM appears in the history", () => {
+  it("outgoing message enters as outbound", async () => {
+
+
     const r = await ingestZernioInbound(admin, {
-      ...ENTRADA,
+      ...ENTRY,
       payload: {
-        ...evento({ direction: "outgoing" }),
+        ...eventLocal({ direction: "outgoing" }),
         event: "message.sent",
-        conversation: { participantId: "595991733685", participantName: "Cliente" },
+        conversation: { participantId: "595991733685", participantName: "Client" },
       },
     });
     expect(r.status).toBe("ingested");
@@ -450,13 +398,13 @@ describe("envio feito FORA do CRM aparece no histórico", () => {
     expect(ins.status).toBe("sent");
   });
 
-  it("o eco do NOSSO envio vira duplicate, não linha repetida", async () => {
-    // A proteção contra duplicar já existia: unique (org, external_id).
-    insertErro = { code: "23505", message: "duplicate key" };
+  it("the echo of OUR sending becomes a duplicate, not a repeated line", async () => {
+
+    insertError = { code: "23505", message: "duplicate key" };
     const r = await ingestZernioInbound(admin, {
-      ...ENTRADA,
+      ...ENTRY,
       payload: {
-        ...evento({ direction: "outgoing" }),
+        ...eventLocal({ direction: "outgoing" }),
         event: "message.sent",
         conversation: { participantId: "595991733685" },
       },
@@ -465,13 +413,13 @@ describe("envio feito FORA do CRM aparece no histórico", () => {
   });
 });
 
-describe("clique em anúncio", () => {
-  it("o referral em metadata marca o contato como vindo do anúncio (primeiro toque)", async () => {
-    // Forma real do Zernio (24/09/2026): `metadata.referral`, no nível do evento.
+describe("click on ad", () => {
+  it("the referral in metadata marks the contact as coming from the ad (first touch)", async () => {
+
     const r = await ingestZernioInbound(admin, {
-      ...ENTRADA,
+      ...ENTRY,
       payload: {
-        ...evento(),
+        ...eventLocal(),
         metadata: {
           referral: { ctwa_clid: "ARAkZ_sintetico", source_id: "1202", source_type: "ad", headline: "FRETE GRÁTIS" },
         },
@@ -487,25 +435,25 @@ describe("clique em anúncio", () => {
   });
 });
 
-describe("desfecho de entrega", () => {
+describe("delivery outcome", () => {
   const statusEvt = (event: string, extra: Record<string, unknown> = {}) => ({
-    ...evento({ direction: "outgoing" }),
+    ...eventLocal({ direction: "outgoing" }),
     event,
     conversation: { participantId: "595991733685" },
     ...extra,
   });
 
-  it("delivered ATUALIZA, não insere — senão haveria uma linha por transição", async () => {
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: statusEvt("message.delivered") });
+  it("delivered UPDATE, not insert — otherwise there would be one line per transition", async () => {
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: statusEvt("message.delivered") });
     expect(r.reason).toBe("status_delivered");
     expect(ops.some((o) => o.tabela === "messages" && o.op === "insert")).toBe(false);
     const up = ops.find((o) => o.tabela === "messages" && o.op === "update");
     expect(up?.payload).toMatchObject({ status: "delivered" });
   });
 
-  it("failed grava o motivo — é o que o operador lê para saber o que fazer", async () => {
+  it("failed records the reason — this is what the operator reads to know what to do", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
+      ...ENTRY,
       payload: statusEvt("message.failed", {
         error: { code: 131047, title: "Re-engagement message", explanation: "Janela fechada." },
       }),
@@ -514,22 +462,22 @@ describe("desfecho de entrega", () => {
     expect(String((up?.payload as Record<string, unknown>).error_message)).toContain("131047");
   });
 
-  it("delivered carimba delivered_at com a hora do WhatsApp, uma vez só", async () => {
+  it("delivered stamps delivered_at with the WhatsApp time, once", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
+      ...ENTRY,
       payload: statusEvt("message.delivered", { statusAt: "2026-09-24T16:10:35.000Z" }),
     });
-    const carimbo = ops.find(
+    const stamp = ops.find(
       (o) => o.tabela === "messages" && o.op === "update" && (o.payload as Record<string, unknown>)?.delivered_at,
     );
-    expect(carimbo?.payload).toEqual({ delivered_at: "2026-09-24T16:10:35.000Z" });
+    expect(stamp?.payload).toEqual({ delivered_at: "2026-09-24T16:10:35.000Z" });
     expect(ops.some((o) => o.tabela === "messages" && o.op === "update.is" && o.payload === "delivered_at")).toBe(true);
     expect(ops.some((o) => (o.payload as Record<string, unknown> | undefined)?.read_at)).toBe(false);
   });
 
-  it("read carimba read_at — e delivered_at, se a entrega nunca foi carimbada", async () => {
+  it("read stamps read_at — and delivered_at, if delivery was never stamped", async () => {
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
+      ...ENTRY,
       payload: statusEvt("message.read", { statusAt: "2026-09-24T14:24:23.000Z" }),
     });
     const carimbos = ops
@@ -539,85 +487,85 @@ describe("desfecho de entrega", () => {
       { delivered_at: "2026-09-24T14:24:23.000Z" },
       { read_at: "2026-09-24T14:24:23.000Z" },
     ]);
-    const guardas = ops.filter((o) => o.tabela === "messages" && o.op === "update.is").map((o) => o.payload);
-    expect(guardas).toEqual(["delivered_at", "read_at"]);
+    const guards = ops.filter((o) => o.tabela === "messages" && o.op === "update.is").map((o) => o.payload);
+    expect(guards).toEqual(["delivered_at", "read_at"]);
   });
 
-  it("NÃO rebaixa: um delivered atrasado não desfaz um read", async () => {
-    // A ordem de entrega do webhook não é garantida.
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: statusEvt("message.delivered") });
-    const naoRebaixa = ops.find(
+  it("DO NOT downgrade: a late delivered does not undo a read", async () => {
+
+    await ingestZernioInbound(admin, { ...ENTRY, payload: statusEvt("message.delivered") });
+    const notRebaixa = ops.find(
       (o) => o.tabela === "messages" && o.op === "update.not" && o.payload === "status",
     );
-    expect(naoRebaixa, "falta o guard que impede rebaixar de read para delivered").toBeTruthy();
+    expect(notRebaixa, "falta o guard que impede rebaixar de read para delivered").toBeTruthy();
   });
 });
 
-describe("idempotência", () => {
-  it("reentrega do MESMO evento devolve duplicate, não erro", async () => {
-    // O provider reenvia o que não recebeu 200. Tratar como falha faria a rota
-    // devolver 500 e ele reenviar de novo, para sempre.
-    insertErro = { code: "23505", message: "duplicate key" };
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+describe("idempotence", () => {
+  it("redelivery of the SAME event returns duplicate, not error", async () => {
+
+
+    insertError = { code: "23505", message: "duplicate key" };
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r.status).toBe("duplicate");
   });
 
-  it("outro erro de escrita LANÇA — aí a reentrega é o que queremos", async () => {
-    insertErro = { code: "42501", message: "permission denied" };
+  it("another writing error LANCE — then redelivery is what we want", async () => {
+    insertError = { code: "42501", message: "permission denied" };
     await expect(
-      ingestZernioInbound(admin, { ...ENTRADA, payload: evento() }),
+      ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() }),
     ).rejects.toThrow(/zernio_ingest_insert_failed/);
   });
 });
 
-describe("falha de banco não vira `ignored`", () => {
-  // A resposta já saiu quando a ingestão roda: `ignored` fecha a linha como
-  // processada e a mensagem some. Lançar é o que a deixa pendente para o cron.
-  it("a RPC do contato falhou: lança", async () => {
-    rpcResposta.fn_upsert_wa_contact = null;
-    await expect(ingestZernioInbound(admin, { ...ENTRADA, payload: evento() })).rejects.toThrow(
+describe("bank failure does not become `ignored`", () => {
+
+
+  it("contact RPC failed: throws", async () => {
+    rpcAnswer.fn_upsert_wa_contact = null;
+    await expect(ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() })).rejects.toThrow(
       /zernio_contact_upsert_failed/,
     );
   });
 
-  it("a RPC da conversa falhou: lança", async () => {
-    rpcResposta.fn_upsert_wa_conversation = null;
-    await expect(ingestZernioInbound(admin, { ...ENTRADA, payload: evento() })).rejects.toThrow(
+  it("conversation RPC failed: launch", async () => {
+    rpcAnswer.fn_upsert_wa_conversation = null;
+    await expect(ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() })).rejects.toThrow(
       /zernio_conversation_upsert_failed/,
     );
   });
 
-  it("a leitura pela thread falhou: lança antes de criar contato", async () => {
-    erroDaThread = { code: "57014", message: "canceling statement due to statement timeout" };
-    await expect(ingestZernioInbound(admin, { ...ENTRADA, payload: evento() })).rejects.toThrow(
+  it("reading by thread failed: launches before creating contact", async () => {
+    errorOfThread = { code: "57014", message: "canceling statement due to statement timeout" };
+    await expect(ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() })).rejects.toThrow(
       /zernio_thread_lookup_failed/,
     );
     expect(ops.some((o) => o.op === "fn_upsert_wa_contact"), "falha de leitura virou contato novo").toBe(false);
   });
 
-  it("controle: duas conversas na mesma thread não são falha de banco, e a âncora resolve", async () => {
-    erroDaThread = { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" };
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("control: two conversations on the same thread are not bank failure, and the anchor resolves", async () => {
+    errorOfThread = { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" };
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r.status).toBe("ingested");
   });
 
-  it("controle: RPC sem erro e sem id segue `ignored` — é ausência, não falha", async () => {
-    delete rpcResposta.fn_upsert_wa_contact;
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("control: RPC without error and without id follows `ignored` — it is absence, not failure", async () => {
+    delete rpcAnswer.fn_upsert_wa_contact;
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r).toEqual({ status: "ignored", reason: "contato_nao_resolvido" });
   });
 });
 
-describe("o reprocessamento retoma a mensagem gravada sem os efeitos", () => {
+describe("reprocessing resumes the recorded message without the effects", () => {
   const SENT_AT = "2026-08-08T01:00:00.000Z";
-  const emitidos = (tipo: string) =>
-    ops.filter((o) => o.op === "emit_event" && (o.payload as { p_event_type?: string }).p_event_type === tipo);
+  const emitidos = (type: string) =>
+    ops.filter((o) => o.op === "emit_event" && (o.payload as { p_event_type?: string }).p_event_type === type);
   const carimbos = () => ops.filter((o) => o.op === "fn_mark_conversation_message");
-  const DESPACHO = "ai_agent.dispatch_requested";
+  const DISPATCH = "ai_agent.dispatch_requested";
 
   beforeEach(() => {
-    insertErro = { code: "23505", message: "duplicate key" };
-    mensagemGravada = {
+    insertError = { code: "23505", message: "duplicate key" };
+    messageRecorded = {
       id: "msg-gravada",
       conversation_id: "conv-1",
       contact_id: "contact-1",
@@ -626,51 +574,51 @@ describe("o reprocessamento retoma a mensagem gravada sem os efeitos", () => {
     };
   });
 
-  it("⭐ morreu logo depois do INSERT: carimba uma vez, despacha uma vez, com a mensagem que já existe", async () => {
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento(), retomada: true });
+  it("⭐ died shortly after INSERT: stamp once, dispatch once, with the message that already exists", async () => {
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal(), retomada: true });
 
     expect(r).toEqual({ status: "duplicate", conversationId: "conv-1", reason: "efeitos_retomados" });
     expect(carimbos()).toHaveLength(1);
     expect((carimbos()[0]!.payload as { p_at: string }).p_at).toBe(SENT_AT);
-    expect(emitidos(DESPACHO)).toHaveLength(1);
-    expect((emitidos(DESPACHO)[0]!.payload as { p_entity_id: string }).p_entity_id).toBe("msg-gravada");
+    expect(emitidos(DISPATCH)).toHaveLength(1);
+    expect((emitidos(DISPATCH)[0]!.payload as { p_entity_id: string }).p_entity_id).toBe("msg-gravada");
   });
 
-  it("⭐ morreu depois do carimbo: a não lida não soma de novo, e o despacho sai", async () => {
-    carimboDaConversa = SENT_AT;
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento(), retomada: true });
+  it("⭐ died after the postmark: the unread item does not add up again, and the order is sent out", async () => {
+    stampOfConversation = SENT_AT;
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal(), retomada: true });
     expect(carimbos()).toHaveLength(0);
-    expect(emitidos(DESPACHO)).toHaveLength(1);
+    expect(emitidos(DISPATCH)).toHaveLength(1);
   });
 
-  it("⭐ o despacho já saiu: nada roda, e não há segundo turno", async () => {
-    despachoPedido = true;
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento(), retomada: true });
+  it("⭐ the order has already been issued: nothing runs, and there is no second round", async () => {
+    dispatchOrder = true;
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal(), retomada: true });
     expect(r).toEqual({ status: "duplicate", conversationId: "conv-1" });
     expect(carimbos()).toHaveLength(0);
-    expect(emitidos(DESPACHO)).toHaveLength(0);
+    expect(emitidos(DISPATCH)).toHaveLength(0);
   });
 
-  it("vale também no caminho da conversa já associada à thread", async () => {
-    conversaExistente = { id: "conv-1", contact_id: "contact-1" };
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento(), retomada: true });
+  it("It is also valid in the path of the conversation already associated with the thread", async () => {
+    conversationExisting = { id: "conv-1", contact_id: "contact-1" };
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal(), retomada: true });
     expect(r.reason).toBe("efeitos_retomados");
-    expect(emitidos(DESPACHO)).toHaveLength(1);
+    expect(emitidos(DISPATCH)).toHaveLength(1);
   });
 
-  it("⭐ a entrada ao vivo não retoma: os efeitos da primeira entrega podem estar em curso", async () => {
-    const r = await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
+  it("⭐ live entry does not resume: effects of the first delivery may be ongoing", async () => {
+    const r = await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
     expect(r).toEqual({ status: "duplicate", conversationId: "conv-1" });
     expect(carimbos()).toHaveLength(0);
-    expect(emitidos(DESPACHO)).toHaveLength(0);
+    expect(emitidos(DISPATCH)).toHaveLength(0);
   });
 
-  it("saída duplicada não é retomada: é o eco do nosso envio", async () => {
-    mensagemGravada = { ...mensagemGravada, direction: "outbound" };
+  it("duplicate output is not resumed: it is the echo of our sending", async () => {
+    messageRecorded = { ...messageRecorded, direction: "outbound" };
     const r = await ingestZernioInbound(admin, {
-      ...ENTRADA,
+      ...ENTRY,
       payload: {
-        ...evento({ direction: "outgoing" }),
+        ...eventLocal({ direction: "outgoing" }),
         event: "message.sent",
         conversation: { participantId: "+595991733685" },
       },
@@ -680,41 +628,41 @@ describe("o reprocessamento retoma a mensagem gravada sem os efeitos", () => {
     expect(carimbos()).toHaveLength(0);
   });
 
-  it("leitura que falha lança: a linha fica pendente para a rodada seguinte", async () => {
-    erroDaRetomada = { message: "canceling statement due to statement timeout" };
-    await expect(ingestZernioInbound(admin, { ...ENTRADA, payload: evento(), retomada: true })).rejects.toThrow(
+  it("reading that fails launches: the line is pending for the next round", async () => {
+    errorOfResume = { message: "canceling statement due to statement timeout" };
+    await expect(ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal(), retomada: true })).rejects.toThrow(
       /zernio_retomada_failed/,
     );
   });
 });
 
-describe("a entrada do seam — o que a rota chama", () => {
+describe("the entrance to the sea — what the route calls", () => {
   const SECRET = "segredo-longo-o-suficiente";
-  const corpo = JSON.stringify(evento());
-  const firma = createHmac("sha256", SECRET).update(corpo).digest("hex");
+  const body = JSON.stringify(eventLocal());
+  const firma = createHmac("sha256", SECRET).update(body).digest("hex");
   const headers = (v: string | null) => new Headers(v ? { "x-zernio-signature": v } : {});
-  const sessao = { id: "sess-1", organization_id: "org-1", provider: "zernio" };
+  const session = { id: "sess-1", organization_id: "org-1", provider: "zernio" };
 
-  it("aceita o canal que recebe por aqui e recusa os outros", () => {
+  it("accept the channel you receive here and reject the others", () => {
     expect(acceptsInboundWebhook("zernio")).toBe(true);
     expect(acceptsInboundWebhook("waha")).toBe(false);
     expect(acceptsInboundWebhook("meta_cloud")).toBe(false);
   });
 
-  it("assinatura válida ingere", async () => {
+  it("valid signature ingests", async () => {
     const r = await handleInboundWebhook(admin, {
-      session: sessao,
-      rawBody: corpo,
+      session: session,
+      rawBody: body,
       headers: headers(firma),
       secret: SECRET,
     });
     expect(r.ok).toBe(true);
   });
 
-  it("assinatura inválida NÃO ingere", async () => {
+  it("invalid signature DO NOT ingest", async () => {
     const r = await handleInboundWebhook(admin, {
-      session: sessao,
-      rawBody: corpo,
+      session: session,
+      rawBody: body,
       headers: headers("deadbeef"),
       secret: SECRET,
     });
@@ -722,13 +670,13 @@ describe("a entrada do seam — o que a rota chama", () => {
     expect(ops.some((o) => o.tabela === "messages")).toBe(false);
   });
 
-  it("SEM segredo utilizável não processa — fail-closed, sem a exceção do vizinho", async () => {
-    // Na rota do canal por QR, "não consegui verificar" já virou "processa
-    // assim mesmo", e isso deixou toda instalação aceitando mensagem forjada.
+  it("NO usable secret does not process — fail-closed, without neighbor exception", async () => {
+
+
     for (const s of [null, "curto"]) {
       const r = await handleInboundWebhook(admin, {
-        session: sessao,
-        rawBody: corpo,
+        session: session,
+        rawBody: body,
         headers: headers(firma),
         secret: s,
       });
@@ -737,67 +685,64 @@ describe("a entrada do seam — o que a rota chama", () => {
     expect(ops.some((o) => o.tabela === "messages")).toBe(false);
   });
 
-  it("canal que não recebe por esta rota devolve provider_mismatch", async () => {
+  it("channel that does not receive via this route returns provider_mismatch", async () => {
     const r = await handleInboundWebhook(admin, {
-      session: { ...sessao, provider: "waha" },
-      rawBody: corpo,
+      session: { ...session, provider: "waha" },
+      rawBody: body,
       headers: headers(firma),
       secret: SECRET,
     });
     expect(r).toMatchObject({ ok: false, code: "provider_mismatch" });
   });
 
-  it("json inválido com assinatura válida devolve invalid_json, não 500", async () => {
-    const cru = "{nao é json";
-    const f = createHmac("sha256", SECRET).update(cru).digest("hex");
+  it("invalid json with valid signature returns invalid_json, not 500", async () => {
+    const raw = "{nao é json";
+    const f = createHmac("sha256", SECRET).update(raw).digest("hex");
     const r = await handleInboundWebhook(admin, {
-      session: sessao,
-      rawBody: cru,
+      session: session,
+      rawBody: raw,
       headers: headers(f),
       secret: SECRET,
     });
     expect(r).toMatchObject({ ok: false, code: "invalid_json" });
   });
 
-  it("a assinatura cobre o CORPO — adulterar o payload invalida", () => {
-    expect(verifyZernioSignature(corpo + " ", firma, SECRET)).toBe(false);
+  it("the signature covers the BODY — tampering with the payload invalidates", () => {
+    expect(verifyZernioSignature(body + " ", firma, SECRET)).toBe(false);
   });
 });
 
-describe("o carimbo da conversa — o elo que faltava", () => {
-  it("marca a conversa com a mensagem que chegou", async () => {
-    // Faltava. Medido em produção: conversa com cinco mensagens do cliente e
-    // `last_inbound_at` NULL. Os outros dois canais fazem esta chamada; este
-    // ingest a omitia.
+describe("the stamp of the conversation — the missing link", () => {
+  it("mark the conversation with the message that arrived", async () => {
     ops.length = 0;
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
-    const carimbo = ops.find((o) => o.op === "fn_mark_conversation_message");
-    expect(carimbo, "a conversa não foi carimbada").toBeTruthy();
-    expect(carimbo?.payload).toMatchObject({ p_direction: "inbound" });
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
+    const stamp = ops.find((o) => o.op === "fn_mark_conversation_message");
+    expect(stamp, "a conversa não foi carimbada").toBeTruthy();
+    expect(stamp?.payload).toMatchObject({ p_direction: "inbound" });
   });
 
-  it("usa a hora do PROVIDER, não a da chegada do webhook", async () => {
-    // Numa reentrega atrasada as duas diferem por horas — e é desta hora que
-    // sai a janela de 24h e a ordem da lista.
+  it("uses the PROVIDER time, not the webhook arrival time", async () => {
+
+
     ops.length = 0;
-    await ingestZernioInbound(admin, { ...ENTRADA, payload: evento() });
-    const carimbo = ops.find((o) => o.op === "fn_mark_conversation_message");
-    expect((carimbo?.payload as { p_at?: string })?.p_at).toBe("2026-08-08T01:00:00.000Z");
+    await ingestZernioInbound(admin, { ...ENTRY, payload: eventLocal() });
+    const stamp = ops.find((o) => o.op === "fn_mark_conversation_message");
+    expect((stamp?.payload as { p_at?: string })?.p_at).toBe("2026-08-08T01:00:00.000Z");
   });
 
-  it("saída também carimba — envio feito fora do CRM conta", async () => {
+  it("output also stamps — sending made outside the CRM account", async () => {
     ops.length = 0;
     await ingestZernioInbound(admin, {
-      ...ENTRADA,
-      // `conversation.participantId` porque na SAÍDA o `sender` é o negócio: a
-      // identidade do cliente vem da conversa, não de quem mandou.
+      ...ENTRY,
+
+
       payload: {
-        ...evento({ direction: "outgoing" }),
+        ...eventLocal({ direction: "outgoing" }),
         event: "message.sent",
         conversation: { participantId: "+595991733685" },
       },
     });
-    const carimbo = ops.find((o) => o.op === "fn_mark_conversation_message");
-    expect(carimbo?.payload).toMatchObject({ p_direction: "outbound" });
+    const stamp = ops.find((o) => o.op === "fn_mark_conversation_message");
+    expect(stamp?.payload).toMatchObject({ p_direction: "outbound" });
   });
 });

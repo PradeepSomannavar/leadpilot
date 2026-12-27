@@ -20,7 +20,7 @@ interface Lista {
   limite_clientes: number;
   tem_mais: boolean;
 }
-export function ClientesDaAgencia() {
+export function AgencyClients() {
   const t = useT();
   const [pagina, setPagina] = useState(1);
   const [nome, setNome] = useState("");
@@ -63,25 +63,25 @@ export function ClientesDaAgencia() {
       setBusy(false);
     }
   }
-  if (lista.isPending) return <p className="p-6">{t("Carregando organizações…")}</p>;
+  if (lista.isPending) return <p className="p-6">{t("Loading organizations…")}</p>;
   if (lista.isError)
     return (
       <div className="space-y-4 p-6">
-        <p role="alert">{t("Não foi possível carregar as organizações.")}</p>
-        <Button onClick={() => void lista.refetch()}>{t("Tentar novamente")}</Button>
+        <p role="alert">{t("We couldn't load the organizations.")}</p>
+        <Button onClick={() => void lista.refetch()}>{t("Try again")}</Button>
       </div>
     );
   const dados = lista.data.data;
   return (
     <div className="space-y-6 p-6">
-      <h1 className="text-2xl font-semibold">{t("Organizações clientes")}</h1>
+      <h1 className="text-2xl font-semibold">{t("Client organizations")}</h1>
       <p>
-        {t("Organizações vinculadas")}: {dados.utilizadas} / {dados.limite_clientes}
+        {t("Linked organizations")}: {dados.utilizadas} / {dados.limite_clientes}
       </p>
       <form onSubmit={criar} className="space-y-3 rounded-lg border p-4">
-        <h2 className="font-semibold">{t("Criar organização cliente")}</h2>
+        <h2 className="font-semibold">{t("Create client organization")}</h2>
         <label className="block">
-          {t("Nome")}
+          {t("Name")}
           <Input
             value={nome}
             onChange={(e) => {
@@ -94,7 +94,7 @@ export function ClientesDaAgencia() {
           />
         </label>
         <label className="block">
-          {t("Identificador")}
+          {t("Identifier")}
           <Input
             value={slug}
             onChange={(e) => {
@@ -108,11 +108,11 @@ export function ClientesDaAgencia() {
           />
         </label>
         <Button disabled={busy || dados.utilizadas >= dados.limite_clientes}>
-          {t("Criar organização cliente")}
+          {t("Create client organization")}
         </Button>
         {dados.utilizadas >= dados.limite_clientes && (
           <p role="status">
-            {t("Limite atingido. Solicite um aumento ao administrador da plataforma.")}
+            {t("Limit reached. Ask the platform administrator for an increase.")}
           </p>
         )}
       </form>
@@ -122,21 +122,21 @@ export function ClientesDaAgencia() {
             <div>
               <h2 className="font-semibold">{c.display_name}</h2>
               <p className="text-sm text-muted-foreground">
-                {c.slug} · {c.status === "active" ? t("Ativo") : t("Indisponível")}
+                {c.slug} · {c.status === "active" ? t("Active") : t("Unavailable")}
               </p>
             </div>
             <Button disabled={busy || c.status !== "active"} onClick={() => void abrir(c.id)}>
-              {t("Abrir organização")}
+              {t("Open organization")}
             </Button>
           </div>
         ))}
       </div>
       <div className="flex gap-3">
         <Button disabled={pagina === 1 || busy} onClick={() => setPagina((p) => p - 1)}>
-          {t("Anterior")}
+          {t("Previous")}
         </Button>
         <Button disabled={!dados.tem_mais || busy} onClick={() => setPagina((p) => p + 1)}>
-          {t("Próxima")}
+          {t("Next")}
         </Button>
       </div>
     </div>

@@ -1,0 +1,92 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+
+const state = vi.hoisted(() => ({
+  contact: null as Record<string, unknown> | null,
+  filtros: {} as Record<string, unknown[][]>,
+}));
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    auth: { getUser: async () => ({ data: { user: { id: "user-a" } }, error: null }) },
+    from: (table: string) => {
+      const filters: unknown[][] = (state.filtros[table] ??= []);
+      const q: Record<string, unknown> = {};
+      for (const name of ["select", "order", "limit", "is", "not"]) q[name] = () => q;
+      q.eq = (...args: unknown[]) => {
+        filters.push(args);
+        return q;
+      };
+      q.maybeSingle = async () => {
+        if (table === "contacts") return { data: state.contact, error: null };
+        if (table === "messages") {
+          return {
+            data: {
+              anuncio: { titulo: "Botox de verão", texto: "Agende hoje", ad_id: "ad-recente" },
+              created_at: "2026-10-10T12:00:00Z",
+            },
+            error: null,
+          };
+        }
+        return { data: null, error: null };
+      };
+      q.then = (resolve: (v: unknown) => unknown) =>
+        Promise.resolve({ data: [], error: null }).then(resolve);
+      return q;
+    },
+  }),
+}));
+vi.mock("@/lib/supabase/admin", () => ({
+  createAdminClient: () => {
+    const q: Record<string, unknown> = {};
+    for (const name of ["select", "eq", "order", "limit"]) q[name] = () => q;
+    q.maybeSingle = async () => ({ data: null, error: null });
+    return { from: () => q };
+  },
+}));
+vi.mock("@/lib/users/attendant-name", () => ({ agentNames: async () => new Map() }));
+
+import { GET } from "@/app/api/v1/contacts/[id]/crm-summary/route";
+
+const run = async () => {
+  const r = await GET(new NextRequest("https://crm.example/api/v1/contacts/contact-a/crm-summary"), {
+    params: Promise.resolve({ id: "contact-a" }),
+  });
+  expect(r.status).toBe(200);
+  return (await r.json()).data as { anuncio_de_origem: unknown; anuncio_mais_recente: unknown };
+};
+
+const contactOfAd = (is_anonymized: boolean) => ({
+  organization_id: "org-a",
+  is_anonymized,
+  source_metadata: {
+    ad_platform: "meta",
+    ad_title: "Limpeza de pele",
+    ad_body: "Primeira sessão grátis",
+    ad_id: "ad-origem",
+  },
+});
+
+beforeEach(() => {
+  state.filtros = {};
+});
+
+describe("ads in CRM summary", () => {
+  it("reads the most recent announcement only from the contact organization", async () => {
+    state.contact = contactOfAd(false);
+    const data = await run();
+
+
+    expect(data.anuncio_de_origem).toMatchObject({ ad_id: "ad-origem" });
+    expect(data.anuncio_mais_recente).toMatchObject({ ad_id: "ad-recente" });
+    expect(state.filtros.messages).toContainEqual(["organization_id", "org-a"]);
+    expect(state.filtros.messages).toContainEqual(["contact_id", "contact-a"]);
+  });
+
+  it("anonymized contact does not show any advertisement, even though the data is still there", async () => {
+    state.contact = contactOfAd(true);
+    const data = await run();
+    expect(data.anuncio_de_origem).toBeNull();
+    expect(data.anuncio_mais_recente).toBeNull();
+  });
+});

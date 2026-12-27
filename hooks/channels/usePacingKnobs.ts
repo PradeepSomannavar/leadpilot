@@ -13,12 +13,10 @@ export interface PacingSessionLite {
   daily_message_limit: number | null;
 }
 
-/** Estado do aquecimento, já calculado no servidor (a tela não recalcula a regra). */
 export interface PacingWarmupView {
   number_activated_at: string | null;
   age_days: number;
   skipped: boolean;
-  /** Teto de HOJE pelo aquecimento; null = sem teto (número formado ou aquecimento pulado). */
   cap_today: number | null;
 }
 
@@ -38,7 +36,6 @@ export interface PacingKnobsItem {
   };
 }
 
-/** Knobs anti-ban por conexão (Operação Visível F2ii) — GET /api/v1/ai/pacing. */
 export function usePacingKnobs(enabled = true) {
   return useQuery({
     queryKey: ["pacing-knobs"],

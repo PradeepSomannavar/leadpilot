@@ -1,49 +1,42 @@
 import { redirect } from "next/navigation";
 
-import { TrocaSenhaProvisoriaForm } from "@/components/auth/TrocaSenhaProvisoriaForm";
+import { ChangeTemporaryPasswordForm } from "@/components/auth/SwitchTemporaryPasswordForm";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
 /**
- * `/trocar-senha` — a única tela que a pessoa criada sem convite pode ver antes
- * de escolher a própria senha (#3876).
- *
- * Mora FORA de `/app` de propósito: o layout de `/app` é quem manda para cá
- * enquanto `senha_provisoria` for `true`, e uma tela dentro dele redirecionaria
- * para si mesma.
- *
- * Sem sessão não há o que trocar — a tela é para quem ACABOU de entrar, e quem
- * não entrou volta ao login como em qualquer página autenticada.
+ * `/trocar-senha` — the only screen someone whose account was created without an invitation can see before
+ * choosing their own password (#3876).
  */
 export const dynamic = "force-dynamic";
 
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Trocar senha"));
+export const generateMetadata = () => publicPageTitle((t) => t("Change password"));
 
-export default async function TrocarSenhaPage() {
+export default async function ChangePasswordPage() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const idioma = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (text: string) => translate(text, locale);
 
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Trocar senha")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Change password")}</h1>
         <p className="text-sm text-muted-foreground">
           {t(
-            "Sua senha foi definida por quem administra a empresa. Escolha uma senha só sua para continuar.",
+            "Your password was set by whoever manages the company. Choose a password of your own to continue.",
           )}
         </p>
       </div>
-      <TrocaSenhaProvisoriaForm />
+      <ChangeTemporaryPasswordForm />
     </div>
   );
 }

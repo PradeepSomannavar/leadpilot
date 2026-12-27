@@ -3,19 +3,19 @@ import { z } from "zod";
 import {
   EXTENSION_CAPABILITIES,
   EXTENSION_PERMISSIONS,
-  permissaoDaCapacidade,
+  capabilityPermission,
   type ExtensionCapability,
   type ExtensionPermission,
-} from "./capacidades";
+} from "./capabilities";
 
 import { ExtensionError } from "./errors";
 import { parseStrictJson } from "./strict-json";
 import {
-  esquemaDaContribuicaoDeTema,
-  PALETAS_DE_TEMA,
-  type PaletaDeTema,
-  type TemaDeExtensao,
-} from "./tema";
+  themeContributionSchema,
+  THEME_PALETTES,
+  type ThemePalette,
+  type ExtensionTheme,
+} from "./theme";
 
 export const EXTENSION_LIMITS = {
   packageBytes: 64 * 1_024,
@@ -38,12 +38,12 @@ export type LocalizedText = { "pt-BR": string; es?: string };
 export type ExtensionConfiguration = {
   density: "comfortable" | "compact";
   show_description: boolean;
-  /** A paleta de tema escolhida (opcional) — o "qual paleta" da organização. */
-  theme?: PaletaDeTema;
+
+  theme?: ThemePalette;
 };
 
-/** Um objeto que o módulo DECLARA. O host é quem compila isto em tabela (ADR-0005, D3). */
-export type ObjetoDeclarado = {
+
+export type DeclaredObject = {
   slug: string;
   rotulo: LocalizedText;
   campos: {
@@ -64,19 +64,15 @@ export type ExtensionManifest = {
   host_api: { min: number; max: number };
   permissions: ExtensionPermission[];
   dependencies: [];
-  /** `none` no perfil declarativo; no perfil `data`, os objetos que o host vai compilar. */
-  data: { mode: "none" } | { mode: "declarado"; objetos: ObjetoDeclarado[] };
+
+  data: { mode: "none" } | { mode: "declarado"; objetos: DeclaredObject[] };
   display: {
     title: LocalizedText;
     summary: LocalizedText;
     category: "productivity" | "sales" | "service";
     icon: "ListChecks" | "BookOpen" | "Lightbulb";
   };
-  /**
-   * A configuração padrão da organização. O perfil de DADOS não tem card para configurar, então
-   * vem vazia — e o tipo diz isso, em vez de o schema aceitar uma forma que o tipo nega. O par
-   * perfil↔forma é amarrado no `superRefine` do schema.
-   */
+
   configuration: ExtensionConfiguration | Record<string, never>;
   contributions: {
     crm_cards?: Array<{
@@ -87,24 +83,15 @@ export type ExtensionManifest = {
       blocks: Array<{ heading: LocalizedText; body: LocalizedText }>;
       action: { label: LocalizedText; capability: ExtensionCapability };
     }>;
-    /** Um tema opcional que a organização pode escolher para pintar o produto. */
-    theme?: TemaDeExtensao;
+
+    theme?: ExtensionTheme;
   };
 };
 
 export type CatalogEntry = Pick<
   ExtensionManifest,
   "publisher" | "name" | "version" | "license" | "host_api" | "display" | "permissions"
-> & { sha256: string; byte_length: number   /**
-   * Metadado de LOJA. Mora aqui, e não no manifesto, por duas razões que se somam
-   * (ADR-0003, D3): a spec recusa URL dentro do pacote — um endereço clicável vindo de
-   * terceiro, renderizado na tela de quem instalou, é porta de engano —, e o manifesto é
-   * validado por conjunto fechado no banco (migration 0271), onde cada campo novo seria
-   * uma migration. O catálogo é o artefato que NÓS revisamos antes de publicar, então a
-   * autoria passa a ser afirmada por quem revisou, não por quem enviou.
-   *
-   * Todos opcionais: um catálogo escrito antes destes campos continua válido.
-   */
+> & { sha256: string; byte_length: number
   publisher_label?: string;
   homepage?: string;
   repository?: string;
@@ -150,8 +137,7 @@ const iconSchema = z.enum(["ListChecks", "BookOpen", "Lightbulb"]);
 
 /**
  * URL de loja: só aparece no CATÁLOGO revisado, nunca no pacote. `https` obrigatório,
- * sem credencial embutida e sem fragmento — o link vai para a tela de alguém, e um
- * `user:senha@` ali é phishing com a nossa cara.
+ * sem credencial embutida e sem fragmento — o link vai para a tela de alguém, e um …
  */
 const httpsUrlSchema = z
   .string()
@@ -166,7 +152,7 @@ const httpsUrlSchema = z
     return (
       url.protocol === "https:" && url.username === "" && url.password === "" && url.hash === ""
     );
-  }, "url de loja precisa ser https, sem credencial e sem fragmento");
+  }, "store url must be https, without credentials and without a fragment");
 
 function textSchema(maxCharacters: number) {
   return z.string().refine((text) => text.trim().length > 0 && [...text].length <= maxCharacters);
@@ -198,30 +184,23 @@ export const configurationSchema = z
   .object({
     density: z.enum(["comfortable", "compact"]),
     show_description: z.boolean(),
-    // A paleta escolhida pela organização. Ausente = quem nunca escolheu tema.
-    theme: z.enum(PALETAS_DE_TEMA).optional(),
+
+    theme: z.enum(THEME_PALETTES).optional(),
   })
   .strict();
 
-/**
- * Era uma tupla de um elemento. Virou lista para o pacote poder pedir mais de uma porta
- * (ADR-0003) — e continua fechada: `z.enum` recusa qualquer nome fora do vocabulário.
- * Sem repetição, porque a tela mostra estas linhas a quem vai aceitar a extensão, e um
- * item duplicado ali lê como duas permissões diferentes.
- */
+
 const permissionsSchema = z
   .array(z.enum(EXTENSION_PERMISSIONS))
   .min(1)
   .max(EXTENSION_PERMISSIONS.length)
-  .refine((lista) => new Set(lista).size === lista.length, {
+  .refine((list) => new Set(list).size === list.length, {
     message: "permissao repetida",
   });
 const dependenciesSchema: z.ZodType<[]> = z.tuple([]);
 
-/** Os objetos declarados. O vocabulário de tipos é FECHADO e espelha o do compilador no banco:
- * `fn_modulo_dados_compilar` levanta `modulo_tipo_de_campo_desconhecido` para qualquer outro valor,
- * e um tipo que passasse aqui e morresse lá daria recibo de instalação sem tabela. */
-const objetosDeclaradosSchema = z
+
+const objectsDeclaredSchema = z
   .object({
     mode: z.literal("declarado"),
     objetos: z
@@ -258,7 +237,7 @@ const objetosDeclaradosSchema = z
                     // Allowlist de entidades do núcleo, igual à do compilador.
                     entidade: z.literal("contato"),
                     obrigatorio: z.boolean().optional(),
-                    // Onda 1a: só `cascata`. `anula` espera o `set null (coluna)` do compilador.
+
                     ao_apagar: z.literal("cascata").optional(),
                   })
                   .strict(),
@@ -284,7 +263,7 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
     host_api: hostApiSchema,
     permissions: permissionsSchema,
     dependencies: dependenciesSchema,
-    data: z.union([objetosDeclaradosSchema, z.object({ mode: z.literal("none") }).strict()]),
+    data: z.union([objectsDeclaredSchema, z.object({ mode: z.literal("none") }).strict()]),
     display: displaySchema,
     configuration: z.union([configurationSchema, z.object({}).strict()]),
     contributions: z
@@ -293,8 +272,8 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
           .array(
             z
               .object({
-                // O id vai para a URL do guia (`?card=`) e para o data-testid: mesma forma de
-                // slug do publicador e do nome, e não texto livre.
+
+
                 id: slugSchema,
                 title: localizedTextSchema(EXTENSION_LIMITS.titleCharacters),
                 description: localizedTextSchema(EXTENSION_LIMITS.descriptionCharacters),
@@ -328,7 +307,7 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
           // Opcional no SCHEMA, exigido por PERFIL no refine abaixo: um módulo de dados não
           // contribui card nenhum, e um declarativo sem card não teria o que mostrar.
           .optional(),
-        theme: esquemaDaContribuicaoDeTema.optional(),
+        theme: themeContributionSchema.optional(),
       })
       .strict(),
   })
@@ -341,10 +320,10 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
   .superRefine((manifest, context) => {
     if (manifest.profile === "declarative") {
       if (manifest.data.mode !== "none") {
-        context.addIssue({ code: "custom", message: "perfil declarativo não declara dados" });
+        context.addIssue({ code: "custom", message: "declarative profile doesn't declare data" });
       }
       if (!("density" in manifest.configuration)) {
-        context.addIssue({ code: "custom", message: "perfil declarativo exige configuração" });
+        context.addIssue({ code: "custom", message: "declarative profile requires configuration" });
       }
       if (manifest.contributions.crm_cards === undefined) {
         context.addIssue({ code: "custom", message: "perfil declarativo contribui cards" });
@@ -352,13 +331,13 @@ const manifestSchema: z.ZodType<ExtensionManifest> = z
       return;
     }
     if (manifest.contributions.crm_cards !== undefined) {
-      context.addIssue({ code: "custom", message: "perfil de dados não contribui card" });
+      context.addIssue({ code: "custom", message: "data profile doesn't contribute a card" });
     }
     if (manifest.data.mode !== "declarado") {
       context.addIssue({ code: "custom", message: "perfil de dados declara objetos" });
     }
     if ("density" in manifest.configuration) {
-      context.addIssue({ code: "custom", message: "perfil de dados não tem configuração de card" });
+      context.addIssue({ code: "custom", message: "data profile has no card configuration" });
     }
   });
 
@@ -449,11 +428,7 @@ function isJsonbSafeString(value: string) {
   return true;
 }
 
-/**
- * JSONB já perdeu os bytes e a notação numérica do documento admitido. Esta validação
- * conserva os limites estruturais do parser externo sem fabricar um novo teto de transporte
- * a partir de `JSON.stringify`.
- */
+
 function validateSnapshotStructure(root: unknown) {
   const pending: Array<{ value: unknown; containerDepth: number }> = [
     { value: root, containerDepth: 0 },
@@ -525,16 +500,8 @@ function validateSnapshotStructure(root: unknown) {
   }
 }
 
-/**
- * O manifesto tem configuração de CARD, ou veio vazio (perfil de dados)?
- *
- * Existe como type guard, e não como `"density" in configuration` no ponto de uso, porque
- * `Record<string, never>` tem índice genérico: o `in` casa com qualquer chave e o TypeScript NÃO
- * estreita a união. O primeiro conserto que eu tentei fazia exatamente isso e o `tsc` continuou
- * reprovando — com a mensagem igual, no mesmo lugar, o que é a assinatura de conserto que não tocou
- * a causa.
- */
-export function temConfiguracaoDeCard(
+
+export function hasCardSettings(
   configuration: ExtensionManifest["configuration"],
 ): configuration is ExtensionConfiguration {
   return "density" in configuration && typeof configuration.density === "string";
@@ -572,28 +539,28 @@ export function checkCompatibility(subject: CompatibilitySubject): Compatibility
   }
   if (
     subject.permissions.length === 0 ||
-    subject.permissions.some((permissao) => !EXTENSION_PERMISSIONS.includes(permissao))
+    subject.permissions.some((permissionLocal) => !EXTENSION_PERMISSIONS.includes(permissionLocal))
   ) {
     return incompatible("permission_unsupported");
   }
   if (subject.dependencies !== undefined && subject.dependencies.length !== 0) {
     return incompatible("dependency_unsupported");
   }
-  const capacidades = subject.contributions?.crm_cards?.map((card) => card.action.capability) ?? [];
-  if (capacidades.some((capacidade) => !EXTENSION_CAPABILITIES.includes(capacidade))) {
+  const capabilities = subject.contributions?.crm_cards?.map((card) => card.action.capability) ?? [];
+  if (capabilities.some((capabilityLocal) => !EXTENSION_CAPABILITIES.includes(capabilityLocal))) {
     return incompatible("capability_unsupported");
   }
-  // Cobertura: usar uma porta sem tê-la declarado esconderia de quem aceita a extensão
-  // exatamente a informação que a tela existe para mostrar.
-  const declaradas = new Set<ExtensionPermission>(subject.permissions);
-  if (capacidades.some((capacidade) => !declaradas.has(permissaoDaCapacidade(capacidade)))) {
+
+
+  const declared = new Set<ExtensionPermission>(subject.permissions);
+  if (capabilities.some((capabilityLocal2) => !declared.has(capabilityPermission(capabilityLocal2)))) {
     return incompatible("permission_unsupported");
   }
   // Um tema declarado sem a permissão que o anuncia fica invisível para quem vai aceitar a
   // extensão — a mesma regra de cobertura dos cards, para a contribuição de tema.
   if (
     subject.contributions?.theme !== undefined &&
-    !declaradas.has("theme.apply")
+    !declared.has("theme.apply")
   ) {
     return incompatible("permission_unsupported");
   }

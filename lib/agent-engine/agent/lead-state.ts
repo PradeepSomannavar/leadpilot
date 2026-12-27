@@ -1,21 +1,4 @@
-/**
- * lead_state — estado do funil por lead (F2-10; migration 0008).
- *
- * Doutrina (feature list / Anthropic aplicada ao lead): o modelo MARCA avanços
- * via tool `update_lead_state`; ele nunca redefine nem regride livremente. A
- * máquina de estados vive AQUI, no código (regra dura nº 9 — comportamento
- * crítico é determinístico): transição inválida vira erro de ENSINO pt-br
- * citando o estágio atual e os avanços válidos, nunca gravação silenciosa.
- *
- * Grafo v0 FIXO (não é knob por org — parametrização por tenant é F5):
- *   new → contacted → qualifying → qualified → negotiating → won | lost
- *   `lost` é alcançável de qualquer estágio ativo; won/lost são terminais.
- *
- * Payload da tool é whitelisted por Zod .strict(): campo extra (tenant_id/
- * lead_id/stage_id forjado, __proto__…) é REJEITADO com ensino — nunca stripped
- * em silêncio (stripping esconderia o ataque do modelo-professor). tenant/lead
- * vêm SEMPRE do runtime (row do job), jamais do payload.
- */
+
 import { z } from 'zod';
 
 import type { Queryable } from '../queue/queue';
@@ -46,7 +29,7 @@ export function isValidTransition(from: LeadStage, to: LeadStage): boolean {
   return LEAD_STAGE_TRANSITIONS[from].includes(to);
 }
 
-/** Whitelist EXATA do que o modelo pode marcar — .strict() rejeita o resto. */
+
 export const updateLeadStateInputSchema = z.strictObject({
   stage: z.enum(LEAD_STAGES).optional(),
   qualification: z
@@ -62,18 +45,10 @@ export const updateLeadStateInputSchema = z.strictObject({
 });
 export type UpdateLeadStateInput = z.infer<typeof updateLeadStateInputSchema>;
 
-// "Responder o cliente" não é próxima ação: o agente já responde a cada
-// mensagem, e a frase ocuparia a faixa do card (a proposta, com Aprovar e
-// Ignorar) sem dizer nada a quem vende — escondendo "esfriando", a retomada e a
-// probabilidade, que moram na MESMA faixa (`lib/kanban/card-state.ts`).
-//
-// Só a frase VAZIA cai aqui: um verbo de resposta + palavras de enchimento, e
-// nada mais. "Responder ao cliente com o orçamento do modelo X" tem conteúdo e
-// passa. As listas são curtas de propósito: o alvo é a frase que não diz nada,
-// não julgar o texto do modelo. Verbos e substantivos aqui valem em espanhol
-// também ("Responder al cliente"), idioma em que o agente igualmente opera.
-const VERBOS_DE_RESPOSTA = new Set(['responder', 'atender', 'retornar']);
-const SO_FIGURANTES = new Set([
+
+
+const VERBS_OF_REPLY = new Set(['responder', 'atender', 'retornar', 'respond', 'reply', 'answer', 'serve']);
+const ONLY_EXTRAS = new Set([
   'cliente',
   'lead',
   'contato',
@@ -82,8 +57,15 @@ const SO_FIGURANTES = new Set([
   'pergunta',
   'agora',
   'logo',
+
+  'client',
+  'customer',
+  'contact',
+  'message',
+  'question',
+  'now',
 ]);
-const DE_LIGACAO = new Set([
+const OF_CALL = new Set([
   'a',
   'as',
   'o',
@@ -98,31 +80,33 @@ const DE_LIGACAO = new Set([
   'pra',
   'nova',
   'ultima',
-  // espanhol
+
   'al',
   'el',
   'la',
   'los',
   'las',
   'del',
+
+  'to',
+  'the',
+  'an',
+  's',
+  'new',
+  'last',
+  'latest',
 ]);
 
-/**
- * A frase é só "responder o cliente" (ou equivalente): não é próxima ação.
- *
- * Sem acento e sem caixa, porque o modelo escreve "Responder à dúvida do
- * cliente", "responder ao cliente." e "Atender o lead" para dizer a MESMA coisa:
- * a resposta que ele já dá sozinho a cada mensagem.
- */
-export function proximaAcaoGenerica(texto: string): boolean {
-  const [verbo, ...resto] = texto
+
+export function genericNextAction(text: string): boolean {
+  const [verb, ...rest] = text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .split(/[^a-z0-9]+/)
-    .filter((p) => p !== '' && !DE_LIGACAO.has(p));
+    .filter((p) => p !== '' && !OF_CALL.has(p));
   return (
-    verbo !== undefined && VERBOS_DE_RESPOSTA.has(verbo) && resto.every((p) => SO_FIGURANTES.has(p))
+    verb !== undefined && VERBS_OF_REPLY.has(verb) && rest.every((p) => ONLY_EXTRAS.has(p))
   );
 }
 
@@ -133,7 +117,7 @@ export interface LeadStateRow {
   stage: LeadStage;
   qualification: Record<string, string>;
   next_action: string | null;
-  /** Identidade da proposta corrente — ver migration 0073 e o upsert abaixo. */
+
   next_action_seq: number;
   updated_at: Date;
 }
@@ -142,7 +126,7 @@ export type LeadStateUpdateResult =
   | {
       ok: true;
       state: LeadStateRow;
-      /** null = update sem mudança de estágio (inclui o no-op idempotente). */
+
       transition: { from: LeadStage; to: LeadStage; reason?: string } | null;
       message: string;
     }
@@ -152,29 +136,27 @@ function teachInvalidTransition(current: LeadStage, to: LeadStage): LeadStateUpd
   const valid = LEAD_STAGE_TRANSITIONS[current];
   const options =
     valid.length > 0
-      ? `A partir de "${current}" os avanços válidos são: ${valid.map((s) => `"${s}"`).join(', ')}.`
-      : `"${current}" é estágio terminal — não há transições possíveis.`;
+      ? `From "${current}" the valid moves are: ${valid.map((s) => `"${s}"`).join(', ')}.`
+      : `"${current}" is a terminal stage — there are no possible transitions.`;
   return {
     ok: false,
     error: {
       code: 'invalid_transition',
       message:
-        `transição de estágio inválida: o lead está em "${current}" e "${to}" não é um avanço permitido ` +
-        `(regressão ou salto no funil é proibido). ${options} Marque apenas o próximo avanço real.`,
+        `invalid stage transition: the lead is in "${current}" and "${to}" isn't an allowed move (going back or skipping in the pipeline is forbidden). ${options} Mark only the next real move.`,
     },
   };
 }
 
 const PAYLOAD_TEACHING =
-  'Campos aceitos: stage, qualification {budget, authority, need, timeline}, next_action, reason — ' +
-  'nada além. Lead e organização vêm do runtime, nunca do payload da tool.';
+  "Accepted fields: stage, qualification {budget, authority, need, timeline}, next_action, reason — nothing else. Lead and organization come from the runtime, never from the tool payload.";
 
 function teachInvalidPayload(issues: string): LeadStateUpdateResult {
   return {
     ok: false,
     error: {
       code: 'invalid_payload',
-      message: `payload inválido em update_lead_state (${issues}). ${PAYLOAD_TEACHING}`,
+      message: `invalid payload in update_lead_state (${issues}). ${PAYLOAD_TEACHING}`,
     },
   };
 }
@@ -184,16 +166,14 @@ export function zodIssuesSummary(error: z.ZodError): string {
   return error.issues
     .map((i) =>
       i.code === 'unrecognized_keys'
-        ? `campos não reconhecidos: ${i.keys.join(', ')}`
+        ? `unrecognized fields: ${i.keys.join(', ')}`
         : `${i.path.join('.') || '(raiz)'}: ${i.code}`,
     )
     .join('; ');
 }
 
-// Zod v4 DROPA chaves __proto__ silenciosamente (hardening próprio) em vez de
-// acusá-las em unrecognized_keys — aqui o acceptance exige REJEIÇÃO com ensino
-// (strip silencioso esconderia o ataque do modelo-professor), então a checagem
-// é explícita, antes do parse, recursiva no payload raso da tool.
+
+
 const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
 export function findForbiddenKey(value: unknown): string | null {
@@ -224,15 +204,7 @@ export async function getLeadState(
   return rows[0] ?? null;
 }
 
-/**
- * Aplica um update marcado pelo modelo: valida whitelist + transição, faz upsert
- * do estado e (se houve avanço) grava a transição no histórico — upsert e append
- * num ÚNICO statement (CTE), atômico sem plumbing de transação.
- *
- * Idempotente: stage igual ao atual → no-op amigável (retry do run não assusta o
- * modelo nem duplica histórico). ponytail: read-then-write sem lock — a fila tem
- * lane por lead (F2-03), turnos do mesmo lead nunca correm em paralelo.
- */
+
 export async function applyLeadStateUpdate(
   db: Queryable,
   ids: { tenantId: string; leadId: string; jobId?: string | null },
@@ -240,7 +212,7 @@ export async function applyLeadStateUpdate(
 ): Promise<LeadStateUpdateResult> {
   const forbidden = findForbiddenKey(rawInput);
   if (forbidden !== null) {
-    return teachInvalidPayload(`campos não reconhecidos: ${forbidden}`);
+    return teachInvalidPayload(`unrecognized fields: ${forbidden}`);
   }
   const parsed = updateLeadStateInputSchema.safeParse(rawInput);
   if (!parsed.success) {
@@ -248,12 +220,10 @@ export async function applyLeadStateUpdate(
   }
   const input = parsed.data;
 
-  // A frase que não diz nada não é gravada — o resto da chamada vale (a mesma
-  // chamada pode marcar avanço de estágio) e o modelo recebe o aviso na resposta
-  // da ferramenta. Não gravar é também o que impede `next_action_seq` de andar:
-  // a proposta que a pessoa está vendo no card continua sendo a mesma.
-  const generica = typeof input.next_action === 'string' && proximaAcaoGenerica(input.next_action);
-  const novaProximaAcao = generica ? undefined : input.next_action;
+
+
+  const generic = typeof input.next_action === 'string' && genericNextAction(input.next_action);
+  const newNextAction = generic ? undefined : input.next_action;
 
   const current = await getLeadState(db, ids.tenantId, ids.leadId);
   const currentStage: LeadStage = current?.stage ?? 'new';
@@ -272,18 +242,10 @@ export async function applyLeadStateUpdate(
   const nextStage = transition?.to ?? currentStage;
   const qualification = { ...(current?.qualification ?? {}), ...(input.qualification ?? {}) };
   const nextAction =
-    novaProximaAcao !== undefined ? novaProximaAcao : (current?.next_action ?? null);
+    newNextAction !== undefined ? newNextAction : (current?.next_action ?? null);
 
-  // `next_action_seq` só avança quando a próxima ação é REESCRITA nesta chamada
-  // ($6), e avança mesmo que o texto novo seja idêntico ao anterior: é o que
-  // distingue "a mesma proposta" de "a mesma frase". A autorização humana
-  // carrega este número e a execução o compara — comparar o texto deixaria
-  // passar a proposta reescrita com as mesmas palavras, e comparar `updated_at`
-  // recusaria autorização válida a cada escrita de estágio ou BANT.
-  //
-  // Este é o ÚNICO caminho de escrita de `next_action`, então o incremento tem
-  // um lugar só. Trigger não serviria: do lado do banco, "escreveu o mesmo
-  // valor de novo" é indistinguível de "não escreveu".
+
+
   const upsert = `
     insert into lead_state (organization_id, contact_id, stage, qualification, next_action, next_action_seq)
     values ($1, $2, $3, $4::jsonb, $5, case when $6::boolean then 1 else 0 end)
@@ -300,7 +262,7 @@ export async function applyLeadStateUpdate(
     nextStage,
     JSON.stringify(qualification),
     nextAction,
-    novaProximaAcao !== undefined,
+    newNextAction !== undefined,
   ];
 
   let state: LeadStateRow;
@@ -321,17 +283,14 @@ export async function applyLeadStateUpdate(
   }
 
   const message = transition
-    ? `estado atualizado: o lead avançou de "${transition.from}" para "${transition.to}".`
+    ? `state updated: the lead moved from "${transition.from}" to "${transition.to}".`
     : noop
-      ? `o lead já está em "${currentStage}" — nada a alterar no estágio.`
-      : `estado atualizado (estágio permanece "${currentStage}").`;
-  // O aviso vai na `message`, que é de onde o modelo lê o desfecho da
-  // ferramenta. Recusar a chamada inteira seria pior: o avanço de estágio que
-  // veio junto é legítimo e se perderia por causa de um campo de texto.
-  const avisoDaGenerica = generica
-    ? ' A próxima ação NÃO foi gravada: responder o cliente é o que você já faz a cada ' +
-      'mensagem. Grave next_action só quando houver uma ação concreta (o que, e até ' +
-      'quando); sem ela, não envie o campo.'
+      ? `the lead is already in "${currentStage}" — nothing to change in the stage.`
+      : `state updated (stage stays "${currentStage}").`;
+
+
+  const noticeFromGeneric = generic
+    ? " The next action was NOT saved: replying to the customer is what you already do with every message. Save next_action only when there's a concrete action (what, and by when); without one, don't send the field."
     : '';
-  return { ok: true, state, transition, message: message + avisoDaGenerica };
+  return { ok: true, state, transition, message: message + noticeFromGeneric };
 }

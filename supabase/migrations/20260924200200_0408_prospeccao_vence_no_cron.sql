@@ -8,7 +8,7 @@
 -- abandonada deixava o dado de centenas de pessoas parado sem nenhum evento
 -- que o expirasse (issue #1313).
 --
--- A declaração de prazo em `lib/retencao/politica.ts` sozinha não fecha a
+-- A declaração de prazo em `lib/retention/policy.ts` sozinha não fecha a
 -- issue — é decorativa, e o teste de guarda diz isso com todas as letras.
 -- Quem APLICA é esta função, chamada em lotes pelo cron
 -- `app/api/v1/cron/data-retention`, como as outras sete podas da casa.

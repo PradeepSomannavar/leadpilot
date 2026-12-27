@@ -1,11 +1,11 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { AuditoriaDoSite } from "@/components/prospecting/AuditoriaDoSite";
+import { SiteAudit } from "@/components/prospecting/SiteAudit";
 import { safePublicLink, type ProspectEnrichment } from "@/lib/prospecting/schema";
 
 function BusinessLink({ value, label }: { value: string | null; label?: string }) {
@@ -38,25 +38,25 @@ export function LeadEnrichment({
   sobrescritaVocabulario?: Record<string, string> | null;
 }) {
   const t = useT();
-  const locale = useLocaleDeData();
+  const locale = useDateLocale();
   const collected = data ? new Date(data.collected_at) : null;
   return (
     <section data-testid="inbox-enrichment" className="min-w-0 rounded-lg border p-3 text-xs">
-      <h3 className="font-semibold">{t("Sobre a empresa")}</h3>
+      <h3 className="font-semibold">{t("About the company")}</h3>
       {error ? (
         <div className="mt-2 space-y-2">
           <p className="text-muted-foreground">
-            {t("Não foi possível carregar o enriquecimento.")}
+            {t("We couldn't load the enrichment.")}
           </p>
           <Button size="sm" variant="outline" onClick={onRetry}>
-            {t("Tentar novamente")}
+            {t("Try again")}
           </Button>
         </div>
       ) : loading ? (
         <Skeleton className="mt-2 h-20 w-full" />
       ) : !data ? (
         <p className="mt-2 text-muted-foreground">
-          {t("Sem dados de enriquecimento para este contato.")}
+          {t("No enrichment data for this contact.")}
         </p>
       ) : (
         <div className="mt-3 space-y-3">
@@ -66,19 +66,19 @@ export function LeadEnrichment({
           </div>
           {data.address && (
             <div>
-              <h4 className="text-muted-foreground">{t("Endereço")}</h4>
+              <h4 className="text-muted-foreground">{t("Address")}</h4>
               <p className="mt-1 break-words">{data.address}</p>
             </div>
           )}
           {(data.rating !== null || data.reviews !== null) && (
             <div>
-              <h4 className="text-muted-foreground">{t("Avaliações no Google")}</h4>
+              <h4 className="text-muted-foreground">{t("Google reviews")}</h4>
               <p className="mt-1">
                 {data.rating !== null && <span>{data.rating} / 5</span>}
                 {data.rating !== null && data.reviews !== null && " · "}
                 {data.reviews !== null && (
                   <span>
-                    {data.reviews} {t("avaliações")}
+                    {data.reviews} {t("reviews")}
                   </span>
                 )}
               </p>
@@ -86,13 +86,13 @@ export function LeadEnrichment({
           )}
           {safePublicLink(data.website) && (
             <div>
-              <h4 className="mb-1 text-muted-foreground">{t("Site")}</h4>
+              <h4 className="mb-1 text-muted-foreground">{t("Website")}</h4>
               <BusinessLink value={data.website} />
             </div>
           )}
           {data.emails.length > 0 && (
             <div>
-              <h4 className="mb-1 text-muted-foreground">{t("E-mails comerciais")}</h4>
+              <h4 className="mb-1 text-muted-foreground">{t("Business emails")}</h4>
               {Array.from(new Set(data.emails)).map((email) => (
                 <p className="break-all" key={email}>
                   {email}
@@ -102,7 +102,7 @@ export function LeadEnrichment({
           )}
           {data.socials.some((url) => safePublicLink(url)) && (
             <div>
-              <h4 className="mb-1 text-muted-foreground">{t("Redes sociais")}</h4>
+              <h4 className="mb-1 text-muted-foreground">{t("Social media")}</h4>
               {Array.from(new Set(data.socials)).map((url) => (
                 <BusinessLink
                   key={url}
@@ -118,7 +118,7 @@ export function LeadEnrichment({
             </div>
           )}
           {data.site && (
-            <AuditoriaDoSite
+            <SiteAudit
               site={data.site}
               nota={data.rating}
               numAvaliacoes={data.reviews}
@@ -131,13 +131,13 @@ export function LeadEnrichment({
           )}
           <div className="space-y-1 border-t pt-2 text-muted-foreground">
             <p>
-              {t("Fonte: pesquisa de empresas")}
+              {t("Source: business search")}
               {collected &&
                 !Number.isNaN(collected.getTime()) &&
                 ` · ${format(collected, "P", { locale })}`}
             </p>
-            <BusinessLink value={data.maps_url} label={t("Ver no Google Maps")} />
-            <p>{t("Dados públicos coletados na busca; podem ter mudado.")}</p>
+            <BusinessLink value={data.maps_url} label={t("View on Google Maps")} />
+            <p>{t("Public data collected in the search; it may have changed.")}</p>
           </div>
         </div>
       )}

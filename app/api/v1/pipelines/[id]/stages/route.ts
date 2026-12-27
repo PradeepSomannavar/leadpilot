@@ -1,33 +1,16 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/pipelines/[id]/stages — cria uma etapa no fim do funil.
- *
- * Até a tela de etapas existir, NENHUMA superfície criava etapa: o gatilho
- * `trg_seed_default_pipeline_for_org` semeia um funil de e-commerce em toda
- * organização nova, então uma clínica abre o sistema e vê "Carrinho abandonado"
- * sem ter como corrigir.
- *
- * ⚠️ AQUI SÓ HÁ TRANSPORTE. A operação inteira vive em
- * `lib/leads/stage-operations.ts` porque o agente de IA também organiza o funil
- * (BRIEFING §3, Decisão 4): duas superfícies escrevendo na mesma tabela por
- * caminhos diferentes fariam o sistema mentir para uma das duas.
- *
- * Auth: sessão por cookie, papel manager+ (é configuração do funil, não trabalho
- * de card). `organization_id` sai do JWT — nunca do body. O client é o do
- * usuário, então a RLS vale; o filtro explícito é a convenção do repo e a rede
- * que sobra se a policy mudar.
- */
+/** POST /api/v1/pipelines/[id]/stages — creates a stage at the end of the pipeline. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { respostaDeRecusa } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/rejection";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { criarEtapa } from "@/lib/leads/stage-operations";
-import { anexaFluxos, carregaFluxosPorEtapa } from "@/lib/followup/fluxos-da-etapa";
+import { createStage } from "@/lib/leads/stage-operations";
+import { anexaFluxos, loadFlowsByStage } from "@/lib/followup/stage-flows";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -35,13 +18,8 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-// `.max(80)`: o nome é o topo de uma coluna do quadro, não um parágrafo. O banco
-// não limita, mas a tela quebra muito antes disso.
-//
-// `expected_duration_hours` é opcional e aceita `null`: uma etapa nasce sem
-// janela configurada e o radar cai no padrão de 24 h/72 h. 1 a 8760 inteiro
-// (uma hora a um ano) — a coluna é `numeric` sem CHECK, então este Zod é a
-// primeira rede (a migration com CHECK ficou fora deste escopo, #1532).
+// `.max(80)`: the name is a board column header, not a paragraph. The database
+// has no limit, but the UI breaks well before that.
 const bodySchema = z
   .object({
     name: z.string().min(1).max(80),
@@ -49,34 +27,22 @@ const bodySchema = z
   })
   .strict();
 
-/**
- * GET — as etapas vivas do funil, na ordem do quadro.
- *
- * Existia criação de etapa e nenhuma LEITURA: quem precisava oferecer "escolha
- * a etapa" numa tela (a campanha, agora) não tinha de onde tirar a lista, e a
- * saída seria cada tela consultar o banco por conta própria — duas réguas para
- * "quais etapas existem", que divergem no primeiro arquivamento.
- *
- * Ganho e perda entram: quem escolhe etapa para FILTRAR público quer poder
- * dizer "quem está em Perdido". Quem escolhe etapa de NASCIMENTO é recusado
- * antes, pela regra de que card não nasce fechado.
- */
+/** GET — the pipeline's active stages, in board order. */
 export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "pipeline_stages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("crm_stages")
-    // A janela de esfriando, a chance de fechamento e o aviso de equipe entram
-    // na leitura como as demais colunas de configuração: quem precisa "escolha
-    // a etapa" também precisa saber quanto tempo cada uma leva, qual a
-    // probabilidade calibrada pelo gestor e se a etapa abre aviso na Central —
-    // e sem elas aqui, a tela de configurações do funil mostra os campos vazios
-    // logo depois de salvar (issue #2999).
+    // Read the cooling window, close probability, and team notice alongside the
+    // other settings. Anyone choosing a stage also needs to know how long
+    // each one takes, the probability set by the manager, and whether it
+    // opens a notice in Central. Without these fields, the pipeline settings
+    // screen shows empty values immediately after saving (issue #2999).
     .select(
       "id, name, position, is_won, is_lost, expected_duration_hours, win_probability, avisar_na_central",
     )
@@ -84,21 +50,17 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("pipeline_id", id)
     .eq("is_archived", false)
     .order("position", { ascending: true });
-  if (error) return fail("internal_error", t("Falha ao listar etapas."), 500, { requestId });
+  if (error) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
-  // #3603 — a lista read-only de «quais fluxos disparam ao entrar nesta etapa».
-  // Nenhuma consulta por etapa, e as MESMAS portas do motor
-  // (`lib/followup/fluxos-da-etapa.ts`). Se esta leitura falhar, a resposta sai
-  // SEM o campo — a tela então não afirma nem "tem" nem "não tem" —, em vez de
-  // derrubar uma listagem de etapas que já foi lida com sucesso.
-  let fluxos: Awaited<ReturnType<typeof carregaFluxosPorEtapa>> | null = null;
+  // #3603 — read-only list of flows triggered when entering this stage.
+  let flows: Awaited<ReturnType<typeof loadFlowsByStage>> | null = null;
   try {
-    fluxos = await carregaFluxosPorEtapa(supabase, authz.org.orgId);
+    flows = await loadFlowsByStage(supabase, authz.org.orgId);
   } catch {
-    fluxos = null;
+    flows = null;
   }
 
-  return ok(anexaFluxos((data ?? []) as Array<{ id: string }>, fluxos), { requestId });
+  return ok(anexaFluxos((data ?? []) as Array<{ id: string }>, flows), { requestId });
 }
 
 export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
@@ -108,7 +70,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_stages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id: pipelineId } = await ctx.params;
 
@@ -116,12 +78,12 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   try {
     json = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo não é JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("Body is not valid JSON."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return fail("unprocessable_entity", t("Dê um nome à etapa — é o que aparece no topo da coluna."), 422, {
+    return fail("unprocessable_entity", t("Give the stage a name — it's what appears at the top of the column."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -129,7 +91,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   const supabase = await createClient();
   try {
-    const { funil } = await criarEtapa(
+    const { funil: pipeline } = await createStage(
       {
         supabase,
         organizationId: authz.org.orgId,
@@ -139,14 +101,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       {
         pipelineId,
         nome: parsed.data.name,
-        // Só quando veio pedido: a chave ausente é o comportamento de hoje.
+        // Include this only when requested; the current behavior is to omit the key.
         ...(parsed.data.expected_duration_hours !== undefined
           ? { expected_duration_hours: parsed.data.expected_duration_hours }
           : {}),
       },
     );
-    return ok(funil, { status: 201, requestId });
+    return ok(pipeline, { status: 201, requestId });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }

@@ -29,15 +29,11 @@ export const followupFlowsListQueryKey = ["followup", "flows", "list"] as const;
 
 export function useFollowupFlows(opts?: {
   initialData?: FollowupFlowPointerRow[];
-  /** Recorta a listagem por superfície (`atendimento` = tela de fluxos de atendimento). */
   surface?: FollowupFlowSurface;
-  /** `false` = não busca (o Fim de um follow-up não precisa da lista de roteiros). */
   enabled?: boolean;
 }) {
   const surface = opts?.surface;
   return useQuery({
-    // A lista de follow-ups mantém a chave de sempre (instalar modelo e
-    // duplicar escrevem nela); só o recorte por superfície ganha chave própria.
     queryKey: surface ? [...followupFlowsListQueryKey, surface] : followupFlowsListQueryKey,
     queryFn: async () => {
       try {
@@ -69,10 +65,8 @@ export function useCreateFollowupFlow() {
       return res.data;
     },
     onSuccess: () => {
-      // Invalidate (não setQueryData): a lista agora é por superfície, e o hook
-      // de criação não sabe qual recorte está na tela. Refetch resolve os dois.
       void qc.invalidateQueries({ queryKey: followupFlowsListQueryKey });
-      toast.success(t("Fluxo criado."));
+      toast.success(t("Flow created."));
     },
     onError: (err) => {
       showApiError(err);
@@ -93,7 +87,7 @@ export function useDuplicateFollowupFlow() {
       qc.setQueryData<FollowupFlowPointerRow[]>(followupFlowsListQueryKey, (prev) =>
         prev ? [created, ...prev] : [created],
       );
-      toast.success(t("Fluxo duplicado."));
+      toast.success(t("Flow duplicated."));
     },
     onError: (err) => {
       showApiError(err);
@@ -101,13 +95,11 @@ export function useDuplicateFollowupFlow() {
   });
 }
 
-// ─── Exportar / importar (lib/followup/portabilidade.ts) ────────────────────
 
 interface ExportResponse {
   data: { file_name: string; file: unknown };
 }
 
-/** Baixa o fluxo como arquivo `.fluxo.json`. Sem estado de cache: é uma leitura pontual. */
 export function useExportFollowupFlow() {
   const t = useT();
   return useMutation({
@@ -126,7 +118,7 @@ export function useExportFollowupFlow() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      toast.success(t("Fluxo exportado."));
+      toast.success(t("Flow exported."));
     },
     onError: (err) => {
       showApiError(err);
@@ -134,7 +126,7 @@ export function useExportFollowupFlow() {
   });
 }
 
-export interface PendenciaDaImportacao {
+export interface PendingImportItem {
   codigo: string;
   bloqueia: boolean;
   no?: { id: string; label: string };
@@ -142,13 +134,9 @@ export interface PendenciaDaImportacao {
 }
 
 interface ImportResponse {
-  data: { flow: FollowupFlowPointerRow; pendencias: PendenciaDaImportacao[] };
+  data: { flow: FollowupFlowPointerRow; pendencias: PendingImportItem[] };
 }
 
-/**
- * Importa um arquivo exportado. Erro não vira toast aqui: o diálogo mostra a
- * lista de problemas do arquivo (`details.problemas`) onde a pessoa está olhando.
- */
 export function useImportFollowupFlow() {
   const t = useT();
   const qc = useQueryClient();
@@ -163,7 +151,7 @@ export function useImportFollowupFlow() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: followupFlowsListQueryKey });
-      toast.success(t("Fluxo importado como rascunho."));
+      toast.success(t("Flow imported as a draft."));
     },
   });
 }

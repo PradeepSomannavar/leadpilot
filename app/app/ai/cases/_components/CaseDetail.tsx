@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 import { formatDistanceToNowStrict } from "date-fns";
 import Link from "next/link";
 
@@ -13,15 +13,15 @@ import { CaseChatPanel } from "./CaseChatPanel";
 import { CaseReplyPanel } from "./CaseReplyPanel";
 
 export function CaseDetail({ caseId }: { caseId: string | null }) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const { data, isLoading } = useCase(caseId);
 
   if (caseId === null) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-1 py-16 text-center">
-        <p className="text-sm font-medium">{t("Selecione um caso à esquerda")}</p>
-        <p className="text-xs text-muted-foreground">{t("Os detalhes e a resposta aparecem aqui.")}</p>
+        <p className="text-sm font-medium">{t("Select a case on the left")}</p>
+        <p className="text-xs text-muted-foreground">{t("Details and the response appear here.")}</p>
       </div>
     );
   }
@@ -40,13 +40,13 @@ export function CaseDetail({ caseId }: { caseId: string | null }) {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-y-auto break-words">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold">{data.contact_name ?? t("Contato sem nome")}</h2>
-          <p className="text-xs text-muted-foreground">{data.contact_phone ?? t("Sem telefone")}</p>
+          <h2 className="text-base font-semibold">{data.contact_name ?? t("Unnamed contact")}</h2>
+          <p className="text-xs text-muted-foreground">{data.contact_phone ?? t("No phone number")}</p>
           <Link
             className="relative text-xs underline underline-offset-4 pointer-coarse:inline-block pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5 pointer-coarse:before:content-['']"
             href={`/app/inbox/${data.conversation_id}`}
           >
-            {t("Ver conversa")}
+            {t("View conversation")}
           </Link>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -54,10 +54,10 @@ export function CaseDetail({ caseId }: { caseId: string | null }) {
             <Badge
               variant="neutral"
               title={t(
-                "Aberto automaticamente pelo sistema — a IA prometeu passar pra humano mas não abriu o caso, então o sistema abriu por ela.",
+                "Opened automatically by the system — the AI promised to transfer to a human but didn't open the case, so the system opened it instead.",
               )}
             >
-              {t("Aberto automaticamente")}
+              {t("Opened automatically")}
             </Badge>
           ) : null}
           <Badge variant={STATUS_BADGE_VARIANT[data.status]}>{t(STATUS_LABEL[data.status])}</Badge>
@@ -66,11 +66,11 @@ export function CaseDetail({ caseId }: { caseId: string | null }) {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs font-medium text-muted-foreground">{t("O que o cliente precisa")}</p>
+          <p className="text-xs font-medium text-muted-foreground">{t("What the customer needs")}</p>
           <p className="mt-1 text-sm">{data.summary}</p>
         </div>
         <div className="rounded-lg border border-border p-3">
-          <p className="text-xs font-medium text-muted-foreground">{t("Por que a IA travou")}</p>
+          <p className="text-xs font-medium text-muted-foreground">{t("Why the AI got stuck")}</p>
           <p className="mt-1 text-sm">{data.blocker}</p>
         </div>
       </div>
@@ -89,7 +89,7 @@ export function CaseDetail({ caseId }: { caseId: string | null }) {
       <CaseChatPanel caseId={data.id} />
 
       <div>
-        <h3 className="mb-2 text-sm font-semibold">{t("Linha do tempo")}</h3>
+        <h3 className="mb-2 text-sm font-semibold">{t("Timeline")}</h3>
         <ul className="space-y-2">
           {data.events.map((ev) => (
             <li key={ev.id} className="text-xs text-muted-foreground">

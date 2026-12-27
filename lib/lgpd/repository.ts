@@ -1,18 +1,11 @@
-/**
- * LGPD data-layer helpers.
- *
- * All admin-client queries include a programmatic `organization_id` filter —
- * the service role bypasses RLS, so we enforce tenancy here (CLAUDE.md §Multi-tenancy).
- */
+/** LGPD data-layer helpers. */
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
+import { organizationProfile } from "@/lib/legal/country-profile";
 import { computeDueAt } from "./sla";
 import type { LgpdRequest, LgpdRequestType, LgpdScope } from "./types";
 
-// ---------------------------------------------------------------------------
 // createLgpdRequest
-// ---------------------------------------------------------------------------
 
 export interface CreateLgpdRequestInput {
   organizationId: string;
@@ -36,13 +29,9 @@ export async function createLgpdRequest(
 ): Promise<{ id: string; due_at: string }> {
   const admin = createAdminClient();
 
-  // O prazo é contado no calendário ÚTIL do PAÍS da organização (issue #1033):
-  // citar a lei de um país e contar o prazo pelo feriado de outro produz um
-  // documento que afirma uma data que o sistema não cumpre — é exatamente o
-  // par que a issue manda andar junto. `computeDueAt` já aceitava o conjunto de
-  // feriados por parâmetro; o que faltava era quem o resolvesse.
-  const perfil = await perfilDaOrganizacao(admin, input.organizationId);
-  const dueAt = computeDueAt(input.receivedAt, input.slaDays, new Set(perfil.calendario.feriados));
+
+  const profile = await organizationProfile(admin, input.organizationId);
+  const dueAt = computeDueAt(input.receivedAt, input.slaDays, new Set(profile.calendario.feriados));
 
   const { data, error } = await admin
     .from("lgpd_requests")
@@ -69,9 +58,7 @@ export async function createLgpdRequest(
   return { id: data.id, due_at: data.due_at };
 }
 
-// ---------------------------------------------------------------------------
 // findLgpdRequest
-// ---------------------------------------------------------------------------
 
 export async function findLgpdRequest(
   organizationId: string,
@@ -93,20 +80,9 @@ export async function findLgpdRequest(
   return (data as LgpdRequest | null) ?? null;
 }
 
-// ---------------------------------------------------------------------------
 // findContactByExternalId
-// ---------------------------------------------------------------------------
 
-/**
- * Find an internal contact by Nuvemshop customer ID stored in source_metadata.
- *
- * Nuvemshop contacts are synced with source='nuvemshop' and their customer ID
- * is stored in `source_metadata->>'nuvemshop_customer_id'`. If that lookup
- * yields nothing (contact never imported), we fall back to email match via
- * the payload (caller provides email if available).
- *
- * L-03: returning null is valid — request is still logged.
- */
+/** Find an internal contact by Nuvemshop customer ID stored in source_metadata. */
 export async function findContactByExternalId(
   organizationId: string,
   externalCustomerId: string,

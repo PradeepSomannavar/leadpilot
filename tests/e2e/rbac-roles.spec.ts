@@ -1,13 +1,3 @@
-/**
- * G2-04 — E2E da matriz role×recurso (spec 13 §4) com usuários seed reais.
- *
- * Papéis: agent bloqueado em /app/settings/api-tokens e /app/settings/billing;
- * admin (com MFA TOTP — secret conhecido do seed) acessa ambas; agent vê inbox
- * e kanban; viewer não consegue enviar mensagem (403 server-side).
- *
- * Pré-requisito: `npx tsx scripts/seed-e2e-credentials.ts` (o spec roda o seed
- * sozinho se .e2e-creds.json estiver ausente/incompleto).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
@@ -15,7 +5,7 @@ import * as path from "node:path";
 import { test, expect, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 
-import { afirmarAdminDeTenantPuro } from "./utils/precondicao";
+import { assertTenantOnlyAdmin } from "./utils/precondicao";
 import { generateTotp, msUntilNextTotpWindow } from "./utils/totp";
 
 interface E2ECreds {
@@ -40,26 +30,15 @@ function loadCreds(): E2ECreds {
 
 const creds = loadCreds();
 
-// ── Precondição de identidade ────────────────────────────────────────────────
-// Esta spec é a matriz de PAPEL do tenant, e é onde um escape de plataforma
-// faria mais estrago: uma regressão de RBAC ficaria invisível na spec que existe
-// para pegá-la.
-//
-// ⚠️ MEDIDO antes de afirmar: as duas telas do caso do admin
-// (`app/app/settings/api-tokens/page.tsx:12` e `.../billing/page.tsx:20`)
-// gateiam em `ROLE_RANK[activeOrg.role] < ROLE_RANK.admin` **sem** escape de
-// `is_platform_admin`, e `requireRole` só bypassa com `allowPlatformAdmin: true`
-// explícito. Hoje a promoção NÃO muda o desfecho deste arquivo. A precondição
-// fica porque é aqui que a próxima asserção de papel vai nascer.
 test.beforeAll(async () => {
-  await afirmarAdminDeTenantPuro(creds.users.admin!.email);
+  await assertTenantOnlyAdmin(creds.users.admin!.email);
 });
 
 async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -67,10 +46,9 @@ async function loginWithTotp(page: Page, email: string, secret: string): Promise
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/);
 
-  // Até 2 tentativas: um código pode expirar na borda da janela de 30s.
   for (let attempt = 0; attempt < 2; attempt++) {
     if (msUntilNextTotpWindow() < 3_000) {
       await page.waitForTimeout(msUntilNextTotpWindow() + 200);
@@ -83,14 +61,13 @@ async function loginWithTotp(page: Page, email: string, secret: string): Promise
       await page.waitForURL(/\/app\//, { timeout: 8_000 });
       return;
     } catch {
-      // código rejeitado — espera a próxima janela e tenta de novo
       await page.waitForTimeout(msUntilNextTotpWindow() + 200);
     }
   }
   throw new Error("MFA challenge failed after 2 TOTP attempts");
 }
 
-async function expectNoBlockingA11y(page: Page, excludeSelector?: string): Promise<void> {
+async function expectInBlocking11Y(page: Page, excludeSelector?: string): Promise<void> {
   let builder = new AxeBuilder({ page });
   if (excludeSelector) builder = builder.exclude(excludeSelector);
   const results = await builder.analyze();
@@ -101,7 +78,7 @@ async function expectNoBlockingA11y(page: Page, excludeSelector?: string): Promi
 }
 
 test.describe("rbac role matrix (spec 13 §4)", () => {
-  test("agent é bloqueado em api-tokens e billing (403)", async ({ page }) => {
+  test("agent is blocked on api-tokens and billing (403)", async ({ page }) => {
     await login(page, creds.users.agent!.email);
 
     await page.goto("/app/settings/api-tokens");
@@ -112,43 +89,37 @@ test.describe("rbac role matrix (spec 13 §4)", () => {
     await page.waitForURL(/\/403/);
     await expect(page.getByRole("heading", { name: /403 — Sem permissão/ })).toBeVisible();
 
-    await expectNoBlockingA11y(page);
+    await expectInBlocking11Y(page);
   });
 
-  test("admin acessa api-tokens e billing (login com MFA TOTP)", async ({ page }) => {
+  test("admin access api-tokens and billing (login with MFA TOTP)", async ({ page }) => {
     expect(creds.admin_totp?.secret, "seed deve gravar admin_totp em .e2e-creds.json").toBeTruthy();
     await loginWithTotp(page, creds.users.admin!.email, creds.admin_totp!.secret);
 
     await page.goto("/app/settings/api-tokens");
     await expect(page.getByRole("heading", { name: "API Tokens" })).toBeVisible();
-    await expectNoBlockingA11y(page);
+    await expectInBlocking11Y(page);
 
     await page.goto("/app/settings/billing");
-    await expect(page.getByRole("heading", { name: "Plano e cobrança" })).toBeVisible();
-    await expectNoBlockingA11y(page);
+    await expect(page.getByRole("heading", { name: "Plan and billing" })).toBeVisible();
+    await expectInBlocking11Y(page);
   });
 
-  test("agent vê inbox e kanban", async ({ page }) => {
+  test("agent sees inbox and kanban", async ({ page }) => {
     await login(page, creds.users.agent!.email);
 
     await page.goto("/app/inbox");
-    await expect(page.getByText("Selecione uma conversa", { exact: true })).toBeVisible();
-    // Baseline pré-G2-04: as abas Radix de InboxFilters apontam aria-controls
-    // para painel não renderizado (aria-valid-attr-value, defeito pré-existente
-    // fora do escopo desta feature). Excluímos só o tablist; o resto da tela
-    // segue coberto por todas as regras — sem regressão é o critério.
-    await expectNoBlockingA11y(page, '[role="tablist"]');
+    await expect(page.getByText("Select a conversation", { exact: true })).toBeVisible();
+    await expectInBlocking11Y(page, '[role="tablist"]');
 
     await page.goto("/app/kanban");
-    await expect(page.getByRole("heading", { name: "Funis" })).toBeVisible();
-    await expectNoBlockingA11y(page);
+    await expect(page.getByRole("heading", { name: "Pipelines" })).toBeVisible();
+    await expectInBlocking11Y(page);
   });
 
-  test("viewer não consegue enviar mensagem (403 no POST /api/v1/messages)", async ({ page }) => {
+  test("viewer cannot send message (403 on POST /api/v1/messages)", async ({ page }) => {
     await login(page, creds.users.viewer!.email);
 
-    // Enforcement server-side (G2-01): requireRole("agent") roda antes de
-    // qualquer validação de recurso — viewer recebe 403 forbidden_role.
     const res = await page.request.post("/api/v1/messages", {
       data: {
         conversation_id: "00000000-0000-4000-8000-000000000000",

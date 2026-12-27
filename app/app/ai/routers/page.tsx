@@ -5,9 +5,9 @@ import { ROLE_RANK } from "@/lib/auth/types";
 import { listSelectableChannels } from "@/lib/channels/selectable";
 import { createClient } from "@/lib/supabase/server";
 import type { RouterListItem } from "@/hooks/ai/useRouters";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { RoutersClient } from "./_client";
-import { lerEstadoDosRoteadores } from "./estado-dos-numeros";
+import { readRoutersState } from "./numbers-state";
 
 export const dynamic = "force-dynamic";
 
@@ -43,28 +43,24 @@ export default async function RoutersPage() {
     member_count: counts.get(r.id) ?? 0,
   }));
 
-  // #4340 — a lista conta o número, não só a linha de `ai_routers`: roteador
-  // apontando para número arquivado sai INATIVO, e número que ficou sem
-  // roteador (o novo, depois da troca) aparece com o aviso. Sem esta leitura a
-  // tela mostrava um roteador verde para um número que não existe mais e
-  // escondia justamente o número que recebe as conversas.
-  const estado = lerEstadoDosRoteadores(routers, channelSessions);
+  // #4340 — the list reflects the number, not just the `ai_routers` row:
+  const state = readRoutersState(routers, channelSessions);
 
   return (
     <div className="flex h-full flex-col gap-6 p-6">
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{traduzir("Roteadores", idioma)}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{translate("Routers", idioma)}</h1>
         <p className="text-sm text-muted-foreground">
-          {traduzir(
-            "Um roteador entende o que o cliente quer e entrega a conversa para o agente certo — plugado em um número de WhatsApp.",
+          {translate(
+            "A router understands what the customer wants and hands the conversation to the right agent — plugged into a WhatsApp number.",
             idioma,
           )}
         </p>
       </header>
       <RoutersClient
-        initialState={{ routers: estado.itens }}
+        initialState={{ routers: state.itens }}
         channelSessions={channelSessions}
-        numerosSemRoteador={estado.numerosSemRoteador}
+        numerosSemRoteador={state.numerosSemRoteador}
       />
     </div>
   );

@@ -1,22 +1,5 @@
 "use client";
-/**
- * Configuração de campanhas — as três coisas que valem para TODAS elas.
- *
- * ═══ Por que uma tela e não três ═══
- *
- * "Cadê a tela de configuração das campanhas?" foi a pergunta que a criou. Três
- * telas separadas (padrões, textos, exclusões) seriam três lugares para
- * procurar, e a pessoa que pergunta isso está procurando UM. O que as une é o
- * escopo: nada aqui pertence a uma campanha, tudo vale para a próxima também.
- *
- * ═══ O que NÃO está aqui, e onde está ═══
- *
- * A proteção do NÚMERO — intervalo, janela, teto diário e aquecimento — vive em
- * Conexões › Proteção de envio, porque protege o número inteiro, inclusive o
- * que o agente manda. Esta tela guarda o padrão da CAMPANHA, e campanha só sabe
- * ir mais devagar que o número. O link está escrito na própria seção: mandar
- * alguém procurar é o mesmo defeito que criou esta tela.
- */
+/** Campaign settings — the three things that apply to ALL campaigns. */
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -27,20 +10,20 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import {
-  useApagarTexto,
-  useConfiguracaoDeCampanhas,
-  useExclusoes,
-  useExcluirNumero,
-  useSalvarConfiguracao,
-  useSalvarTexto,
-  useTextosSalvos,
-  useTirarDaExclusao,
-} from "@/hooks/campanhas/useConfiguracao";
+  useDeleteText,
+  useCampaignConfig,
+  useExclusions,
+  useExcludeNumber,
+  useSaveConfiguration,
+  useSaveText,
+  useSavedTexts,
+  useRemoveFromExclusions,
+} from "@/hooks/campaigns/useSettings";
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 import { ArrowBendUpLeft } from "@/lib/ui/icons";
 
-export function ConfiguracaoDeCampanhas() {
+export function CampaignConfig() {
   const t = useT();
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-6">
@@ -50,86 +33,86 @@ export function ConfiguracaoDeCampanhas() {
           className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-text"
         >
           <ArrowBendUpLeft size={14} aria-hidden />
-          {t("Campanhas")}
+          {t("Campaigns")}
         </Link>
       </div>
       <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Configuração de campanhas")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Campaign settings")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("O que vale para todas as campanhas, e não para uma só.")}
+          {t("What applies to all campaigns, not just one.")}
         </p>
       </header>
 
-      <Padroes />
-      <TextosSalvos />
-      <ListaDeExclusao />
+      <Defaults />
+      <SavedTexts />
+      <SuppressionList />
     </div>
   );
 }
 
-function Padroes() {
+function Defaults() {
   const t = useT();
-  const q = useConfiguracaoDeCampanhas();
-  const salvar = useSalvarConfiguracao();
-  const [atribuicao, setAtribuicao] = useState("");
-  const [intervalo, setIntervalo] = useState("");
-  const [tetoDia, setTetoDia] = useState("");
-  const [tetoHora, setTetoHora] = useState("");
-  const [inicio, setInicio] = useState("");
-  const [fim, setFim] = useState("");
-  const [carregado, setCarregado] = useState(false);
+  const q = useCampaignConfig();
+  const save = useSaveConfiguration();
+  const [assignment, setAssignment] = useState("");
+  const [interval, campaignSetInterval] = useState("");
+  const [dailyCap, setDailyCap] = useState("");
+  const [hourlyCap, setHourlyCap] = useState("");
+  const [start, setStart] = useState("");
+  const [end, setEnd] = useState("");
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     const c = q.data?.configuracao;
-    if (!c || carregado) return;
-    setAtribuicao(String(c.atribuicao_horas));
-    setIntervalo(txt(c.intervalo_segundos));
-    setTetoDia(txt(c.teto_diario));
-    setTetoHora(txt(c.teto_horario));
-    setInicio(txt(c.janela_inicio_hora));
-    setFim(txt(c.janela_fim_hora));
-    setCarregado(true);
-  }, [q.data, carregado]);
+    if (!c || loaded) return;
+    setAssignment(String(c.atribuicao_horas));
+    campaignSetInterval(txt(c.intervalo_segundos));
+    setDailyCap(txt(c.teto_diario));
+    setHourlyCap(txt(c.teto_horario));
+    setStart(txt(c.janela_inicio_hora));
+    setEnd(txt(c.janela_fim_hora));
+    setLoaded(true);
+  }, [q.data, loaded]);
 
-  if (q.isLoading || !carregado) return <Skeleton className="h-64 w-full" />;
+  if (q.isLoading || !loaded) return <Skeleton className="h-64 w-full" />;
 
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="font-medium">{t("Padrões desta organização")}</h2>
+        <h2 className="font-medium">{t("This organization's defaults")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Campo vazio significa herdar o número. Toda campanha nova nasce com estes valores e pode ficar mais devagar, nunca mais rápida.")}
+          {t("An empty field means it inherits from the number. Every new campaign starts with these values and can only get slower, never faster.")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="atribuicao">{t("Contar como resposta até (horas depois do envio)")}</Label>
+        <Label htmlFor="atribuicao">{t("Count as a reply for up to (hours after sending)")}</Label>
         <Input
           id="atribuicao"
           type="number"
           min={1}
           max={720}
-          value={atribuicao}
-          onChange={(e) => setAtribuicao(e.target.value)}
+          value={assignment}
+          onChange={(e) => setAssignment(e.target.value)}
         />
         <p className="text-sm text-muted-foreground">
-          {t("Uma mensagem que chega depois desse prazo é conversa nova, não resposta à campanha. Isso muda o número de respostas que a tela mostra, inclusive das campanhas já enviadas.")}
+          {t("A message that arrives after this deadline is a new conversation, not a reply to the campaign. This changes the number of replies the screen shows, including for campaigns already sent.")}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Campo id="p-intervalo" rotulo={t("Intervalo mínimo entre mensagens (segundos)")} valor={intervalo} onChange={setIntervalo} />
-        <Campo id="p-dia" rotulo={t("Máximo por dia")} valor={tetoDia} onChange={setTetoDia} />
-        <Campo id="p-hora" rotulo={t("Máximo por hora")} valor={tetoHora} onChange={setTetoHora} />
+        <Field id="p-intervalo" rotulo={t("Minimum interval between messages (seconds)")} valor={interval} onChange={campaignSetInterval} />
+        <Field id="p-dia" rotulo={t("Maximum per day")} valor={dailyCap} onChange={setDailyCap} />
+        <Field id="p-hora" rotulo={t("Maximum per hour")} valor={hourlyCap} onChange={setHourlyCap} />
         <div />
-        <Campo id="p-inicio" rotulo={t("Enviar só a partir das (hora)")} valor={inicio} onChange={setInicio} />
-        <Campo id="p-fim" rotulo={t("Parar de enviar às (hora)")} valor={fim} onChange={setFim} />
+        <Field id="p-inicio" rotulo={t("Send only starting at (time)")} valor={start} onChange={setStart} />
+        <Field id="p-fim" rotulo={t("Stop sending at (time)")} valor={end} onChange={setEnd} />
       </div>
 
       <p className="text-sm text-muted-foreground">
-        {t("A proteção do número — ritmo, janela e aquecimento que valem para tudo que sai por ele — fica em")}{" "}
+        {t("The number's protection — pace, window, and warm-up that apply to everything sent through it — lives in")}{" "}
         <Link href="/app/connections" className="underline">
-          {t("Conexões › Proteção de envio")}
+          {t("Connections › Send protection")}
         </Link>
         .
       </p>
@@ -137,148 +120,148 @@ function Padroes() {
       <div className="flex items-center gap-3">
         <Button
           size="sm"
-          disabled={salvar.isPending}
+          disabled={save.isPending}
           onClick={() =>
-            salvar.mutate({
-              atribuicao_horas: Number(atribuicao) || 72,
-              intervalo_segundos: num(intervalo),
-              teto_diario: num(tetoDia),
-              teto_horario: num(tetoHora),
-              janela_inicio_hora: num(inicio),
-              janela_fim_hora: num(fim),
+            save.mutate({
+              atribuicao_horas: Number(assignment) || 72,
+              intervalo_segundos: num(interval),
+              teto_diario: num(dailyCap),
+              teto_horario: num(hourlyCap),
+              janela_inicio_hora: num(start),
+              janela_fim_hora: num(end),
             })
           }
         >
-          {salvar.isPending ? t("Salvando…") : t("Salvar padrões")}
+          {save.isPending ? t("Saving…") : t("Save defaults")}
         </Button>
-        {salvar.isSuccess && !salvar.isPending && (
-          <span className="text-sm text-success-fg">{t("Padrões salvos.")}</span>
+        {save.isSuccess && !save.isPending && (
+          <span className="text-sm text-success-fg">{t("Defaults saved.")}</span>
         )}
       </div>
     </Card>
   );
 }
 
-function TextosSalvos() {
+function SavedTexts() {
   const t = useT();
-  const q = useTextosSalvos();
-  const salvar = useSalvarTexto();
-  const apagar = useApagarTexto();
-  const [nome, setNome] = useState("");
-  const [corpo, setCorpo] = useState("");
+  const q = useSavedTexts();
+  const save = useSaveText();
+  const remove = useDeleteText();
+  const [campaignName, setName] = useState("");
+  const [body, setBody] = useState("");
 
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="font-medium">{t("Textos salvos")}</h2>
+        <h2 className="font-medium">{t("Saved texts")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Copy que você reusa entre campanhas. Mudar um texto aqui não muda mensagem que já foi preparada nem que já foi enviada.")}
+          {t("Copy you reuse across campaigns. Changing a text here doesn't change a message that's already been prepared or already sent.")}
         </p>
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="t-nome">{t("Nome")}</Label>
-        <Input id="t-nome" value={nome} onChange={(e) => setNome(e.target.value)} placeholder={t("Ex.: Primeiro contato — produtor")} />
-        <Label htmlFor="t-corpo">{t("Texto")}</Label>
-        <Textarea id="t-corpo" rows={4} value={corpo} onChange={(e) => setCorpo(e.target.value)} />
+        <Label htmlFor="t-nome">{t("Name")}</Label>
+        <Input id="t-nome" value={campaignName} onChange={(e) => setName(e.target.value)} placeholder={t("E.g.: First contact — producer")} />
+        <Label htmlFor="t-corpo">{t("Text")}</Label>
+        <Textarea id="t-corpo" rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
         <Button
           size="sm"
-          disabled={nome.trim() === "" || corpo.trim() === "" || salvar.isPending}
+          disabled={campaignName.trim() === "" || body.trim() === "" || save.isPending}
           onClick={async () => {
-            await salvar.mutateAsync({ name: nome.trim(), body: corpo.trim() });
-            setNome("");
-            setCorpo("");
+            await save.mutateAsync({ name: campaignName.trim(), body: body.trim() });
+            setName("");
+            setBody("");
           }}
         >
-          {salvar.isPending ? t("Salvando…") : t("Salvar texto")}
+          {save.isPending ? t("Saving…") : t("Save text")}
         </Button>
       </div>
 
       <div className="divide-y divide-border">
-        {(q.data ?? []).map((texto) => (
-          <div key={texto.id} className="flex items-start justify-between gap-3 py-2">
+        {(q.data ?? []).map((text) => (
+          <div key={text.id} className="flex items-start justify-between gap-3 py-2">
             <div className="min-w-0">
-              <p className="font-medium">{texto.name}</p>
-              <p className="truncate text-sm text-muted-foreground">{texto.body}</p>
+              <p className="font-medium">{text.name}</p>
+              <p className="truncate text-sm text-muted-foreground">{text.body}</p>
             </div>
-            <Button size="sm" variant="outline" disabled={apagar.isPending} onClick={() => apagar.mutate(texto.id)}>
-              {t("Apagar")}
+            <Button size="sm" variant="outline" disabled={remove.isPending} onClick={() => remove.mutate(text.id)}>
+              {t("Delete")}
             </Button>
           </div>
         ))}
         {(q.data ?? []).length === 0 && !q.isLoading && (
-          <p className="py-2 text-sm text-muted-foreground">{t("Nenhum texto salvo ainda.")}</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("No saved text yet.")}</p>
         )}
       </div>
     </Card>
   );
 }
 
-function ListaDeExclusao() {
+function SuppressionList() {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
-  const q = useExclusoes();
-  const excluir = useExcluirNumero();
-  const tirar = useTirarDaExclusao();
-  const [telefone, setTelefone] = useState("");
-  const [motivo, setMotivo] = useState("");
+  const examplePhone = useExamplePhone();
+  const q = useExclusions();
+  const deleteItem = useExcludeNumber();
+  const removeItem = useRemoveFromExclusions();
+  const [phone, setPhone] = useState("");
+  const [reason, setReason] = useState("");
 
   return (
     <Card className="space-y-4 p-4">
       <div>
-        <h2 className="font-medium">{t("Lista de exclusão")}</h2>
+        <h2 className="font-medium">{t("Exclusion list")}</h2>
         <p className="text-sm text-muted-foreground">
-          {t("Números que nenhuma campanha alcança. Diferente de quem pediu para parar: aqui o atendimento continua normal se a pessoa escrever — isto é uma decisão sua, não dela.")}
+          {t("Numbers that no campaign reaches. Different from someone who asked to stop: here, support continues normally if the person writes in — this is your decision, not theirs.")}
         </p>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="space-y-2">
-          <Label htmlFor="x-tel">{t("Telefone com DDI e DDD")}</Label>
-          <Input id="x-tel" value={telefone} onChange={(e) => setTelefone(e.target.value)} placeholder={telefoneExemplo} />
+          <Label htmlFor="x-tel">{t("Phone with country and area code")}</Label>
+          <Input id="x-tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={examplePhone} />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="x-motivo">{t("Motivo (opcional)")}</Label>
-          <Input id="x-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} />
+          <Label htmlFor="x-motivo">{t("Reason (optional)")}</Label>
+          <Input id="x-motivo" value={reason} onChange={(e) => setReason(e.target.value)} />
         </div>
       </div>
       <Button
         size="sm"
-        disabled={telefone.trim() === "" || excluir.isPending}
+        disabled={phone.trim() === "" || deleteItem.isPending}
         onClick={async () => {
-          await excluir.mutateAsync({ address: telefone.trim(), reason: motivo.trim() || null });
-          setTelefone("");
-          setMotivo("");
+          await deleteItem.mutateAsync({ address: phone.trim(), reason: reason.trim() || null });
+          setPhone("");
+          setReason("");
         }}
       >
-        {excluir.isPending ? t("Salvando…") : t("Excluir das campanhas")}
+        {deleteItem.isPending ? t("Saving…") : t("Exclude from campaigns")}
       </Button>
 
       <div className="divide-y divide-border">
         {(q.data ?? []).map((e) => (
           <div key={e.id} className="flex items-center justify-between gap-3 py-2 text-sm">
             <span>
-              {/* Só os últimos dígitos: o número inteiro não volta do servidor. */}
-              {t("termina em")} {e.address_tail ?? "—"}
+                  {/* Only the last digits: the server does not return the complete number. */}
+              {t("ends in")} {e.address_tail ?? "—"}
               {e.reason ? ` · ${e.reason}` : ""}
             </span>
-            <Button size="sm" variant="outline" disabled={tirar.isPending} onClick={() => tirar.mutate(e.id)}>
-              {t("Tirar da lista")}
+            <Button size="sm" variant="outline" disabled={removeItem.isPending} onClick={() => removeItem.mutate(e.id)}>
+              {t("Remove from list")}
             </Button>
           </div>
         ))}
         {(q.data ?? []).length === 0 && !q.isLoading && (
-          <p className="py-2 text-sm text-muted-foreground">{t("Nenhum número excluído.")}</p>
+          <p className="py-2 text-sm text-muted-foreground">{t("No numbers excluded.")}</p>
         )}
       </div>
     </Card>
   );
 }
 
-function Campo({
+function Field({
   id,
-  rotulo,
-  valor,
+  rotulo: label,
+  valor: value,
   onChange,
 }: {
   id: string;
@@ -288,19 +271,19 @@ function Campo({
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{rotulo}</Label>
-      <Input id={id} type="number" min={0} value={valor} onChange={(e) => onChange(e.target.value)} />
+      <Label htmlFor={id}>{label}</Label>
+      <Input id={id} type="number" min={0} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
 
-function txt(valor: number | null): string {
-  return valor === null || valor === undefined ? "" : String(valor);
+function txt(value: number | null): string {
+  return value === null || value === undefined ? "" : String(value);
 }
 
-function num(valor: string): number | null {
-  const limpo = valor.trim();
-  if (limpo === "") return null;
-  const n = Number(limpo);
+function num(value: string): number | null {
+  const trimmed = value.trim();
+  if (trimmed === "") return null;
+  const n = Number(trimmed);
   return Number.isFinite(n) ? n : null;
 }

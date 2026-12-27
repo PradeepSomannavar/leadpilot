@@ -1,12 +1,6 @@
 /**
- * GET /api/v1/voip/trunk — configuração do trunk SIP da org ativa (manager+),
- *                           via view segura (nunca expõe a senha cifrada).
- * PUT /api/v1/voip/trunk — cria ou atualiza (admin). Uma linha por
- *                           organização (upsert em organization_id).
- *
- * Aplicar no Asterisk (asterisk/pjsip.conf) continua MANUAL nesta fase — ver
- * migration 0349. `password` no body é opcional numa atualização (mantém a
- * senha já cifrada se omitida), obrigatório na primeira vez.
+ * GET /api/v1/voip/trunk — the active organization's SIP trunk settings (manager+),
+ * through a secure view that never exposes the encrypted password. …
  */
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { randomUUID } from "node:crypto";
@@ -17,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { guardarTrunk } from "@/lib/voip/guardar-trunk";
+import { saveTrunk } from "@/lib/voip/store-trunk";
 
 export const dynamic = "force-dynamic";
 
@@ -46,18 +40,15 @@ export async function GET(): Promise<Response> {
     .eq("organization_id", activeOrg.orgId)
     .maybeSingle();
 
-  if (error) return fail("internal_error", "Erro ao consultar o trunk SIP.", 500, { requestId });
+  if (error) return fail("internal_error", "Error querying the SIP trunk.", 500, { requestId });
   return ok(data ?? null, { requestId });
 }
 
 export async function PUT(req: NextRequest): Promise<Response> {
-  // Guarda de EFEITO do acompanhamento administrativo, ANTES do RBAC e do
-  // client de service role: quem está só ACOMPANHANDO a organização de outra
-  // pessoa não escreve por ela. Sem esta linha, um acompanhamento somente
-  // leitura originava ligação, cadastrava número e trocava a credencial do
-  // tronco — em nome do cliente, com a trilha apontando para ele.
-  const acompanhamentoNegado = await requireSupportWrite();
-  if (acompanhamentoNegado) return acompanhamentoNegado;
+  // Administrative support EFFECT guard, BEFORE RBAC and the
+  // service role client:
+  const supportWriteDenied = await requireSupportWrite();
+  if (supportWriteDenied) return supportWriteDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "voip_trunk_settings" });
@@ -68,16 +59,16 @@ export async function PUT(req: NextRequest): Promise<Response> {
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", "Body JSON inválido.", 400, { requestId });
+    return fail("invalid_request", "Invalid JSON body.", 400, { requestId });
   }
 
   const parsed = putSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", "Campos inválidos.", 422, { requestId, details: parsed.error.flatten() });
+    return fail("validation_failed", "Invalid fields.", 422, { requestId, details: parsed.error.flatten() });
   }
   const input = parsed.data;
 
-  const guardado = await guardarTrunk({
+  const stored = await saveTrunk({
     admin: createAdminClient(),
     orgId: activeOrg.orgId,
     userId: authUser.id,
@@ -89,13 +80,13 @@ export async function PUT(req: NextRequest): Promise<Response> {
     isActive: input.is_active,
   });
 
-  if (!guardado.ok) {
-    if (guardado.motivo === "senha_obrigatoria_na_criacao") {
-      return fail("password_required", "Senha é obrigatória ao cadastrar o trunk pela primeira vez.", 422, {
+  if (!stored.ok) {
+    if (stored.motivo === "senha_obrigatoria_na_criacao") {
+      return fail("password_required", "A password is required when adding the trunk for the first time.", 422, {
         requestId,
       });
     }
-    return fail("internal_error", "Erro ao salvar o trunk SIP.", 500, { requestId, details: guardado.detalhe });
+    return fail("internal_error", "Error saving the SIP trunk.", 500, { requestId, details: stored.detalhe });
   }
 
   const { data: created } = await createAdminClient()

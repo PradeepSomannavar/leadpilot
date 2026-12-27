@@ -1,14 +1,4 @@
-/**
- * Remover um item da comanda.
- *
- * ⚠️ ESTE É O ÚNICO DELETE DO MÓDULO, e ele é legítimo: um item de comanda
- * ABERTA ainda não virou nada. Não há lançamento, não há comissão, não há ponto
- * de fidelidade — a finalização é que cria os três. Tirar um item digitado
- * errado antes de fechar é correção, não reescrita do passado.
- *
- * Depois de finalizada, o caminho é o ESTORNO. O guard abaixo é o que separa os
- * dois casos, e sem ele o mesmo verbo apagaria história.
- */
+/** Remove an item from the tab. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -17,7 +7,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,11 +17,10 @@ type Ctx = { params: Promise<{ id: string; itemId: string }> };
 
 export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
-  // #1907 item 4 — comanda é MÓDULO DE TABELA: sem `modulos_instalados` a
-  // linha ativa as cinco tabelas não existem e a rota não existe. 404,
-  // mesmo molde da cobrança desligada (falha fechada, dois lados).
+  // #1907 item 4 — a tab is a TABLE MODULE: without `modulos_instalados` the
+  // active row, the five tables don't exist and the route doesn't exist.
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "financeiro"))) return fail("not_found", "Not found", 404, { requestId });
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -41,26 +30,25 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
   const { id, itemId } = await ctx.params;
   const supabase = await createClient();
 
-  const { data: comanda } = await supabase
+  const { data: tab } = await supabase
     .from("sales")
     .select("id, status, number")
     .eq("id", id)
     .maybeSingle();
-  if (!comanda) return fail("not_found", "Comanda não encontrada.", 404, { requestId });
-  if (comanda.status !== "open") {
+  if (!tab) return fail("not_found", "Tab not found.", 404, { requestId });
+  if (tab.status !== "open") {
     return fail(
       "conflict",
-      comanda.status === "finalized"
-        ? "Comanda já finalizada. Para desfazer, use o estorno."
-        : "Comanda cancelada não aceita alteração.",
+      tab.status === "finalized"
+        ? "Tab already closed. To undo it, use the reversal."
+        : "A canceled tab can't be changed.",
       409,
       { requestId },
     );
   }
 
-  // `sale_id` no filtro além do `id`: sem ele, um itemId de OUTRA comanda da
-  // mesma organização seria apagado por esta rota, e a RLS não veria problema
-  // nenhum — as duas linhas pertencem ao mesmo tenant.
+  // `sale_id` in the filter besides `id`: without it, an itemId from ANOTHER tab of
+  // the same organization would be deleted by this route, and RLS wouldn't see a problem …
   const { data, error } = await supabase
     .from("sale_items")
     .delete()
@@ -70,14 +58,14 @@ export async function DELETE(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .maybeSingle();
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", "Item não encontrado nesta comanda.", 404, { requestId });
+  if (!data) return fail("not_found", "Item not found in this tab.", 404, { requestId });
 
   await audit({
     action: "comanda.item_removido",
     resourceType: "sale",
     resourceId: id,
     requestId,
-    metadata: { number: comanda.number, item_id: itemId },
+    metadata: { number: tab.number, item_id: itemId },
   });
 
   return ok({ id: itemId, removed: true }, { requestId });

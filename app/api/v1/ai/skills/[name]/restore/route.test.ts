@@ -29,7 +29,7 @@ function mockAuthzOk() {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -39,7 +39,7 @@ function mockAuthzOk() {
   });
 }
 
-function adminStub(versao: { id: string } | null) {
+function adminStub(version: { id: string } | null) {
   return {
     from() {
       const b = {
@@ -50,7 +50,7 @@ function adminStub(versao: { id: string } | null) {
           return b;
         },
         async maybeSingle() {
-          return { data: versao, error: null };
+          return { data: version, error: null };
         },
       };
       return b;
@@ -75,7 +75,7 @@ vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
 beforeEach(() => vi.clearAllMocks());
 
 describe("POST /api/v1/ai/skills/[name]/restore", () => {
-  it("sem auth → repassa authz.response", async () => {
+  it("no auth → forwards authz.response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -87,7 +87,7 @@ describe("POST /api/v1/ai/skills/[name]/restore", () => {
     expect(res.status).toBe(401);
   });
 
-  it("versão não pertence à org/nome → 404, sem mover ponteiro", async () => {
+  it("version doesn't belong to the org/name → 404, without moving the pointer", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(adminStub(null) as never);
     const { POST } = await import("./route");
@@ -98,7 +98,7 @@ describe("POST /api/v1/ai/skills/[name]/restore", () => {
     expect(setSkillPointer).not.toHaveBeenCalled();
   });
 
-  it("sucesso → move o ponteiro e audita ai.skill_restored", async () => {
+  it("success → moves the pointer and audits ai.skill_restored", async () => {
     mockAuthzOk();
     vi.mocked(createAdminClient).mockReturnValue(adminStub({ id: VERSION_ID }) as never);
     vi.mocked(setSkillPointer).mockResolvedValue(undefined as never);
@@ -116,7 +116,7 @@ describe("POST /api/v1/ai/skills/[name]/restore", () => {
     );
   });
 
-  it("body inválido → 422", async () => {
+  it("invalid body → 422", async () => {
     mockAuthzOk();
     const { POST } = await import("./route");
     const res = await POST(req({ version_id: "não-uuid" }), {

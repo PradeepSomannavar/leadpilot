@@ -1,12 +1,3 @@
-/**
- * `?lead=` com o quadro já no cache (#2995).
- *
- * O staleTime global é de 30 s. Quem está no quadro, vai para a ficha do
- * contato e clica em "Abrir negócio" volta com o quadro FRESCO no cache: sem
- * buscar de novo, o `?lead=` nunca chega à rota, o negócio encerrado antigo não
- * vem e o dossiê não abre. A prova de tela por `page.goto` (cache vazio) não
- * alcança esse caminho; este teste alcança.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -18,42 +9,42 @@ vi.mock("@/lib/api/client", () => ({ apiClient: { get } }));
 vi.mock("@/hooks/realtime/useRealtimeChannel", () => ({
   useRealtimeChannel: () => ({ status: "SUBSCRIBED", ultimaEntrega: null }),
 }));
-vi.mock("@/hooks/realtime/useRefetchDeSeguranca", () => ({
-  useRefetchDeSeguranca: () => undefined,
+vi.mock("@/hooks/realtime/useSecurityRefetch", () => ({
+  useSafetyRefetch: () => undefined,
 }));
 
-import { chaveDoQuadro, useBoard } from "@/hooks/kanban/useBoard";
+import { boardKey, useBoard } from "@/hooks/kanban/useBoard";
 import { makeQueryClient } from "@/lib/query/client";
 
 const PIPE = "pipe-1";
 
-function clienteComQuadroFresco(): QueryClient {
+function clientWithFreshBoard(): QueryClient {
   const qc = makeQueryClient();
-  qc.setQueryData(chaveDoQuadro(PIPE), { pipeline: { id: PIPE }, stages: [], leads: [] });
+  qc.setQueryData(boardKey(PIPE), { pipeline: { id: PIPE }, stages: [], leads: [] });
   return qc;
 }
 
-function envolver(qc: QueryClient) {
+function wrap(qc: QueryClient) {
   return ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
 }
 
-describe("useBoard — `?lead=` com o quadro no cache", () => {
-  it("⭐ busca de novo, com o `?lead=`, mesmo com o quadro fresco no cache", async () => {
+describe("useBoard — `?lead=` with the board cached", () => {
+  it("⭐ fetches again with `?lead=` even when a fresh board is cached", async () => {
     get.mockReset().mockResolvedValue({ data: { pipeline: { id: PIPE }, stages: [], leads: [] } });
 
-    renderHook(() => useBoard(PIPE, "perdido-90"), { wrapper: envolver(clienteComQuadroFresco()) });
+    renderHook(() => useBoard(PIPE, "perdido-90"), { wrapper: wrap(clientWithFreshBoard()) });
 
     await waitFor(() => expect(get).toHaveBeenCalledTimes(1));
     expect(get).toHaveBeenCalledWith(`/api/v1/pipelines/${PIPE}/board?lead=perdido-90`);
   });
 
-  it("sem `?lead=`, o quadro fresco segue vindo do cache — a leitura de hoje", async () => {
+  it("without `?lead=`, the fresh board still comes from cache — current behavior", async () => {
     get.mockReset().mockResolvedValue({ data: { pipeline: { id: PIPE }, stages: [], leads: [] } });
 
     const { result } = renderHook(() => useBoard(PIPE), {
-      wrapper: envolver(clienteComQuadroFresco()),
+      wrapper: wrap(clientWithFreshBoard()),
     });
 
     await waitFor(() => expect(result.current.data).toBeDefined());

@@ -1,12 +1,6 @@
 /**
- * GET /api/v1/admin/tenants/[id]/members — quem pertence ao tenant, com o
- * e-mail de LOGIN de cada pessoa.
- *
- * O "e-mail do tenant" não é coluna de `organizations` (a única ali é
- * `dpo_email`, o encarregado LGPD): é o e-mail com que cada membro entra, e ele
- * mora só em `auth.users`. Por isso a lista junta `user_organizations` (papel,
- * situação do vínculo) com o GoTrue (e-mail, último acesso) — é daqui que a tela
- * oferece a troca de e-mail de quem se cadastrou com o endereço errado.
+ * GET /api/v1/admin/tenants/[id]/members — who belongs to the tenant, with
+ * each member's LOGIN email address.
  */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
@@ -14,10 +8,10 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export interface MembroDoTenant {
+export interface TenantMember {
   user_id: string;
   email: string | null;
   role: string;
@@ -35,15 +29,15 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     return fail("not_found", "Tenant not found", 404, { requestId });
   }
 
-  let atorId: string;
+  let actorId: string;
   try {
-    atorId = (await requirePlatformAdmin()).user.id;
+    actorId = (await requirePlatformAdmin()).user.id;
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
-  const [{ data: org }, { data: vinculos, error }] = await Promise.all([
+  const [{ data: org }, { data: memberships, error }] = await Promise.all([
     admin.from("organizations").select("id, created_by").eq("id", id).maybeSingle(),
     admin
       .from("user_organizations")
@@ -54,7 +48,7 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   if (!org) return fail("not_found", "Tenant not found", 404, { requestId });
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  const ids = (vinculos ?? []).map((v) => v.user_id as string);
+  const ids = (memberships ?? []).map((v) => v.user_id as string);
   const { data: admins } = ids.length
     ? await admin
         .from("platform_admins")
@@ -64,8 +58,8 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     : { data: [] as { user_id: string }[] };
   const deAdmins = new Set((admins ?? []).map((a) => a.user_id as string));
 
-  const membros: MembroDoTenant[] = await Promise.all(
-    (vinculos ?? []).map(async (v) => {
+  const memberRows: TenantMember[] = await Promise.all(
+    (memberships ?? []).map(async (v) => {
       const { data } = await admin.auth.admin.getUserById(v.user_id as string);
       return {
         user_id: v.user_id as string,
@@ -80,19 +74,19 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     }),
   );
 
-  // A lista expõe e-mails (dado pessoal) de uma organização a quem não é dela:
-  // a leitura fica registrada, como a do detalhe do tenant.
+  // The list exposes organization email addresses (personal data) to someone
+  // outside it, so log the read as for the tenant detail.
   void audit({
     action: "platform_admin.tenant_members_viewed",
-    actorUserId: atorId,
+    actorUserId: actorId,
     actingAsPlatformAdmin: true,
     bypassedRls: true,
     organizationId: id,
     resourceType: "organization",
     resourceId: id,
     requestId,
-    metadata: { quantidade: membros.length },
+    metadata: { quantidade: memberRows.length },
   });
 
-  return ok({ members: membros }, { requestId });
+  return ok({ members: memberRows }, { requestId });
 }

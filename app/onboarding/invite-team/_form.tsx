@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/select";
 import { sendOnboardingInvites } from "@/app/actions/onboarding/sendOnboardingInvites";
 import { ROLES, type Role } from "@/lib/schemas/team";
-import { ROTULO_DO_PAPEL } from "@/lib/auth/types";
+import { ROLE_LABEL } from "@/lib/auth/types";
 
 export function InviteTeamForm() {
   const t = useT();
@@ -30,7 +30,7 @@ export function InviteTeamForm() {
     startTransition(async () => {
       if (skip) {
         const res = await sendOnboardingInvites({ invitations: [], skip: true });
-        if (res && !res.ok) toast.error(`${t("Falha:")} ${res.error}`);
+        if (res && !res.ok) toast.error(`${t("Failure:")} ${res.error}`);
         return;
       }
       const emails = Array.from(
@@ -42,18 +42,18 @@ export function InviteTeamForm() {
         ),
       );
       if (emails.length === 0) {
-        toast.error(t("Adicione ao menos um email ou clique em Pular."));
+        toast.error(t("Add at least one email or click Skip."));
         return;
       }
       if (emails.length > 20) {
-        toast.error(t("Máximo 20 emails por convite."));
+        toast.error(t("Maximum 20 emails per invite."));
         return;
       }
       const res = await sendOnboardingInvites({
         invitations: emails.map((email) => ({ email, role })),
       });
       if (res && !res.ok) {
-        toast.error(`${t("Falha:")} ${res.error}`);
+        toast.error(`${t("Failure:")} ${res.error}`);
         return;
       }
       if (res && res.ok && res.undelivered?.length) {
@@ -61,7 +61,7 @@ export function InviteTeamForm() {
         // admin mandar por conta própria — nunca fingir que o email saiu.
         setUndelivered(res.undelivered);
         toast.warning(
-          `${res.failed} ${t("convite(s) não puderam ser enviados por email. Copie os links abaixo e envie você mesmo.")}`,
+          `${res.failed} ${t("invite(s) couldn't be sent by email. Copy the links below and send them yourself.")}`,
         );
       }
       // sucesso total redireciona no server action
@@ -71,18 +71,18 @@ export function InviteTeamForm() {
   return (
     <div className="space-y-4 rounded-lg border bg-background p-6">
       <div className="space-y-2">
-        <Label htmlFor="emails">{t("E-mail de quem vai trabalhar com ele")}</Label>
+        <Label htmlFor="emails">{t("Email of who'll work with it")}</Label>
         <Textarea
           id="emails"
           value={emailsRaw}
           onChange={(e) => setEmailsRaw(e.target.value)}
           rows={6}
-          placeholder={"alice@empresa.com\nbob@empresa.com"}
+          placeholder={"alice@company.com\nbob@company.com"}
         />
       </div>
 
       <div className="space-y-2">
-        <Label htmlFor="role">{t("O que essas pessoas podem fazer")}</Label>
+        <Label htmlFor="role">{t("What these people can do")}</Label>
         <Select value={role} onValueChange={(v) => setRole(v as Role)}>
           <SelectTrigger id="role">
             <SelectValue />
@@ -95,7 +95,7 @@ export function InviteTeamForm() {
             */}
             {ROLES.map((r) => (
               <SelectItem key={r} value={r}>
-                {t(ROTULO_DO_PAPEL[r])}
+                {t(ROLE_LABEL[r])}
               </SelectItem>
             ))}
           </SelectContent>
@@ -106,7 +106,7 @@ export function InviteTeamForm() {
         <div className="space-y-3 rounded-md border border-amber-300/60 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-950/20">
           <p className="text-sm font-medium">
             {t(
-              "Esta instalação não envia e-mail. Os convites estão prontos — copie o link de cada pessoa e mande por onde você já fala com ela:",
+              "This installation doesn't send email. The invites are ready — copy each person's link and send it through however you already talk to them:",
             )}
           </p>
           <ul className="space-y-2">
@@ -122,19 +122,19 @@ export function InviteTeamForm() {
                   variant="outline"
                   onClick={() => {
                     void copyToClipboard(u.accept_url).then((ok) => {
-                      if (ok) toast.success(t("Link copiado."));
-                      else toast.error(t("Não consegui copiar — selecione e copie o link manualmente."));
+                      if (ok) toast.success(t("Link copied."));
+                      else toast.error(t("Couldn't copy — select and copy the link manually."));
                     });
                   }}
                 >
-                  {t("Copiar link")}
+                  {t("Copy link")}
                 </Button>
               </li>
             ))}
           </ul>
           <div className="flex sm:justify-end">
             <Button type="button" onClick={() => (window.location.href = "/onboarding")} className="w-full sm:w-auto">
-              {t("Continuar")}
+              {t("Continue")}
             </Button>
           </div>
         </div>
@@ -142,10 +142,10 @@ export function InviteTeamForm() {
 
       <div className="flex flex-wrap justify-between gap-2 pt-2">
         <Button type="button" variant="ghost" disabled={pending} onClick={() => submit(true)}>
-          {t("Pular por enquanto")}
+          {t("Skip for now")}
         </Button>
         <Button type="button" disabled={pending} onClick={() => submit(false)}>
-          {pending ? t("Enviando...") : t("Enviar convites")}
+          {pending ? t("Sending...") : t("Send invites")}
         </Button>
       </div>
     </div>

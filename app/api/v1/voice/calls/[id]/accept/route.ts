@@ -1,6 +1,4 @@
-/**
- * POST /api/v1/voice/calls/[id]/accept — atende uma chamada recebida (§5.2).
- */
+/** POST /api/v1/voice/calls/[id]/accept — answers an incoming call (§5.2). */
 import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";
@@ -17,10 +15,10 @@ export async function POST(
   _req: Request,
   { params }: { params: Promise<{ id: string }> },
 ): Promise<Response> {
-  // Acompanhamento administrativo somente-leitura não liga, não atende, não
-  // desliga e não pareia: o efeito é do tenant, não de quem observa.
-  const suporteNegado = await requireSupportWrite();
-  if (suporteNegado) return suporteNegado;
+  // Read-only administrative oversight does not call, answer,
+  // end or pair: the effect belongs to the tenant, not to the observer.
+  const supportDenied = await requireSupportWrite();
+  if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const { id } = await params;
@@ -30,41 +28,34 @@ export async function POST(
   const { user, org: activeOrg } = authz;
 
   const wacalls = getWacallsClient();
-  if (!wacalls) return fail("wacalls_not_configured", "Chamada de voz não configurada.", 503, { requestId });
+  if (!wacalls) return fail("wacalls_not_configured", "Voice calls aren't set up.", 503, { requestId });
 
   const supabase = await createClient();
   const call = await resolveVoiceCall(supabase, activeOrg.orgId, id);
-  if (!call) return fail("not_found", "Chamada não encontrada.", 404, { requestId });
+  if (!call) return fail("not_found", "Call not found.", 404, { requestId });
 
-  // Já conectada COM ESTA PESSOA na linha: atender de novo é o mesmo desfecho,
-  // e responder sucesso é honesto. Já conectada com OUTRA pessoa é o caso
-  // abaixo — e não é sucesso nenhum.
+  // Already connected WITH THIS PERSON on the line: answering again is the same outcome,
+  // and replying success is honest.
   if (call.status === "connected" && call.ownerUserId === user.id) {
     return ok({ id, status: "connected" }, { requestId });
   }
   if (call.ownerUserId && call.ownerUserId !== user.id) {
-    return fail("voice_call_taken", "Outra pessoa já atendeu esta chamada.", 409, { requestId });
+    return fail("voice_call_taken", "Someone else already answered this call.", 409, { requestId });
   }
 
   try {
     await wacalls.acceptCall(call.wacallsSessionId, call.wacallsCallId, user.id);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    // 409 DEIXA DE VIRAR SUCESSO.
-    //
-    // O upstream responde 409 quando outro operador ganhou a corrida pela mesma
-    // chamada. Traduzir isso em `ok({status:"connected"})` fazia quem PERDEU
-    // ver "conectado" na tela enquanto o áudio ia para o colega: a pessoa
-    // falava sozinha, com o painel de chamada em andamento aberto na frente
-    // dela. Perder a corrida é um desfecho legítimo e tem de ser dito.
+    // 409 STOPS BECOMING SUCCESS.
     if (msg.includes("409") || msg.includes("already")) {
-      return fail("voice_call_taken", "Outra pessoa já atendeu esta chamada.", 409, { requestId });
+      return fail("voice_call_taken", "Someone else already answered this call.", 409, { requestId });
     }
     return fail("wacalls_error", wacallsFriendlyError(err), 502, { requestId });
   }
 
-  // Quem atendeu assina — antes de responder, e sem esperar o SSE: é este
-  // `owner_user_id` que decide de quem é o painel e quem pode desligar.
+  // Whoever answered signs — before responding, and without waiting for the SSE: it is this
+  // `owner_user_id` that decides whose panel it is and who can hang up.
   await supabase
     .from("voice_calls")
     .update({ owner_user_id: user.id })

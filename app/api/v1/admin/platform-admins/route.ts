@@ -1,21 +1,17 @@
 import { type NextRequest } from "next/server";
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { comIdDaRequisicao, fail, ok } from "@/lib/api/wrappers";
+import { withRequestId, fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { randomUUID } from "node:crypto";
 
-// ---------------------------------------------------------------------------
 // T-04 (Spec 01 §3.4): platform_admins is managed exclusively by DBA via SQL.
 // This route is strictly READ-ONLY. POST/PATCH/DELETE return 405 explicitly.
-// ---------------------------------------------------------------------------
 
 const T04_MESSAGE =
-  "platform_admins é gerenciado exclusivamente via DBA (Spec 01 §3.4 T-04)";
+  "platform_admins is managed only through the DBA (Spec 01 §3.4 T-04)";
 
-// ---------------------------------------------------------------------------
 // GET /api/v1/admin/platform-admins
-// ---------------------------------------------------------------------------
 
 export async function GET(_req: NextRequest) {
   const requestId = randomUUID();
@@ -24,18 +20,12 @@ export async function GET(_req: NextRequest) {
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
 
   // Step 1: fetch all platform_admins rows.
-  //
-  // SEM `id` no select: a tabela não tem essa coluna — a chave primária é
-  // `user_id` (um usuário é admin no máximo uma vez). Pedir `id` fazia o
-  // PostgREST responder 42703 "column platform_admins.id does not exist" → 400,
-  // e a rota devolvia 500 em toda requisição. Era o PRIMEIRO erro da rota: ela
-  // abortava aqui e nunca chegava na resolução de emails.
   const { data: paRows, error: paError } = await admin
     .from("platform_admins")
     .select(
@@ -72,16 +62,6 @@ export async function GET(_req: NextRequest) {
   const allUserIds = Array.from(userIdSet);
 
   // Step 3: resolve emails via the Auth Admin API.
-  //
-  // NÃO dá para consultar `auth.users` pelo PostgREST: `auth` não está entre os
-  // schemas expostos (`supabase/config.toml` expõe `public`, `storage` e
-  // `graphql_public`), então `.schema("auth")` devolve PGRST106 ("Invalid
-  // schema: auth") e esta rota inteira virava 500 — a tela mostrava "Erro ao
-  // carregar platform admins" mesmo com o service role correto. A Admin API
-  // fala com o GoTrue direto e não depende do schema exposto.
-  //
-  // Um request por id, e não uma varredura do diretório: aqui N são os platform
-  // admins mais quem concedeu/revogou o grant — unidades, não a base inteira.
   type AuthUser = {
     id: string;
     email: string | null;
@@ -92,15 +72,11 @@ export async function GET(_req: NextRequest) {
     allUserIds.map(async (uid) => {
       const { data, error } = await admin.auth.admin.getUserById(uid);
       if (error) {
-        // Só 404/user_not_found é "esse usuário não existe" — aí o grant é
-        // órfão (o Auth deletou o usuário, o grant não some sozinho) e a linha
-        // sai com email null. Qualquer outro erro é indisponibilidade: o
-        // GoTrue devolve AuthRetryableFetchError SEM lançar em 504/500/socket
-        // fechado, e engolir isso publicava uma tela de admins sem e-mail
-        // nenhum como se fosse o estado real da instalação.
-        const naoExiste =
+        // Only 404/user_not_found means "this user does not exist". The grant
+        // is then orphaned (Auth deleted the user but the grant persists) and the row remains.
+        const userNotFound =
           error.status === 404 || error.code === "user_not_found";
-        if (!naoExiste) return { unavailable: error.message } as const;
+        if (!userNotFound) return { unavailable: error.message } as const;
         return null;
       }
       if (!data?.user) return null;
@@ -118,7 +94,7 @@ export async function GET(_req: NextRequest) {
       r !== null && "unavailable" in r,
   );
   if (indisponivel) {
-    return fail("upstream_unavailable", "Auth indisponível", 503, {
+    return fail("upstream_unavailable", "Auth unavailable", 503, {
       requestId,
       details: indisponivel.unavailable,
     });
@@ -137,8 +113,8 @@ export async function GET(_req: NextRequest) {
     const revokedByUser = pa.revoked_by ? authMap.get(pa.revoked_by) : null;
 
     return {
-      // O front usa `id` como key do React. Como a PK da tabela é `user_id` e
-      // ele já é único por linha, serve de identidade sem inventar coluna.
+      // The frontend uses `id` as the React key. The table's primary key is
+      // `user_id`, already unique per row, so no new column is needed.
       id: pa.user_id,
       user_id: pa.user_id,
       user_email: targetUser?.email ?? null,
@@ -170,13 +146,11 @@ export async function GET(_req: NextRequest) {
   return ok(data, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // T-04 enforcement: POST / PATCH / DELETE return 405 explicitly
-// ---------------------------------------------------------------------------
 
 function methodNotAllowed(req: NextRequest) {
-  // #4107: o 405 também é resposta sob /api/ e leva o id da requisição.
-  return comIdDaRequisicao(
+  // #4107: the 405 is also an /api/ response and carries the request ID.
+  return withRequestId(
     new Response(
       JSON.stringify({
         error: {

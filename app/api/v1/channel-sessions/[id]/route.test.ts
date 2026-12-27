@@ -1,39 +1,27 @@
-/**
- * A rota que EXCLUI um canal — a única deste módulo que destrói coisa.
- *
- * O dublê aplica os filtros `eq`/`is` de verdade e conta as linhas de verdade,
- * como o de `app/api/v1/pipelines/**`. Um stub de contagem fixa deixaria "canal
- * de outra organização → 404" e "o roteador de IA impede o hard delete" passarem
- * mesmo com o `eq("organization_id", …)` apagado da rota: mediria o dublê.
- *
- * Ele também registra CADA escrita com seus filtros e a ORDEM das chamadas ao
- * transporte, porque três garantias aqui são sobre a emissão em si — "nenhuma
- * escrita quando é 404", "revoga ANTES de mexer no banco" e "arquivar não apaga".
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { loadAuthUser, orgAtivaSemPortao } from "@/lib/auth/server";
+import { loadAuthUser, activeOrganizationWithoutGate } from "@/lib/auth/server";
 import type { AuthUser } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getWahaClient } from "@/lib/waha/client";
-import { apagarAssinaturaSocial } from "@/lib/channels/social/store";
+import { deleteSocialSubscription } from "@/lib/channels/social/store";
 import { logger } from "@/lib/logger";
 import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
-// `orgAtivaDaApi` REAL (sobre o `orgAtivaSemPortao` mockado): é ela que decide o 403 da org suspensa.
+// `orgAtivaDaApi` is REAL (over the mocked `activeOrganizationWithoutGate`): it decides the 403 for a suspended organization.
 vi.mock("@/lib/auth/require-role", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   requireRole: vi.fn(),
 }));
 vi.mock("@/lib/auth/server", () => ({
   loadAuthUser: vi.fn(),
-  orgAtivaSemPortao: vi.fn(),
-  mfaEmDivida: vi.fn(async () => false),
+  activeOrganizationWithoutGate: vi.fn(),
+  isMfaOutstanding: vi.fn(async () => false),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
@@ -42,55 +30,48 @@ vi.mock("@/lib/waha/client", () => ({
   getWahaClient: vi.fn(),
   wahaFriendlyError: (m: string) => m,
 }));
-// A assinatura do Zernio morre no provedor, não no dublê de banco: aqui só
-// interessa que a rota PEÇA para apagar antes de mexer na linha — apagar de
-// verdade é do módulo, coberto em `lib/channels/social/apagar-assinatura.test.ts`.
-vi.mock("@/lib/channels/social/store", () => ({ apagarAssinaturaSocial: vi.fn() }));
-// A credencial da linha chega CIFRADA: aqui só interessa que a rota peça para
-// decifrar a coluna intacta — decifrar de verdade é do módulo, não desta rota.
+vi.mock("@/lib/channels/social/store", () => ({ deleteSocialSubscription: vi.fn() }));
+// The row's credential arrives ENCRYPTED: this only checks that the route asks to
+// decrypt the untouched column — actual decryption belongs to the module, not this route.
 vi.mock("@/lib/webhooks/secrets", async (importOriginal) => {
   const real = (await importOriginal()) as Record<string, unknown>;
   return { ...real, decryptWebhookSecret: vi.fn() };
 });
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CANAL = "44444444-4444-4444-8444-444444444444";
+const CHANNEL = "44444444-4444-4444-8444-444444444444";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-interface Escrita {
+interface Write {
   tipo: "update" | "delete";
   table: string;
-  patch: Linha | null;
+  patch: Row | null;
   filtros: Array<[string, unknown]>;
 }
 
-interface Registro {
-  escritas: Escrita[];
-  /** Ordem observável de TUDO que tem efeito colateral (transporte + banco). */
+interface DbRecord {
+  escritas: Write[];
+  /** Observable order of EVERYTHING with side effects (transport + database). */
   eventos: string[];
-  /**
-   * O que sobrou em cada tabela — para afirmar o EFEITO, e não só a chamada.
-   * Sem isso, "o aviso foi resolvido" viraria "alguém chamou update".
-   */
-  linhas: (table: string) => Linha[];
+  linhas: (table: string) => Row[];
 }
 
 interface DbOpts {
-  /** Linhas de `channel_sessions`. Default: um canal pareado por QR, da ORG. */
-  sessions?: Linha[];
-  /** Demais tabelas, por nome — é o que a contagem de impacto lê. */
-  rows?: Record<string, Linha[]>;
+  /** `channel_sessions` rows. Default: one QR-paired channel from the ORG. */
+  sessions?: Row[];
+  /** Other tables, by name — this is what the impact count reads. */
+  rows?: Record<string, Row[]>;
   readError?: (table: string) => { code?: string; message: string } | null;
-  /** Erro do banco na n-ésima escrita (1-based), como o PostgREST devolveria. */
+  /** Database error on the nth write (1-based), as PostgREST would return it. */
   writeError?: (n: number, table: string) => { code?: string; message: string } | null;
 }
 
-function canal(over: Linha = {}): Linha {
+function channel(over: Row = {}): Row {
   return {
-    id: CANAL,
+    id: CHANNEL,
     organization_id: ORG,
     provider: "waha",
     waha_session_name: "org_2222_abc",
@@ -102,17 +83,17 @@ function canal(over: Linha = {}): Linha {
   };
 }
 
-function makeDb(opts: DbOpts = {}): Registro {
-  const registro: Registro = {
+function makeDb(opts: DbOpts = {}): DbRecord {
+  const record: DbRecord = {
     escritas: [],
     eventos: [],
-    linhas: (t) => tabelas[t] ?? [],
+    linhas: (t) => tables[t] ?? [],
   };
-  const tabelas: Record<string, Linha[]> = {
-    channel_sessions: opts.sessions ?? [canal()],
+  const tables: Record<string, Row[]> = {
+    channel_sessions: opts.sessions ?? [channel()],
     ...(opts.rows ?? {}),
   };
-  let nEscritas = 0;
+  let writeCount = 0;
 
   class Q implements PromiseLike<unknown> {
     private filtros: Array<[string, unknown]> = [];
@@ -126,7 +107,7 @@ function makeDb(opts: DbOpts = {}): Registro {
     constructor(
       private readonly table: string,
       private readonly op: "select" | "update" | "delete",
-      private readonly patch: Linha | null = null,
+      private readonly patch: Row | null = null,
     ) {}
 
     select(_cols?: string, o?: { count?: string; head?: boolean }): this {
@@ -159,9 +140,9 @@ function makeDb(opts: DbOpts = {}): Registro {
       return this;
     }
 
-    private casam(): Linha[] {
-      const linhas = tabelas[this.table] ?? [];
-      return linhas.filter((l) => this.filtros.every(([c, v]) => (l[c] ?? null) === v)
+    private casam(): Row[] {
+      const rows = tables[this.table] ?? [];
+      return rows.filter((l) => this.filtros.every(([c, v]) => (l[c] ?? null) === v)
         && this.inclusoes.every(([c, values]) => values.includes(l[c])));
     }
 
@@ -178,22 +159,22 @@ function makeDb(opts: DbOpts = {}): Registro {
         return { data: this.single ? (achadas[0] ?? null) : achadas, error: null };
       }
 
-      nEscritas += 1;
-      const erro = opts.writeError?.(nEscritas, this.table) ?? null;
-      registro.escritas.push({
+      writeCount += 1;
+      const error = opts.writeError?.(writeCount, this.table) ?? null;
+      record.escritas.push({
         tipo: this.op,
         table: this.table,
         patch: this.patch,
         filtros: this.filtros,
       });
-      registro.eventos.push(`${this.op}:${this.table}`);
-      if (erro) return { data: null, error: erro };
+      record.eventos.push(`${this.op}:${this.table}`);
+      if (error) return { data: null, error: error };
 
-      const alvo = this.casam();
+      const target = this.casam();
       if (this.op === "delete") {
-        tabelas[this.table] = (tabelas[this.table] ?? []).filter((l) => !alvo.includes(l));
+        tables[this.table] = (tables[this.table] ?? []).filter((l) => !target.includes(l));
       } else {
-        for (const l of alvo) Object.assign(l, this.patch);
+        for (const l of target) Object.assign(l, this.patch);
       }
       return { data: null, error: null };
     }
@@ -210,14 +191,14 @@ function makeDb(opts: DbOpts = {}): Registro {
     from: (table: string) => ({
       select: (cols?: string, o?: { count?: string; head?: boolean }) =>
         new Q(table, "select").select(cols, o),
-      update: (patch: Linha) => new Q(table, "update", patch),
+      update: (patch: Row) => new Q(table, "update", patch),
       delete: () => new Q(table, "delete"),
     }),
   };
 
   vi.mocked(createClient).mockResolvedValue(client as never);
   vi.mocked(createAdminClient).mockReturnValue(client as never);
-  return registro;
+  return record;
 }
 
 function authOk(): void {
@@ -227,7 +208,7 @@ function authOk(): void {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG, organization_name: "Org", role: "admin" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -236,28 +217,28 @@ function authOk(): void {
     org: { orgId: ORG, name: "Org", role: "admin" },
   });
   vi.mocked(loadAuthUser).mockResolvedValue(user);
-  vi.mocked(orgAtivaSemPortao).mockResolvedValue({ orgId: ORG, name: "Org", role: "admin", org_status: "active" });
+  vi.mocked(activeOrganizationWithoutGate).mockResolvedValue({ orgId: ORG, name: "Org", role: "admin", org_status: "active" });
 }
 
-/** Transporte do canal pareado por QR, registrando a ordem junto com o banco. */
-function wahaOk(registro: Registro) {
-  const cliente = {
+/** Transport for the QR-paired channel, recording order alongside the database. */
+function wahaOk(record: DbRecord) {
+  const client = {
     logoutSession: vi.fn(async () => {
-      registro.eventos.push("waha:logout");
+      record.eventos.push("waha:logout");
     }),
     deleteSession: vi.fn(async () => {
-      registro.eventos.push("waha:delete");
+      record.eventos.push("waha:delete");
     }),
     getVerifiedSession: vi.fn(async () => ({ name: "org_2222_abc", status: "WORKING", me: { id: "5531999998888@c.us" } })),
   };
-  vi.mocked(getWahaClient).mockReturnValue(cliente as never);
-  return cliente;
+  vi.mocked(getWahaClient).mockReturnValue(client as never);
+  return client;
 }
 
-const ctx = (id = CANAL) => ({ params: Promise.resolve({ id }) });
-const reqDelete = (id = CANAL) =>
+const ctx = (id = CHANNEL) => ({ params: Promise.resolve({ id }) });
+const reqDelete = (id = CHANNEL) =>
   new NextRequest(`http://localhost/api/v1/channel-sessions/${id}`, { method: "DELETE" });
-const reqGet = (qs = "", id = CANAL) =>
+const reqGet = (qs = "", id = CHANNEL) =>
   new NextRequest(`http://localhost/api/v1/channel-sessions/${id}${qs}`);
 
 beforeEach(() => {
@@ -265,7 +246,7 @@ beforeEach(() => {
 });
 
 describe("DELETE /api/v1/channel-sessions/[id]", () => {
-  it("exige admin", async () => {
+  it("requires admin", async () => {
     authOk();
     const db = makeDb();
     wahaOk(db);
@@ -274,7 +255,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("admin");
   });
 
-  it("sem auth → repassa a resposta, sem escrever nem revogar", async () => {
+  it("without auth, passes through the response without writing or revoking", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -287,7 +268,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(waha.logoutSession).not.toHaveBeenCalled();
   });
 
-  it("canal VIRGEM → apaga a linha e emite channel.deleted", async () => {
+  it("an UNUSED channel deletes the row and emits channel.deleted", async () => {
     authOk();
     const db = makeDb();
     wahaOk(db);
@@ -302,21 +283,21 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.deleted" }));
   });
 
-  it("revoga no transporte ANTES de tocar no banco", async () => {
+  it("revokes on the transport BEFORE touching the database", async () => {
     authOk();
     const db = makeDb();
     wahaOk(db);
     const { DELETE } = await import("./route");
     await DELETE(reqDelete(), ctx());
-    // Ordem inversa deixaria sessão órfã ativa no transporte, recebendo webhook
-    // de um canal que a UI já não mostra.
+    // Reversing the order would leave an active orphan session in the transport, receiving webhooks
+    // from a channel the UI no longer shows.
     expect(db.eventos).toEqual(["waha:logout", "waha:delete", "delete:channel_sessions"]);
   });
 
-  it("canal COM CONVERSAS → arquiva, NÃO apaga, e emite channel.archived", async () => {
+  it("a channel WITH CONVERSATIONS is archived, NOT deleted, and emits channel.archived", async () => {
     authOk();
     const db = makeDb({
-      rows: { conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }] },
+      rows: { conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }] },
     });
     wahaOk(db);
     const { DELETE } = await import("./route");
@@ -330,17 +311,11 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: "channel.archived" }));
   });
 
-  /**
-   * ⭐ `ai_routers.channel_session_id` é ON DELETE CASCADE, não RESTRICT: pela
-   * régua das "três FKs que bloqueiam", este canal é virgem — e o DELETE levava o
-   * roteador e os `ai_router_members` dele sem uma palavra, com o toast dizendo só
-   * "Canal excluído".
-   */
-  it("canal com ROTEADOR DE IA → arquiva; o roteador continua de pé", async () => {
+  it("a channel with an AI ROUTER is archived; the router remains active", async () => {
     authOk();
     const db = makeDb({
       rows: {
-        ai_routers: [{ id: "r1", organization_id: ORG, channel_session_id: CANAL }],
+        ai_routers: [{ id: "r1", organization_id: ORG, channel_session_id: CHANNEL }],
       },
     });
     wahaOk(db);
@@ -354,10 +329,10 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas.map((e) => e.tipo)).toEqual(["update"]);
   });
 
-  it("ajuste anti-ban do operador (channel_knobs) também impede o hard delete", async () => {
+  it("the operator's anti-ban setting (channel_knobs) also prevents hard deletion", async () => {
     authOk();
     const db = makeDb({
-      rows: { channel_knobs: [{ organization_id: ORG, channel_session_id: CANAL }] },
+      rows: { channel_knobs: [{ organization_id: ORG, channel_session_id: CHANNEL }] },
     });
     wahaOk(db);
     const { DELETE } = await import("./route");
@@ -365,10 +340,10 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas.map((e) => e.tipo)).toEqual(["update"]);
   });
 
-  it("dependência de OUTRA organização não conta — a contagem é por tenant", async () => {
+  it("a dependency from ANOTHER organization is not counted — counts are tenant-scoped", async () => {
     authOk();
     const db = makeDb({
-      rows: { ai_routers: [{ id: "r1", organization_id: OUTRA_ORG, channel_session_id: CANAL }] },
+      rows: { ai_routers: [{ id: "r1", organization_id: OTHER_ORG, channel_session_id: CHANNEL }] },
     });
     wahaOk(db);
     const { DELETE } = await import("./route");
@@ -377,24 +352,18 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas.map((e) => e.tipo)).toEqual(["delete"]);
   });
 
-  /**
-   * ⭐ `meta_phone_number_id` é a coluna do ramo oficial da união; `waha_session_name`
-   * é NULL nele por CHECK. Uma guarda `if (waha && session.waha_session_name)` some
-   * inteira aqui: a linha era arquivada, a plataforma continuava entregando no
-   * webhook, e o inbox recebia mensagem de um canal "excluído".
-   */
-  it("canal OFICIAL → revoga credencial e rotaciona o webhook, sem falar com o transporte", async () => {
+  it("an OFFICIAL channel revokes its credential and rotates the webhook without contacting the transport", async () => {
     authOk();
     const db = makeDb({
       sessions: [
-        canal({
+        channel({
           provider: "meta_cloud",
           waha_session_name: null,
           meta_phone_number_id: "123456",
           webhook_path_token: "tokenantigo",
         }),
       ],
-      rows: { conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }] },
+      rows: { conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }] },
     });
     const waha = wahaOk(db);
     const { DELETE } = await import("./route");
@@ -402,17 +371,17 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
 
     expect(res.status).toBe(200);
     expect(waha.logoutSession).not.toHaveBeenCalled();
-    const patch = db.escritas[0]?.patch as Linha;
+    const patch = db.escritas[0]?.patch as Row;
     expect(patch.meta_token_encrypted).toBeNull();
     expect(patch.webhook_path_token).toEqual(expect.any(String));
     expect(patch.webhook_path_token).not.toBe("tokenantigo");
   });
 
-  it("canal oficial NÃO exige o transporte no ar", async () => {
+  it("an official channel does NOT require the transport to be online", async () => {
     authOk();
     makeDb({
       sessions: [
-        canal({ provider: "meta_cloud", waha_session_name: null, meta_phone_number_id: "123456" }),
+        channel({ provider: "meta_cloud", waha_session_name: null, meta_phone_number_id: "123456" }),
       ],
     });
     vi.mocked(getWahaClient).mockReturnValue(null);
@@ -420,8 +389,8 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect((await DELETE(reqDelete(), ctx())).status).toBe(200);
   });
 
-  /** Falha FECHADA: 200 sem revogar prometia uma desconexão que não aconteceu. */
-  it("canal por QR sem o transporte no ar → 503 e NENHUMA escrita", async () => {
+  /** FAIL-CLOSED: returning 200 without revoking would promise a disconnection that did not happen. */
+  it("a QR channel with the transport offline returns 503 with NO writes", async () => {
     authOk();
     const db = makeDb();
     vi.mocked(getWahaClient).mockReturnValue(null);
@@ -433,7 +402,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("transporte recusa a revogação → 502, preserva canal e registra FAILED", async () => {
+  it("if the transport refuses revocation, returns 502, preserves the channel, and records FAILED", async () => {
     authOk();
     const db = makeDb();
     const waha = wahaOk(db);
@@ -450,11 +419,11 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("lease vigente da mesma org e canal bloqueia exclusão sem efeito", async () => {
+  it("an active lease for the same organization and channel blocks deletion without side effects", async () => {
     authOk();
     const db = makeDb({ rows: { channel_connection_requests: [
-      { id: "expired", organization_id: ORG, channel_session_id: CANAL, state: "processing", lease_until: new Date(Date.now() - 60000).toISOString() },
-      { id: "busy", organization_id: ORG, channel_session_id: CANAL, state: "processing", lease_until: new Date(Date.now() + 60000).toISOString() },
+      { id: "expired", organization_id: ORG, channel_session_id: CHANNEL, state: "processing", lease_until: new Date(Date.now() - 60000).toISOString() },
+      { id: "busy", organization_id: ORG, channel_session_id: CHANNEL, state: "processing", lease_until: new Date(Date.now() + 60000).toISOString() },
     ] } });
     const waha = wahaOk(db); const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(), ctx());
@@ -462,10 +431,10 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas).toEqual([]);expect(waha.logoutSession).not.toHaveBeenCalled();expect(waha.deleteSession).not.toHaveBeenCalled();
   });
 
-  it.each(["other_tenant", "other_channel", "failed", "expired"])("recibo %s não bloqueia a exclusão autorizada", async (scenario) => {
+  it.each(["other_tenant", "other_channel", "failed", "expired"])("receipt %s does not block authorized deletion", async (scenario) => {
     authOk();
-    const receipt = { id: "r1", organization_id: scenario === "other_tenant" ? OUTRA_ORG : ORG,
-      channel_session_id: scenario === "other_channel" ? USER : CANAL,
+    const receipt = { id: "r1", organization_id: scenario === "other_tenant" ? OTHER_ORG : ORG,
+      channel_session_id: scenario === "other_channel" ? USER : CHANNEL,
       state: scenario === "failed" ? "failed" : "processing",
       lease_until: new Date(Date.now() + (scenario === "expired" ? -60000 : 60000)).toISOString() };
     const db = makeDb({ rows: { channel_connection_requests: [receipt] } });
@@ -474,16 +443,16 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(waha.logoutSession).toHaveBeenCalledWith("org_2222_abc");expect(waha.deleteSession).toHaveBeenCalledWith("org_2222_abc");
   });
 
-  it("erro ao consultar reserva retorna503 sem revogar nem escrever", async () => {
+  it("an error checking the lease returns 503 without revoking or writing", async () => {
     authOk();const db = makeDb({ readError: (table) => table === "channel_connection_requests" ? { message: "DB unavailable" } : null });
     const waha = wahaOk(db);const { DELETE } = await import("./route");
     expect((await DELETE(reqDelete(), ctx())).status).toBe(503);
     expect(db.escritas).toEqual([]);expect(waha.logoutSession).not.toHaveBeenCalled();expect(waha.deleteSession).not.toHaveBeenCalled();
   });
 
-  it("canal de outra organização → 404, nenhuma escrita, nenhuma revogação", async () => {
+  it("a channel from another organization returns 404 with no writes or revocation", async () => {
     authOk();
-    const db = makeDb({ sessions: [canal({ organization_id: OUTRA_ORG })] });
+    const db = makeDb({ sessions: [channel({ organization_id: OTHER_ORG })] });
     const waha = wahaOk(db);
     const { DELETE } = await import("./route");
     expect((await DELETE(reqDelete(), ctx())).status).toBe(404);
@@ -491,10 +460,10 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect(waha.logoutSession).not.toHaveBeenCalled();
   });
 
-  it("erro do banco no arquivamento → 500 (não vira 200 mentiroso)", async () => {
+  it("a database error while archiving returns 500 (never a misleading 200)", async () => {
     authOk();
     const db = makeDb({
-      rows: { messages: [{ id: "m1", organization_id: ORG, channel_session_id: CANAL }] },
+      rows: { messages: [{ id: "m1", organization_id: ORG, channel_session_id: CHANNEL }] },
       writeError: () => ({ code: "42501", message: "permission denied" }),
     });
     wahaOk(db);
@@ -502,20 +471,14 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
     expect((await DELETE(reqDelete(), ctx())).status).toBe(500);
   });
 
-  /**
-   * ⭐ #2419 — excluir canal social pela Central deixava a assinatura de webhook
-   * viva no Zernio: a assinatura é por chave, não por conta, e a rota arquivava
-   * a linha e rotacionava o token sem removê-la — o provedor seguia entregando
-   * numa URL que virou 404, sem erro do nosso lado.
-   */
-  describe("canal SOCIAL → apaga a assinatura no Zernio ANTES de mexer na linha", () => {
-    const social = (over: Linha = {}) =>
-      canal({ provider: "zernio_social", waha_session_name: null, ...over });
+  describe("a SOCIAL channel deletes the Zernio subscription BEFORE modifying the row", () => {
+    const social = (over: Row = {}) =>
+      channel({ provider: "zernio_social", waha_session_name: null, ...over });
 
-    it("apaga a assinatura antes da escrita e registra na auditoria", async () => {
+    it("deletes the subscription before writing and records it in the audit", async () => {
       authOk();
       const db = makeDb({ sessions: [social({ webhook_path_token: "tokenantigo" })] });
-      vi.mocked(apagarAssinaturaSocial).mockImplementation(async () => {
+      vi.mocked(deleteSocialSubscription).mockImplementation(async () => {
         db.eventos.push("social:apagar-assinatura");
         return "apagada";
       });
@@ -524,9 +487,9 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
       const res = await DELETE(reqDelete(), ctx());
 
       expect(res.status).toBe(200);
-      expect(apagarAssinaturaSocial).toHaveBeenCalledWith(expect.anything(), ORG, CANAL);
-      // Revoga ANTES de mexer no banco — se a ordem invertesse, a reconciliação
-      // pela URL do token não acharia mais a assinatura.
+      expect(deleteSocialSubscription).toHaveBeenCalledWith(expect.anything(), ORG, CHANNEL);
+      // Revoke BEFORE touching the database — if the order were reversed, reconciliation
+      // by token URL would no longer find the subscription.
       expect(db.eventos[0]).toBe("social:apagar-assinatura");
       expect(waha.logoutSession).not.toHaveBeenCalled();
       expect(vi.mocked(decryptWebhookSecret)).not.toHaveBeenCalled();
@@ -537,10 +500,10 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
       );
     });
 
-    it("provedor fora do ar → best-effort: 200 e a falha vai para a auditoria", async () => {
+    it("when the provider is offline, best-effort returns 200 and records the failure in the audit", async () => {
       authOk();
       const db = makeDb({ sessions: [social()] });
-      vi.mocked(apagarAssinaturaSocial).mockRejectedValue(new Error("zernio_500"));
+      vi.mocked(deleteSocialSubscription).mockRejectedValue(new Error("zernio_500"));
       wahaOk(db);
       const { DELETE } = await import("./route");
       const res = await DELETE(reqDelete(), ctx());
@@ -554,19 +517,19 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
       );
     });
 
-    it("no arquivamento rotaciona o token da URL sem tocar na credencial da Meta", async () => {
+    it("archiving rotates the URL token without touching the Meta credential", async () => {
       authOk();
       const db = makeDb({
         sessions: [social({ webhook_path_token: "tokenantigo" })],
-        rows: { conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }] },
+        rows: { conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }] },
       });
-      vi.mocked(apagarAssinaturaSocial).mockResolvedValue("apagada");
+      vi.mocked(deleteSocialSubscription).mockResolvedValue("apagada");
       wahaOk(db);
       const { DELETE } = await import("./route");
       const res = await DELETE(reqDelete(), ctx());
 
       expect((await res.json()).data.archived).toBe(true);
-      const patch = db.escritas[0]?.patch as Linha;
+      const patch = db.escritas[0]?.patch as Row;
       expect(patch.webhook_path_token).toMatch(/^[a-f0-9]{32}$/);
       expect(patch.webhook_path_token).not.toBe("tokenantigo");
       expect(patch).not.toHaveProperty("meta_token_encrypted");
@@ -575,7 +538,7 @@ describe("DELETE /api/v1/channel-sessions/[id]", () => {
 });
 
 describe("GET /api/v1/channel-sessions/[id]", () => {
-  it("erro de identidade/transporte não publica status nem grava saúde", async () => {
+  it("an identity/transport error does not publish status or save health", async () => {
     authOk();const db = makeDb();const waha = wahaOk(db);
     waha.getVerifiedSession.mockRejectedValue(new Error("session_identity_mismatch"));
     const { GET } = await import("./route");
@@ -584,19 +547,15 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
     expect(waha.getVerifiedSession).toHaveBeenCalledWith("org_2222_abc");expect(db.escritas).toEqual([]);
   });
 
-  it("?impact=1 devolve o preflight — o diálogo sabe o desfecho ANTES do clique", async () => {
+  it("?impact=1 returns the preflight — the dialog knows the outcome BEFORE the click", async () => {
     authOk();
     const db = makeDb({
       rows: {
-        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }],
-        ai_routers: [{ id: "r1", organization_id: ORG, channel_session_id: CANAL }],
-        // Duas ligações semeadas de propósito: a contagem tem de vir do BANCO.
-        // Com `voice_calls: 0` na expectativa, a rota podia ter parado de contar
-        // e o caso continuaria verde — e o histórico de voz sumiria no cascade
-        // sem o diálogo avisar, que é exatamente o defeito que esta onda fecha.
+        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }],
+        ai_routers: [{ id: "r1", organization_id: ORG, channel_session_id: CHANNEL }],
         voice_calls: [
-          { id: "v1", organization_id: ORG, channel_session_id: CANAL },
-          { id: "v2", organization_id: ORG, channel_session_id: CANAL },
+          { id: "v1", organization_id: ORG, channel_session_id: CHANNEL },
+          { id: "v2", organization_id: ORG, channel_session_id: CHANNEL },
         ],
       },
     });
@@ -611,7 +570,7 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
     });
   });
 
-  it("sem ?impact=1 não paga as contagens — a rota é pollada esperando o QR", async () => {
+  it("without ?impact=1, skips the counts — the route is polled while waiting for the QR", async () => {
     authOk();
     const db = makeDb();
     wahaOk(db);
@@ -620,14 +579,10 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
     expect(body.data.deletion_impact).toBeUndefined();
   });
 
-  /**
-   * ⭐ O update do health check tinha o `error` DESCARTADO: a linha nova ficava
-   * sem telefone e nada na tela dizia por quê.
-   */
-  it("número já usado por outro canal ativo → regrava sem o telefone e NOMEIA o conflito", async () => {
+  it("a number already used by another active channel is saved without the phone and the conflict is NAMED", async () => {
     authOk();
     const db = makeDb({
-      sessions: [canal({ phone_number: null })],
+      sessions: [channel({ phone_number: null })],
       writeError: (n) => (n === 1 ? { code: "23505", message: "duplicate key" } : null),
     });
     wahaOk(db);
@@ -642,24 +597,24 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
     expect(db.escritas[1]?.patch).not.toHaveProperty("phone_number");
   });
 
-  it("erro de banco que NÃO é conflito de número → 500, nunca engolido", async () => {
+  it("a database error that is NOT a number conflict returns 500 and is never swallowed", async () => {
     authOk();
     const db = makeDb({
-      sessions: [canal({ phone_number: null })],
+      sessions: [channel({ phone_number: null })],
       writeError: () => ({ code: "42501", message: "permission denied" }),
     });
     wahaOk(db);
     const { GET } = await import("./route");
     expect((await GET(reqGet(), ctx())).status).toBe(500);
-    // Uma tentativa só: 42501 não é conflito de número, então não há o que regravar.
+    // Only one attempt: 42501 is not a number conflict, so there is nothing to retry.
     expect(db.escritas).toHaveLength(1);
   });
 
-  it("canal OFICIAL não consulta o transporte — ele não tem sessão lá", async () => {
+  it("an OFFICIAL channel does not query the transport — it has no session there", async () => {
     authOk();
     const db = makeDb({
       sessions: [
-        canal({ provider: "meta_cloud", waha_session_name: null, meta_phone_number_id: "123456" }),
+        channel({ provider: "meta_cloud", waha_session_name: null, meta_phone_number_id: "123456" }),
       ],
     });
     const waha = wahaOk(db);
@@ -672,20 +627,8 @@ describe("GET /api/v1/channel-sessions/[id]", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// A conexão removida não deixa o aviso dela para trás (#1023)
-// ---------------------------------------------------------------------------
-
-/**
- * Arquivar/excluir tira o ÚNICO emissor que existia — a sessão que manda
- * `session.status` — e, no arquivamento, a própria rota de webhook passa a
- * recusar evento do canal. Se ninguém fechar o episódio aberto aqui, ele fica
- * para sempre na Central, crítico, apontando para uma linha que a tela já não
- * carrega. Aqui se mede o fechamento, a contenção entre conexões e — o que mais
- * importa para o caminho comum — que nada é escrito quando não há aviso.
- */
-describe("#1023 — a conexão removida fecha o próprio aviso", () => {
-  const avisoAberto = (refId: string, id = "i1"): Linha => ({
+  describe("#1023 — a removed connection closes its own notice", () => {
+  const openNotice = (refId: string, id = "i1"): Row => ({
     id,
     organization_id: ORG,
     kind: "channel_number_alert",
@@ -696,14 +639,14 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     status: "open",
   });
 
-  it("⭐ canal ARQUIVADO com aviso crítico aberto → aviso resolvido e episódio limpo", async () => {
+  it("⭐ an ARCHIVED channel with an open critical notice resolves the notice and clears the episode", async () => {
     authOk();
     const db = makeDb({
       rows: {
-        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }],
-        agent_inbox_items: [avisoAberto(CANAL)],
+        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }],
+        agent_inbox_items: [openNotice(CHANNEL)],
         channel_session_health: [
-          { organization_id: ORG, channel_session_id: CANAL, escalated_status: "FAILED" },
+          { organization_id: ORG, channel_session_id: CHANNEL, escalated_status: "FAILED" },
         ],
       },
     });
@@ -722,23 +665,13 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     );
   });
 
-  /**
-   * O ramo que o relato descreve: a conexão foi EXCLUÍDA de vez, não arquivada —
-   * canal sem histórico nem configuração dá `outcome: "delete"` e cai no
-   * `.delete()` da rota. É o único ramo em que a linha de saúde já nem existe
-   * mais (o `on delete cascade` levou junto), então o resquício que pode sobrar
-   * é SÓ o item da Central — e é ele que o fecho tem de alcançar, vindo DEPOIS
-   * da exclusão. Sem esta chamada neste ramo, o teste falha: a exclusão de uma
-   * conexão virgem deixaria o crítico aberto para sempre, que é o sintoma da
-   * issue.
-   */
-  it("⭐ canal EXCLUÍDO de vez com aviso aberto → nenhum aviso daquela conexão sobra", async () => {
+  it("⭐ a PERMANENTLY DELETED channel with an open notice leaves no notice for that connection", async () => {
     authOk();
     const db = makeDb({
       rows: {
         agent_inbox_items: [
-          avisoAberto(CANAL, "i1"),
-          avisoAberto("99999999-9999-4999-8999-999999999999", "i2"),
+          openNotice(CHANNEL, "i1"),
+          openNotice("99999999-9999-4999-8999-999999999999", "i2"),
         ],
       },
     });
@@ -748,10 +681,10 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
-    // Hard delete de verdade: a linha some, ninguém ganha `archived_at`.
+    // Actual hard delete: the row disappears; no one receives `archived_at`.
     expect(body.data.archived).toBe(false);
     expect(db.linhas("channel_sessions")).toEqual([]);
-    // O fecho roda DEPOIS da exclusão — é o que separa este ramo do arquivamento.
+    // The close runs AFTER deletion — that is what distinguishes this branch from archiving.
     expect(db.eventos).toEqual([
       "waha:logout",
       "waha:delete",
@@ -759,11 +692,11 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
       "update:agent_inbox_items",
     ]);
     expect(
-      db.linhas("agent_inbox_items").filter((l) => l.ref_id === CANAL && l.status === "open"),
+      db.linhas("agent_inbox_items").filter((l) => l.ref_id === CHANNEL && l.status === "open"),
     ).toEqual([]);
-    // O aviso de OUTRA conexão segue aberto: o fecho é por `ref_id`, nunca por org.
+    // The notice for ANOTHER connection remains open: closing is by `ref_id`, never by organization.
     expect(db.linhas("agent_inbox_items").find((l) => l.id === "i2")?.status).toBe("open");
-    // A auditoria diz o que aconteceu, e não só que a exclusão saiu.
+    // The audit says what happened, not merely that deletion succeeded.
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "channel.deleted",
@@ -772,27 +705,27 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     );
   });
 
-  it("⭐ canal VIRGEM (o caso comum) não escreve nada a mais", async () => {
+  it("⭐ an UNUSED channel (the common case) performs no extra writes", async () => {
     authOk();
     const db = makeDb();
     wahaOk(db);
     const { DELETE } = await import("./route");
     await DELETE(reqDelete(), ctx());
 
-    // Só a linha do canal. Sem aviso aberto e sem episódio, não há update.
+    // Only the channel row. With no open notice or episode, there is no update.
     expect(db.escritas.map((e) => `${e.tipo}:${e.table}`)).toEqual([
       "delete:channel_sessions",
     ]);
   });
 
-  it("o aviso de OUTRA conexão continua aberto — ela pode seguir caída", async () => {
+  it("the notice for ANOTHER connection remains open — that connection may still be down", async () => {
     authOk();
     const db = makeDb({
       rows: {
-        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }],
+        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }],
         agent_inbox_items: [
-          avisoAberto(CANAL, "i1"),
-          avisoAberto("99999999-9999-4999-8999-999999999999", "i2"),
+          openNotice(CHANNEL, "i1"),
+          openNotice("99999999-9999-4999-8999-999999999999", "i2"),
         ],
       },
     });
@@ -800,17 +733,17 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     const { DELETE } = await import("./route");
     await DELETE(reqDelete(), ctx());
 
-    const outro = db.linhas("agent_inbox_items").find((l) => l.id === "i2");
-    expect(outro?.status).toBe("open");
+    const other = db.linhas("agent_inbox_items").find((l) => l.id === "i2");
+    expect(other?.status).toBe("open");
   });
 
-  it("erro ao LER os avisos não desfaz a exclusão que o operador pediu", async () => {
+  it("an error READING notices does not undo the deletion requested by the operator", async () => {
     authOk();
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     const db = makeDb({
       rows: {
-        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }],
-        agent_inbox_items: [avisoAberto(CANAL)],
+        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }],
+        agent_inbox_items: [openNotice(CHANNEL)],
       },
       readError: (table) => (table === "agent_inbox_items" ? { message: "boom" } : null),
     });
@@ -818,13 +751,10 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     const { DELETE } = await import("./route");
     const res = await DELETE(reqDelete(), ctx());
 
-    // O canal já saiu do transporte e a linha já mudou: o melhor-esforço não
-    // pode transformar uma exclusão bem-sucedida em erro para o operador.
+    // The channel has already left the transport and the row has changed: best-effort cleanup
+    // must not turn a successful deletion into an operator-facing error.
     expect(res.status).toBe(200);
     expect(db.linhas("channel_sessions")[0]?.archived_at).toEqual(expect.any(String));
-    // O supabase-js não lança em erro do PostgREST: se a função engolisse o
-    // `error`, a leitura falha viraria "nenhum aviso aberto" e a auditoria
-    // diria "sem_mudanca" com o crítico ainda na Central.
     expect(db.linhas("agent_inbox_items")[0]?.status).toBe("open");
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -833,17 +763,17 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
     );
     expect(warn).toHaveBeenCalledWith(
       "Falha ao fechar os avisos de saúde da conexão removida",
-      expect.objectContaining({ channel_session_id: CANAL, organization_id: ORG }),
+      expect.objectContaining({ channel_session_id: CHANNEL, organization_id: ORG }),
     );
   });
 
-  it("erro ao RESOLVER os avisos → auditoria diz \"falhou\", não \"resolvido\"", async () => {
+  it("an error RESOLVING notices makes the audit say \"failed\", not \"resolved\"", async () => {
     authOk();
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     const db = makeDb({
       rows: {
-        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }],
-        agent_inbox_items: [avisoAberto(CANAL)],
+        conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }],
+        agent_inbox_items: [openNotice(CHANNEL)],
       },
       writeError: (_n, table) =>
         table === "agent_inbox_items" ? { code: "57014", message: "boom" } : null,
@@ -868,76 +798,50 @@ describe("#1023 — a conexão removida fecha o próprio aviso", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// O canal oficial devolve o webhook do número antes de perder a credencial (#1334)
-// ---------------------------------------------------------------------------
-
-/**
- * Conectar um canal oficial aponta o webhook DESTE número para a URL desta
- * instalação (`registrarWebhookDoNumero`). Arquivar/excluir zerava
- * `meta_token_encrypted` e rotacionava o `webhook_path_token` — que é
- * exatamente o que autoriza aquela URL — sem nunca devolver o número à URL do
- * app: a Meta seguiria entregando num endereço que passa a responder 404, para
- * sempre e sem erro do nosso lado.
- *
- * Aqui se mede o que o operador não vê: (a) a Graph é chamada para o número
- * DAQUELA sessão com `override_callback_uri` vazio; (b) a chamada acontece
- * ANTES da escrita que apaga a credencial — é a única janela em que o token e o
- * `phone_number_id` existem, e é o que faz o desfazer ser possível; (c) a falha
- * da Meta não desfaz a exclusão que o operador pediu.
- *
- * A inscrição na WABA (`subscribed_apps`) fica de fora de propósito: é por WABA
- * e compartilhada, então desfazê-la em uma exclusão derrubaria as outras.
- */
-describe("#1334 — a conexão oficial devolve o webhook do número à Meta", () => {
-  const OFICIAL = (): Linha =>
-    canal({
+  describe("#1334 — the official connection returns the number's webhook to Meta", () => {
+  const OFFICIAL = (): Row =>
+    channel({
       provider: "meta_cloud",
       waha_session_name: null,
       meta_phone_number_id: "1234567890",
       meta_token_encrypted: "cifra-da-credencial",
     });
 
-  /** Com histórico, o desfecho é ARQUIVAR; sem nada, a linha some de vez. */
-  const historico = {
-    conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CANAL }],
+  /** With history, the outcome is ARCHIVE; with none, the row is permanently removed. */
+  const history = {
+    conversations: [{ id: "c1", organization_id: ORG, channel_session_id: CHANNEL }],
   };
 
-  interface ChamadaDaGraph {
+  interface GraphCall {
     url: string;
     corpo: Record<string, unknown>;
     autorizacao: string | undefined;
   }
 
-  /**
-   * Dublê do `fetch` GLOBAL — e não do módulo: quem decide a URL e o corpo do
-   * desfazer é `desfazerWebhookDoNumero`, e é isso que precisa ser medido. Um
-   * dublê do módulo mediria só que alguém o chamou.
-   */
   function graphDublado(
-    registro: Registro,
-    resposta?: { status: number; body: unknown },
-  ): ChamadaDaGraph[] {
-    const chamadas: ChamadaDaGraph[] = [];
+    record: DbRecord,
+    response?: { status: number; body: unknown },
+  ): GraphCall[] {
+    const calls: GraphCall[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (url: string | URL, init?: { body?: string; headers?: unknown }) => {
-        const alvo = String(url);
-        chamadas.push({
-          url: alvo,
+        const target = String(url);
+        calls.push({
+          url: target,
           corpo: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>,
           autorizacao: (init?.headers as Record<string, string> | undefined)?.Authorization,
         });
-        // Marca no MESMO registro de ordem do dublê de banco: é assim que a
-        // precedência vira asserção, e não decoração.
-        if (alvo.includes("graph.facebook.com")) registro.eventos.push("meta:override");
-        return new Response(JSON.stringify(resposta?.body ?? { success: true }), {
-          status: resposta?.status ?? 200,
+        // Mark it in the SAME order record as the database mock: this makes precedence
+        // an assertion, not decoration.
+        if (target.includes("graph.facebook.com")) record.eventos.push("meta:override");
+        return new Response(JSON.stringify(response?.body ?? { success: true }), {
+          status: response?.status ?? 200,
           headers: { "content-type": "application/json" },
         });
       }),
     );
-    return chamadas;
+    return calls;
   }
 
   beforeEach(() => {
@@ -949,30 +853,30 @@ describe("#1334 — a conexão oficial devolve o webhook do número à Meta", ()
     vi.mocked(decryptWebhookSecret).mockReset();
   });
 
-  it("⭐ ARQUIVADO → a Graph recebe override vazio ANTES de a credencial ser apagada", async () => {
+  it("⭐ ARCHIVED → Graph receives an empty override BEFORE the credential is deleted", async () => {
     authOk();
-    const db = makeDb({ sessions: [OFICIAL()], rows: historico });
+    const db = makeDb({ sessions: [OFFICIAL()], rows: history });
     wahaOk(db);
-    const chamadas = graphDublado(db);
+    const calls = graphDublado(db);
     const { DELETE } = await import("./route");
 
     const res = await DELETE(reqDelete(), ctx());
-    const corpo = (await res.json()) as { data: { archived: boolean } };
+    const body = (await res.json()) as { data: { archived: boolean } };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.archived).toBe(true);
-    // (a) A devolução: o número da sessão volta para a URL do app.
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]?.url).toContain("/1234567890");
-    expect(chamadas[0]?.corpo).toEqual({
+    expect(body.data.archived).toBe(true);
+    // (a) The restore: the session number is returned to the app URL.
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.url).toContain("/1234567890");
+    expect(calls[0]?.corpo).toEqual({
       webhook_configuration: { override_callback_uri: "" },
     });
-    // Quem autoriza a chamada é a credencial da linha intacta, decifrada.
-    expect(chamadas[0]?.autorizacao).toBe("Bearer token-da-linha");
+    // The row's intact, decrypted credential authorizes the call.
+    expect(calls[0]?.autorizacao).toBe("Bearer token-da-linha");
     expect(decryptWebhookSecret).toHaveBeenCalledWith(expect.anything(), "cifra-da-credencial");
 
-    // (b) A ordem: sem a linha intacta não há token, e o desfazer vira a
-    // chamada que nunca acontece — que é o bug da issue.
+    // (b) The order: without the intact row there is no token, so the restore becomes a
+    // call that never happens — the issue's bug.
     const graph = db.eventos.indexOf("meta:override");
     const patch = db.eventos.indexOf("update:channel_sessions");
     expect(graph).toBeGreaterThanOrEqual(0);
@@ -988,27 +892,27 @@ describe("#1334 — a conexão oficial devolve o webhook do número à Meta", ()
     );
   });
 
-  it("⭐ EXCLUÍDO de vez → o override é desfeito antes de a linha sumir", async () => {
+  it("⭐ PERMANENTLY DELETED → the override is undone before the row disappears", async () => {
     authOk();
-    const db = makeDb({ sessions: [OFICIAL()] });
+    const db = makeDb({ sessions: [OFFICIAL()] });
     wahaOk(db);
-    const chamadas = graphDublado(db);
+    const calls = graphDublado(db);
     const { DELETE } = await import("./route");
 
     const res = await DELETE(reqDelete(), ctx());
-    const corpo = (await res.json()) as { data: { archived: boolean } };
+    const body = (await res.json()) as { data: { archived: boolean } };
 
     expect(res.status).toBe(200);
-    expect(corpo.data.archived).toBe(false);
-    expect(chamadas).toHaveLength(1);
-    expect(chamadas[0]?.corpo).toEqual({
+    expect(body.data.archived).toBe(false);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.corpo).toEqual({
       webhook_configuration: { override_callback_uri: "" },
     });
 
     const graph = db.eventos.indexOf("meta:override");
-    const del = db.eventos.indexOf("delete:channel_sessions");
+    const deleted = db.eventos.indexOf("delete:channel_sessions");
     expect(graph).toBeGreaterThanOrEqual(0);
-    expect(graph).toBeLessThan(del);
+    expect(graph).toBeLessThan(deleted);
 
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -1018,25 +922,25 @@ describe("#1334 — a conexão oficial devolve o webhook do número à Meta", ()
     );
   });
 
-  it("⭐ a Meta recusa o desfazer → a exclusão continua e a falha fica registrada", async () => {
+  it("⭐ Meta refuses the undo → deletion continues and the failure is recorded", async () => {
     authOk();
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
-    const db = makeDb({ sessions: [OFICIAL()], rows: historico });
+    const db = makeDb({ sessions: [OFFICIAL()], rows: history });
     wahaOk(db);
     graphDublado(db, { status: 400, body: { error: { message: "token inválido" } } });
     const { DELETE } = await import("./route");
 
     const res = await DELETE(reqDelete(), ctx());
 
-    // Melhor-esforço: o canal que não devolve o webhook continua arquivado —
-    // recusar a exclusão seria trocar um problema por dois.
+    // Best-effort: a channel that does not return the webhook remains archived —
+    // rejecting deletion would replace one problem with two.
     expect(res.status).toBe(200);
     expect(db.linhas("channel_sessions")[0]?.archived_at).toEqual(expect.any(String));
     expect(db.escritas.at(-1)?.patch?.meta_token_encrypted).toBeNull();
     expect(warn).toHaveBeenCalledWith(
       "A Meta recusou desfazer o override do webhook do número",
       expect.objectContaining({
-        channel_session_id: CANAL,
+        channel_session_id: CHANNEL,
         organization_id: ORG,
         phone_number_id: "1234567890",
         etapa: "configuracao_do_numero",
@@ -1052,20 +956,20 @@ describe("#1334 — a conexão oficial devolve o webhook do número à Meta", ()
     warn.mockRestore();
   });
 
-  it("canal oficial já sem credencial → não chama a Graph e diz por quê", async () => {
+  it("an official channel without a credential does not call Graph and explains why", async () => {
     authOk();
     const db = makeDb({
-      sessions: [canal({ provider: "meta_cloud", waha_session_name: null, meta_phone_number_id: "1234567890", meta_token_encrypted: null })],
-      rows: historico,
+      sessions: [channel({ provider: "meta_cloud", waha_session_name: null, meta_phone_number_id: "1234567890", meta_token_encrypted: null })],
+      rows: history,
     });
     wahaOk(db);
-    const chamadas = graphDublado(db);
+    const calls = graphDublado(db);
     const { DELETE } = await import("./route");
 
     const res = await DELETE(reqDelete(), ctx());
 
     expect(res.status).toBe(200);
-    expect(chamadas).toHaveLength(0);
+    expect(calls).toHaveLength(0);
     expect(decryptWebhookSecret).not.toHaveBeenCalled();
     expect(audit).toHaveBeenCalledWith(
       expect.objectContaining({

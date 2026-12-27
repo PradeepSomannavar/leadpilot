@@ -1,26 +1,9 @@
-/**
- * TenantOverview — o cartão que o admin de plataforma lê sobre um tenant.
- *
- * O defeito guardado aqui é de SAÍDA VISÍVEL: a tela comparava o status da
- * integração com `"active"`, valor que `tenant_integrations_status_check` não
- * admite. A integração saudável que o callback do OAuth grava (`healthy`) caía
- * no ramo final, e o admin lia a string crua do banco num badge de alerta —
- * enquanto `token_expired`, o estado que exige ação, era inalcançável por
- * construção.
- *
- * Dois níveis de guarda, de propósito:
- *  - os casos nomeados, que fixam o que o admin lê (rótulo + variante);
- *  - a cobertura contra o CHECK do `supabase/baseline.sql` — o arquivo que o
- *    self-hoster realmente aplica. Migration que acrescente um status ao banco
- *    sem atualizar os mapas da tela reprova aqui, que é exatamente o modo de
- *    falha que produziu este bug (o TypeScript não enxerga o CHECK).
- */
 import { describe, expect, it } from "vitest";
 import { render, within } from "@testing-library/react";
 
 import { badgeVariants } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { valoresDoCheckNoBaseline } from "@/tests/helpers/baseline-check";
+import { baselineCheckValues } from "@/tests/helpers/baseline-check";
 import type { TenantCounts, TenantOrganization } from "@/hooks/useTenantDetail";
 
 import {
@@ -29,13 +12,7 @@ import {
   TenantOverview,
 } from "./TenantOverview";
 
-/**
- * Vocabulário que o banco aceita, lido do baseline. A leitura (e o "falha alto
- * em vez de devolver lista vazia") mora em `tests/helpers/baseline-check.ts`,
- * compartilhada com a rota que alimenta esta tela: dois leitores escritos à mão
- * seriam a duplicação contra a qual esta guarda existe.
- */
-const STATUS_NO_BANCO = valoresDoCheckNoBaseline(
+const STATUS_NO_BANCO = baselineCheckValues(
   "tenant_integrations_status_check",
 );
 
@@ -72,13 +49,6 @@ const COUNTS: TenantCounts = {
   waha_sessions_count: 1,
 };
 
-/**
- * O badge que a linha "Nuvemshop" exibe — o pedaço de tela em disputa.
- *
- * Ancora no rótulo da linha (e não numa classe) porque há outro badge no
- * cartão, o do plano. Se a marcação mudar a ponto de a linha não ter badge,
- * estoura em vez de devolver um elemento qualquer.
- */
 function badgeNuvemshop(status: string | null): HTMLElement {
   const { container } = render(
     <TenantOverview
@@ -102,30 +72,30 @@ function classeDaVariante(
   return cn(badgeVariants({ variant: variante }));
 }
 
-describe("TenantOverview — status da Nuvemshop", () => {
-  it("integração saudável lê 'Conectado', não a string do banco", () => {
+describe("TenantOverview — Nuvemshop status", () => {
+  it("a healthy integration reads 'Conectado', not the database string", () => {
     const badge = badgeNuvemshop("healthy");
-    expect(badge).toHaveTextContent("Conectado");
+    expect(badge).toHaveTextContent("Connected");
     expect(badge.textContent).not.toContain("healthy");
     expect(badge.className).toBe(classeDaVariante("success"));
   });
 
-  it("token vencido é erro visível, o ramo que era inalcançável", () => {
+  it("an expired token is a visible error, the previously unreachable branch", () => {
     const badge = badgeNuvemshop("token_expired");
-    expect(badge).toHaveTextContent("Token expirado");
+    expect(badge).toHaveTextContent("Token expired");
     expect(badge.className).toBe(classeDaVariante("error"));
     // Antes do conserto, TODO status conhecido caía no ramo final e saía com
     // cara de alerta genérico.
     expect(badge.className).not.toBe(classeDaVariante("warning"));
   });
 
-  it("tenant sem integração diz 'Não integrado' em tom neutro", () => {
+  it("a tenant without an integration says 'Não integrado' in a neutral tone", () => {
     const badge = badgeNuvemshop(null);
-    expect(badge).toHaveTextContent("Não integrado");
+    expect(badge).toHaveTextContent("Not integrated");
     expect(badge.className).toBe(classeDaVariante("neutral"));
   });
 
-  it("nenhum status que o banco aceita vaza cru para a tela", () => {
+  it("no status accepted by the database leaks raw onto the screen", () => {
     for (const status of STATUS_NO_BANCO) {
       const texto = (badgeNuvemshop(status).textContent ?? "").trim();
       expect(texto, `status '${status}' sem rótulo em NUVEMSHOP_LABEL`).not.toBe(
@@ -135,7 +105,7 @@ describe("TenantOverview — status da Nuvemshop", () => {
     }
   });
 
-  it("os mapas cobrem o CHECK do banco — rótulo E variante", () => {
+  it("the maps cover the database CHECK — label AND variant", () => {
     // Rótulo e variante são mapas independentes: um status com rótulo e sem
     // variante sai com o fallback de alerta, e isso não aparece no texto.
     for (const status of STATUS_NO_BANCO) {
@@ -144,11 +114,7 @@ describe("TenantOverview — status da Nuvemshop", () => {
     }
   });
 
-  it("status fora do vocabulário aparece cru, mas nunca com cara de saudável", () => {
-    // Exibir o valor desconhecido é decisão registrada no componente: esconder
-    // um estado que a tela não sabe nomear é pior que mostrá-lo. O ramo é
-    // inalcançável para qualquer valor real — quem garante isso é o teste de
-    // cobertura acima. O que ele não pode é ler como "tudo certo".
+  it("a status outside the vocabulary appears raw but never looks healthy", () => {
     const badge = badgeNuvemshop("quota_exceeded");
     expect(badge).toHaveTextContent("quota_exceeded");
     expect(STATUS_NO_BANCO).not.toContain("quota_exceeded");

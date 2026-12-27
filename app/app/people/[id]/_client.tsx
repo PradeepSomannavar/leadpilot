@@ -5,18 +5,18 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { BuscarEEscolher, mensagemDeErro, type Opcao } from "@/components/crm-b2b/BuscarEEscolher";
-import { CamposDoVinculo, VINCULO_VAZIO, type Vinculo } from "@/components/crm-b2b/CamposDoVinculo";
-import { EditarVinculo, type VinculoEmEdicao } from "@/components/crm-b2b/EditarVinculo";
-import { NovoContato, type ContatoInicial } from "@/components/crm-b2b/NovoContato";
-import { JuntarEmailAoContato } from "@/components/crm-b2b/JuntarEmailAoContato";
+import { SearchAndSelect, errorMessage, type Option } from "@/components/crm-b2b/SearchAndChoose";
+import { RelationshipFields, EMPTY_RELATIONSHIP, type Relationship } from "@/components/crm-b2b/LinkFields";
+import { EditRelationship, type RelationshipBeingEdited } from "@/components/crm-b2b/EditLink";
+import { NewContact, type InitialContact } from "@/components/crm-b2b/NewContact";
+import { AddEmailToContact } from "@/components/crm-b2b/MergeEmailOnContact";
 import { useAuth } from "@/hooks/auth/AuthProvider";
 import { useT } from "@/hooks/i18n/useT";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { telefoneOuEmail } from "@/components/crm-b2b/telefone-ou-email";
+import { phoneOrEmail } from "@/components/crm-b2b/phone-ou-email";
 
-function opcaoDeEmpresa(linha: Record<string, unknown>): Opcao {
+function opcaoDeEmpresa(linha: Record<string, unknown>): Option {
   return {
     id: linha.id as string,
     titulo: (linha.trade_name as string) || (linha.legal_name as string) || (linha.id as string),
@@ -24,7 +24,7 @@ function opcaoDeEmpresa(linha: Record<string, unknown>): Opcao {
   };
 }
 
-function opcaoDeContato(linha: Record<string, unknown>): Opcao {
+function opcaoDeContato(linha: Record<string, unknown>): Option {
   const telefone = linha.phone_number as string | null;
   const email = linha.email as string | null;
   return {
@@ -47,10 +47,10 @@ export function PersonDetailClient({ id }: { id: string }) {
   } | null>(null);
   const [empresaAberto, setEmpresaAberto] = useState(false);
   const [contatoAberto, setContatoAberto] = useState(false);
-  const [vinculo, setVinculo] = useState<Vinculo>(VINCULO_VAZIO);
+  const [vinculo, setVinculo] = useState<Relationship>(EMPTY_RELATIONSHIP);
   const [erroDaLista, setErroDaLista] = useState<string | null>(null);
-  const [emEdicao, setEmEdicao] = useState<VinculoEmEdicao | null>(null);
-  const [novoContato, setNovoContato] = useState<ContatoInicial | null>(null);
+  const [emEdicao, setEmEdicao] = useState<RelationshipBeingEdited | null>(null);
+  const [novoContato, setNovoContato] = useState<InitialContact | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/v1/people/${id}`);
@@ -63,8 +63,7 @@ export function PersonDetailClient({ id }: { id: string }) {
   }, [load]);
 
   // Mesmos pisos das rotas (issue #3198): ligar telefone é `agent`
-  // (PATCH contacts/:id/person); ligar empresa é `agent` (POST company-people, migration 9370);
-  // desligar segue `manager` (DELETE company-people e a RLS de company_people).
+  // (PATCH contacts/:id/person);
   const souAdminDaPlataforma = Boolean(user.is_platform_admin && !user.support);
   const podeLigarContato =
     souAdminDaPlataforma || Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent);
@@ -73,7 +72,7 @@ export function PersonDetailClient({ id }: { id: string }) {
   const podeDesligarEmpresa =
     souAdminDaPlataforma || Boolean(activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
 
-  async function ligarEmpresa(empresa: Opcao) {
+  async function ligarEmpresa(empresa: Option) {
     const res = await fetch("/api/v1/company-people", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -84,9 +83,9 @@ export function PersonDetailClient({ id }: { id: string }) {
         is_decision_maker: vinculo.is_decision_maker,
       }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await errorMessage(res, t("Couldn't save."));
     if (!falha) {
-      setVinculo(VINCULO_VAZIO);
+      setVinculo(EMPTY_RELATIONSHIP);
       void load();
     }
     return falha;
@@ -95,29 +94,28 @@ export function PersonDetailClient({ id }: { id: string }) {
   async function desligarEmpresa(vinculoId: string) {
     setErroDaLista(null);
     const res = await fetch(`/api/v1/company-people/${vinculoId}`, { method: "DELETE" });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await errorMessage(res, t("Couldn't save."));
     if (falha) setErroDaLista(falha);
     void load();
   }
 
-  async function ligarContato(contato: Opcao) {
+  async function ligarContato(contato: Option) {
     const res = await fetch(`/api/v1/contacts/${contato.id}/person`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: id }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await errorMessage(res, t("Couldn't save."));
     if (!falha) void load();
     return falha;
   }
 
   /**
    * Telefone ou e-mail que ainda não existe: abre "Novo contato" com o que foi
-   * digitado e o e-mail da pessoa (quando nenhum contato dela o usa), para o
-   * contato nascer com os dois de uma vez.
+   * digitado e o e-mail da pessoa (quando nenhum contato dela o usa), para o …
    */
   function abrirNovoContato(texto: string) {
-    const dado = telefoneOuEmail(texto);
+    const dado = phoneOrEmail(texto);
     const emailLivre =
       data?.person.email &&
       !data.contacts.some(
@@ -139,12 +137,12 @@ export function PersonDetailClient({ id }: { id: string }) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ person_id: null }),
     });
-    const falha = await mensagemDeErro(res, t("Não foi possível salvar."));
+    const falha = await errorMessage(res, t("Couldn't save."));
     if (falha) setErroDaLista(falha);
     void load();
   }
 
-  if (!data) return <div className="p-6 text-muted-foreground">{t("Carregando…")}</div>;
+  if (!data) return <div className="p-6 text-muted-foreground">{t("Loading…")}</div>;
 
   // O e-mail da ficha da pessoa, quando nenhum contato dela o tem: aparece no
   // mesmo cartão dos telefones e e-mails, sem link (não é um contato).
@@ -165,7 +163,7 @@ export function PersonDetailClient({ id }: { id: string }) {
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <div>
         <Link href="/app/people" className="text-sm text-muted-foreground hover:underline">
-          ← {t("Pessoas")}
+          ← {t("People")}
         </Link>
         <h1 className="text-xl font-semibold">{(data.person.full_name as string)}</h1>
       </div>
@@ -179,15 +177,15 @@ export function PersonDetailClient({ id }: { id: string }) {
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">{t("Empresas")}</h2>
+            <h2 className="font-medium">{t("Companies")}</h2>
             {podeLigarEmpresa ? (
               <Button size="sm" variant="outline" onClick={() => setEmpresaAberto(true)}>
-                {t("Adicionar a uma empresa")}
+                {t("Add to a company")}
               </Button>
             ) : null}
           </div>
           {data.companies.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("Sem vínculo empresarial.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No company link.")}</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {data.companies.map((l) => {
@@ -212,7 +210,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                       <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
                         {(l.job_title as string) || ""}
                         {l.is_decision_maker ? (
-                          <Badge variant="secondary">{t("Decisor")}</Badge>
+                          <Badge variant="secondary">{t("Decision maker")}</Badge>
                         ) : null}
                       </div>
                     </div>
@@ -221,7 +219,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                         <Button
                           size="sm"
                           variant="ghost"
-                          aria-label={`${t("Editar vínculo")}: ${co?.trade_name || co?.legal_name || ""}`}
+                          aria-label={`${t("Edit link")}: ${co?.trade_name || co?.legal_name || ""}`}
                           onClick={() =>
                             setEmEdicao({
                               id: l.id as string,
@@ -231,7 +229,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                             })
                           }
                         >
-                          {t("Editar")}
+                          {t("Edit")}
                         </Button>
                       ) : null}
                       {podeDesligarEmpresa ? (
@@ -240,7 +238,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                           variant="ghost"
                           onClick={() => void desligarEmpresa(l.id as string)}
                         >
-                          {t("Remover")}
+                          {t("Remove")}
                         </Button>
                       ) : null}
                     </div>
@@ -253,25 +251,25 @@ export function PersonDetailClient({ id }: { id: string }) {
 
         <Card className="space-y-2 p-4">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-medium">{t("Telefones e e-mails")}</h2>
+            <h2 className="font-medium">{t("Phones and emails")}</h2>
             {podeLigarContato ? (
               <Button size="sm" variant="outline" onClick={() => setContatoAberto(true)}>
-                {t("Vincular contato")}
+                {t("Link contact")}
               </Button>
             ) : null}
           </div>
           {data.contacts.length === 0 && !emailDaFicha ? (
-            <p className="text-sm text-muted-foreground">{t("Nenhum contato vinculado.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No linked contacts.")}</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {emailDaFicha ? (
                 <li className="flex items-center justify-between gap-2 border-b pb-2">
                   <div>
                     <span className="font-mono">{emailDaFicha}</span>
-                    <div className="text-xs text-muted-foreground">{t("da ficha da pessoa")}</div>
+                    <div className="text-xs text-muted-foreground">{t("from the person's record")}</div>
                   </div>
                   {podeLigarContato ? (
-                    <JuntarEmailAoContato
+                    <AddEmailToContact
                       email={emailDaFicha}
                       candidatos={data.contacts
                         .filter((ct) => !ct.email && ct.phone_number)
@@ -310,7 +308,7 @@ export function PersonDetailClient({ id }: { id: string }) {
                       variant="ghost"
                       onClick={() => void desligarContato(ct.id as string)}
                     >
-                      {t("Desvincular")}
+                      {t("Unlink")}
                     </Button>
                   ) : null}
                 </li>
@@ -320,41 +318,41 @@ export function PersonDetailClient({ id }: { id: string }) {
         </Card>
       </div>
 
-      <BuscarEEscolher
+      <SearchAndSelect
         aberto={empresaAberto}
         onAbertoChange={(a) => {
           setEmpresaAberto(a);
-          if (!a) setVinculo(VINCULO_VAZIO);
+          if (!a) setVinculo(EMPTY_RELATIONSHIP);
         }}
-        titulo={t("Adicionar a uma empresa")}
+        titulo={t("Add to a company")}
         endpoint="/api/v1/companies"
         mapear={opcaoDeEmpresa}
         ocultar={empresasLigadas}
-        placeholder={t("Buscar empresa por nome ou CNPJ")}
-        rotuloConfirmar={t("Adicionar")}
+        placeholder={t("Search company by name or tax ID")}
+        rotuloConfirmar={t("Add")}
         onConfirmar={ligarEmpresa}
       >
-        <CamposDoVinculo valor={vinculo} onChange={setVinculo} />
-      </BuscarEEscolher>
+        <RelationshipFields valor={vinculo} onChange={setVinculo} />
+      </SearchAndSelect>
 
-      <BuscarEEscolher
+      <SearchAndSelect
         aberto={contatoAberto}
         onAbertoChange={setContatoAberto}
-        titulo={t("Vincular contato")}
+        titulo={t("Link contact")}
         endpoint="/api/v1/contacts"
         mapear={opcaoDeContato}
         ocultar={data.contacts.map((c) => c.id as string)}
-        placeholder={t("Buscar contato por nome ou telefone")}
-        rotuloConfirmar={t("Vincular")}
+        placeholder={t("Search contact by name or phone")}
+        rotuloConfirmar={t("Link")}
         onConfirmar={ligarContato}
         criarNovo={{
-          rotulo: t("Criar contato"),
+          rotulo: t("Create contact"),
           acao: abrirNovoContato,
-          aceita: (texto) => telefoneOuEmail(texto) !== null,
+          aceita: (texto) => phoneOrEmail(texto) !== null,
         }}
       />
 
-      <NovoContato
+      <NewContact
         key={novoContato ? `novo|${novoContato.telefone}|${novoContato.email}` : "novo-fechado"}
         inicial={novoContato}
         personId={id}
@@ -363,7 +361,7 @@ export function PersonDetailClient({ id }: { id: string }) {
         onCriado={() => void load()}
       />
 
-      <EditarVinculo
+      <EditRelationship
         key={emEdicao ? `vinculo|${emEdicao.id}` : "vinculo-fechado"}
         vinculo={emEdicao}
         onFechar={() => setEmEdicao(null)}

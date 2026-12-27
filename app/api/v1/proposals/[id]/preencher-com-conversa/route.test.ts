@@ -4,25 +4,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireRole } from "@/lib/auth/require-role";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { montarDocumentoDaProposta } from "@/lib/propostas/documento/documento-da-proposta";
-import { sugerirValoresDaConversa } from "@/lib/propostas/preencher-com-conversa";
+import { buildProposalDocument } from "@/lib/proposals/document/proposal-document";
+import { suggestConversationValues } from "@/lib/proposals/fill-with-conversation";
 import { LlmBudgetExceededError } from "@/lib/agent-engine/edge/llm/run-model-call";
 
-vi.mock("@/lib/propostas/porta", () => ({ sePropostasDesligadas: vi.fn(async () => null) }));
+vi.mock("@/lib/proposals/entry-point", () => ({ ifProposalsDisabled: vi.fn(async () => null) }));
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-vi.mock("@/lib/propostas/documento/documento-da-proposta", () => ({ montarDocumentoDaProposta: vi.fn() }));
-vi.mock("@/lib/propostas/preencher-com-conversa", async (importOriginal) => {
-  const real = await importOriginal<typeof import("@/lib/propostas/preencher-com-conversa")>();
-  return { ...real, sugerirValoresDaConversa: vi.fn() };
+vi.mock("@/lib/proposals/document/proposal-document", () => ({ buildProposalDocument: vi.fn() }));
+vi.mock("@/lib/proposals/fill-with-conversation", async (importOriginal) => {
+  const real = await importOriginal<typeof import("@/lib/proposals/fill-with-conversation")>();
+  return { ...real, suggestConversationValues: vi.fn() };
 });
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const PROPOSAL_ID = "33333333-3333-4333-8333-333333333333";
 
-function pedido(): NextRequest {
+function request(): NextRequest {
   return new NextRequest(`http://localhost/api/v1/proposals/${PROPOSAL_ID}/preencher-com-conversa`, {
     method: "POST",
     body: JSON.stringify({}),
@@ -30,25 +30,25 @@ function pedido(): NextRequest {
   });
 }
 
-interface CampoFaltandoMock {
+interface MissingFieldMock {
   caminho: string;
   rotulo: string;
   onde: string;
 }
 
-interface MundoOpts {
+interface WorldOptions {
   suporteReadOnly?: boolean;
   proposta?: Record<string, unknown> | null;
-  camposFaltando?: CampoFaltandoMock[] | null;
+  camposFaltando?: MissingFieldMock[] | null;
   lancarNoSugerir?: "orcamento";
   sugestao?: Array<{ campo: string; rotulo: string; valor: string }>;
 }
 
-function montarMundo(opts: MundoOpts = {}) {
-  let sugerirChamado = false;
-  let mensagensConsultadas = false;
-  let documentoMontado = false;
-  let camposRecebidos: Array<{ caminho: string; rotulo: string }> | null = null;
+function buildWorld(opts: WorldOptions = {}) {
+  let suggestCalled = false;
+  let queriedMessages = false;
+  let builtDocument = false;
+  let receivedFields: Array<{ caminho: string; rotulo: string }> | null = null;
 
   vi.mocked(requireSupportWrite).mockResolvedValue(
     opts.suporteReadOnly
@@ -67,13 +67,13 @@ function montarMundo(opts: MundoOpts = {}) {
       full_name: "Test User",
       avatar_url: null,
       is_platform_admin: false,
-      idioma: "pt-BR",
+      idioma: "en",
       organizations: [],
     },
     org: { orgId: ORG_ID, name: "Test Org", role: "manager" },
   }));
 
-  const proposta = opts.proposta === undefined
+  const proposal = opts.proposta === undefined
     ? {
       id: PROPOSAL_ID,
       status: "rascunho",
@@ -83,25 +83,25 @@ function montarMundo(opts: MundoOpts = {}) {
     }
     : opts.proposta;
 
-  const mensagens = [
+  const messages = [
     { direction: "inbound", body: "Quero um site para gerar contato de comprador" },
     { direction: "outbound", body: "Claro! Vamos montar a proposta." },
   ];
 
   const supabase = {
-    from: (tabela: string) => {
-      if (tabela === "crm_proposals") {
+    from: (table: string) => {
+      if (table === "crm_proposals") {
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
-                maybeSingle: async () => ({ data: proposta, error: null }),
+                maybeSingle: async () => ({ data: proposal, error: null }),
               }),
             }),
           }),
         };
       }
-      if (tabela === "contacts") {
+      if (table === "contacts") {
         return {
           select: () => ({
             eq: () => ({
@@ -112,15 +112,15 @@ function montarMundo(opts: MundoOpts = {}) {
           }),
         };
       }
-      if (tabela === "messages") {
-        mensagensConsultadas = true;
+      if (table === "messages") {
+        queriedMessages = true;
         return {
           select: () => ({
             eq: () => ({
               eq: () => ({
                 in: () => ({
                   order: () => ({
-                    limit: async () => ({ data: mensagens, error: null }),
+                    limit: async () => ({ data: messages, error: null }),
                   }),
                 }),
               }),
@@ -128,24 +128,24 @@ function montarMundo(opts: MundoOpts = {}) {
           }),
         };
       }
-      throw new Error(`tabela não mockada: ${tabela}`);
+      throw new Error(`tabela não mockada: ${table}`);
     },
   };
 
   vi.mocked(createAdminClient).mockReturnValue(supabase as never);
 
-  vi.mocked(montarDocumentoDaProposta).mockImplementation(async () => {
-    documentoMontado = true;
+  vi.mocked(buildProposalDocument).mockImplementation(async () => {
+    builtDocument = true;
     if (opts.camposFaltando === undefined) {
-      return { camposFaltando: [{ caminho: "project.objective", rotulo: "Objetivo do projeto", onde: "briefing", secoes: [] }] } as never;
+      return { camposFaltando: [{ caminho: "project.objective", rotulo: "Project goal", onde: "briefing", secoes: [] }] } as never;
     }
     if (opts.camposFaltando === null) return null;
     return { camposFaltando: opts.camposFaltando } as never;
   });
 
-  vi.mocked(sugerirValoresDaConversa).mockImplementation(async (input) => {
-    sugerirChamado = true;
-    camposRecebidos = input.campos;
+  vi.mocked(suggestConversationValues).mockImplementation(async (input) => {
+    suggestCalled = true;
+    receivedFields = input.campos;
     if (opts.lancarNoSugerir === "orcamento") {
       throw new LlmBudgetExceededError();
     }
@@ -155,21 +155,21 @@ function montarMundo(opts: MundoOpts = {}) {
   return {
     async POST() {
       const { POST } = await import("./route");
-      const res = await POST(pedido(), { params: Promise.resolve({ id: PROPOSAL_ID }) });
+      const res = await POST(request(), { params: Promise.resolve({ id: PROPOSAL_ID }) });
       const body = await res.clone().json();
       return { status: res.status, body };
     },
     get sugerirChamado() {
-      return sugerirChamado;
+      return suggestCalled;
     },
     get mensagensConsultadas() {
-      return mensagensConsultadas;
+      return queriedMessages;
     },
     get documentoMontado() {
-      return documentoMontado;
+      return builtDocument;
     },
     get camposRecebidos() {
-      return camposRecebidos;
+      return receivedFields;
     },
   };
 }
@@ -177,84 +177,84 @@ function montarMundo(opts: MundoOpts = {}) {
 describe("POST /api/v1/proposals/[id]/preencher-com-conversa", () => {
   beforeEach(() => vi.restoreAllMocks());
 
-  it("suporte só-leitura: 403, nunca lê proposta nem chama IA", async () => {
-    const mundo = montarMundo({ suporteReadOnly: true });
-    const res = await mundo.POST();
+  it("read-only support: 403 without reading the proposal or calling AI", async () => {
+    const world = buildWorld({ suporteReadOnly: true });
+    const res = await world.POST();
     expect(res.status).toBe(403);
-    expect(mundo.documentoMontado).toBe(false);
-    expect(mundo.sugerirChamado).toBe(false);
+    expect(world.documentoMontado).toBe(false);
+    expect(world.sugerirChamado).toBe(false);
   });
 
-  it("proposta não encontrada: 404", async () => {
-    const mundo = montarMundo({ proposta: null });
-    const res = await mundo.POST();
+  it("proposal not found: 404", async () => {
+    const world = buildWorld({ proposta: null });
+    const res = await world.POST();
     expect(res.status).toBe(404);
-    expect(mundo.sugerirChamado).toBe(false);
+    expect(world.sugerirChamado).toBe(false);
   });
 
-  it("proposta que não é rascunho: 409 proposal_context_stale, sem chamar a IA", async () => {
-    const mundo = montarMundo({
+  it("a non-draft proposal returns 409 proposal_context_stale without calling AI", async () => {
+    const world = buildWorld({
       proposta: { id: PROPOSAL_ID, status: "enviada", template_slug: "modelo-a", conversation_id: "conv-1", contact_id: null },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("proposal_context_stale");
-    expect(mundo.sugerirChamado).toBe(false);
+    expect(world.sugerirChamado).toBe(false);
   });
 
-  it("proposta sem template_slug (documento não montado): sugestoes [], sem chamar a IA", async () => {
-    const mundo = montarMundo({
+  it("a proposal without template_slug (document not built) returns sugestoes [] without calling AI", async () => {
+    const world = buildWorld({
       proposta: { id: PROPOSAL_ID, status: "rascunho", template_slug: null, conversation_id: "conv-1", contact_id: null },
       camposFaltando: null,
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ disponivel: true, motivo: null, sugestoes: [] });
-    expect(mundo.sugerirChamado).toBe(false);
+    expect(world.sugerirChamado).toBe(false);
   });
 
-  it("só falta campo onde !== briefing (ex.: prazo): sugestoes [], sem chamar a IA", async () => {
-    const mundo = montarMundo({
-      camposFaltando: [{ caminho: "terms.deadline_days", rotulo: "Prazo", onde: "prazo" }],
+  it("only a field with onde !== briefing is missing (e.g. prazo): sugestoes [] without calling AI", async () => {
+    const world = buildWorld({
+      camposFaltando: [{ caminho: "terms.deadline_days", rotulo: "Deadline", onde: "prazo" }],
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ disponivel: true, motivo: null, sugestoes: [] });
-    expect(mundo.sugerirChamado).toBe(false);
-    expect(mundo.mensagensConsultadas).toBe(false);
+    expect(world.sugerirChamado).toBe(false);
+    expect(world.mensagensConsultadas).toBe(false);
   });
 
-  it("proposta sem conversation_id: sugestoes [], sem consultar messages nem chamar a IA", async () => {
-    const mundo = montarMundo({
+  it("a proposal without conversation_id returns sugestoes [] without querying messages or calling AI", async () => {
+    const world = buildWorld({
       proposta: { id: PROPOSAL_ID, status: "rascunho", template_slug: "modelo-a", conversation_id: null, contact_id: null },
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ disponivel: true, motivo: null, sugestoes: [] });
-    expect(mundo.mensagensConsultadas).toBe(false);
-    expect(mundo.sugerirChamado).toBe(false);
+    expect(world.mensagensConsultadas).toBe(false);
+    expect(world.sugerirChamado).toBe(false);
   });
 
-  it("caminho feliz: recebe só os campos de briefing e devolve a sugestão", async () => {
-    const mundo = montarMundo({
-      sugestao: [{ campo: "project.objective", rotulo: "Objetivo do projeto", valor: "Gerar contato de comprador" }],
+  it("happy path: receives only briefing fields and returns the suggestion", async () => {
+    const world = buildWorld({
+      sugestao: [{ campo: "project.objective", rotulo: "Project goal", valor: "Gerar contato de comprador" }],
     });
-    const res = await mundo.POST();
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({
       disponivel: true,
       motivo: null,
-      sugestoes: [{ campo: "project.objective", rotulo: "Objetivo do projeto", valor: "Gerar contato de comprador" }],
+      sugestoes: [{ campo: "project.objective", rotulo: "Project goal", valor: "Gerar contato de comprador" }],
     });
-    expect(mundo.camposRecebidos).toEqual([{ caminho: "project.objective", rotulo: "Objetivo do projeto" }]);
+    expect(world.camposRecebidos).toEqual([{ caminho: "project.objective", rotulo: "Project goal" }]);
   });
 
-  it("orçamento estourado (LlmBudgetExceededError): 200 com disponivel=false, motivo da mensagem do erro", async () => {
-    const mundo = montarMundo({ lancarNoSugerir: "orcamento" });
-    const res = await mundo.POST();
+  it("exceeded budget (LlmBudgetExceededError): 200 with disponivel=false and the error message as the reason", async () => {
+    const world = buildWorld({ lancarNoSugerir: "orcamento" });
+    const res = await world.POST();
     expect(res.status).toBe(200);
     expect(res.body.data.disponivel).toBe(false);
-    expect(res.body.data.motivo).toMatch(/orçamento/);
+    expect(res.body.data.motivo).toMatch(/budget/);
     expect(res.body.data.sugestoes).toEqual([]);
   });
 });

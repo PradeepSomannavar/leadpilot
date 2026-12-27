@@ -1,16 +1,3 @@
-/**
- * PATCH /api/v1/leads/[id] — dois modos de autenticação (mesmo padrão de
- * `app/api/v1/contacts/route.test.ts`, a origem do auth-dual).
- *
- * a) sessão de navegador → `requireRole("agent", …)`.
- * b) `Authorization: Bearer dsk_…` → `validateBearerToken()`, o autenticador
- *    que o MCP server usa para `api_tokens`.
- *
- * `organization_id` nunca vem do cliente: no modo sessão vem do cookie
- * validado; no modo Bearer vem da LINHA DO TOKEN no banco. É o que esta
- * suíte prova — a integração de monitoramento processual (n8n) é o
- * consumidor real do modo Bearer aqui.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -22,7 +9,7 @@ import { isPublicPath } from "@/lib/auth/public-paths";
 import { McpAuthError } from "@/lib/mcp/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { CHAVE_PROVA_NASCIMENTO_META } from "@/lib/leads/prova-meta-lead-submitted";
+import { META_CREATION_PROOF_KEY } from "@/lib/leads/evidence-meta-lead-submitted";
 import { updateLeadHandler } from "../_handler";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -32,7 +19,7 @@ vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("../_handler", () => ({
-  updateLeadHandler: vi.fn(async () => ({ id: "l-1", title: "Atualizado" })),
+  updateLeadHandler: vi.fn(async () => ({ id: "l-1", title: "Updated" })),
 }));
 
 vi.mock("@/lib/mcp/auth", async () => {
@@ -40,14 +27,14 @@ vi.mock("@/lib/mcp/auth", async () => {
   return { ...actual, validateBearerToken: vi.fn() };
 });
 
-// Precisa vir DEPOIS do vi.mock acima — pega a versão mockada de validateBearerToken.
+// Must come AFTER the vi.mock above — gets the mocked version of validateBearerToken.
 const { validateBearerToken } = await import("@/lib/mcp/auth");
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const LEAD_ID = "33333333-3333-4333-8333-333333333333";
 
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
 const FAKE_SESSION_CLIENT = { session: true } as never;
 const FAKE_ADMIN_CLIENT = { admin: true } as never;
 
@@ -61,14 +48,14 @@ function patchReq(body: unknown, headers?: HeadersInit): NextRequest {
   });
 }
 
-function sessaoOk(): void {
+function validSession(): void {
   const user: AuthUser = {
     id: USER_ID,
     email: "a@example.com",
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "agent" }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -85,9 +72,9 @@ beforeEach(() => {
   vi.mocked(checkRateLimit).mockResolvedValue({ allowed: true } as never);
 });
 
-describe("PATCH /api/v1/leads/[id] — sessão de navegador", () => {
-  it("sessão válida → 200, atualiza (client de cookie)", async () => {
-    sessaoOk();
+describe("PATCH /api/v1/leads/[id] — browser session", () => {
+    it("valid session → 200, updates (cookie client)", async () => {
+    validSession();
     const { PATCH } = await import("./route");
     const res = await PATCH(patchReq({ title: "Novo título" }), params);
 
@@ -99,7 +86,7 @@ describe("PATCH /api/v1/leads/[id] — sessão de navegador", () => {
     });
   });
 
-  it("sem sessão e sem Bearer → 401, repassa a resposta de requireRole", async () => {
+    it("no session and no Bearer → 401, relays requireRole response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -112,7 +99,7 @@ describe("PATCH /api/v1/leads/[id] — sessão de navegador", () => {
   });
 });
 
-describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () => {
+describe("PATCH /api/v1/leads/[id] — Bearer (process monitoring)", () => {
   function tokenOk(over: Partial<{ organizationId: string; scopes: string[]; role: string }> = {}) {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: over.organizationId ?? ORG_ID,
@@ -128,7 +115,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
     });
   }
 
-  it("Bearer válido com scope mcp:write → 200, org resolvida do TOKEN (client admin)", async () => {
+    it("valid Bearer with mcp:write scope → 200, org resolved from TOKEN (admin client)", async () => {
     tokenOk({ organizationId: ORG_ID });
     const { PATCH } = await import("./route");
     const res = await PATCH(
@@ -150,7 +137,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
     });
   });
 
-  it("Bearer inválido/revogado → 401, nenhuma chamada ao handler", async () => {
+    it("invalid/revoked Bearer → 401, no handler call", async () => {
     vi.mocked(validateBearerToken).mockRejectedValue(
       new McpAuthError(-32001, 401, "Token not recognized."),
     );
@@ -164,7 +151,7 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
     expect(updateLeadHandler).not.toHaveBeenCalled();
   });
 
-  it("Bearer válido SEM scope mcp:write → 403, nenhuma chamada ao handler", async () => {
+    it("valid Bearer WITHOUT mcp:write scope → 403, no handler call", async () => {
     tokenOk({ scopes: ["mcp:read"] });
     const { PATCH } = await import("./route");
     const res = await PATCH(
@@ -177,29 +164,17 @@ describe("PATCH /api/v1/leads/[id] — Bearer (monitoramento processual)", () =>
   });
 });
 
-/**
- * ⭐ O DEFEITO QUE OS TESTES ACIMA NÃO PEGAM — mesma nota de
- * `app/api/v1/contacts/route.test.ts`: `proxy.ts` roda ANTES de qualquer route
- * handler; sem entrada em `PUBLIC_PATHS`, um Bearer válido recebe 401 do PROXY
- * antes de a rota decidir qualquer coisa. Os testes acima chamam `PATCH()`
- * direto, sem passar pelo proxy — este é o único que prova a integração.
- */
-describe("PATCH /api/v1/leads/[id] — alcançável sem cookie (proxy)", () => {
-  it("está em PUBLIC_PATHS pela forma de UUID — senão o proxy barra o Bearer antes da rota decidir", () => {
+describe("PATCH /api/v1/leads/[id] — reachable without cookie (proxy)", () => {
+    it("is in PUBLIC_PATHS by UUID shape — otherwise the proxy blocks Bearer before the route can decide", () => {
     expect(isPublicPath(`/api/v1/leads/${LEAD_ID}`)).toBe(true);
   });
 
-  it("NÃO libera os irmãos literais de /api/v1/leads/, que não têm Bearer", () => {
+    it("does NOT allow literal siblings of /api/v1/leads/, which don't accept Bearer", () => {
     expect(isPublicPath("/api/v1/leads/bulk")).toBe(false);
   });
 });
 
-/**
- * A rota está em `PUBLIC_PATHS`: não há estrangulamento a montante. O teto por
- * token e por organização (o mesmo de `/api/v1/messages`, #1491) é o único que
- * existe para uma integração em laço.
- */
-describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
+describe("PATCH /api/v1/leads/[id] — Bearer write ceiling", () => {
   function tokenOk(): void {
     vi.mocked(validateBearerToken).mockResolvedValue({
       organizationId: ORG_ID,
@@ -210,7 +185,7 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     });
   }
 
-  it("acima do teto do token → 429 com Retry-After, handler não roda", async () => {
+    it("above the token ceiling → 429 with Retry-After; handler doesn't run", async () => {
     tokenOk();
     vi.mocked(checkRateLimit).mockResolvedValueOnce({ allowed: false } as never);
     const mod = await import("./route");
@@ -224,7 +199,7 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     expect(updateLeadHandler).not.toHaveBeenCalled();
   });
 
-  it("acima do teto da organização → 429, handler não roda", async () => {
+    it("above the organization ceiling → 429; handler doesn't run", async () => {
     tokenOk();
     vi.mocked(checkRateLimit)
       .mockResolvedValueOnce({ allowed: true } as never)
@@ -239,12 +214,12 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     expect(updateLeadHandler).not.toHaveBeenCalled();
   });
 
-  it("organization_id no corpo é ignorado: a org é a da LINHA DO TOKEN", async () => {
+    it("organization_id in body is ignored: org comes from the TOKEN ROW", async () => {
     tokenOk();
     const mod = await import("./route");
     const res = await mod.PATCH(
       patchReq(
-        { title: "Novo título", organization_id: OUTRA_ORG },
+        { title: "Novo título", organization_id: OTHER_ORG },
         { authorization: "Bearer dsk_abc_def" },
       ),
       params,
@@ -256,8 +231,8 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
     });
   });
 
-  it("pela sessão não há teto — o contador nem é tocado", async () => {
-    sessaoOk();
+    it("session path has no ceiling — counter isn't touched", async () => {
+    validSession();
     const mod = await import("./route");
     const res = await mod.PATCH(patchReq({ title: "Novo título" }), params);
 
@@ -266,59 +241,59 @@ describe("PATCH /api/v1/leads/[id] — teto de escrita do Bearer", () => {
   });
 });
 
-describe("GET /api/v1/leads/[id] — a leitura fresca da página do negócio (#4151)", () => {
-  /** `select().eq().eq().maybeSingle()` — a corrente da leitura de uma linha. */
-  function clienteQueDevolve(resposta: { data: unknown; error: { message: string } | null }) {
-    const corrente = {
-      eq: vi.fn(() => corrente),
-      maybeSingle: vi.fn(async () => resposta),
+describe("GET /api/v1/leads/[id] — fresh read of the deal page (#4151)", () => {
+  /** `select().eq().eq().maybeSingle()` — the one-row read chain. */
+  function clientReturning(response: { data: unknown; error: { message: string } | null }) {
+    const current = {
+      eq: vi.fn(() => current),
+      maybeSingle: vi.fn(async () => response),
     };
     vi.mocked(createClient).mockResolvedValue({
-      from: () => ({ select: () => corrente }),
+      from: () => ({ select: () => current }),
     } as never);
-    return corrente;
+    return current;
   }
 
   const getReq = () => new NextRequest(`http://localhost/api/v1/leads/${LEAD_ID}`);
 
-  it("aplica a mesma projeção das rotas irmãs: a prova interna não sai na resposta", async () => {
-    sessaoOk();
-    const corrente = clienteQueDevolve({
+    it("uses the same projection as sibling routes: internal proof isn't returned", async () => {
+    validSession();
+    const current = clientReturning({
       data: {
         id: LEAD_ID,
         updated_at: "2026-11-10T12:00:00.000Z",
-        source_metadata: { campanha: "ads", [CHAVE_PROVA_NASCIMENTO_META]: { interno: true } },
+        source_metadata: { campanha: "ads", [META_CREATION_PROOF_KEY]: { interno: true } },
       },
       error: null,
     });
     const { GET } = await import("./route");
     const res = await GET(getReq(), params);
-    const texto = await res.text();
+    const text = await res.text();
 
     expect(res.status).toBe(200);
-    expect(texto).not.toContain(CHAVE_PROVA_NASCIMENTO_META);
-    const corpo = JSON.parse(texto) as { data: { updated_at: string; source_metadata: unknown } };
-    // O que é comercial fica, e a régua do OCC (o motivo da rota) também.
-    expect(corpo.data.source_metadata).toEqual({ campanha: "ads" });
-    expect(corpo.data.updated_at).toBe("2026-11-10T12:00:00.000Z");
-    expect(corrente.eq).toHaveBeenCalledWith("organization_id", ORG_ID);
+    expect(text).not.toContain(META_CREATION_PROOF_KEY);
+    const body = JSON.parse(text) as { data: { updated_at: string; source_metadata: unknown } };
+    // Commercial data remains, and so does the OCC rule (the route's purpose).
+    expect(body.data.source_metadata).toEqual({ campanha: "ads" });
+    expect(body.data.updated_at).toBe("2026-11-10T12:00:00.000Z");
+    expect(current.eq).toHaveBeenCalledWith("organization_id", ORG_ID);
   });
 
-  it("falha do banco → 500 com mensagem genérica, sem o texto do erro", async () => {
-    sessaoOk();
-    clienteQueDevolve({ data: null, error: { message: "relation crm_leads segredo-do-banco" } });
+    it("database failure → 500 with a generic message, not the error text", async () => {
+    validSession();
+    clientReturning({ data: null, error: { message: "relation crm_leads segredo-do-banco" } });
     const { GET } = await import("./route");
     const res = await GET(getReq(), params);
-    const texto = await res.text();
+    const text = await res.text();
 
     expect(res.status).toBe(500);
-    expect(texto).not.toContain("segredo-do-banco");
-    expect((JSON.parse(texto) as { error: { code: string } }).error.code).toBe("internal_error");
+    expect(text).not.toContain("segredo-do-banco");
+    expect((JSON.parse(text) as { error: { code: string } }).error.code).toBe("internal_error");
   });
 
-  it("negócio que não existe (ou é de outra organização) → 404", async () => {
-    sessaoOk();
-    clienteQueDevolve({ data: null, error: null });
+    it("deal that doesn't exist (or belongs to another organization) → 404", async () => {
+    validSession();
+    clientReturning({ data: null, error: null });
     const { GET } = await import("./route");
     const res = await GET(getReq(), params);
 

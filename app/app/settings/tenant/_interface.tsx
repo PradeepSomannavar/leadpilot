@@ -3,14 +3,14 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { atualizarInterfaceDaEmpresa } from "@/app/actions/settings/atualizarInterfaceDaEmpresa";
+import { updateCompanyInterface } from "@/app/actions/settings/updateCompanyInterface";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { InterfaceEditor } from "@/components/team/InterfaceEditor";
 import { useT } from "@/hooks/i18n/useT";
-import { irAoDesafioDeMfa } from "@/lib/auth/ir-ao-desafio-de-mfa";
+import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import type { Role } from "@/lib/auth/types";
-import { lerInterface, MAX_CAMPOS_DE_COMPRA, type InterfaceSettings } from "@/lib/navigation/interface";
+import { readInterface, MAX_PURCHASE_FIELDS, type InterfaceSettings } from "@/lib/navigation/interface";
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 interface Props {
@@ -24,12 +24,11 @@ interface Props {
 
 /**
  * Editor do menu lateral da EMPRESA (issue #1341), em Configurações → Empresa.
- * Reusa o mesmo editor da escolha por vínculo de propósito: é a mesma pergunta
- * num nível acima, e duas telas com a mesma semântica divergem com o tempo.
+ * Reusa o mesmo editor da escolha por vínculo de propósito:
  */
-export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: Props) {
+export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Props) {
   const t = useT();
-  const [value, setValue] = useState<InterfaceSettings>(() => lerInterface(initial).settings);
+  const [value, setValue] = useState<InterfaceSettings>(() => readInterface(initial).settings);
   const [isPending, startTransition] = useTransition();
 
   const escolhidosDeCompra = value.compras_campos ?? [];
@@ -38,7 +37,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
     setValue((current) => {
       const atual = current.compras_campos ?? [];
       const proximos = marcado
-        ? [...atual, chave].slice(0, MAX_CAMPOS_DE_COMPRA)
+        ? [...atual, chave].slice(0, MAX_PURCHASE_FIELDS)
         : atual.filter((k) => k !== chave);
       // Vazio sai como ausência, não como `[]`: a chave não fica gravada quando a
       // empresa não escolheu nada — e a leitura cai no padrão (data, título, valor).
@@ -51,22 +50,22 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
 
   function salvar() {
     startTransition(async () => {
-      const resultado = await atualizarInterfaceDaEmpresa(value);
+      const resultado = await updateCompanyInterface(value);
       if (resultado.ok) {
-        toast.success(t("Menu lateral da empresa salvo."));
+        toast.success(t("Company sidebar menu saved."));
         return;
       }
-      if (resultado.error === "mfa_required") return irAoDesafioDeMfa();
-      toast.error(t("Não foi possível salvar o menu da empresa."));
+      if (resultado.error === "mfa_required") return goToMfaChallenge();
+      toast.error(t("Couldn't save the company menu."));
     });
   }
 
   return (
     <Card className="space-y-3 p-4">
-      <h2 className="text-sm font-medium">{t("Menu lateral")}</h2>
+      <h2 className="text-sm font-medium">{t("Sidebar menu")}</h2>
       <p className="text-xs text-muted-foreground">
         {t(
-          "Escolha as áreas que esta empresa mostra. Cada pessoa escolhe menos do que isto em Equipe — nunca mais — e as áreas essenciais continuam sempre visíveis. As permissões não mudam: o que o papel autoriza segue acessível por link, aviso e busca.",
+          "Choose the areas this company shows. Each person can choose fewer than this in Team — never more — and the essential areas always stay visible. Permissions don't change: whatever the role authorizes remains reachable by link, notification, and search.",
         )}
       </p>
       <InterfaceEditor
@@ -74,8 +73,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
         onChange={(next) =>
           setValue((current) => {
             // O editor de menu reconstrói `{preset, destinos}`: sem devolver o
-            // `compras_campos` por cima, trocar uma área apagaria a escolha dos
-            // campos de compra — que vive no MESMO jsonb.
+            // `compras_campos` por cima, trocar uma área apagaria a escolha dos …
             const { compras_campos } = current;
             return compras_campos ? { ...next, compras_campos } : next;
           })
@@ -91,11 +89,11 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
       */}
       {camposDeCompra.length > 0 && (
         <fieldset disabled={isPending} className="space-y-2 rounded-md border p-4">
-          <legend className="px-1 text-sm font-medium">{t("Últimas compras")}</legend>
+          <legend className="px-1 text-sm font-medium">{t("Latest purchases")}</legend>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Escolha até {max} campos do negócio para aparecerem em cada compra do contato. Sem escolha, a seção mostra a data do ganho, o título e o valor.",
-            ).replace("{max}", String(MAX_CAMPOS_DE_COMPRA))}
+              "Choose up to {max} deal fields to appear on each of the contact's purchases. With no choice, the section shows the win date, the title and the value.",
+            ).replace("{max}", String(MAX_PURCHASE_FIELDS))}
           </p>
           {camposDeCompra.map((campo) => (
             <label key={campo.key} className="flex items-start gap-2 text-sm">
@@ -103,7 +101,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
                 type="checkbox"
                 data-testid={`compra-campo-${campo.key}`}
                 checked={escolhidosDeCompra.includes(campo.key)}
-                disabled={isPending || (!escolhidosDeCompra.includes(campo.key) && escolhidosDeCompra.length >= MAX_CAMPOS_DE_COMPRA)}
+                disabled={isPending || (!escolhidosDeCompra.includes(campo.key) && escolhidosDeCompra.length >= MAX_PURCHASE_FIELDS)}
                 onChange={(e) => alternarCampoDeCompra(campo.key, e.target.checked)}
                 className="mt-1"
               />
@@ -113,7 +111,7 @@ export function InterfaceDaEmpresaForm({ initial, role, camposDeCompra = [] }: P
         </fieldset>
       )}
       <Button type="button" size="sm" disabled={isPending} onClick={salvar}>
-        {t("Aplicar interface")}
+        {t("Apply interface")}
       </Button>
     </Card>
   );

@@ -1,11 +1,3 @@
-/**
- * G.711 μ-law <-> PCM16 linear, implementação de referência bit-exata
- * (mesmo algoritmo usado em libsox/ffmpeg/Sun audio — tabela de bias+clip
- * padrão ITU-T G.711). Precisa disto pro caminho AudioSocket: Asterisk manda
- * áudio da chamada como PCM16 linear (SLIN, 8kHz) — a OpenAI Realtime já
- * está configurada pra audio/pcmu (μ-law), então a conversão acontece aqui,
- * não lá.
- */
 
 const BIAS = 0x84;
 const CLIP = 32635;
@@ -37,12 +29,9 @@ for (let i = 0; i < 256; i++) {
 }
 
 export function ulawToLinearSample(ulawByte: number): number {
-  // ulawByte é sempre 0-255 na prática (byte de um Buffer) — o "?? 0" é só
-  // pra satisfazer noUncheckedIndexedAccess, nunca deveria disparar de fato.
   return ULAW_DECODE_TABLE[ulawByte] ?? 0;
 }
 
-/** PCM16 little-endian -> μ-law (1 byte por amostra). */
 export function pcm16ToUlaw(pcm: Buffer): Buffer {
   const out = Buffer.alloc(pcm.length / 2);
   for (let i = 0; i < out.length; i++) {
@@ -51,7 +40,6 @@ export function pcm16ToUlaw(pcm: Buffer): Buffer {
   return out;
 }
 
-/** μ-law -> PCM16 little-endian (2 bytes por amostra). */
 export function ulawToPcm16(ulaw: Buffer): Buffer {
   const out = Buffer.alloc(ulaw.length * 2);
   for (let i = 0; i < ulaw.length; i++) {

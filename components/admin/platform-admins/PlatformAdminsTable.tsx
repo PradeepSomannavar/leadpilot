@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import type { Locale } from "date-fns";
 import { formatDistanceToNow } from "date-fns";
@@ -23,9 +23,7 @@ import {
 import type { PlatformAdminEntry } from "@/hooks/useAdminPlatformAdmins";
 import { useT } from "@/hooks/i18n/useT";
 
-// ---------------------------------------------------------------------------
 // Helpers
-// ---------------------------------------------------------------------------
 
 function relativeDate(iso: string, locale: Locale): string {
   try {
@@ -43,9 +41,7 @@ function shortEmail(email: string | null): string {
   return `${local}@${shortDomain}`;
 }
 
-// ---------------------------------------------------------------------------
 // Skeleton
-// ---------------------------------------------------------------------------
 
 export function PlatformAdminsTableSkeleton() {
   const t = useT();
@@ -54,7 +50,7 @@ export function PlatformAdminsTableSkeleton() {
       <Table>
         <TableHeader>
           <TableRow>
-            {[t("Usuário"), t("Concedido em"), t("Concedido por"), "Scope", "MFA", t("Status"), t("Motivo")].map(
+            {[t("User"), t("Granted on"), t("Granted by"), "Scope", "MFA", t("Status"), t("Reason")].map(
               (h) => (
                 <TableHead key={h}>{h}</TableHead>
               ),
@@ -77,27 +73,23 @@ export function PlatformAdminsTableSkeleton() {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Empty state
-// ---------------------------------------------------------------------------
 
 function EmptyState() {
   const t = useT();
   return (
     <div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16 text-center">
       <p className="text-sm font-medium text-muted-foreground">
-        {t("Nenhum platform admin encontrado")}
+        {t("No platform admin found")}
       </p>
       <p className="mt-1 text-xs text-muted-foreground">
-        {t("Platform admins são configurados exclusivamente via DBA.")}
+        {t("Platform admins are configured exclusively via the DBA.")}
       </p>
     </div>
   );
 }
 
-// ---------------------------------------------------------------------------
 // Reason cell with tooltip for long text
-// ---------------------------------------------------------------------------
 
 function ReasonCell({ reason }: { reason: string | null }) {
   if (!reason) return <span className="text-muted-foreground">—</span>;
@@ -119,16 +111,14 @@ function ReasonCell({ reason }: { reason: string | null }) {
   );
 }
 
-// ---------------------------------------------------------------------------
 // Table
-// ---------------------------------------------------------------------------
 
 interface PlatformAdminsTableProps {
   data: PlatformAdminEntry[];
 }
 
 export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   if (data.length === 0) return <EmptyState />;
 
@@ -137,13 +127,13 @@ export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="min-w-[200px]">{t("Usuário")}</TableHead>
-            <TableHead className="w-[140px]">{t("Concedido em")}</TableHead>
-            <TableHead className="w-[160px]">{t("Concedido por")}</TableHead>
+            <TableHead className="min-w-[200px]">{t("User")}</TableHead>
+            <TableHead className="w-[140px]">{t("Granted on")}</TableHead>
+            <TableHead className="w-[160px]">{t("Granted by")}</TableHead>
             <TableHead className="w-[120px]">Scope</TableHead>
             <TableHead className="w-[60px]">MFA</TableHead>
             <TableHead className="w-[90px]">{t("Status")}</TableHead>
-            <TableHead>{t("Motivo")}</TableHead>
+            <TableHead>{t("Reason")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -188,11 +178,11 @@ export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
                 <TableCell>
                   {row.mfa_required ? (
                     <Badge variant="default" className="text-[10px]">
-                      {t("Sim")}
+                      {t("Yes")}
                     </Badge>
                   ) : (
                     <Badge variant="secondary" className="text-[10px]">
-                      {t("Não")}
+                      {t("No")}
                     </Badge>
                   )}
                 </TableCell>
@@ -201,14 +191,14 @@ export function PlatformAdminsTable({ data }: PlatformAdminsTableProps) {
                 <TableCell>
                   {isRevoked ? (
                     <Badge variant="destructive" className="text-[10px]">
-                      {t("Revogado")}
+                      {t("Revoked")}
                     </Badge>
                   ) : (
                     <Badge
                       variant="outline"
                       className="border-green-500 text-[10px] text-green-700"
                     >
-                      {t("Ativo")}
+                      {t("Active")}
                     </Badge>
                   )}
                 </TableCell>

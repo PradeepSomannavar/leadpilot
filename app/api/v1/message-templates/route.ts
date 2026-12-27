@@ -1,30 +1,27 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/message-templates — lista os templates visíveis (pessoais + compartilhados
- *      da org ativa; a RLS `message_templates_select` já filtra).
- * POST /api/v1/message-templates — cria um template. `shared=true` grava owner_user_id
- *      null (compartilhado) e exige role manager+; `shared=false` (default) grava
- *      owner_user_id = user.id (pessoal, role agent+ já garantido pelo requireRole).
+ * GET /api/v1/message-templates — lists the visible templates (personal + shared
+ * of the active org;
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { audit } from "@/lib/audit";
-import { chaveDaRequisicao, comIdempotencia } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { createTemplateSchema } from "@/lib/schemas/templates";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { grupoDaOrganizacao } from "@/lib/templates/grupo-da-resposta";
-import { posicaoEntre } from "@/lib/templates/ordem";
+import { translate } from "@/lib/i18n/dicionario";
+import { organizationGroup } from "@/lib/templates/reply-group";
+import { positionBetween } from "@/lib/templates/order";
 
 export const dynamic = "force-dynamic";
 const COLS =
   "id, organization_id, owner_user_id, title, body, shortcut, midias, mostrar_na_barra, grupo_id, created_by_user_id, created_at, updated_at, ordem";
-/** Tag do endpoint no recibo de idempotência. Muda de rota muda de recibo. */
+/** Endpoint tag in the idempotency receipt. Changing route changes the receipt. */
 const ENDPOINT = "/api/v1/message-templates";
 
 export async function GET(_req: NextRequest): Promise<Response> {
@@ -34,13 +31,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
   const { org } = authz;
 
   const supabase = await createClient();
-  // RLS já limita a compartilhados + próprios da org ativa.
-  //
-  // A ordem é a que o OPERADOR escolheu (`ordem`, #3244), não a de edição: era
-  // `updated_at desc`, então editar o corpo de uma resposta a empurrava para o
-  // topo desta lista e do slash-menu do Inbox. Virou `ordem asc` + dois
-  // desempates (a resposta nova nasce ACIMA da primeira, ver o POST; duas que
-  // empatem — criadas ao mesmo tempo — saem mais recente primeiro).
+  // RLS already limits it to shared + own of the active org.
   const { data, error } = await supabase
     .from("message_templates")
     .select(COLS)
@@ -48,7 +39,7 @@ export async function GET(_req: NextRequest): Promise<Response> {
     .order("ordem", { ascending: true })
     .order("updated_at", { ascending: false })
     .order("id", { ascending: true });
-  if (error) return fail("internal_error", "Erro ao listar templates.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing templates.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -59,69 +50,70 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "message_templates" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
   const raw = await req.json().catch(() => null);
   const parsed = createTemplateSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  const { title, body, shortcut, shared, mostrar_na_barra, grupo_id } = parsed.data;
-  // Compartilhado exige manager+. requireRole já resolveu o role efetivo do
-  // banco em org.role — reusar em vez de uma 2ª chamada/RPC. A RLS with_check
-  // barra de qualquer forma; isto só dá um erro claro antes do insert.
+  const {
+    title,
+    body,
+    shortcut,
+    shared,
+    mostrar_na_barra: showInBar,
+    grupo_id: groupId,
+  } = parsed.data;
+  // Shared requires manager+. requireRole already resolved the effective role from
+  // the database into org.role — reuse instead of a 2nd call/RPC.
   if (shared && !roleAtLeast(org.role, "manager")) {
-    return fail("forbidden", t("Só manager+ cria template compartilhado."), 403, { requestId });
+    return fail("forbidden", t("Only manager+ can create a shared template."), 403, { requestId });
   }
-  // Idempotency-Key, quando vem, tem de ser UUID — mesma régua de
-  // `admin/tenants` e do contrato (spec 01 §7.3). Chave malformada não vira
-  // recibo: recusar cedo é mais honesto que gravar lixo e devolver 201.
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  // Idempotency-Key, when present, must be a UUID — same rule as
+  // `admin/tenants` and the contract (spec 01 §7.3).
+  const idempotencyKey = requestKey(req);
+  if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
   const supabase = await createClient();
 
-  // O GRUPO (#3245) tem de ser da organização ativa. `null` é sempre válido —
-  // é "sem grupo". A FK composta do banco é a segunda barreira; esta é a que
-  // devolve 422 dizendo QUAL campo está errado.
+  // The GROUP (#3245) must belong to the active organization. `null` is always valid —
+  // it means "no group". The database's composite FK is the second barrier;
   try {
-    if (!(await grupoDaOrganizacao(supabase, org.orgId, grupo_id))) {
-      return fail("validation_failed", t("Dados inválidos."), 422, {
+    if (!(await organizationGroup(supabase, org.orgId, groupId))) {
+      return fail("validation_failed", t("Invalid data."), 422, {
         requestId,
-        details: { grupo_id: [t("Grupo que não pertence a esta organização.")] },
+        details: { grupo_id: [t("Group that doesn't belong to this organization.")] },
       });
     }
   } catch {
-    return fail("internal_error", "Erro ao criar template.", 500, { requestId });
+    return fail("internal_error", "Error creating template.", 500, { requestId });
   }
 
   /**
-   * O efeito. Lança em falha de propósito: assim o helper propaga sem gravar
-   * recibo. Recibo de operação que falhou seria pior que não ter idempotência
-   * — o cliente retentaria e receberia o replay de uma criação inexistente.
+   * The effect. It throws on failure on purpose: that way the helper propagates without writing
+   * a receipt.
    */
-  async function criar() {
-    // A resposta nova nasce no TOPO e sem empate: um passo acima da primeira da
-    // lista visível. Com todas nascendo na mesma posição, o desempate passava a
-    // ser `updated_at` — e editar uma resposta nova voltava a reordenar a lista
-    // (o defeito da #3244 pela porta da criação).
-    const { data: primeira, error: erroPrimeira } = await supabase
+  async function create() {
+    // The new reply is born at the TOP and with no tie: one step above the first of the
+    // visible list.
+    const { data: first, error: firstError } = await supabase
       .from("message_templates")
       .select("ordem")
       .eq("organization_id", org.orgId)
       .order("ordem", { ascending: true })
       .limit(1)
       .maybeSingle();
-    if (erroPrimeira) throw new Error("Erro ao criar template.");
-    const menor = (primeira as { ordem: number } | null)?.ordem ?? null;
-    // `posicaoEntre(null, x)` nunca é `null`: só o empate entre DUAS vizinhas é.
-    const ordem = posicaoEntre(null, menor)!;
+    if (firstError) throw new Error("Error creating template.");
+    const lowest = (first as { ordem: number } | null)?.ordem ?? null;
+    // `posicaoEntre(null, x)` is never `null`: only a tie between TWO neighbors is.
+    const position = positionBetween(null, lowest)!;
 
     const { data, error } = await supabase
       .from("message_templates")
@@ -131,24 +123,20 @@ export async function POST(req: NextRequest): Promise<Response> {
         title,
         body,
         shortcut: shortcut ?? null,
-        // O grupo (#3245): ausente na tela = `null` = lista plana, que é o
-        // estado de toda resposta anterior à 0808.
-        grupo_id: grupo_id ?? null,
-        // "Mostrar na barra do Inbox" (#3282): só vai quando a tela escolheu.
-        // Ausente, a coluna assume o default dela (`true`) — a resposta nasce
-        // aparecendo na barra, que é o comportamento de sempre.
-        ...(mostrar_na_barra === undefined ? {} : { mostrar_na_barra }),
-        // `midias` nasce vazia: a mídia nova (a imagem da #2526 ou o áudio do
-        // recurso, #2833) é gravada pela rota de upload, que gera o caminho
-        // sabendo o id do template. Aceitar caminho aqui seria aceitar um
-        // arquivo que ninguém conferiu.
+        // The group (#3245): absent on the screen = `null` = flat list, which is the
+        // state of every reply before 0808.
+        grupo_id: groupId ?? null,
+        // "Show in the Inbox bar" (#3282): only goes when the screen chose it.
+        ...(showInBar === undefined ? {} : { mostrar_na_barra: showInBar }),
+        // `midias` is born empty: the new media (the #2526 image or the
+        // resource's audio, #2833) is written by the upload route, which generates the path …
         midias: [],
         created_by_user_id: user.id,
-        ordem,
+        ordem: position,
       })
       .select(COLS)
       .single();
-    if (error || !data) throw new Error("Erro ao criar template.");
+    if (error || !data) throw new Error("Error creating template.");
 
     void audit({
       action: "template.created",
@@ -162,54 +150,47 @@ export async function POST(req: NextRequest): Promise<Response> {
     return data;
   }
 
-  // Sem a chave, o caminho é o de sempre: uma chave só existe quando quem
-  // chama quer retentativa segura.
-  if (chave === null) {
+  // Without the key, the path is the usual one: a key only exists when the
+  // caller wants a safe retry.
+  if (idempotencyKey === null) {
     try {
-      return ok(await criar(), { requestId, status: 201 });
+      return ok(await create(), { requestId, status: 201 });
     } catch {
-      return fail("internal_error", "Erro ao criar template.", 500, { requestId });
+      return fail("internal_error", "Error creating template.", 500, { requestId });
     }
   }
 
   try {
-    const desfecho = await comIdempotencia({
+    const outcome = await withIdempotency({
       db: supabase,
       organizationId: org.orgId,
       endpoint: ENDPOINT,
-      chave,
+      chave: idempotencyKey,
       corpo: parsed.data,
-      executar: async () => ({ resposta: await criar(), status: 201 }),
+      executar: async () => ({ resposta: await create(), status: 201 }),
     });
 
-    if (desfecho.tipo === "conflito")
+    if (outcome.tipo === "conflito")
       return fail(
         "idempotency_conflict",
-        t("Esta chave de idempotência já foi usada com outro conteúdo."),
+        t("This idempotency key has already been used with different content."),
         409,
         { requestId },
       );
 
-    // Mesma chave, MESMO corpo, e a primeira execução ainda está em curso: a
-    // chave está reservada (migration 0321) e a resposta ainda não existe —
-    // não há o que devolver, e reexecutar duplicaria a criação. Código próprio
-    // e não `idempotency_conflict`: aqui a chave está CERTA, o pedido é o
-    // mesmo, e retentar depois resolve.
-    if (desfecho.tipo === "em_curso")
+    // Same key, SAME body, and the first execution is still in progress:
+    if (outcome.tipo === "em_curso")
       return fail(
         "idempotency_in_progress",
-        t("A mesma requisição ainda está em curso. Tente de novo em instantes."),
+        t("The same request is still in progress. Try again in a moment."),
         409,
         { requestId },
       );
 
-    // 201, e não `desfecho.status`: o efeito desta rota termina sempre em 201
-    // (a criação do template) e é esse o número que o recibo guarda, então o
-    // replay responde 201 também. `ok()` só aceita os códigos de sucesso que
-    // declara — repassar o `number` do desfecho afrouxaria o tipo de TODAS as
-    // rotas por causa de uma.
-    return ok(desfecho.resposta, { requestId, status: 201 });
+    // 201, not `desfecho.status`: the effect of this route always ends in 201
+    // (the template creation) and that's the number the receipt stores, so the …
+    return ok(outcome.resposta, { requestId, status: 201 });
   } catch {
-    return fail("internal_error", "Erro ao criar template.", 500, { requestId });
+    return fail("internal_error", "Error creating template.", 500, { requestId });
   }
 }

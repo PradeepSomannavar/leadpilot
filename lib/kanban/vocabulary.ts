@@ -1,10 +1,10 @@
 import type { PipelineVocabulary } from "./types";
 
 const DEFAULTS: Required<PipelineVocabulary> = {
-  lead: "Contato",
-  deal: "Negócio",
-  won: "Ganho",
-  lost: "Perdido",
+  lead: "Contact",
+  deal: "Deal",
+  won: "Won",
+  lost: "Lost",
 };
 
 export function resolveVocabulary(

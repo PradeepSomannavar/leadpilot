@@ -2,16 +2,16 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { ExtensionsManager } from "@/components/extensions/ExtensionsManager";
-import { exigirProvaDeMfa, mfaEmDividaEstrita, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { requireMfaProof, isMfaOutstandingStrict, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Extensões" };
+export const metadata: Metadata = { title: "Extensions" };
 
 export default async function ExtensionsPage() {
   const user = await requireAuth();
-  // As ações da instalação aqui exigem o código provado nesta sessão
-  // (`regraPlatformAdmin`); quem as tem vai ao código antes, como no `/admin`.
-  if (user.is_platform_admin && !user.support) await exigirProvaDeMfa(mfaEmDividaEstrita);
+  // Installation actions here require the code to have been verified in this session
+  // (`regraPlatformAdmin`); users with these actions verify it first, as in `/admin`.
+  if (user.is_platform_admin && !user.support) await requireMfaProof(isMfaOutstandingStrict);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
 

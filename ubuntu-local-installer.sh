@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# DeskcommCRM - Instalador Automático (Local Ubuntu VM)
-# Este script prepara a VM, sobe o Supabase local (PostgreSQL + Auth +
-# PostgREST + Storage + Realtime), inicializa os serviços da aplicação e cria
-# o usuário Admin.
+# DeskcommCRM - Automatic Installer (Local Ubuntu VM) This
+# script prepares the VM, uploads the local Supabase
+# (PostgreSQL + Auth + PostgREST + Storage + Realtime),
+# initializes the application services and creates the Admin user.
 
 set -Eeuo pipefail
 
@@ -15,9 +15,9 @@ error() { printf '\n'; paint 31 "✖ $1"; exit 1; }
 
 step "Verificando dependências do sistema..."
 if ! sudo apt-get update; then
-  # Um repositório de terceiro quebrado não deve impedir a instalação quando
-  # os índices dos repositórios necessários já estão disponíveis localmente.
-  # Não usamos AllowInsecureRepositories nem ignoramos assinatura GPG.
+  # A broken third-party repository should not prevent installation
+  # when the required repository indexes are already available
+  # locally. We do not use AllowInsecureRepositories nor ignore GPG signature.
   paint 33 "⚠ Um repositório APT externo falhou; vou tentar instalar usando os índices válidos já disponíveis."
 fi
 sudo apt-get install -y curl git jq openssl iproute2
@@ -34,7 +34,7 @@ if [[ "${NODE_MAJOR:-0}" != "22" ]]; then
   sudo apt-get install -y nodejs
 fi
 
-# Se não estivermos na raiz do projeto, clona e entra nele.
+# If we are not at the root of the project, clone and enter it.
 if [ ! -f "package.json" ]; then
   step "Clonando o repositório DeskcommCRM..."
   git clone https://github.com/melgarafael/DeskcommCRM.git
@@ -50,12 +50,12 @@ step "Instalando dependências do projeto..."
 pnpm install --frozen-lockfile
 
 step "Inicializando Supabase Local (PostgreSQL e serviços oficiais)..."
-# O helper inicia a infraestrutura sem a cadeia histórica quebrada e aplica o
-# baseline, que é a fonte de verdade para uma instalação nova.
+# The helper starts the infrastructure without the broken historical chain
+# and applies the baseline, which is the source of truth for a new installation.
 ./scripts/local-supabase.sh start
 
 step "Coletando credenciais do Supabase..."
-# Pega as chaves da API geradas dinamicamente
+# Get dynamically generated API keys
 SUPA_STATUS=$(./scripts/local-supabase.sh status)
 ANON_KEY=$(printf '%s' "$SUPA_STATUS" | node -e 'let s=""; process.stdin.on("data", c => s += c).on("end", () => process.stdout.write(JSON.parse(s).ANON_KEY || ""))')
 SERVICE_ROLE_KEY=$(printf '%s' "$SUPA_STATUS" | node -e 'let s=""; process.stdin.on("data", c => s += c).on("end", () => process.stdout.write(JSON.parse(s).SERVICE_ROLE_KEY || ""))')
@@ -65,18 +65,18 @@ DB_URL=$(printf '%s' "$SUPA_STATUS" | node -e 'let s=""; process.stdin.on("data"
 [[ -n "$SERVICE_ROLE_KEY" && "$SERVICE_ROLE_KEY" != "null" ]] || error "Supabase não retornou SERVICE_ROLE_KEY"
 [[ -n "$DB_URL" && "$DB_URL" != "null" ]] || error "Supabase não retornou DB_URL"
 
-# Obtendo o IP local da máquina (VM)
+# Getting the local IP of the machine (VM)
 VM_IP=$(hostname -I | awk '{print $1}')
 if [ -z "$VM_IP" ]; then
   VM_IP="127.0.0.1"
 fi
 
-# O CLI informa 127.0.0.1 porque é a perspectiva do host. Os contêineres da
-# aplicação precisam alcançar a porta publicada pelo host usando o IP da VM.
+# The CLI reports 127.0.0.1 because it is the host's perspective.
+# Application containers need to reach the port published by the host using the VM IP.
 DB_URL="${DB_URL/127.0.0.1/$VM_IP}"
 
-# 3000 é o padrão, mas não deve impedir a instalação quando outra aplicação já
-# a utiliza na VM. O operador pode fixar APP_PORT antes de chamar o script.
+# 3000 is the default, but it should not prevent installation when another application
+# already uses it on the VM. The operator can set APP_PORT before calling the script.
 APP_PORT="${APP_PORT:-3000}"
 if command -v ss >/dev/null 2>&1; then
   while ss -ltn | awk '{print $4}' | grep -Eq "(^|:)${APP_PORT}$"; do
@@ -84,7 +84,7 @@ if command -v ss >/dev/null 2>&1; then
   done
 fi
 
-# Reescrevendo as URLs para apontar para o IP local (para comunicação Host -> Container)
+# Rewriting the URLs to point to the local IP (for Host -> Container communication)
 API_URL="http://$VM_IP:54321"
 APP_URL="http://$VM_IP:$APP_PORT"
 
@@ -95,26 +95,26 @@ CHAVE_AI=$(openssl rand -base64 32)
 INTERNAL_SEC=$(openssl rand -hex 32)
 IMPERSONATE_SEC=$(openssl rand -base64 32)
 WAHA_HMAC=$(openssl rand -hex 32)
-# A chave da API do WAHA NASCE ALEATÓRIA, pelo mesmo motivo da senha do dono:
-# a que estava aqui era literal e está publicada neste repositório, e ela
-# comanda a sessão de WhatsApp. Sem knob de propósito — nenhum terceiro
-# precisa conhecê-la (o app manda o plaintext, o WAHA compara o sha512 abaixo),
-# e um `${WAHA_API_KEY:-...}` herdaria em silêncio a chave da nuvem de quem
-# tiver a variável exportada no shell.
+# The WAHA API key IS BORN RANDOMLY, for the same reason as the owner's
+# password: the one that was here was literal and is published in this
+# repository, and it controls the WhatsApp session. No knob on purpose — no third
+# party needs to know it (the app sends the plaintext, WAHA compares the sha512 below),
+# and a `${WAHA_API_KEY:-...}` would silently inherit the cloud key from whoever
+# have the variable exported in the shell.
 WAHA_KEY=$(openssl rand -hex 24)
 WAHA_KEY_HASH=$(echo -n "$WAHA_KEY" | sha512sum | awk '{print $1}')
 
 step "Configurando .env.local (credenciais locais, não versionadas)..."
-# O .env.local de quem já usa este clone aponta para OUTRO ambiente (a nuvem,
-# um QA), e 93 scripts deste repositório o leem. Sobrescrever sem cópia apaga
-# esse ambiente em silêncio — e este instalador roda DENTRO de um clone
-# existente quando acha o package.json. `scripts/local-env.sh` já tinha esta
-# guarda; aqui faltava.
+# The .env.local of those who already use this clone points to ANOTHER
+# environment (the cloud, a QA), and 93 scripts from this repository
+# read it. Overwriting without copying silently erases that environment —
+# and this installer runs INSIDE an existing clone when it finds
+# package.json. `scripts/local-env.sh` already had this guard; here it was missing.
 if [[ -s .env.local ]] && ! grep -q '^DESKCOMM_ENV_MODE=local$' .env.local; then
   BACKUP=".env.local.cloud-backup"
   if [[ ! -e "$BACKUP" ]]; then
-    # `cp -p` e não `cp --preserve=mode`: a segunda é do GNU e falha no macOS,
-    # onde o teste desta guarda roda antes de chegar ao Ubuntu do CI.
+    # `cp -p` and not `cp --preserve=mode`: the second is from GNU and fails on
+    # macOS, where the test for this guard runs before reaching Ubuntu from CI.
     cp -p .env.local "$BACKUP"
     chmod 600 "$BACKUP"
     paint 33 "⚠ O .env.local existente NÃO era local; copiei para $BACKUP antes de substituir."
@@ -164,16 +164,16 @@ step "Criando usuário Administrador..."
 export NEXT_PUBLIC_SUPABASE_URL="$API_URL"
 export SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY"
 export OWNER_EMAIL="${OWNER_EMAIL:-admin@admin.com}"
-# A senha NASCE ALEATÓRIA e é impressa no fim. A fixa que estava aqui vinha
-# publicada neste repositório, e o `.env.local` acima aponta a aplicação para
-# o IP da VM na rede (não 127.0.0.1): qualquer máquina da mesma rede alcançaria
-# o CRM com uma credencial que está no GitHub. Quem quiser escolher a senha
-# exporta OWNER_PASSWORD antes de chamar o script.
+# The password IS RANDOM and is printed at the end. The fixed one that was here
+# was published in this repository, and the `.env.local` above points the
+# application to the IP of the VM on the network (not 127.0.0.1): any machine on
+# the same network would reach the CRM with a credential that is in GitHub. Anyone
+# who wants to choose the password exports OWNER_PASSWORD before calling the script.
 export OWNER_PASSWORD="${OWNER_PASSWORD:-$(openssl rand -base64 18)}"
 export OWNER_ORG_NAME="Deskcomm Local"
 export APP_LOCALE="pt-BR"
 
-# Instala a dependência para rodar o bootstrap e executa
+# Install the dependency to run bootstrap and run it
 pnpm exec tsx scripts/bootstrap-owner.ts
 
 printf '\n\n\033[32m================================================================\033[0m\n'

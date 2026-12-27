@@ -1,15 +1,3 @@
-/**
- * POST /api/v1/contacts/[id]/phones — adicionar telefone (Spec 31, B2).
- *
- * ─── SABOTAGEM (o que faz este arquivo ficar vermelho) ─────────────────────
- * - Trocar `normalizePhoneBR` por `raw` na rota/handler: o caso "inválido → 422" cai.
- * - Voltar a validar só pela régua brasileira (sem `perfilDaOrganizacao`): o caso "fora do Brasil" cai.
- * - Tirar o `error.code === "23505"` do insert: o caso "409 phone_in_use" cai.
- * - Gravar o número também como extra quando a ficha não tem principal (ou
- *   não gravar o principal): o caso "sem principal" cai.
- * - Mover `requireSupportWrite()` para depois do insert: o caso de ordem cai.
- * - Auditar antes do insert, ou também no erro: o caso "audit só no sucesso" cai.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -18,7 +6,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { audit } from "@/lib/audit";
 import { createClient } from "@/lib/supabase/server";
 
-const { chamadas } = vi.hoisted(() => ({
+const { chamadas: calls } = vi.hoisted(() => ({
   chamadas: [] as Array<{
     tabela: string;
     op: string;
@@ -29,7 +17,7 @@ const { chamadas } = vi.hoisted(() => ({
 
 vi.mock("@/lib/impersonate/support", () => ({
   requireSupportWrite: vi.fn(async () => {
-    chamadas.push({ tabela: "support", op: "check", filtros: [] });
+    calls.push({ tabela: "support", op: "check", filtros: [] });
     return null;
   }),
 }));
@@ -42,75 +30,71 @@ vi.mock("@/lib/supabase/admin", () => ({
 
 const ORG = "22222222-2222-4222-8222-222222222222";
 const USER = "11111111-1111-4111-8111-111111111111";
-const CONTATO = "44444444-4444-4444-8444-444444444444";
+const CONTACT = "44444444-4444-4444-8444-444444444444";
 const EXTRA = "55555555-5555-4555-8555-555555555555";
 
-type Resultado = { data?: unknown; error?: { code?: string; message: string } | null };
+type Result = { data?: unknown; error?: { code?: string; message: string } | null };
 
-/**
- * Fake do cliente de sessão. Resposta por `tabela.op` (ex.: `contacts.select`),
- * e a chamada fica registrada com filtros e valores, na ordem em que aconteceu.
- */
-function fakeSupabase(resultados: Record<string, Resultado>) {
+function fakeSupabase(results: Record<string, Result>) {
   return {
-    from: (tabela: string) => {
-      const chamada = {
-        tabela,
+    from: (table: string) => {
+      const call = {
+        tabela: table,
         op: "select",
         filtros: [] as Array<[string, unknown]>,
         valores: undefined as unknown,
       };
-      chamadas.push(chamada);
-      const resolver = () =>
-        resultados[`${tabela}.${chamada.op}`] ?? resultados[tabela] ?? { data: null, error: null };
+      calls.push(call);
+      const resolve = () =>
+        results[`${table}.${call.op}`] ?? results[table] ?? { data: null, error: null };
       const q: Record<string, unknown> = {
         select: () => q,
         insert: (v: unknown) => {
-          chamada.op = "insert";
-          chamada.valores = v;
+          call.op = "insert";
+          call.valores = v;
           return q;
         },
         update: (v: unknown) => {
-          chamada.op = "update";
-          chamada.valores = v;
+          call.op = "update";
+          call.valores = v;
           return q;
         },
         delete: () => {
-          chamada.op = "delete";
+          call.op = "delete";
           return q;
         },
-        eq: (coluna: string, valor: unknown) => {
-          chamada.filtros.push([coluna, valor]);
+        eq: (column: string, value: unknown) => {
+          call.filtros.push([column, value]);
           return q;
         },
-        is: (coluna: string, valor: unknown) => {
-          chamada.filtros.push([coluna, valor]);
+        is: (column: string, value: unknown) => {
+          call.filtros.push([column, value]);
           return q;
         },
         limit: () => q,
         order: () => q,
-        single: async () => resolver(),
-        maybeSingle: async () => resolver(),
+        single: async () => resolve(),
+        maybeSingle: async () => resolve(),
         then: (ok: (v: unknown) => unknown, ko: (e: unknown) => unknown) =>
-          Promise.resolve(resolver()).then(ok, ko),
+          Promise.resolve(resolve()).then(ok, ko),
       };
       return q;
     },
   };
 }
 
-function reqPost(corpo: unknown) {
-  return new NextRequest(`http://localhost/api/v1/contacts/${CONTATO}/phones`, {
+function reqPost(body: unknown) {
+  return new NextRequest(`http://localhost/api/v1/contacts/${CONTACT}/phones`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-const CONTEXTO = { params: Promise.resolve({ id: CONTATO }) };
-const FICHA_COM_PRINCIPAL = { id: CONTATO, phone_number: "+5511999998888" };
-const FICHA_SEM_PRINCIPAL = { id: CONTATO, phone_number: null };
-const EXTRA_CRIADO = {
+const CONTEXT = { params: Promise.resolve({ id: CONTACT }) };
+const CONTACT_WITH_PRIMARY = { id: CONTACT, phone_number: "+5511999998888" };
+const CONTACT_WITHOUT_PRIMARY = { id: CONTACT, phone_number: null };
+const CREATED_EXTRA = {
   id: EXTRA,
   phone_number: "+5511988887777",
   tipo: "celular",
@@ -122,7 +106,7 @@ const EXTRA_CRIADO = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  chamadas.length = 0;
+  calls.length = 0;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
     user: { id: USER, idioma: "pt-BR" },
@@ -131,122 +115,122 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/contacts/[id]/phones", () => {
-  it("número inválido → 422 invalid_phone, e nada é gravado", async () => {
+  it("returns 422 invalid_phone for an invalid number and writes nothing", async () => {
     vi.mocked(createClient).mockResolvedValue(
-      fakeSupabase({ "contacts.select": { data: FICHA_COM_PRINCIPAL } }) as never,
+      fakeSupabase({ "contacts.select": { data: CONTACT_WITH_PRIMARY } }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "123" }), CONTEXTO);
-    const corpo = (await res.json()) as { error: { code: string } };
+    const res = await POST(reqPost({ phone_number: "123" }), CONTEXT);
+    const body = (await res.json()) as { error: { code: string } };
 
     expect(res.status).toBe(422);
-    expect(corpo.error.code).toBe("invalid_phone");
-    expect(chamadas.some((c) => c.op === "insert" || c.op === "update")).toBe(false);
+    expect(body.error.code).toBe("invalid_phone");
+    expect(calls.some((c) => c.op === "insert" || c.op === "update")).toBe(false);
   });
 
-  it("organização fora do Brasil: número nacional é recusado (não vira +55) e nada é gravado", async () => {
+  it("rejects a national number outside Brazil without adding +55 or writing anything", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
         organizations: { data: { country: "PT" } },
-        "contacts.select": { data: FICHA_SEM_PRINCIPAL },
+        "contacts.select": { data: CONTACT_WITHOUT_PRIMARY },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "1123456789" }), CONTEXTO);
-    const corpo = (await res.json()) as { error: { code: string } };
+    const res = await POST(reqPost({ phone_number: "1123456789" }), CONTEXT);
+    const body = (await res.json()) as { error: { code: string } };
 
     expect(res.status).toBe(422);
-    expect(corpo.error.code).toBe("invalid_phone");
-    expect(chamadas.some((c) => c.op === "insert" || c.op === "update")).toBe(false);
+    expect(body.error.code).toBe("invalid_phone");
+    expect(calls.some((c) => c.op === "insert" || c.op === "update")).toBe(false);
   });
 
-  it("organização fora do Brasil: número já em E.164 é aceito como veio", async () => {
+  it("accepts an E.164 number unchanged for an organization outside Brazil", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
         organizations: { data: { country: "PT" } },
-        "contacts.select": { data: FICHA_SEM_PRINCIPAL },
-        "contacts.update": { data: { id: CONTATO } },
+        "contacts.select": { data: CONTACT_WITHOUT_PRIMARY },
+        "contacts.update": { data: { id: CONTACT } },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "+351912345678" }), CONTEXTO);
+    const res = await POST(reqPost({ phone_number: "+351912345678" }), CONTEXT);
 
     expect(res.status).toBeLessThan(300);
-    const gravacao = chamadas.find((c) => c.tabela === "contacts" && c.op === "update");
-    expect((gravacao?.valores as { phone_number?: string })?.phone_number).toBe("+351912345678");
+    const write = calls.find((c) => c.tabela === "contacts" && c.op === "update");
+    expect((write?.valores as { phone_number?: string })?.phone_number).toBe("+351912345678");
   });
 
-  it("número que já é de outra ficha (23505) → 409 phone_in_use, e sem audit", async () => {
+  it("returns 409 phone_in_use without auditing a number already on another record (23505)", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA_COM_PRINCIPAL },
+        "contacts.select": { data: CONTACT_WITH_PRIMARY },
         "contact_phones.insert": { data: null, error: { code: "23505", message: "unique" } },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "(11) 98888-7777" }), CONTEXTO);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
+    const res = await POST(reqPost({ phone_number: "(11) 98888-7777" }), CONTEXT);
+    const body = (await res.json()) as { error: { code: string; message: string } };
 
     expect(res.status).toBe(409);
-    expect(corpo.error.code).toBe("phone_in_use");
-    expect(corpo.error.message).toBe("Este número já está em outra ficha.");
+    expect(body.error.code).toBe("phone_in_use");
+    expect(body.error.message).toBe("This number is already on another record.");
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("ficha SEM principal → grava o principal e devolve became_primary: true", async () => {
+  it("sets the primary number and returns became_primary: true if there was none", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA_SEM_PRINCIPAL },
-        // O update condicional devolve a linha que ele gravou; sem linha, o
-        // número entra como extra (a corrida do item 4).
-        "contacts.update": { data: { id: CONTATO } },
+        "contacts.select": { data: CONTACT_WITHOUT_PRIMARY },
+        // The conditional update returns its written row. Without a row, the
+        // number becomes additional (the race in item 4).
+        "contacts.update": { data: { id: CONTACT } },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "11 99999-8888", type: "celular" }), CONTEXTO);
-    const corpo = (await res.json()) as { data: unknown };
+    const res = await POST(reqPost({ phone_number: "11 99999-8888", type: "celular" }), CONTEXT);
+    const body = (await res.json()) as { data: unknown };
 
     expect(res.status).toBe(200);
-    expect(corpo.data).toEqual({ became_primary: true });
-    const atualizacao = chamadas.find((c) => c.tabela === "contacts" && c.op === "update");
-    expect(atualizacao?.valores).toMatchObject({
+    expect(body.data).toEqual({ became_primary: true });
+    const update = calls.find((c) => c.tabela === "contacts" && c.op === "update");
+    expect(update?.valores).toMatchObject({
       phone_number: "+5511999998888",
       phone_type: "celular",
     });
-    expect(chamadas.some((c) => c.tabela === "contact_phones" && c.op === "insert")).toBe(false);
+    expect(calls.some((c) => c.tabela === "contact_phones" && c.op === "insert")).toBe(false);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.primary_phone_changed" }),
     );
   });
 
-  it("ficha SEM principal: o rótulo digitado vai para o principal (phone_label), não some", async () => {
-    // Medido na prova de tela do #4249: o primeiro número de uma ficha vazia
-    // virava principal e o rótulo "pessoal" terminava com phone_label null.
+  it("keeps the entered label as phone_label when adding the first number", async () => {
+    // Observed in the #4249 UI test: the first number on an empty record
+    // became primary, but the "pessoal" label ended up with phone_label null.
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA_SEM_PRINCIPAL },
-        "contacts.update": { data: { id: CONTATO } },
+        "contacts.select": { data: CONTACT_WITHOUT_PRIMARY },
+        "contacts.update": { data: { id: CONTACT } },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "11 99999-8888", label: "pessoal" }), CONTEXTO);
+    const res = await POST(reqPost({ phone_number: "11 99999-8888", label: "pessoal" }), CONTEXT);
 
     expect(res.status).toBe(200);
-    const atualizacao = chamadas.find((c) => c.tabela === "contacts" && c.op === "update");
-    expect(atualizacao?.valores).toMatchObject({ phone_number: "+5511999998888", phone_label: "pessoal" });
+    const update = calls.find((c) => c.tabela === "contacts" && c.op === "update");
+    expect(update?.valores).toMatchObject({ phone_number: "+5511999998888", phone_label: "pessoal" });
   });
 
-  it("ficha COM principal → insere extra com origem manual, 201, sem wa_lid na resposta", async () => {
+  it("inserts an additional number with manual origin and returns 201 without wa_lid when a primary exists", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA_COM_PRINCIPAL },
-        "contact_phones.insert": { data: EXTRA_CRIADO, error: null },
+        "contacts.select": { data: CONTACT_WITH_PRIMARY },
+        "contact_phones.insert": { data: CREATED_EXTRA, error: null },
       }) as never,
     );
     const { POST } = await import("./route");
@@ -258,22 +242,22 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
         whatsapp: "sim",
         label: "Trabalho",
       }),
-      CONTEXTO,
+      CONTEXT,
     );
-    const corpo = (await res.json()) as { data: Record<string, unknown> };
+    const body = (await res.json()) as { data: Record<string, unknown> };
 
     expect(res.status).toBe(201);
-    const insercao = chamadas.find((c) => c.tabela === "contact_phones" && c.op === "insert");
-    expect(insercao?.valores).toMatchObject({
+    const insert = calls.find((c) => c.tabela === "contact_phones" && c.op === "insert");
+    expect(insert?.valores).toMatchObject({
       organization_id: ORG,
-      contact_id: CONTATO,
+      contact_id: CONTACT,
       phone_number: "+5511988887777",
       origem: "manual",
       tipo: "celular",
       whatsapp: "sim",
       rotulo: "Trabalho",
     });
-    expect(corpo.data).toEqual({
+    expect(body.data).toEqual({
       id: EXTRA,
       phone_number: "+5511988887777",
       type: "celular",
@@ -282,37 +266,37 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
       origin: "manual",
       created_at: "2026-10-29T10:00:00.000Z",
     });
-    expect(JSON.stringify(corpo)).not.toContain("wa_lid");
+    expect(JSON.stringify(body)).not.toContain("wa_lid");
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "contact.extra_phone_added" }),
     );
   });
 
-  it("dois POST ao mesmo tempo numa ficha sem principal: o perdedor vira extra, sem sobrescrever (#4242, item 4)", async () => {
-    // A ficha nasceu sem principal e o OUTRO pedido gravou primeiro: o update
-    // deste, condicionado a `phone_number is null`, não casa mais nenhuma linha.
+  it("keeps the losing concurrent POST as an additional number without overwriting the winner (#4242, item 4)", async () => {
+    // The record started without a primary number and the OTHER request wrote first.
+    // This update, conditional on `phone_number is null`, no longer matches any row.
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA_SEM_PRINCIPAL },
+        "contacts.select": { data: CONTACT_WITHOUT_PRIMARY },
         "contacts.update": { data: null, error: null },
-        "contact_phones.insert": { data: EXTRA_CRIADO, error: null },
+        "contact_phones.insert": { data: CREATED_EXTRA, error: null },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "11 97777-6666" }), CONTEXTO);
+    const res = await POST(reqPost({ phone_number: "11 97777-6666" }), CONTEXT);
 
     expect(res.status).toBe(201);
-    const atualizacao = chamadas.find((c) => c.tabela === "contacts" && c.op === "update");
-    // Sabotagem: tirar o `.is("phone_number", null)` deixa o segundo pedido
-    // gravar por cima do primeiro, e é esse filtro que este caso prova.
-    expect(atualizacao?.filtros).toContainEqual(["phone_number", null]);
-    expect(chamadas.some((c) => c.tabela === "contact_phones" && c.op === "insert")).toBe(true);
-    // O principal do outro pedido não é tocado: nenhum update sobrou depois.
-    expect(chamadas.filter((c) => c.tabela === "contacts" && c.op === "update")).toHaveLength(1);
+    const update = calls.find((c) => c.tabela === "contacts" && c.op === "update");
+    // Mutation check: removing `.is("phone_number", null)` lets the second request
+    // overwrite the first. This case verifies that filter.
+    expect(update?.filtros).toContainEqual(["phone_number", null]);
+    expect(calls.some((c) => c.tabela === "contact_phones" && c.op === "insert")).toBe(true);
+    // The other request's primary number is untouched: there are no further updates.
+    expect(calls.filter((c) => c.tabela === "contacts" && c.op === "update")).toHaveLength(1);
   });
 
-  it("organização fora do Brasil: a recusa ensina o formato do país, no idioma de quem opera (#4242, item 1)", async () => {
+  it("explains the country's format in the operator's language outside Brazil (#4242, item 1)", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
       user: { id: USER, idioma: "es" },
@@ -321,23 +305,23 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
         organizations: { data: { country: "PT" } },
-        "contacts.select": { data: FICHA_SEM_PRINCIPAL },
+        "contacts.select": { data: CONTACT_WITHOUT_PRIMARY },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "912345678" }), CONTEXTO);
-    const corpo = (await res.json()) as { error: { code: string; message: string } };
+    const res = await POST(reqPost({ phone_number: "912345678" }), CONTEXT);
+    const body = (await res.json()) as { error: { code: string; message: string } };
 
     expect(res.status).toBe(422);
-    expect(corpo.error.code).toBe("invalid_phone");
-    // A frase vem da API, traduzida pela chave do dicionário, e o exemplo é o do
-    // PAÍS da organização — não há "confira o DDD" para quem está em Portugal.
-    expect(corpo.error.message).toMatch(/^El teléfono debe estar en formato E\.164 \(\+351/);
-    expect(corpo.error.message).not.toContain("DDD");
+    expect(body.error.code).toBe("invalid_phone");
+    // The API uses a dictionary key for the message and an example from the organization's
+    // COUNTRY. Users in Portugal do not get the Brazilian "check the area code" prompt.
+    expect(body.error.message).toMatch(/^Phone must be in E\.164 format \(\+351/);
+    expect(body.error.message).not.toContain("DDD");
   });
 
-  it("papel viewer → 403, e nada é gravado", async () => {
+  it("returns 403 for a viewer and writes nothing", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden_role", "Papel insuficiente.", 403),
@@ -345,26 +329,26 @@ describe("POST /api/v1/contacts/[id]/phones", () => {
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({}) as never);
     const { POST } = await import("./route");
 
-    const res = await POST(reqPost({ phone_number: "11999998888" }), CONTEXTO);
+    const res = await POST(reqPost({ phone_number: "11999998888" }), CONTEXT);
 
     expect(res.status).toBe(403);
-    expect(chamadas.some((c) => c.op === "insert" || c.op === "update")).toBe(false);
+    expect(calls.some((c) => c.op === "insert" || c.op === "update")).toBe(false);
   });
 
-  it("requireSupportWrite roda ANTES do efeito (o insert)", async () => {
+  it("runs requireSupportWrite BEFORE the insert", async () => {
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({
-        "contacts.select": { data: FICHA_COM_PRINCIPAL },
-        "contact_phones.insert": { data: EXTRA_CRIADO, error: null },
+        "contacts.select": { data: CONTACT_WITH_PRIMARY },
+        "contact_phones.insert": { data: CREATED_EXTRA, error: null },
       }) as never,
     );
     const { POST } = await import("./route");
 
-    await POST(reqPost({ phone_number: "11988887777" }), CONTEXTO);
+    await POST(reqPost({ phone_number: "11988887777" }), CONTEXT);
 
-    const suporte = chamadas.findIndex((c) => c.tabela === "support");
-    const efeito = chamadas.findIndex((c) => c.op === "insert");
-    expect(suporte).toBeGreaterThanOrEqual(0);
-    expect(suporte).toBeLessThan(efeito);
+    const supportCheck = calls.findIndex((c) => c.tabela === "support");
+    const effect = calls.findIndex((c) => c.op === "insert");
+    expect(supportCheck).toBeGreaterThanOrEqual(0);
+    expect(supportCheck).toBeLessThan(effect);
   });
 });

@@ -11,8 +11,8 @@ vi.mock("@/lib/supabase/server", () => ({
     auth: { getUser: async () => ({ data: { user: null } }) },
   }),
 }));
-vi.mock("@/lib/i18n/idiomaAnonimo", () => ({ idiomaDoVisitante: async () => "pt-BR" }));
-vi.mock("@/lib/legal/operador", () => ({
+vi.mock("@/lib/i18n/languageAnonimo", () => ({ visitorLanguage: async () => "pt-BR" }));
+vi.mock("@/lib/legal/operator", () => ({
   resolverOperador: async () => ({
     sistema: "Marca da Revenda",
     nome: null,
@@ -21,53 +21,50 @@ vi.mock("@/lib/legal/operador", () => ({
     dpoEmail: null,
     politicaPropria: null,
     resolvido: false,
-    // Coluna vazia = Brasil (lib/legal/perfil-do-pais.ts). O vocabulário da
+    // Coluna vazia = Brasil (lib/legal/country-profile.ts). O vocabulário da
     // política em PT é coberto por `lgpd-rotulos-por-pais.test.tsx` (#2344).
     pais: null as string | null,
   }),
-  nomeDoOperador: () => "o operador desta instalação",
+  operatorName: () => "the operator of this installation",
 }));
 
 import PrivacyPage from "./page";
 
-describe("/legal/privacy — seção dos dados do Google", () => {
-  // O Google recusou a verificação do app porque a política padrão explicava a
-  // LGPD e não dizia nada sobre os dados da conta Google. Cada trecho abaixo é
-  // uma exigência da política de dados de usuário dos serviços de API do Google.
-  it("declara o que é lido, para quê, que não se vende nem treina modelo, e como desfazer", async () => {
+describe("/legal/privacy — Google data section", () => {
+  it("states what is read, why, that it is neither sold nor used to train models, and how to revoke", async () => {
     const { container } = render(await PrivacyPage());
     const texto = container.textContent ?? "";
 
     expect(container.querySelector("#dados-do-google")).not.toBeNull();
-    expect(texto).toContain("9. Dados do Google (Agenda, Meet e Google Ads)");
-    expect(texto).toContain("Google Agenda:");
-    expect(texto).toContain("O sistema não lê e-mails");
+    expect(texto).toContain("9. Google data (Calendar, Meet and Google Ads)");
+    expect(texto).toContain("Google Calendar:");
+    expect(texto).toContain("The system doesn't read emails.");
     expect(texto).toContain("Google Meet:");
-    expect(texto).toContain("espaços de reunião do Google Meet");
+    expect(texto).toContain("create Google Meet meeting spaces when the organization turns on Meet with open access; only the generated link is returned by Google and stored on the operator's server for the invitation.");
     expect(texto).toContain("Google Ads:");
-    expect(texto).toContain("não são vendidos");
-    expect(texto).toContain("não são usados para publicidade");
-    expect(texto).toContain("não são usados para treinar modelos de inteligência artificial");
-    expect(texto).toContain("Política de Dados de Usuário dos Serviços de API do Google");
-    expect(texto).toContain("requisitos de Uso Limitado");
-    expect(texto).toContain("Agenda → Desconectar");
+    expect(texto).toContain("Data is not sold or shared for third-party advertising.");
+    expect(texto).toContain("isn't used for advertising");
+    expect(texto).toContain("isn't used to train artificial intelligence models");
+    expect(texto).toContain("Google API Services User Data Policy");
+    expect(texto).toContain("Limited Use requirements");
+    expect(texto).toContain("Calendar → Disconnect");
 
     const revogar = container.querySelector('a[href="https://myaccount.google.com/permissions"]');
     expect(revogar).not.toBeNull();
   });
 
-  it("a política continua sendo a mesma LGPD de antes: as oito seções originais seguem", async () => {
+  it("the policy remains the same LGPD policy: all eight original sections remain", async () => {
     const { container } = render(await PrivacyPage());
     const titulos = Array.from(container.querySelectorAll("h2")).map((h) => h.textContent);
     expect(titulos.slice(0, 8)).toEqual([
-      "1. Quem é o controlador",
-      "2. Que dados são tratados",
-      "3. Para que são usados",
-      "4. Com quem são compartilhados",
-      "5. Por quanto tempo",
-      "6. Seus direitos",
-      "7. Segurança",
-      "8. Encarregado e contato",
+      "1. Who is the data controller",
+      "2. What data is processed",
+      "3. What they're used for",
+      "4. Who they're shared with",
+      "5. For how long",
+      "6. Your rights",
+      "7. Security",
+      "8. Data protection officer and contact",
     ]);
   });
 });

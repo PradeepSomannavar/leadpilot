@@ -1,142 +1,135 @@
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
 /**
- * GET /api/v1/agenda/google/callback — a volta do consentimento do Google.
+ * GET /api/v1/agenda/google/callback — the return from Google's consent.
  *
- * Confere o `state`, troca o código por tokens, descobre de quem é a agenda,
- * cifra e grava a conexão. É retorno de NAVEGADOR: todo desfecho — inclusive
- * cada falha — volta para `/app/agenda` com `?erro=<código>` ou `?ok=1`, nunca
- * JSON. É o mesmo contrato do callback da Nuvemshop, que é o precedente da casa.
+ * Checks the `state`, exchanges the code for tokens, finds out whose calendar it is,
+ * encrypts and stores the connection. It's a BROWSER return: every outcome — including
+ * every failure — goes back to `/app/agenda` with `?erro=<code>` or `?ok=1`, never
+ * JSON. It's the same contract as the Nuvemshop callback, which is the house precedent.
  *
- * ─── Onde este arquivo se AFASTA do molde da Nuvemshop, de propósito ──────
+ * ─── Where this file DEPARTS from the Nuvemshop template, on purpose ──────
  *
- * O callback da Nuvemshop chama `admin.rpc("fn_encrypt_oauth")` DIRETO, e no
- * erro devolve `?error=encrypt_failed`, que a tela traduz citando o nome de uma
- * variável de um produto de e-commerce. Aqui a cifra passa por
- * `encryptWebhookSecret`, que devolve `null` em vez de propagar a exceção do
- * Postgres, e o `null` vira uma recusa em português que não nomeia parceiro
- * nenhum. Copiar o molde ao pé da letra reproduziria o defeito que outras quatro
- * rotas acabaram de deixar de ter.
+ * The Nuvemshop callback calls `admin.rpc("fn_encrypt_oauth")` DIRECTLY, and on
+ * error returns `?error=encrypt_failed`, which the screen translates by naming a
+ * variable from an e-commerce product. Here the encryption goes through
+ * `encryptWebhookSecret`, which returns `null` instead of propagating the Postgres
+ * exception, and the `null` becomes a refusal in Portuguese that names no partner
+ * at all. Copying the template literally would reproduce the defect that four other
+ * routes have just stopped having.
  *
- * ─── A ORDEM DOS PASSOS É CONTRATO, e cada um tem um motivo ──────────────
+ * ─── THE ORDER OF THE STEPS IS CONTRACT, and each one has a reason ──────────────
  *
- * Esta lista existe porque nenhum destes passos PARECE depender de ordem — e
- * quem reordenar por estética desfaz uma propriedade sem receber erro nenhum.
+ * This list exists because none of these steps SEEMS to depend on order — and
+ * whoever reorders by aesthetics undoes a property without getting any error.
  *
- * 1. `error` na query ANTES de tudo: quem clicou "Cancelar" na tela do Google
- *    volta por aqui, e isso não é falha — é uma pessoa desistindo. Tratar como
- *    erro encheria o log e assustaria quem só mudou de ideia.
- * 2. `state` ANTES do `code`: sem saber de quem é o retorno não há org para
- *    auditar, e auditar sem org é linha órfã.
- * 3. SESSÃO logo depois do `state`, e antes de qualquer efeito: a assinatura
- *    prova que o `state` é nosso, não prova que quem volta é quem o pediu. São
- *    portas diferentes, e esta abre com um único uso.
- * 4. QUEIMA DO NONCE antes de trocar o código, e este é o passo cuja ordem mais
- *    parece indiferente. Queimar DEPOIS gastaria o `code` do Google — que é de
- *    uso único — antes de descobrir que o `state` era repetido, e quem
- *    apresentasse o legítimo receberia "código já usado": um erro que manda o
- *    diagnóstico para o Google em vez de para nós. Não é só falhar fechado; é
- *    falhar de forma que quem investiga chegue no lugar CERTO.
- * 5. escopo DEPOIS da troca e ANTES de gravar: a tela do Google deixa desmarcar
- *    escopo por escopo, e uma conexão gravada como saudável sem
- *    `calendar.events` só falharia no primeiro agendamento — longe daqui, com
- *    uma mensagem que culpa o calendário.
- * 6. cifra ANTES do upsert: gravar o token em claro por um instante é gravá-lo
- *    em claro.
+ * 1. `error` in the query BEFORE everything: whoever clicked "Cancel" on Google's
+ *    screen comes back through here, and that isn't a failure — it's a person giving up. Treating it as
+ *    an error would fill the log and scare whoever just changed their mind.
+ * 2. `state` BEFORE `code`: without knowing whose return it is there's no org to
+ *    audit, and auditing without an org is an orphan row.
+ * 3. SESSION right after `state`, and before any effect: the signature
+ *    proves the `state` is ours, it doesn't prove that whoever comes back is whoever asked for it. They're
+ *    different doors, and this one opens with a single use.
+ * 4. BURNING THE NONCE before exchanging the code, and this is the step whose order most
+ *    looks indifferent. Burning AFTER would spend Google's `code` — which is
+ *    single-use — before finding out the `state` was repeated, and whoever
+ *    presented the legitimate one would get "code already used": an error that sends
+ *    the diagnosis to Google instead of to us. It isn't just failing closed; it's
+ *    failing in a way that whoever investigates lands in the RIGHT place.
+ * 5. scope AFTER the exchange and BEFORE writing: Google's screen lets you uncheck
+ *    scope by scope, and a connection stored as healthy without
+ *    `calendar.events` would only fail on the first booking — far from here, with
+ *    a message that blames the calendar.
+ * 6. encryption BEFORE the upsert: storing the token in clear text for an instant is storing it
+ *    in clear text.
  */
 
 import { NextResponse, type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
-import { PROVEDOR_GOOGLE } from "@/lib/agenda/tipos";
+import { PROVEDOR_GOOGLE } from "@/lib/calendar/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { CAMINHO_DO_CALLBACK, configuracaoDoGoogle, origemLocalDosCabecalhos } from "@/lib/agenda/google/config";
-import { verificarEstado } from "@/lib/agenda/google/estado";
-import { NOME_DO_VINCULO, vinculoConfere } from "@/lib/agenda/google/vinculo";
+import { CAMINHO_DO_CALLBACK, googleConfig, localOriginFromHeaders } from "@/lib/calendar/google/config";
+import { verifyState } from "@/lib/calendar/google/state";
+import { NOME_DO_VINCULO, isBindingValid } from "@/lib/calendar/google/link";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
-import { escoposFaltando } from "@/lib/agenda/google/oauth";
-import { trocarCodigoPorToken } from "@/lib/agenda/google/token";
-import { contaDaAgendaPrimaria } from "@/lib/agenda/google/calendarios";
-import { classificarErroDoGoogle } from "@/lib/agenda/google/erros";
+import { missingScopes } from "@/lib/calendar/google/oauth";
+import { exchangeCodeForToken } from "@/lib/calendar/google/token";
+import { primaryCalendarAccount } from "@/lib/calendar/google/calendars";
+import { classifyGoogleError } from "@/lib/calendar/google/errors";
 import { env } from "@/lib/env";
 
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
 /**
- * A volta para a Agenda — por PÁGINA-PONTE, e não por redirect.
+ * The return to the Calendar — through a BRIDGE PAGE, not a redirect.
  *
- * ⚠️ ISTO ERA UM `NextResponse.redirect`, E É O QUE DESLOGAVA A PESSOA.
+ * ⚠️ THIS USED TO BE A `NextResponse.redirect`, AND IT'S WHAT LOGGED THE PERSON OUT.
  *
- * O relato do dono do produto na v1.9.0: "clico em Conectar Google, seleciono
- * minha conta, e ELE DESLOGA DA MINHA CONTA". A sessão nunca foi tocada — não há
- * `signOut` em caminho nenhum desta rota, e o cookie de sessão tem 400 dias.
+ * The product owner's report on v1.9.0: "I click Connect Google, select
+ * my account, and IT LOGS ME OUT OF MY ACCOUNT". The session was never touched — there's no
+ * `signOut` anywhere in this route, and the session cookie lasts 400 days.
  *
- * O que acontecia é o SEGUNDO SALTO: um 307 daqui para `/app/agenda` ainda
- * pertence à cadeia de navegação iniciada em `accounts.google.com`. O cookie de
- * sessão é `SameSite=Strict` e não viaja com initiator cross-site, então o
- * `proxy.ts` não enxergava usuário e mandava para `/login`.
+ * What happened is the SECOND HOP: a 307 from here to `/app/agenda` still
+ * belongs to the navigation chain started at `accounts.google.com`. The session
+ * cookie is `SameSite=Strict` and doesn't travel with a cross-site initiator, so
+ * `proxy.ts` saw no user and sent them to `/login`.
  *
- * MEDIDO EM NAVEGADOR (`tests/e2e/agenda-google-volta-nao-desloga.spec.ts`), com
- * o usuário comprovadamente logado um passo antes: ele parava em
- * `/login?next=%2Fapp%2Fagenda%3Ferro%3D...`. Era dedução no briefing; agora é
- * observação, em Chromium.
+ * MEASURED IN A BROWSER (`tests/e2e/calendar-google-return-not-desloga.spec.ts`), with
+ * the user provably logged in one step earlier: they stopped at
+ * `/login?next=%2Fapp%2Fagenda%3Ferro%3D...`. It was a deduction in the briefing; now it's
+ * observation, in Chromium.
  *
- * A ponte resolve porque muda QUEM INICIA a navegação: o HTML volta com 200 no
- * nosso próprio origin, e o `location.replace` seguinte é disparado por um
- * documento nosso. Initiator same-site ⇒ o cookie Strict viaja.
+ * The bridge works because it changes WHO STARTS the navigation: the HTML comes back with 200 on
+ * our own origin, and the following `location.replace` is fired by a
+ * document of ours. Same-site initiator ⇒ the Strict cookie travels.
  *
- * Por que não as alternativas:
- *   - baixar o cookie para `lax`: `Strict` é o que impede que qualquer site de
- *     terceiros dispare navegação top-level GET AUTENTICADA contra o CRM.
- *     Trocar a superfície do produto inteiro para consertar uma tela;
- *   - rota pública intermediária: quebra no mesmo ponto e cobra entrada nova em
- *     `PUBLIC_PATHS` — superfície pública nova para o que a rota já pública
- *     resolve;
- *   - tratar no proxy: não bastaria. `app/app/agenda/page.tsx` chama
- *     `requireAuth()`, que redireciona por conta própria — seria furar dois.
+ * Why not the alternatives:
+ *   - lowering the cookie to `lax`: `Strict` is what stops any third-party
+ *     site from firing an AUTHENTICATED top-level GET navigation against the CRM.
+ *     Swapping the whole product's surface to fix one screen;
+ *   - an intermediate public route: breaks at the same point and charges a new entry in
+ *     `PUBLIC_PATHS` — a new public surface for what the already-public route
+ *     solves;
+ *   - handling it in the proxy: it wouldn't be enough. `app/app/agenda/page.tsx` calls
+ *     `requireAuth()`, which redirects on its own — it would be drilling two holes.
  *
- * As 14 saídas herdam de graça, porque todas passam por aqui.
+ * The 14 exits inherit it for free, because they all pass through here.
  */
-function voltar(parametro: string, req: NextRequest): NextResponse {
+function voltar(query: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  const destino = new URL(`/app/agenda?${parametro}`, base).toString();
-  // Escapado mesmo o valor vindo de literais nossos: a ponte é genérica, e o
-  // dia em que alguém passar algo de fora por aqui não deve ser o dia em que
-  // isto vira injeção.
-  const seguro = destino
+  const destino = new URL(`/app/agenda?${query}`, base).toString();
+  // Escaped even for a value coming from our own literals: the bridge is generic, and the
+  // day someone passes something external through here shouldn't be the day
+  // this turns into injection.
+  const escaped = destino
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
-  const resposta = comIdDaRequisicao(
+  const response = withRequestId(
     new NextResponse(
-      `<!doctype html><html lang="pt-br"><head><meta charset="utf-8">` +
-      `<meta name="robots" content="noindex">` +
-      `<noscript><meta http-equiv="refresh" content="0;url=${seguro}"></noscript>` +
-      `<title>Voltando…</title></head><body>` +
-      `<p>Voltando para a sua agenda…</p>` +
-      `<script>location.replace(${JSON.stringify(destino)})</script>` +
-      `<noscript><p><a href="${seguro}">Continuar</a></p></noscript>` +
-      `</body></html>`,
+      `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="robots" content="noindex"><noscript><meta http-equiv="refresh" content="0;url=${escaped}"></noscript><title>Going back…</title></head><body><p>Going back to your calendar…</p><script>location.replace(${JSON.stringify(destino)})</script><noscript><p><a href="${escaped}">Continue</a></p></noscript></body></html>`,
       { status: 200, headers: { "content-type": "text/html; charset=utf-8" } },
     ),
     req,
   );
-  // A LIMPEZA MORA AQUI, e não em cada saída, porque esta rota tem catorze delas
-  // e uma que esquecesse deixaria um vínculo vivo até o TTL. Toda volta passa
-  // por esta função — sucesso e erro —, então o cookie morre com o fluxo.
+  // THE CLEANUP LIVES HERE, and not in each exit, because this route has fourteen of them
+  // and one that forgot would leave a link alive until the TTL. Every return passes
+  // through this function — success and error —, so the cookie dies with the flow.
   //
-  // `Set-Cookie` funciona igual num 200: a limpeza não dependia do redirect.
-  resposta.cookies.set(NOME_DO_VINCULO, "", {
+  // `Set-Cookie` works the same on a 200: the cleanup didn't depend on the redirect.
+  response.cookies.set(NOME_DO_VINCULO, "", {
     httpOnly: true,
     sameSite: "lax",
     secure: cookieSecure(),
     path: CAMINHO_DO_CALLBACK,
     maxAge: 0,
   });
-  return resposta;
+  return response;
 }
 
 export async function GET(req: NextRequest): Promise<NextResponse> {
@@ -145,62 +138,62 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   const code = url.searchParams.get("code");
   const stateBruto = url.searchParams.get("state");
 
-  // 1. A pessoa desistiu. Não é falha: é alguém clicando "Cancelar".
+  // 1. The person gave up. It isn't a failure: it's someone clicking "Cancel".
   if (recusa) return voltar("erro=conexao_cancelada", req);
 
-  // 2. Quem está voltando? Sem isto não há org para auditar.
-  // ⚠️ SOB `try`, e a razão mudou com esta rota: ela agora é alcançável sem
-  // sessão (está em `PUBLIC_PATHS`). `verificarEstado` LANÇA quando o
-  // `INTERNAL_SECRET` é curto demais, e um throw aqui viraria 500 com stack no
-  // log, arrancável por qualquer anônimo em laço. Falha fechada com mensagem,
-  // nunca 500 anônimo — é a mesma proteção que a rota de IDA já tinha.
-  let estado: ReturnType<typeof verificarEstado> = null;
+  // 2. Who is coming back? Without this there's no org to audit.
+  // ⚠️ UNDER `try`, and the reason changed with this route: it's now reachable without
+  // a session (it's in `PUBLIC_PATHS`). `verificarEstado` THROWS when
+  // `INTERNAL_SECRET` is too short, and a throw here would become a 500 with a stack in
+  // the log, pullable by any anonymous caller in a loop. Failing closed with a message,
+  // never an anonymous 500 — it's the same protection the OUTBOUND route already had.
+  let state: ReturnType<typeof verifyState> = null;
   try {
-    estado = verificarEstado(stateBruto, { segredo: env.INTERNAL_SECRET, agora: new Date() });
+    state = verifyState(stateBruto, { segredo: env.INTERNAL_SECRET, agora: new Date() });
   } catch {
     return voltar("erro=retorno_nao_verificavel", req);
   }
-  if (!estado) {
-    // Um motivo só para assinatura inválida, prazo vencido e formato estranho:
-    // distinguir na URL entregaria a um atacante a diferença que ele precisa
-    // para calibrar. O detalhe fica no audit, que é do servidor.
+  if (!state) {
+    // A single reason for invalid signature, expired deadline and strange format:
+    // distinguishing them in the URL would hand an attacker the difference they need
+    // to calibrate. The detail stays in the audit, which belongs to the server.
     await audit({
       action: "agenda.google.conexao_falhou",
       metadata: { reason: "state_invalido" },
     });
     return voltar("erro=retorno_nao_verificavel", req);
   }
-  const { organizationId, userId } = estado;
+  const { organizationId, userId } = state;
 
-  // ⚠️ QUEM VOLTOU É QUEM SAIU — e esta verificação vem ANTES da queima do nonce.
+  // ⚠️ WHO CAME BACK IS WHO LEFT — and this check comes BEFORE burning the nonce.
   //
-  // A ORDEM É LOAD-BEARING. Enquanto o `proxy` barrava todo mundo, tanto fazia:
-  // ninguém anônimo chegava aqui. Agora que a rota é pública, queimar o nonce
-  // antes de conferir o vínculo daria a quem tem um `state` vazado um botão de
-  // NEGAÇÃO DE SERVIÇO: ele queima, e o dono legítimo, ao voltar do Google
-  // trinta segundos depois, recebe `state_reutilizado`. Quem reordenar isto
-  // reabre a porta — e os dois ramos falham com a MESMA mensagem, então o
-  // erro não apareceria em teste que só olhe o desfecho.
+  // THE ORDER IS LOAD-BEARING. While the `proxy` blocked everyone, it made no difference:
+  // no anonymous caller got here. Now that the route is public, burning the nonce
+  // before checking the link would give whoever has a leaked `state` a button for
+  // DENIAL OF SERVICE: they burn it, and the legitimate owner, coming back from Google
+  // thirty seconds later, receives `state_reutilizado`. Whoever reorders this
+  // reopens the door — and both branches fail with the SAME message, so the
+  // error wouldn't show up in a test that only looks at the outcome.
   //
-  // A verificação que estava aqui era `loadAuthUser()` comparado ao `userId` do
-  // `state`, e ela REPROVAVA SEMPRE: `loadAuthUser` lê o cookie de sessão, que é
-  // `sameSite: "strict"` e não viaja na volta de `accounts.google.com`. Medido
-  // em produção na v1.8.0: a conexão com o Google nunca completou em instalação
-  // nenhuma. O que ela prometia — e o que o vínculo entrega no lugar — está
-  // escrito no cabeçalho de `vinculo.ts`, inclusive o caso que fica de fora.
+  // The check that used to be here was `loadAuthUser()` compared to the `state`'s
+  // `userId`, and it ALWAYS FAILED: `loadAuthUser` reads the session cookie, which is
+  // `sameSite: "strict"` and doesn't travel on the return from `accounts.google.com`. Measured
+  // in production on v1.8.0: the Google connection never completed in any
+  // installation. What it promised — and what the link delivers instead — is
+  // written in `vinculo.ts`'s header, including the case that stays out.
   const vinculo = req.cookies.get(NOME_DO_VINCULO)?.value;
-  if (!vinculoConfere(vinculo, estado.nonce, env.INTERNAL_SECRET)) {
-    // AUDITAR SÓ AQUI, depois de o vínculo falhar por um `state` que ao menos
-    // tinha assinatura válida. Auditar antes daria a qualquer anônimo uma
-    // escrita ilimitada em `api_audit_log` — tabela append-only, retenção de
-    // cinco anos, numa VPS com cota de disco.
+  if (!isBindingValid(vinculo, state.nonce, env.INTERNAL_SECRET)) {
+    // AUDIT ONLY HERE, after the link has failed for a `state` that at least
+    // had a valid signature. Auditing before would give any anonymous caller an
+    // unlimited write into `api_audit_log` — an append-only table, with a
+    // five-year retention, on a VPS with a disk quota.
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId,
       metadata: { reason: "vinculo_ausente_ou_nao_confere", user_id: userId },
     });
-    // Um destino só: distinguir "sem vínculo" de "vínculo de outra pessoa"
-    // contaria a quem ataca se o `state` que ele tem pertence a alguém.
+    // A single destination: distinguishing "no link" from "someone else's link"
+    // would tell an attacker whether the `state` they hold belongs to someone.
     return voltar("erro=retorno_nao_verificavel", req);
   }
 
@@ -213,45 +206,45 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return voltar("erro=retorno_incompleto", req);
   }
 
-  const app = await configuracaoDoGoogle(origemLocalDosCabecalhos(req.headers) ?? undefined);
+  const app = await googleConfig(localOriginFromHeaders(req.headers) ?? undefined);
   if (!app) return voltar("erro=google_nao_configurado", req);
 
-  // ⚠️ QUEIMA DO NONCE — e ela vem ANTES de trocar o código, não depois.
+  // ⚠️ BURNING THE NONCE — and it comes BEFORE exchanging the code, not after.
   //
-  // O `state` é assinado e tem prazo de dez minutos; dentro dele valia quantas
-  // vezes fosse apresentado. A chave primária da tabela é o próprio nonce
-  // (migration 0190): a segunda tentativa viola a unicidade, e é assim que o
-  // replay é recusado.
+  // The `state` is signed and has a ten-minute deadline; inside it, it was valid as many
+  // times as it was presented. The table's primary key is the nonce itself
+  // (migration 0190): the second attempt violates uniqueness, and that's how the
+  // replay is refused.
   //
-  // A ORDEM É A PARTE FÁCIL DE PERDER. Queimar DEPOIS da troca gastaria o
-  // `code` do Google — que é de uso único — antes de descobrir que o `state`
-  // era repetido, e quem apresentasse o legítimo receberia "código já usado",
-  // um erro que aponta para o Google e não para o replay.
-  if (!(await supportCallbackWriteAllowed(organizationId, userId, estado.authSessionId))) return voltar("erro=retorno_nao_verificavel", req);
+  // THE ORDER IS THE EASY PART TO LOSE. Burning AFTER the exchange would spend
+  // Google's `code` — which is single-use — before finding out the `state`
+  // was repeated, and whoever presented the legitimate one would get "code already used",
+  // an error that points at Google and not at the replay.
+  if (!(await supportCallbackWriteAllowed(organizationId, userId, state.authSessionId))) return voltar("erro=retorno_nao_verificavel", req);
   const admin = createAdminClient();
-  const { error: erroDoNonce } = await admin.from("calendar_oauth_nonces").insert({
-    nonce: estado.nonce,
+  const { error: nonceError } = await admin.from("calendar_oauth_nonces").insert({
+    nonce: state.nonce,
     organization_id: organizationId,
     user_id: userId,
-    expira_em: new Date(estado.expiraEmMs).toISOString(),
+    expira_em: new Date(state.expiraEmMs).toISOString(),
   });
-  if (erroDoNonce) {
-    // `23505` é unicidade: o nonce já foi usado. Qualquer outro erro também
-    // recusa — não dá para garantir uso único sem conseguir gravar, e seguir
-    // seria abrir a porta justamente quando o guarda está indisponível.
+  if (nonceError) {
+    // `23505` is uniqueness: the nonce has already been used. Any other error also
+    // refuses — there's no way to guarantee single use without being able to write, and going on
+    // would be opening the door precisely when the guard is unavailable.
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId,
       metadata: {
-        reason: erroDoNonce.code === "23505" ? "state_reutilizado" : "nonce_indisponivel",
+        reason: nonceError.code === "23505" ? "state_reutilizado" : "nonce_indisponivel",
         user_id: userId,
       },
     });
     return voltar("erro=retorno_nao_verificavel", req);
   }
 
-  // 3. Troca o código pelos tokens.
-  const leitura = await trocarCodigoPorToken(app, code, { agora: new Date() });
+  // 3. Exchanges the code for tokens.
+  const leitura = await exchangeCodeForToken(app, code, { agora: new Date() });
   if (!leitura.ok) {
     await audit({
       action: "agenda.google.conexao_falhou",
@@ -262,81 +255,81 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
   const token = leitura.token;
 
-  // 4. A pessoa desmarcou algum escopo obrigatório?
-  const faltando = escoposFaltando(token.scope);
-  if (faltando.length > 0) {
+  // 4. Did the person uncheck any mandatory scope?
+  const missing = missingScopes(token.scope);
+  if (missing.length > 0) {
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId,
-      metadata: { reason: "scope_missing", faltando, user_id: userId },
+      metadata: { reason: "scope_missing", faltando: missing, user_id: userId },
     });
     return voltar("erro=permissao_incompleta", req);
   }
 
-  // 5. De quem é a agenda, e em que fuso ela vive.
-  const conta = await contaDaAgendaPrimaria(token.access_token);
-  if (!conta.ok) {
-    // ─── O MOTIVO do Google era jogado fora, e a tela mandava tentar de novo ──
+  // 5. Whose calendar it is, and in which time zone it lives.
+  const account = await primaryCalendarAccount(token.access_token);
+  if (!account.ok) {
+    // ─── Google's REASON was thrown away, and the screen told them to try again ──
     //
-    // Medido em produção em 2026-09-01: três tentativas seguidas, todas
-    // `{"reason":"conta_indisponivel","detalhe":"HTTP 403"}`. O corpo do Google
-    // — que diz `accessNotConfigured`, `PERMISSION_DENIED` ou o que for — já
-    // vinha em `conta.erro` e morria aqui: nem auditoria, nem log.
+    // Measured in production on 2026-09-01: three attempts in a row, all
+    // `{"reason":"conta_indisponivel","detalhe":"HTTP 403"}`. Google's body
+    // — which says `accessNotConfigured`, `PERMISSION_DENIED` or whatever — already
+    // came in `conta.erro` and died here: neither audit nor log.
     //
-    // O custo não é só diagnóstico. 403 por API desligada NÃO passa com o
-    // tempo, e a tela dizia "Tente de novo" — mandando a pessoa repetir para
-    // sempre um caminho que não tem como funcionar. Um conselho errado é pior
-    // que nenhum, porque ocupa o lugar do certo.
+    // The cost isn't only diagnosis. A 403 for a disabled API does NOT pass with
+    // time, and the screen said "Try again" — telling the person to repeat forever
+    // a path that has no way of working. Wrong advice is worse
+    // than none, because it takes the place of the right one.
     //
-    // `classificarErroDoGoogle` já sabia ler esse corpo e já era usada no resto
-    // do módulo. Este era o único ponto que não a chamava.
-    const classificacao = classificarErroDoGoogle(conta.erro, "listar");
+    // `classificarErroDoGoogle` already knew how to read that body and was already used in the rest
+    // of the module. This was the only point that didn't call it.
+    const classification = classifyGoogleError(account.erro, "listar");
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId,
       metadata: {
         reason: "conta_indisponivel",
-        detalhe: conta.detalhe,
-        // O que faltava para diagnosticar sem adivinhar.
-        motivo_do_google: classificacao.motivo,
-        mensagem_do_google: classificacao.mensagem,
+        detalhe: account.detalhe,
+        // What was missing to diagnose without guessing.
+        motivo_do_google: classification.motivo,
+        mensagem_do_google: classification.mensagem,
         user_id: userId,
       },
     });
-    // `sem_permissao` é o 403 que NÃO é cota — o classificador já separa os
-    // dois. Ele merece tela própria porque a ação é do dono da instalação, no
-    // Google Cloud, e não da pessoa que clicou.
-    if (classificacao.desfecho === "sem_permissao") {
+    // `sem_permissao` is the 403 that ISN'T quota — the classifier already separates the
+    // two. It deserves its own screen because the action belongs to the installation's owner, in
+    // Google Cloud, and not to the person who clicked.
+    if (classification.desfecho === "sem_permissao") {
       return voltar("erro=google_recusou_o_acesso", req);
     }
     return voltar("erro=conta_indisponivel", req);
   }
 
-  // 6. Cifra ANTES de gravar. `encryptWebhookSecret` devolve `null` quando a
-  //    chave de cifra da instalação não está ativa — e aqui isso vira uma
-  //    recusa em português, não a exceção do Postgres que nomeia um parceiro.
-  // ⚠️ SEM `refresh_token` A CONEXÃO NASCE MORTA, e o pior é que ela nasce
-  // parecendo viva. Todo o argumento do `prompt=consent` na rota de ida existe
-  // para garantir que ele venha; se ainda assim não vier, gravar `healthy` faz a
-  // agenda funcionar por uma hora e parar calada — o relato chega no dia
-  // seguinte como "minha agenda parou de sincronizar", longe daqui.
+  // 6. Encryption BEFORE writing. `encryptWebhookSecret` returns `null` when the
+  //    installation's encryption key isn't active — and here that becomes a
+  //    refusal in Portuguese, not the Postgres exception that names a partner.
+  // ⚠️ WITHOUT `refresh_token` THE CONNECTION IS BORN DEAD, and the worst part is that it's born
+  // looking alive. The whole argument for `prompt=consent` in the outbound route exists
+  // to guarantee it comes; if it still doesn't come, storing `healthy` makes the
+  // calendar work for an hour and stop quietly — the report arrives the
+  // next day as "my calendar stopped syncing", far from here.
   //
-  // Reconexão é o caso legítimo em que ele pode faltar: quem já tem uma chave
-  // guardada para ESTA conta não precisa de outra. Por isso a decisão depende do
-  // que já existe, e não só do que veio agora.
-  let refreshJaGuardado = false;
+  // Reconnection is the legitimate case where it may be missing: whoever already has a key
+  // stored for THIS account doesn't need another. That's why the decision depends on
+  // what already exists, and not only on what came now.
+  let refreshAlreadyStored = false;
   if (!token.refresh_token) {
-    const { data: existente } = await admin
+    const { data: existing } = await admin
       .from("calendar_connections")
       .select("oauth_refresh_token_encrypted")
       .eq("organization_id", organizationId)
       .eq("user_id", userId)
       .eq("provider", PROVEDOR_GOOGLE)
-      .eq("account_email", conta.conta.email)
+      .eq("account_email", account.conta.email)
       .maybeSingle();
-    refreshJaGuardado = Boolean(existente?.oauth_refresh_token_encrypted);
+    refreshAlreadyStored = Boolean(existing?.oauth_refresh_token_encrypted);
 
-    if (!refreshJaGuardado) {
+    if (!refreshAlreadyStored) {
       await audit({
         action: "agenda.google.conexao_falhou",
         organizationId,
@@ -346,9 +339,9 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     }
   }
 
-  const accessCifrado = await encryptWebhookSecret(admin, token.access_token);
-  const refreshCifrado = token.refresh_token ? await encryptWebhookSecret(admin, token.refresh_token) : null;
-  if (!accessCifrado || (token.refresh_token && !refreshCifrado)) {
+  const encryptedAccess = await encryptWebhookSecret(admin, token.access_token);
+  const encryptedRefresh = token.refresh_token ? await encryptWebhookSecret(admin, token.refresh_token) : null;
+  if (!encryptedAccess || (token.refresh_token && !encryptedRefresh)) {
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId,
@@ -357,25 +350,25 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     return voltar("erro=cifra_indisponivel", req);
   }
 
-  // 7. Grava. `organization_id` e `user_id` vêm do `state` ASSINADO, nunca da
-  //    query — service role bypassa RLS, então a fonte confiável é obrigatória.
-  const { data: conexaoGravada, error: erroAoGravar } = await admin.from("calendar_connections").upsert(
+  // 7. Writes. `organization_id` and `user_id` come from the SIGNED `state`, never from
+  //    the query — service role bypasses RLS, so the trusted source is mandatory.
+  const { data: storedConnection, error: writeError } = await admin.from("calendar_connections").upsert(
     {
       organization_id: organizationId,
       user_id: userId,
-      // A CONSTANTE também aqui, embora o literal estivesse CERTO: enquanto o
-      // único lugar que escreve o valor certo o escreve à mão, o símbolo
-      // canônico segue órfão — e foi a orfandade que deixou três leituras
-      // divergirem sem nada acusar.
+      // The CONSTANT here too, although the literal was RIGHT: while the
+      // only place that writes the right value writes it by hand, the canonical
+      // symbol stays orphaned — and it was the orphanhood that let three reads
+      // diverge without anything flagging it.
       provider: PROVEDOR_GOOGLE,
-      account_email: conta.conta.email,
-      oauth_access_token_encrypted: accessCifrado,
-      // Quando o Google não reenviou a chave e já havia uma guardada, a coluna
-      // fica FORA do upsert: `on conflict do update` só toca o que recebe, então
-      // omitir preserva. Mandar `null` aqui apagaria a chave que faz a conexão
-      // sobreviver à primeira hora — é a mesma armadilha de `fundirTokens`, um
-      // andar acima.
-      ...(refreshCifrado ? { oauth_refresh_token_encrypted: refreshCifrado } : {}),
+      account_email: account.conta.email,
+      oauth_access_token_encrypted: encryptedAccess,
+      // When Google didn't resend the key and one was already stored, the column
+      // stays OUT of the upsert: `on conflict do update` only touches what it receives, so
+      // omitting preserves. Sending `null` here would erase the key that makes the connection
+      // survive the first hour — it's the same trap as `fundirTokens`, one
+      // floor above.
+      ...(encryptedRefresh ? { oauth_refresh_token_encrypted: encryptedRefresh } : {}),
       token_expires_at: token.expira_em,
       scopes: token.scope,
       status: "healthy",
@@ -386,62 +379,62 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     .select("id")
     .single();
 
-  if (erroAoGravar) {
+  if (writeError) {
     await audit({
       action: "agenda.google.conexao_falhou",
       organizationId,
-      metadata: { reason: "upsert_falhou", detalhe: erroAoGravar.message, user_id: userId },
+      metadata: { reason: "upsert_falhou", detalhe: writeError.message, user_id: userId },
     });
     return voltar("erro=nao_consegui_guardar", req);
   }
 
-  // 8. REGISTRA O CALENDÁRIO PRIMÁRIO. Sem esta linha a conexão existe e não sincroniza
-  //    nada: o cron lê `calendar_connection_calendars` com `.eq("counts_for_conflicts",
-  //    true)` e, com a tabela vazia, itera ZERO calendários para sempre. Medido: até aqui
-  //    não havia UM insert nessa tabela em todo o código de produção — só em dois arquivos
-  //    de teste, que por isso passavam enquanto o produto não sincronizava nada.
+  // 8. REGISTERS THE PRIMARY CALENDAR. Without this line the connection exists and syncs
+  //    nothing: the cron reads `calendar_connection_calendars` with `.eq("counts_for_conflicts",
+  //    true)` and, with the table empty, iterates ZERO calendars forever. Measured: until here
+  //    there wasn't ONE insert into that table anywhere in production code — only in two test
+  //    files, which is why they passed while the product synced nothing.
   //
-  //    Tudo o que ela pede já está na mão aqui: `external_calendar_id` é o próprio e-mail
-  //    (o comentário de `ContaDaAgenda` diz que o id do calendário primário É o e-mail), e
-  //    `counts_for_conflicts` nasce `true` — exatamente o filtro do cron.
+  //    Everything it asks for is already at hand here: `external_calendar_id` is the e-mail itself
+  //    (the `ContaDaAgenda` comment says the primary calendar's id IS the e-mail), and
+  //    `counts_for_conflicts` is born `true` — exactly the cron's filter.
   //
-  //    ⚠️ SÓ O PRIMÁRIO, e é DECISÃO e não limitação: uma conta Google pode ter vários
-  //    calendários, e `contaDaAgendaPrimaria` lê um. Registrar só ele evita que a agenda de
-  //    aniversários e as assinadas de terceiros passem a ocupar horário da pessoa sem que
-  //    ela tenha escolhido. Escolher entre vários é tela, não callback — e enquanto essa
-  //    tela não existe, o palpite seguro é o calendário que é da pessoa.
-  if (conexaoGravada?.id) {
-    const { error: erroDoCalendario } = await admin.from("calendar_connection_calendars").upsert(
+  //    ⚠️ ONLY THE PRIMARY, and it's a DECISION and not a limitation: a Google account may have several
+  //    calendars, and `contaDaAgendaPrimaria` reads one. Registering only it avoids the birthday
+  //    calendar and third-party subscribed ones taking up the person's time without
+  //    them having chosen it. Choosing among several is a screen, not a callback — and while that
+  //    screen doesn't exist, the safe guess is the calendar that belongs to the person.
+  if (storedConnection?.id) {
+    const { error: calendarError } = await admin.from("calendar_connection_calendars").upsert(
       {
         organization_id: organizationId,
-        connection_id: conexaoGravada.id,
-        external_calendar_id: conta.conta.email,
-        name: conta.conta.email,
+        connection_id: storedConnection.id,
+        external_calendar_id: account.conta.email,
+        name: account.conta.email,
         is_primary: true,
-        // O fuso que até aqui só ia para o audit. `null` quando o Google não mandou: quem
-        // lê trata ausência como "não sei" e cai no fuso da organização — nunca em UTC,
-        // que é ausência disfarçada de escolha.
-        time_zone: conta.conta.fuso,
+        // The time zone that until here only went to the audit. `null` when Google didn't send it:
+        // whoever reads it treats absence as "I don't know" and falls back to the organization's zone — never UTC,
+        // which is absence disguised as a choice.
+        time_zone: account.conta.fuso,
       },
       { onConflict: "organization_id,connection_id,external_calendar_id" },
     );
-    if (erroDoCalendario) {
-      // Não derruba a conexão: ela está gravada e é o que o usuário pediu. Mas sem o
-      // calendário o sync fica mudo, então isto precisa ser VISÍVEL.
+    if (calendarError) {
+      // Doesn't bring down the connection: it's stored and it's what the user asked for. But without the
+      // calendar the sync goes mute, so this needs to be VISIBLE.
       await audit({
         action: "agenda.google.conexao_falhou",
         organizationId,
-        metadata: { reason: "calendario_primario_nao_registrado", detalhe: erroDoCalendario.message, user_id: userId },
+        metadata: { reason: "calendario_primario_nao_registrado", detalhe: calendarError.message, user_id: userId },
       });
     }
   }
 
   await audit({
     actorUserId: userId,
-    actorAuthSessionId: estado.authSessionId,
+    actorAuthSessionId: state.authSessionId,
     action: "agenda.google.conexao_concluida",
     organizationId,
-    metadata: { user_id: userId, account_email: conta.conta.email, fuso: conta.conta.fuso },
+    metadata: { user_id: userId, account_email: account.conta.email, fuso: account.conta.fuso },
   });
 
   return voltar("ok=agenda_conectada", req);

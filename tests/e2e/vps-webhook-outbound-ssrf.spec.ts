@@ -1,19 +1,3 @@
-/**
- * J6.8 — Anti-SSRF do outbound `call_webhook`, provado de ponta a ponta pela UI.
- *
- * Um tenant não pode usar a automação "Avisar outro sistema (webhook)" para
- * fazer o servidor bater em endereços internos (metadata da cloud, serviços
- * privados na mesma VPS). Este teste monta a regra pela tela apontando para um
- * receiver HTTP REAL em 127.0.0.1, dispara um lead real, drena o event_log e
- * prova que:
- *   - a run da automação NÃO entregou (aba Atividade mostra falha), e
- *   - o receiver recebeu ZERO requisições (o guard barrou antes do fetch).
- *
- * Contraparte do happy-path: o egress positivo (POST realmente entregue) exige
- * um endpoint HTTPS público — em produção `assertSafeOutboundUrl` exige https e
- * bloqueia hosts privados —, então essa metade fica para a sessão de deploy
- * real (mesma categoria do WhatsApp com número real).
- */
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as http from "node:http";
@@ -21,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import * as path from "node:path";
 
 import { test, expect, type Page, type Locator } from "./helpers/test";
-import { carregarEnvLocal } from "../../scripts/lib/env-de-teste";
+import { loadEnvLocal } from "../../scripts/lib/test-env";
 
 const APP_URL = `http://localhost:${process.env.E2E_PORT ?? "3001"}`;
 const CREDS_PATH = path.join(process.cwd(), ".e2e-creds.json");
@@ -39,8 +23,8 @@ function loadCreds(): Creds {
 }
 
 function loadInternalSecret(): string {
-  const envDeTeste = carregarEnvLocal();
-  const secret = envDeTeste.INTERNAL_SECRET;
+  const envOfTeste = loadEnvLocal();
+  const secret = envOfTeste.INTERNAL_SECRET;
   if (!secret) throw new Error("INTERNAL_SECRET não encontrado em .env.local");
   return secret;
 }
@@ -60,7 +44,7 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto(`${APP_URL}/login`);
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
@@ -69,7 +53,7 @@ async function selectFirstOption(page: Page, combobox: Locator): Promise<void> {
   await page.getByRole("option").first().click();
 }
 
-test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)", () => {
+test.describe("J6.8 — outbound call_webhook anti-SSRF (real, end-to-end)", () => {
   test.setTimeout(180_000);
 
   let receiver: http.Server;
@@ -77,23 +61,21 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
   let receiverUrl = "";
 
   test.beforeAll(async () => {
-    // Receiver HTTP real: conta toda requisição que chegar. O guard deve impedir
-    // qualquer hit — se este contador subir, o anti-SSRF vazou.
     receiver = http.createServer((req, res) => {
       receiverHits += 1;
       res.writeHead(200, { "content-type": "application/json" });
       res.end('{"ok":true}');
     });
-    await new Promise<void>((resolve) => receiver.listen(0, "127.0.0.1", resolve));
+    await new Promise<void>((resolves) => receiver.listen(0, "127.0.0.1", resolves));
     const port = (receiver.address() as AddressInfo).port;
     receiverUrl = `http://127.0.0.1:${port}/inbound-privado`;
   });
 
   test.afterAll(async () => {
-    await new Promise<void>((resolve) => receiver.close(() => resolve()));
+    await new Promise<void>((resolves) => receiver.close(() => resolves()));
   });
 
-  test("regra call_webhook para host interno → run falha e receiver recebe ZERO hits", async ({
+  test("call_webhook rule for internal host → run fails and receiver receives ZERO hits", async ({
     page,
     request,
   }) => {
@@ -101,7 +83,6 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
     let ruleCreated = false;
 
     try {
-      // --- fonte inbound (para gerar o lead que dispara a regra) ---
       await login(page, creds.users.manager!.email);
       await page.getByRole("link", { name: "Webhooks" }).click();
       await page.waitForURL(/\/app\/webhooks/);
@@ -114,41 +95,30 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/webhook-sources") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar fonte" }).click(),
+        page.getByRole("button", { name: "Create source" }).click(),
       ]);
       const created = (await createRes.json()) as { data: { id: string; path_token: string } };
       sourceId = created.data.id;
       const sourceUrl = `${APP_URL}/api/v1/webhooks/in/${created.data.path_token}`;
       await page.keyboard.press("Escape");
 
-      // --- automação: gatilho lead novo → ação "Avisar outro sistema (webhook)" ---
-      await page.getByRole("tab", { name: "Automações" }).click();
+      await page.getByRole("tab", { name: "Automations" }).click();
       await page.getByRole("button", { name: /Nova automação|Criar primeira automação/ }).click();
       const ruleSheet = page.getByRole("dialog");
       await ruleSheet.locator("#rule-name").fill(RULE_NAME);
       await ruleSheet.getByRole("combobox").first().click();
-      await page.getByRole("option", { name: "Quando entrar um contato novo (webhook)" }).click();
-      await ruleSheet.getByRole("combobox").filter({ hasText: "Adicionar ação" }).click();
-      await page.getByRole("option", { name: "Avisar outro sistema (webhook)" }).click();
+      await page.getByRole("option", { name: "When a new contact comes in (webhook)" }).click();
+      await ruleSheet.getByRole("combobox").filter({ hasText: "Add action" }).click();
+      await page.getByRole("option", { name: "Notify another system (webhook)" }).click();
       await ruleSheet.getByPlaceholder("https://meusistema.com/webhook").fill(receiverUrl);
       await Promise.all([
         page.waitForResponse(
           (r) => r.url().includes("/api/v1/automation-rules") && r.request().method() === "POST",
         ),
-        page.getByRole("button", { name: "Criar automação" }).click(),
+        page.getByRole("button", { name: "Create automation" }).click(),
       ]);
       ruleCreated = true;
 
-      // liga a automação — e espera o SERVIDOR confirmar, não o pixel.
-      //
-      // `RulesTab.toggleActive` faz `qc.setQueryData` ANTES do `mutate`: a tela
-      // escreve "Ativa" no mesmo frame do clique, com o PATCH ainda voando. Assertar
-      // o texto e seguir dispara o lead enquanto o banco ainda tem `is_active=false`
-      // — o handler de automações não casa a regra, marca o evento como `done` sem
-      // criar run, sem erro nenhum, e o teste falha lá na frente com "a run não
-      // apareceu". Foi essa a intermitência do spec (verde/vermelho alternando no CI
-      // da main): não era vazão nem lentidão, era ler estado otimista como se fosse
-      // confirmação.
       await Promise.all([
         page.waitForResponse(
           (r) =>
@@ -159,11 +129,10 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
         ),
         page.getByRole("switch", { name: `Ligar ${RULE_NAME}` }).click(),
       ]);
-      await expect(cardOf(page.getByText(RULE_NAME, { exact: true })).getByText("Ativa")).toBeVisible(
+      await expect(cardOf(page.getByText(RULE_NAME, { exact: true })).getByText("Active")).toBeVisible(
         { timeout: 15_000 },
       );
 
-      // --- dispara lead real → drena ---
       const leadRes = await request.post(sourceUrl, {
         data: { nome: `SSRF Lead ${ts}`, telefone: "11987650000" },
       });
@@ -179,35 +148,22 @@ test.describe("J6.8 — anti-SSRF do outbound call_webhook (real, ponta a ponta)
       };
       await drenar();
 
-      // --- aba Atividade: a run aparece e NÃO é Sucesso (ação outbound barrada) ---
-      await page.getByRole("tab", { name: "Atividade" }).click();
+      await page.getByRole("tab", { name: "Activity" }).click();
       const runTitle = page.getByText(RULE_NAME, { exact: true }).first();
       const runCard = cardOf(runTitle);
       let appeared = false;
-      // Drena DENTRO do laço, não três vezes antes dele.
-      //
-      // O drain processa 50 eventos por chamada (`lib/event-log/drain.ts`), em ordem
-      // de chegada. Três chamadas fixas alcançam 150 — e a fila deste banco tinha
-      // 165 pendentes quando o spec falhou, acumulados pelos specs anteriores. O
-      // evento DESTE teste estava atrás do lote, então a run nunca aparecia e o
-      // veredito virava "a automação não rodou" para um problema de vazão.
-      //
-      // Backlog não é anomalia de teste: qualquer instalação com movimento tem fila.
-      // Esperar por uma quantidade fixa de drenagens é presumir uma fila vazia.
       for (let attempt = 0; attempt < 12; attempt++) {
         if ((await runCard.count()) > 0) {
           appeared = true;
           break;
         }
         await drenar();
-        await page.getByRole("button", { name: "Atualizar" }).click();
+        await page.getByRole("button", { name: "Refresh" }).click();
         await page.waitForTimeout(1000);
       }
       expect(appeared, "a run da automação não apareceu na aba Atividade").toBe(true);
-      // a run não pode ter dado Sucesso — a ação outbound tem que ter falhado
       await expect(runCard.getByText(/Falhou|Parcial/)).toBeVisible({ timeout: 10_000 });
 
-      // --- a PROVA de segurança: o receiver interno nunca foi tocado ---
       expect(
         receiverHits,
         `anti-SSRF vazou: o receiver interno recebeu ${receiverHits} requisição(ões)`,

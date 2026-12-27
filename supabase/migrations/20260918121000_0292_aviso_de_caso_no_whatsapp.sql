@@ -12,7 +12,7 @@
 -- avisado de nada.
 --
 -- Esta migration é o SCHEMA e as RPCs desse aviso. A tela que o liga é a onda
--- seguinte; o motor que o envia (`lib/escalacao/aviso-ao-suporte.ts`) entra no
+-- seguinte; o motor que o envia (`lib/escalation/notice-on-support.ts`) entra no
 -- MESMO commit que este arquivo.
 --
 -- ─── DOUTRINA DIRC, respondida ────────────────────────────────────────────
@@ -178,7 +178,7 @@ create table if not exists public.entregas_de_aviso_de_caso (
   channel_session_id  uuid references public.channel_sessions(id) on delete set null,
   status              text not null default 'pendente',
   tentativas          smallint not null default 0,
-  -- Vocabulário FECHADO (lib/escalacao/vocabulario-do-aviso.ts), nunca a
+  -- Vocabulário FECHADO (lib/escalation/notice-vocabulary.ts), nunca a
   -- mensagem do provedor: é o que a tela lê e o que a Central traduz.
   erro_codigo         text,
   -- O texto cru do transporte, truncado. ÚNICA coluna desta tabela capaz de
@@ -581,7 +581,7 @@ alter table public.agent_inbox_items
 -- `agent_inbox_items`. O Postgres troca o corpo INTEIRO num `create or replace`;
 -- quem derivar da versão errada apaga o passo de outra entrega sem um único
 -- erro. A catraca que vigia isso é
--- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+-- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
 CREATE OR REPLACE FUNCTION "public"."fn_lgpd_cascade_redact_contact"("p_organization_id" "uuid", "p_contact_id" "uuid", "p_request_id" "uuid") RETURNS "jsonb"
     LANGUAGE "plpgsql" SECURITY DEFINER
     SET "search_path" TO 'public'
@@ -858,7 +858,7 @@ begin
   -- (`lib/ai/handoff/orchestrator.ts:339`) E com `ref_kind='conversation'`
   -- (`lib/agent-engine/agent/inbound-turn.ts:4100`); `case_stale` nasce SEMPRE
   -- com `ref_kind='agent_case'` (a rota do cron acima, e a política em
-  -- `lib/ai/inbox-destino.ts:38`). Um predicado com só os dois primeiros braços
+  -- `lib/ai/inbox-destination.ts:38`). Um predicado com só os dois primeiros braços
   -- casa ZERO avisos de caso parado — e casar zero linha não é erro: é sucesso
   -- com o texto intacto.
   --
@@ -969,7 +969,7 @@ begin
   -- gate ficaria VERDE sem este passo. Ele entra porque é certo, não porque o
   -- gate cobra, e isto está escrito aqui para a próxima sessão não o remover
   -- achando que é ornamento. Quem o vigia é a catraca
-  -- `tests/invariants/cascata-lgpd-nao-encolhe.test.ts`.
+  -- `tests/invariants/lgpd-cascade-does-not-shrink.test.ts`.
   --
   -- O vínculo é pela CONVERSA, como o de `agent_cases`: esta tabela aponta para
   -- o caso, e o caso não tem FK para `contacts`.

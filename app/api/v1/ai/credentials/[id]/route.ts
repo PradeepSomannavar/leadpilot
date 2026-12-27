@@ -1,33 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/ai/credentials/:id (admin) — rotaciona a chave NO LUGAR
+ * PATCH  /api/v1/ai/credentials/:id (admin) — rotates the key IN PLACE
  * DELETE /api/v1/ai/credentials/:id (admin)
- *
- * ─── Por que o PATCH existe ─────────────────────────────────────────────────
- *
- * A credencial é referenciada por `ai_agent_versions.credential_id` com FK
- * `ON DELETE RESTRICT`. Enquanto a única saída para trocar uma chave era
- * "excluir e recriar", o operador de um agente publicado ficava num beco: o
- * DELETE recusa, e a mensagem antiga mandava remover versões — o que apaga o
- * agente. O PATCH troca a chave da MESMA credencial (o id não muda), então o
- * vínculo das versões continua válido e o próximo turno já usa a chave nova.
- *
- * ─── E por que o DELETE fala de REPONTAR, e quando para de falar ────────────
- *
- * Quando a exclusão é bloqueada, a resposta conta quantas versões usam a chave
- * e quais agentes — e ensina a saída que EXISTE. As versões estão presas por
- * mais duas FKs (`ai_agent_runs.agent_version_id` RESTRICT e
- * `ai_reply_drafts.agent_version_id` NO ACTION); "remover as versões" era uma
- * instrução impossível de seguir que destruiria o agente se fosse seguida.
- *
- * Repontar a versão para outra credencial (o `AgentForm` já troca o
- * `credential_id`) só é possível enquanto a versão é `draft`: o trigger
- * `fn_ai_agent_version_content_immutable` recusa trocar `credential_id` de
- * versão publicada/superseded. Para quem só tem histórico na chave, ensinar
- * repontar é mandar fazer o impossível — e era o beco da #1142. Nesse caso a
- * frase diz que a exclusão está bloqueada enquanto o histórico existir e aponta
- * a saída real: o `PATCH` desta rota, que edita a credencial NO LUGAR (o id não
- * muda, os vínculos seguem válidos).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -36,95 +10,83 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import type { ProvedorComChave } from "@/lib/ai/pontos/provedores";
-import { rotacionarCredencial } from "@/lib/ai/credenciais/guardar";
-import { PROVEDOR_POR_ASSINATURA } from "@/lib/ai/pontos/provedores";
-import { gravarConfigDoJev, lerConfigDoJev } from "@/lib/ai/decisao/config";
-import { credencialEmUsoPeloJev } from "@/lib/ai/decisao/credencial";
-import { ORIGENS_DO_JEV, provedorDaCredencial } from "@/lib/ai/decisao/origem";
+import type { ProviderWithKey } from "@/lib/ai/points/providers";
+import { rotateCredential } from "@/lib/ai/credentials/store";
+import { SUBSCRIPTION_PROVIDER } from "@/lib/ai/points/providers";
+import { saveJevConfig, readJevConfig } from "@/lib/ai/decision/config";
+import { credentialInUseByJev } from "@/lib/ai/decision/credential";
+import { JEV_SOURCES, credentialProvider } from "@/lib/ai/decision/source";
 import { logger } from "@/lib/logger";
 import {
-  versoesCongeladas,
-  versoesQueBloqueiam,
-  type VersaoQueBloqueia,
-  type VersaoVinculada,
-} from "@/lib/ai/credenciais/uso";
+  frozenVersions,
+  blockingVersions,
+  type BlockingVersion,
+  type LinkedVersion,
+} from "@/lib/ai/credentials/usage";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
 const SAFE_COLUMNS =
   "id, organization_id, provider, label, api_key_last4, validated_at, validation_error, models_available, is_active, created_by, created_at, updated_at";
 
-// O mesmo formato do POST: provider NÃO entra — trocar de provedor não é girar a
-// chave, é outra credencial (a tela agrupa por provedor). Ao menos um campo.
+// The same format as POST: provider does NOT enter — switching providers isn't rotating the
+// key, it's another credential (the screen groups by provider). At least one field.
 const patchSchema = z
   .object({
     api_key: z.string().trim().min(8).max(2048).optional(),
     label: z.string().trim().min(1).max(80).optional(),
   })
   .refine((v) => v.api_key !== undefined || v.label !== undefined, {
-    message: "Informe a chave nova ou o rótulo.",
+    message: "Enter the new key or the label.",
   });
 
-/** Quantos nomes cabem na frase antes de virar "e mais N". */
-const LIMITE_DE_NOMES = 5;
+/** How many names fit in the sentence before it becomes "and N more". */
+const NAME_LIMIT = 5;
 
-function nomeDaVersao(v: VersaoQueBloqueia): string {
-  if (!v.agentName) return `versão ${v.versionNumber ?? "sem número"}`;
+function versionName(v: BlockingVersion): string {
+  if (!v.agentName) return `versão ${v.versionNumber ?? "no number"}`;
   return v.versionNumber != null ? `${v.agentName} v${v.versionNumber}` : v.agentName;
 }
 
 /**
- * A frase da recusa. Diz ONDE está o uso (agente + versão) e qual é a saída
- * QUE EXISTE — não a que seria boa que existisse.
- *
- * Rascunho aceita repontar; versão congelada (publicada/superseded) não: o banco
- * recusa trocar a chave dela. Mandar repontar uma congelada é mandar fazer o
- * impossível — era o beco de quem só tinha histórico na chave. Para essas, a
- * saída é editar a credencial NO LUGAR (o `PATCH` desta rota): a chave nova ou o
- * rótulo entram na MESMA credencial, o vínculo das versões continua válido.
+ * The refusal sentence. It says WHERE the use is (agent + version) and what the way out
+ * IS — not the one that would be nice to exist.
  */
-function descreverBloqueio(versoes: VersaoQueBloqueia[]): string {
-  const n = versoes.length;
-  const nomes = versoes.slice(0, LIMITE_DE_NOMES).map(nomeDaVersao);
-  const restantes = n - nomes.length;
-  const lista = restantes > 0 ? `${nomes.join(", ")} e mais ${restantes}` : nomes.join(", ");
-  const sujeito = n === 1 ? "1 versão de agente" : `${n} versões de agente`;
-  const abertura = `Esta chave está em uso por ${sujeito} (${lista}).`;
+function describeBlock(versions: BlockingVersion[]): string {
+  const n = versions.length;
+  const names = versions.slice(0, NAME_LIMIT).map(versionName);
+  const remaining = n - names.length;
+  const list = remaining > 0 ? `${names.join(", ")} and ${remaining} more` : names.join(", ");
+  const subject = n === 1 ? "1 agent version" : `${n} agent versions`;
+  const opening = `This key is in use by ${subject} (${list}).`;
 
-  const congeladas = versoesCongeladas(versoes);
+  const frozen = frozenVersions(versions);
 
-  if (congeladas.length === 0) {
-    const acao =
-      n === 1 ? "Aponte essa versão para outra chave" : "Aponte essas versões para outra chave";
-    const dano =
+  if (frozen.length === 0) {
+    const action =
+      n === 1 ? "Point that version to another key" : "Point those versions to another key";
+    const damage =
       n === 1
-        ? "apagar a versão destruiria o agente e o histórico dele"
-        : "apagar as versões destruiria os agentes e o histórico deles";
-    return `${abertura} ${acao} antes de excluir — ${dano}.`;
+        ? "deleting the version would destroy the agent and its history"
+        : "deleting the versions would destroy the agents and their history";
+    return `${opening} ${action} before deleting — ${damage}.`;
   }
 
-  const quais = congeladas.slice(0, LIMITE_DE_NOMES).map(nomeDaVersao);
-  const mais = congeladas.length - quais.length;
-  const onde = mais > 0 ? `${quais.join(", ")} e mais ${mais}` : quais.join(", ");
-  const quantas =
-    congeladas.length === 1
+  const which = frozen.slice(0, NAME_LIMIT).map(versionName);
+  const more = frozen.length - which.length;
+  const where = more > 0 ? `${which.join(", ")} and ${more} more` : which.join(", ");
+  const howMany =
+    frozen.length === 1
       ? n === 1
-        ? "Ela já saiu do rascunho"
-        : "1 delas já saiu do rascunho"
-      : `${congeladas.length} delas já saíram do rascunho`;
-  const recorte = congeladas.length < n ? ` (${onde})` : "";
+        ? "It's already out of draft"
+        : "1 of them is already out of draft"
+      : `${frozen.length} of them are already out of draft`;
+  const excerpt = frozen.length < n ? ` (${where})` : "";
 
   return (
-    `${abertura} ${quantas}${recorte}: versão fora de rascunho é congelada — o banco recusa ` +
-    `até trocar a chave dela (trigger de imutabilidade), então não há como repontá-la nem ` +
-    `apagá-la sem perder o histórico. Esta credencial não pode ser excluída enquanto esse ` +
-    (congeladas.length < n ? "histórico existir. Repontar a versão em rascunho não desbloqueia a exclusão. " : "histórico existir. ") +
-    `A saída é "Editar credencial": a chave nova (ou só o rótulo) entra na MESMA credencial, ` +
-    `o vínculo das versões continua válido e o próximo atendimento já usa a chave nova. ` +
-    `Se a chave vazou, revogue-a no painel do provedor.`
+    `${opening} ${howMany}${excerpt}: a version out of draft is frozen — the database refuses even to change its key (immutability trigger), so there's no way to repoint or delete it without losing the history. This credential can't be deleted while that ${(frozen.length < n ? "history exists. Repointing the draft version doesn't unlock the deletion. " : "history exists. ")}The way out is "Edit credential": the new key (or just the label) goes into the SAME credential, the versions' link stays valid and the next conversation already uses the new key. If the key leaked, revoke it in the provider's dashboard.`
   );
 }
 
@@ -140,19 +102,19 @@ export async function PATCH(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   let rawBody: unknown;
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = patchSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -161,8 +123,8 @@ export async function PATCH(
 
   const admin = createAdminClient();
 
-  // A org vem do cookie/role (`requireRole`), nunca do body — e o filtro no
-  // fetch confirma que o id pertence a ela antes de qualquer escrita.
+  // The org comes from the cookie/role (`requireRole`), never from the body — and the filter in the
+  // fetch confirms the id belongs to it before any write.
   const { data: cred, error: fetchErr } = await admin
     .from("ai_provider_credentials")
     .select("id, organization_id, provider, label, api_key_last4")
@@ -170,54 +132,52 @@ export async function PATCH(
     .maybeSingle();
 
   if (fetchErr) {
-    return fail("internal_error", "Erro ao consultar credential.", 500, { requestId });
+    return fail("internal_error", "Error querying credential.", 500, { requestId });
   }
   if (!cred || cred.organization_id !== activeOrg.orgId) {
-    return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+    return fail("not_found", t("Credential not found."), 404, { requestId });
   }
 
-  // O RAMO DO LOGIN POR ASSINATURA (#1672, item 3): esta linha guarda o par
-  // de tokens da conta da empresa, e o lugar de trocá-lo é o painel de
-  // conexão (conectar de novo / desconectar) — girar "chave" aqui mandaria um
-  // JSON de tokens para o provedor como se fosse chave de API.
-  if (cred.provider === PROVEDOR_POR_ASSINATURA && input.api_key !== undefined) {
+  // THE SUBSCRIPTION LOGIN BRANCH (#1672, item 3): this row stores the
+  // company account's token pair, and the place to swap it is the …
+  if (cred.provider === SUBSCRIPTION_PROVIDER && input.api_key !== undefined) {
     return fail(
       "validation_failed",
       t(
-        "Esta credencial guarda o login por assinatura da empresa, não uma chave de API. Use Conectar ou Desconectar na tela de Credenciais.",
+        "This credential stores the company's subscription login, not an API key. Use Connect or Disconnect on the Credentials screen.",
       ),
       422,
       { requestId },
     );
   }
 
-  const resultado = await rotacionarCredencial({
+  const result = await rotateCredential({
     admin,
     orgId: activeOrg.orgId,
     userId: authUser.id,
     credentialId: id,
-    provider: cred.provider as ProvedorComChave,
+    provider: cred.provider as ProviderWithKey,
     ...(input.api_key !== undefined ? { apiKey: input.api_key } : {}),
     ...(input.label !== undefined ? { label: input.label } : {}),
     requestId,
   });
 
-  if (!resultado.ok) {
-    if (resultado.motivo === "label_em_uso") {
+  if (!result.ok) {
+    if (result.motivo === "label_em_uso") {
       return fail(
         "label_already_used",
-        t("Já existe uma chave deste provedor com este nome. Dê outro nome a ela."),
+        t("A key from this provider with this name already exists. Give it a different name."),
         409,
         { requestId },
       );
     }
-    if (resultado.motivo === "nao_encontrada") {
-      return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+    if (result.motivo === "nao_encontrada") {
+      return fail("not_found", t("Credential not found."), 404, { requestId });
     }
-    return fail("internal_error", "Erro ao atualizar credential.", 500, { requestId });
+    return fail("internal_error", "Error updating credential.", 500, { requestId });
   }
 
-  // Como no POST: a resposta sai da view segura, que nunca expõe campo cifrado.
+  // As in POST: the response comes from the safe view, which never exposes an encrypted field.
   const { data: updated } = await admin
     .from("ai_provider_credentials_safe")
     .select(SAFE_COLUMNS)
@@ -239,7 +199,7 @@ export async function DELETE(
 
   const authz = await requireRole("admin", { requestId, resource: "ai_credentials" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
@@ -251,16 +211,14 @@ export async function DELETE(
     .maybeSingle();
 
   if (fetchErr) {
-    return fail("internal_error", "Erro ao consultar credential.", 500, { requestId });
+    return fail("internal_error", "Error querying credential.", 500, { requestId });
   }
   if (!cred || cred.organization_id !== activeOrg.orgId) {
-    return fail("not_found", t("Credential não encontrada."), 404, { requestId });
+    return fail("not_found", t("Credential not found."), 404, { requestId });
   }
 
-  // O que a FK `ON DELETE RESTRICT` enxerga: QUALQUER versão que aponte para a
-  // credencial — rascunho, superseded, de agente arquivado. A régua antiga
-  // contava só a publicada e deixava o operador com "Em uso por 0" numa chave
-  // que o banco recusava excluir.
+  // What the `ON DELETE RESTRICT` FK sees: ANY version that points to the
+  // credential — draft, superseded, from an archived agent.
   const { data: linked, error: linkErr } = await admin
     .from("ai_agent_versions")
     .select(
@@ -270,21 +228,19 @@ export async function DELETE(
     .eq("organization_id", activeOrg.orgId);
 
   if (linkErr) {
-    return fail("internal_error", "Erro ao verificar uso da credential.", 500, { requestId });
+    return fail("internal_error", "Error verifying credential usage.", 500, { requestId });
   }
 
-  const bloqueiam = versoesQueBloqueiam((linked ?? []) as unknown as VersaoVinculada[])[id] ?? [];
+  const blocking = blockingVersions((linked ?? []) as unknown as LinkedVersion[])[id] ?? [];
 
-  if (bloqueiam.length > 0) {
-    return fail("credential_in_use", t(descreverBloqueio(bloqueiam)), 409, {
+  if (blocking.length > 0) {
+    return fail("credential_in_use", t(describeBlock(blocking)), 409, {
       requestId,
       details: {
-        count: bloqueiam.length,
-        // Quantas NÃO aceitam mais repontar (publicada/superseded): é o que
-        // decide se a exclusão está travada pelo histórico ou se ainda dá para
-        // repontar o rascunho.
-        immutable_count: versoesCongeladas(bloqueiam).length,
-        versions: bloqueiam.map((v) => ({
+        count: blocking.length,
+        // How many no longer accept repointing (published/superseded):
+        immutable_count: frozenVersions(blocking).length,
+        versions: blocking.map((v) => ({
           version_id: v.versionId,
           version_number: v.versionNumber,
           status: v.status,
@@ -294,26 +250,26 @@ export async function DELETE(
     });
   }
 
-  const { error: delErr } = await admin
+  const { error: deleteError } = await admin
     .from("ai_provider_credentials")
     .delete()
     .eq("id", id)
     .eq("organization_id", activeOrg.orgId);
 
-  if (delErr) {
-    if (delErr.code === "23503") {
-      // Corrida: uma versão passou a usar a chave entre a checagem e o delete.
-      // Não manda mais "remover versões" — repete o caminho certo.
+  if (deleteError) {
+    if (deleteError.code === "23503") {
+      // Race: a version started using the key between the check and the delete.
+      // It no longer says "remove versions" — it repeats the right path.
       return fail(
         "credential_in_use",
         t(
-          "Uma versão de agente passou a usar esta chave agora. Recarregue a página e tente de novo — se o uso for de propósito, a saída é Editar credencial, que mantém válidas as versões que já usam esta chave.",
+          "An agent version just started using this key. Reload the page and try again — if the use is intentional, the way out is Edit credential, which keeps the versions already using this key valid.",
         ),
         409,
         { requestId },
       );
     }
-    return fail("internal_error", "Erro ao deletar credential.", 500, { requestId });
+    return fail("internal_error", "Error deleting credential.", 500, { requestId });
   }
 
   await audit({
@@ -326,9 +282,9 @@ export async function DELETE(
     metadata: { provider: cred.provider, label: cred.label, last4: cred.api_key_last4 },
   });
 
-  const jevDesligado =
-    ORIGENS_DO_JEV.some((o) => provedorDaCredencial(o) === cred.provider)
-      ? await desligarOJevSeFicouSemChave({
+  const jevTurnedOff =
+    JEV_SOURCES.some((o) => credentialProvider(o) === cred.provider)
+      ? await turnOffJevIfLeftWithoutKey({
           admin,
           provedorExcluido: cred.provider,
           orgId: activeOrg.orgId,
@@ -337,22 +293,14 @@ export async function DELETE(
         })
       : false;
 
-  return ok({ id, deleted: true, jev_desligado: jevDesligado }, { requestId });
+  return ok({ id, deleted: true, jev_desligado: jevTurnedOff }, { requestId });
 }
 
 /**
- * A chave do Jev não trava a exclusão (nenhuma versão de agente aponta para
- * ela), mas sem chave apta o Jev não mede nada. Se a excluída era a última e ele
- * estava ligado, desliga aqui, com a própria linha de auditoria: o cartão não
- * fica dizendo "ligado" sem chave, e o clima volta para a IA de sempre. O aceite
- * de LGPD fica gravado, então religar com chave nova não pede de novo.
- *
- * Falha aqui não desfaz a exclusão, que já aconteceu. Ligado e sem chave, o Jev
- * não chama ninguém (`chaveDaOrganizacao` devolve null e o worker segue sem
- * ele); o que sobra é o cartão desatualizado, com rastro no log e
- * `jev_desligado: false` na resposta.
+ * Jev's key doesn't block deletion (no agent version points to
+ * it), but without a capable key Jev measures nothing.
  */
-async function desligarOJevSeFicouSemChave(p: {
+async function turnOffJevIfLeftWithoutKey(p: {
   admin: ReturnType<typeof createAdminClient>;
   provedorExcluido: string;
   orgId: string;
@@ -375,24 +323,24 @@ async function desligarOJevSeFicouSemChave(p: {
     });
     return false;
   }
-  const config = lerConfigDoJev(orgRes.data?.settings);
+  const config = readJevConfig(orgRes.data?.settings);
   if (!config.ligado) return false;
-  // A chave excluída só pesa se é do provedor que a ORIGEM do Jev consome: a
-  // TypeSafe velha de quem responde pela OpenRouter não desliga nada.
-  if (provedorDaCredencial(config.origem) !== p.provedorExcluido) return false;
-  if (credencialEmUsoPeloJev(credsRes.data ?? [], config.origem) !== null) return false;
+  // The deleted key only weighs if it's from the provider the Jev ORIGIN consumes: the
+  // old TypeSafe of whoever answers for OpenRouter turns nothing off.
+  if (credentialProvider(config.origem) !== p.provedorExcluido) return false;
+  if (credentialInUseByJev(credsRes.data ?? [], config.origem) !== null) return false;
 
-  const gravado = await gravarConfigDoJev({
+  const stored = await saveJevConfig({
     admin: p.admin,
     orgId: p.orgId,
     actorUserId: p.actorUserId,
     mudanca: { ligado: false },
   });
-  if (!gravado.ok) {
+  if (!stored.ok) {
     logger.warn("jev: a última chave foi excluída e o interruptor não foi desligado", {
       requestId: p.requestId,
       organizationId: p.orgId,
-      motivo: gravado.motivo,
+      motivo: stored.motivo,
     });
     return false;
   }
@@ -404,7 +352,7 @@ async function desligarOJevSeFicouSemChave(p: {
     resourceType: "organization",
     resourceId: p.orgId,
     requestId: p.requestId,
-    metadata: { modo: gravado.config.modo, motivo: "chave_excluida" },
+    metadata: { modo: stored.config.modo, motivo: "chave_excluida" },
   });
   return true;
 }

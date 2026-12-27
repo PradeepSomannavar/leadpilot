@@ -5,95 +5,43 @@ import { Card } from "@/components/ui/card";
 import { CheckCircle, Warning } from "@/lib/ui/icons";
 import type { LeadStage } from "@/lib/agent-engine/agent/lead-state";
 import type { EvolutionPayload } from "@/lib/ai/evolution/aggregate";
-import { ROTULO_DO_PASSO } from "@/lib/leads/agent-mapping";
+import { STEP_LABEL } from "@/lib/leads/agent-mapping";
 
-/**
- * Cada lacuna vira UMA frase que diz o problema e o conserto — número sem ação é
- * o "dado que não muda decisão" que a doutrina do sistema vivo proíbe.
- *
- * Duas honestidades que o texto tem que carregar, porque o dado tem:
- *  1. "não encontrou nada" CONTÉM "quase encontrou" — o agregador conta o quase-
- *     acerto dentro do mesmo laço das buscas sem resultado. Somar os dois como se
- *     fossem problemas separados infla a lacuna; por isso o segundo item começa
- *     com "Destas".
- *  2. lista vazia NÃO é boa notícia por si. Cada frase de elogio é uma afirmação
- *     sobre uma fonte diferente e só sai com a evidência daquela fonte — ver o
- *     docblock de `boaNoticia`, que é onde a regra vive.
- */
 
-/**
- * Os passos do atendimento em português de dono de negócio.
- *
- * ⚠️ VÊM DE `ROTULO_DO_PASSO`, e este arquivo NÃO tem a sua própria tradução.
- * A tela que conserta a lacuna (Funis) lista os passos por esses mesmos nomes; se
- * cada lado traduzisse o enum à sua maneira, o dono da clínica leria "entendendo
- * o que ele precisa" aqui, clicaria no botão e procuraria essa linha numa tela
- * que a chama "Em qualificação". Um nome por coisa é o que faz o botão levar a
- * algum lugar reconhecível.
- */
-function nomeiaPassos(steps: string[]): string {
-  return steps.map((s) => ROTULO_DO_PASSO[s as LeadStage] ?? s).join(", ");
+function namesSteps(steps: string[]): string {
+  return steps.map((s) => STEP_LABEL[s as LeadStage] ?? s).join(", ");
 }
 
-function plural(n: number, um: string, muitos: string): string {
-  return n === 1 ? um : muitos;
+function plural(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
 }
 
-interface Lacuna {
+interface Gap {
   chave: string;
   texto: string;
   href?: string;
   cta?: string;
 }
 
-/**
- * ⚠️ A PROMESSA "VOCÊ MESMO ESCOLHE" NÃO VALE PARA GANHO E PERDA.
- *
- * A tela de destino só oferece etapa de fechamento para «Ganho» e de perda para
- * «Perdido» (é o CHECK da 0084), e `is_won`/`is_lost` não são escritos por tela
- * nenhuma do produto. Num funil sem essas etapas, o usuário clica num botão que
- * promete que ele resolve e recebe "quem montou o funil precisa marcar". A
- * ressalva sai apenas quando um desses dois passos está na lacuna — anexá-la
- * sempre seria ruído no caso comum.
- */
-function ressalvaDeFechamento(steps: string[]): string {
-  const fechamento = steps.filter((s) => s === "won" || s === "lost");
-  if (fechamento.length === 0) return "";
-  const nomes = fechamento.map((s) => `«${ROTULO_DO_PASSO[s as LeadStage]}»`).join(" e ");
+function caveatOfClosing(steps: string[]): string {
+  const closing = steps.filter((s) => s === "won" || s === "lost");
+  if (closing.length === 0) return "";
+  const names = closing.map((s) => `«${STEP_LABEL[s as LeadStage]}»`).join(" and ");
   return (
-    ` ${nomes} ${plural(fechamento.length, "é exceção", "são exceção")}: ${plural(fechamento.length, "ele só pode apontar", "eles só podem apontar")} ` +
-    `para a etapa de fechamento ou de perda do funil. Se o seu funil não tem essas etapas, isso é com quem instalou o sistema.`
+    ` ${names} ${plural(closing.length, "is an exception", "are exceptions")}: ${plural(closing.length, "it can only point", "they can only point")} for the closing or loss stage of the pipeline. If your pipeline doesn't have those stages, that's for whoever installed the system.`
   );
 }
 
-export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
-  const out: Lacuna[] = [];
+export function buildGaps(gaps: EvolutionPayload["gaps"]): Gap[] {
+  const out: Gap[] = [];
 
   for (const p of gaps.unmapped_agent_steps) {
     out.push({
       chave: `unmapped-${p.pipeline_name}`,
-      // ⚠️ Este item NÃO afirma defeito, e isso é deliberado. A migration 0084 diz
-      // com todas as letras que um passo sem etapa é estado LEGÍTIMO ("Em separação"
-      // e "Pós-venda" não correspondem a passo nenhum do agente, e forçar mapeamento
-      // seria inventar semântica que o tenant não declarou). Escrever "conserte isto"
-      // mandaria o dono da clínica arrumar um funil que já está certo. O texto conta
-      // a CONSEQUÊNCIA e devolve a decisão para quem conhece o próprio negócio.
       texto:
-        `No funil "${p.pipeline_name}", ${p.steps.length} ${plural(p.steps.length, "passo do atendimento não tem", "passos do atendimento não têm")} ` +
-        // "card" e não "cartão": é o nome que a tela do conserto usa na opção
-        // «Não mover o card». Um objeto, um nome — senão o usuário lê sobre
-        // "cartão" aqui e procura essa palavra lá.
-        `etapa correspondente: ${nomeiaPassos(p.steps)}. Quando o agente chega em um desses passos, o card do cliente ` +
-        `não se move — ele fica onde está. Às vezes isso é proposital: nem todo funil precisa de uma etapa para cada passo. ` +
-        `Mas se você esperava ver esses clientes andarem sozinhos no quadro, é aqui que falta o vínculo — e você mesmo ` +
-        `escolhe, passo a passo, para qual etapa o card vai.` +
-        ressalvaDeFechamento(p.steps),
-      // ⚠️ ESTE LINK É O QUE FECHA O CICLO. Antes ele apontava para o quadro com o
-      // verbo "Ver", porque não existia lugar nenhum no produto para escrever
-      // `agent_stage_hint` — o painel relatava uma lacuna e parava aí. Agora leva
-      // à tela que a conserta, e o verbo diz o que se faz lá.
+        `In the "${p.pipeline_name}" pipeline, ${p.steps.length} ${plural(p.steps.length, "conversation step has no", "conversation steps have no")} matching stage: ${namesSteps(p.steps)}. When the agent reaches one of these steps, the customer's card doesn't move — it stays where it is. Sometimes that's intentional: not every pipeline needs a stage for every step. But if you expected to see these customers move on their own on the board, this is where the link is missing — and you choose, step by step, which stage the card goes to.${caveatOfClosing(p.steps)}`,
       href: "/app/settings/tenant/pipelines",
-      cta: "Escolher a etapa de cada passo",
+      cta: "Choose the stage for each step",
     });
   }
 
@@ -101,11 +49,9 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "knowledge-empty",
       texto:
-        `${gaps.knowledge_empty} ${plural(gaps.knowledge_empty, "pergunta de cliente não encontrou", "perguntas de clientes não encontraram")} ` +
-        `resposta nos seus materiais. São os assuntos que ainda faltam escrever — cada um deles é uma conversa em que o ` +
-        `agente teve que improvisar ou passar adiante.`,
+        `${gaps.knowledge_empty} ${plural(gaps.knowledge_empty, "customer question didn't find", "customer questions didn't find")} an answer in your materials. These are the topics still to be written — each one is a conversation where the agent had to improvise or pass it on.`,
       href: "/app/ai/knowledge/sources",
-      cta: "Abrir a base de conhecimento",
+      cta: "Open the knowledge base",
     });
   }
 
@@ -113,12 +59,9 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "knowledge-near",
       texto:
-        `Destas, ${gaps.knowledge_near_misses} ${plural(gaps.knowledge_near_misses, "chegou perto", "chegaram perto")}: ` +
-        `havia material parecido, mas não parecido o bastante para o agente arriscar usar. Aqui o conteúdo provavelmente ` +
-        `já existe — só está escrito com palavras diferentes das que o cliente usa. Vale reescrever esses materiais com as ` +
-        `perguntas do jeito que chegam.`,
+        `Of these, ${gaps.knowledge_near_misses} ${plural(gaps.knowledge_near_misses, "came close", "came close")}: there was similar material, but not similar enough for the agent to risk using it. Here the content probably already exists — it's just written in different words from the ones the customer uses. It's worth rewriting these materials with the questions the way they arrive.`,
       href: "/app/ai/knowledge/sources",
-      cta: "Abrir a base de conhecimento",
+      cta: "Open the knowledge base",
     });
   }
 
@@ -126,11 +69,9 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "router-no-match",
       texto:
-        `Em ${gaps.router_no_match} ${plural(gaps.router_no_match, "conversa", "conversas")} o agente não soube para qual ` +
-        `atendimento encaminhar e usou o atendimento padrão. Se isso se repete, falta cadastrar esse assunto no roteador ` +
-        `do seu número.`,
+        `In ${gaps.router_no_match} ${plural(gaps.router_no_match, "conversa", "conversas")} the agent didn't know which conversation to route to and used the default one. If this keeps happening, that topic needs to be added to your number's router.`,
       href: "/app/ai/routers",
-      cta: "Abrir os roteadores",
+      cta: "Open the routers",
     });
   }
 
@@ -138,72 +79,51 @@ export function montaLacunas(gaps: EvolutionPayload["gaps"]): Lacuna[] {
     out.push({
       chave: "router-failed",
       texto:
-        `Em ${gaps.router_failed} ${plural(gaps.router_failed, "conversa a leitura falhou", "conversas a leitura falhou")} ` +
-        `por problema técnico, e ela caiu no atendimento padrão. Isso não é configuração: é a IA que não respondeu na hora. ` +
-        `Se o número for alto, vale conferir a conexão com o provedor de IA.`,
+        `In ${gaps.router_failed} ${plural(gaps.router_failed, "conversation whose reading failed", "conversations whose reading failed")} because of a technical problem, and it fell into the default conversation. This isn't configuration: it's the AI that didn't answer in time. If the number is high, it's worth checking the connection to the AI provider.`,
       href: "/app/ai/credentials",
-      cta: "Conferir a conexão de IA",
+      cta: "Check the AI connection",
     });
   }
 
   return out;
 }
 
-/**
- * A boa notícia é feita de TRÊS afirmações independentes, e cada uma precisa da
- * sua própria evidência:
- *   • "toda pergunta encontrou resposta"  ← só vale se houve busca na base;
- *   • "toda conversa achou para onde ir"  ← só vale se houve decisão de rota;
- *   • "todo passo tem etapa que o recebe" ← só vale se EXISTE funil. A lacuna
- *     deriva das linhas de `crm_stages`: zero funis ⇒ zero lacunas, e o elogio
- *     seria sobre funis que não existem. E como o instalador não provisiona
- *     funil nenhum, esse é justamente o estado de instalação fresca.
- *
- * Um guarda único autorizaria as três com a evidência de uma: um tenant com
- * roteador configurado e base VAZIA tem decisões > 0 e a tela afirmaria "toda
- * pergunta encontrou resposta nos seus materiais" tendo havido ZERO perguntas.
- * O guarda tem que ter o tamanho da afirmação.
- */
-export function boaNoticia(buscas: number, decisoes: number, funis: number): string {
-  const partes: string[] = [];
-  if (buscas > 0) partes.push("toda pergunta encontrou resposta nos seus materiais");
-  if (decisoes > 0) partes.push("toda conversa achou para onde ir");
-  if (funis > 0) partes.push("todo passo do atendimento tem uma etapa do funil que o recebe");
+export function goodNews(searches: number, decisions: number, pipelines: number): string {
+  const parts: string[] = [];
+  if (searches > 0) parts.push("every question found an answer in your materials");
+  if (decisions > 0) parts.push("every conversation found where to go");
+  if (pipelines > 0) parts.push("every step of the conversation has a pipeline stage that receives it");
 
-  const faltando: string[] = [];
-  if (buscas === 0) faltando.push("ninguém consultou sua base de conhecimento");
-  if (decisoes === 0) faltando.push("nenhuma conversa foi encaminhada");
-  if (funis === 0) faltando.push("você ainda não tem nenhum funil montado");
+  const missing: string[] = [];
+  if (searches === 0) missing.push("nobody looked up your knowledge base");
+  if (decisions === 0) missing.push("no conversation was routed");
+  if (pipelines === 0) missing.push("you don't have any pipeline set up yet");
 
-  // Nenhuma evidência: a tela não tem o que elogiar, e dizer "nada travando"
-  // seco seria elogio. Abre pelo motivo, não pela boa notícia.
-  if (partes.length === 0) {
-    return `Ainda não dá para dizer se algo está travando: ${faltando.join(", ")}. Volte aqui depois que seu agente tiver atendido.`;
+  if (parts.length === 0) {
+    return `It's not possible to say yet whether anything is stuck: ${missing.join(", ")}. Come back after your agent has handled conversations.`;
   }
-  const frase = `Nada travando neste período: ${partes.join(", ")}.`;
-  if (faltando.length === 0) return frase;
-  return `${frase} Uma ressalva: ${faltando.join(", ")} — sobre isso não dá para dizer nem que está bem nem que está mal.`;
+  const phrase = `Nothing stuck in this period: ${parts.join(", ")}.`;
+  if (missing.length === 0) return phrase;
+  return `${phrase} One caveat: ${missing.join(", ")} — about that it's not possible to say whether it's fine or not.`;
 }
 
 export function EvolutionGaps({
   gaps,
-  buscas,
-  decisoes,
+  buscas: searchesLocal,
+  decisoes: decisionsLocal,
 }: {
   gaps: EvolutionPayload["gaps"];
-  /** Consultas à base no período — evidência da 1ª afirmação de `boaNoticia`. */
   buscas: number;
-  /** Decisões de encaminhamento no período — evidência da 2ª afirmação. */
   decisoes: number;
 }) {
-  const lacunas = montaLacunas(gaps);
+  const gapsLocal = buildGaps(gaps);
 
-  if (lacunas.length === 0) {
+  if (gapsLocal.length === 0) {
     return (
       <Card className="flex items-start gap-3 p-5" data-testid="gaps-vazio">
         <CheckCircle size={20} className="mt-0.5 shrink-0 text-success-fg" aria-hidden />
         <p className="text-sm leading-relaxed">
-          {boaNoticia(buscas, decisoes, gaps.pipelines_evaluated)}
+          {goodNews(searchesLocal, decisionsLocal, gaps.pipelines_evaluated)}
         </p>
       </Card>
     );
@@ -211,7 +131,7 @@ export function EvolutionGaps({
 
   return (
     <ul className="flex flex-col gap-3" data-testid="gaps-lista">
-      {lacunas.map((l) => (
+      {gapsLocal.map((l) => (
         <li key={l.chave}>
           <Card className="flex items-start gap-3 p-5">
             <Warning size={20} className="mt-0.5 shrink-0 text-warning-fg" aria-hidden />

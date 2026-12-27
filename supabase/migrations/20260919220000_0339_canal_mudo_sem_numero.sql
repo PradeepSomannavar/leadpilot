@@ -19,7 +19,7 @@
 -- feature passaria a ser recusado pelo banco num caminho fire-and-forget. A
 -- lista abaixo foi derivada do `supabase/baseline.sql` no momento do commit.
 --
--- Quem vigia isso é `tests/invariants/vocabulario-banco-x-typescript.test.ts`:
+-- Quem vigia isso é `tests/invariants/vocabulary-database-x-typescript.test.ts`:
 -- ele exige que o CHECK e o union `InboxKind` (lib/agent-engine/db/repository.ts)
 -- digam EXATAMENTE a mesma coisa. Uma reconstrução que perca valor fica
 -- vermelha lá, no CI de quem a fez.

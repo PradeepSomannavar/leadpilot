@@ -1,24 +1,15 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * GET    /api/v1/ai/routers/:id — detalhe do router + membros (agent+).
- * PATCH  /api/v1/ai/routers/:id — atualiza campos (admin), audit `ai.router_updated`;
- *   com `channel_session_id`, move o roteador para o número novo (#4340), audit
- *   `ai.router_channel_moved` (só sai de número removido — ver a régua no módulo).
- * DELETE /api/v1/ai/routers/:id — remove o router (admin), audit `ai.router_deleted`.
- *   Cascade FK (migration 0085) já apaga ai_router_members junto.
- *
- * organization_id sempre da sessão/token — nunca do path/body.
- */
+/** GET /api/v1/ai/routers/:id — router details + members (agent+). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { moverRoteadorParaNumero } from "@/lib/ai/agents/mover-roteador-de-numero";
+import { translate } from "@/lib/i18n/dicionario";
+import { moveRouterToNumber } from "@/lib/ai/agents/move-number-router";
 import { senderRoutesSchema } from "@/lib/ai/agents/sender-routes";
 import { MAX_CLASSIFIER_CONTEXT_MESSAGES } from "@/lib/ai/classifier-context";
 
@@ -38,17 +29,13 @@ const patchRouterSchema = z.object({
   is_active: z.boolean().optional(),
   fallback_agent_id: z.string().uuid().nullable().optional(),
   /**
-   * #4340 — mover o roteador INTEIRO (intenções, destinos, reserva) para o
-   * número novo. O corpo é o mesmo do formulário; a diferença é a régua em
-   * `moverRoteadorParaNumero`: só sai de número ARQUIVADO e só entra em número
-   * vivo e sem roteador, com auditoria "de X para Y".
+   * #4340 — move the ENTIRE router (intents, destinations, reserve) to the
+   * new number. The body is the same as the form's;
    */
   channel_session_id: z.string().uuid().optional(),
   /**
-   * #4363 — a frase que o CLIENTE lê quando o roteador troca de agente
-   * automaticamente. `null`/`""` = desligada (o padrão, e o comportamento de
-   * antes). Mesmo teto do CHECK da 9367: aqui a régua responde 422 com o motivo,
-   * em vez de deixar o banco recusar a linha inteira.
+   * #4363 — the sentence the CUSTOMER reads when the router switches agents
+   * automatically.
    */
   passagem_ao_cliente: z.string().max(1200).nullable().optional(),
   config: z
@@ -61,19 +48,17 @@ const patchRouterSchema = z.object({
           Number.isInteger(c.context_message_count) &&
           c.context_message_count >= 0 &&
           c.context_message_count <= MAX_CLASSIFIER_CONTEXT_MESSAGES),
-      "context_message_count deve ser inteiro entre 0 e 16",
+      "context_message_count must be an integer between 0 and 16",
     ),
 });
 
-// ---------------------------------------------------------------------------
 // GET
-// ---------------------------------------------------------------------------
 
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -84,7 +69,7 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId } = authz;
 
   const admin = createAdminClient();
@@ -96,10 +81,10 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (routerErr) {
-    return fail("internal_error", "Erro ao buscar router.", 500, { requestId });
+    return fail("internal_error", "Error fetching router.", 500, { requestId });
   }
   if (!router) {
-    return fail("not_found", t("Router não encontrado."), 404, { requestId });
+    return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
   const { data: members, error: membersErr } = await admin
@@ -109,15 +94,13 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("organization_id", organizationId)
     .order("position", { ascending: true });
   if (membersErr) {
-    return fail("internal_error", "Erro ao buscar membros do router.", 500, { requestId });
+    return fail("internal_error", "Error fetching router members.", 500, { requestId });
   }
 
   return ok({ router, members: members ?? [] }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // PATCH
-// ---------------------------------------------------------------------------
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -126,7 +109,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -137,23 +120,23 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
-  if (teto) return teto;
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
+  if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   let rawBody: unknown;
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = patchRouterSchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -162,44 +145,42 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const admin = createAdminClient();
 
-  // #4340 — a troca de número vem PRIMEIRO e tem régua própria. Ela não é um
-  // campo do formulário: é o gesto de resgatar um roteador cujo número foi
-  // removido. Se falhar, nada mais do patch é aplicado (o operador pediu uma
-  // coisa só e ela não aconteceu).
-  let mudancaDeNumero: { de: string; para: string; movido: boolean } | null = null;
+  // #4340 — the number change comes FIRST and has its own rule. It isn't a
+  // form field:
+  let numberChange: { de: string; para: string; movido: boolean } | null = null;
   if (patch.channel_session_id !== undefined) {
-    const resultado = await moverRoteadorParaNumero(admin, {
+    const result = await moveRouterToNumber(admin, {
       organizationId,
       routerId: id,
       novoChannelSessionId: patch.channel_session_id,
       quemMoveu: { userId: authUserId, apiTokenId: authz.apiTokenId ?? null, requestId },
     });
-    if (!resultado.ok) {
-      switch (resultado.code) {
+    if (!result.ok) {
+      switch (result.code) {
         case "router_not_found":
-          return fail("not_found", t("Router não encontrado."), 404, { requestId });
+          return fail("not_found", t("Router not found."), 404, { requestId });
         case "numero_atual_ainda_ativo":
           return fail(
             "numero_atual_ainda_ativo",
-            t("Este roteador ainda aponta para um número conectado."),
+            t("This router still points to a connected number."),
             422,
             { requestId },
           );
         case "numero_novo_invalido":
-          return fail("numero_novo_invalido", t("Escolha um número conectado desta empresa."), 422, {
+          return fail("numero_novo_invalido", t("Choose a connected number from this company."), 422, {
             requestId,
           });
         case "numero_novo_ja_tem_roteador":
-          return fail("router_already_exists", t("Este número já tem um roteador."), 409, {
+          return fail("router_already_exists", t("This number already has a router."), 409, {
             requestId,
           });
         default:
-          return fail("internal_error", t("Erro ao mover o roteador de número."), 500, {
+          return fail("internal_error", t("Error moving the router to another number."), 500, {
             requestId,
           });
       }
     }
-    mudancaDeNumero = resultado;
+    numberChange = result;
   }
 
   const { data: existing, error: loadErr } = await admin
@@ -209,10 +190,10 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar router.", 500, { requestId });
+    return fail("internal_error", "Error loading router.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Router não encontrado."), 404, { requestId });
+    return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
   const update: Record<string, unknown> = {};
@@ -220,11 +201,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (patch.is_active !== undefined) update.is_active = patch.is_active;
   if (patch.fallback_agent_id !== undefined) update.fallback_agent_id = patch.fallback_agent_id;
   if (patch.passagem_ao_cliente !== undefined) {
-    // `""` e espaço em branco são DESLIGADO, não uma mensagem vazia: a mesma
-    // régua do leitor (`normalizarPassagemAoCliente`), para que a tela possa
-    // "salvar vazio" sem gravar uma frase que ninguém escreveu.
-    const frase = patch.passagem_ao_cliente?.trim() ?? "";
-    update.passagem_ao_cliente = frase === "" ? null : frase;
+    // `""` and whitespace are OFF, not an empty message:
+    const phrase = patch.passagem_ao_cliente?.trim() ?? "";
+    update.passagem_ao_cliente = phrase === "" ? null : phrase;
   }
   if (patch.config !== undefined) {
     const currentConfig = (existing.config ?? {}) as Record<string, unknown>;
@@ -235,13 +214,13 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   if (mergedConfig.sender_routes !== undefined) {
     const routes = senderRoutesSchema.safeParse(mergedConfig.sender_routes);
     if (!routes.success)
-      return fail("validation_failed", "Regras por remetente inválidas.", 422, { requestId });
+      return fail("validation_failed", "Invalid sender rules.", 422, { requestId });
     const fallback =
       patch.fallback_agent_id !== undefined ? patch.fallback_agent_id : existing.fallback_agent_id;
     if (routes.data.length && (!fallback || routes.data.some((r) => r.agent_id === fallback))) {
       return fail(
         "validation_failed",
-        "Escolha um fallback público diferente dos agentes reservados.",
+        "Choose a public fallback that's different from the reserved agents.",
         422,
         { requestId },
       );
@@ -260,9 +239,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
         .is("archived_at", null)
         .in("id", ids);
       if (found.error)
-        return fail("internal_error", "Erro ao validar agentes.", 500, { requestId });
+        return fail("internal_error", "Error validating agents.", 500, { requestId });
       if (found.data?.length !== ids.length)
-        return fail("validation_failed", "Agente não encontrado nesta organização.", 422, {
+        return fail("validation_failed", "Agent not found in this organization.", 422, {
           requestId,
         });
     }
@@ -270,10 +249,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   if (Object.keys(update).length === 0) {
-    // Só a troca de número veio no corpo: a linha já foi gravada (e auditada)
-    // por `moverRoteadorParaNumero`. Devolver os dois ids deixa o cliente
-    // conferir o movimento sem uma segunda leitura.
-    return ok({ id, ...(mudancaDeNumero ?? {}) }, { requestId });
+    // Only the number change came in the body: the row was already written (and audited)
+    // by `moverRoteadorParaNumero`.
+    return ok({ id, ...(numberChange ?? {}) }, { requestId });
   }
 
   const { error: updErr } = await admin
@@ -283,11 +261,11 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     .eq("organization_id", organizationId);
   if (updErr) {
     if (updErr.code === "23505") {
-      return fail("router_already_exists", t("Este número já tem um roteador ativo."), 409, {
+      return fail("router_already_exists", t("This number already has an active router."), 409, {
         requestId,
       });
     }
-    return fail("internal_error", "Erro ao atualizar router.", 500, { requestId });
+    return fail("internal_error", "Error updating router.", 500, { requestId });
   }
 
   void audit({
@@ -304,9 +282,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   return ok({ id }, { requestId });
 }
 
-// ---------------------------------------------------------------------------
 // DELETE
-// ---------------------------------------------------------------------------
 
 export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -315,7 +291,7 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   const requestId = randomUUID();
   const { id } = await ctx.params;
   if (!UUID_RX.test(id)) {
-    return fail("invalid_request", "id inválido.", 400, { requestId });
+    return fail("invalid_request", "invalid id.", 400, { requestId });
   }
 
   const authz = await resolveAuthDual(req, {
@@ -326,11 +302,11 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     tokenRole: "admin",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_routers", requestId);
-  if (teto) return teto;
+  const cap = await tokenWriteLimit(authz, "ai_routers", requestId);
+  if (cap) return cap;
   const authUserId = actor.type === "user" ? actor.id : null;
 
   const admin = createAdminClient();
@@ -342,19 +318,19 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
     .eq("organization_id", organizationId)
     .maybeSingle();
   if (loadErr) {
-    return fail("internal_error", "Erro ao carregar router.", 500, { requestId });
+    return fail("internal_error", "Error loading router.", 500, { requestId });
   }
   if (!existing) {
-    return fail("not_found", t("Router não encontrado."), 404, { requestId });
+    return fail("not_found", t("Router not found."), 404, { requestId });
   }
 
-  const { error: delErr } = await admin
+  const { error: deleteError } = await admin
     .from("ai_routers")
     .delete()
     .eq("id", id)
     .eq("organization_id", organizationId);
-  if (delErr) {
-    return fail("internal_error", "Erro ao remover router.", 500, { requestId });
+  if (deleteError) {
+    return fail("internal_error", "Error removing router.", 500, { requestId });
   }
 
   void audit({

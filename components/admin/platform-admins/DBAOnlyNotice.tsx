@@ -13,19 +13,19 @@ export function DBAOnlyNotice() {
       <Info size={20} className="mt-0.5 shrink-0 text-blue-600" aria-hidden />
       <div className="space-y-1">
         <p className="text-sm font-semibold">
-          {t("Gerenciamento de Platform Admins é restrito ao DBA")}
+          {t("Platform Admins management is restricted to the DBA")}
         </p>
         <p className="text-sm leading-relaxed text-blue-800">
-          {t("Conforme Spec 01 §3.4 T-04: adição, remoção ou alteração de")}{" "}
+          {t("Per Spec 01 §3.4 T-04: adding, removing, or changing")}{" "}
           <code className="rounded-md bg-blue-100 px-1 font-mono text-xs">
             platform_admins
           </code>{" "}
-          {t("é feita exclusivamente via SQL pelo DBA, com nota explicativa em")}{" "}
+          {t("is done exclusively via SQL by the DBA, with an explanatory note in")}{" "}
           <code className="rounded-md bg-blue-100 px-1 font-mono text-xs">
             api_audit_log
           </code>
           {t(
-            ". Esta página é informativa e read-only — nenhum botão de modificação está disponível por design.",
+            ". This page is informational and read-only — no modification button is available by design.",
           )}
         </p>
         <p className="pt-1">
@@ -33,7 +33,7 @@ export function DBAOnlyNotice() {
             href="/runbook/platform-admin-management.md"
             className="text-xs font-medium text-blue-700 underline underline-offset-2 hover:text-blue-900"
           >
-            {t("Ver runbook →")}
+            {t("View runbook →")}
           </Link>
         </p>
       </div>

@@ -1,37 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/lgpd/requests/[id]/art12
- *
- * O AVISO DE RECUSA OU PRORROGAÇÃO do art. 12.º do RGPD (n.os 3 e 4). A norma
- * manda informar o titular, com o MOTIVO, no prazo de um mês contado do
- * recebimento: sem motivo escrito não há aviso nenhum a mandar, e é a própria
- * rota que recusa (`MotivoObrigatorio`/422) em vez de entregar e-mail pela
- * metade.
- *
- * ─── A PORTA É FECHADA PARA ORGANIZAÇÃO BRASILEIRA ──────────────────────────
- *
- * O aviso vale só para organizações FORA do Brasil (decisão de produto de
- * 2026-10-16). Organização brasileira recebe a recusa ANTES de qualquer efeito
- * — nenhum e-mail, `due_at` intacto e nenhum `lgpd.art12_notice_sent` —, e a
- * recusa é o produto, não um erro. A guarda irmã, do aviso de apagamento, mora
- * no worker.
- *
- * O TERCEIRO aviso do art. 12.º — o de apagamento concluído — não passa por
- * aqui: ele sai sozinho do worker de anonimização, depois que a cascata
- * termina (`workers/lgpd-redact-worker.ts`, #2342). Esta rota é a boca do
- * operador, para os dois desfechos que ele decide.
- *
- * Body: `{ kind: "refusal" | "extension", reason: string }` — o `reason` é o
- * motivo que vai ESCRITO no e-mail. A prorrogação empurra `due_at` um mês para
- * frente (art. 12.º, n.º 5: até dois meses adicionais, informados com motivo);
- * a recusa não toca prazo nenhum.
- *
- * Idempotência pela PRÓPRIA LINHA: um segundo `POST` do mesmo desfecho devolve
- * 200 com `duplicate: true` e não manda o segundo e-mail. O marcador mora em
- * `request_payload.art12` (nenhuma tela o lê ainda).
- *
- * Auth: cookie session, role >= admin (ou platform admin).
- */
+/** POST /api/v1/lgpd/requests/[id]/art12 */
 import { createHash, randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -41,17 +9,17 @@ import { ApiErrorCodes } from "@/lib/api/errors";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  MotivoObrigatorio,
-  dentroDoPrazoDeUmMes,
-  montarAvisoArt12,
-  prazoDeUmMes,
-  sendAvisoArt12,
-} from "@/lib/lgpd/avisos-do-artigo-12";
+  RequiredReason,
+  withinOneMonthDeadline,
+  buildArt12Notice,
+  oneMonthDeadline,
+  sendArt12Notice,
+} from "@/lib/lgpd/article-12-notices";
 import { EmailNotConfigured } from "@/lib/lgpd/email-delivery";
-import { diaDoPrazo } from "@/lib/lgpd/sla";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { perfilDaOrganizacao, PAIS_PADRAO } from "@/lib/legal/perfil-do-pais";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { deadlineDay } from "@/lib/lgpd/sla";
+import { outputBranding } from "@/lib/branding/exit";
+import { organizationProfile, DEFAULT_COUNTRY } from "@/lib/legal/country-profile";
+import { translate } from "@/lib/i18n/dicionario";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -61,10 +29,10 @@ const bodySchema = z.object({
   reason: z.string().trim().min(10).max(500),
 });
 
-/** Só pedido ABERTO recebe recusa/prorrogação: encerrado não tem o que prorrogar. */
-const STATUS_ABERTO = new Set(["received", "processing", "pending_review"]);
+/** Only OPEN requests can be denied or extended: a closed request has nothing to extend. */
+const OPEN_STATUSES = new Set(["received", "processing", "pending_review"]);
 
-interface PedidoLinha {
+interface RequestRow {
   id: string;
   organization_id: string;
   request_type: string;
@@ -75,13 +43,13 @@ interface PedidoLinha {
   request_payload: Record<string, unknown> | null;
 }
 
-interface MarcaArt12 {
+interface Art12Record {
   kind: "refusal" | "extension";
   reason: string;
   sent_at: string;
   prazo_de_um_mes: string;
   dentro_do_prazo: boolean;
-  /** Todo desfecho já avisado neste pedido, e não só o último (ver a guarda abaixo). */
+  /** Every outcome already communicated for this request, not just the last (see guard below). */
   avisados?: ("refusal" | "extension")[];
 }
 
@@ -101,25 +69,17 @@ export async function POST(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const orgId = authz.org.orgId;
   const admin = createAdminClient();
 
-  // ─── A PORTA FECHADA, ANTES DE TOCAR EM QUALQUER COISA ────────────────────
-  //
-  // O aviso do art. 12.º vale só para organizações FORA do Brasil (decisão de
-  // produto de 2026-10-16): no Brasil nada muda por enquanto, porque a promessa
-  // feita quando Portugal entrou foi "o Brasil fica exatamente igual", e texto
-  // jurídico com o artigo errado chegando a titular real é pior que nenhum
-  // texto. A recusa é o PRODUTO, não um erro — e ela vem ANTES de todo efeito:
-  // nenhum e-mail, `due_at` intacto e nenhum `lgpd.art12_notice_sent` gravado.
-  // Por isso o país é lido aqui, antes até do corpo da requisição; a guarda
-  // irmã, do worker de apagamento, mora em `workers/lgpd-redact-worker.ts`.
-  const perfil = await perfilDaOrganizacao(admin, orgId);
-  if (perfil.codigo === PAIS_PADRAO) {
+  // The art. 12.º notice applies only to organizations OUTSIDE Brazil
+  // (product decision of 2026-10-16):
+  const profile = await organizationProfile(admin, orgId);
+  if (profile.codigo === DEFAULT_COUNTRY) {
     return fail(
       ApiErrorCodes.lgpd_art12_so_fora_do_brasil,
-      t("O aviso do art. 12.º vale só para organizações fora do Brasil."),
+      t("The Art. 12 notice is only for organizations outside Brazil."),
       422,
       { requestId },
     );
@@ -129,12 +89,12 @@ export async function POST(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", "Body JSON inválido.", 400, { requestId });
+    return fail("invalid_request", "Invalid JSON body.", 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       details: parsed.error.flatten(),
       requestId,
     });
@@ -154,130 +114,121 @@ export async function POST(
   if (error) {
     return fail("internal_error", error.message, 500, { requestId });
   }
-  const pedido = data as PedidoLinha | null;
-  if (!pedido) {
-    return fail("not_found", t("Solicitação não encontrada."), 404, { requestId });
+  const requestRow = data as RequestRow | null;
+  if (!requestRow) {
+    return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
-  if (!STATUS_ABERTO.has(pedido.status)) {
+  if (!OPEN_STATUSES.has(requestRow.status)) {
     return fail(
       "conflict",
-      t("O pedido já foi encerrado — o aviso do art. 12.º só sai de pedido aberto."),
+      t("The request is already closed — the Art. 12 notice is only sent for an open request."),
       409,
-      { details: { status: pedido.status }, requestId },
+      { details: { status: requestRow.status }, requestId },
     );
   }
 
-  const payload = (pedido.request_payload ?? {}) as Record<string, unknown>;
-  const anterior = (payload["art12"] ?? null) as MarcaArt12 | null;
-  if (anterior && anterior.kind === kind) {
-    // Mesmo desfecho já avisado: o titular não recebe o mesmo e-mail duas vezes.
-    // (`...anterior` vem ANTES de `kind`: o tipo do marcador já o declara, e o
-    // spread por último apagaria a propriedade — as duas declarações são o mesmo
-    // valor, garantido pela comparação acima.)
+  const payload = (requestRow.request_payload ?? {}) as Record<string, unknown>;
+  const previousNotice = (payload["art12"] ?? null) as Art12Record | null;
+  if (previousNotice && previousNotice.kind === kind) {
+    // If this outcome was already communicated, do not email the data subject twice.
+    // (`...previousNotice` comes BEFORE `kind`:
     return ok(
-      { request_id: pedido.id, ...anterior, kind, duplicate: true },
+      { request_id: requestRow.id, ...previousNotice, kind, duplicate: true },
       { requestId },
     );
   }
-  // Cada desfecho sai UMA vez por pedido, e não só "diferente do último":
-  // alternar recusa e prorrogação não reenvia e-mail nem empurra o prazo de novo.
-  const avisados = new Set(anterior ? [...(anterior.avisados ?? []), anterior.kind] : []);
-  if (avisados.has(kind)) {
-    return ok({ request_id: pedido.id, kind, duplicate: true }, { requestId });
+  // Communicate each outcome ONCE per request, not just when it differs from the last:
+  // alternating between denial and extension neither resends email nor extends the deadline again.
+  const notifiedOutcomes = new Set(previousNotice ? [...(previousNotice.avisados ?? []), previousNotice.kind] : []);
+  if (notifiedOutcomes.has(kind)) {
+    return ok({ request_id: requestRow.id, kind, duplicate: true }, { requestId });
   }
 
-  // O endereço do titular: do contato, e do payload do pedido como fallback —
-  // o webhook da plataforma entrega o e-mail mesmo quando o contato local não
-  // tem nenhum. A mesma ordem do worker de apagamento.
-  let emailTitular: string | null = null;
-  if (pedido.contact_id) {
-    const { data: contato } = await admin
+  // Take the data subject's address from the contact, with the request payload as fallback —
+  // the platform webhook supplies the email even when the local contact does not …
+  let dataSubjectEmail: string | null = null;
+  if (requestRow.contact_id) {
+    const { data: contact } = await admin
       .from("contacts")
       .select("email")
       .eq("organization_id", orgId)
-      .eq("id", pedido.contact_id)
+      .eq("id", requestRow.contact_id)
       .maybeSingle();
-    emailTitular = ((contato as { email?: string | null } | null)?.email ?? "").trim() || null;
+    dataSubjectEmail = ((contact as { email?: string | null } | null)?.email ?? "").trim() || null;
   }
-  const emailNoPayload = payload["email"];
-  if (!emailTitular && typeof emailNoPayload === "string") {
-    emailTitular = emailNoPayload.trim() || null;
+  const payloadEmail = payload["email"];
+  if (!dataSubjectEmail && typeof payloadEmail === "string") {
+    dataSubjectEmail = payloadEmail.trim() || null;
   }
-  if (!emailTitular) {
-    return fail("titular_sem_email", t("O titular não tem e-mail para receber o aviso."), 422, {
+  if (!dataSubjectEmail) {
+    return fail("titular_sem_email", t("The data subject has no email to receive the notice."), 422, {
       requestId,
     });
   }
 
-  const recebidoEm = new Date(pedido.received_at);
-  const agora = new Date();
-  const prazo = prazoDeUmMes(recebidoEm);
-  // O perfil já foi lido na guarda do país, no alto desta rota: UMA leitura só,
-  // e é ela que decide o idioma e a lei do aviso.
-  const marca = await marcaDaSaida(orgId, { semMemo: true });
+  const receivedAt = new Date(requestRow.received_at);
+  const now = new Date();
+  const deadline = oneMonthDeadline(receivedAt);
+  // The country guard at the top of this route already read the profile: that
+  // SINGLE read determines the notice's language and applicable law.
+  const branding = await outputBranding(orgId, { semMemo: true });
 
   try {
-    await sendAvisoArt12(
+    await sendArt12Notice(
       {
         desfecho: kind === "refusal" ? "recusa" : "prorrogacao",
-        requestId: pedido.id,
-        marca,
-        perfil,
+        requestId: requestRow.id,
+        marca: branding,
+        perfil: profile,
         motivo: reason,
-        novaData: prazoDeUmMes(agora),
-        prazoDeUmMes: prazo,
-        recebidoEm,
+        novaData: oneMonthDeadline(now),
+        prazoDeUmMes: deadline,
+        recebidoEm: receivedAt,
       },
-      emailTitular,
+      dataSubjectEmail,
     );
   } catch (err) {
-    if (err instanceof MotivoObrigatorio) {
-      return fail("motivo_obrigatorio", t("Parâmetros inválidos."), 422, { requestId });
+    if (err instanceof RequiredReason) {
+      return fail("motivo_obrigatorio", t("Invalid parameters."), 422, { requestId });
     }
     if (err instanceof EmailNotConfigured) {
-      return fail("email_not_configured", t("E-mail não configurado na instalação."), 503, {
+      return fail("email_not_configured", t("Email is not configured in this installation."), 503, {
         requestId,
       });
     }
-    return fail("email_send_failed", t("Não foi possível enviar o aviso ao titular."), 502, {
+    return fail("email_send_failed", t("The notice could not be sent to the data subject."), 502, {
       requestId,
     });
   }
 
-  const marcaArt12: MarcaArt12 = {
+  const art12Record: Art12Record = {
     kind,
     reason,
-    sent_at: agora.toISOString(),
-    prazo_de_um_mes: prazo.toISOString(),
-    dentro_do_prazo: dentroDoPrazoDeUmMes(recebidoEm, agora),
-    avisados: [...avisados, kind],
+    sent_at: now.toISOString(),
+    prazo_de_um_mes: deadline.toISOString(),
+    dentro_do_prazo: withinOneMonthDeadline(receivedAt, now),
+    avisados: [...notifiedOutcomes, kind],
   };
 
-  // A prorrogação empurra o prazo de resposta (n.º 5): nunca para TRÁS do que a
-  // linha já prometia — um vencimento mais distante não encurta prazo de ninguém.
-  //
-  // A comparação é entre DIAS CIVIS, pelo helper do dia, e não entre instantes: a
-  // coluna `due_at` guarda o DIA que o motor contou (meia-noite UTC), e comparar
-  // o instante de `prazoDeUmMes(agora)` com ele decidiria por horas do relógio —
-  // o mesmo dia apareceria como dia diferente. O valor GRAVADO volta à meia-noite
-  // UTC do dia novo, para a coluna seguir sendo um dia civil.
-  const diaDoNovoPrazo = diaDoPrazo(prazoDeUmMes(agora));
-  const diaDoPrazoAtual = diaDoPrazo(pedido.due_at);
-  const empurraOPrazo =
+  // An extension moves the response deadline (n.º 5), but never EARLIER than
+  // the row already promised — a later due date is not shortened.
+  const newDueDay = deadlineDay(oneMonthDeadline(now));
+  const currentDueDay = deadlineDay(requestRow.due_at);
+  const extendsDeadline =
     kind === "extension" &&
-    diaDoNovoPrazo !== null &&
-    (diaDoPrazoAtual === null || diaDoNovoPrazo > diaDoPrazoAtual);
-  const novoPrazo = empurraOPrazo ? `${diaDoNovoPrazo}T00:00:00.000Z` : null;
+    newDueDay !== null &&
+    (currentDueDay === null || newDueDay > currentDueDay);
+  const newDeadline = extendsDeadline ? `${newDueDay}T00:00:00.000Z` : null;
 
   const { error: updErr } = await admin
     .from("lgpd_requests")
     .update({
-      request_payload: { ...payload, art12: marcaArt12 },
-      ...(novoPrazo ? { due_at: novoPrazo } : {}),
+      request_payload: { ...payload, art12: art12Record },
+      ...(newDeadline ? { due_at: newDeadline } : {}),
     })
     .eq("organization_id", orgId)
-    .eq("id", pedido.id);
+    .eq("id", requestRow.id);
 
   if (updErr) {
     return fail("internal_error", updErr.message, 500, { requestId });
@@ -288,27 +239,26 @@ export async function POST(
     actorUserId: authz.user.id,
     organizationId: orgId,
     resourceType: "lgpd_request",
-    resourceId: pedido.id,
+    resourceId: requestRow.id,
     requestId,
     metadata: {
       kind,
-      dentro_do_prazo: marcaArt12.dentro_do_prazo,
-      request_type: pedido.request_type,
-      // O motivo NÃO entra cru no audit: o texto completo fica em
-      // `request_payload.art12`. Aqui fica só a impressão digital, para
-      // correlação.
+      dentro_do_prazo: art12Record.dentro_do_prazo,
+      request_type: requestRow.request_type,
+      // Do NOT put the raw reason in the audit: the full text stays in
+      // `request_payload.art12`.
       motivo_hash: createHash("sha256").update(reason).digest("hex").slice(0, 12),
-      prorrogou_prazo: novoPrazo !== null,
+      prorrogou_prazo: newDeadline !== null,
     },
   });
 
   return ok(
     {
-      request_id: pedido.id,
-      ...marcaArt12,
+      request_id: requestRow.id,
+      ...art12Record,
       kind,
       duplicate: false,
-      ...(novoPrazo ? { due_at: novoPrazo } : {}),
+      ...(newDeadline ? { due_at: newDeadline } : {}),
     },
     { requestId },
   );

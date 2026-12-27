@@ -1,27 +1,3 @@
-/**
- * POST /api/v1/message-templates — idempotência do caminho de criação.
- *
- * O que estes casos provam, e por que nesta forma:
- *
- * 1. Duas requisições idênticas (mesma chave, mesmo corpo) criam **um**
- *    template. A asserção é na CONTAGEM de inserts, não só na resposta: um
- *    caminho que devolvesse a resposta gravada e inserisse de novo passaria
- *    numa asserção de igualdade de corpo e ainda assim duplicaria dado.
- * 2. Mesma chave com corpo diferente devolve 409 `idempotency_conflict` — o
- *    código que o contrato (spec 01 §7.3) e o mapa de erros do frontend
- *    (`docs/specs/09` §8) já esperam.
- * 3. Sem a chave, o comportamento é o de antes: cria e não grava recibo. É o
- *    caso que impede o conserto degenerado de "exigir chave sempre", que
- *    quebraria todo chamador atual.
- * 4. Chave malformada é recusada antes de qualquer efeito, e sem recibo.
- * 5. O recurso de ÁUDIO nasce como linha sem texto — o conteúdo dele é o
- *    arquivo, que entra pela rota de `midias` logo depois (#2833).
- * 6. Campo de mídia no corpo da criação é IGNORADO: caminho de arquivo só
- *    entra por upload, que é quem confere os bytes.
- *
- * O helper é exercitado de verdade (não é mockado): o que se testa é a
- * integração entre a rota e ele.
- */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
@@ -42,106 +18,103 @@ import { POST } from "@/app/api/v1/message-templates/route";
 
 const ORG = "b7c30000-0000-4000-8000-000000000001";
 const USER = "b7c30000-0000-4000-8000-000000000002";
-const CHAVE = "b7c30000-0000-4000-8000-000000000003";
+const KEY = "b7c30000-0000-4000-8000-000000000003";
 
-type Linha = Record<string, unknown>;
+type Row = Record<string, unknown>;
 
-/** Fake stateful das duas tabelas que a rota toca. */
-function banco() {
-  const templates: Linha[] = [];
-  const recibos: Linha[] = [];
-  let seq = 0;
+/** Stateful fake of the two tables the route touches. */
+function fakeDb() {
+  const templatesTable: Row[] = [];
+  const receipts: Row[] = [];
+  let sequence = 0;
 
-  h.from.mockImplementation((tabela: string) => {
-    if (tabela === "message_templates") {
-      // A leitura da PRIMEIRA da lista (a criação nasce um passo acima dela).
-      const leitura = {
-        select: () => leitura,
-        eq: () => leitura,
-        order: () => leitura,
-        limit: () => leitura,
+  h.from.mockImplementation((table: string) => {
+    if (table === "message_templates") {
+      // The read of the FIRST of the list (the creation is born one step above it).
+      const readQuery = {
+        select: () => readQuery,
+        eq: () => readQuery,
+        order: () => readQuery,
+        limit: () => readQuery,
         maybeSingle: async () => {
-          const [primeira] = [...templates].sort((a, b) => Number(a.ordem) - Number(b.ordem));
-          return { data: primeira ? { ordem: primeira.ordem } : null, error: null };
+          const [first] = [...templatesTable].sort((a, b) => Number(a.ordem) - Number(b.ordem));
+          return { data: first ? { ordem: first.ordem } : null, error: null };
         },
       };
       return {
-        ...leitura,
-        insert: (linha: Linha) => ({
+        ...readQuery,
+        insert: (row: Row) => ({
           select: () => ({
             single: async () => {
-              const criado = { id: `tpl-${++seq}`, ...linha };
-              templates.push(criado);
-              return { data: criado, error: null };
+              const created = { id: `tpl-${++sequence}`, ...row };
+              templatesTable.push(created);
+              return { data: created, error: null };
             },
           }),
         }),
       };
     }
-    // idempotency_keys — a mesma cadeia que o helper usa: leitura, reserva
-    // (`insert`) e recibo terminal / tomada de posse (`update`), este último
-    // aguardado direto ou por `.select().maybeSingle()`.
-    const filtros: Array<[string, unknown]> = [];
-    let maiorQue: [string, unknown] | null = null;
-    let patch: Linha | null = null;
-    const casam = () =>
-      recibos.filter(
+    const filters: Array<[string, unknown]> = [];
+    let greaterThan: [string, unknown] | null = null;
+    let patch: Row | null = null;
+    const matching = () =>
+      receipts.filter(
         (r) =>
-          filtros.every(([c, v]) => r[c] === v) &&
-          (maiorQue ? String(r[maiorQue[0]]) > String(maiorQue[1]) : true),
+          filters.every(([c, v]) => r[c] === v) &&
+          (greaterThan ? String(r[greaterThan[0]]) > String(greaterThan[1]) : true),
       );
-    const atualizar = () => {
-      const alvos = casam();
-      for (const alvo of alvos) Object.assign(alvo, patch);
-      return alvos;
+    const applyPatch = () => {
+      const targets = matching();
+      for (const target of targets) Object.assign(target, patch);
+      return targets;
     };
     const builder = {
       select: () => builder,
-      eq: (coluna: string, valor: unknown) => {
-        filtros.push([coluna, valor]);
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
         return builder;
       },
-      gt: (coluna: string, valor: unknown) => {
-        maiorQue = [coluna, valor];
+      gt: (column: string, value: unknown) => {
+        greaterThan = [column, value];
         return builder;
       },
       maybeSingle: async () => {
         if (patch) {
-          const alvos = atualizar();
-          return { data: alvos[0] ? { id: alvos[0].id } : null, error: null };
+          const targets = applyPatch();
+          return { data: targets[0] ? { id: targets[0].id } : null, error: null };
         }
-        return { data: casam()[0] ?? null, error: null };
+        return { data: matching()[0] ?? null, error: null };
       },
-      insert: async (linha: Linha) => {
-        recibos.push({ id: `recibo-${++seq}`, ...linha });
+      insert: async (row: Row) => {
+        receipts.push({ id: `recibo-${++sequence}`, ...row });
         return { error: null };
       },
-      update: (valores: Linha) => {
-        patch = valores;
+      update: (values: Row) => {
+        patch = values;
         return builder;
       },
-      then: (aoResolver?: ((v: unknown) => unknown) | null) => {
-        atualizar();
-        return Promise.resolve({ data: null, error: null }).then(aoResolver ?? ((v) => v));
+      then: (onResolve?: ((v: unknown) => unknown) | null) => {
+        applyPatch();
+        return Promise.resolve({ data: null, error: null }).then(onResolve ?? ((v) => v));
       },
     };
     return builder;
   });
 
-  return { templates, recibos };
+  return { templates: templatesTable, recibos: receipts };
 }
 
-function req(corpo: unknown, chave?: string) {
+function request(body: unknown, key?: string) {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
-  if (chave) headers["Idempotency-Key"] = chave;
+  if (key) headers["Idempotency-Key"] = key;
   return new NextRequest("http://localhost/api/v1/message-templates", {
     method: "POST",
     headers,
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
   });
 }
 
-const CORPO = { title: "Boas-vindas", body: "Olá! Como podemos ajudar?" };
+const BODY = { title: "Boas-vindas", body: "Olá! Como podemos ajudar?" };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -153,79 +126,75 @@ beforeEach(() => {
   h.apoio.mockResolvedValue(null);
 });
 
-describe("POST /api/v1/message-templates — idempotência", () => {
-  it("(1) mesma chave e mesmo corpo: cria UM template e responde igual das duas vezes", async () => {
-    const db = banco();
+describe("POST /api/v1/message-templates — idempotency", () => {
+  it("(1) same key and same body: creates ONE template and responds the same both times", async () => {
+    const fake = fakeDb();
 
-    const primeira = await POST(req(CORPO, CHAVE));
-    const segunda = await POST(req(CORPO, CHAVE));
+    const first = await POST(request(BODY, KEY));
+    const secondResponse = await POST(request(BODY, KEY));
 
-    expect(primeira.status).toBe(201);
-    expect(segunda.status).toBe(201);
-    expect(db.templates).toHaveLength(1);
-    expect((await primeira.json()).data.id).toBe((await segunda.json()).data.id);
+    expect(first.status).toBe(201);
+    expect(secondResponse.status).toBe(201);
+    expect(fake.templates).toHaveLength(1);
+    expect((await first.json()).data.id).toBe((await secondResponse.json()).data.id);
     expect(h.audit).toHaveBeenCalledTimes(1);
-    expect(db.recibos).toHaveLength(1);
+    expect(fake.recibos).toHaveLength(1);
   });
 
-  it("(2) mesma chave e corpo diferente: 409 idempotency_conflict, sem criar de novo", async () => {
-    const db = banco();
+  it("(2) same key and different body: 409 idempotency_conflict, without creating again", async () => {
+    const fake = fakeDb();
 
-    await POST(req(CORPO, CHAVE));
-    const conflito = await POST(req({ ...CORPO, title: "Outro assunto" }, CHAVE));
+    await POST(request(BODY, KEY));
+    const conflict = await POST(request({ ...BODY, title: "Outro assunto" }, KEY));
 
-    expect(conflito.status).toBe(409);
-    expect((await conflito.json()).error.code).toBe("idempotency_conflict");
-    expect(db.templates).toHaveLength(1);
-    expect(db.recibos).toHaveLength(1);
+    expect(conflict.status).toBe(409);
+    expect((await conflict.json()).error.code).toBe("idempotency_conflict");
+    expect(fake.templates).toHaveLength(1);
+    expect(fake.recibos).toHaveLength(1);
   });
 
-  it("(3) sem a chave: comportamento de antes — cria e não grava recibo", async () => {
-    const db = banco();
+  it("(3) without the key: the previous behavior — creates and writes no receipt", async () => {
+    const fake = fakeDb();
 
-    const resposta = await POST(req(CORPO));
+    const response = await POST(request(BODY));
 
-    expect(resposta.status).toBe(201);
-    expect(db.templates).toHaveLength(1);
-    expect(db.recibos).toHaveLength(0);
+    expect(response.status).toBe(201);
+    expect(fake.templates).toHaveLength(1);
+    expect(fake.recibos).toHaveLength(0);
   });
 
-  it("(4) chave que não é UUID: 400 antes de qualquer efeito, e sem recibo", async () => {
-    const db = banco();
+  it("(4) a key that isn't a UUID: 400 before any effect, and no receipt", async () => {
+    const fake = fakeDb();
 
-    const resposta = await POST(req(CORPO, "nao-e-uuid"));
+    const response = await POST(request(BODY, "nao-e-uuid"));
 
-    expect(resposta.status).toBe(400);
-    expect(db.templates).toHaveLength(0);
-    expect(db.recibos).toHaveLength(0);
+    expect(response.status).toBe(400);
+    expect(fake.templates).toHaveLength(0);
+    expect(fake.recibos).toHaveLength(0);
   });
 
-  it("(5) recurso de ÁUDIO nasce como linha sem texto e sem coluna de mídia", async () => {
-    const db = banco();
+  it("(5) an AUDIO resource is born as a row without text and without a media column", async () => {
+    const fake = fakeDb();
 
-    // O corpo do áudio é VAZIO: o conteúdo é o arquivo, que entra por
-    // `POST /message-templates/:id/midias` logo depois (o id ainda não existe
-    // neste POST). Nenhum campo de mídia nasce aqui — não há coluna para ela:
-    // o áudio é uma entrada de `midias`, e quem a grava é a rota de upload.
-    const resposta = await POST(req({ title: "Áudio preço", body: "" }));
+    const response = await POST(request({ title: "Áudio preço", body: "" }));
 
-    expect(resposta.status).toBe(201);
-    expect(db.templates[0]).toMatchObject({ title: "Áudio preço", body: "", midias: [] });
-    expect(db.templates[0]).not.toHaveProperty("media_path");
-    expect(db.templates[0]).not.toHaveProperty("tipo");
+    expect(response.status).toBe(201);
+    expect(fake.templates[0]).toMatchObject({ title: "Áudio preço", body: "", midias: [] });
+    expect(fake.templates[0]).not.toHaveProperty("media_path");
+    expect(fake.templates[0]).not.toHaveProperty("tipo");
   });
 
-  it("(6) campo de mídia no corpo da CRIAÇÃO é ignorado (mídia só pela rota de upload)", async () => {
-    const db = banco();
+  it("(6) a media field in the CREATION body is ignored (media only through the upload route)", async () => {
+    const fake = fakeDb();
 
-    // Aceitar um caminho aqui seria aceitar um arquivo que ninguém conferiu —
-    // o mesmo motivo pelo qual `midias` não entra no POST de criação.
-    const resposta = await POST(
-      req({ ...CORPO, media_path: "org/recursos/preco.ogg", media_mime: "audio/ogg" }),
+    // Accepting a path here would be accepting a file nobody checked —
+    // the same reason `midias` doesn't enter the creation POST.
+    const response = await POST(
+      request({ ...BODY, media_path: "org/recursos/preco.ogg", media_mime: "audio/ogg" }),
     );
 
-    expect(resposta.status).toBe(201);
-    expect(db.templates[0]).toMatchObject({ midias: [] });
-    expect(db.templates[0]).not.toHaveProperty("media_path");
+    expect(response.status).toBe(201);
+    expect(fake.templates[0]).toMatchObject({ midias: [] });
+    expect(fake.templates[0]).not.toHaveProperty("media_path");
   });
 });

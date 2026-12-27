@@ -1,0 +1,113 @@
+"use server";
+
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
+import { supportWriteError } from "@/lib/impersonate/support";
+import { headers } from "next/headers";
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+
+import { audit } from "@/lib/audit";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
+import { createAdminClient } from "@/lib/supabase/admin";
+
+/**
+ * Saves WHERE the UTM capture address sends whoever clicked the landing page
+ * button — the WhatsApp number and the pre-filled text.
+ */
+export type UpdateUtmCaptureResult =
+  | { ok: true }
+  | {
+      ok: false;
+      error:
+        | "validation_failed"
+        | "unauthenticated"
+        | "forbidden_tenant"
+        | "forbidden_role"
+        | "mfa_required"
+        | "erro_ao_gravar";
+      details?: unknown;
+    };
+
+const entradaSchema = z.object({
+  plataforma: z.enum(["meta_ads", "google_ads"]).default("meta_ads"),
+  // E.164 WITH `+`, the same format as `contacts.phone_number`. The screen offers
+  // already-connected numbers, but accepting typed input is intentional:
+  whatsapp_e164: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[^\d+]/g, ""))
+    .transform((v) => (v.startsWith("+") || v.length < 12 ? v : `+${v}`))
+    .pipe(z.string().regex(/^\+[1-9]\d{9,14}$/, "must be a number with the country code")),
+  // The `{token}` is also required by the migration 0381 `check`: without it the
+  // ref has nowhere to go, and the capture would become a mute redirect.
+  message_template: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .refine((v) => v.includes("{token}"), "must contain {token}"),
+  enabled: z.boolean(),
+});
+
+export type UtmCaptureInput = z.input<typeof entradaSchema>;
+
+export async function updateUtmCapture(
+  input: UtmCaptureInput,
+): Promise<UpdateUtmCaptureResult> {
+  const parsed = entradaSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: "validation_failed", details: parsed.error.flatten() };
+  }
+
+  const authUser = await loadAuthUser();
+  if (!authUser) return { ok: false, error: "unauthenticated" };
+  if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden_role" };
+  const activeOrg = await resolveActiveOrg(authUser);
+  if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
+  if (!canManageCompany(authUser, activeOrg)) {
+    return { ok: false, error: "forbidden_role" };
+  }
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
+
+  const admin = createAdminClient();
+
+  const table =
+    parsed.data.plataforma === "google_ads" ? "google_ads_landing_pages" : "meta_ads_landing_pages";
+  const values = {
+    organization_id: activeOrg.orgId,
+    whatsapp_e164: parsed.data.whatsapp_e164,
+    message_template: parsed.data.message_template,
+    enabled: parsed.data.enabled,
+    updated_by: authUser.id,
+  };
+  // Literal table names let each conflict target be checked against the real schema.
+  const { error } =
+    table === "google_ads_landing_pages"
+      ? await admin.from("google_ads_landing_pages").upsert(values, { onConflict: "organization_id" })
+      : await admin.from("meta_ads_landing_pages").upsert(values, { onConflict: "organization_id" });
+
+  if (error) return { ok: false, error: "erro_ao_gravar", details: error.message };
+
+  const hdrs = await headers();
+  await audit({
+    action: "captura_de_utm.updated",
+    actorUserId: authUser.id,
+    organizationId: activeOrg.orgId,
+    resourceType: table,
+    resourceId: null,
+    requestId: hdrs.get("x-request-id") ?? undefined,
+    ip: clientIpFromHeaders(hdrs) ?? undefined,
+    userAgent: hdrs.get("user-agent") ?? undefined,
+    // The number goes into the record because it decides where paid traffic
+    // is sent — who changed it, and to which number, is the audit question.
+    metadata: {
+      plataforma: parsed.data.plataforma,
+      enabled: parsed.data.enabled,
+      whatsapp_e164: parsed.data.whatsapp_e164,
+    },
+  });
+
+  revalidatePath("/app/settings/conversoes");
+  return { ok: true };
+}

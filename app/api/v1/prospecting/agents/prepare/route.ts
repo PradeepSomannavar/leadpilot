@@ -17,7 +17,7 @@ export async function POST(req: Request) {
   if (!auth.ok) return auth.response;
   const parsed = prospectingAgentSetupSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success)
-    return fail("validation_failed", "Complete o resumo para testar o agente.", 422, { requestId });
+    return fail("validation_failed", "Complete the summary to test the agent.", 422, { requestId });
   try {
     return ok(
       await setupProspectingAgent(
@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       "prospecting_agent_prepare_failed",
       error instanceof AgentSetupError
         ? error.message
-        : "Não foi possível preparar o teste. Tente novamente.",
+        : "Couldn't prepare the test. Try again.",
       error instanceof AgentSetupError ? error.status : 500,
       {
         requestId,

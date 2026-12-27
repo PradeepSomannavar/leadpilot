@@ -1,0 +1,37 @@
+import { describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { organizationBrandForPdf } from "./organization-branding-for-pdf";
+
+function buildSupabase(settings: unknown) {
+  const chain = {
+    select: vi.fn(function (this: typeof chain) { return this; }),
+    eq: vi.fn(function (this: typeof chain) { return this; }),
+    maybeSingle: vi.fn(async () => ({ data: { settings }, error: null })),
+  };
+  return { from: vi.fn(() => chain) } as unknown as SupabaseClient;
+}
+
+describe("marcaDaOrganizacaoParaPdf", () => {
+  it("organização SEM marca configurada: tudo null (nunca cai para instalação/produto)", async () => {
+    const db = buildSupabase(null);
+    expect(await organizationBrandForPdf(db, "org-1")).toEqual({ appName: null, accentHex: null, logoUrl: null });
+  });
+
+  it("organização com app_name e accent_hex configurados: devolve os dois", async () => {
+    const db = buildSupabase({ branding: { app_name: "Clínica Vale", accent_hex: "#0EA5E9", logo_path: null } });
+    const r = await organizationBrandForPdf(db, "org-1");
+    expect(r.appName).toBe("Clínica Vale");
+    expect(r.accentHex).toBe("#0EA5E9");
+  });
+
+  it("accent_hex vazio/espaços: vira null, nunca uma string vazia (Review Focus 4)", async () => {
+    const db = buildSupabase({ branding: { app_name: "x", accent_hex: "   ", logo_path: null } });
+    const r = await organizationBrandForPdf(db, "org-1");
+    expect(r.accentHex).toBeNull();
+  });
+
+  it("settings malformado: degrada para tudo null, nunca lança", async () => {
+    const db = buildSupabase("string-invalida");
+    await expect(organizationBrandForPdf(db, "org-1")).resolves.toEqual({ appName: null, accentHex: null, logoUrl: null });
+  });
+});

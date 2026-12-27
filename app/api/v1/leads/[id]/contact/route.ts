@@ -4,8 +4,8 @@ import { z } from "zod";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
-import { contactCreateSchemaDoPais, validateRequest, type ContactCreate } from "@/lib/schemas";
+import { organizationProfile } from "@/lib/legal/country-profile";
+import { contactCreateSchemaForCountry, validateRequest, type ContactCreate } from "@/lib/schemas";
 import { ApiError } from "@/lib/api/types";
 import { ok, fail } from "@/lib/api/wrappers";
 import { createContactHandler } from "@/app/api/v1/contacts/_handler";
@@ -22,21 +22,20 @@ export async function POST(
   const requestId = randomUUID();
   const { id } = await context.params;
   if (!z.string().uuid().safeParse(id).success)
-    return fail("validation_failed", "Negócio inválido.", 422, { requestId });
+    return fail("validation_failed", "Invalid deal.", 422, { requestId });
   const supabase = await createClient();
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
+    // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await requireRole("agent", { requestId, resource: "contacts" });
   if (!authz.ok) return authz.response;
   const user = authz.user;
   const activeOrg = authz.org;
-  // O documento do titular é validado pela régua do PAÍS da organização (issue
-  // #1033): quem decide é a coluna `organizations.country`, nunca o corpo da
-  // requisição — mesma doutrina da moeda em `lib/catalogo/moeda-da-org.ts`.
-  const perfil = await perfilDaOrganizacao(supabase, activeOrg.orgId);
+    // The data subject's document is validated using the organization's COUNTRY rule (issue
+  // #1033):
+  const perfil = await organizationProfile(supabase, activeOrg.orgId);
 
   let input;
   try {
-    input = await validateRequest(contactCreateSchemaDoPais(perfil), req);
+    input = await validateRequest(contactCreateSchemaForCountry(perfil), req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -52,9 +51,7 @@ export async function POST(
       supabase,
       {
         organization_id: activeOrg.orgId,
-        // O PAPEL vem da SESSÃO (nunca do corpo), como na rota de contatos: no
-        // "Só os seus" é ele que dá ao Atendente a conversa do contato novo
-        // (#3479). Sem ele, a conversa nascia sem dono e sumia da Inbox.
+                // The ROLE comes from the SESSION (never the body), as in the contacts route:
         actor: { type: "user", id: user.id, role: activeOrg.role },
         requestId,
         idioma: user.idioma,

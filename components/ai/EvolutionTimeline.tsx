@@ -1,40 +1,24 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { Brain, Lightbulb, PuzzlePiece } from "@/lib/ui/icons";
 import type { TimelineItem } from "@/lib/ai/evolution/aggregate";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * A linha do tempo do aprendizado. Cada linha responde "o que entrou na cabeça do
- * agente, e quando" — por isso o rótulo do TIPO vem antes do título: sem ele, uma
- * lista de frases soltas não diz se aquilo foi uma regra que o dono escreveu, uma
- * melhoria que ele aprovou ou uma habilidade que instalou. Três origens diferentes,
- * três coisas diferentes a fazer se ele quiser mais.
- */
-const TIPOS: Record<TimelineItem["kind"], { rotulo: string; Icone: typeof Brain; cor: string }> = {
-  memory: { rotulo: "Regra que você ensinou", Icone: Brain, cor: "text-accent" },
-  proposal: { rotulo: "Melhoria que você aprovou", Icone: Lightbulb, cor: "text-warning-fg" },
-  skill: { rotulo: "Habilidade instalada", Icone: PuzzlePiece, cor: "text-info-fg" },
+const TYPES: Record<TimelineItem["kind"], { rotulo: string; Icone: typeof Brain; cor: string }> = {
+  memory: { rotulo: "Rule you taught", Icone: Brain, cor: "text-accent" },
+  proposal: { rotulo: "Improvement you approved", Icone: Lightbulb, cor: "text-warning-fg" },
+  skill: { rotulo: "Skill installed", Icone: PuzzlePiece, cor: "text-info-fg" },
 };
 
-/**
- * O agregador corta o texto da proposta em 120 caracteres (`content.slice(0, 120)`),
- * e sem reticências a frase termina no meio de uma palavra — o dono do negócio lê
- * isso como texto corrompido, não como resumo. O acoplamento ao número 120 é
- * deliberado e está declarado aqui: é o único lugar onde dá para saber que houve
- * corte, porque o payload não carrega o comprimento original.
- */
-const CORTE_DO_AGREGADOR = 120;
+const CUTOFF_OF_AGGREGATOR = 120;
 
-function titulo(t: string): string {
-  return t.length >= CORTE_DO_AGREGADOR ? `${t.trimEnd()}…` : t;
+function titleLocal(t: string): string {
+  return t.length >= CUTOFF_OF_AGGREGATOR ? `${t.trimEnd()}…` : t;
 }
 
-function dia(s: string, idioma: string): string {
-  // `s` já vem truncado em YYYY-MM-DD pelo agregador; o `T00:00:00Z` evita que o
-  // browser leia a data como local e mostre o dia anterior a oeste de Greenwich.
-  return new Date(`${s}T00:00:00Z`).toLocaleDateString(idioma, {
+function dayLocal(s: string, language: string): string {
+  return new Date(`${s}T00:00:00Z`).toLocaleDateString(language, {
     day: "2-digit",
     month: "2-digit",
     timeZone: "UTC",
@@ -42,20 +26,20 @@ function dia(s: string, idioma: string): string {
 }
 
 export function EvolutionTimeline({ items }: { items: TimelineItem[] }) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagOfLanguage = useLanguageTag();
   const t = useT();
   return (
     <ol className="max-h-80 divide-y divide-border overflow-y-auto">
       {items.map((it, i) => {
-        const tipo = TIPOS[it.kind];
+        const typeLocal = TYPES[it.kind];
         return (
           <li key={`${it.day}-${it.kind}-${i}`} className="flex items-start gap-3 py-3">
-            <tipo.Icone size={18} className={`mt-0.5 shrink-0 ${tipo.cor}`} aria-hidden />
+            <typeLocal.Icone size={18} className={`mt-0.5 shrink-0 ${typeLocal.cor}`} aria-hidden />
             <div className="min-w-0 flex-1">
               <p className="text-xs text-text-muted">
-                {dia(it.day, tagDoIdioma)} · {t(tipo.rotulo)}
+                {dayLocal(it.day, tagOfLanguage)} · {t(typeLocal.rotulo)}
               </p>
-              <p className="mt-0.5 break-words text-sm">{titulo(it.title)}</p>
+              <p className="mt-0.5 break-words text-sm">{titleLocal(it.title)}</p>
             </div>
           </li>
         );

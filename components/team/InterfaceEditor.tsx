@@ -2,13 +2,13 @@
 import { useT } from "@/hooks/i18n/useT";
 import { useId } from "react";
 import type { Role } from "@/lib/auth/types";
-import { NAV_GROUPS, type NavDestinationId } from "@/lib/navigation/catalogo";
+import { NAV_GROUPS, type NavDestinationId } from "@/lib/navigation/catalog";
 import {
-  destinosDaInterface,
-  essencial,
-  interfaceTemDestino,
-  lerInterface,
-  permitidos,
+  interfaceDestinations,
+  isEssential,
+  interfaceHasDestination,
+  readInterface,
+  getAllowedNavigationItems,
   type InterfaceSettings,
 } from "@/lib/navigation/interface";
 
@@ -26,30 +26,30 @@ export function InterfaceEditor({
   const t = useT();
   const id = useId();
   const selected = new Set<string>(
-    value.destinos ?? destinosDaInterface(value, false, role).map((d) => d.href),
+    value.destinos ?? interfaceDestinations(value, false, role).map((d) => d.href),
   );
-  const options = permitidos(false, role).filter((d) => !essencial(d, role));
+  const options = getAllowedNavigationItems(false, role).filter((d) => !isEssential(d, role));
   return (
     <fieldset disabled={disabled} className="space-y-3 rounded-md border p-4">
       <legend className="px-1 text-sm font-medium">{t("Interface")}</legend>
-      <p className="text-xs text-muted-foreground">{t("Define quais áreas aparecem na navegação. As permissões continuam sendo determinadas pelo papel. Links de conversas e avisos podem abrir áreas autorizadas que estejam ocultas.")}</p>
-      <label htmlFor={id} className="block text-sm">{t("Perfil de interface")}</label>
+      <p className="text-xs text-muted-foreground">{t("Defines which areas appear in the navigation. Permissions are still determined by the role. Links from conversations and notifications can open authorized areas that are hidden.")}</p>
+      <label htmlFor={id} className="block text-sm">{t("Interface profile")}</label>
       <select
         id={id}
         value={value.preset}
         onChange={(e) => onChange({ preset: e.target.value as InterfaceSettings["preset"] })}
         className="h-10 w-full rounded-md border bg-background px-3 text-sm max-md:min-h-11"
       >
-        <option value="completa">{t("Completa")}</option>
-        <option value="simplificada">{t("Simplificada")}</option>
+        <option value="completa">{t("Full")}</option>
+        <option value="simplificada">{t("Simplified")}</option>
       </select>
-      <p className="text-xs text-muted-foreground">{t("Trocar o perfil restaura sua seleção padrão. Perfil, segurança e acesso à equipe de quem administra continuam disponíveis.")}</p>
-      {lerInterface(value).needsAdjustment && (
-        <p role="status" className="text-sm">{t("A seleção contém áreas antigas. Confira e salve novamente.")}</p>
+      <p className="text-xs text-muted-foreground">{t("Switching profiles restores your default selection. The admin still has access to profile, security, and team settings.")}</p>
+      {readInterface(value).needsAdjustment && (
+        <p role="status" className="text-sm">{t("The selection contains outdated areas. Check it and save again.")}</p>
       )}
       <details>
         <summary className="cursor-pointer text-sm font-medium max-md:py-3">
-          {t("Personalizar áreas visíveis")}{value.destinos ? t(" (personalizada)") : ""}
+          {t("Customize visible areas")}{value.destinos ? t(" (custom)") : ""}
         </summary>
         <div className="mt-3 max-h-64 space-y-4 overflow-y-auto">
           {NAV_GROUPS.map((group) => {
@@ -88,8 +88,8 @@ export function InterfaceEditor({
           })}
         </div>
       </details>
-      {!interfaceTemDestino(value, role) || value.destinos?.length === 0 ? (
-        <p role="alert" className="text-sm text-destructive">{t("Selecione ao menos uma área de trabalho permitida ao papel.")}</p>
+      {!interfaceHasDestination(value, role) || value.destinos?.length === 0 ? (
+        <p role="alert" className="text-sm text-destructive">{t("Select at least one work area allowed for the role.")}</p>
       ) : null}
     </fieldset>
   );

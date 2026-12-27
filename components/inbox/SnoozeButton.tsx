@@ -17,44 +17,30 @@ interface Props {
   conversationId: string;
   snoozeUntil: string | null;
   disabled?: boolean;
-  /**
-   * `"barra"` (padrão): botão próprio com o menu de durações, como sempre foi.
-   * `"submenu"` (#3003): a MESMA lista vira submenu dentro do ⋯ do cabeçalho.
-   *
-   * A duração e a escolha entre "adiar" e "cancelar o lembrete" continuam
-   * decididas aqui — o cabeçalho não sabe que existem três durações, só monta a
-   * ação. Duplicar a lista lá seria a segunda régua que o primeiro ajuste
-   * deixaria divergente.
-   */
   modo?: "barra" | "submenu";
 }
 
 const DURATIONS: Array<{ hours: 1 | 3 | 24; label: string }> = [
-  { hours: 1, label: "Em 1 hora" },
-  { hours: 3, label: "Em 3 horas" },
-  { hours: 24, label: "Em 24 horas" },
+  { hours: 1, label: "In 1 hour" },
+  { hours: 3, label: "In 3 hours" },
+  { hours: 24, label: "In 24 hours" },
 ];
 
 function isSnoozeActive(snoozeUntil: string | null): boolean {
   return snoozeUntil != null && new Date(snoozeUntil).getTime() > Date.now();
 }
 
-export function SnoozeButton({ conversationId, snoozeUntil, disabled, modo = "barra" }: Props) {
+export function SnoozeButton({ conversationId, snoozeUntil, disabled, modo: mode = "barra" }: Props) {
   const t = useT();
   const { snooze, cancel } = useSnoozeConversation();
   const isActive = isSnoozeActive(snoozeUntil);
   const isPending = snooze.isPending || cancel.isPending;
-  const rotulo = isActive ? t("Lembrete ativo") : t("Lembrar");
-  /**
-   * GUIA CURTA (#3003): "Lembrar" descreve o gesto e esconde o que a conversa
-   * faz enquanto isso — ela sai da frente e VOLTA sozinha no horário. Quem não
-   * sabe disso adia achando que está arquivando.
-   */
-  const guia = t("Tira a conversa da fila até o horário escolhido; depois ela volta sozinha.");
+  const labelLocal = isActive ? t("Active reminder") : t("Remind");
+  const guide = t("Removes the conversation from the queue until the chosen time; then it comes back on its own.");
 
-  const opcoes = isActive ? (
+  const options = isActive ? (
     <DropdownMenuItem onClick={() => cancel.mutate({ conversation_id: conversationId })}>
-      {t("Cancelar lembrete")}
+      {t("Cancel reminder")}
     </DropdownMenuItem>
   ) : (
     DURATIONS.map((d) => (
@@ -67,19 +53,19 @@ export function SnoozeButton({ conversationId, snoozeUntil, disabled, modo = "ba
     ))
   );
 
-  if (modo === "submenu") {
+  if (mode === "submenu") {
     return (
       <DropdownMenuSub>
         <DropdownMenuSubTrigger
           data-testid="acao-lembrar"
-          title={guia}
+          title={guide}
           disabled={disabled || isPending}
           className="gap-2"
         >
           <Clock size={16} weight="regular" aria-hidden />
-          {rotulo}
+          {labelLocal}
         </DropdownMenuSubTrigger>
-        <DropdownMenuSubContent>{opcoes}</DropdownMenuSubContent>
+        <DropdownMenuSubContent>{options}</DropdownMenuSubContent>
       </DropdownMenuSub>
     );
   }
@@ -91,15 +77,15 @@ export function SnoozeButton({ conversationId, snoozeUntil, disabled, modo = "ba
           size="sm"
           variant="outline"
           disabled={disabled || isPending}
-          title={guia}
+          title={guide}
           data-testid="acao-lembrar"
           className="flex items-center gap-1"
         >
           <Clock size={12} weight="regular" aria-hidden />
-          {rotulo}
+          {labelLocal}
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">{opcoes}</DropdownMenuContent>
+      <DropdownMenuContent align="end">{options}</DropdownMenuContent>
     </DropdownMenu>
   );
 }

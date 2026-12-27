@@ -1,13 +1,4 @@
-/**
- * Nuvemshop (Tiendanube) OAuth helpers + HMAC SHA256 webhook signature.
- *
- * Endpoints (verified against partners.tiendanube.com docs, 2026-04):
- *  - Authorize: https://www.tiendanube.com/apps/{app_id}/authorize
- *  - Token:     https://www.tiendanube.com/apps/authorize/token
- *  - Webhook signature header: x-linkedstore-hmac-sha256, hex digest of body
- *    using app's client_secret as the HMAC key.
- *  - Token response `user_id` IS the storeId. Tokens never expire.
- */
+/** Nuvemshop (Tiendanube) OAuth helpers + HMAC SHA256 webhook signature. */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import {
@@ -103,13 +94,7 @@ export async function exchangeCodeForToken(
   };
 }
 
-/**
- * Verify Nuvemshop webhook HMAC SHA256 signature.
- *
- * @param rawBody    The exact request body string (must NOT be re-stringified).
- * @param signatureHex  Value of `x-linkedstore-hmac-sha256` header (hex digest).
- * @param clientSecret  The app's client_secret used as HMAC key.
- */
+/** Verify Nuvemshop webhook HMAC SHA256 signature. */
 export function verifyHmac(
   rawBody: string,
   signatureHex: string | null | undefined,

@@ -50,10 +50,7 @@ export async function listPeopleHandler(
   const people = (data ?? []) as Array<Record<string, unknown> & { id: string; email: string | null }>;
   if (people.length === 0) return { people };
 
-  // Os e-mails da pessoa são o da ficha E os dos contatos ligados a ela
-  // (issue #3198): quem só tem e-mail no contato aparecia com "—" na lista.
-  // Leitura de apoio: se falhar, a lista sai só com o e-mail da ficha.
-  const { data: contatos } = await supabase
+  const { data: contactsLocal } = await supabase
     .from("contacts")
     .select("person_id, email")
     .eq("organization_id", ctx.organization_id)
@@ -64,18 +61,18 @@ export async function listPeopleHandler(
     .not("email", "is", null)
     .is("is_merged_into", null);
 
-  const porPessoa = new Map<string, string[]>();
-  for (const c of (contatos ?? []) as Array<{ person_id: string; email: string }>) {
-    porPessoa.set(c.person_id, [...(porPessoa.get(c.person_id) ?? []), c.email]);
+  const byPerson = new Map<string, string[]>();
+  for (const c of (contactsLocal ?? []) as Array<{ person_id: string; email: string }>) {
+    byPerson.set(c.person_id, [...(byPerson.get(c.person_id) ?? []), c.email]);
   }
   return {
     people: people.map((p) => {
-      const vistos = new Set<string>();
-      const emails = [p.email, ...(porPessoa.get(p.id) ?? [])].filter((e): e is string => {
+      const seenItems = new Set<string>();
+      const emails = [p.email, ...(byPerson.get(p.id) ?? [])].filter((e): e is string => {
         if (!e) return false;
-        const chave = e.toLowerCase();
-        if (vistos.has(chave)) return false;
-        vistos.add(chave);
+        const key = e.toLowerCase();
+        if (seenItems.has(key)) return false;
+        seenItems.add(key);
         return true;
       });
       return { ...p, emails };
@@ -91,7 +88,7 @@ export async function getPersonHandler(supabase: SB, ctx: HandlerCtx, id: string
     .eq("id", id)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Pessoa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Person not found.");
 
   const { data: links } = await supabase
     .from("company_people")
@@ -141,21 +138,17 @@ export async function createPersonHandler(
       is_primary: body.is_primary ?? false,
     });
     if (linkErr && linkErr.code !== "23505") {
-      // Desfaz a pessoa recém-criada: sem isso o 422 deixava a pessoa gravada
-      // e o "tentar de novo" da tela criava uma segunda (issue #3198).
-      const { error: desfazErr } = await supabase
+      const { error: undoErr } = await supabase
         .from("people")
         .delete()
         .eq("organization_id", ctx.organization_id)
         .eq("id", data.id);
-      // Se nem o desfazer passa, sobra uma pessoa sem empresa: o log com o id
-      // deixa o caso visível (só ids, nada de nome ou e-mail).
-      if (desfazErr) {
+      if (undoErr) {
         logger.error("people.create_rollback_failed", {
           organization_id: ctx.organization_id,
           person_id: data.id,
           request_id: ctx.requestId,
-          code: desfazErr.code,
+          code: undoErr.code,
         });
       }
       err(ctx, 422, "validation_failed", linkErr.message);
@@ -198,7 +191,7 @@ export async function patchPersonHandler(
     .select(SELECT)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Pessoa não encontrada.");
+  if (!data) err(ctx, 404, "not_found", "Person not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -234,7 +227,7 @@ export async function linkCompanyPersonHandler(
     .single();
 
   if (error) {
-    if (error.code === "23505") err(ctx, 409, "conflict", "Vínculo já existe.");
+    if (error.code === "23505") err(ctx, 409, "conflict", "Link already exists.");
     err(ctx, 422, "validation_failed", error.message);
   }
 
@@ -265,7 +258,7 @@ export async function patchCompanyPersonHandler(
     .select("*")
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Vínculo não encontrado.");
+  if (!data) err(ctx, 404, "not_found", "Link not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -292,7 +285,7 @@ export async function linkContactToPersonHandler(
       .eq("organization_id", ctx.organization_id)
       .eq("id", personId)
       .maybeSingle();
-    if (!person) err(ctx, 404, "not_found", "Pessoa não encontrada.");
+    if (!person) err(ctx, 404, "not_found", "Person not found.");
   }
 
   const { data, error } = await supabase
@@ -304,7 +297,7 @@ export async function linkContactToPersonHandler(
     .maybeSingle();
 
   if (error) err(ctx, 422, "validation_failed", error.message);
-  if (!data) err(ctx, 404, "not_found", "Contato não encontrado.");
+  if (!data) err(ctx, 404, "not_found", "Contact not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -318,12 +311,6 @@ export async function linkContactToPersonHandler(
   return data;
 }
 
-/**
- * Desfaz o vínculo pessoa ↔ empresa (issue #3198). A policy
- * `company_people_delete` existia desde a 0448 com piso `manager` — o mesmo
- * de criar o vínculo —, faltava a rota. Apaga só a linha da tabela de junção:
- * a pessoa e a empresa continuam cadastradas.
- */
 export async function unlinkCompanyPersonHandler(
   supabase: SB,
   ctx: HandlerCtx,
@@ -338,7 +325,7 @@ export async function unlinkCompanyPersonHandler(
     .select("id, company_id, person_id")
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!data) err(ctx, 404, "not_found", "Vínculo não encontrado.");
+  if (!data) err(ctx, 404, "not_found", "Link not found.");
 
   await audit({
     organizationId: ctx.organization_id,
@@ -352,24 +339,16 @@ export async function unlinkCompanyPersonHandler(
   return data;
 }
 
-/**
- * A pessoa ligada a um contato, com as empresas dela (issue #3198) — o que a
- * ficha do contato mostra. `person: null` quando o contato ainda não foi
- * ligado (o caso de todo lead que chega pelo WhatsApp).
- */
 export async function getContactPersonHandler(supabase: SB, ctx: HandlerCtx, contactId: string) {
   const { data: contact, error } = await supabase
     .from("contacts")
     .select("id, person_id")
     .eq("organization_id", ctx.organization_id)
     .eq("id", contactId)
-    // A lápide de fusão não é um contato vivo (a mesma regra da listagem em
-    // `app/api/v1/contacts/_handler.ts`): aberto por um link antigo, o contato
-    // absorvido mostraria a pessoa DELE, que pode não ser a do sobrevivente.
     .is("is_merged_into", null)
     .maybeSingle();
   if (error) err(ctx, 500, "internal_error", error.message);
-  if (!contact) err(ctx, 404, "not_found", "Contato não encontrado.");
+  if (!contact) err(ctx, 404, "not_found", "Contact not found.");
   if (!contact.person_id) return { person: null, companies: [] };
 
   const { data: person } = await supabase
@@ -385,8 +364,6 @@ export async function getContactPersonHandler(supabase: SB, ctx: HandlerCtx, con
     .select("id, job_title, is_decision_maker, companies:company_id(id, trade_name, legal_name)")
     .eq("organization_id", ctx.organization_id)
     .eq("person_id", person.id)
-    // Ordem estável: sem ela, as empresas do cartão trocam de lugar entre as
-    // leituras. A mais antiga primeiro, com o id como desempate.
     .order("created_at", { ascending: true })
     .order("id", { ascending: true });
 

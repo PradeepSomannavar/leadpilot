@@ -1,25 +1,17 @@
 /**
- * GET /api/v1/ai/cases/:id — detalhe do caso + timeline (spec 15 §7, Wave 5).
- * Read-only via PostgREST, org-scoped, 404 honesto.
- *
- * A consulta vive em `lib/escalacao/chamados.ts` — a capacidade "ler um chamado e
- * o que a pessoa decidiu" do agente lê o mesmo detalhe e a mesma linha do tempo.
- *
- * O 404 aqui cobre TRÊS coisas com a mesma resposta: o caso não existe, é de
- * outra organização, ou a conversa dele está fora do que a RLS mostra a quem
- * pediu. É de propósito — um 403 no terceiro confirmaria a existência do caso
- * para quem não pode vê-lo.
+ * GET /api/v1/ai/cases/:id — case details + timeline (spec 15 §7, Wave 5).
+ * Read-only via PostgREST, organization-scoped, honest 404.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { conversasVisiveisDosCasos, lerChamado } from "@/lib/escalacao/chamados";
+import { visibleCaseConversations, readTicket } from "@/lib/escalation/tickets";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -31,33 +23,29 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "agent_cases" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
 
-  let chamado;
+  let caseRecord;
   try {
-    // O recorte é resolvido pelo cliente de SESSÃO e cobre só ESTE caso — não a
-    // organização inteira. Quem devolve o 404 é `lerChamado`, com o conjunto
-    // vazio: assim o gate tem um dono só, o mesmo `in (conversation_id)` que a
-    // lista usa, em vez de uma segunda decisão escrita aqui.
-    const visiveisPara = await conversasVisiveisDosCasos(await createClient(), org.orgId, {
+    // The scope is resolved through the SESSION client and covers only THIS case — not the
+    // entire organization.
+    const visibleTo = await visibleCaseConversations(await createClient(), org.orgId, {
       caseId: id,
     });
-    chamado = await lerChamado(createAdminClient(), org.orgId, id, { visiveisPara });
-  } catch (erro) {
-    // Mesma correção da lista (ver o `catch` de `app/api/v1/ai/cases/route.ts`):
-    // um 500 sem causa registrada deixa a tela vazia e o log mudo, e quem
-    // diagnostica fica entre um banco correto e uma tela errada sem nada no meio.
+    caseRecord = await readTicket(createAdminClient(), org.orgId, id, { visiveisPara: visibleTo });
+  } catch (error) {
+    // Same fix as the list route (see the `catch` in `app/api/v1/ai/cases/route.ts`):
     logger.error("[ai/cases] falha ao carregar o caso", {
       requestId,
       organizationId: org.orgId,
       caseId: id,
-      erro: erro instanceof Error ? erro.message : String(erro),
+      erro: error instanceof Error ? error.message : String(error),
     });
-    return fail("internal_error", t("Falha ao carregar o caso."), 500, { requestId });
+    return fail("internal_error", t("Failed to load the case."), 500, { requestId });
   }
-  if (!chamado) return fail("not_found", t("Caso não encontrado."), 404, { requestId });
+  if (!caseRecord) return fail("not_found", t("Case not found."), 404, { requestId });
 
-  return ok(chamado, { requestId });
+  return ok(caseRecord, { requestId });
 }

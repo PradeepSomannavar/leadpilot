@@ -6,27 +6,14 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import type { AuthUser } from "@/lib/auth/types";
-import { grafoDeFluxo } from "@/tests/helpers/stages-db-double";
-
-/**
- * Task 2 — GET/PUT /api/v1/pipelines/[id]/agent-mapping.
- *
- * O banco aqui é um dublê que APLICA os filtros `eq`, a lista de colunas do
- * `select()` e o `order()` de verdade. Um stub que devolve linha fixa faria o
- * teste de outra organização passar mesmo com o `eq("organization_id", …)`
- * apagado da rota — mediria o dublê, não o handler; e um `order()` no-op deixaria
- * "apagar o `.order` da rota" verde enquanto o funil aparece embaralhado na tela.
- * Ele também registra CADA update com seus filtros e com marcas de início/fim,
- * porque duas garantias desta task são sobre a emissão em si: "nenhum UPDATE
- * quando é 404" e "um de cada vez, em sequência".
- */
+import { flowGraph } from "@/tests/helpers/stages-db-double";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
-const OUTRA_ORG = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "33333333-3333-4333-8333-333333333333";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const PIPE = "44444444-4444-4444-8444-444444444444";
 
@@ -43,7 +30,7 @@ interface StageRow {
   organization_id: string;
 }
 
-function etapa(over: Partial<StageRow> & { id: string; name: string }): StageRow {
+function stage(over: Partial<StageRow> & { id: string; name: string }): StageRow {
   return {
     position: 1,
     is_won: false,
@@ -60,14 +47,14 @@ interface DbOpts {
   pipelineOrg?: string;
   stages?: StageRow[];
   updateError?: (n: number) => { code: string; message: string } | null;
-  /** #3603 — fluxos de follow-up da org; `trigger_config` cru, como no banco. */
+  /** #3603 — the organization's follow-up flows; raw `trigger_config`, as in the database. */
   pointers?: Array<Record<string, unknown>>;
-  /** `followup_flow_versions` — o grafo decide se o fluxo tem gatilho e se pede IA. */
+  /** `followup_flow_versions` — the graph determines whether the flow has a trigger and needs AI. */
   flowVersions?: Array<Record<string, unknown>>;
 }
 
 function makeDb(opts: DbOpts = {}) {
-  const registro = {
+  const record = {
     updates: [] as Array<{ hint: unknown; filtros: Array<[string, unknown]> }>,
     eventos: [] as string[],
   };
@@ -75,7 +62,7 @@ function makeDb(opts: DbOpts = {}) {
 
   const tables: Record<string, Array<Record<string, unknown>>> = {
     crm_pipelines: [
-      { id: PIPE, name: "Pedidos", organization_id: opts.pipelineOrg ?? ORG_ID },
+      { id: PIPE, name: "Orders", organization_id: opts.pipelineOrg ?? ORG_ID },
     ],
     crm_stages: (opts.stages ?? []) as unknown as Array<Record<string, unknown>>,
     followup_flow_pointers: (opts.pointers ?? []) as Array<Record<string, unknown>>,
@@ -83,45 +70,45 @@ function makeDb(opts: DbOpts = {}) {
   };
 
   function builder(table: string) {
-    const filtros: Array<[string, unknown]> = [];
+    const filters: Array<[string, unknown]> = [];
     const pertinencias: Array<[string, unknown[]]> = [];
     let patch: Record<string, unknown> | null = null;
-    let colunas: string[] | null = null;
-    let ordem: string | null = null;
+    let columns: string[] | null = null;
+    let orderBy: string | null = null;
 
-    const casam = () =>
+    const matches = () =>
       (tables[table] ?? [])
-        .filter((r) => filtros.every(([c, v]) => r[c] === v))
+        .filter((r) => filters.every(([c, v]) => r[c] === v))
         .filter((r) => pertinencias.every(([c, vs]) => vs.includes(r[c])));
 
-    /** Ordena e projeta como o PostgREST faria: `order()` e a lista do `select()`. */
-    const lidos = () => {
-      const rows = [...casam()];
-      if (ordem) rows.sort((a, b) => Number(a[ordem!]) - Number(b[ordem!]));
-      if (!colunas) return rows;
-      return rows.map((r) => Object.fromEntries(colunas!.map((c) => [c, r[c]])));
+    /** Sorts and projects rows like PostgREST: using `order()` and the `select()` column list. */
+    const readRows = () => {
+      const rows = [...matches()];
+      if (orderBy) rows.sort((a, b) => Number(a[orderBy!]) - Number(b[orderBy!]));
+      if (!columns) return rows;
+      return rows.map((r) => Object.fromEntries(columns!.map((c) => [c, r[c]])));
     };
 
     async function run(): Promise<{ data: unknown; error: unknown }> {
       if (patch) {
         const i = nUpdate++;
-        registro.updates.push({ hint: patch.agent_stage_hint, filtros: [...filtros] });
-        registro.eventos.push(`start:${i}`);
-        // Folga real: sem ela, updates disparados em paralelo teriam o mesmo
-        // intercalamento de um laço sequencial e o teste de sequência não mediria nada.
+        record.updates.push({ hint: patch.agent_stage_hint, filtros: [...filters] });
+        record.eventos.push(`start:${i}`);
+        // Real scheduling gap: without it, parallel updates could interleave just
+        // like a sequential loop, and the ordering test would measure nothing.
         await new Promise((r) => setTimeout(r, 0));
-        registro.eventos.push(`end:${i}`);
+        record.eventos.push(`end:${i}`);
         const err = opts.updateError?.(i + 1) ?? null;
         if (err) return { data: null, error: err };
-        for (const r of casam()) Object.assign(r, patch);
+        for (const r of matches()) Object.assign(r, patch);
         return { data: null, error: null };
       }
-      return { data: lidos(), error: null };
+      return { data: readRows(), error: null };
     }
 
     const b = {
       select: (cols?: string) => {
-        colunas = cols ? cols.split(",").map((c) => c.trim()) : null;
+        columns = cols ? cols.split(",").map((c) => c.trim()) : null;
         return b;
       },
       update: (p: Record<string, unknown>) => {
@@ -129,7 +116,7 @@ function makeDb(opts: DbOpts = {}) {
         return b;
       },
       eq: (c: string, v: unknown) => {
-        filtros.push([c, v]);
+        filters.push([c, v]);
         return b;
       },
       in: (c: string, vs: unknown[]) => {
@@ -137,7 +124,7 @@ function makeDb(opts: DbOpts = {}) {
         return b;
       },
       order: (col: string) => {
-        ordem = col;
+        orderBy = col;
         return b;
       },
       maybeSingle: async () => {
@@ -150,7 +137,7 @@ function makeDb(opts: DbOpts = {}) {
   }
 
   vi.mocked(createClient).mockResolvedValue({ from: builder } as never);
-  return registro;
+  return record;
 }
 
 function authOk(role: "manager" | "admin" = "manager") {
@@ -160,7 +147,7 @@ function authOk(role: "manager" | "admin" = "manager") {
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR" as const,
+    idioma: "en" as const,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role }],
   };
   vi.mocked(requireRole).mockResolvedValue({
@@ -183,8 +170,8 @@ function reqPut(body: unknown) {
   });
 }
 
-/** O mapa completo dos sete passos — o corpo do PUT é total, nunca um delta. */
-function mapa(over: Record<string, string | null> = {}): Record<string, string | null> {
+/** The complete seven-step mapping — the PUT body is always total, never a delta. */
+function stageMapping(over: Record<string, string | null> = {}): Record<string, string | null> {
   return {
     new: null,
     contacted: null,
@@ -197,19 +184,12 @@ function mapa(over: Record<string, string | null> = {}): Record<string, string |
   };
 }
 
-/**
- * Funil de trabalho: uma etapa livre, uma ocupada, ganho e perda já mapeados.
- *
- * DE PROPÓSITO fora da ordem de `position` — se a tabela já viesse ordenada, o
- * `.order("position")` da rota poderia sumir com a suíte verde e a tela mostraria
- * as etapas embaralhadas.
- */
-function funil(): StageRow[] {
+function pipelineStages(): StageRow[] {
   return [
-    etapa({ id: "e3", name: "Fechado", position: 3, is_won: true, agent_stage_hint: "won" }),
-    etapa({ id: "e1", name: "Novo", position: 1 }),
-    etapa({ id: "e4", name: "Perdido", position: 4, is_lost: true, agent_stage_hint: "lost" }),
-    etapa({ id: "e2", name: "Proposta", position: 2, agent_stage_hint: "negotiating" }),
+    stage({ id: "e3", name: "Closed", position: 3, is_won: true, agent_stage_hint: "won" }),
+    stage({ id: "e1", name: "New", position: 1 }),
+    stage({ id: "e4", name: "Lost", position: 4, is_lost: true, agent_stage_hint: "lost" }),
+    stage({ id: "e2", name: "Proposal", position: 2, agent_stage_hint: "negotiating" }),
   ];
 }
 
@@ -218,7 +198,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
-  it("sem auth → repassa a resposta do requireRole", async () => {
+  it("without auth → forwards the requireRole response", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("unauthenticated", "Auth required.", 401, {}),
@@ -227,28 +207,28 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
     expect((await GET(reqGet(), ctx)).status).toBe(401);
   });
 
-  it("exige manager", async () => {
+  it("requires manager", async () => {
     authOk();
-    makeDb({ stages: funil() });
+    makeDb({ stages: pipelineStages() });
     const { GET } = await import("./route");
     await GET(reqGet(), ctx);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  it("pipeline de outra organização → 404", async () => {
+  it("pipeline from another organization → 404", async () => {
     authOk();
-    makeDb({ pipelineOrg: OUTRA_ORG, stages: funil() });
+    makeDb({ pipelineOrg: OTHER_ORG, stages: pipelineStages() });
     const { GET } = await import("./route");
     const res = await GET(reqGet(), ctx);
     expect(res.status).toBe(404);
   });
 
-  it("devolve as etapas ativas e o mapa dos sete passos", async () => {
+  it("returns active stages and the seven-step mapping", async () => {
     authOk();
     makeDb({
       stages: [
-        ...funil().map((e) => (e.id === "e2" ? { ...e, win_probability: 40 } : e)),
-        etapa({ id: "e9", name: "Arquivada", position: 9, is_archived: true, agent_stage_hint: "qualifying" }),
+        ...pipelineStages().map((e) => (e.id === "e2" ? { ...e, win_probability: 40 } : e)),
+        stage({ id: "e9", name: "Archived", position: 9, is_archived: true, agent_stage_hint: "qualifying" }),
       ],
     });
     const { GET } = await import("./route");
@@ -262,62 +242,43 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
       };
     };
 
-    // Duas coisas de uma vez, e as duas são contrato de tela: a ORDEM é a do
-    // funil (a fixture chega embaralhada), e a etapa arquivada não pode ser
-    // oferecida — o board não a mostra e o índice único do banco a ignora, então
-    // escolhê-la seria um mapeamento invisível.
     expect(body.data.etapas.map((e) => e.id)).toEqual(["e1", "e2", "e3", "e4"]);
-    // A autoria viaja junto (migration 0101) e é `null` na fixture, que é o
-    // estado honesto de uma etapa anterior à coluna. Fica no `toEqual` exato de
-    // propósito: é o que impede a projeção de crescer sem ninguém decidir.
     expect(body.data.etapas[0]).toEqual({
       id: "e1",
-      name: "Novo",
+      name: "New",
       is_won: false,
       is_lost: false,
-      // #2999: a chance de fechamento viaja na mesma leitura — a tela de etapas
-      // lê daqui. Ausente na fixture = etapa sem calibração = null.
+      // #2999: close probability comes from the same read — the stages UI
+      // reads it here. Missing from the fixture = uncalibrated stage = null.
       win_probability: null,
-      // Migration 0440: a tela de etapas lê daqui a chave «avisar na Central».
-      // Ausente na fixture = etapa anterior à coluna = desligada.
+      // Migration 0440: the stages UI reads the "notify in Central" key here.
+      // Missing from the fixture = stage predates the column = disabled.
       avisar_na_central: false,
-      // #1532: a janela de esfriando acompanha a mesma leitura — sem ela, a
-      // tela de etapas nasceria sempre com o campo vazio e gravaria por cima
-      // da configuração. Ausente na fixture = etapa sem janela = null.
       expected_duration_hours: null,
       last_change_actor_kind: null,
       last_change_at: null,
-      // #3603: a lista de fluxos armados por etapa viaja na MESMA leitura — a
-      // tela de etapas lê daqui e não abre uma segunda lista de etapas para
-      // saber dos gatilhos. Sem pointer na fixture = nenhum fluxo = lista vazia.
       fluxos: [],
     });
 
-    // O valor gravado volta como foi gravado (e não `undefined`, que a tela lê
-    // como "sem calibração" e mostra o campo vazio).
+    // The saved value is returned unchanged (not as `undefined`, which the UI
+    // reads as "not calibrated" and renders as an empty field).
     expect(body.data.etapas[1]).toMatchObject({ id: "e2", win_probability: 40 });
 
     expect(body.data.mapeamento).toEqual(
-      mapa({ negotiating: "e2", won: "e3", lost: "e4" }),
+      stageMapping({ negotiating: "e2", won: "e3", lost: "e4" }),
     );
-    // O hint da arquivada não vaza para o mapa.
+    // The archived stage's hint does not leak into the mapping.
     expect(body.data.mapeamento.qualifying).toBeNull();
   });
 
-  /**
-   * #3603 — a tela de etapas lê DESTA rota (é a leitura única do funil), então é
-   * aqui que a lista read-only precisa chegar. Se o campo só existisse no GET das
-   * etapas, a tela teria de abrir uma segunda lista de etapas — exatamente a
-   * segunda régua que `hooks/pipelines/useStages.ts` recusa.
-   */
-  it("traz os fluxos armados por etapa, com o mesmo recorte do motor", async () => {
+  it("returns the flows armed for each stage, matching the engine's filtering", async () => {
     authOk();
-    const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-    const ETAPA_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const STAGE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const STAGE_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     makeDb({
       stages: [
-        etapa({ id: ETAPA_A, name: "Proposta", position: 1 }),
-        etapa({ id: ETAPA_B, name: "Pago", position: 2, is_won: true }),
+        stage({ id: STAGE_A, name: "Proposal", position: 1 }),
+        stage({ id: STAGE_B, name: "Pago", position: 2, is_won: true }),
       ],
       pointers: [
         {
@@ -326,20 +287,20 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
           name: "Retomada da proposta",
           status: "active",
           active_version_id: "99999999-9999-4999-8999-999999999999",
-          trigger_config: { kind: "stage_change", params: { stage_id: ETAPA_A } },
+          trigger_config: { kind: "stage_change", params: { stage_id: STAGE_A } },
         },
-        // Rascunho: o motor não arma, então a tela não anuncia.
+        // Draft: the engine does not arm, so the UI does not announce it.
         {
           id: "22222222-aaaa-4aaa-8aaa-222222222222",
           organization_id: ORG_ID,
           name: "Esboço",
           status: "draft",
           active_version_id: null,
-          trigger_config: { kind: "stage_change", params: { stage_id: ETAPA_A } },
+          trigger_config: { kind: "stage_change", params: { stage_id: STAGE_A } },
         },
       ],
       flowVersions: [
-        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: grafoDeFluxo() },
+        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: flowGraph() },
       ],
     });
     const { GET } = await import("./route");
@@ -349,79 +310,70 @@ describe("GET /api/v1/pipelines/[id]/agent-mapping", () => {
     const body = (await res.json()) as {
       data: { etapas: Array<{ id: string; fluxos?: Array<{ id: string; name: string }> }> };
     };
-    const porId = Object.fromEntries(body.data.etapas.map((e) => [e.id, e]));
-    expect(porId[ETAPA_A]?.fluxos).toEqual([
+    const byId = Object.fromEntries(body.data.etapas.map((e) => [e.id, e]));
+    expect(byId[STAGE_A]?.fluxos).toEqual([
       { id: "11111111-aaaa-4aaa-8aaa-111111111111", name: "Retomada da proposta", sem_agente: false },
     ]);
-    expect(porId[ETAPA_B]?.fluxos).toEqual([]);
+    expect(byId[STAGE_B]?.fluxos).toEqual([]);
   });
 });
 
 describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
-  it("papel abaixo de manager → 403 e nenhum UPDATE", async () => {
+  it("role below manager → 403 and no UPDATE", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
-      response: fail("forbidden_role", "Permissão insuficiente. Requer role >= manager.", 403, {}),
+      response: fail("forbidden_role", "Insufficient permission. Requires role >= manager.", 403, {}),
     });
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
-    const res = await PUT(reqPut({ mapeamento: mapa({ new: "e1" }) }), ctx);
+    const res = await PUT(reqPut({ mapeamento: stageMapping({ new: "e1" }) }), ctx);
     expect(res.status).toBe(403);
     expect(db.updates).toEqual([]);
   });
 
-  /**
-   * O 403 acima mocka o `requireRole` para falhar SEMPRE — passaria igual se a
-   * escrita pedisse `agent`. Quem prova o papel da escrita é este.
-   */
-  it("exige manager para escrever", async () => {
+  it("requires manager to write", async () => {
     authOk();
-    makeDb({ stages: funil() });
+    makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
-    await PUT(reqPut({ mapeamento: mapa({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
+    await PUT(reqPut({ mapeamento: stageMapping({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
     expect(vi.mocked(requireRole).mock.calls[0]?.[0]).toBe("manager");
   });
 
-  /**
-   * ⭐ O teste que mais importa. O pipeline EXISTE — só que noutra organização.
-   * Um handler que responde 404 depois de gravar é pior que um que responde 200,
-   * então o veredito não é o status: é a lista de updates emitidos.
-   */
-  it("pipeline de outra organização → 404 e NENHUM UPDATE emitido", async () => {
+  it("pipeline from another organization → 404 and emits NO UPDATE", async () => {
     authOk();
     const db = makeDb({
-      pipelineOrg: OUTRA_ORG,
-      stages: funil().map((e) => ({ ...e, organization_id: OUTRA_ORG })),
+      pipelineOrg: OTHER_ORG,
+      stages: pipelineStages().map((e) => ({ ...e, organization_id: OTHER_ORG })),
     });
     const { PUT } = await import("./route");
-    const res = await PUT(reqPut({ mapeamento: mapa({ new: "e1", negotiating: null }) }), ctx);
+    const res = await PUT(reqPut({ mapeamento: stageMapping({ new: "e1", negotiating: null }) }), ctx);
 
     expect(res.status).toBe(404);
     expect(db.updates).toEqual([]);
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("mapeamento incoerente → 422 com a mensagem da regra, e nenhum UPDATE", async () => {
+  it("inconsistent mapping → 422 with the rule's message and no UPDATE", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
-    // «Novo» não é a etapa de ganho — a regra pura recusa antes do banco.
-    const res = await PUT(reqPut({ mapeamento: mapa({ won: "e1" }) }), ctx);
+    // "New" is not the won stage — the pure rule rejects it before the database.
+    const res = await PUT(reqPut({ mapeamento: stageMapping({ won: "e1" }) }), ctx);
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { code: string; message: string; details: { erros: string[] } } };
     expect(body.error.code).toBe("unprocessable_entity");
-    // A mensagem chega inteira, com o NOME da etapa e o rótulo em português.
+    // The full message arrives, with the stage NAME and Portuguese label.
     expect(body.error.details.erros).toEqual([
-      'A etapa «Novo» não é a etapa de fechamento (ganho) deste funil, então não pode representar «Ganho».',
+      'The stage «New» isn\'t this pipeline\'s closing (won) stage, so it can\'t represent «Won».',
     ]);
     expect(body.error.message).toBe(body.error.details.erros[0]);
     expect(db.updates).toEqual([]);
   });
 
-  it("corpo sem os sete passos → 422 de validação, e nenhum UPDATE", async () => {
+  it("body missing any of the seven steps → 422 validation error and no UPDATE", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
     const res = await PUT(reqPut({ mapeamento: { new: "e1" } }), ctx);
 
@@ -430,14 +382,14 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(db.updates).toEqual([]);
   });
 
-  it("caminho feliz → emite só os updates do diff, liberando antes de ocupar", async () => {
+  it("happy path → emits only diff updates, releasing before claiming", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
-    // «Proposta» larga 'negotiating'; «Novo» passa a valer 'new'. Ganho e perda
-    // seguem como estão — e não podem gerar update.
+    // "Proposal" drops 'negotiating'; "New" becomes 'new'. Won and lost
+    // remain unchanged — and must not generate an update.
     const res = await PUT(
-      reqPut({ mapeamento: mapa({ new: "e1", won: "e3", lost: "e4" }) }),
+      reqPut({ mapeamento: stageMapping({ new: "e1", won: "e3", lost: "e4" }) }),
       ctx,
     );
 
@@ -445,28 +397,22 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(db.updates.map((u) => u.hint)).toEqual([null, "new"]);
     expect(db.updates[0]?.filtros).toContainEqual(["id", "e2"]);
     expect(db.updates[1]?.filtros).toContainEqual(["id", "e1"]);
-    // Service role não é usado aqui, mas o filtro explícito de tenant é a
-    // convenção do repo e a rede que sobra se a RLS mudar.
+    // Service role is not used here, but the explicit tenant filter is the
+    // repo convention and the remaining safety net if RLS changes.
     for (const u of db.updates) {
       expect(u.filtros).toContainEqual(["organization_id", ORG_ID]);
       expect(u.filtros).toContainEqual(["pipeline_id", PIPE]);
     }
 
     const body = (await res.json()) as { data: { mapeamento: Record<string, string | null> } };
-    expect(body.data.mapeamento).toEqual(mapa({ new: "e1", won: "e3", lost: "e4" }));
+    expect(body.data.mapeamento).toEqual(stageMapping({ new: "e1", won: "e3", lost: "e4" }));
   });
 
-  /**
-   * #3603 — a resposta do PUT SUBSTITUI o cache da tela (ver `useAgentMapping`).
-   * Se só o GET trouxesse os fluxos, salvar o mapeamento apagaria a linha dos
-   * gatilhos até o próximo recarregamento — e a tela passaria a esconder
-   * justamente o que ela existe para mostrar.
-   */
-  it("a resposta do PUT também traz os fluxos armados por etapa", async () => {
+  it("the PUT response also returns the flows armed for each stage", async () => {
     authOk();
-    const ETAPA_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const STAGE_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     makeDb({
-      stages: [etapa({ id: ETAPA_A, name: "Proposta", position: 1 })],
+      stages: [stage({ id: STAGE_A, name: "Proposal", position: 1 })],
       pointers: [
         {
           id: "11111111-aaaa-4aaa-8aaa-111111111111",
@@ -474,15 +420,15 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
           name: "Retomada da proposta",
           status: "active",
           active_version_id: "99999999-9999-4999-8999-999999999999",
-          trigger_config: { kind: "stage_change", params: { stage_id: ETAPA_A } },
+          trigger_config: { kind: "stage_change", params: { stage_id: STAGE_A } },
         },
       ],
       flowVersions: [
-        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: grafoDeFluxo() },
+        { id: "99999999-9999-4999-8999-999999999999", organization_id: ORG_ID, graph: flowGraph() },
       ],
     });
     const { PUT } = await import("./route");
-    const res = await PUT(reqPut({ mapeamento: mapa({ new: ETAPA_A }) }), ctx);
+    const res = await PUT(reqPut({ mapeamento: stageMapping({ new: STAGE_A }) }), ctx);
     expect(res.status).toBe(200);
 
     const body = (await res.json()) as {
@@ -493,23 +439,23 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     ]);
   });
 
-  it("aplica os UPDATEs um de cada vez, em sequência", async () => {
+  it("applies UPDATEs one at a time, in sequence", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
-    await PUT(reqPut({ mapeamento: mapa({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
+    await PUT(reqPut({ mapeamento: stageMapping({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
 
-    // Em paralelo os dois `start` sairiam antes do primeiro `end`, e o índice
-    // único recusaria a ocupação enquanto a outra etapa ainda declara o passo.
+    // In parallel, both `start` events would occur before the first `end`, and the
+    // unique index would reject a claim while the other stage still declares the step.
     expect(db.eventos).toEqual(["start:0", "end:0", "start:1", "end:1"]);
   });
 
-  it("mapa idêntico ao atual → 200, nenhum UPDATE, nenhum audit", async () => {
+  it("mapping identical to current → 200, no UPDATE, no audit", async () => {
     authOk();
-    const db = makeDb({ stages: funil() });
+    const db = makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
     const res = await PUT(
-      reqPut({ mapeamento: mapa({ negotiating: "e2", won: "e3", lost: "e4" }) }),
+      reqPut({ mapeamento: stageMapping({ negotiating: "e2", won: "e3", lost: "e4" }) }),
       ctx,
     );
 
@@ -518,11 +464,11 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     expect(audit).not.toHaveBeenCalled();
   });
 
-  it("caminho feliz audita pipeline.agent_mapping_updated", async () => {
+  it("happy path audits pipeline.agent_mapping_updated", async () => {
     authOk();
-    makeDb({ stages: funil() });
+    makeDb({ stages: pipelineStages() });
     const { PUT } = await import("./route");
-    await PUT(reqPut({ mapeamento: mapa({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
+    await PUT(reqPut({ mapeamento: stageMapping({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
 
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -533,34 +479,29 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
     );
   });
 
-  it("23505 do índice único → 409 citando a etapa em conflito", async () => {
+  it("unique index 23505 → 409 citing the conflicting stage", async () => {
     authOk();
     makeDb({
-      stages: funil(),
+      stages: pipelineStages(),
       updateError: (n) =>
         n === 2
           ? { code: "23505", message: 'duplicate key value violates unique constraint "uniq_crm_stages_pipeline_hint"' }
           : null,
     });
     const { PUT } = await import("./route");
-    const res = await PUT(reqPut({ mapeamento: mapa({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
+    const res = await PUT(reqPut({ mapeamento: stageMapping({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
 
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
-    expect(body.error.message).toContain("Novo");
+    expect(body.error.message).toContain("New");
     expect(body.error.message).not.toContain("e1");
   });
 
-  /**
-   * Alcançável se `is_won`/`is_lost` mudarem entre a leitura e a gravação. Raro,
-   * mas o texto do Postgres não pode ser o que o dono da clínica lê — é a mesma
-   * mensagem que a camada pura existe para evitar.
-   */
-  it("23514 do CHECK → 409 em português, sem texto do Postgres", async () => {
+  it("CHECK 23514 → 409 in Portuguese, without PostgreSQL text", async () => {
     authOk();
     makeDb({
-      stages: funil(),
+      stages: pipelineStages(),
       updateError: (n) =>
         n === 1
           ? {
@@ -571,29 +512,29 @@ describe("PUT /api/v1/pipelines/[id]/agent-mapping", () => {
           : null,
     });
     const { PUT } = await import("./route");
-    const res = await PUT(reqPut({ mapeamento: mapa({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
+    const res = await PUT(reqPut({ mapeamento: stageMapping({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
 
     expect(res.status).toBe(409);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("state_conflict");
-    expect(body.error.message).toContain("Proposta");
-    expect(body.error.message).toContain("Recarregue a página");
+    expect(body.error.message).toContain("Proposal");
+    expect(body.error.message).toContain("Reload the page and try again.");
     expect(body.error.message).not.toContain("check constraint");
   });
 
-  it("erro inesperado do banco → 500, sem inventar sucesso", async () => {
+  it("unexpected database error → 500, without claiming success", async () => {
     authOk();
     makeDb({
-      stages: funil(),
+      stages: pipelineStages(),
       updateError: (n) => (n === 1 ? { code: "08006", message: "connection failure" } : null),
     });
     const { PUT } = await import("./route");
-    const res = await PUT(reqPut({ mapeamento: mapa({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
+    const res = await PUT(reqPut({ mapeamento: stageMapping({ new: "e1", won: "e3", lost: "e4" }) }), ctx);
     expect(res.status).toBe(500);
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+// This test isolates the handler; support authorization is covered by its own suite.
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

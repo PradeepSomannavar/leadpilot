@@ -5,10 +5,9 @@ import { prospectingConversationContext } from "@/lib/prospecting/context";
 
 const ORG_A = "11111111-1111-4111-8111-111111111111";
 const ORG_B = "99999999-9999-4999-8999-999999999999";
-const CONVERSA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const CONVERSATION = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 
-/** Configuração de campanha válida; `extra` acrescenta ou troca chaves (ex.: `ofertas`). */
-function configDaCampanha(extra: Record<string, unknown> = {}) {
+function configOfCampaign(extra: Record<string, unknown> = {}) {
   return {
     agent_id: "22222222-2222-4222-8222-222222222222",
     channel_session_id: "33333333-3333-4333-8333-333333333333",
@@ -22,97 +21,87 @@ function configDaCampanha(extra: Record<string, unknown> = {}) {
   };
 }
 
-/** Banco falso: responde a linha da campanha e anota os parâmetros de cada consulta. */
-function bancoCom(config: unknown, consultas: unknown[][]): Queryable {
+function databaseWith(config: unknown, queries: unknown[][]): Queryable {
   return {
     query: async (_sql: string, params: unknown[]) => {
-      consultas.push(params);
+      queries.push(params);
       return { rows: [{ config, exit_offered_at: null }] };
     },
   } as unknown as Queryable;
 }
 
-const LINHA_DO_OFERTAS = "O que esta campanha vende, em ordem:";
+const ROW_OF_OFFERS = "What this campaign sells, in order:";
 
-describe("prospectingConversationContext — o que o agente lê sobre as ofertas", () => {
-  it("três ofertas: a linha traz os três rótulos de tela, na ordem da campanha", async () => {
-    const consultas: unknown[][] = [];
-    const texto = await prospectingConversationContext(
-      bancoCom(configDaCampanha({ ofertas: ["site", "automacao_crm", "automacao_n8n"] }), consultas),
+describe("prospectingConversationContext — offer context read by the agent", () => {
+  it("Three offers include all three screen labels in campaign order", async () => {
+    const queriesLocal: unknown[][] = [];
+    const text = await prospectingConversationContext(
+      databaseWith(configOfCampaign({ ofertas: ["site", "automacao_crm", "automacao_n8n"] }), queriesLocal),
       ORG_A,
-      CONVERSA,
+      CONVERSATION,
     );
-    expect(texto).toContain(
-      "O que esta campanha vende, em ordem: Site profissional; Automação do atendimento (CRM); Automações e integrações (N8N).",
+    expect(text).toContain(
+      `${ROW_OF_OFFERS} Professional website; Support automation (CRM); Automations and integrations (N8N).`,
     );
   });
 
-  it("a ordem é a de prioridade gravada: quem vem primeiro na config vem primeiro no texto", async () => {
-    const texto = await prospectingConversationContext(
-      bancoCom(configDaCampanha({ ofertas: ["automacao_n8n", "site"] }), []),
+  it("Stored priority determines offer order in the text", async () => {
+    const textLocal = await prospectingConversationContext(
+      databaseWith(configOfCampaign({ ofertas: ["automacao_n8n", "site"] }), []),
       ORG_A,
-      CONVERSA,
+      CONVERSATION,
     );
-    expect(texto).toContain(
-      `${LINHA_DO_OFERTAS} Automações e integrações (N8N); Site profissional.`,
+    expect(textLocal).toContain(
+      `${ROW_OF_OFFERS} Automations and integrations (N8N); Professional website.`,
     );
   });
 
   it.each([
-    ["sem a chave `ofertas` (configuração de antes)", configDaCampanha()],
-    ["só site marcado (o padrão da tela)", configDaCampanha({ ofertas: ["site"] })],
-  ])("campanha %s: o contexto fica como antes, sem a linha das ofertas", async (_caso, config) => {
-    const texto = await prospectingConversationContext(bancoCom(config, []), ORG_A, CONVERSA);
-    expect(texto).not.toContain(LINHA_DO_OFERTAS);
-    expect(texto).not.toContain("Site profissional");
-    expect(texto).toContain(
-      "Critérios de qualificação a confirmar com a pessoa: Confirmar se a clínica recebe agendamentos pelo WhatsApp.\nConverse naturalmente, uma pergunta por vez.",
+    ["sem a chave `ofertas` (configuração de antes)", configOfCampaign()],
+    ["só site marcado (o padrão da tela)", configOfCampaign({ ofertas: ["site"] })],
+  ])("Campaign %s keeps previous context without an offers line", async (_case, config) => {
+    const textLocal2 = await prospectingConversationContext(databaseWith(config, []), ORG_A, CONVERSATION);
+    expect(textLocal2).not.toContain(ROW_OF_OFFERS);
+    expect(textLocal2).not.toContain("Professional website");
+    expect(textLocal2).toContain(
+      "Qualification criteria to confirm with the person: Confirmar se a clínica recebe agendamentos pelo WhatsApp.\nTalk naturally, one question at a time.",
     );
   });
 
-  it("o resto do contexto fica como estava: a linha entra entre os critérios e a conversa natural", async () => {
-    const texto = await prospectingConversationContext(
-      bancoCom(configDaCampanha({ ofertas: ["site", "automacao_crm"] }), []),
+  it("Other context is unchanged; offers appear between criteria and natural conversation", async () => {
+    const textLocal3 = await prospectingConversationContext(
+      databaseWith(configOfCampaign({ ofertas: ["site", "automacao_crm"] }), []),
       ORG_A,
-      CONVERSA,
+      CONVERSATION,
     );
-    const posicaoDosCriterios = texto.indexOf("Critérios de qualificação a confirmar com a pessoa:");
-    const posicaoDaLinha = texto.indexOf(LINHA_DO_OFERTAS);
-    const posicaoDaConversa = texto.indexOf("Converse naturalmente, uma pergunta por vez.");
-    expect(posicaoDosCriterios).toBeGreaterThan(0);
-    expect(posicaoDaLinha).toBeGreaterThan(posicaoDosCriterios);
-    expect(posicaoDaConversa).toBeGreaterThan(posicaoDaLinha);
-    expect(texto).toContain("Objetivo definido pelo operador: Apresente o serviço para clínicas da região.");
+    const positionOfCriteria = textLocal3.indexOf("Qualification criteria to confirm with the person:");
+    const positionOfRow = textLocal3.indexOf(ROW_OF_OFFERS);
+    const positionOfConversation = textLocal3.indexOf("Talk naturally, one question at a time.");
+    expect(positionOfCriteria).toBeGreaterThan(0);
+    expect(positionOfRow).toBeGreaterThan(positionOfCriteria);
+    expect(positionOfConversation).toBeGreaterThan(positionOfRow);
+    expect(textLocal3).toContain("Goal defined by the operator: Apresente o serviço para clínicas da região.");
   });
 
-  it("isolamento: a consulta da campanha filtra pela organização recebida, não por outra", async () => {
-    const consultas: unknown[][] = [];
-    await prospectingConversationContext(bancoCom(configDaCampanha(), consultas), ORG_A, CONVERSA);
-    expect(consultas).toHaveLength(1);
-    expect(consultas[0]?.[0]).toBe(ORG_A);
-    expect(consultas[0]).not.toContain(ORG_B);
+  it("Isolation: campaign query uses the supplied organization", async () => {
+    const queriesLocal2: unknown[][] = [];
+    await prospectingConversationContext(databaseWith(configOfCampaign(), queriesLocal2), ORG_A, CONVERSATION);
+    expect(queriesLocal2).toHaveLength(1);
+    expect(queriesLocal2[0]?.[0]).toBe(ORG_A);
+    expect(queriesLocal2[0]).not.toContain(ORG_B);
   });
 });
 
-describe("prospectingConversationContext — qual campanha vale quando há mais de uma", () => {
-  it("forma do SQL: a consulta ordena pela tentativa mais recente (nulos no fim) antes do `limit 1`", async () => {
-    // Com `limit 1` sem ordem, a campanha cujo objetivo o agente lê era a que o
-    // plano de execução devolvesse primeiro. A ordem pela tentativa mais recente
-    // (nulos no fim) torna a escolha determinística.
-    //
-    // Este caso confere SÓ o texto do SQL: o banco falso devolve uma linha e não
-    // escolhe entre duas. Hoje a organização não tem duas candidatas na mesma
-    // conversa (`prospecting_phone_once_org` e `unique(organization_id,
-    // place_id)`); a prova pelo resultado, com duas candidatas, fica para um
-    // invariante de `test:db` quando o reaproveitamento de lista permitir o caso.
+describe("prospectingConversationContext — choosing among multiple campaigns", () => {
+  it("SQL orders by latest attempt with nulls last before `limit 1`", async () => {
     const sqls: string[] = [];
     const db = {
       query: async (sql: string) => {
         sqls.push(sql);
-        return { rows: [{ config: configDaCampanha(), exit_offered_at: null }] };
+        return { rows: [{ config: configOfCampaign(), exit_offered_at: null }] };
       },
     } as unknown as Queryable;
-    await prospectingConversationContext(db, ORG_A, CONVERSA);
+    await prospectingConversationContext(db, ORG_A, CONVERSATION);
     expect(sqls).toHaveLength(1);
     expect(sqls[0]).toMatch(/order by p\.attempted_at desc nulls last limit 1$/);
   });

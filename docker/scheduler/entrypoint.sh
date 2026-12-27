@@ -1,15 +1,15 @@
 #!/bin/sh
-# Entrypoint do deskcomm-scheduler: escreve o crontab e entrega o PID 1 ao crond.
+# deskcomm-scheduler entrypoint: writes crontab and hands PID 1 to crond.
 #
-# Por que gerar em runtime em vez de assar o arquivo na imagem: o INTERNAL_SECRET
-# só existe no .env do cliente, e o busybox crond não expande variáveis dentro da
-# linha do cron. Então a expansão acontece aqui, uma vez, no start.
+# Why generate it at runtime instead of baking the file into the image:
+# INTERNAL_SECRET only exists in the client's .env, and busybox crond does not
+# expand variables within the cron line. So the expansion happens here, once, at start.
 #
-# O que MUDOU em relação ao `command:` inline do compose: não há mais
-# `apk add --no-cache curl tzdata` a cada start. curl e tzdata vêm na imagem. O
-# cron do cliente deixa de depender de a VPS ter internet e de o mirror do Alpine
-# estar de pé no momento de um restart — que é justamente o momento em que a
-# máquina está se recuperando de alguma coisa.
+# What CHANGED regarding compose's inline `command:`: there is no longer
+# `apk add --no-cache curl tzdata` at every start. curl and tzdata come
+# in the picture. The client's cron no longer depends on the VPS having
+# internet and the Alpine mirror being up at the time of a restart —
+# which is precisely the moment when the machine is recovering from something.
 set -eu
 
 if [ -z "${INTERNAL_SECRET:-}" ]; then
@@ -18,40 +18,40 @@ if [ -z "${INTERNAL_SECRET:-}" ]; then
   exit 1
 fi
 
-# Constante, não configuração: `app` é o nome do serviço na rede interna do
-# compose, e o scheduler não fala com mais nada. A primeira versão disto lia um
-# `SCHEDULER_APP_ORIGIN` que o compose nunca repassava e nenhum template
-# documentava — controle decorativo, que é pior que controle nenhum: quem o
-# encontrasse no código o definiria no `.env` e não veria efeito.
+# Constant, not configuration: `app` is the name of the service on compose's
+# internal network, and the scheduler doesn't talk to anything else. The first
+# version of this read a `SCHEDULER_APP_ORIGIN` that compose never passed on and
+# no template documented — decorative control, which is worse than no control at
+# all: anyone who found it in the code would define it in `.env` and see no effect.
 APP_ORIGIN="http://app:3000"
 
-# minuto|timeout|caminho — uma linha por cron. O caminho vai COMPLETO de
-# propósito: o literal `api/v1/cron/<rota>` é o contrato que
-# tests/unit/cron-routes-scheduled.test.ts (e mais dois) leem por grep — esse
-# teste compara a lista com o diretório app/api/v1/cron, e rota criada sem
-# agendamento reprova o CI.
-# A agenda do Google entra com DUAS cadências, e elas são diferentes de propósito.
+# minute|timeout|path — one line per cron. The path goes COMPLETE
+# on purpose: the literal `api/v1/cron/<rota>` is the contract that
+# tests/unit/cron-routes-scheduled.test.ts (and two others) read by
+# grep — this test compares the list with the app/api/v1/cron
+# directory, and the route created without scheduling fails the CI.
+# The Google agenda has TWO cadences, and they are different on purpose.
 #
-# RENOVAÇÃO a cada 10 min: o access_token do Google expira em cerca de 1h, e a
-# rodada só renova quem está a menos de 15 min do vencimento. Dez minutos deixa
-# pelo menos uma tentativa de folga dentro da janela — a 15 min, um tick atrasado
-# já deixaria o token vencer. É barata: só toca conexão perto de expirar, e
-# rodada vazia não audita.
+# RENEWAL every 10 min: access_token of Google expires in approximately 1h,
+# and the round only renews those who are less than 15 min away from
+# expiration. Ten minutes leaves at least one tentative gap within the window
+# — at 15 min, one tick late would already let the token expire. It's cheap:
+# it only touches connections close to expiring, and empty rounds don't audit.
 #
-# SYNC a cada minuto. Uma página incompleta deixa o próximo passo imediatamente
-# elegível no banco; esse cron frequente drena a paginação sem esperar 15 min por
-# página. Calendários sem trabalho continuam espaçados pela própria RPC, que
-# agenda a próxima leitura em 15 min após concluir. A renovação permanece a cada
-# 10 min: ela tem outro custo e outro prazo.
+# SYNC every minute. An incomplete page leaves the next step immediately
+# eligible in the database; this frequent cron drains paging without
+# waiting 15 min per page. Calendars without work continue to be spaced out
+# by the RPC itself, which schedules the next reading at 15 min after
+# completion. Renewal remains every 10 min: it has another cost and another deadline.
 #
-# ⚠️ E o comentário fica AQUI, fora da string: dentro de CRONS= ele não seria
-# comentário, seria DADO — e crase em prosa dentro de aspas duplas o shell
-# EXECUTA. Foi o que quebrou o entrypoint na primeira tentativa desta linha.
+# ⚠️ And the comment is HERE, outside the string: inside CRONS= it would not be
+# a comment, it would be DATA — and prose backticks inside double quotes the
+# shell EXECUTES. That's what broke the entrypoint on the first attempt on this line.
 #
-# A DEVOLUÇÃO AO RODÍZIO (issue #2985) entra na MESMA cadência do irmão
-# `handoff-devolucao`, 5 em 5 minutos, pelo mesmo motivo: o piso do prazo é
-# 5 min e uma varredura por minuto seriam 60 varreduras/h em toda instalação
-# para um prazo que a maioria deixa em dezenas de minutos.
+# RETURN TO ROTATION (issue #2985) follows the SAME cadence as its
+# brother `handoff-devolucao`, 5 in 5 minutes, for the same reason: the
+# minimum deadline is 5 min and a scan per minute would be 60 scans/h in
+# the entire installation for a deadline that most leave in tens of minutes.
 CRONS="
 * * * * *|240|api/v1/cron/prospecting
 * * * * *|25|api/v1/cron/agent-dispatcher
@@ -131,8 +131,8 @@ CRONS="
 # está olhando o andamento. Barato quando não há importação rodando: uma
 # leitura e nada mais. A rota trava cada importação antes de rodar, então uma
 # rodada lenta que passe do minuto não roda em dobro. O -m (60) fica acima do
-# prazo da chamada (45 s, lib/channels/historico/prazo.ts) com folga para o
-# banco; tests/unit/historico-cron.test.ts recusa se os dois se aproximarem.
+# prazo da chamada (45 s, lib/channels/history/deadline.ts) com folga para o
+# banco; tests/unit/history-cron.test.ts recusa se os dois se aproximarem.
 * * * * *|60|api/v1/cron/historico-import
 17 * * * *|60|api/v1/cron/contact-proposals-watcher
 23 * * * *|60|api/v1/cron/followup-sem-agente
@@ -182,49 +182,49 @@ CRONS="
 # De 2 em 2 horas: catalogo de loja muda no ritmo do estoque, preco errado por
 # duas horas e recuperavel, e 96 buscas por dia no site da revenda seriam abuso
 # sem ganho. Minuto 25, fora das outras varreduras. Sem fonte ativa, o portao
-# catalogo_do_feed (lib/cron/piso-ocioso.ts) faz a batida sair antes de
+# catalogo_do_feed (lib/cron/floor-idle.ts) faz a batida sair antes de
 # qualquer leitura no banco.
 25 */2 * * *|120|api/v1/cron/catalog-feed-sync
 "
 
-# CRONTAB_PATH é ponto de injeção do teste (tests/shell/scheduler-entrypoint.test.sh).
-# Sem ele este script só seria exercitável dentro de um contêiner — e o único
-# artefato executável novo desta entrega ficaria sem gate nenhum, que foi
-# exatamente o achado da revisão adversarial.
+# CRONTAB_PATH is the test injection point
+# (tests/shell/scheduler-entrypoint.test.sh). Without it, this script would only be
+# executable within a container — and the only new executable artifact of this
+# delivery would be without any gate, which was exactly the finding of the adversarial review.
 DESTINO="${CRONTAB_PATH:-/etc/crontabs/root}"
 
 umask 077
-# O segredo vai num ARQUIVO, nunca na linha do crontab. Cada linha vira o
-# argumento de um `/bin/sh -c`, e argumento de processo aparece no `ps` do host
-# para qualquer usuário local enquanto o job roda — e o curl vive até o `-m`.
-# O curl lê o header com `-H @arquivo` (curl ≥ 7.55), o mesmo padrão do
-# `.env.cron-drain` do kit. De brinde, o valor deixa de passar pelo sh do crond:
-# `$`, crase e aspas no segredo não precisam mais de escape nenhum.
-# CRON_AUTH_DIR é ponto de injeção do teste, como o CRONTAB_PATH abaixo.
+# The secret goes in a FILE, never in the crontab line. Each line becomes a
+# `/bin/sh -c` argument, and the process argument appears in the host's `ps`
+# for any local user while the job runs — and curl lives until `-m`. curl
+# reads the header with `-H @arquivo` (curl ≥ 7.55), the same pattern as the
+# kit's `.env.cron-drain`. As a bonus, the value no longer passes through
+# crond's sh: `$`, backticks and quotation marks in the secret no longer need
+# any escape. CRON_AUTH_DIR is the test injection point, like CRONTAB_PATH below.
 AUTH_DIR="${CRON_AUTH_DIR:-/run/deskcomm-cron}"
 AUTH_FILE="$AUTH_DIR/header"
 mkdir -p "$AUTH_DIR"
 chmod 700 "$AUTH_DIR"
-# Com o umask 077 o arquivo nasce 600 desde o primeiro byte; o chmod cobre um
-# arquivo que já existisse de um start anterior.
+# With the umask 077 the file is born 600 from the first byte;
+# chmod covers a file that already existed from a previous start.
 printf 'Authorization: Bearer %s\n' "$INTERNAL_SECRET" > "$AUTH_FILE"
 chmod 600 "$AUTH_FILE"
 
 : > "$DESTINO"
 echo "$CRONS" | while IFS='|' read -r quando timeout rota; do
   [ -n "$rota" ] || continue
-  # `>/dev/null` só no STDOUT: o corpo da resposta é grande e não interessa aqui.
-  # O STDERR era o que a redireção antiga (`>/dev/null 2>&1`) engolia junto — e
-  # foi ali que a issue #1109 ficou seis versões invisível: o `sync-model-catalog`
-  # tomava 401 do scheduler todo dia, o `curl -f` saía diferente de zero e o
-  # crontab descartava saída E erro, então o catálogo ficava vazio sem que
-  # ninguém visse um sintoma. Agora o status continua no STDERR do `curl -fsS`
-  # (é o `-S` que o imprime) e, quando o comando falha, a linha acrescenta uma
-  # frase dizendo qual rota falhou e o que conferir — os dois no STDERR, que o
-  # `crond -f` entrega ao `docker logs` do scheduler. Em rodada saudável não há
-  # uma linha a mais: o `||` só dispara em falha.
-  # % é proibido aqui (crontab de vixie trata como início de stdin) e `$`/crase
-  # seriam reavaliados pelo sh do crond — nenhum dos dois aparece na mensagem.
+  # `>/dev/null` only in STDOUT: the response body is large and does not matter here.
+  # STDERR was what the old redirection (`>/dev/null 2>&1`) swallowed with it — and
+  # It was there that issue #1109 remained invisible for six versions:
+  # `sync-model-catalog` took 401 from the scheduler every day, `curl -f` came
+  # out non-zero and crontab discarded output E error, so the catalog was empty
+  # without anyone seeing a symptom. Now the status remains in `curl -fsS`'s
+  # STDERR (it is `-S` that prints it) and, when the command fails, the line adds a
+  # sentence saying which route failed and what to check — both in STDERR, which
+  # `crond -f` delivers to the scheduler's `docker logs`. In a healthy round there is no
+  # one more line: `||` only fires on failure.
+  # % is prohibited here (vixie's crontab treats it as the start of stdin) and
+  # `$`/crase would be reevaluated by crond's sh — neither appears in the message.
   printf '%s curl -fsS -m%s -H '"'"'@%s'"'"' "%s/%s" >/dev/null || echo "deskcomm-cron: FALHOU %s — veja o erro do curl logo acima; se for 401 ou 403, o segredo que este scheduler manda não é o que o app enxerga: confira INTERNAL_SECRET/INTERNAL_CRON_SECRET no .env e rode docker compose up -d --force-recreate app scheduler" >&2\n' \
     "$quando" "$timeout" "$AUTH_FILE" "$APP_ORIGIN" "$rota" "$rota" >> "$DESTINO"
 done

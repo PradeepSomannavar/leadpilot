@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -31,84 +31,75 @@ import {
   useOrgMemoryVersion,
   type OrgMemoryState,
   type OrgMemoryVersionMeta,
-  type OrigemDaMemoria,
+  type MemorySource,
 } from "@/hooks/ai/useOrgMemory";
 import { useT } from "@/hooks/i18n/useT";
-import { countPayloadTokens } from "@/lib/ai/estimativa-de-tokens";
-import { entradasVigentes, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
+import { countPayloadTokens } from "@/lib/ai/token-estimate";
+import { activeEntries, renderOrgMemory } from "@/lib/agent-engine/agent/org-memory";
 import {
-  definirLimiteDoPesoDaMemoria,
-  type ErroLimiteDoPeso,
-} from "@/app/actions/settings/definirLimiteDoPesoDaMemoria";
+  setMemoryWeightLimit,
+  type WeightLimitError,
+} from "@/app/actions/settings/setLimitOfMemoryWeight";
 import {
-  LIMITE_MAXIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_MINIMO_DO_PESO_DA_MEMORIA,
-  LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA,
+  MAX_MEMORY_WEIGHT_LIMIT,
+  MIN_MEMORY_WEIGHT_LIMIT,
+  RECOMMENDED_MEMORY_WEIGHT_LIMIT,
 } from "@/lib/schemas/settings";
 
-/**
- * Quais leituras da página FALHARAM (não: vieram vazias).
- *
- * #4171 — a tela tratava os dois casos igual e mostrava "Nenhuma versão
- * publicada ainda" em cima de um banco fora do ar. Cada falha é um estado
- * próprio, com a seção certa dizendo que não conseguiu LER.
- */
-export interface FalhasDeLeitura {
-  /** O ponteiro da versão ativa (ou a versão apontada) não pôde ser lido. */
+/** Which page reads failed, as opposed to returning empty results. */
+export interface ReadFailures {
+  /** The active-version pointer or the version it points to could not be read. */
   documento: boolean;
-  /** O histórico de versões não pôde ser lido. */
+  /** The version history could not be read. */
   versoes: boolean;
-  /** Os aprendizados não puderam ser lidos. */
+  /** The learned entries could not be read. */
   aprendizados: boolean;
 }
 
 interface Props {
   initialState: OrgMemoryState;
   /**
-   * O que a página não conseguiu LER — distinto de "não existe nada".
-   * Opcional: quem não informa falha não tem falha.
+   * What the page could not read, not what was missing.
+   * Optional: when the caller omits failures, assume there were none.
    */
-  falhasDeLeitura?: FalhasDeLeitura;
-  /** `YYYY-MM-DD` no fuso da organização — a régua de "vencida" do runtime. */
+  falhasDeLeitura?: ReadFailures;
+  /** `YYYY-MM-DD` in the organization's time zone, as used by the runtime to check expiry. */
   hoje: string;
-  /** O limite do aviso de peso desta organização (`limiteDoPesoDaMemoria`). */
+  /** The memory size warning threshold for this organization (`limiteDoPesoDaMemoria`). */
   limiteDoAviso: number;
   /**
-   * Quem pode mudar o limite, calculado no servidor com a MESMA regra de
-   * `definirLimiteDoPesoDaMemoria` — não `usePermission`, que libera o
-   * platform admin que a action recusa.
+   * Who can change the limit, determined on the server using the same rule as
+   * `definirLimiteDoPesoDaMemoria`, not the broader `usePermission` check.
    */
   podeEditarOLimite: boolean;
 }
 
 /**
- * O peso da memória em tokens, pela MESMA conta do runtime: `renderOrgMemory`
- * sobre o texto e os aprendizados ATIVOS e VIGENTES (`entradasVigentes`, no fuso
- * da organização). Aprendizado vencido ou arquivado não entra no prompt, e por
- * isso não pesa aqui.
+ * Memory size in tokens, calculated as in the runtime: `renderOrgMemory` on
+ * the text and active, unexpired entries (`entradasVigentes`, in the organization's time zone).
  */
-export function pesoDaMemoriaEmTokens(
+export function memoryWeightInTokens(
   content: string,
   entries: OrgMemoryState["entries"],
-  hoje: string,
+  today: string,
 ): number {
   return countPayloadTokens(
     renderOrgMemory({
       content: content.trim() === "" ? null : content,
-      entries: entradasVigentes(
+      entries: activeEntries(
         entries.filter((e) => e.status === "active"),
-        hoje,
+        today,
       ),
     }),
   );
 }
 
-/** Caracteres e tokens do texto, e o aviso de peso quando passa do limite. Só informa. */
-export function PesoDaMemoria({
+/** Show character and token counts and an informational warning above the size threshold. */
+export function MemoryWeight({
   content,
   entries,
-  hoje,
-  limite,
+  hoje: today,
+  limite: limit,
 }: {
   content: string;
   entries: OrgMemoryState["entries"];
@@ -116,16 +107,16 @@ export function PesoDaMemoria({
   limite: number;
 }) {
   const t = useT();
-  const tokens = pesoDaMemoriaEmTokens(content, entries, hoje);
+  const tokens = memoryWeightInTokens(content, entries, today);
   return (
     <div className="flex flex-col gap-1">
       <span className="text-xs text-muted-foreground" data-testid="memoria-peso">
-        {content.length} {t("caracteres")} · ≈{tokens} {t("tokens")}
+        {content.length} {t("characters")} · ≈{tokens} {t("tokens")}
       </span>
-      {tokens > limite ? (
+      {tokens > limit ? (
         <p className="text-xs text-warning-fg" data-testid="memoria-peso-aviso">
           {t(
-            "Este texto vai inteiro em toda resposta de todo agente, várias leituras por mensagem. Regra que vale para um agente só rende mais no prompt dele; o que tem prazo pode virar aprendizado com validade.",
+            "This text goes in full into every reply from every agent, read several times per message. A rule that applies to a single agent works better in that agent's prompt; anything with a deadline can become a learning with an expiry date.",
           )}
         </p>
       ) : null}
@@ -133,128 +124,116 @@ export function PesoDaMemoria({
   );
 }
 
-const ERROS_DO_LIMITE: Record<ErroLimiteDoPeso, string> = {
-  invalido: "Use um número inteiro de tokens dentro da faixa do campo.",
-  sessao: "Sua sessão expirou. Entre de novo.",
-  somente_leitura: "Acompanhamento somente leitura ou encerrado.",
-  sem_empresa: "Nenhuma empresa ativa.",
-  sem_permissao: "Só um administrador pode mudar esse limite.",
-  mfa: "Confirme a verificação em duas etapas nesta sessão.",
-  falha: "Não consegui salvar essa mudança agora.",
+const LIMIT_ERRORS: Record<WeightLimitError, string> = {
+  invalido: "Use a whole number of tokens within the field's range.",
+  sessao: "Your session expired. Sign in again.",
+  somente_leitura: "Read-only or closed follow-up.",
+  sem_empresa: "No active company.",
+  sem_permissao: "Only an administrator can change this limit.",
+  mfa: "Confirm two-step verification in this session.",
+  falha: "I couldn't save that change right now.",
 };
 
 /**
- * O limite em vigor do aviso de peso e a recomendação. Um administrador da
- * empresa escolhe o número; os outros só leem. O aviso continua só informando.
+ * Show the current size warning threshold and the recommended value. An organization
+ * admin sets it; everyone else can only view it. The warning remains informational.
  */
-export function LimiteDoAviso({
-  limite,
-  podeEditar,
-  onSalvo,
+export function NoticeLimit({
+  limite: limit,
+  podeEditar: canEdit,
+  onSalvo: onSaved,
 }: {
   limite: number;
   podeEditar: boolean;
-  onSalvo: (valor: number) => void;
+  onSalvo: (value: number) => void;
 }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
-  const [texto, setTexto] = React.useState(String(limite));
-  const [salvando, startTransition] = React.useTransition();
-  const recomendacao = (
+  const tagDoIdioma = useLanguageTag();
+  const [text, setText] = React.useState(String(limit));
+  const [saving, startTransition] = React.useTransition();
+  const recommendation = (
     <>
       <p className="text-xs text-muted-foreground">
-        {t("Recomendado:")} {LIMITE_RECOMENDADO_DO_PESO_DA_MEMORIA.toLocaleString(tagDoIdioma)} {t("tokens")}.{" "}
-        {t("A memória vai inteira em toda resposta de todo agente; o aviso só informa, nada é cortado.")}
+        {t("Recommended:")} {RECOMMENDED_MEMORY_WEIGHT_LIMIT.toLocaleString(tagDoIdioma)} {t("tokens")}.{" "}
+        {t("The memory goes in full into every reply from every agent; the warning only informs, nothing is cut.")}
       </p>
       <p className="text-xs text-muted-foreground">
-        {t("Vale para toda a empresa. Só administradores podem mudar.")}
+        {t("Applies to the whole company. Only administrators can change it.")}
       </p>
     </>
   );
 
-  if (!podeEditar) {
+  if (!canEdit) {
     return (
       <div className="flex flex-col gap-1">
         <p className="text-xs text-muted-foreground" data-testid="memoria-limite">
-          {t("Mostrar o aviso de peso acima de")} {limite.toLocaleString(tagDoIdioma)} {t("tokens")}
+          {t("Show the weight warning above")} {limit.toLocaleString(tagDoIdioma)} {t("tokens")}
         </p>
-        {recomendacao}
+        {recommendation}
       </div>
     );
   }
 
-  function salvar(e: React.FormEvent) {
+  function save(e: React.FormEvent) {
     e.preventDefault();
-    const valor = Number(texto);
+    const value = Number(text);
     startTransition(async () => {
-      const r = await definirLimiteDoPesoDaMemoria(valor);
+      const r = await setMemoryWeightLimit(value);
       if (r.ok) {
-        onSalvo(r.valor);
-        toast.success(t("Salvo"));
+        onSaved(r.valor);
+        toast.success(t("Saved"));
       } else {
-        toast.error(t(ERROS_DO_LIMITE[r.erro]));
+        toast.error(t(LIMIT_ERRORS[r.erro]));
       }
     });
   }
 
   return (
     <div className="flex flex-col gap-1">
-      <form onSubmit={salvar} className="flex flex-wrap items-center gap-2" data-testid="memoria-limite">
+      <form onSubmit={save} className="flex flex-wrap items-center gap-2" data-testid="memoria-limite">
         <Label htmlFor="memoria-limite-tokens" className="text-xs font-normal text-muted-foreground">
-          {t("Mostrar o aviso de peso acima de")}
+          {t("Show the weight warning above")}
         </Label>
         <Input
           id="memoria-limite-tokens"
           type="number"
           inputMode="numeric"
-          min={LIMITE_MINIMO_DO_PESO_DA_MEMORIA}
-          max={LIMITE_MAXIMO_DO_PESO_DA_MEMORIA}
+          min={MIN_MEMORY_WEIGHT_LIMIT}
+          max={MAX_MEMORY_WEIGHT_LIMIT}
           step={1}
           required
-          value={texto}
-          onChange={(e) => setTexto(e.target.value)}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
           className="w-28"
         />
         <span className="text-xs text-muted-foreground">{t("tokens")}</span>
-        <Button type="submit" size="sm" variant="outline" disabled={salvando || Number(texto) === limite}>
-          {salvando ? t("Salvando…") : t("Salvar")}
+        <Button type="submit" size="sm" variant="outline" disabled={saving || Number(text) === limit}>
+          {saving ? t("Saving…") : t("Save")}
         </Button>
       </form>
-      {recomendacao}
+      {recommendation}
     </div>
   );
 }
 
-/**
- * Data de CALENDÁRIO (`YYYY-MM-DD`) para a tela.
- *
- * `formatDate` converte instante — e "2026-10-26" lido como instante é meia-noite
- * UTC, que no Brasil aparece como 25/10 às 21h. O prazo do aprendizado é um dia,
- * não um momento: monta-se a data no calendário local, sem fuso no meio.
- */
-/**
- * Campo "Vale até" da linha. Grava ao SAIR do campo, e só se mudou: o navegador
- * emite um valor completo a cada segmento digitado ("0002-11-15" no primeiro
- * dígito do ano), e gravar a cada `onChange` salvava essa data pela metade e
- * tirava o foco no meio da digitação. A `key` de quem usa remonta o campo quando
- * o servidor devolve outro valor.
- */
-export function ValidadeDaLinha({
+/** Calendar date (`YYYY-MM-DD`) for display. */
+/** The row's "Valid until" field saves on blur only if the value changed. */
+export function RowValidity({
   id,
-  valor,
-  onSalvar,
+  valor: value,
+  onSalvar: onSave,
 }: {
   id: string;
   valor: string;
-  onSalvar: (dia: string) => void;
+  onSalvar: (date: string) => void;
 }) {
   return (
     <Input
       id={id}
       type="date"
-      defaultValue={valor}
+      defaultValue={value}
       onBlur={(e) => {
-        if (e.target.value !== valor) onSalvar(e.target.value);
+        if (e.target.value !== value) onSave(e.target.value);
       }}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
@@ -264,21 +243,21 @@ export function ValidadeDaLinha({
   );
 }
 
-export function formatDateOnly(dia: string, idioma: string): string {
-  const [ano, mes, diaDoMes] = dia.split("-").map(Number);
-  if (!ano || !mes || !diaDoMes) return dia;
-  // `new Date(2, …)` lê o ano 2 como 1902; setFullYear não reinterpreta.
-  const data = new Date(2000, mes - 1, diaDoMes);
-  data.setFullYear(ano);
-  return data.toLocaleDateString(idioma, {
+export function formatDateOnly(date: string, locale: string): string {
+  const [year, month, dayOfMonth] = date.split("-").map(Number);
+  if (!year || !month || !dayOfMonth) return date;
+  // `new Date(2, …)` interprets year 2 as 1902; setFullYear does not.
+  const data = new Date(2000, month - 1, dayOfMonth);
+  data.setFullYear(year);
+  return data.toLocaleDateString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
   });
 }
 
-function formatDate(iso: string, idioma: string): string {
-  return new Date(iso).toLocaleString(idioma, {
+function formatDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -287,56 +266,49 @@ function formatDate(iso: string, idioma: string): string {
   });
 }
 
-const SEM_FALHA_DE_LEITURA: FalhasDeLeitura = { documento: false, versoes: false, aprendizados: false };
+const NO_READ_FAILURES: ReadFailures = { documento: false, versoes: false, aprendizados: false };
 
 export function OrgMemoryClient({
   initialState,
-  falhasDeLeitura = SEM_FALHA_DE_LEITURA,
-  hoje,
-  limiteDoAviso,
-  podeEditarOLimite,
+  falhasDeLeitura: readFailures = NO_READ_FAILURES,
+  hoje: today,
+  limiteDoAviso: warningLimit,
+  podeEditarOLimite: canEditLimit,
 }: Props) {
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
-  // Exaustivo por tipo: uma origem nova no CHECK sem rótulo aqui para de compilar,
-  // em vez de a tela chamar de "manual" o que a IA anotou.
-  const rotuloDaOrigem: Record<OrigemDaMemoria, string> = {
+  // Exhaustive by type: a new source in the CHECK without a label here fails compilation
+  // rather than displaying an AI-generated entry as "manual".
+  const sourceLabel: Record<MemorySource, string> = {
     manual: t("manual"),
-    flywheel: t("aprendido automaticamente"),
-    agent: t("anotado pelo agente"),
+    flywheel: t("learned automatically"),
+    agent: t("noted by the agent"),
   };
   const { data, isError, isFetching, isFetchedAfterMount, refetch } = useOrgMemory(initialState);
   const document = data?.document ?? null;
   const versions = data?.versions ?? [];
   const entries = data?.entries ?? [];
-  // A releitura também pode falhar (a rota devolve 500 quando não consegue ler):
-  // aí não se sabe nada do que está salvo, e vale o mesmo aviso da página.
-  const falhouTudo = isError;
-  // `falhasDeLeitura` é uma FOTO do render do servidor e nunca muda sozinha.
-  // Depois que o cliente releu com sucesso (o "Tentar de novo", ou a releitura
-  // de entrada), quem manda é a releitura: sem isto o aviso ficava na tela para
-  // sempre, e uma lista vazia de verdade seguia dizendo "não consegui ler".
-  const releuComSucesso = isFetchedAfterMount && !isError;
-  const daPagina = releuComSucesso ? SEM_FALHA_DE_LEITURA : falhasDeLeitura;
-  const falhaDoDocumento = falhouTudo || daPagina.documento;
-  const falhaDasVersoes = falhouTudo || daPagina.versoes;
-  const falhaDosAprendizados = falhouTudo || daPagina.aprendizados;
-  const algumaFalha = falhaDoDocumento || falhaDasVersoes || falhaDosAprendizados;
+  // A refetch can fail too (the route returns 500 if it cannot read the data).
+  // In that case the saved state is unknown, so show the same page warning.
+  const allReadsFailed = isError;
+  // This prop is a snapshot of read failures from the server render and never updates on its own.
+  const refetchSucceeded = isFetchedAfterMount && !isError;
+  const serverReadFailures = refetchSucceeded ? NO_READ_FAILURES : readFailures;
+  const documentReadFailed = allReadsFailed || serverReadFailures.documento;
+  const versionHistoryReadFailed = allReadsFailed || serverReadFailures.versoes;
+  const entriesReadFailed = allReadsFailed || serverReadFailures.aprendizados;
+  const anyReadFailed = documentReadFailed || versionHistoryReadFailed || entriesReadFailed;
   const canPublish = usePermission("ai.memory.publish");
-  const [limite, setLimite] = React.useState(limiteDoAviso);
+  const [limit, setLimit] = React.useState(warningLimit);
 
   const [content, setContent] = React.useState(document?.content ?? "");
   const [historyTarget, setHistoryTarget] = React.useState<OrgMemoryVersionMeta | null>(null);
   const [showArchived, setShowArchived] = React.useState(false);
   /**
-   * Qual aprendizado está aberto (`null` = todos fechados). Mora aqui e não no
-   * `Accordion` porque o estado é da LISTA: um só aberto, e trocar de aba
-   * (ativos/arquivados) não pode deixar dois abertos. O aprendizado recém-criado
-   * NÃO abre sozinho — o toast "Aprendizado adicionado." é o aviso, e abrir uma
-   * linha que o servidor pode reordenar seria adivinhação; a pessoa abre a que
-   * quiser ler.
+   * Which entry is open (`null` means all are closed). Keep this state here rather
+   * than in `Accordion` because it belongs to the list.
    */
-  const [aprendizadoAberto, setAprendizadoAberto] = React.useState<string | null>(null);
+  const [openEntryId, setOpenEntryId] = React.useState<string | null>(null);
   const [formOpen, setFormOpen] = React.useState(false);
   const [title, setTitle] = React.useState("");
   const [body, setBody] = React.useState("");
@@ -348,7 +320,7 @@ export function OrgMemoryClient({
   const setValidity = useSetOrgMemoryEntryValidity();
   const versionDetail = useOrgMemoryVersion(historyTarget?.id ?? null);
 
-  // Sincroniza o textarea quando a versão ativa mudar sob nós (ex.: outro admin publicou).
+  // Sync the textarea when the active version changes externally (for example, another admin publishes).
   const lastSyncedRef = React.useRef(document?.version_id ?? null);
   React.useEffect(() => {
     if (document?.version_id !== lastSyncedRef.current) {
@@ -364,7 +336,7 @@ export function OrgMemoryClient({
     publish.mutate(content, {
       onSuccess: (res) => {
         toast.success(
-          `${t("Versão")} v${res.data.version_number} ${t("publicada — já vale para todos os agentes.")}`,
+          `${t("Version")} v${res.data.version_number} ${t("published — it already applies to all agents.")}`,
         );
       },
       onError: showApiError,
@@ -375,7 +347,7 @@ export function OrgMemoryClient({
     setContent(versionContent);
     setHistoryTarget(null);
     toast.info(
-      `${t("Conteúdo da")} v${versionNumber} ${t('carregado no editor. Clique em "Publicar versão" para confirmar.')}`,
+      `${t("Content of the")} v${versionNumber} ${t('loaded into the editor. Click "Publish version" to confirm.')}`,
     );
   }
 
@@ -386,7 +358,7 @@ export function OrgMemoryClient({
       { title: title.trim(), body: body.trim(), valid_until: validUntil || null },
       {
         onSuccess: () => {
-          toast.success(t("Aprendizado adicionado."));
+          toast.success(t("Learning added."));
           setTitle("");
           setBody("");
           setValidUntil("");
@@ -397,11 +369,11 @@ export function OrgMemoryClient({
     );
   }
 
-  function handleSetValidity(id: string, dia: string) {
+  function handleSetValidity(id: string, date: string) {
     setValidity.mutate(
-      { id, valid_until: dia || null },
+      { id, valid_until: date || null },
       {
-        onSuccess: () => toast.success(t("Validade atualizada.")),
+        onSuccess: () => toast.success(t("Expiration updated.")),
         onError: showApiError,
       },
     );
@@ -412,7 +384,7 @@ export function OrgMemoryClient({
       { id, status: next },
       {
         onSuccess: () => {
-          toast.success(next === "archived" ? t("Aprendizado arquivado.") : t("Aprendizado reativado."));
+          toast.success(next === "archived" ? t("Learning archived.") : t("Learning reactivated."));
         },
         onError: showApiError,
       },
@@ -423,18 +395,18 @@ export function OrgMemoryClient({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* #4171 — leitura falhou não é memória vazia. O aviso fica no topo, com a
-          mesma ação das outras telas de leitura quebrada: tentar de novo. */}
-      {algumaFalha && (
+      {/* #4171 — a failed read is not an empty memory. Show the warning at the
+          top with the same action as other read failures: retry. */}
+      {anyReadFailed && (
         <Card
           className="border-destructive/40 p-4"
           role="alert"
           data-testid="memoria-leitura-falhou"
         >
-          <h2 className="font-medium">{t("Não consegui ler a memória agora")}</h2>
+          <h2 className="font-medium">{t("I couldn't read the memory right now")}</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             {t(
-              "A página não conseguiu buscar o que está salvo — isso não quer dizer que a memória esteja vazia, e os agentes continuam usando o que já foi publicado. Tente de novo em instantes.",
+              "The page couldn't fetch what's saved — that doesn't mean the memory is empty, and the agents keep using what has already been published. Try again in a moment.",
             )}
           </p>
           <Button
@@ -445,7 +417,7 @@ export function OrgMemoryClient({
             disabled={isFetching}
             data-testid="memoria-tentar-de-novo"
           >
-            {isFetching ? t("Tentando…") : t("Tentar de novo")}
+            {isFetching ? t("Trying…") : t("Try again")}
           </Button>
         </Card>
       )}
@@ -453,24 +425,24 @@ export function OrgMemoryClient({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>{t("Documento da organização")}</CardTitle>
+              <CardTitle>{t("Organization document")}</CardTitle>
               <CardDescription>
                 {t(
-                  'O texto-base que qualquer agente de IA lê antes de responder — como a "política da casa" que todo atendente novo teria que decorar.',
+                  'The base text every AI agent reads before responding — like the "house policy" every new agent would have to memorize.',
                 )}
               </CardDescription>
             </div>
             {document ? (
               <Badge variant="success">
-                v{document.version_number} {t("ativa")}
+                v{document.version_number} {t("active")}
               </Badge>
-            ) : falhaDoDocumento ? (
-              // Não é "nada publicado": é "não deu para ler".
+            ) : documentReadFailed ? (
+              // This is "could not read", not "nothing published".
               <Badge variant="neutral" data-testid="memoria-documento-falha">
-                {t("Não consegui ler a versão ativa")}
+                {t("I couldn't read the active version")}
               </Badge>
             ) : (
-              <Badge variant="neutral">{t("Nenhuma versão publicada ainda")}</Badge>
+              <Badge variant="neutral">{t("No version published yet")}</Badge>
             )}
           </div>
         </CardHeader>
@@ -479,33 +451,33 @@ export function OrgMemoryClient({
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={t(
-              "Ex.: Nunca prometa desconto sem confirmar com um humano. Horário de atendimento: 9h–18h, seg-sex. Sempre chame o cliente pelo primeiro nome.",
+              "E.g.: Never promise a discount without confirming with a human. Support hours: 9am–6pm, Mon-Fri. Always call the client by their first name.",
             )}
             className="min-h-[220px] font-mono text-[13px]"
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-col gap-2">
-              <PesoDaMemoria content={content} entries={entries} hoje={hoje} limite={limite} />
-              <LimiteDoAviso limite={limite} podeEditar={podeEditarOLimite} onSalvo={setLimite} />
+              <MemoryWeight content={content} entries={entries} hoje={today} limite={limit} />
+              <NoticeLimit limite={limit} podeEditar={canEditLimit} onSalvo={setLimit} />
             </div>
             <div className="flex items-center gap-2">
               {!canPublish && (
                 <span className="text-xs text-muted-foreground">
-                  {t("Somente admins podem publicar uma nova versão.")}
+                  {t("Only admins can publish a new version.")}
                 </span>
               )}
               <Button
                 onClick={handlePublish}
                 disabled={!canSubmitPublish || publish.isPending}
               >
-                {publish.isPending ? t("Publicando…") : t("Publicar versão")}
+                {publish.isPending ? t("Publishing…") : t("Publish version")}
               </Button>
             </div>
           </div>
 
           {versions.length > 0 ? (
             <div className="mt-4 border-t border-border pt-3">
-              <p className="mb-2 text-xs font-medium text-muted-foreground">{t("Histórico de versões")}</p>
+              <p className="mb-2 text-xs font-medium text-muted-foreground">{t("Version history")}</p>
               <ul className="flex flex-col gap-1">
                 {versions.map((v) => (
                   <li key={v.id}>
@@ -518,7 +490,7 @@ export function OrgMemoryClient({
                       <span className="text-xs text-muted-foreground">{formatDate(v.created_at, tagDoIdioma)}</span>
                       {document?.version_id === v.id && (
                         <Badge variant="success" className="text-[10px]">
-                          {t("ativa")}
+                          {t("active")}
                         </Badge>
                       )}
                     </button>
@@ -526,12 +498,12 @@ export function OrgMemoryClient({
                 ))}
               </ul>
             </div>
-          ) : falhaDasVersoes ? (
+          ) : versionHistoryReadFailed ? (
             <p
               className="mt-4 border-t border-border pt-3 text-xs text-muted-foreground"
               data-testid="memoria-versoes-falha"
             >
-              {t("Não consegui ler o histórico de versões agora.")}
+              {t("I couldn't read the version history right now.")}
             </p>
           ) : null}
         </CardContent>
@@ -541,15 +513,15 @@ export function OrgMemoryClient({
         <CardHeader>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <CardTitle>{t("Aprendizados")}</CardTitle>
+              <CardTitle>{t("Learnings")}</CardTitle>
               <CardDescription>
                 {t(
-                  "Fatos e correções pontuais que os agentes também levam em conta — adicionados à mão ou aprendidos automaticamente pelo sistema a partir de conversas reais.",
+                  "Specific facts and corrections the agents also take into account — added by hand or learned automatically by the system from real conversations.",
                 )}
               </CardDescription>
             </div>
             <Button variant="secondary" size="sm" onClick={() => setFormOpen((v) => !v)}>
-              <Plus /> {t("Novo aprendizado")}
+              <Plus /> {t("New learning")}
             </Button>
           </div>
         </CardHeader>
@@ -560,29 +532,29 @@ export function OrgMemoryClient({
               className="flex flex-col gap-3 rounded-md border border-border bg-surface-elevated p-4"
             >
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="entry-title">{t("Título")}</Label>
+                <Label htmlFor="entry-title">{t("Title")}</Label>
                 <Input
                   id="entry-title"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder={t("Ex.: Não oferecer frete grátis no primeiro contato")}
+                  placeholder={t("E.g.: Don't offer free shipping on the first contact")}
                   maxLength={200}
                   required
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="entry-body">{t("O que o agente deve saber")}</Label>
+                <Label htmlFor="entry-body">{t("What the agent should know")}</Label>
                 <Textarea
                   id="entry-body"
                   value={body}
                   onChange={(e) => setBody(e.target.value)}
-                  placeholder={t("Descreva a regra ou o aprendizado em texto simples.")}
+                  placeholder={t("Describe the rule or learning in plain text.")}
                   className="min-h-[100px]"
                   required
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="entry-valid-until">{t("Vale até (opcional)")}</Label>
+                <Label htmlFor="entry-valid-until">{t("Valid until (optional)")}</Label>
                 <Input
                   id="entry-valid-until"
                   type="date"
@@ -592,16 +564,16 @@ export function OrgMemoryClient({
                 />
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "Sem data, o aprendizado vale para sempre. Com data, ele sai sozinho da conversa dos agentes depois desse dia — é assim que a programação da semana ou o cardápio do dia deixam de valer.",
+                    "Without a date, the learning applies forever. With a date, it drops out of the agents' conversation on its own after that day — that's how the week's schedule or the day's menu stops applying.",
                   )}
                 </p>
               </div>
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="ghost" size="sm" onClick={() => setFormOpen(false)}>
-                  {t("Cancelar")}
+                  {t("Cancel")}
                 </Button>
                 <Button type="submit" size="sm" disabled={createEntry.isPending}>
-                  {createEntry.isPending ? t("Salvando…") : t("Salvar aprendizado")}
+                  {createEntry.isPending ? t("Saving…") : t("Save learning")}
                 </Button>
               </div>
             </form>
@@ -613,31 +585,31 @@ export function OrgMemoryClient({
               onClick={() => setShowArchived((v) => !v)}
               className="self-start text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
             >
-              {showArchived ? t("Ver aprendizados ativos") : t("Ver aprendizados arquivados")}
+              {showArchived ? t("View active learnings") : t("View archived learnings")}
             </button>
           )}
 
-          {falhaDosAprendizados && entries.length === 0 ? (
-            // Antes, este ramo caía em "Nenhum aprendizado ainda" — a lista vazia
-            // por falha de leitura virava a afirmação de que nada foi ensinado.
+          {entriesReadFailed && entries.length === 0 ? (
+            // This branch used to show "No learned entries yet", incorrectly
+            // treating a read failure as evidence that nothing had been taught.
             <p
               className="rounded-md border border-dashed border-destructive/40 p-4 text-sm text-muted-foreground"
               data-testid="memoria-aprendizados-falha"
             >
               {t(
-                "Não consegui ler os aprendizados agora. O que já está salvo continua valendo para os agentes.",
+                "I couldn't read the learnings right now. What's already saved still applies to the agents.",
               )}
             </p>
           ) : visibleEntries.length === 0 ? (
             <p className="rounded-md border border-dashed border-border p-4 text-sm text-muted-foreground">
               {showArchived
-                ? t("Nenhum aprendizado arquivado.")
+                ? t("No archived learnings.")
                 : t(
-                    'Nenhum aprendizado ainda. Use "+ Novo aprendizado" para ensinar algo que os agentes devem lembrar em toda conversa — ou aguarde o sistema sugerir aprendizados automaticamente a partir do atendimento real.',
+                    'No learnings yet. Use "+ New learning" to teach something the agents should remember in every conversation — or wait for the system to automatically suggest learnings from real support interactions.',
                   )}
             </p>
           ) : (
-            <Accordion value={aprendizadoAberto} onValueChange={setAprendizadoAberto}>
+            <Accordion value={openEntryId} onValueChange={setOpenEntryId}>
               {visibleEntries.map((entry) => (
                 <AccordionItem
                   key={entry.id}
@@ -646,7 +618,7 @@ export function OrgMemoryClient({
                     <>
                       <span className="font-medium">{entry.title}</span>
                       <Badge variant={entry.source === "manual" ? "neutral" : "info"} className="text-[10px]">
-                        {rotuloDaOrigem[entry.source]}
+                        {sourceLabel[entry.source]}
                       </Badge>
                       <span className="ml-auto text-xs text-muted-foreground">
                         {formatDate(entry.created_at, tagDoIdioma)}
@@ -658,19 +630,19 @@ export function OrgMemoryClient({
                   <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
                     <div className="flex flex-col gap-1">
                       <Label htmlFor={`entry-validade-${entry.id}`} className="text-xs">
-                        {t("Vale até")}
+                        {t("Valid until")}
                       </Label>
                       <div className="flex flex-wrap items-center gap-2">
-                        <ValidadeDaLinha
+                        <RowValidity
                           key={`${entry.id}-${entry.valid_until ?? ""}`}
                           id={`entry-validade-${entry.id}`}
                           valor={entry.valid_until ?? ""}
-                          onSalvar={(dia) => handleSetValidity(entry.id, dia)}
+                          onSalvar={(date) => handleSetValidity(entry.id, date)}
                         />
                         <Badge variant={entry.valid_until ? "info" : "neutral"} className="text-[10px]">
                           {entry.valid_until
-                            ? `${t("vale até")} ${formatDateOnly(entry.valid_until, tagDoIdioma)}`
-                            : t("sem prazo")}
+                            ? `${t("valid until")} ${formatDateOnly(entry.valid_until, tagDoIdioma)}`
+                            : t("no end date")}
                         </Badge>
                       </div>
                     </div>
@@ -685,11 +657,11 @@ export function OrgMemoryClient({
                     >
                       {entry.status === "active" ? (
                         <>
-                          <Archive /> {t("Arquivar")}
+                          <Archive /> {t("Archive")}
                         </>
                       ) : (
                         <>
-                          <ArrowsClockwise /> {t("Reativar")}
+                          <ArrowsClockwise /> {t("Reactivate")}
                         </>
                       )}
                     </Button>
@@ -705,14 +677,14 @@ export function OrgMemoryClient({
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>
-              {t("Versão")} v{historyTarget?.version_number}
+              {t("Version")} v{historyTarget?.version_number}
             </DialogTitle>
             <DialogDescription>
-              {historyTarget ? `${t("Publicada em")} ${formatDate(historyTarget.created_at, tagDoIdioma)}` : null}
+              {historyTarget ? `${t("Published on")} ${formatDate(historyTarget.created_at, tagDoIdioma)}` : null}
             </DialogDescription>
           </DialogHeader>
           {versionDetail.isLoading ? (
-            <p className="text-sm text-muted-foreground">{t("Carregando…")}</p>
+            <p className="text-sm text-muted-foreground">{t("Loading…")}</p>
           ) : (
             <pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap rounded-md border border-border bg-surface-elevated p-4 font-mono text-[13px]">
               {versionDetail.data?.content}
@@ -727,7 +699,7 @@ export function OrgMemoryClient({
                 handleRestore(versionDetail.data.content, versionDetail.data.version_number)
               }
             >
-              {t("Restaurar como nova versão")}
+              {t("Restore as new version")}
             </Button>
           </DialogFooter>
         </DialogContent>

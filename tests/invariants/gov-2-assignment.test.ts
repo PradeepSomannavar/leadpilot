@@ -9,13 +9,6 @@ import {
   sql,
 } from "./gov-helpers";
 
-/**
- * Eixo 2 — Atribuição (spec 13 §1; fase que fecha: G3).
- * docs/specs/13-spec-governanca-atendimento.md — dor: "lead/conversa sem
- * registro de quem atende; card sem responsável". Estado atual inventariado
- * na spec 13 §2 (assigned_to_user_id / owner_user_id).
- */
-
 beforeAll(() => {
   seedGov();
 });

@@ -1,13 +1,8 @@
-/**
- * GET /api/v1/admin/incidents/[id] (S-11.11)
- *
- * Returns incident detail + tenant info + audit trail.
- * Requires platform admin.
- */
+/** GET /api/v1/admin/incidents/[id] (S-11.11) */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 
-import { falhaDaEscritaDePlatformAdmin, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
+import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
@@ -23,7 +18,7 @@ export async function GET(
   try {
     adminCtx = await requirePlatformAdmin();
   } catch (err) {
-    return falhaDaEscritaDePlatformAdmin(err, requestId);
+    return platformAdminWriteFailure(err, requestId);
   }
 
   const admin = createAdminClient();
@@ -73,8 +68,6 @@ export async function GET(
   });
 
   // `ok()` já embrulha em `{ data }`. Passar `{ data: shaped }` gerava
-  // `{ data: { data: shaped } }`, e a tela de detalhe lia `body.data` esperando
-  // o incidente: `created_at` vinha undefined e `formatDistanceToNow(new
-  // Date(undefined))` derrubava a página no error boundary, sempre.
+  // `{ data: { data:
   return ok(shaped, { requestId });
 }

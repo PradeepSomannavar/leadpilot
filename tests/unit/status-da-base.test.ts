@@ -1,16 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { resumirBase } from "@/components/ai/StatusDaBase";
+import { summarizeKnowledgeBase } from "@/components/ai/StatusDaBase";
 
-/**
- * O cartão "Estado da base de conhecimento" (recorte do #1130, de @vgamkt) conta
- * a partir da lista de materiais que a tela do acervo já tem — sem rota própria.
- * Arquivado não conta: não é consultado por assistente nenhum.
- */
 describe("resumirBase", () => {
   it("conta prontos, preparando e com erro — e ignora arquivados", () => {
     expect(
-      resumirBase([
+      summarizeKnowledgeBase([
         { status: "ready", last_index_status: "success" },
         { status: "ready", last_index_status: "indexando" },
         { status: "ready", last_index_status: "failed" },

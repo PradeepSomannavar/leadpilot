@@ -1,21 +1,21 @@
 import { redirect } from "next/navigation";
 
-import { CabecalhoDaSubTela } from "@/components/settings/CabecalhoDaSubTela";
+import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { ModelosDeProposta } from "./_client";
+import { ProposalTemplates } from "./_client";
 
-export const metadata = { title: "Modelos de proposta" };
+export const metadata = { title: "Proposal templates" };
 
-export default async function ModelosDePropostaPage() {
+export default async function ProposalTemplatesPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
   return (
     <>
       <div className="mx-auto w-full max-w-3xl px-6 pt-6">
-        <CabecalhoDaSubTela idioma={user.idioma} />
+        <SubpageHeader idioma={user.idioma} />
       </div>
-      <ModelosDeProposta />
+      <ProposalTemplates />
     </>
   );
 }

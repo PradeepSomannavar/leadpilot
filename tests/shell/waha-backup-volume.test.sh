@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
-# Prova de `volume_waha_data` e `tar_tem_sessao` (_common.sh) — o volume que
-# backup.sh e restore.sh montam para salvar e restaurar as sessões do WhatsApp —
-# e da ponta que decide se o snapshot presta (backup.sh).
+# Test of `volume_waha_data` and `tar_tem_sessao` (_common.sh) — the volume
+# that backup.sh and restore.sh set up to save and restore WhatsApp
+# sessions — and the end that decides whether the snapshot is useful (backup.sh).
 #
 #   bash tests/shell/waha-backup-volume.test.sh
 #
-# Duas regressões, medidas na issue #1438:
+# Two regressions, measured in issue #1438:
 #
-#  1. `docker compose config --volumes` devolve o nome LÓGICO (`waha-data`) e o
-#     volume real tem o prefixo do projeto (`deskcommcrm_waha-data`). Montar o
-#     lógico cria um volume global VAZIO: o .tgz sai com ~87 bytes.
-#  2. `.Name` só responde por volume NOMEADO. Num bind de pasta do host ele vem
-#     vazio — e aí o nome lógico volta pela porta dos fundos. E, mesmo com o
-#     volume certo, um .tgz vazio passa no `tar tzf` (código 0): o passo
-#     anunciava "✓ sessões WhatsApp salvas" sobre um arquivo sem nada dentro.
+#  1. `docker compose config --volumes` returns the LOGICAL name (`waha-data`) and the
+#     actual volume has the project prefix (`deskcommcrm_waha-data`). Mounting
+#     the logical creates an EMPTY global volume: the .tgz comes out with ~87 bytes.
+#  2. `.Name` only responds to NAMED volume. In a host folder bind it comes
+#     empty — and then the logical name goes back through the back door. And, even
+#     with the right volume, an empty .tgz passes through `tar tzf` (code 0): the
+#     step announced "✓ sessões WhatsApp salvas" over a file with nothing inside.
 #
-# A ponta roda o backup.sh inteiro num projeto de mentira, com um dublê de
-# docker que reproduz a semântica que importa: volume nomeado que não existe é
-# criado VAZIO e bind monta a pasta do host. Nada aqui toca a máquina de quem
-# roda — nem o stack do CRM.
+# The tip runs the entire backup.sh in a fake project, with a test double
+# docker which reproduces the semantics that matter: named volume that does not exist is
+# created EMPTY and bind mounts the host folder. Nothing here
+# touches the machine of the person running it — not even the CRM stack.
 set -uo pipefail
 unset COMPOSE_PROJECT_NAME
 
@@ -28,7 +28,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
 FAILS=0
-check() {  # check <descrição> <comando...>
+check() {  # check <description> <command...>
   if "${@:2}"; then printf '  ✓ %s\n' "$1"; else printf '  ✗ %s\n' "$1"; FAILS=$((FAILS + 1)); fi
 }
 igual() { [ "$1" = "$2" ] || { printf '    esperado %s, veio %s\n' "$2" "$1"; return 1; }; }
@@ -36,12 +36,12 @@ contem() { grep -qF -- "$2" "$1" || { printf '    não achei %s em %s\n' "$2" "$
 nao_contem() { grep -qF -- "$2" "$1" && { printf '    %s apareceu em %s\n' "$2" "$1"; return 1; }; return 0; }
 snapshot_tem() { tar tzf "$1" 2>/dev/null | grep -qxF "./noweb/waha.sqlite3"; }
 
-# ── Dublê de docker ──────────────────────────────────────────────────────────
-# Responde o que o kit pergunta (contêiner do waha e a montagem /app/.sessions,
-# no formato TIPO|NOME|ORIGEM) e, no `docker run` do snapshot, monta a mesma
-# coisa que o docker real montaria: bind → a pasta do host; volume nomeado →
-# $VOLSTORE/<nome>, criado vazio quando não existe (o defeito da issue nasce
-# aqui). $WAHA_ID e $WAHA_MONTAGEM entram por ambiente em cada cenário.
+# ── docker's test double ───────────────────────────── ─────────────────────────────
+# Answers the kit's queries (waha container and /app/.sessions
+# mount, in TIPO|NOME|ORIGEM format), and mounts the snapshot's
+# `docker run` as real docker would: bind → host directory; named volume →
+# $VOLSTORE/<name>, created empty when it does not exist (the issue's defect arises
+# here). $WAHA_ID and $WAHA_MONTAGEM enter per environment in each scenario.
 export VOLSTORE="$WORK/volumes" DUBLE_LOG="$WORK/docker.log"
 mkdir -p "$WORK/bin" "$VOLSTORE" "$WORK/sessoes/noweb" "$VOLSTORE/deskcommcrm_waha-data/noweb"
 cat > "$WORK/bin/docker" <<'STUB'
@@ -81,7 +81,7 @@ STUB
 chmod +x "$WORK/bin/docker"
 PATH="$WORK/bin:$PATH"
 
-volume_de() {  # volume_de <PROJECT_DIR> → o volume que backup/restore montariam
+volume_de() {  # volume_de <PROJECT_DIR> → the volume that backup/restore would mount
   ( PROJECT_DIR="$1"; source "$KIT_DIR/_common.sh"; volume_waha_data )
 }
 tem_sessao() { ( source "$KIT_DIR/_common.sh"; tar_tem_sessao "$1" ); }
@@ -117,36 +117,36 @@ printf '%s\n' 'SUPABASE_DB_URL="postgresql://postgres:senha@db.exemplo.supabase.
 head -c 4096 /dev/urandom > "$WORK/sessoes/noweb/waha.sqlite3"
 head -c 4096 /dev/urandom > "$VOLSTORE/deskcommcrm_waha-data/noweb/waha.sqlite3"
 
-backup() {  # backup <arquivo-de-saída> [WAHA_ID] [WAHA_MONTAGEM]
+backup() {  # backup <output-file> [WAHA_ID] [WAHA_MONTAGEM]
   rm -f "$PROJ"/backups/waha-*.tgz
   ( cd "$PROJ" && WAHA_ID="${2:-}" WAHA_MONTAGEM="${3:-}" bash "$KIT_DIR/backup.sh" ) > "$1" 2>&1
 }
 snapshot() { ls "$PROJ"/backups/waha-*.tgz 2>/dev/null | head -1 || true; }
 
-# Bind de pasta do host: o volume do .Name não existe, o que existe é a pasta.
+# Host folder bind: the .Name volume does not exist, what exists is the folder.
 : > "$DUBLE_LOG"
 backup "$WORK/saida-bind.txt" abc123 "bind||$WORK/sessoes"
 check "bind: o snapshot sai com o arquivo de sessão que está no host" \
   snapshot_tem "$(snapshot)"
 check "bind: não é o tar de um diretório vazio" \
   bash -c '[ -n "$1" ] && [ "$(wc -c < "$1")" -gt 1000 ]' _ "$(snapshot)"
-check "bind: o passo não anunciou vazio" nao_contem "$WORK/saida-bind.txt" "saiu VAZIO"
+check "bind: o passo não anunciou vazio" nao_contem "$WORK/saida-bind.txt" "the sessions snapshot came out EMPTY"
 check "bind: a pasta do host foi a montagem levada ao docker" contem "$DUBLE_LOG" "$WORK/sessoes:/data:ro"
 
-# Volume nomeado com o prefixo do projeto: é o defeito original da issue.
+# Volume named with project prefix: is the original defect of the issue.
 : > "$DUBLE_LOG"
 backup "$WORK/saida-volume.txt" abc123 'volume|deskcommcrm_waha-data|'
 check "volume nomeado: monta o nome com o prefixo, não o waha-data do compose" \
   contem "$DUBLE_LOG" "deskcommcrm_waha-data:/data:ro"
 check "volume nomeado: o snapshot sai com o arquivo de sessão real" snapshot_tem "$(snapshot)"
 
-# Contêiner fora do ar e nenhum volume físico com esse nome: o docker criaria um
-# vazio e o tar arquivaria o vazio — o defeito de hoje. Aqui o vazio é RECUSADO.
+# Container down and no physical volume with that name: docker would create a
+# void and tar would archive the void — today's defect. Here the void is REFUSED.
 backup "$WORK/saida-vazio.txt"
 check "volume fantasma: o vazio não entra como waha-*.tgz" \
   bash -c '! ls "$1"/backups/waha-*.tgz >/dev/null 2>&1' _ "$PROJ"
 check "volume fantasma: o aviso diz que o pareamento do WhatsApp não foi salvo" \
-  contem "$WORK/saida-vazio.txt" "saiu VAZIO"
+  contem "$WORK/saida-vazio.txt" "This backup does NOT save the WhatsApp pairing"
 check "volume fantasma: o .parcial não fica para trás" \
   bash -c '! ls "$1"/backups/.waha-*.parcial >/dev/null 2>&1' _ "$PROJ"
 check "volume fantasma: o backup do banco segue e o passo termina bem" \

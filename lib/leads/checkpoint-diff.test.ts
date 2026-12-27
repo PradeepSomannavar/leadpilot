@@ -1,15 +1,8 @@
-/**
- * Wave 3 (2.4) — curadoria da timeline: diff, nunca snapshot.
- *
- * O teto do orquestrador é 12 atividades por lead por dia de simulação. Quem
- * garante isso não é a UI colapsando linhas: é este filtro recusando o que não
- * muda o que alguém faria a seguir.
- */
 import { describe, it, expect } from "vitest";
 
 import { diffCheckpoint, type CheckpointContent } from "./checkpoint-diff";
 
-const vazio = (over: Partial<CheckpointContent> = {}): CheckpointContent => ({
+const empty = (over: Partial<CheckpointContent> = {}): CheckpointContent => ({
   commitments: [],
   objections: [],
   next_action: null,
@@ -17,152 +10,142 @@ const vazio = (over: Partial<CheckpointContent> = {}): CheckpointContent => ({
   ...over,
 });
 
-describe("o que ENTRA na timeline", () => {
-  it("objeção nova", () => {
-    const r = diffCheckpoint(vazio(), vazio({ objections: ["preço acima do orçamento"] }));
+describe("what ENTERS the timeline", () => {
+  it("new objection", () => {
+    const r = diffCheckpoint(empty(), empty({ objections: ["preço acima do orçamento"] }));
     expect(r.emit).toBe(true);
     expect(r.addedObjections).toEqual(["preço acima do orçamento"]);
-    expect(r.reason).toBe("Nova objeção: preço acima do orçamento");
+    expect(r.reason).toBe("New objection: preço acima do orçamento");
   });
 
-  it("compromisso novo", () => {
-    const r = diffCheckpoint(vazio(), vazio({ commitments: ["retorna terça"] }));
+  it("new commitment", () => {
+    const r = diffCheckpoint(empty(), empty({ commitments: ["retorna terça"] }));
     expect(r.emit).toBe(true);
-    expect(r.reason).toBe("Novo compromisso: retorna terça");
+    expect(r.reason).toBe("New appointment: retorna terça");
   });
 
-  it("próxima ação mudou", () => {
+  it("next action changed", () => {
     const r = diffCheckpoint(
-      vazio({ next_action: "aguardar resposta" }),
-      vazio({ next_action: "enviar proposta" }),
+      empty({ next_action: "aguardar resposta" }),
+      empty({ next_action: "enviar proposta" }),
     );
     expect(r.emit).toBe(true);
     expect(r.nextActionChanged).toBe(true);
-    expect(r.reason).toBe("Próxima ação: enviar proposta");
+    expect(r.reason).toBe("Next action: enviar proposta");
   });
 
-  it("vários fatos novos entram numa linha só, não em três", () => {
+  it("multiple new facts enter one row, not three", () => {
     const r = diffCheckpoint(
-      vazio(),
-      vazio({
+      empty(),
+      empty({
         objections: ["prazo longo"],
         commitments: ["envia documento"],
         next_action: "ligar amanhã",
       }),
     );
     expect(r.reason).toBe(
-      "Nova objeção: prazo longo · Novo compromisso: envia documento · Próxima ação: ligar amanhã",
+      "New objection: prazo longo · New appointment: envia documento · Next action: ligar amanhã",
     );
   });
 });
 
-describe("o que FICA DE FORA (o ponto do 2.4)", () => {
-  it("só o resumo reescrito: a IA resumindo de novo não é fato novo", () => {
+describe("what STAYS OUT (section 2.4)", () => {
+  it("rewritten summary only: AI summarizing again is not a new fact", () => {
     const r = diffCheckpoint(
-      vazio({ objections: ["preço"], rolling_summary: "cliente avaliando" }),
-      vazio({ objections: ["preço"], rolling_summary: "cliente segue avaliando, citou concorrente" }),
+      empty({ objections: ["price"], rolling_summary: "cliente avaliando" }),
+      empty({ objections: ["price"], rolling_summary: "cliente segue avaliando, citou concorrente" }),
     );
     expect(r.emit).toBe(false);
-    expect(r.reason).toContain("só reescreveu o resumo");
+    expect(r.reason).toContain("only rewrote the summary — doesn't change what to do next");
   });
 
-  it("repetir a MESMA objeção do turno anterior não entra", () => {
+  it("repeated SAME objection from previous turn stays out", () => {
     const r = diffCheckpoint(
-      vazio({ objections: ["preço acima do orçamento"] }),
-      vazio({ objections: ["preço acima do orçamento"] }),
-    );
-    expect(r.emit).toBe(false);
-  });
-
-  it("mesma objeção com espaçamento/caixa diferentes continua sendo a mesma", () => {
-    const r = diffCheckpoint(
-      vazio({ objections: ["Preço acima do orçamento"] }),
-      vazio({ objections: ["  preço   ACIMA do orçamento "] }),
+      empty({ objections: ["preço acima do orçamento"] }),
+      empty({ objections: ["preço acima do orçamento"] }),
     );
     expect(r.emit).toBe(false);
   });
 
-  it("mesma próxima ação repetida não entra", () => {
+  it("same objection with different whitespace/case remains the same", () => {
     const r = diffCheckpoint(
-      vazio({ next_action: "enviar proposta" }),
-      vazio({ next_action: "enviar proposta" }),
+      empty({ objections: ["Preço acima do orçamento"] }),
+      empty({ objections: ["  preço   ACIMA do orçamento "] }),
     );
     expect(r.emit).toBe(false);
   });
 
-  it("próxima ação esvaziada não vira atividade — sumir não é decidir", () => {
-    const r = diffCheckpoint(vazio({ next_action: "enviar proposta" }), vazio({ next_action: null }));
+  it("repeated same next action stays out", () => {
+    const r = diffCheckpoint(
+      empty({ next_action: "enviar proposta" }),
+      empty({ next_action: "enviar proposta" }),
+    );
     expect(r.emit).toBe(false);
   });
 
-  it("checkpoint inteiro vazio (turno que não apurou nada) não entra", () => {
-    expect(diffCheckpoint(null, vazio()).emit).toBe(false);
-    expect(diffCheckpoint(vazio(), vazio()).emit).toBe(false);
+  it("cleared next action creates no activity: disappearance is not decision", () => {
+    const r = diffCheckpoint(empty({ next_action: "enviar proposta" }), empty({ next_action: null }));
+    expect(r.emit).toBe(false);
   });
 
-  it("item repetido DENTRO do mesmo checkpoint conta uma vez", () => {
-    const r = diffCheckpoint(vazio(), vazio({ objections: ["preço", "Preço", " preço "] }));
-    expect(r.addedObjections).toEqual(["preço"]);
+  it("entirely empty checkpoint (turn finding nothing) stays out", () => {
+    expect(diffCheckpoint(null, empty()).emit).toBe(false);
+    expect(diffCheckpoint(empty(), empty()).emit).toBe(false);
   });
 
-  it("string vazia não vira objeção", () => {
-    const r = diffCheckpoint(vazio(), vazio({ objections: ["", "   "] }));
+  it("duplicate item WITHIN checkpoint counts once", () => {
+    const r = diffCheckpoint(empty(), empty({ objections: ["price", "Price", "Price"] }));
+    expect(r.addedObjections).toEqual(["price"]);
+  });
+
+  it("empty string is not an objection", () => {
+    const r = diffCheckpoint(empty(), empty({ objections: ["", "   "] }));
     expect(r.emit).toBe(false);
   });
 });
 
-describe("primeiro checkpoint", () => {
-  it("com fato novo, entra", () => {
-    expect(diffCheckpoint(null, vazio({ objections: ["quer desconto"] })).emit).toBe(true);
+describe("first checkpoint", () => {
+  it("with new fact, enters timeline", () => {
+    expect(diffCheckpoint(null, empty({ objections: ["quer desconto"] })).emit).toBe(true);
   });
 
-  it("sem fato novo, não entra — 'a IA começou a pensar' não é evento", () => {
-    const r = diffCheckpoint(null, vazio({ rolling_summary: "primeira conversa" }));
+  it("without new fact, stays out: AI starting to think is not an event", () => {
+    const r = diffCheckpoint(null, empty({ rolling_summary: "primeira conversa" }));
     expect(r.emit).toBe(false);
-    expect(r.reason).toContain("primeiro checkpoint");
+    expect(r.reason).toContain("first checkpoint without a commitment, objection, or next action");
   });
 });
 
-/**
- * O teto de 12 atividades/lead/dia conta apenas `actor_kind` de MÁQUINA
- * (`ai`, `system`, `rule`). Humano e contato ficam fora.
- *
- * O teto existe para pegar patologia de máquina — "todo turno virou atividade".
- * Humano clicando não produz isso em escala, e o clique é o evento de MAIOR
- * sinal do sistema: é a única linha da timeline que contém uma DECISÃO em vez
- * de um relato. Contar decisão humana contra um teto criado para conter ruído
- * de robô faria o guarda ameaçar exatamente o que a Wave 4 produz.
- */
-describe("curadoria sob volume (o teto de 12/dia, só para ator de máquina)", () => {
-  it("40 turnos que só reescrevem o resumo produzem ZERO atividades", () => {
-    let anterior: CheckpointContent = vazio({ objections: ["preço"], next_action: "aguardar" });
-    let emitidas = 0;
+describe("volume curation (12/day cap for machine actors only)", () => {
+  it("40 summary-only turns produce ZERO activities", () => {
+    let previous: CheckpointContent = empty({ objections: ["price"], next_action: "aguardar" });
+    let emitted = 0;
     for (let i = 0; i < 40; i++) {
-      const atual = vazio({
-        objections: ["preço"],
+      const current = empty({
+        objections: ["price"],
         next_action: "aguardar",
         rolling_summary: `resumo versão ${i}`,
       });
-      if (diffCheckpoint(anterior, atual).emit) emitidas++;
-      anterior = atual;
+      if (diffCheckpoint(previous, current).emit) emitted++;
+      previous = current;
     }
-    expect(emitidas).toBe(0);
+    expect(emitted).toBe(0);
   });
 
-  it("uma conversa real de 40 turnos com 3 fatos novos produz 3 linhas", () => {
-    const fatos = [3, 17, 29];
-    let anterior: CheckpointContent = vazio();
-    let emitidas = 0;
+  it("real 40-turn conversation with 3 new facts produces 3 rows", () => {
+    const facts = [3, 17, 29];
+    let previous: CheckpointContent = empty();
+    let emitted = 0;
     for (let i = 0; i < 40; i++) {
-      const atual: CheckpointContent = fatos.includes(i)
-        ? vazio({
-            objections: [...anterior.objections, `objeção ${i}`],
+      const current: CheckpointContent = facts.includes(i)
+        ? empty({
+            objections: [...previous.objections, `objeção ${i}`],
             rolling_summary: `resumo ${i}`,
           })
-        : vazio({ objections: anterior.objections, rolling_summary: `resumo ${i}` });
-      if (diffCheckpoint(anterior, atual).emit) emitidas++;
-      anterior = atual;
+        : empty({ objections: previous.objections, rolling_summary: `resumo ${i}` });
+      if (diffCheckpoint(previous, current).emit) emitted++;
+      previous = current;
     }
-    expect(emitidas).toBe(3);
+    expect(emitted).toBe(3);
   });
 });

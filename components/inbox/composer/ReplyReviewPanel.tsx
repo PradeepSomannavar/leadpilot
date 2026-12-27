@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { useT } from "@/hooks/i18n/useT";
-import { chaveDosRascunhos, useRascunhoAssistido } from "@/hooks/inbox/useRascunhoAssistido";
-import { motivoDoVeto } from "@/lib/agent-engine/agent/sugestao-de-resposta";
+import { draftsKey, useAssistedDraft } from "@/hooks/inbox/useDraftAssisted";
+import { vetoReason } from "@/lib/agent-engine/agent/reply-suggestion";
 export function ReplyReviewPanel({
   conversationId,
   disabled,
@@ -19,28 +19,15 @@ export function ReplyReviewPanel({
 }) {
   const t = useT(),
     qc = useQueryClient(),
-    key = chaveDosRascunhos(conversationId);
-  // A MESMA consulta que o `Composer` usa para decidir se este bloco existe
-  // (issue #3027): uma chave, um cache, dois leitores. Antes dele montar o bloco
-  // só quando há sugestão, `drafts[0]` era escolhido aqui — o critério não mudou,
-  // mudou só quem pergunta.
-  const { sugestao: draft } = useRascunhoAssistido(conversationId);
+    key = draftsKey(conversationId);
+  const { sugestao: draft } = useAssistedDraft(conversationId);
   const [edits, setEdits] = useState<Record<string, string>>({}),
     [feedback, setFeedback] = useState(""),
     [busy, setBusy] = useState(false),
-    // Só o ERRO mora aqui: a confirmação virou toast (ver `decide`), porque o
-    // bloco inteiro sai da tela quando a sugestão é decidida.
     [notice, setNotice] = useState<{ draftId: string; message: string } | null>(null);
   const body = draft ? (edits[draft.id] ?? draft.edited_body ?? draft.original_body ?? "") : "";
-  // A causa do veto, em linguagem de quem opera (issue #2975): sem código
-  // conhecido, a frase genérica de sempre continua sendo a verdade.
-  const motivo = draft ? motivoDoVeto(draft.error_code) : null;
-  // Pendente COM texto e COM código de veto de envio (doc de decisão 234): a
-  // prévia barrou uma versão anterior e a sugestão oferecida veio depois. Só os
-  // vetos de envio têm `causa`; paradas e `unknown_preview_tool` não barram
-  // versão nenhuma. O aviso não diz que ESTE texto é a reescrita: o rascunho
-  // grava só `impediments[0]`, e a barrada pode ter sido outra mensagem.
-  const barrada = draft?.status === "pending" && draft.original_body?.trim() ? motivo : null;
+  const reason = draft ? vetoReason(draft.error_code) : null;
+  const blocked = draft?.status === "pending" && draft.original_body?.trim() ? reason : null;
   async function generate() {
     setNotice(null);
     setBusy(true);
@@ -64,17 +51,10 @@ export function ReplyReviewPanel({
         body,
         feedback,
       });
-      // A CONFIRMAÇÃO VAI PARA O TOAST (issue #3027).
-      //
-      // Ela nasceu inline, dentro deste bloco, porque quem rejeita costuma pedir
-      // outra sugestão em seguida e a tela esvaziava em silêncio. Só que agora o
-      // bloco INTEIRO sai quando a sugestão é enviada ou descartada — o aviso
-      // inline morreria junto com ele, e o silêncio voltaria. Toast sobrevive à
-      // saída do bloco, e é onde as outras confirmações da tela já moram.
       toast.success(
         action === "approve"
-          ? t("Resposta aprovada. Acompanhe o envio aqui.")
-          : t("Sugestão rejeitada. O feedback será usado na próxima sugestão."),
+          ? t("Reply approved. Track the send here.")
+          : t("Suggestion rejected. Your feedback will be used for the next suggestion."),
       );
       await qc.invalidateQueries({ queryKey: key });
     } catch (e) {
@@ -82,7 +62,7 @@ export function ReplyReviewPanel({
       setNotice({
         draftId: draft.id,
         message: t(
-          "Sua edição foi preservada. Confira se a conversa mudou antes de aprovar novamente.",
+          "Your edit was preserved. Check whether the conversation changed before approving again.",
         ),
       });
       await qc.invalidateQueries({ queryKey: key });
@@ -91,23 +71,23 @@ export function ReplyReviewPanel({
     }
   }
   const statuses: Record<string, string> = {
-    generating: "Preparando sugestão…",
-    pending: "Sugestão para revisar",
-    approved: "Resposta aprovada: aguardando envio",
-    sending: "Enviando resposta aprovada…",
-    sent: "Resposta aprovada enviada",
-    dismissed: "Sugestão rejeitada",
-    stale: "Sugestão obsoleta: a conversa mudou",
-    failed: "Não foi possível concluir a sugestão ou o envio",
+    generating: "Preparing suggestion…",
+    pending: "Suggestion to review",
+    approved: "Reply approved: waiting to send",
+    sending: "Sending approved reply…",
+    sent: "Approved reply sent",
+    dismissed: "Suggestion rejected",
+    stale: "Suggestion outdated: the conversation changed",
+    failed: "Couldn't complete the suggestion or the send",
   };
   return (
     <section
       className="mb-3 space-y-2 rounded-md border bg-muted/30 p-3"
-      aria-label={t("Assistência do agente")}
+      aria-label={t("Agent assistance")}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-medium">
-          {t(draft ? (statuses[draft.status] ?? "Assistência do agente") : "Assistência do agente")}
+          {t(draft ? (statuses[draft.status] ?? "Agent assistance") : "Agent assistance")}
         </p>
         <Button
           type="button"
@@ -116,27 +96,27 @@ export function ReplyReviewPanel({
           disabled={disabled || busy}
           onClick={generate}
         >
-          {t(busy ? "Preparando…" : "Sugerir resposta")}
+          {t(busy ? "Preparing…" : "Suggest reply")}
         </Button>
       </div>
       {draft && (
         <>
           <p className="text-xs text-muted-foreground">
             {t(
-              "Aprovar envia somente este texto. Não altera dados, agenda ou a autonomia do agente.",
+              "Approving only sends this text. It doesn't change data, the calendar, or the agent's autonomy.",
             )}
           </p>
-          {barrada?.causa && (
+          {blocked?.causa && (
             <p className="text-xs text-muted-foreground">
-              {t("Uma versão anterior desta sugestão foi barrada: {causa}. Confira antes de enviar.").replace(
+              {t("An earlier version of this suggestion was blocked: {causa}. Check it before sending.").replace(
                 "{causa}",
-                t(barrada.causa),
+                t(blocked.causa),
               )}
             </p>
           )}
           {body && (
             <Textarea
-              aria-label={t("Resposta sugerida")}
+              aria-label={t("Suggested reply")}
               value={body}
               onChange={(e) => setEdits({ ...edits, [draft.id]: e.target.value })}
               disabled={disabled || busy || draft.status !== "pending"}
@@ -145,8 +125,8 @@ export function ReplyReviewPanel({
           )}
           {draft.proposals.length > 0 && (
             <details className="text-xs">
-              <summary>{t("Ações propostas: precisam de autorização separada")}</summary>
-              <p>{t("Abra a ação correspondente no CRM ou na agenda para confirmar.")}</p>
+              <summary>{t("Proposed actions: need separate authorization")}</summary>
+              <p>{t("Open the corresponding action in the CRM or calendar to confirm.")}</p>
               <ul>
                 {draft.proposals.map((p, i) => (
                   <li key={i}>{p.tool}</li>
@@ -157,8 +137,8 @@ export function ReplyReviewPanel({
           {draft.status === "pending" && (
             <>
               <Input
-                aria-label={t("Feedback para a próxima sugestão")}
-                placeholder={t("Feedback para a próxima sugestão")}
+                aria-label={t("Feedback for the next suggestion")}
+                placeholder={t("Feedback for the next suggestion")}
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
                 maxLength={1000}
@@ -170,7 +150,7 @@ export function ReplyReviewPanel({
                   disabled={disabled || busy || !body.trim()}
                   onClick={() => decide("approve")}
                 >
-                  {t("Aprovar e enviar")}
+                  {t("Approve and send")}
                 </Button>
                 <Button
                   type="button"
@@ -179,29 +159,20 @@ export function ReplyReviewPanel({
                   disabled={disabled || busy}
                   onClick={() => decide("reject")}
                 >
-                  {t("Rejeitar")}
+                  {t("Reject")}
                 </Button>
               </div>
             </>
           )}
           {draft.status === "failed" && (
             <p className="text-xs">
-              {motivo
-                ? t(motivo.texto)
-                : t("Confira a configuração do agente e tente gerar novamente.")}
+              {reason
+                ? t(reason.texto)
+                : t("Check the agent's settings and try generating again.")}
             </p>
           )}
         </>
       )}
-      {/*
-        O aviso de ERRO continua inline, amarrado ao rascunho que ele explica:
-        "sua edição foi preservada" só faz sentido ao lado do texto preservado —
-        como toast, ele chegaria depois, sem o bloco à vista para conferir.
-
-        A confirmação de sucesso NÃO passa por aqui: ela é toast (ver `decide`),
-        porque quando a sugestão sai da tela (enviada ou descartada) este bloco
-        sai junto, e o aviso inline sairia com ele.
-      */}
       {draft && notice && notice.draftId === draft.id && (
         <p role="status" className="text-xs">
           {notice.message}

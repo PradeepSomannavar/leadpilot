@@ -1,9 +1,3 @@
-/**
- * Wave 2 — a precedência do slot é uma função pura, não um encadeado de `&&`
- * dentro do JSX. Se alguém reimplementar isso no componente, estes testes
- * continuam passando e o card diverge em silêncio: por isso o card CONSOME
- * daqui (ver KanbanCard.tsx) em vez de decidir sozinho.
- */
 import { describe, it, expect } from "vitest";
 
 import {
@@ -26,8 +20,8 @@ const base: CardInput = {
   tags: [],
 };
 
-describe("resolveCardState — precedência estrita", () => {
-  it("sem sinal nenhum: normal, borda neutra, slot reservado (não some)", () => {
+describe("resolveCardState — strict precedence", () => {
+  it("no signals: normal, neutral border, reserved slot remains", () => {
     expect(resolveCardState(base)).toEqual({
       kind: "normal",
       border: "neutral",
@@ -36,7 +30,7 @@ describe("resolveCardState — precedência estrita", () => {
     });
   });
 
-  it("com score: medidor, ainda neutro — número não é alarme", () => {
+  it("score: meter, still neutral — number is not an alarm", () => {
     expect(resolveCardState({ ...base, probability: 72, band: "quente" as const })).toEqual({
       kind: "normal",
       border: "neutral",
@@ -45,34 +39,34 @@ describe("resolveCardState — precedência estrita", () => {
     });
   });
 
-  // UM relógio por card: enquanto "tempo no estágio" e "tempo sem resposta"
-  // saem os dois de last_activity_at, mostrar ambos é o mesmo número duas vezes.
-  it("esfriando: o slot conta o tempo, o rodapé cala o número", () => {
+
+
+  it("cooling: slot shows time, footer hides number", () => {
     expect(resolveCardState({ ...base, isCooling: true }).showStageAge).toBe(false);
   });
 
-  it("aguardando e normal: o rodapé mantém o relógio", () => {
-    expect(resolveCardState({ ...base, nextAction: { label: "Ligar" } }).showStageAge).toBe(true);
+  it("waiting and normal: footer retains clock", () => {
+    expect(resolveCardState({ ...base, nextAction: { label: "Turn on" } }).showStageAge).toBe(true);
     expect(resolveCardState({ ...base, probability: 10, band: "frio" as const }).showStageAge).toBe(true);
     expect(resolveCardState(base).showStageAge).toBe(true);
   });
 
-  it("esfriando E aguardando: quem manda é o slot de cima, e o relógio volta", () => {
-    // "Aguardando você" não conta tempo, então o rodapé volta a mostrá-lo —
-    // continua havendo exatamente UM relógio no card.
-    const r = resolveCardState({ ...base, isCooling: true, nextAction: { label: "Ligar" } });
+  it("cooling AND waiting: upper slot wins and clock returns", () => {
+
+
+    const r = resolveCardState({ ...base, isCooling: true, nextAction: { label: "Turn on" } });
     expect(r.kind).toBe("awaiting");
     expect(r.showStageAge).toBe(true);
   });
 
-  it("esfriando vence o score", () => {
+  it("cooling overrides score", () => {
     const r = resolveCardState({ ...base, probability: 72, band: "quente" as const, isCooling: true, hoursInStage: 144 });
     expect(r.kind).toBe("cooling");
     expect(r.border).toBe("warning");
-    expect(r.slot).toEqual({ type: "cooling", label: "Sem resposta há 6 dias" });
+    expect(r.slot).toEqual({ type: "cooling", label: "No response for 6 days" });
   });
 
-  it("aguardando decisão vence esfriando E score (cenário 24 do briefing)", () => {
+  it("awaiting decision overrides cooling AND score (briefing scenario 24)", () => {
     const r = resolveCardState({
       ...base,
       probability: 72,
@@ -86,31 +80,31 @@ describe("resolveCardState — precedência estrita", () => {
     expect(r.slot).toEqual({ type: "awaiting", label: "Enviar proposta" });
   });
 
-  it("nunca acumula: o slot é sempre UM", () => {
-    const cheio = resolveCardState({
+  it("never accumulates: always ONE slot", () => {
+    const filled = resolveCardState({
       ...base,
       probability: 72,
       band: "quente" as const,
       isCooling: true,
-      nextAction: { label: "Ligar" },
+      nextAction: { label: "Turn on" },
     });
-    expect(Object.keys(cheio.slot)).toHaveLength(2); // { type, label }
-    expect(cheio.slot.type).toBe("awaiting");
+    expect(Object.keys(filled.slot)).toHaveLength(2);
+    expect(filled.slot.type).toBe("awaiting");
   });
 
-  it("próxima ação vazia não conta como decisão pendente", () => {
+  it("empty next action does not count as pending decision", () => {
     expect(resolveCardState({ ...base, nextAction: { label: "" } }).kind).toBe("normal");
     expect(resolveCardState({ ...base, nextAction: null }).kind).toBe("normal");
   });
 
-  it("probabilidade é limitada a 0-100 e arredondada", () => {
-    const acima = resolveCardState({ ...base, probability: 120.6, band: "quente" as const }).slot;
-    const abaixo = resolveCardState({ ...base, probability: -5, band: "frio" as const }).slot;
-    expect(acima).toEqual({ type: "meter", probability: 100, band: "quente", reason: "", factors: [] });
-    expect(abaixo).toEqual({ type: "meter", probability: 0, band: "frio", reason: "", factors: [] });
+  it("probability is clamped to 0-100 and rounded", () => {
+    const above = resolveCardState({ ...base, probability: 120.6, band: "quente" as const }).slot;
+    const below = resolveCardState({ ...base, probability: -5, band: "frio" as const }).slot;
+    expect(above).toEqual({ type: "meter", probability: 100, band: "quente", reason: "", factors: [] });
+    expect(below).toEqual({ type: "meter", probability: 0, band: "frio", reason: "", factors: [] });
   });
 
-  it("probabilidade 0 é um valor, não ausência de valor", () => {
+  it("probability 0 is a value, not missing", () => {
     expect(resolveCardState({ ...base, probability: 0, band: "frio" as const }).slot).toEqual({
       type: "meter",
       probability: 0,
@@ -121,38 +115,25 @@ describe("resolveCardState — precedência estrita", () => {
   });
 });
 
-describe("rótulos de tempo", () => {
-  it("coolingLabel: horas viram dias depois de 48h", () => {
-    expect(coolingLabel(6)).toBe("Sem resposta há 6h");
-    expect(coolingLabel(144)).toBe("Sem resposta há 6 dias");
-    expect(coolingLabel(0.5)).toBe("Sem resposta");
-    expect(coolingLabel(null)).toBe("Sem resposta");
+describe("time labels", () => {
+  it("coolingLabel: hours become days after 48h", () => {
+    expect(coolingLabel(6)).toBe("No response for 6h");
+    expect(coolingLabel(144)).toBe("No response for 6 days");
+    expect(coolingLabel(0.5)).toBe("No response");
+    expect(coolingLabel(null)).toBe("No response");
   });
 
-  it("stageAgeLabel: compacto, cabe no rodapé", () => {
+  it("stageAgeLabel: compact enough for the footer", () => {
     expect(stageAgeLabel(72)).toBe("3d");
     expect(stageAgeLabel(5)).toBe("5h");
-    expect(stageAgeLabel(0.2)).toBe("agora");
+    expect(stageAgeLabel(0.2)).toBe("now");
     expect(stageAgeLabel(null)).toBe("");
   });
 });
 
-/**
- * `hoursInStage` é tempo NO ESTÁGIO, e a coluna que o mede é
- * `crm_leads.stage_changed_at` (carimbada por trigger na migração 0071).
- *
- * Antes disso o card media `last_activity_at` — que é tempo SEM RESPOSTA. São
- * grandezas diferentes, e a colisão era silenciosa: bastava alguém escrever uma
- * nota na conversa para o rodapé voltar a "agora" num negócio que já estava há
- * 9 dias no mesmo estágio. É o relógio mentindo para quem mais precisava dele.
- *
- * `now` é injetado: sem ele o teste mediria a data do relógio de quem roda, e o
- * número esperado mudaria todo dia — teste que depende do dia passa hoje e
- * falha amanhã, que é o oposto de regressão.
- */
-describe("buildCardInput · o relógio da etapa", () => {
-  const AGORA = new Date("2026-09-27T12:00:00.000Z");
-  const HORA = 3_600_000;
+describe("buildCardInput · stage clock", () => {
+  const NOW = new Date("2026-09-27T12:00:00.000Z");
+  const TIME = 3_600_000;
 
   function lead(over: Record<string, unknown> = {}) {
     return {
@@ -168,90 +149,79 @@ describe("buildCardInput · o relógio da etapa", () => {
       next_action: null,
       score: null,
       created_at: "2026-09-01T12:00:00.000Z",
-      // O card só pede as colunas que usa, então este helper entrega um
-      // recorte: o `Pick` do-parameter fica satisfeito pelo `as unknown as`.
+
+
       stage_changed_at: "2026-09-20T12:00:00.000Z",
       ...over,
     } as unknown as Parameters<typeof buildCardInput>[0];
   }
 
-  const opts = { stageName: "Negociação", ownerNames: undefined, now: AGORA };
+  const opts = { stageName: "Negociação", ownerNames: undefined, now: NOW };
 
-  // CONTROLE (a) — a coluna certa manda, mesmo com atividade bem recente.
-  it("mede a etapa por stage_changed_at, e last_activity_at NÃO zera o relógio", () => {
+
+  it("measures stage by stage_changed_at; last_activity_at does NOT reset clock", () => {
     const card = buildCardInput(
       lead({
-        stage_changed_at: new Date(AGORA.getTime() - 9 * 24 * HORA).toISOString(),
-        // Alguém respondeu agora: a nota na conversa é atividade, não mudança
-        // de estágio. Foi exatamente isto que zerava o rodapé.
-        last_activity_at: AGORA.toISOString(),
+        stage_changed_at: new Date(NOW.getTime() - 9 * 24 * TIME).toISOString(),
+
+
+        last_activity_at: NOW.toISOString(),
       }),
       opts,
     );
-    // 9 dias = 216h — o valor da ETAPA, não o da última resposta.
+
     expect(card.hoursInStage).toBeCloseTo(216, 5);
   });
 
-  // CONTROLE (b) — o mesmo lead, agora com a resposta velha: os dois relógios
-  // discordam, e o card tem de escolher o da etapa.
-  it("com a atividade antiga, o valor é o MESMO: só a coluna da etapa decide", () => {
-    const comAtividadeAntiga = buildCardInput(
+
+
+  it("old activity gives SAME value: only stage column decides", () => {
+    const withActivityOld = buildCardInput(
       lead({
-        stage_changed_at: new Date(AGORA.getTime() - 9 * 24 * HORA).toISOString(),
-        last_activity_at: new Date(AGORA.getTime() - 30 * 24 * HORA).toISOString(),
+        stage_changed_at: new Date(NOW.getTime() - 9 * 24 * TIME).toISOString(),
+        last_activity_at: new Date(NOW.getTime() - 30 * 24 * TIME).toISOString(),
       }),
       opts,
     );
-    expect(comAtividadeAntiga.hoursInStage).toBeCloseTo(216, 5);
+    expect(withActivityOld.hoursInStage).toBeCloseTo(216, 5);
   });
 
-  it("lead recém-movido de etapa mostra ~0h mesmo com conversa antiga", () => {
+  it("newly moved lead shows ~0h even with an old conversation", () => {
     const card = buildCardInput(
       lead({
-        stage_changed_at: new Date(AGORA.getTime() - 20 * 60_000).toISOString(),
-        last_activity_at: new Date(AGORA.getTime() - 12 * 24 * HORA).toISOString(),
+        stage_changed_at: new Date(NOW.getTime() - 20 * 60_000).toISOString(),
+        last_activity_at: new Date(NOW.getTime() - 12 * 24 * TIME).toISOString(),
       }),
       opts,
     );
-    // 20 minutos ≈ 0,33h. O número grande aqui é o da ATIVIDADE, que é o
-    // relógio do radar — mostrar 288h no rodapé seria a mesma mentira de novo.
+
+
     expect(card.hoursInStage).toBeCloseTo(0.3333, 3);
-    expect(stageAgeLabel(card.hoursInStage)).toBe("agora");
+    expect(stageAgeLabel(card.hoursInStage)).toBe("now");
   });
 
-  it("carimbo ausente: cai em created_at, nunca em last_activity_at", () => {
-    // A coluna tem `default now()` e backfill, então nulo é estado de dado
-    // legado, não o normal. mesmo assim, o fallback tem de ser a CRIAÇÃO do
-    // negócio: inventar "tempo na etapa" a partir da última mensagem é
-    // exatamente o defeito que esta mudança conserta, só que com sinal trocado.
+  it("missing timestamp falls back to created_at, never last_activity_at", () => {
     const card = buildCardInput(
       lead({
         stage_changed_at: null,
-        last_activity_at: AGORA.toISOString(),
+        last_activity_at: NOW.toISOString(),
       }),
       opts,
     );
-    // created_at está 26 dias no passado.
+
     expect(card.hoursInStage).toBeCloseTo(26 * 24, 5);
   });
 
-  it("nunca negativo: um carimbo no futuro não vira idade negativa", () => {
+  it("never negative: future timestamp does not produce negative age", () => {
     const card = buildCardInput(
-      lead({ stage_changed_at: new Date(AGORA.getTime() + 5 * HORA).toISOString() }),
+      lead({ stage_changed_at: new Date(NOW.getTime() + 5 * TIME).toISOString() }),
       opts,
     );
     expect(card.hoursInStage).toBe(0);
   });
 });
 
-/**
- * A PROPOSTA DE RETOMADA na faixa ③ (wave 7, cenário 23).
- *
- * A precedência é o contrato: `awaiting` > `reactivation` > `cooling` > medidor.
- * Ela não é arbitrária — separa INFORMAR de PERMITIR AGIR, e mantém a regra do
- * cenário 24 (duas decisões pendentes no mesmo card é a pilha que o §5 proíbe).
- */
-describe("resolveCardState · proposta de retomada", () => {
+describe("resolveCardState · resumption proposal", () => {
   const base = {
     id: "l1",
     title: "t",
@@ -263,39 +233,36 @@ describe("resolveCardState · proposta de retomada", () => {
     isCooling: true,
   } as unknown as CardInput;
 
-  const proposta = { proposalId: "p1", expiresAt: "2026-07-26T12:00:00Z" };
+  const proposal = { proposalId: "p1", expiresAt: "2026-07-26T12:00:00Z" };
 
-  it("proposta viva SUBSTITUI o 'esfriando' — informar não é permitir agir", () => {
-    const s = resolveCardState({ ...base, reactivation: proposta });
+  it("live proposal REPLACES cooling: information is not permission to act", () => {
+    const s = resolveCardState({ ...base, reactivation: proposal });
     expect(s.slot.type).toBe("reactivation");
-    // A borda continua de alerta: o negócio SEGUE frio, e a proposta é o que
-    // fazer a respeito — não a cura.
+
+
     expect(s.border).toBe("warning");
   });
 
-  it("mas PERDE para a próxima ação do agente — cenário 24 continua valendo", () => {
+  it("but LOSES to the agent's next action: scenario 24 still applies", () => {
     const s = resolveCardState({
       ...base,
-      reactivation: proposta,
+      reactivation: proposal,
       nextAction: { label: "Enviar proposta" },
     });
     expect(s.slot.type).toBe("awaiting");
   });
 
-  it("sem proposta viva, volta a ser o 'esfriando' de sempre", () => {
+  it("without live proposal, returns to usual cooling", () => {
     expect(resolveCardState(base).slot.type).toBe("cooling");
   });
 
-  it("proposta viva num negócio que NÃO está frio ainda assim aparece", () => {
-    // Acontece na janela entre o negócio reaquecer e o worker vencer a
-    // proposta: o botão continua válido, e escondê-lo deixaria uma proposta
-    // pendente sem nenhuma superfície para decidir.
-    const s = resolveCardState({ ...base, isCooling: false, reactivation: proposta });
+  it("live proposal on a deal that is NOT cold still appears", () => {
+    const s = resolveCardState({ ...base, isCooling: false, reactivation: proposal });
     expect(s.slot.type).toBe("reactivation");
   });
 
-  it("o prazo viaja até o slot — o card precisa dizer quanto falta", () => {
-    const s = resolveCardState({ ...base, reactivation: proposta });
-    expect(s.slot.type === "reactivation" && s.slot.expiresAt).toBe(proposta.expiresAt);
+  it("deadline reaches the slot: card must say how much time remains", () => {
+    const s = resolveCardState({ ...base, reactivation: proposal });
+    expect(s.slot.type === "reactivation" && s.slot.expiresAt).toBe(proposal.expiresAt);
   });
 });

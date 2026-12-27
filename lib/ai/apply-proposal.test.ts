@@ -16,11 +16,6 @@ const USER = "44444444-0000-4000-8000-000000000004";
 const PUB_VERSION = "55555555-0000-4000-8000-000000000005";
 const NEW_VERSION = "66666666-0000-4000-8000-000000000006";
 
-/**
- * Stub encadeável mínimo do PostgREST: cada `from(tabela)` consome a próxima
- * resposta programada daquela tabela (FIFO) — o teste declara o cenário como
- * dados, o código real percorre a cadeia .select().eq()...
- */
 function stubAdmin(script: Record<string, unknown[]>): SupabaseClient {
   const queues = new Map(Object.entries(script).map(([k, v]) => [k, [...v]]));
   const from = (table: string) => {
@@ -35,7 +30,7 @@ function stubAdmin(script: Record<string, unknown[]>): SupabaseClient {
     chain["single"] = vi.fn(async () =>
       value === null ? { data: null, error: { message: "no row" } } : result,
     );
-    // update().eq()... sem single: resolve como promise (marcação da proposta)
+
     chain["then"] = (resolve: (v: unknown) => unknown) => resolve({ data: value, error: null });
     return chain;
   };
@@ -61,24 +56,24 @@ const BASE_VERSION = {
   handoff_tool_enabled: true,
 };
 
-describe("composeAppliedPrompt — bullet vira seção aditiva, diff auditável", () => {
-  it("apende seção no fim, sem reescrever o prompt base", () => {
+describe("composeAppliedPrompt — a bullet becomes an additive section with auditable diff", () => {
+  it("appends a section without rewriting the base prompt", () => {
     const out = composeAppliedPrompt("PROMPT BASE\n", "  responda o preço junto do prazo  ");
     expect(out).toBe(
-      "PROMPT BASE\n\n## Aprendizado do flywheel\n- responda o preço junto do prazo\n",
+      "PROMPT BASE\n\n## Flywheel learning\n- responda o preço junto do prazo\n",
     );
     expect(out.startsWith("PROMPT BASE")).toBe(true);
   });
 });
 
-describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
-  it("proposta inexistente → proposal_not_found", async () => {
+describe("applyProposal — guards and pointer-based publication flow", () => {
+  it("nonexistent proposal → proposal_not_found", async () => {
     const admin = stubAdmin({ flywheel_distiller_proposals: [null] });
     const r = await applyProposal(admin, { orgId: ORG, agentId: AGENT, proposalId: PROPOSAL, userId: USER });
     expect(r).toMatchObject({ ok: false, code: "proposal_not_found" });
   });
 
-  it("já aplicada → proposal_already_applied (idempotência do clique)", async () => {
+  it("already applied → proposal_already_applied (click idempotency)", async () => {
     const admin = stubAdmin({
       flywheel_distiller_proposals: [
         { id: PROPOSAL, type: "playbook_bullet", content: "x", applied_at: "2026-07-20T00:00:00Z" },
@@ -88,7 +83,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
     expect(r).toMatchObject({ ok: false, code: "proposal_already_applied" });
   });
 
-  it("tipo não-playbook → proposal_type_unsupported", async () => {
+  it("non-playbook type → proposal_type_unsupported", async () => {
     const admin = stubAdmin({
       flywheel_distiller_proposals: [
         { id: PROPOSAL, type: "golden_case", content: "x", applied_at: null },
@@ -98,7 +93,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
     expect(r).toMatchObject({ ok: false, code: "proposal_type_unsupported" });
   });
 
-  it("agente sem versão publicada → agent_not_published", async () => {
+  it("agent without a published version → agent_not_published", async () => {
     const admin = stubAdmin({
       flywheel_distiller_proposals: [
         { id: PROPOSAL, type: "playbook_bullet", content: "x", applied_at: null },
@@ -109,7 +104,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
     expect(r).toMatchObject({ ok: false, code: "agent_not_published" });
   });
 
-  it("caminho feliz: cria versão N+1 com bullet apendado e flipa o ponteiro", async () => {
+  it("happy path: creates version N+1 with an appended bullet and flips the pointer", async () => {
     vi.mocked(publishAgentVersion).mockResolvedValueOnce({
       ok: true,
       agent_id: AGENT,
@@ -124,7 +119,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
       ],
       ai_agents: [{ id: AGENT, published_version_id: PUB_VERSION }],
       ai_agent_versions: [
-        BASE_VERSION, // select da base publicada
+        BASE_VERSION,
         { version_number: 3 }, // max version_number
         { id: NEW_VERSION, version_number: 4 }, // insert retornando
       ],
@@ -138,7 +133,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
     });
   });
 
-  it("publish vetado (ex.: sessão offline) → publish_failed e proposta segue pendente", async () => {
+  it("publication veto (e.g. offline session) → publish_failed and proposal stays pending", async () => {
     vi.mocked(publishAgentVersion).mockResolvedValueOnce({
       ok: false,
       code: "channel_session_offline",
@@ -156,7 +151,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
     expect((r as { message: string }).message).toContain("channel_session_offline");
   });
 
-  it("tipo org_memory_entry → grava org_memory_entries (source=flywheel) e NÃO cria versão de agent", async () => {
+  it("org_memory_entry type writes org_memory_entries (source=flywheel) WITHOUT an agent version", async () => {
     vi.mocked(publishAgentVersion).mockClear();
     const ENTRY = "99999999-0000-4000-8000-000000000009";
     const baseAdmin = stubAdmin({
@@ -166,7 +161,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
       ],
       org_memory_entries: [{ id: ENTRY }],
     });
-    // Intercepta insert/update calls para validar payloads
+
     const captured: Record<string, unknown> = {};
     const admin = {
       from: (table: string) => {
@@ -188,7 +183,7 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
     const r = await applyProposal(admin, { orgId: ORG, agentId: AGENT, proposalId: PROPOSAL, userId: USER });
     expect(r).toEqual({ ok: true, entryId: ENTRY });
 
-    // Valida payload do insert na org_memory_entries
+
     const insertPayload = captured["org_memory_entries_insert"] as Record<string, unknown>;
     expect(insertPayload).toMatchObject({
       organization_id: ORG,
@@ -200,13 +195,13 @@ describe("applyProposal — guards e fluxo publish-por-ponteiro", () => {
       created_by: USER,
     });
 
-    // Valida que a proposta foi marcada como aplicada
+
     const updatePayload = captured["flywheel_distiller_proposals_update"] as Record<string, unknown>;
     expect(updatePayload).toBeDefined();
     expect(updatePayload?.applied_at).toBeDefined();
     expect(updatePayload?.applied_by).toBe(USER);
 
-    // Valida que NÃO foi criada versão de agent
+
     expect(publishAgentVersion).not.toHaveBeenCalled();
   });
 });

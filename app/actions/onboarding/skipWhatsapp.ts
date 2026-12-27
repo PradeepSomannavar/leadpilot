@@ -14,8 +14,8 @@ export async function skipWhatsapp(): Promise<void> {
     actorUserId: ctx.userId,
     organizationId: ctx.orgId,
   });
-  // O roteador do wizard decide o próximo step (Nuvemshop só existe com
-  // NUVEMSHOP_ENABLED) — hardcodar aqui mandava o usuário pra um step oculto.
+  // The wizard router decides the next step (Nuvemshop only exists with
+  // NUVEMSHOP_ENABLED) — hardcoding it here sent users to a hidden step.
   redirect("/onboarding");
 }
 

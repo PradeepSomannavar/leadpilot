@@ -32,35 +32,35 @@ describe("ProposalsSettingsClient", () => {
     patch.mockReset();
   });
 
-  it("mostra o link Modelos de proposta quando as propostas estão ligadas", async () => {
+  it("shows the Modelos de proposta link when proposals are enabled", async () => {
     get.mockResolvedValue(config(true));
     render(<ProposalsSettingsClient />);
-    await waitFor(() => expect(screen.getByRole("link", { name: "Modelos de proposta" })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("link", { name: "Proposal templates" })).toBeInTheDocument());
   });
 
-  it("esconde o link Modelos de proposta enquanto as propostas estão desligadas (empresa não habilitou)", async () => {
+  it("hides the Modelos de proposta link while proposals are disabled (company has not enabled them)", async () => {
     get.mockResolvedValue(config(false));
     render(<ProposalsSettingsClient />);
     // A tela carrega a config e renderiza o estado salvo.
-    await waitFor(() => expect(screen.getByText("Salvar")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText("Save")).toBeInTheDocument());
     // O link só aparece com o valor SALVO como verdadeiro — com a empresa
     // desligada, ele não existe, porque levaria a uma tela que trava (issue #1889).
-    expect(screen.queryByRole("link", { name: "Modelos de proposta" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Proposal templates" })).toBeNull();
     // Virar o switch SEM salvar não libera o link: o estado salvo é que manda.
     fireEvent.click(await screen.findAllByRole("switch").then((s) => s[0]!));
-    await waitFor(() => expect(screen.queryByRole("link", { name: "Modelos de proposta" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("link", { name: "Proposal templates" })).toBeNull());
     // Salvar, sim: a partir daí o valor é o salvo e o link aparece.
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    await waitFor(() => expect(screen.getByRole("link", { name: "Modelos de proposta" })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(screen.getByRole("link", { name: "Proposal templates" })).toBeInTheDocument());
   });
 
-  it("ligar o switch e salvar mantém o comportamento de salvar no estado atual", async () => {
+  it("enabling the switch and saving preserves saving behavior in the current state", async () => {
     get.mockResolvedValue(config(false));
     patch.mockResolvedValue({ data: {} });
     render(<ProposalsSettingsClient />);
     const switchs = await screen.findAllByRole("switch");
     fireEvent.click(switchs[0]!);
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(patch).toHaveBeenCalledWith(
         "/api/v1/settings/proposals",

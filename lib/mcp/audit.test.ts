@@ -18,9 +18,6 @@ describe("auditMcpToolCall", () => {
   beforeEach(() => auditSpy.mockClear());
 
   it("não manda o nome da tool em resource_id (coluna uuid no banco)", async () => {
-    // Defeito de origem: resourceId recebia "crm_create_lead" e todo insert
-    // morria com «invalid input syntax for type uuid», em silêncio — nenhuma
-    // chamada MCP era auditada.
     await auditMcpToolCall({
       ctx, toolName: "crm_create_lead", args: {}, durationMs: 12, success: true,
     });
@@ -40,12 +37,6 @@ describe("auditMcpToolCall", () => {
   });
 
   it("escreve os campos de que o painel de uso depende para ler", async () => {
-    // Contrato entre as duas pontas. `fn_agent_tool_usage` (migration 0103)
-    // agrega por `action='mcp.tool_called'`, lê `metadata->>'tool_name'`,
-    // conta falha por `metadata->>'success' = 'false'` e amarra a chamada ao
-    // agente por `request_id = ai_agent_runs.id`. Renomear qualquer um destes
-    // aqui zera o painel na tela sem quebrar teste nenhum do emissor — e "0
-    // usos" é indistinguível de "nunca usada".
     await auditMcpToolCall({
       ctx, toolName: "crm_move_lead_stage", args: {}, durationMs: 9,
       success: false, errorMessage: "stage_not_found",

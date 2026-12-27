@@ -1,14 +1,3 @@
-/**
- * AES-256-GCM helpers para `ai_provider_credentials`.
- *
- * Key source: `process.env.AI_CRED_AES_KEY` — 32 bytes em base64.
- * Output do `encryptKey`: três `Buffer`s separados (ciphertext, IV de 12 bytes,
- * tag de 16 bytes) que são gravados como `bytea` na tabela. Pra uso via PostgREST
- * use o helper `bufToBytea()` que produz a literal `\x<hex>`.
- *
- * Plaintext NUNCA deve ser logado, persistido ou retornado em response — apenas
- * o `last4` é exposto via view `ai_provider_credentials_safe`.
- */
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 
 import { env } from "@/lib/env";
@@ -24,18 +13,18 @@ function getKey(): Buffer {
   const raw = env.AI_CRED_AES_KEY;
   if (!raw) {
     throw new Error(
-      "AI_CRED_AES_KEY não configurada. Defina em .env.local (32 bytes base64).",
+      "AI_CRED_AES_KEY not set. Set it in .env.local (32 bytes base64).",
     );
   }
   let buf: Buffer;
   try {
     buf = Buffer.from(raw, "base64");
   } catch {
-    throw new Error("AI_CRED_AES_KEY inválida: base64 malformado.");
+    throw new Error("Invalid AI_CRED_AES_KEY: malformed base64.");
   }
   if (buf.length !== KEY_LENGTH_BYTES) {
     throw new Error(
-      `AI_CRED_AES_KEY deve ter exatamente 32 bytes (lido: ${buf.length}). Gere com: openssl rand -base64 32`,
+      `AI_CRED_AES_KEY must be exactly 32 bytes (read: ${buf.length}). Generate it with: openssl rand -base64 32`,
     );
   }
   cachedKey = buf;
@@ -46,13 +35,12 @@ export interface EncryptedSecret {
   ciphertext: Buffer;
   iv: Buffer;
   tag: Buffer;
-  /** Últimos 4 chars do plaintext, mostrados na UI pra identificação. */
   last4: string;
 }
 
 export function encryptKey(plaintext: string): EncryptedSecret {
   if (!plaintext || typeof plaintext !== "string") {
-    throw new Error("plaintext inválido pra encryptKey()");
+    throw new Error("invalid plaintext for encryptKey()");
   }
   const key = getKey();
   const iv = randomBytes(IV_LENGTH_BYTES);
@@ -79,17 +67,10 @@ export function decryptKey(input: {
   return plaintext.toString("utf8");
 }
 
-/**
- * Converte um Buffer em literal hex aceito pelo PostgREST pra colunas `bytea`.
- */
 export function bufToBytea(buf: Buffer): string {
   return `\\x${buf.toString("hex")}`;
 }
 
-/**
- * Inverso de `bufToBytea`: aceita o que o PostgREST devolve em colunas bytea
- * (string `\xHEX` em modo padrão, ou Buffer/Uint8Array dependendo do driver).
- */
 export function byteaToBuffer(value: unknown): Buffer {
   if (Buffer.isBuffer(value)) return value;
   if (value instanceof Uint8Array) return Buffer.from(value);

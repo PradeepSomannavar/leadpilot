@@ -1,9 +1,3 @@
-/**
- * O diálogo de suspensão é onde o dono decide. Ele dizia que a suspensão só
- * bloqueava o acesso e que "pode ser revertida" — e desde a migration 0501
- * suspender cala a IA, os envios e as automações, e descarta SEM volta as
- * mensagens na fila e as tarefas agendadas.
- */
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -14,9 +8,9 @@ import { SuspendDialog } from "./SuspendDialog";
 describe("SuspendDialog", () => {
   it("diz o que a suspensão para e o que ela descarta sem volta — e não promete reversão", () => {
     render(<SuspendDialog open onClose={() => {}} organizationId="org-1" />);
-    const descricao = screen.getByText(/a IA, os envios e as automações dela param/);
-    expect(descricao).toHaveTextContent("são descartadas e não saem ao reativar");
-    expect(descricao).toHaveTextContent("os follow-ups em andamento retomam de onde pararam");
+    const descricao = screen.getByText(/The company loses access, and its AI, sends and automations stop\./);
+    expect(descricao).toHaveTextContent("Queued messages and scheduled tasks are discarded and don't go out on reactivation; ongoing follow-ups resume where they stopped.");
+    expect(descricao).toHaveTextContent("ongoing follow-ups resume where they stopped");
     expect(screen.queryByText(/pode ser revertida/)).toBeNull();
   });
 });

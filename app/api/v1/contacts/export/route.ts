@@ -1,58 +1,22 @@
 /**
- * GET /api/v1/contacts/export — a base de contatos DE VOLTA para quem opera
+ * GET /api/v1/contacts/export — gives operators their contact database BACK
  * (issue #2759).
- *
- * A tela de Contatos só importava: `POST /api/v1/contacts/import` existia desde
- * o PR #313 e não tinha porta de saída, então backup, migração entre
- * instalações e pedido de portabilidade (LGPD art. 18, V; GDPR art. 20) se
- * atendiam com SSH + psql — o terminal que o produto existe para eliminar.
- * Excluir já era possível (fila de redação/anonimização de `target_kind=
- * 'contact'`), devolver os dados ao titular, não.
- *
- * ─── O fluxo é o do export que já existe ────────────────────────────────────
- *
- * Mesma forma de `app/api/v1/audit/export/route.ts`:
- *
- *   - papel ANTES de qualquer leitura (`requireRole`, aqui `manager` — ver
- *     abaixo), Zod na query, paginação em BLOCOS porque o PostgREST corta
- *     resposta em `max_rows` (a lição da #2561: `.limit(10_000)` devolvia
- *     1.000 linhas caladas e o arquivo saía pela metade);
- *   - `Content-Type` próprio + `Content-Disposition: attachment;
- *     filename="contatos-YYYY-MM-DD.csv|vcf"` — o mesmo envelope do export de
- *     auditoria, com o prefixo do recurso.
- *
- * Nem um formato a mais: CSV é o que a própria tela importa (`lib/contacts/
- * csv.ts`), vCard é o que o celular importa e o produto já lê (#2712).
- *
- * ─── Papel ──────────────────────────────────────────────────────────────────
- *
- * `manager`, o mesmo do export de auditoria: exportar a base inteira é
- * vazamento de base, não rotina de atendimento (`agent` importa porque
- * cadastro é rotina; levar a base embora não é). O `decrypt_cpf` também exige
- * `manager`, então as duas portas batem e ninguém toma 403 no meio do arquivo.
- *
- * ─── LGPD ───────────────────────────────────────────────────────────────────
- *
- * O audit registra QUEM, QUANDO e QUANTOS registros saíram — nunca o termo de
- * busca nem o conteúdo (mesma régua do export de conversa em PDF, #1982). O
- * CPF viaja só para quem tem papel, decifrado pela RPC que já audita cada
- * chamada própria.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
 import { audit } from "@/lib/audit";
 import { ApiError } from "@/lib/api/types";
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
+import { withRequestId, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  csvDosContatos,
-  nomeDoArquivo,
-  vcardsDosContatos,
-  type ContatoParaExportar,
-  type FormatoDeExport,
-} from "@/lib/contacts/exportar";
-import { traduzir } from "@/lib/i18n/dicionario";
+  contactsCsv,
+  fileName,
+  contactsVcards,
+  type ContactForExport,
+  type ExportFormat,
+} from "@/lib/contacts/export";
+import { translate } from "@/lib/i18n/dicionario";
 import { contactListQuerySchema } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
 import type { Contact } from "@/lib/types/contacts";
@@ -61,32 +25,26 @@ import { listContactsHandler } from "../_handler";
 
 export const dynamic = "force-dynamic";
 
-/** A página da lista é esta: é o teto do `limit` do `contactListQuerySchema`. */
-const TAMANHO_DA_PAGINA = 100;
-/** Mesmo teto do export de auditoria — cabe na memória do processo que serve o CRM. */
-const TETO_DO_EXPORT = 10_000;
-const FORMATOS: readonly FormatoDeExport[] = ["csv", "vcf"];
+/** List page size: the maximum `limit` in `contactListQuerySchema`. */
+const PAGE_SIZE = 100;
+/** Same cap as the audit export: it fits in the memory of the CRM process. */
+const EXPORT_LIMIT = 10_000;
+const FORMATS: readonly ExportFormat[] = ["csv", "vcf"];
 
-/**
- * O CPF em claro de quem tem cifra, um por contato.
- *
- * A RPC `decrypt_cpf` (migration 0597) valida org + papel por dentro e audita
- * cada chamada; falha aqui degrada para coluna VAZIA, como o próprio get do
- * contato faz — CPF que não sai não pode derrubar o arquivo inteiro.
- */
-async function decifraCpfs(
+/** The plaintext CPF for contacts with an encrypted CPF, one per contact. */
+async function decryptCpfById(
   supabase: Awaited<ReturnType<typeof createClient>>,
-  contatos: readonly Contact[],
-  destino: Map<string, string>,
+  contactsToExport: readonly Contact[],
+  target: Map<string, string>,
 ): Promise<void> {
-  for (const contato of contatos) {
-    if (!contato.cpf_available) continue;
-    const { data, error } = await supabase.rpc("decrypt_cpf", { p_contact_id: contato.id });
+  for (const contact of contactsToExport) {
+    if (!contact.cpf_available) continue;
+    const { data, error } = await supabase.rpc("decrypt_cpf", { p_contact_id: contact.id });
     if (error) {
       console.warn("[contacts.export] decrypt_cpf RPC indisponível", error.message);
       continue;
     }
-    if (typeof data === "string" && data !== "") destino.set(contato.id, data);
+    if (typeof data === "string" && data !== "") target.set(contact.id, data);
   }
 }
 
@@ -98,25 +56,25 @@ export async function GET(req: NextRequest): Promise<Response> {
     resource: "contacts",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const url = new URL(req.url);
-  // 422 em formato desconhecido, igual ao export de conversa: silenciar o
-  // pedido errado aqui é como quem integra descobre que a URL mudou.
-  const bruto = (url.searchParams.get("formato") ?? "csv").toLowerCase();
-  if (!FORMATOS.includes(bruto as FormatoDeExport)) {
+  // Return 422 for an unknown format, as in conversation export: refusing a
+  // bad request here tells integrators that the URL has changed.
+  const rawFormat = (url.searchParams.get("formato") ?? "csv").toLowerCase();
+  if (!FORMATS.includes(rawFormat as ExportFormat)) {
     return fail(
       "validation_failed",
-      t("Formato não suportado: use ?formato=csv ou ?formato=vcf."),
+      t("Format not supported: use ?formato=csv or ?formato=vcf."),
       422,
       { requestId },
     );
   }
-  const formato = bruto as FormatoDeExport;
+  const format = rawFormat as ExportFormat;
 
-  const filtros = contactListQuerySchema.safeParse({
+  const filters = contactListQuerySchema.safeParse({
     search: url.searchParams.get("search") ?? undefined,
-    // `getAll` (#1274): a repetição na URL sóe viva por aqui, como na lista.
+    // `getAll` (#1274) preserves repeated URL parameters, as in the list.
     tag: url.searchParams.getAll("tag"),
     modo: url.searchParams.get("modo") ?? undefined,
     source: url.searchParams.get("source") ?? undefined,
@@ -124,20 +82,18 @@ export async function GET(req: NextRequest): Promise<Response> {
     blocked: url.searchParams.get("blocked") ?? undefined,
     order_by: url.searchParams.get("order_by") ?? undefined,
     order_dir: url.searchParams.get("order_dir") ?? undefined,
-    limit: String(TAMANHO_DA_PAGINA),
+    limit: String(PAGE_SIZE),
   });
-  if (!filtros.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
-      details: filtros.error.flatten().fieldErrors as Record<string, unknown>,
+  if (!filters.success) {
+    return fail("validation_failed", t("Invalid query."), 422, {
+      details: filters.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
   }
 
   const supabase = await createClient();
-  // O MESMO handler da tela: é ele que garante que exportar é exportar o que a
-  // lista mostra — escopo da org ATIVA, `kind='person'`, lápide de fusão, piso
-  // de busca, etiquetas em E/OU. Reescrever o WHERE aqui seria uma SEGUNDA
-  // resposta para a mesma pergunta, pronta para divergir da primeira.
+  // Use the SAME handler as the UI to export exactly what the list shows:
+  // ACTIVE org scope, `kind='person'`, merge tombstones, floor …
   const ctx = {
     organization_id: authz.org.orgId,
     actor: { type: "user" as const, id: authz.user.id },
@@ -145,27 +101,27 @@ export async function GET(req: NextRequest): Promise<Response> {
     idioma: authz.user.idioma,
   };
 
-  const lidos: Contact[] = [];
-  const cpfs = new Map<string, string>();
+  const collectedContacts: Contact[] = [];
+  const cpfById = new Map<string, string>();
   let cursor: string | undefined;
-  let truncado = false;
+  let truncated = false;
 
   try {
     for (;;) {
-      const { contacts, cursor: proximo, has_more } = await listContactsHandler(
+      const { contacts, cursor: nextCursor, has_more } = await listContactsHandler(
         supabase,
         ctx,
-        { ...filtros.data, cursor },
+        { ...filters.data, cursor },
       );
       if (contacts.length === 0) break;
-      lidos.push(...contacts);
-      if (formato === "csv") await decifraCpfs(supabase, contacts, cpfs);
-      if (lidos.length >= TETO_DO_EXPORT) {
-        truncado = has_more || lidos.length > TETO_DO_EXPORT;
+      collectedContacts.push(...contacts);
+      if (format === "csv") await decryptCpfById(supabase, contacts, cpfById);
+      if (collectedContacts.length >= EXPORT_LIMIT) {
+        truncated = has_more || collectedContacts.length > EXPORT_LIMIT;
         break;
       }
-      if (!has_more || !proximo) break;
-      cursor = proximo;
+      if (!has_more || !nextCursor) break;
+      cursor = nextCursor;
     }
   } catch (err) {
     if (err instanceof ApiError) {
@@ -174,17 +130,17 @@ export async function GET(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const contatos: ContatoParaExportar[] = lidos.slice(0, TETO_DO_EXPORT).map((c) => ({
+  const contactsToExport: ContactForExport[] = collectedContacts.slice(0, EXPORT_LIMIT).map((c) => ({
     name: c.name,
     display_name: c.display_name,
     email: c.email,
     phone_number: c.phone_number,
-    cpf: cpfs.get(c.id) ?? null,
+    cpf: cpfById.get(c.id) ?? null,
     birthdate: c.birthdate,
     tags: c.tags,
   }));
 
-  const corpo = formato === "csv" ? csvDosContatos(contatos) : vcardsDosContatos(contatos);
+  const body = format === "csv" ? contactsCsv(contactsToExport) : contactsVcards(contactsToExport);
 
   await audit({
     action: "contacts.exported",
@@ -195,29 +151,28 @@ export async function GET(req: NextRequest): Promise<Response> {
     requestId,
     metadata: {
       actor_type: "user",
-      formato,
-      total: contatos.length,
-      truncado,
-      // O FILTRO, nunca o TEXTO do filtro: termo de busca é dado de quem foi
-      // buscado, e o audit de export existe para provar que saiu QUANTO, não
-      // para guardar quem a pessoa estava procurando.
+      formato: format,
+      total: contactsToExport.length,
+      truncado: truncated,
+      // Record the FILTER, never its TEXT: a search term is data about the person
+      // searched for, and the export audit proves HOW MUCH was exported, not …
       filtros: {
-        busca: filtros.data.search !== undefined,
-        etiquetas: filtros.data.tag?.length ?? 0,
-        origem: filtros.data.source ?? null,
-        pessoais: filtros.data.pessoais,
+        busca: filters.data.search !== undefined,
+        etiquetas: filters.data.tag?.length ?? 0,
+        origem: filters.data.source ?? null,
+        pessoais: filters.data.pessoais,
       },
     },
   });
 
-  return comIdDaRequisicao(new Response(corpo, {
+  return withRequestId(new Response(body, {
     status: 200,
     headers: {
-      "Content-Type": formato === "csv" ? "text/csv; charset=utf-8" : "text/vcard; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${nomeDoArquivo(formato)}"`,
+      "Content-Type": format === "csv" ? "text/csv; charset=utf-8" : "text/vcard; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${fileName(format)}"`,
       "Cache-Control": "no-store",
       "X-Request-Id": requestId,
-      ...(truncado ? { "X-Export-Truncado": "true" } : {}),
+      ...(truncated ? { "X-Export-Truncado": "true" } : {}),
     },
   }), requestId);
 }

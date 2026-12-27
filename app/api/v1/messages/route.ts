@@ -1,33 +1,31 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/messages — envia mensagem outbound (handler em ./_handler.ts).
- */
+/** POST /api/v1/messages — sends an outbound message (handler in ./_handler.ts). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { resolveAuthDual } from "@/lib/api/auth-dual";
-import { chaveDaRequisicao, comIdempotencia, type DesfechoIdempotente } from "@/lib/api/idempotency";
+import { requestKey, withIdempotency, type IdempotentOutcome } from "@/lib/api/idempotency";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { ApiError } from "@/lib/api/types";
 import { fail, ok } from "@/lib/api/wrappers";
 import { roleAtLeast } from "@/lib/auth/types";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { assumirConversaAposEnvio } from "@/lib/inbox/assumir-conversa-apos-envio";
-import { JANELA_SEGUNDOS, TETO_DE_ESCRITA, TETO_POR_ORGANIZACAO } from "@/lib/mcp/rate-limit";
+import { translate } from "@/lib/i18n/dicionario";
+import { takeOverConversationAfterSend } from "@/lib/inbox/take-over-conversation-after-send";
+import { WINDOW_SECONDS, WRITE_CAP, MAX_PER_ORGANIZATION } from "@/lib/mcp/rate-limit";
 import { openSharedContactConversation } from "@/lib/messaging/open-shared-contact-conversation";
 import {
-  depsDoRitmo,
-  registrarEnvioPorToken,
-  segurarEnvioPorToken,
-  type EnvioSegurado,
-} from "@/lib/messaging/ritmo-do-envio-por-token";
+  paceDeps,
+  recordSendByToken,
+  holdSendByToken,
+  type HeldSend,
+} from "@/lib/messaging/pace-of-send-by-token";
 import {
-  sendMessagePorTelefoneSchema,
+  sendMessageByPhoneSchema,
   validateRequest,
   type SendMessageInput,
-  type SendMessagePorTelefoneInput,
+  type SendMessageByPhoneInput,
 } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Message } from "@/lib/types/messaging";
@@ -37,96 +35,70 @@ import { sendMessageHandler } from "./_handler";
 export const dynamic = "force-dynamic";
 
 /**
- * Tag do endpoint no recibo de idempotência (#1613, item A). Muda de rota muda
- * de recibo — e o método entra na tag porque a MESMA rota com GET não guarda
- * envio nenhum.
+ * Idempotency receipt endpoint tag (#1613, item A). Changing the route changes the
+ * receipt — and the method is in the tag because the SAME route with GET doesn't store …
  */
 const ENDPOINT = "POST /api/v1/messages";
-/** Escopo que o token precisa para enviar `on_behalf_of_user_id` (#1613, item C). */
-const SCOPE_EM_NOME_DE = "messages:on_behalf";
-/** Papel mínimo de quem é apontado "em nome de": atendente ou acima. */
-const PAPEL_MINIMO_EM_NOME_DE = "agent";
+/** Scope a token needs to send `on_behalf_of_user_id` (#1613, item C). */
+const ON_BEHALF_SCOPE = "messages:on_behalf";
+/** Minimum role of the person named "on behalf of": attendant or above. */
+const MINIMUM_ON_BEHALF_ROLE = "agent";
 
 /**
- * ─── A PORTA POR TELEFONE (#4513) ───────────────────────────────────────────
- *
- * O conector do DeskVoice manda `{ "to": "+55…", "text": "…", "callId": "…" }`;
- * esta rota pedia `conversation_id` e as duas pontas nunca se encontravam. O
- * que faltava era a PORTA, não a regra: achar/criar o contato pelas grafias do
- * número e abrir (ou reabrir) a conversa 1:1 já é
- * `openSharedContactConversation` — o MESMO ponto único de
- * `POST /api/v1/conversations/open-with-contact` e da tool MCP
- * `crm_start_conversation_and_send` (`lib/mcp/tools/start-conversation.ts`).
- * Nada de `upsert` paralelo: um contato, um caminho.
- *
- * O cliente é o ADMIN, e não o da sessão, por medição e não por hábito: quem
- * grava o contato é `fn_upsert_wa_contact`, cujo `grant execute` é de
- * `service_role` só (`20260805180000_0108_revoke_definido_exposto.sql`). O
- * isolamento por organização não vem do RLS nesse caminho — vem do
- * `organization_id` que `encontrarContatoPorTelefone` filtra em toda consulta.
- * A organização é SEMPRE a da autenticação (`authz.organizationId`), nunca um
- * campo do corpo: o corpo não tem onde trazer organização.
- *
- * O freio anti-ban entra DEPOIS desta resolução, e isso é deliberado: ele
- * pergunta a sessão pela CONVERSA (`segurarEnvioPorToken`), e a conversa só
- * existe depois daqui. A consequência é conhecida e pequena: um envio
- * segurado pelo teto diário pode deixar a conversa do contato aberta, vazia —
- * o mesmo estado que "iniciar conversa" deixa no inbox, e não uma conversa
- * órfã de um contato que não existe.
+ * The DeskVoice connector sends `{ "to": "+55…", "text": "…", "callId": "…" }`;
+ * this route required `conversation_id` and the two ends never met.
  */
-async function conversaDoTelefone(p: {
+async function conversationForPhone(p: {
   organizationId: string;
   telefone: string;
   requestId: string;
-  t: (texto: string) => string;
+  t: (text: string) => string;
 }): Promise<string> {
   try {
-    const aberta = await openSharedContactConversation(createAdminClient(), p.organizationId, {
+    const opened = await openSharedContactConversation(createAdminClient(), p.organizationId, {
       phone_number: p.telefone.trim(),
     });
-    return aberta.conversation_id;
+    return opened.conversation_id;
   } catch (err) {
-    // As recusas são as MESMAS da rota irmã `open-with-contact`, com os mesmos
-    // números: o helper é um só, então a tradução de erro também é. Recusa
-    // nomeada aqui é o que o conector precisa para distinguir "número ruim"
-    // (422, não adianta retentar) de "canal fora do ar" (409, retentar depois).
-    const motivo = err instanceof Error ? err.message : "open_failed";
-    if (motivo === "invalid_phone") {
+    // Refusals are the SAME as the sibling `open-with-contact` route, with the same
+    // numbers: there's only one helper, so error translation is shared too.
+    const reason = err instanceof Error ? err.message : "open_failed";
+    if (reason === "invalid_phone") {
       throw new ApiError(
         422,
         "validation_error",
         { campo: "phone_number" },
         p.requestId,
-        p.t("Telefone inválido."),
+        p.t("Invalid phone number."),
       );
     }
-    if (motivo === "session_not_found") {
+    if (reason === "session_not_found") {
       throw new ApiError(
         404,
         "not_found",
         undefined,
         p.requestId,
-        p.t("Sessão de canal não encontrada."),
+        p.t("Channel session not found."),
       );
     }
-    if (motivo === "session_unavailable") {
+    if (reason === "session_unavailable") {
       throw new ApiError(
         409,
         "state_conflict",
         undefined,
         p.requestId,
-        p.t("Este canal está desligado ou fora do ar. Reative a conexão ou escolha outro canal."),
+        p.t("This channel is turned off or down. Reactivate the connection or choose another channel."),
       );
     }
-    if (motivo === "contact_personal") {
-      throw new ApiError(403, "forbidden", undefined, p.requestId, p.t("Contato marcado como pessoal."));
+    if (reason === "contact_personal") {
+      throw new ApiError(403, "forbidden", undefined, p.requestId, p.t("Contact marked as personal."));
     }
     throw new ApiError(
       500,
       "internal_error",
       undefined,
       p.requestId,
-      p.t("Não foi possível abrir a conversa deste telefone."),
+      p.t("Couldn't open this phone number's conversation."),
     );
   }
 }
@@ -137,12 +109,7 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // spec 13 §4: escrita é agent+ (viewer é read-only).
-  //
-  // Aceita sessão de navegador OU token de servidor (`dsk_…` com `mcp:write`),
-  // porque esta rota é a porta de envio de quem não tem navegador: o gateway do
-  // CRM que está sendo absorvido, e qualquer integração server-to-server. A org
-  // nunca vem do corpo; no ramo do token ela sai da linha do token.
+  // spec 13 §4: writing is agent+ (viewer is read-only).
   const authz = await resolveAuthDual(req, {
     requestId,
     resource: "messages",
@@ -152,12 +119,11 @@ export async function POST(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
   const { supabase, organizationId, actor, idioma } = authz;
 
-  // O corpo aceita UM DOS DOIS identificadores (#4513): `conversation_id`, como
-  // sempre, ou `phone_number` — o que o conector do DeskVoice manda. O schema
-  // exige pelo menos um; quem recusa os dois juntos é o bloco logo abaixo.
-  let entrada: SendMessagePorTelefoneInput;
+  // The body accepts ONE OF TWO identifiers (#4513): `conversation_id`, as
+  // always, or `phone_number` — what the DeskVoice connector sends.
+  let parsedInput: SendMessageByPhoneInput;
   try {
-    entrada = await validateRequest(sendMessagePorTelefoneSchema, req);
+    parsedInput = await validateRequest(sendMessageByPhoneSchema, req);
   } catch (err) {
     if (err instanceof ApiError) {
       return fail(err.code, err.message, err.status, {
@@ -168,112 +134,83 @@ export async function POST(req: NextRequest): Promise<Response> {
     throw err;
   }
 
-  const t = (texto: string) => traduzir(texto, idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, idioma ?? "en");
 
   /**
-   * ─── Os dois identificadores juntos são AMBIGUIDADE (#4513) ───────────────
-   *
-   * "O `conversation_id` vence" seria uma escolha, e uma escolha aqui é uma
-   * adivinhação: quem manda os dois está dizendo duas coisas diferentes, e a
-   * que perder virou engano silencioso — o telefone aponta para o contato B e o
-   * id para a conversa do contato A. A mensagem sai pelo caminho que ninguém
-   * pediu e ninguém descobre até o cliente responder.
-   *
-   * Então a recusa é NOMEADA (`ambiguous_target`), com 422, antes de qualquer
-   * efeito: nem teto, nem freio, nem conversa aberta, nem recibo de
-   * idempotência. Quem integra corrige o corpo e retenta com a mesma chave.
+   * Choosing "`conversation_id` wins" would be a choice, and a choice here is
+   * a guess:
    */
-  if (entrada.conversation_id && entrada.phone_number?.trim()) {
+  if (parsedInput.conversation_id && parsedInput.phone_number?.trim()) {
     return fail(
       "ambiguous_target",
-      t("Informe conversation_id ou phone_number — os dois juntos não dizem para qual conversa enviar."),
+      t("Provide conversation_id or phone_number — both together don't say which conversation to send to."),
       422,
       { requestId, details: { campos: ["conversation_id", "phone_number"] } },
     );
   }
 
-  // Idempotency-Key, quando vem, tem de ser UUID — mesma régua de
-  // `message-templates` e do contrato (spec 01 §7.3). Chave malformada não vira
-  // recibo: recusar cedo é mais honesto que gravar lixo e devolver 201.
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  // Idempotency-Key, when present, must be a UUID — same rule as
+  // `message-templates` and the contract (spec 01 §7.3).
+  const key = requestKey(req);
+  if (key !== null && !z.string().uuid().safeParse(key).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
 
   /**
-   * ─── Item C: autoria "em nome de" (#1613) ─────────────────────────────────
-   *
-   * O token é da organização, não de uma pessoa. Quando a mensagem foi
-   * DECIDIDA por alguém no outro sistema, a conversa tem de guardar quem
-   * decidiu — sem forjar autoria: o token continua sendo quem envia, e a
-   * pessoa entra como "em nome de".
-   *
-   * Duas checagens, e nenhuma vem do corpo: o escopo mora na LINHA DO TOKEN e
-   * o membership, no banco. Quem não tem escopo não grava nada; quem aponta
-   * para usuário de outra organização, revogado ou abaixo de atendente não
-   * passa daqui — e o handler ainda recusa alto se o campo chegar sem este
-   * ctx, porque a mesma entrada atravessa o MCP (item B, fora deste PR).
+   * The token belongs to the organization, not a person. When someone in the other system
+   * DECIDED on the message, the conversation must store who …
    */
   let onBehalf: HandlerCtx["onBehalfOf"];
-  if (entrada.on_behalf_of_user_id) {
-    // A sessão do navegador não tem escopos — e não precisa: quem digita no
-    // CRM já É a pessoa, e "em nome de" só existe para quem envia por token.
-    if (authz.via !== "token" || !(authz.scopes ?? []).includes(SCOPE_EM_NOME_DE)) {
+  if (parsedInput.on_behalf_of_user_id) {
+    // The browser session has no scopes — and doesn't need them: whoever types in the
+    // CRM already IS the person, and "on behalf of" only exists for token sends.
+    if (authz.via !== "token" || !(authz.scopes ?? []).includes(ON_BEHALF_SCOPE)) {
       return fail(
         "forbidden",
-        t("Envio em nome de outro usuário exige o escopo messages:on_behalf."),
+        t("Sending on behalf of another user requires the messages:on_behalf scope."),
         403,
         { requestId },
       );
     }
 
-    // Membro ATIVO desta organização com papel de atendente ou acima. A org
-    // vem da linha do token, então usuário de OUTRA organização não é nem
-    // encontrado — a pergunta "é daqui?" já está no filtro. `roleAtLeast` não
-    // decide o gate da rota (isso foi `requireRole` lá em cima): é a régua do
-    // ALVO, a mesma que as rotas usam para regra extra sobre um role já
-    // resolvido.
-    const { data: membro, error: erroDeMembro } = await supabase
+    // An ACTIVE member of this organization with attendant role or higher.
+    const { data: member, error: memberError } = await supabase
       .from("user_organizations")
       .select("user_id, role, revoked_at")
       .eq("organization_id", organizationId)
-      .eq("user_id", entrada.on_behalf_of_user_id)
+      .eq("user_id", parsedInput.on_behalf_of_user_id)
       .is("revoked_at", null)
       .maybeSingle();
-    if (erroDeMembro) {
+    if (memberError) {
       return fail(
         "internal_error",
-        t("Não foi possível ler o membro apontado em on_behalf_of_user_id."),
+        t("Could not read the member specified in on_behalf_of_user_id."),
         500,
         { requestId },
       );
     }
-    const papel = (membro as { role?: string } | null)?.role;
-    if (!papel || !roleAtLeast(papel, PAPEL_MINIMO_EM_NOME_DE)) {
+    const role = (member as { role?: string } | null)?.role;
+    if (!role || !roleAtLeast(role, MINIMUM_ON_BEHALF_ROLE)) {
       return fail(
         "forbidden",
-        t("on_behalf_of_user_id precisa apontar para um atendente ativo desta organização."),
+        t("on_behalf_of_user_id must point to an active agent of this organization."),
         403,
         { requestId },
       );
     }
 
-    // Os dois NOMES são lidos aqui, no servidor, para irem gravados na linha
-    // junto da autoria: o balão desenha "Fulano · via {token}" sem join, e um
-    // nome que o balão tivesse de buscar seria um nome que ele não mostra.
-    // São enfeite — se a leitura falhar, a autoria continua na coluna.
+    // Both NAMES are read here on the server, so they can be stored on the row
+    // with the authorship:
     const tokenId =
       actor.type === "api_token"
         ? actor.id
         : actor.type === "ai_agent"
           ? (actor.api_token_id ?? actor.id)
           : null;
-    const [usuario, linhaDoToken] = await Promise.all([
-      supabase.auth.admin.getUserById(entrada.on_behalf_of_user_id).catch(() => null),
-      // O builder do PostgREST é thenable, mas o TIPO dele não declara
-      // `.catch` — o envolvimento tem de ser por fora. E é enfeite: se a
-      // leitura falhar, a autoria continua gravada na coluna, e o balão cai
-      // para o rótulo de sempre.
+    const [user, tokenRow] = await Promise.all([
+      supabase.auth.admin.getUserById(parsedInput.on_behalf_of_user_id).catch(() => null),
+      // The PostgREST builder is thenable, but its TYPE doesn't declare
+      // `.catch` — wrapping has to happen outside. And it's decoration:
       Promise.resolve(
         supabase
           .from("api_tokens")
@@ -287,82 +224,62 @@ export async function POST(req: NextRequest): Promise<Response> {
       ),
     ]);
     onBehalf = {
-      userId: entrada.on_behalf_of_user_id,
-      userName: (usuario?.data.user?.user_metadata?.full_name as string | undefined) ?? null,
-      tokenName: (linhaDoToken?.data as { name?: string } | null)?.name ?? null,
+      userId: parsedInput.on_behalf_of_user_id,
+      userName: (user?.data.user?.user_metadata?.full_name as string | undefined) ?? null,
+      tokenName: (tokenRow?.data as { name?: string } | null)?.name ?? null,
     };
   }
 
-  /**
-   * O efeito — o envio de verdade, e a ÚNICA coisa que a idempotência protege.
-   *
-   * O freio de chamadas do token mora DENTRO dele, e não antes: uma
-   * RETENTATIVA com a mesma chave não envia nada, e portanto não pode gastar
-   * cota nem levar 429 no lugar do recibo — a promessa da chave é devolver a
-   * MESMA resposta, e um contador de chamada que não aconteceu seria mentira.
-   * Sem chave, o caminho é o de sempre: uma checagem por requisição, depois
-   * de validar o corpo, como dava antes de existir chave nenhuma.
-   */
-  const enviar = async (): Promise<Message> => {
-    // Por token, esta rota é a mesma porta de escrita do MCP — e leva o mesmo
-    // teto por token e agregado por organização (`lib/mcp/rate-limit.ts`, #1491).
-    // Pela sessão do navegador não há teto: quem digita é uma pessoa.
+  /** The effect — the actual send, and the ONLY thing idempotency protects. */
+  const send = async (): Promise<Message> => {
+    // By token, this route is the same write path as MCP — and has the same
+    // per-token and organization-aggregate ceiling (`lib/mcp/rate-limit.ts`, #1491). …
     if (authz.via === "token") {
       const tokenId = actor.type === "ai_agent" ? (actor.api_token_id ?? actor.id) : actor.id;
-      const teto = await checkRateLimit(`messages:tok:${tokenId}`, TETO_DE_ESCRITA, JANELA_SEGUNDOS);
-      if (!teto.allowed) {
-        throw new ApiError(429, "rate_limited", { retry_after_seconds: JANELA_SEGUNDOS }, requestId, "Too many requests.");
+      const ceiling = await checkRateLimit(`messages:tok:${tokenId}`, WRITE_CAP, WINDOW_SECONDS);
+      if (!ceiling.allowed) {
+        throw new ApiError(429, "rate_limited", { retry_after_seconds: WINDOW_SECONDS }, requestId, "Too many requests.");
       }
 
-      const tetoOrg = await checkRateLimit(
+      const orgCeiling = await checkRateLimit(
         `messages:org:${organizationId}`,
-        TETO_POR_ORGANIZACAO,
-        JANELA_SEGUNDOS,
+        MAX_PER_ORGANIZATION,
+        WINDOW_SECONDS,
       );
-      if (!tetoOrg.allowed) {
+      if (!orgCeiling.allowed) {
         throw new ApiError(
           429,
           "rate_limited",
-          { retry_after_seconds: JANELA_SEGUNDOS },
+          { retry_after_seconds: WINDOW_SECONDS },
           requestId,
           "Too many requests for organization.",
         );
       }
     }
 
-    // ─── #4513: a conversa vem do TELEFONE quando não veio pronta ──────────
-    //
-    // Fica DENTRO do efeito, e depois do teto de chamadas, de propósito:
-    //   - dentro do efeito: a chave de idempotência cobre o PAR abrir-conversa
-    //     + enviar, como na tool MCP. Um replay não abre uma segunda conversa
-    //     nem um segundo contato;
-    //   - depois do teto: quem já estourou cota não ganha conversa nova no
-    //     banco antes de ser recusado.
-    //
-    // Quando vem `conversation_id`, nada disto roda: o caminho antigo continua
-    // sendo exatamente o de antes, sem consulta a contato nenhum.
-    const conversaId =
-      entrada.conversation_id ??
-      (await conversaDoTelefone({
+    // Deliberately INSIDE the effect, and after the call ceiling:
+    // - inside the effect:
+    const conversationId =
+      parsedInput.conversation_id ??
+      (await conversationForPhone({
         organizationId,
-        telefone: entrada.phone_number ?? "",
+        telefone: parsedInput.phone_number ?? "",
         requestId,
         t,
       }));
 
-    // O handler recebe o corpo de SEMPRE — `conversation_id` obrigatório, sem
-    // `phone_number`. A resolução mora na porta; o handler não sabe (e não
-    // precisa saber) que a conversa veio de um telefone.
-    const { phone_number: _telefone, ...camposDoCorpo } = entrada;
-    const input: SendMessageInput = { ...camposDoCorpo, conversation_id: conversaId };
+    // The handler receives the usual body — required `conversation_id`, without
+    // `phone_number`. Resolution belongs at the route boundary;
+    const { phone_number: _phone, ...bodyFields } = parsedInput;
+    const normalizedInput: SendMessageInput = { ...bodyFields, conversation_id: conversationId };
 
-    // Freio anti-ban do número (espaçamento + teto diário), só para token:
-    // ver o cabeçalho de `lib/messaging/ritmo-do-envio-por-token.ts`.
-    const ritmo = authz.via === "token" ? await depsDoRitmo(createAdminClient()) : null;
-    const segurado: EnvioSegurado = ritmo
-      ? await segurarEnvioPorToken(ritmo, {
+    // Number anti-ban brake (spacing + daily ceiling), token only:
+    // see the header of `lib/messaging/pace-of-send-by-token.ts`.
+    const pacing = authz.via === "token" ? await paceDeps(createAdminClient()) : null;
+    const securedSend: HeldSend = pacing
+      ? await holdSendByToken(pacing, {
           organizationId,
-          conversationId: input.conversation_id,
+          conversationId: normalizedInput.conversation_id,
           requestId,
         })
       : null;
@@ -374,17 +291,15 @@ export async function POST(req: NextRequest): Promise<Response> {
         actor,
         requestId,
         idioma,
-        // Só chega aqui com o escopo e o membership já validados acima; o
-        // handler recusa se `on_behalf_of_user_id` vier sem este ctx (#1613).
+        // Only gets here after scope and membership were validated above; the
+        // handler refuses if `on_behalf_of_user_id` arrives without this ctx (#1613).
         ...(onBehalf ? { onBehalfOf: onBehalf } : {}),
       },
-      input,
+      normalizedInput,
     );
-    // Uma resposta humana pelo inbox assume uma conversa livre — SÓ quando a
-    // empresa ligou "a conversa fica com quem atendeu" (settings.routing,
-    // desligado por padrão). A regra mora em `assumirConversaAposEnvio`, e é a
-    // MESMA que o encaminhamento chama: uma regra, dois caminhos de escrita.
-    await assumirConversaAposEnvio({
+    // A human inbox reply assumes a free conversation — ONLY when the
+    // company enabled "the conversation stays with whoever answered" (settings.routing …
+    await takeOverConversationAfterSend({
       supabase,
       organizationId,
       actor,
@@ -393,78 +308,57 @@ export async function POST(req: NextRequest): Promise<Response> {
       conversationId: message.conversation_id,
       status: message.status,
     });
-    if (ritmo) await registrarEnvioPorToken(ritmo, organizationId, segurado, message.status);
+    if (pacing) await recordSendByToken(pacing, organizationId, securedSend, message.status);
     return message;
   };
 
   try {
-    // ─── Item A: idempotência (#1613) ────────────────────────────────────────
-    //
-    // Sem chave, o caminho é o de sempre: envia, sem recibo nenhum — é o caso
-    // que impede o conserto degenerado de "exigir chave sempre", que
-    // quebraria todo chamador atual. Com chave, o helper reserva ANTES do
-    // efeito (`lib/api/idempotency.ts`, migration 0321), então uma retentativa
-    // devolve o recibo gravado sem reenviar, e a mesma chave com corpo
-    // DIFERENTE vira 409: a chave é que está errada, não o pedido.
-    const desfecho: DesfechoIdempotente<Message> =
-      chave === null
-        ? { tipo: "executou", resposta: await enviar(), status: 201 }
-        : await comIdempotencia({
+    // Without a key, the usual path: send with no receipt — this is the case
+    // that prevents the degenerate fix of "always require a key", which …
+    const outcome: IdempotentOutcome<Message> =
+      key === null
+        ? { tipo: "executou", resposta: await send(), status: 201 }
+        : await withIdempotency({
             db: supabase,
             organizationId,
             endpoint: ENDPOINT,
-            chave,
-            // O corpo VALIDADO define a identidade da operação — e é o corpo
-            // que CHEGOU, não o normalizado: no caminho por telefone, o hash
-            // sai do `phone_number` e NUNCA do `conversation_id` resolvido. Se
-            // saísse do resolvido, duas coisas quebariam em silêncio: (a) a
-            // retentativa do mesmo pedido só casaria depois de resolver a
-            // conversa de novo — e resolver é justamente o efeito que a chave
-            // existe para não repetir; (b) o mesmo telefone e o mesmo id
-            // virariam a mesma operação, quando são dois jeitos diferentes de
-            // pedir (e o pedido com os dois é recusado antes, em
-            // `ambiguous_target`). Do lado de quem já manda `conversation_id`,
-            // o corpo validado é byte a byte o de antes — nenhum campo novo,
-            // nenhum default novo —, então o hash das chaves em voo não muda.
-            corpo: entrada,
-            executar: async () => ({ resposta: await enviar(), status: 201 }),
+            chave: key,
+            // The VALIDATED body defines the operation identity — and it's the body
+            // that ARRIVED, not the normalized one:
+            corpo: parsedInput,
+            executar: async () => ({ resposta: await send(), status: 201 }),
           });
 
-    if (desfecho.tipo === "conflito") {
+    if (outcome.tipo === "conflito") {
       return fail(
         "idempotency_conflict",
-        t("Esta chave de idempotência já foi usada com outro conteúdo."),
+        t("This idempotency key has already been used with different content."),
         409,
         { requestId },
       );
     }
-    // Mesma chave, MESMO corpo, primeira execução ainda em curso: a chave está
-    // reservada e a resposta ainda não existe. Código próprio, e não
-    // `idempotency_conflict`: aqui a chave está CERTA e retentar resolve.
-    if (desfecho.tipo === "em_curso") {
+    // Same key, SAME body, first execution still in progress: the key is
+    // reserved and the response doesn't exist yet.
+    if (outcome.tipo === "em_curso") {
       return fail(
         "idempotency_in_progress",
-        t("A mesma requisição ainda está em curso. Tente de novo em instantes."),
+        t("The same request is still in progress. Try again in a moment."),
         409,
         { requestId },
       );
     }
 
-    // 201, e não `desfecho.status`: o efeito desta rota termina sempre em 201
-    // (a mensagem aceita) e é esse número que o recibo guarda — o replay
-    // responde 201 também, que é a MESMA resposta da primeira chamada.
-    return ok(desfecho.resposta, { status: 201, requestId });
+    // 201, not `desfecho.status`: this route's effect always ends in 201
+    // (the accepted message) and that's the number the receipt stores — replay …
+    return ok(outcome.resposta, { status: 201, requestId });
   } catch (err) {
     if (err instanceof ApiError) {
       const retryAfter = (err.details as { retry_after_seconds?: number } | undefined)
         ?.retry_after_seconds;
       return fail(err.code, err.message, err.status, {
         requestId,
-        // `details` saía SÓ no 429, e a recusa da janela (#1614) é um 422 que
-        // PROMETE detalhe: `use: "template"` e a última mensagem do cliente
-        // são a resposta inteira para quem integra. Repassar o que existe não
-        // muda resposta nenhuma anterior — os outros `ApiError` desta rota
-        // chamam o construtor com `details: undefined`.
+        // `details` only came through on 429, and the window refusal (#1614) is a 422 that
+        // PROMISES details: `use:
         ...(err.details !== undefined
           ? { details: err.details as Record<string, unknown> }
           : {}),

@@ -1,26 +1,3 @@
-/**
- * POST /api/v1/ai/knowledge/sources — o que a rota responde quando o banco
- * recusa, e o que ela faz com conteúdo que não sabe ingerir (issue #265).
- *
- * A colisão do índice único saía como `500 internal_error` — quem reportou a
- * issue não tinha como descobrir que o motivo era o material que já existia. E
- * `items`/`markdown_blob` mandados para um tipo preenchido por rotina eram
- * ACEITOS e descartados em silêncio, criando material vazio com 201.
- *
- * ## O que mudou na 0181 (e o que NÃO mudou)
- *
- * O índice que colide passou a ser por NOME
- * (`ai_knowledge_sources_nome_unico_por_org`) e não mais por
- * `(agent_id, source_type)`: o acervo é da organização, e ela pode ter cinco
- * FAQs — o que ela não pode é ter duas com o mesmo nome, porque o nome é como a
- * pessoa as distingue na tela e no seletor do assistente.
- *
- * O tipo passa a ser CANONIZADO na borda: os nomes legados (`policy`,
- * `catalog`, `conversations`) continuam aceitos de quem integrou por API e
- * chegam ao banco como `documento`, `catalogo`, `conversas`. **A invariante da
- * issue #265 sobrevive inteira**: o tipo que a pessoa pediu é o tipo que é
- * gravado — um pedido de catálogo NUNCA vira `faq`, que era o defeito.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -36,9 +13,9 @@ vi.mock("@/lib/auth/server", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
-// A chave de embedding não é o assunto deste arquivo, e o admin dublado aqui só
-// sabe inserir. Antes o resolvedor engolia o TypeError da leitura dublada.
-vi.mock("@/lib/ai/embeddings/chave", () => ({ temChaveDeEmbedding: vi.fn(async () => false) }));
+
+
+vi.mock("@/lib/ai/embeddings/key", () => ({ hasEmbeddingKey: vi.fn(async () => false) }));
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const AGENT_ID = "11111111-1111-4111-8111-111111111111";
@@ -46,13 +23,13 @@ const KS_ID = "33333333-3333-4333-8333-333333333333";
 
 const MARKDOWN = "## Pergunta: Qual o prazo?\n## Resposta: Dois dias.";
 
-interface ErroDoBanco {
+interface ErrorOfDatabase {
   code?: string;
   message: string;
 }
 
-/** Sessão manager válida — o gate de role não é o assunto deste arquivo. */
-function sessaoOk(): void {
+
+function sessionOk(): void {
   const user = { id: "user-1", email: "u@example.com" } as unknown as AuthUser;
   vi.mocked(requireRole).mockResolvedValue({
     ok: true,
@@ -61,32 +38,28 @@ function sessaoOk(): void {
   });
 }
 
-/**
- * Dubla os dois clients. `erroDoInsert` só afeta a escrita em
- * `ai_knowledge_sources` — é onde a colisão do índice acontece.
- */
-function dublarBanco(opts: { agenteExiste?: boolean; erroDoInsert?: ErroDoBanco | null } = {}) {
-  const { agenteExiste = true, erroDoInsert = null } = opts;
+function dublarDatabase(opts: { agenteExiste?: boolean; erroDoInsert?: ErrorOfDatabase | null } = {}) {
+  const { agenteExiste: agentThere = true, erroDoInsert: errorOfInsert = null } = opts;
 
-  const cadeiaDeLeitura = {
-    select: () => cadeiaDeLeitura,
-    eq: () => cadeiaDeLeitura,
-    maybeSingle: async () => ({ data: agenteExiste ? { id: AGENT_ID } : null, error: null }),
+  const chainOfReading = {
+    select: () => chainOfReading,
+    eq: () => chainOfReading,
+    maybeSingle: async () => ({ data: agentThere ? { id: AGENT_ID } : null, error: null }),
   };
   vi.mocked(createClient).mockResolvedValue({
-    from: () => cadeiaDeLeitura,
+    from: () => chainOfReading,
   } as unknown as Awaited<ReturnType<typeof createClient>>);
 
-  const escritas: Array<{ tabela: string; linhas: unknown }> = [];
+  const writes: Array<{ tabela: string; linhas: unknown }> = [];
   const admin = {
-    from: (tabela: string) => ({
-      insert: (linhas: unknown) => {
-        escritas.push({ tabela, linhas });
-        const erro = tabela === "ai_knowledge_sources" ? erroDoInsert : null;
-        const resultado = { data: erro ? null : { id: KS_ID }, error: erro };
+    from: (table: string) => ({
+      insert: (rows: unknown) => {
+        writes.push({ tabela: table, linhas: rows });
+        const error = table === "ai_knowledge_sources" ? errorOfInsert : null;
+        const result = { data: error ? null : { id: KS_ID }, error: error };
         return {
-          select: () => ({ single: async () => resultado }),
-          // `ai_faq_items` é aguardado direto, sem `.select()`.
+          select: () => ({ single: async () => result }),
+
           then: (f: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(f),
         };
       },
@@ -95,7 +68,7 @@ function dublarBanco(opts: { agenteExiste?: boolean; erroDoInsert?: ErroDoBanco 
   };
   vi.mocked(createAdminClient).mockReturnValue(admin as unknown as ReturnType<typeof createAdminClient>);
 
-  return { escritas };
+  return { escritas: writes };
 }
 
 function req(body: Record<string, unknown>): NextRequest {
@@ -110,10 +83,10 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("POST /api/v1/ai/knowledge/sources — colisão do índice único", () => {
-  it("23505 vira 409 knowledge_source_name_in_use, em português e sem texto do Postgres", async () => {
-    sessaoOk();
-    dublarBanco({
+describe("POST /api/v1/ai/knowledge/sources — single index collision", () => {
+  it("23505 becomes 409 knowledge_source_name_in_use, in Portuguese and without Postgres text", async () => {
+    sessionOk();
+    dublarDatabase({
       erroDoInsert: {
         code: "23505",
         message:
@@ -129,22 +102,22 @@ describe("POST /api/v1/ai/knowledge/sources — colisão do índice único", () 
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("knowledge_source_name_in_use");
     expect(body.error.message).toContain("FAQ da loja");
-    // Sem esta metade, um 500 devolvendo a mensagem crua do Postgres também
-    // citaria o nome e passaria.
+
+
     expect(body.error.message).not.toContain("unique");
     expect(body.error.message).not.toContain("constraint");
     expect(body.error.message).not.toContain("duplicate");
   });
 
-  it("outro erro do banco continua 500 — a tradução é só do conflito", async () => {
-    sessaoOk();
-    dublarBanco({ erroDoInsert: { code: "08006", message: "connection failure" } });
-    const erroDoConsole = vi.spyOn(console, "error").mockImplementation(() => {});
+  it("another error from the bank continues 500 — the translation is only for the conflict", async () => {
+    sessionOk();
+    dublarDatabase({ erroDoInsert: { code: "08006", message: "connection failure" } });
+    const errorOfConsole = vi.spyOn(console, "error").mockImplementation(() => {});
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
     const res = await POST(
       req({ agent_id: AGENT_ID, source_type: "faq", name: "FAQ da loja", markdown_blob: MARKDOWN }),
     );
-    erroDoConsole.mockRestore();
+    errorOfConsole.mockRestore();
 
     expect(res.status).toBe(500);
     const body = (await res.json()) as { error: { code: string } };
@@ -152,72 +125,72 @@ describe("POST /api/v1/ai/knowledge/sources — colisão do índice único", () 
   });
 });
 
-describe("POST /api/v1/ai/knowledge/sources — tipo pedido é o tipo gravado", () => {
-  it("grava o tipo PEDIDO (canonizado), nunca outro", async () => {
-    sessaoOk();
-    const { escritas } = dublarBanco();
+describe("POST /api/v1/ai/knowledge/sources — requested type is the recorded type", () => {
+  it("writes the type REQUEST (canonicalized), never another", async () => {
+    sessionOk();
+    const { escritas: writes } = dublarDatabase();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
     const res = await POST(
       req({ agent_id: AGENT_ID, source_type: "faq", name: "FAQ da loja", markdown_blob: MARKDOWN }),
     );
 
     expect(res.status).toBe(201);
-    expect(escritas[0]).toMatchObject({
+    expect(writes[0]).toMatchObject({
       tabela: "ai_knowledge_sources",
       linhas: { source_type: "faq", organization_id: ORG_ID, agent_id: AGENT_ID },
     });
-    expect(escritas[1]?.tabela).toBe("ai_faq_items");
+    expect(writes[1]?.tabela).toBe("ai_faq_items");
   });
 
-  it("nome legado é traduzido, e não silenciosamente trocado por outro tipo", async () => {
-    sessaoOk();
-    const { escritas } = dublarBanco();
+  it("legacy name is translated, not silently swapped with another type", async () => {
+    sessionOk();
+    const { escritas: writes } = dublarDatabase();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
     const res = await POST(
-      req({ agent_id: AGENT_ID, source_type: "conversations", name: "Conversas" }),
+      req({ agent_id: AGENT_ID, source_type: "conversations", name: "Conversations" }),
     );
 
     expect(res.status).toBe(201);
-    // `conversations` → `conversas`. O que NÃO pode acontecer é virar `faq`,
-    // que é o defeito da #265 e o motivo deste arquivo existir.
-    expect(escritas[0]).toMatchObject({ linhas: { source_type: "conversas" } });
+
+
+    expect(writes[0]).toMatchObject({ linhas: { source_type: "conversas" } });
   });
 
-  it("tipo desconhecido é RECUSADO com a lista do que existe, não convertido", async () => {
-    sessaoOk();
-    const { escritas } = dublarBanco();
+  it("unknown type is REFUSED with list of what exists, not converted", async () => {
+    sessionOk();
+    const { escritas: writes } = dublarDatabase();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
     const res = await POST(req({ source_type: "planilha", name: "Tabela de preços" }));
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { message: string } };
     expect(body.error.message).toContain("faq");
-    expect(escritas).toHaveLength(0);
+    expect(writes).toHaveLength(0);
   });
 
-  it("tipo sem ingestão de texto + conteúdo colado → 422, e NADA é gravado", async () => {
-    sessaoOk();
-    const { escritas } = dublarBanco();
+  it("type without text ingestion + pasted content → 422, and NOTHING is recorded", async () => {
+    sessionOk();
+    const { escritas: writes } = dublarDatabase();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
     const res = await POST(
-      req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catálogo", markdown_blob: MARKDOWN }),
+      req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catalog", markdown_blob: MARKDOWN }),
     );
 
     expect(res.status).toBe(422);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("unprocessable_entity");
-    expect(body.error.message.toLowerCase()).toContain("catálogo");
-    // O defeito antigo era 201 com fonte vazia: recusar sem gravar é o ponto.
-    expect(escritas).toHaveLength(0);
+    expect(body.error.message.toLowerCase()).toContain("catalog");
+
+    expect(writes).toHaveLength(0);
   });
 
-  it("tipo sem ingestão de texto e SEM conteúdo continua podendo ser criado", async () => {
-    sessaoOk();
-    const { escritas } = dublarBanco();
+  it("type without text ingestion and NO content can still be created", async () => {
+    sessionOk();
+    const { escritas: writes } = dublarDatabase();
     const { POST } = await import("@/app/api/v1/ai/knowledge/sources/route");
-    const res = await POST(req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catálogo" }));
+    const res = await POST(req({ agent_id: AGENT_ID, source_type: "catalog", name: "Catalog" }));
 
     expect(res.status).toBe(201);
-    expect(escritas[0]).toMatchObject({ linhas: { source_type: "catalogo" } });
+    expect(writes[0]).toMatchObject({ linhas: { source_type: "catalogo" } });
   });
 });

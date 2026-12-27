@@ -28,7 +28,7 @@ export function SectionPatterns() {
         }}
       >
         <div style={{ borderRight: "1px solid var(--ds-border)", padding: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-          <input className="ds-input" placeholder="Buscar…" />
+          <input className="ds-input" placeholder="Search…" />
           {inboxList.map((c) => (
             <div
               key={c.name}
@@ -87,7 +87,7 @@ export function SectionPatterns() {
           { title: "Aguardando pgto", n: 3 },
           { title: "Pago", n: 4 },
           { title: "Em separação", n: 2 },
-          { title: "Enviado", n: 5 },
+          { title: "Sent", n: 5 },
         ].map((col) => (
           <div className="ds-kanban-col" key={col.title}>
             <header><span>{col.title}</span><span>{col.n}</span></header>
@@ -112,7 +112,7 @@ export function SectionPatterns() {
       <h3>Settings · layout sidebar + form</h3>
       <div className="ds-card" style={{ padding: 0, display: "grid", gridTemplateColumns: "200px 1fr" }}>
         <nav style={{ borderRight: "1px solid var(--ds-border)", padding: 16, display: "flex", flexDirection: "column", gap: 2 }}>
-          {["Conta", "Time", "Canais", "WhatsApp", "Faturamento", "API & Webhooks"].map((n, i) => (
+          {["Account", "Time", "Channels", "WhatsApp", "Revenue", "API & Webhooks"].map((n, i) => (
             <button key={n} className="ds-nav-link" data-active={i === 2}>{n}</button>
           ))}
         </nav>

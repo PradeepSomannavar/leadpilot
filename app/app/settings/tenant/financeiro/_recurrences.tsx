@@ -1,0 +1,216 @@
+"use client";
+/** OS LANÇAMENTOS QUE SE REPETEM. */
+import { useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import { useActiveOrgCurrency } from "@/hooks/auth/AuthProvider";
+import { useT } from "@/hooks/i18n/useT";
+import { DEFAULT_CURRENCY, formatCents, parseCurrencyToCents } from "@/lib/money";
+
+export type Recurrence = {
+  id: string;
+  name: string;
+  account_id: string;
+  direction: "in" | "out";
+  amount_cents: number;
+  /** A moeda da própria linha: o valor é escrito nela, nunca numa moeda fixa (#1531). */
+  currency: string;
+  day_of_month: number;
+};
+
+export type CatalogAccount = { id: string; name: string };
+
+export function Recurrences({
+  recorrencias,
+  contas,
+  podeEditar,
+  carregando,
+  onCriar,
+  onEditar,
+  onInativar,
+}: {
+  recorrencias: Recurrence[];
+  contas: CatalogAccount[];
+  podeEditar: boolean;
+  carregando: boolean;
+  onCriar: (corpo: Record<string, unknown>) => void;
+  /** #2641: editar sem desativar-e-recriar — o corpo é o mesmo da criação. */
+  onEditar: (id: string, corpo: Record<string, unknown>, aoSalvar: () => void) => void;
+  onInativar: (id: string) => void;
+}) {
+  const t = useT();
+  const [nome, setNome] = useState("");
+  const [valor, setValor] = useState("");
+  const [dia, setDia] = useState("5");
+  const [direcao, setDirecao] = useState<"in" | "out">("out");
+  const [contaId, setContaId] = useState("");
+  const [editandoId, setEditandoId] = useState<string | null>(null);
+
+  const limpar = () => {
+    setNome("");
+    setValor("");
+    setDia("5");
+    setDirecao("out");
+    setContaId("");
+    setEditandoId(null);
+  };
+
+  // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
+  // é mil e trezentos.
+  const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
+  const cents = parseCurrencyToCents(valor, moeda);
+  const diaNumero = Number(dia);
+  const diaValido = Number.isInteger(diaNumero) && diaNumero >= 1 && diaNumero <= 31;
+  const pode = nome.trim().length >= 2 && cents !== null && cents > 0 && diaValido && contaId !== "";
+
+  return (
+    <section className="space-y-3 rounded-xl border p-4">
+      <h2 className="font-semibold">{t("Every month")}</h2>
+      <p className="text-sm text-text-muted">
+        {t("Rent, internet, accountant. The system opens the bill on the right day.")}
+      </p>
+      <p className="text-xs text-text-muted">
+        {t(
+          "It's created as a bill to pay, never as paid: the system knows when it's due, not whether you've paid it.",
+        )}
+      </p>
+
+      {podeEditar ? (
+        <div className="flex flex-wrap items-end gap-2">
+          <input
+            aria-label={t("Entry name")}
+            className="min-h-11 rounded-md border p-2"
+            placeholder={t("E.g.: Rent")}
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+          />
+
+          <select
+            aria-label={t("Income or expense")}
+            className="min-h-11 rounded-md border p-2"
+            value={direcao}
+            onChange={(e) => setDirecao(e.target.value as "in" | "out")}
+          >
+            <option value="out">{t("Expense")}</option>
+            <option value="in">{t("Income")}</option>
+          </select>
+
+          <select
+            aria-label={t("Account")}
+            className="min-h-11 rounded-md border p-2"
+            value={contaId}
+            onChange={(e) => setContaId(e.target.value)}
+          >
+            <option value="">{t("Choose the account")}</option>
+            {contas.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+
+          <input
+            aria-label={t("Value")}
+            className="min-h-11 w-28 rounded-md border p-2"
+            placeholder="0,00"
+            inputMode="decimal"
+            value={valor}
+            onChange={(e) => setValor(e.target.value)}
+          />
+
+          <label className="flex flex-col gap-1 text-xs text-text-muted">
+            {t("Day of the month")}
+            <input
+              className="min-h-11 w-20 rounded-md border p-2"
+              inputMode="numeric"
+              value={dia}
+              onChange={(e) => setDia(e.target.value)}
+            />
+          </label>
+
+          <Button
+            className="min-h-11"
+            disabled={!pode}
+            onClick={() => {
+              const corpo = {
+                name: nome.trim(),
+                account_id: contaId,
+                direction: direcao,
+                amount_cents: cents,
+                day_of_month: diaNumero,
+              };
+              if (editandoId) onEditar(editandoId, corpo, limpar);
+              else onCriar(corpo);
+            }}
+          >
+            {editandoId ? t("Save") : t("Add")}
+          </Button>
+          {editandoId ? (
+            <Button variant="ghost" className="min-h-11" onClick={limpar}>
+              {t("Cancel")}
+            </Button>
+          ) : null}
+
+          {/*
+            O aviso do dia 31 aparece só quando alguém escolhe um dia que não
+            existe em todo mês. Dizer isso sempre seria ruído; dizer na hora
+            evita a dúvida de "vai pular fevereiro?".
+          */}
+          {diaValido && diaNumero > 28 ? (
+            <p className="w-full text-xs text-text-muted">
+              {t("In shorter months, it falls on the last day of the month.")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {carregando ? (
+        <p className="text-sm text-text-muted">{t("Loading...")}</p>
+      ) : recorrencias.length === 0 ? (
+        <p className="text-sm text-text-muted">{t("No recurring entries.")}</p>
+      ) : (
+        <ul className="space-y-1">
+          {recorrencias.map((r) => (
+            <li
+              key={r.id}
+              className="flex items-center justify-between rounded-md border border-border p-2 text-sm"
+            >
+              <span>
+                {r.name} · {r.direction === "out" ? t("Expense") : t("Income")} ·{" "}
+                {formatCents(r.amount_cents, r.currency)} · {t("day")} {r.day_of_month}
+              </span>
+              {podeEditar ? (
+                <span className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    className="min-h-11"
+                    onClick={() => {
+                      // Preenche o MESMO formulário da criação com o
+                      // lançamento escolhido; o Salvar manda o PATCH (#2641).
+                      setNome(r.name);
+                      setDirecao(r.direction);
+                      setContaId(r.account_id);
+                      setValor((r.amount_cents / 100).toFixed(2).replace(".", ","));
+                      setDia(String(r.day_of_month));
+                      setEditandoId(r.id);
+                    }}
+                  >
+                    {t("Edit")}
+                  </Button>
+                  <button
+                    type="button"
+                    aria-label={t("Remove recurring entry")}
+                    onClick={() => onInativar(r.id)}
+                    className="text-text-muted hover:text-text"
+                  >
+                    ×
+                  </button>
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

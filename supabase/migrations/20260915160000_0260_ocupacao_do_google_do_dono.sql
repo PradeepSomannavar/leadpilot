@@ -3,7 +3,7 @@
 --
 -- ─── O defeito ───────────────────────────────────────────────────────────────
 --
--- A coleta de horários (`lib/agenda/consulta.ts`) chegava aos eventos do Google
+-- A coleta de horários (`lib/calendar/query.ts`) chegava aos eventos do Google
 -- por `calendar_selected_external_events` com o embed
 -- `calendar_connections!inner(user_id, status)`, filtrando pelo dono da agenda.
 -- A RLS de `calendar_connections` (`calendar_connections_dono_ou_manager_read`)
@@ -55,7 +55,7 @@
 -- pertencimento pelo `auth.uid()` do JWT, que a definer não troca.
 --
 -- Sem coluna, sem constraint, sem backfill. Gate:
--- `tests/invariants/agenda-ocupacao-google-do-dono.test.ts` (dono, gerente e
+-- `tests/invariants/calendar-busy-time-owner-google.test.ts` (dono, gerente e
 -- atendente veem o mesmo; outra organização e `anon` não veem; a função não
 -- devolve título).
 

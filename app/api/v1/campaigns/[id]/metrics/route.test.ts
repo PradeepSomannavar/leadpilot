@@ -1,8 +1,3 @@
-/**
- * Resgate da regressão apontada por @Draven9 em 78664086f / a01ad94e8 (#3571).
- * O client PostgREST é real; só o transporte é uma bancada em memória, que
- * aplica filtros, ordem, cursor e max_rows a cada consulta. Não prova banco.
- */
 import { createClient as criarSupabase } from "@supabase/supabase-js";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
-import type { ContagemDaCampanha } from "@/lib/campanhas/metricas";
+import type { CampaignCount } from "@/lib/campaigns/metrics";
 import { createClient } from "@/lib/supabase/server";
 
 import { GET } from "./route";
@@ -19,16 +14,16 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 const ORG = "22222222-2222-4222-8222-222222222222";
-const CAMPANHA = "33333333-3333-4333-8333-333333333333";
-const OUTRA_ORG = "44444444-4444-4444-8444-444444444444";
-const OUTRA_CAMPANHA = "55555555-5555-4555-8555-555555555555";
+const CAMPAIGN = "33333333-3333-4333-8333-333333333333";
+const OTHER_ORG = "44444444-4444-4444-8444-444444444444";
+const OTHER_CAMPAIGN = "55555555-5555-4555-8555-555555555555";
 const CARIMBO = "2026-10-20T12:00:00.000Z";
 
-function destinatario(i: number) {
+function recipient(i: number) {
   return {
     id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
     organization_id: ORG,
-    campaign_id: CAMPANHA,
+    campaign_id: CAMPAIGN,
     status: "pending",
     eligibility_status: "eligible",
     sent_at: null as string | null,
@@ -38,105 +33,105 @@ function destinatario(i: number) {
     opted_out_at: null as string | null,
   };
 }
-type Linha = ReturnType<typeof destinatario>;
-const lista = (n: number) => Array.from({ length: n }, (_, i) => destinatario(i + 1));
+type Row = ReturnType<typeof recipient>;
+const list = (n: number) => Array.from({ length: n }, (_, i) => recipient(i + 1));
 
 function bancada(
-  linhas: Linha[],
-  opcoes: {
+  rows: Row[],
+  options: {
     maxRows?: number;
     erroNaPagina?: number;
     campanhaExiste?: boolean;
-    antesDaPagina?: (numero: number, linhas: Linha[]) => void;
+    antesDaPagina?: (numero: number, rows: Row[]) => void;
   } = {},
 ) {
-  const consultas: URL[] = [];
-  const idsLidos: string[] = [];
-  let pagina = 0;
-  const transporte: typeof fetch = async (input) => {
+  const queries: URL[] = [];
+  const readIds: string[] = [];
+  let page = 0;
+  const transport: typeof fetch = async (input) => {
     const url = new URL(String(input));
-    consultas.push(url);
-    const tabela = url.pathname.split("/").at(-1);
-    let dados: Array<Record<string, unknown>>;
-    if (tabela === "campaign_recipients") {
-      pagina++;
-      opcoes.antesDaPagina?.(pagina, linhas);
-      if (pagina === opcoes.erroNaPagina) {
+    queries.push(url);
+    const table = url.pathname.split("/").at(-1);
+    let data: Array<Record<string, unknown>>;
+    if (table === "campaign_recipients") {
+      page++;
+      options.antesDaPagina?.(page, rows);
+      if (page === options.erroNaPagina) {
         return Response.json({ message: "falha na página", code: "XX000" }, { status: 500 });
       }
-      dados = linhas;
+      data = rows;
     } else {
-      expect(tabela).toBe("campaigns");
-      dados = opcoes.campanhaExiste === false ? [] : [{ id: CAMPANHA, organization_id: ORG }];
+      expect(table).toBe("campaigns");
+      data = options.campanhaExiste === false ? [] : [{ id: CAMPAIGN, organization_id: ORG }];
     }
-    for (const [coluna, filtro] of url.searchParams) {
-      if (filtro.startsWith("eq.")) dados = dados.filter((l) => l[coluna] === filtro.slice(3));
-      if (filtro.startsWith("gt."))
-        dados = dados.filter((l) => String(l[coluna]) > filtro.slice(3));
+    for (const [column, filter] of url.searchParams) {
+      if (filter.startsWith("eq.")) data = data.filter((l) => l[column] === filter.slice(3));
+      if (filter.startsWith("gt."))
+        data = data.filter((l) => String(l[column]) > filter.slice(3));
     }
-    const ordem = url.searchParams.get("order");
-    if (ordem) {
-      expect(ordem).toBe("id.asc");
-      dados = [...dados].sort((a, b) => String(a.id).localeCompare(String(b.id)));
+    const order = url.searchParams.get("order");
+    if (order) {
+      expect(order).toBe("id.asc");
+      data = [...data].sort((a, b) => String(a.id).localeCompare(String(b.id)));
     }
-    const inicio = Number(url.searchParams.get("offset") ?? 0);
-    const limite = Math.min(
+    const start = Number(url.searchParams.get("offset") ?? 0);
+    const limit = Math.min(
       Number(url.searchParams.get("limit") ?? Infinity),
-      opcoes.maxRows ?? 1000,
+      options.maxRows ?? 1000,
     );
-    const recebidos = dados.slice(inicio, inicio + limite);
-    if (tabela === "campaign_recipients") idsLidos.push(...recebidos.map((l) => String(l.id)));
-    const colunas = url.searchParams
+    const received = data.slice(start, start + limit);
+    if (table === "campaign_recipients") readIds.push(...received.map((l) => String(l.id)));
+    const columns = url.searchParams
       .get("select")!
       .split(",")
       .map((c) => c.trim());
-    // Sem Content-Range/count: a ausência dele não pode significar zero/fim.
-    return Response.json(recebidos.map((l) => Object.fromEntries(colunas.map((c) => [c, l[c]]))));
+    // Without Content-Range/count: its absence must not mean zero/end.
+    return Response.json(received.map((l) => Object.fromEntries(columns.map((c) => [c, l[c]]))));
   };
   const client = criarSupabase("http://postgrest.invalid", "chave-sintetica", {
-    global: { fetch: transporte },
+    global: { fetch: transport },
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   vi.mocked(createClient).mockResolvedValue(client as never);
-  return { consultas, idsLidos };
+  return { consultas: queries, idsLidos: readIds };
 }
 
-async function chamar() {
-  return GET(new NextRequest(`http://localhost/api/v1/campaigns/${CAMPANHA}/metrics`), {
-    params: Promise.resolve({ id: CAMPANHA }),
+async function call() {
+  return GET(new NextRequest(`http://localhost/api/v1/campaigns/${CAMPAIGN}/metrics`), {
+    params: Promise.resolve({ id: CAMPAIGN }),
   });
 }
 
-async function metricas() {
-  const res = await chamar();
+async function metrics() {
+  const res = await call();
   expect(res.status).toBe(200);
   expect(res.headers.get("x-request-id")).toBeTruthy();
   return (await res.json()).data as {
-    contagem: ContagemDaCampanha;
+    contagem: CampaignCount;
     parcial: boolean;
     progresso: number;
     taxas: Record<string, number | null>;
   };
 }
 
-describe("métricas da campanha acima de max_rows", () => {
+describe("campaign metrics above max_rows", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(requireRole).mockResolvedValue({
       ok: true,
-      user: { id: "11111111-1111-4111-8111-111111111111", idioma: "pt-BR" } as AuthUser,
+      user: { id: "11111111-1111-4111-8111-111111111111", idioma: "en" } as AuthUser,
       org: { orgId: ORG, name: "Org", role: "manager" },
     } as never);
   });
 
-  it.each([1000, 137])("conta 1.485 linhas com max_rows=%i, sem count", async (maxRows) => {
-    const linhas = lista(1485);
-    linhas.forEach((l, i) => {
+  it.each([1000, 137])("counts 1,485 rows with max_rows=%i, without count", async (maxRows) => {
+    const rows = list(1485);
+    rows.forEach((l, i) => {
       if (i < 225) Object.assign(l, { status: "sent", sent_at: CARIMBO });
       else if (i < 262) l.status = "failed";
     });
-    const { consultas, idsLidos } = bancada(linhas.reverse(), { maxRows });
-    const m = await metricas();
+    const { consultas: queries, idsLidos: readIds } = bancada(rows.reverse(), { maxRows });
+    const m = await metrics();
     expect(m.contagem).toMatchObject({
       total: 1485,
       elegiveis: 1485,
@@ -145,36 +140,36 @@ describe("métricas da campanha acima de max_rows", () => {
       pendentes: 1223,
     });
     expect(m.parcial).toBe(false);
-    expect(idsLidos).toEqual(lista(1485).map((l) => l.id));
-    expect(consultas).toHaveLength(Math.ceil(1485 / maxRows) + 1);
+    expect(readIds).toEqual(list(1485).map((l) => l.id));
+    expect(queries).toHaveLength(Math.ceil(1485 / maxRows) + 1);
   });
 
-  it.each([19_999, 20_000, 20_001])("teto de 20.000 com %i linhas", async (n) => {
-    const { consultas, idsLidos } = bancada(lista(n));
-    const m = await metricas();
+  it.each([19_999, 20_000, 20_001])("20,000-row cap with %i rows", async (n) => {
+    const { consultas: queries, idsLidos: readIds } = bancada(list(n));
+    const m = await metrics();
     expect(m.contagem.total).toBe(Math.min(n, 20_000));
     expect(m.contagem.pendentes).toBe(Math.min(n, 20_000));
     expect(m.parcial).toBe(n > 20_000);
-    expect(new Set(idsLidos).size).toBe(idsLidos.length);
-    expect(consultas).toHaveLength(21);
-    if (n >= 20_000) expect(consultas.at(-1)!.searchParams.get("limit")).toBe("1");
+    expect(new Set(readIds).size).toBe(readIds.length);
+    expect(queries).toHaveLength(21);
+    if (n >= 20_000) expect(queries.at(-1)!.searchParams.get("limit")).toBe("1");
   });
 
-  it("limita a última página e a sonda mesmo com max_rows menor que 1.000", async () => {
-    const { consultas } = bancada(lista(20_001), { maxRows: 137 });
-    const m = await metricas();
+  it("limits the last page and probe even with max_rows below 1,000", async () => {
+    const { consultas: queries } = bancada(list(20_001), { maxRows: 137 });
+    const m = await metrics();
     expect(m.contagem.total).toBe(20_000);
     expect(m.parcial).toBe(true);
-    expect(consultas.at(-2)!.searchParams.get("limit")).toBe("135");
-    expect(consultas.at(-1)!.searchParams.get("limit")).toBe("1");
+    expect(queries.at(-2)!.searchParams.get("limit")).toBe("135");
+    expect(queries.at(-1)!.searchParams.get("limit")).toBe("1");
   });
 
-  it("mantém o guard e não consulta dados quando negado", async () => {
+  it("keeps the guard and does not query data when denied", async () => {
     vi.mocked(requireRole).mockResolvedValue({
       ok: false,
       response: fail("forbidden", "Acesso negado.", 403),
     });
-    expect((await chamar()).status).toBe(403);
+    expect((await call()).status).toBe(403);
     expect(createClient).not.toHaveBeenCalled();
     expect(requireRole).toHaveBeenCalledWith("manager", {
       requestId: expect.any(String),
@@ -182,29 +177,29 @@ describe("métricas da campanha acima de max_rows", () => {
     });
   });
 
-  it("filtra organização e campanha em todas as páginas e na sonda", async () => {
-    const linhas = lista(20_001);
-    linhas.push({ ...destinatario(30_001), organization_id: OUTRA_ORG });
-    linhas.push({ ...destinatario(30_002), campaign_id: OUTRA_CAMPANHA });
-    const { consultas } = bancada(linhas);
-    expect((await metricas()).contagem.total).toBe(20_000);
-    for (const url of consultas) {
+  it("filters organization and campaign on every page and in the probe", async () => {
+    const rows = list(20_001);
+    rows.push({ ...recipient(30_001), organization_id: OTHER_ORG });
+    rows.push({ ...recipient(30_002), campaign_id: OTHER_CAMPAIGN });
+    const { consultas: queries } = bancada(rows);
+    expect((await metrics()).contagem.total).toBe(20_000);
+    for (const url of queries) {
       expect(url.searchParams.get("organization_id")).toBe(`eq.${ORG}`);
-      expect(url.searchParams.get("campaign_id")).toBe(`eq.${CAMPANHA}`);
+      expect(url.searchParams.get("campaign_id")).toBe(`eq.${CAMPAIGN}`);
       expect(url.searchParams.get("order")).toBe("id.asc");
     }
   });
 
-  it("não conta destinatários de outra organização ou campanha", async () => {
+  it("does not count recipients from another organization or campaign", async () => {
     bancada(
       [
-        destinatario(1),
-        { ...destinatario(2), organization_id: OUTRA_ORG, status: "failed" },
-        { ...destinatario(3), campaign_id: OUTRA_CAMPANHA, sent_at: CARIMBO },
+        recipient(1),
+        { ...recipient(2), organization_id: OTHER_ORG, status: "failed" },
+        { ...recipient(3), campaign_id: OTHER_CAMPAIGN, sent_at: CARIMBO },
       ],
       { maxRows: 1 },
     );
-    expect((await metricas()).contagem).toMatchObject({
+    expect((await metrics()).contagem).toMatchObject({
       total: 1,
       pendentes: 1,
       enviados: 0,
@@ -213,10 +208,10 @@ describe("métricas da campanha acima de max_rows", () => {
   });
 
   it.each([2, 21])(
-    "falha na página/sonda %i devolve erro, sem publicar contagem incompleta",
-    async (erroNaPagina) => {
-      bancada(lista(20_001), { erroNaPagina });
-      const res = await chamar();
+    "page/probe failure %i returns an error without publishing incomplete counts",
+    async (pageError) => {
+      bancada(list(20_001), { erroNaPagina: pageError });
+      const res = await call();
       expect(res.status).toBe(500);
       expect(await res.json()).toMatchObject({
         error: { code: "internal_error", message: "falha na página" },
@@ -225,16 +220,16 @@ describe("métricas da campanha acima de max_rows", () => {
   );
 
   it.each([true, false])(
-    "campanha vazia existente=%s preserva consulta tenant-scoped e 404",
-    async (campanhaExiste) => {
-      const { consultas } = bancada([], { campanhaExiste });
-      const res = await chamar();
-      expect(res.status).toBe(campanhaExiste ? 200 : 404);
-      const consulta = consultas.at(-1)!;
-      expect(consulta.pathname).toContain("/campaigns");
-      expect(consulta.searchParams.get("organization_id")).toBe(`eq.${ORG}`);
-      expect(consulta.searchParams.get("id")).toBe(`eq.${CAMPANHA}`);
-      if (campanhaExiste)
+    "empty campaign exists=%s preserves tenant-scoped query and 404",
+    async (campaignExists) => {
+      const { consultas: queries } = bancada([], { campanhaExiste: campaignExists });
+      const res = await call();
+      expect(res.status).toBe(campaignExists ? 200 : 404);
+      const query = queries.at(-1)!;
+      expect(query.pathname).toContain("/campaigns");
+      expect(query.searchParams.get("organization_id")).toBe(`eq.${ORG}`);
+      expect(query.searchParams.get("id")).toBe(`eq.${CAMPAIGN}`);
+      if (campaignExists)
         expect((await res.json()).data).toMatchObject({
           contagem: { total: 0 },
           parcial: false,
@@ -244,23 +239,23 @@ describe("métricas da campanha acima de max_rows", () => {
     },
   );
 
-  it("continua contando carimbos cumulativos e estados em páginas diferentes", async () => {
-    const linhas = lista(8);
-    linhas[0]!.status = "queued";
-    linhas[1]!.status = "sending";
-    Object.assign(linhas[2]!, {
+  it("continues counting cumulative timestamps and statuses across pages", async () => {
+    const rows = list(8);
+    rows[0]!.status = "queued";
+    rows[1]!.status = "sending";
+    Object.assign(rows[2]!, {
       status: "replied",
       sent_at: CARIMBO,
       delivered_at: CARIMBO,
       read_at: CARIMBO,
       replied_at: CARIMBO,
     });
-    Object.assign(linhas[3]!, { status: "excluded", eligibility_status: "excluded" });
-    linhas[4]!.status = "failed";
-    linhas[5]!.status = "cancelled";
-    linhas[6]!.opted_out_at = CARIMBO;
-    bancada(linhas, { maxRows: 2 });
-    const m = await metricas();
+    Object.assign(rows[3]!, { status: "excluded", eligibility_status: "excluded" });
+    rows[4]!.status = "failed";
+    rows[5]!.status = "cancelled";
+    rows[6]!.opted_out_at = CARIMBO;
+    bancada(rows, { maxRows: 2 });
+    const m = await metrics();
     expect(m.contagem).toEqual({
       total: 8,
       elegiveis: 7,
@@ -280,26 +275,26 @@ describe("métricas da campanha acima de max_rows", () => {
     expect(m.progresso).toBe(2 / 7);
   });
 
-  it("exclusão antes do cursor não desloca nem pula o próximo destinatário", async () => {
-    const { idsLidos } = bancada(lista(5), {
+  it("deletion before the cursor neither shifts nor skips the next recipient", async () => {
+    const { idsLidos: readIds } = bancada(list(5), {
       maxRows: 2,
-      antesDaPagina: (n, linhas) => {
-        if (n === 2) linhas.shift();
+      antesDaPagina: (n, rows) => {
+        if (n === 2) rows.shift();
       },
     });
-    expect((await metricas()).contagem.total).toBe(5);
-    expect(idsLidos).toEqual(lista(5).map((l) => l.id));
-    // Leitura viva: inclui a linha observada antes da exclusão; não é snapshot.
+    expect((await metrics()).contagem.total).toBe(5);
+    expect(readIds).toEqual(list(5).map((l) => l.id));
+    // Live read: includes the row observed before deletion; not a snapshot.
   });
 
-  it("inserção posterior ao cursor é observada sem confiar no total inicial", async () => {
-    const { idsLidos } = bancada(lista(4), {
+  it("insertion after the cursor is observed without relying on the initial total", async () => {
+    const { idsLidos: readIds } = bancada(list(4), {
       maxRows: 2,
-      antesDaPagina: (n, linhas) => {
-        if (n === 2) linhas.push(destinatario(5));
+      antesDaPagina: (n, rows) => {
+        if (n === 2) rows.push(recipient(5));
       },
     });
-    expect((await metricas()).contagem.total).toBe(5);
-    expect(idsLidos).toEqual(lista(5).map((l) => l.id));
+    expect((await metrics()).contagem.total).toBe(5);
+    expect(readIds).toEqual(list(5).map((l) => l.id));
   });
 });

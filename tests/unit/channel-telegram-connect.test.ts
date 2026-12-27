@@ -1,64 +1,46 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-/**
- * CONEXÃO DO BOT: validar o token, inventar os segredos, registrar o webhook e
- * SÓ ENTÃO gravar a sessão.
- *
- * ## Os três defeitos que este arquivo existe para impedir
- *
- *   1. **sessão gravada sem webhook**: a tela mostra "conectado" e nenhuma
- *      mensagem chega — o pior desfecho, porque não há erro para procurar.
- *      Por isso o teste afirma a ORDEM: `setWebhook` antes do INSERT;
- *   2. **token vazando**: o token do @BotFather não pode aparecer na resposta,
- *      na mensagem de erro nem no `display_name`. Ele também não pode ser o
- *      `secret_token` do webhook (são segredos diferentes: um fala com o
- *      Telegram, o outro prova que o Telegram falou com a gente);
- *   3. **401 tratado como rede**: dizer "token inválido" quando o Telegram está
- *      fora do ar manda o operador caçar o problema no lugar errado — e o
- *      inverso manda-o tentar de novo para sempre com uma credencial revogada.
- */
-
-const chamadas: { metodo: string; body: Record<string, unknown>; url: string }[] = [];
-let respostaGetMe: { ok: boolean; status: number; corpo: unknown } = {
+const calls: { metodo: string; body: Record<string, unknown>; url: string }[] = [];
+let answerGetMe: { ok: boolean; status: number; corpo: unknown } = {
   ok: true,
   status: 200,
-  corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Atendimento", username: "acme_bot" } },
+  corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Support", username: "acme_bot" } },
 };
-let respostaSetWebhook: { ok: boolean; status: number; corpo: unknown } = { ok: true, status: 200, corpo: { ok: true, result: true } };
+let answerSetWebhook: { ok: boolean; status: number; corpo: unknown } = { ok: true, status: 200, corpo: { ok: true, result: true } };
 
-const inseridos: Record<string, unknown>[] = [];
-const reativados: Record<string, unknown>[] = [];
+const inserted: Record<string, unknown>[] = [];
+const reactivated: Record<string, unknown>[] = [];
 
 vi.mock("@/lib/webhooks/secrets", () => ({
-  encryptWebhookSecret: async (_admin: unknown, texto: string) => `enc:${texto}`,
+  encryptWebhookSecret: async (adminLocal: unknown, text: string) => `enc:${text}`,
 }));
 vi.mock("@/lib/channels/reactivate", () => ({
-  reactivateChannelSession: async (_a: unknown, _b: unknown, linha: Record<string, unknown>) => {
-    reativados.push(linha);
+  reactivateChannelSession: async (_a: unknown, b: unknown, row: Record<string, unknown>) => {
+    reactivated.push(row);
     return { error: null };
   },
 }));
-vi.mock("@/lib/ai/elegibilidade/pre-go-live", () => ({
-  metadataInicialDoCanal: () => ({ pre_go_live: true }),
+vi.mock("@/lib/ai/eligibility/pre-go-live", () => ({
+  initialChannelMetadata: () => ({ pre_go_live: true }),
 }));
 
-const { conectarRobo, novoSegredoDoWebhook, acharSessaoDoRobo } = await import("@/lib/channels/bot/connect");
+const { connectBot: connectRobot, newWebhookSecret: newSecretWebhook, findBotSession: findSessionDoRobot } = await import("@/lib/channels/bot/connect");
 
 const adminFake = {
-  from(tabela: string) {
+  from(table: string) {
     const proxy: Record<string, unknown> = new Proxy(
       {},
       {
-        get(_t, prop) {
+        get(t, prop) {
           if (prop === "maybeSingle")
             return async () =>
-              tabela === "channel_sessions"
+              table === "channel_sessions"
                 ? { data: { id: "sess-nova" }, error: null }
                 : { data: null, error: null };
           if (prop === "then") return (ok: (v: unknown) => unknown) => ok({ data: [], error: null });
           if (prop === "insert") {
             return (payload: Record<string, unknown>) => {
-              if (tabela === "channel_sessions") inseridos.push(payload);
+              if (table === "channel_sessions") inserted.push(payload);
               return proxy;
             };
           }
@@ -73,21 +55,21 @@ const adminFake = {
 const BASE = "https://crm.acme.com.br";
 
 beforeEach(() => {
-  chamadas.length = 0;
-  inseridos.length = 0;
-  reativados.length = 0;
-  respostaGetMe = {
+  calls.length = 0;
+  inserted.length = 0;
+  reactivated.length = 0;
+  answerGetMe = {
     ok: true,
     status: 200,
-    corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Atendimento", username: "acme_bot" } },
+    corpo: { ok: true, result: { id: 777, is_bot: true, first_name: "Support", username: "acme_bot" } },
   };
-  respostaSetWebhook = { ok: true, status: 200, corpo: { ok: true, result: true } };
+  answerSetWebhook = { ok: true, status: 200, corpo: { ok: true, result: true } };
 
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const metodo = String(url).split("/").pop() ?? "";
     const body = init.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : {};
-    chamadas.push({ metodo, body, url: String(url) });
-    const r = metodo === "getMe" ? respostaGetMe : respostaSetWebhook;
+    calls.push({ metodo, body, url: String(url) });
+    const r = metodo === "getMe" ? answerGetMe : answerSetWebhook;
     return {
       ok: r.ok,
       status: r.status,
@@ -102,8 +84,8 @@ afterEach(() => {
 });
 
 describe("conectarRobo", () => {
-  it("registra o webhook ANTES de gravar a sessão", async () => {
-    const r = await conectarRobo(adminFake, {
+  it("register the webhook BEFORE recording the session", async () => {
+    const r = await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: null,
@@ -112,13 +94,13 @@ describe("conectarRobo", () => {
       requestId: "req-1",
     });
     expect(r.ok).toBe(true);
-    const ordem = chamadas.map((c) => c.metodo);
-    expect(ordem).toEqual(["getMe", "setWebhook"]);
-    expect(inseridos).toHaveLength(1);
+    const order = calls.map((c) => c.metodo);
+    expect(order).toEqual(["getMe", "setWebhook"]);
+    expect(inserted).toHaveLength(1);
   });
 
-  it("a URL registrada é a rota NEUTRA do webhook, com token de caminho", async () => {
-    const r = await conectarRobo(adminFake, {
+  it("the registered URL is the NEUTRAL route of the webhook, with path token", async () => {
+    const r = await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: null,
@@ -129,15 +111,15 @@ describe("conectarRobo", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.webhookUrl).toMatch(new RegExp(`^${BASE}/api/v1/webhooks/channel/[a-f0-9]{48}$`));
-    const setWebhook = chamadas.find((c) => c.metodo === "setWebhook");
+    const setWebhook = calls.find((c) => c.metodo === "setWebhook");
     expect(setWebhook?.body.url).toBe(r.webhookUrl);
-    // Sem `X-Telegram-Bot-Api-Secret-Token` o canal não teria prova de origem.
+
     expect(typeof setWebhook?.body.secret_token).toBe("string");
   });
 
-  it("o `secret_token` do webhook NÃO é o token do bot", async () => {
+  it("the webhook's `secret_token` is NOT the bot's token", async () => {
     const token = "123456789:AAH-segredo-do-botfather";
-    await conectarRobo(adminFake, {
+    await connectRobot(adminFake, {
       organizationId: "org-1",
       token,
       existente: null,
@@ -145,13 +127,13 @@ describe("conectarRobo", () => {
       userId: "user-1",
       requestId: "req-1",
     });
-    const setWebhook = chamadas.find((c) => c.metodo === "setWebhook");
+    const setWebhook = calls.find((c) => c.metodo === "setWebhook");
     expect(setWebhook?.body.secret_token).not.toBe(token);
     expect(String(setWebhook?.body.secret_token)).toMatch(/^[a-f0-9]{64}$/);
   });
 
-  it("entrega só `message` — os outros tipos de update não têm tratamento na v1", async () => {
-    await conectarRobo(adminFake, {
+  it("delivery only `message` — other types of update are not treated in v1", async () => {
+    await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: null,
@@ -159,14 +141,14 @@ describe("conectarRobo", () => {
       userId: "user-1",
       requestId: "req-1",
     });
-    expect(chamadas.find((c) => c.metodo === "setWebhook")?.body.allowed_updates).toEqual(["message"]);
-    // Descartar updates pendentes na conexão perderia justamente a mensagem que
-    // o operador foi conectar para atender.
-    expect(chamadas.find((c) => c.metodo === "setWebhook")?.body.drop_pending_updates).toBe(false);
+    expect(calls.find((c) => c.metodo === "setWebhook")?.body.allowed_updates).toEqual(["message"]);
+
+
+    expect(calls.find((c) => c.metodo === "setWebhook")?.body.drop_pending_updates).toBe(false);
   });
 
-  it("grava o token CIFRADO e o id do robô; o nome sai do bot", async () => {
-    await conectarRobo(adminFake, {
+  it("records the ENCRYPTED token and the robot id; the name comes out of the bot", async () => {
+    await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: null,
@@ -174,19 +156,19 @@ describe("conectarRobo", () => {
       userId: "user-1",
       requestId: "req-1",
     });
-    expect(inseridos[0]).toMatchObject({
+    expect(inserted[0]).toMatchObject({
       organization_id: "org-1",
       provider: "telegram",
       telegram_bot_id: "777",
       telegram_token_encrypted: "enc:123456789:AAH-segredo-do-botfather",
-      display_name: "Atendimento",
+      display_name: "Support",
       status: "WORKING",
     });
   });
 
-  it("token recusado (401): 422 com a causa certa e NADA gravado", async () => {
-    respostaGetMe = { ok: false, status: 401, corpo: { ok: false, error_code: 401, description: "Unauthorized" } };
-    const r = await conectarRobo(adminFake, {
+  it("token refused (401): 422 with the right cause and NOTHING recorded", async () => {
+    answerGetMe = { ok: false, status: 401, corpo: { ok: false, error_code: 401, description: "Unauthorized" } };
+    const r = await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:token-revogado",
       existente: null,
@@ -197,15 +179,15 @@ describe("conectarRobo", () => {
     expect(r).toMatchObject({ ok: false, status: 422 });
     if (r.ok) throw new Error("esperava falha");
     expect(r.reason).toMatch(/@BotFather/);
-    expect(inseridos).toHaveLength(0);
-    expect(chamadas.map((c) => c.metodo)).not.toContain("setWebhook");
+    expect(inserted).toHaveLength(0);
+    expect(calls.map((c) => c.metodo)).not.toContain("setWebhook");
   });
 
-  it("rede fora do ar: 502 — e não 'token inválido'", async () => {
+  it("network down: 502 — not 'invalid token'", async () => {
     vi.stubGlobal("fetch", async () => {
       throw new Error("getaddrinfo EAI_AGAIN api.telegram.org");
     });
-    const r = await conectarRobo(adminFake, {
+    const r = await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: null,
@@ -215,17 +197,17 @@ describe("conectarRobo", () => {
     });
     expect(r).toMatchObject({ ok: false, status: 502 });
     if (r.ok) throw new Error("esperava falha");
-    expect(r.reason).toMatch(/Não foi possível falar com o Telegram/);
-    expect(inseridos).toHaveLength(0);
+    expect(r.reason).toMatch(/Couldn't reach Telegram\./);
+    expect(inserted).toHaveLength(0);
   });
 
-  it("URL recusada pelo Telegram: 502 e nada gravado (a tela não pode ficar verde)", async () => {
-    respostaSetWebhook = {
+  it("URL refused by Telegram: 502 and nothing recorded (the screen cannot turn green)", async () => {
+    answerSetWebhook = {
       ok: false,
       status: 400,
       corpo: { ok: false, error_code: 400, description: "Bad Request: bad webhook: HTTPS url must be provided" },
     };
-    const r = await conectarRobo(adminFake, {
+    const r = await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: null,
@@ -234,11 +216,11 @@ describe("conectarRobo", () => {
       requestId: "req-1",
     });
     expect(r).toMatchObject({ ok: false, status: 502 });
-    expect(inseridos).toHaveLength(0);
+    expect(inserted).toHaveLength(0);
   });
 
-  it("reconectar RESSUSCITA a sessão arquivada em vez de criar outra", async () => {
-    const r = await conectarRobo(adminFake, {
+  it("reconnect RESUSCITE the archived session instead of creating another", async () => {
+    const r = await connectRobot(adminFake, {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: {
@@ -256,18 +238,18 @@ describe("conectarRobo", () => {
       requestId: "req-1",
     });
     expect(r.ok).toBe(true);
-    expect(inseridos).toHaveLength(0);
-    expect(reativados).toHaveLength(1);
-    // O token do caminho é reaproveitado: trocá-lo renomearia o canal para quem
-    // já o depura, e a URL antiga continuaria configurada no Telegram.
-    expect((reativados[0] as { webhook_path_token?: string }).webhook_path_token).toBe("abc123");
-    const setWebhook = chamadas.find((c) => c.metodo === "setWebhook");
+    expect(inserted).toHaveLength(0);
+    expect(reactivated).toHaveLength(1);
+
+
+    expect((reactivated[0] as { webhook_path_token?: string }).webhook_path_token).toBe("abc123");
+    const setWebhook = calls.find((c) => c.metodo === "setWebhook");
     expect(setWebhook?.body.url).toBe(`${BASE}/api/v1/webhooks/channel/abc123`);
   });
 
-  it("o token do bot nunca aparece na resposta de sucesso", async () => {
+  it("bot token never appears in success response", async () => {
     const token = "123456789:AAH-segredo-do-botfather";
-    const r = await conectarRobo(adminFake, {
+    const r = await connectRobot(adminFake, {
       organizationId: "org-1",
       token,
       existente: null,
@@ -279,19 +261,19 @@ describe("conectarRobo", () => {
   });
 });
 
-describe("robô já ligado em outra conexão", () => {
-  /** Admin cujo SELECT de sessões ativas do robô devolve `linhas`, e que anota os filtros. */
-  function adminComRobo(linhas: unknown[], filtros: string[]) {
+describe("robot already connected to another connection", () => {
+
+  function adminWithRobot(rows: unknown[], filters: string[]) {
     return {
       from() {
         const proxy: Record<string, unknown> = new Proxy(
           {},
           {
-            get(_t, prop) {
-              if (prop === "then") return (ok: (v: unknown) => unknown) => ok({ data: linhas, error: null });
-              if (prop === "insert") return (payload: Record<string, unknown>) => (inseridos.push(payload), proxy);
+            get(t, prop) {
+              if (prop === "then") return (ok: (v: unknown) => unknown) => ok({ data: rows, error: null });
+              if (prop === "insert") return (payload: Record<string, unknown>) => (inserted.push(payload), proxy);
               return (...args: unknown[]) => {
-                filtros.push(`${String(prop)}(${args.map(String).join(",")})`);
+                filters.push(`${String(prop)}(${args.map(String).join(",")})`);
                 return proxy;
               };
             },
@@ -302,9 +284,9 @@ describe("robô já ligado em outra conexão", () => {
     } as never;
   }
 
-  it("recusa com 409 ANTES do setWebhook: a conexão que já atendia não é tocada", async () => {
-    const filtros: string[] = [];
-    const r = await conectarRobo(adminComRobo([{ id: "sess-de-outra" }], filtros), {
+  it("refusal with 409 BEFORE setWebhook: the connection that was already answered is not touched", async () => {
+    const filters: string[] = [];
+    const r = await connectRobot(adminWithRobot([{ id: "sess-de-outra" }], filters), {
       organizationId: "org-2",
       token: "123456789:AAH-segredo-do-botfather",
       existente: null,
@@ -313,24 +295,24 @@ describe("robô já ligado em outra conexão", () => {
       requestId: "req-2",
     });
     expect(r).toMatchObject({ ok: false, status: 409 });
-    expect(chamadas.map((c) => c.metodo)).toEqual(["getMe"]);
-    expect(inseridos).toHaveLength(0);
-    // A pergunta é pelo ROBÔ entre as ativas, e não pela organização — é o
-    // que alcança a conexão de outra empresa.
-    expect(filtros).toContain("eq(telegram_bot_id,777)");
-    expect(filtros).toContain("is(archived_at,null)");
-    expect(filtros.some((f) => f.startsWith("eq(organization_id"))).toBe(false);
+    expect(calls.map((c) => c.metodo)).toEqual(["getMe"]);
+    expect(inserted).toHaveLength(0);
+
+
+    expect(filters).toContain("eq(telegram_bot_id,777)");
+    expect(filters).toContain("is(archived_at,null)");
+    expect(filters.some((f) => f.startsWith("eq(organization_id"))).toBe(false);
   });
 
-  it("reconectar a PRÓPRIA sessão não conta como outra conexão", async () => {
-    const filtros: string[] = [];
-    const r = await conectarRobo(adminComRobo([], filtros), {
+  it("reconnecting OWN session does not count as another connection", async () => {
+    const filters: string[] = [];
+    const r = await connectRobot(adminWithRobot([], filters), {
       organizationId: "org-1",
       token: "123456789:AAH-segredo-do-botfather",
       existente: {
         id: "sess-propria",
         botId: "777",
-        displayName: "Atendimento",
+        displayName: "Support",
         status: "WORKING",
         webhookPathToken: "caminho-antigo",
         hasToken: true,
@@ -342,33 +324,33 @@ describe("robô já ligado em outra conexão", () => {
       requestId: "req-1",
     });
     expect(r.ok).toBe(true);
-    expect(filtros).toContain("neq(id,sess-propria)");
-    expect(chamadas.map((c) => c.metodo)).toEqual(["getMe", "setWebhook"]);
+    expect(filters).toContain("neq(id,sess-propria)");
+    expect(calls.map((c) => c.metodo)).toEqual(["getMe", "setWebhook"]);
   });
 });
 
 describe("novoSegredoDoWebhook", () => {
-  it("32 bytes em hex: entropia de verdade e dentro do que o Telegram aceita", () => {
-    const a = novoSegredoDoWebhook();
+  it("32 bytes in hex: true entropy and within what Telegram accepts", () => {
+    const a = newSecretWebhook();
     expect(a).toMatch(/^[a-f0-9]{64}$/);
-    expect(novoSegredoDoWebhook()).not.toBe(a);
+    expect(newSecretWebhook()).not.toBe(a);
   });
 });
 
 describe("acharSessaoDoRobo", () => {
-  it("consulta pelo provider e pela organização — o client é service role e ignora a RLS", async () => {
-    const filtros: [string, unknown][] = [];
-    /** Builder encadeável de verdade: `then` assenta, senão o await trava. */
+  it("consultation by the provider and the organization — the client is a service role and ignores RLS", async () => {
+    const filters: [string, unknown][] = [];
+
     function builder(): Record<string, unknown> {
       const proxy: Record<string, unknown> = new Proxy(
         {},
         {
-          get(_t, prop) {
+          get(t, prop) {
             if (prop === "maybeSingle") return async () => ({ data: null, error: null });
             if (prop === "then") return (ok: (v: unknown) => unknown) => ok({ data: [], error: null });
             if (prop === "eq")
               return (c: string, v: unknown) => {
-                filtros.push([c, v]);
+                filters.push([c, v]);
                 return proxy;
               };
             return () => proxy;
@@ -379,9 +361,9 @@ describe("acharSessaoDoRobo", () => {
     }
     const admin = { from: () => builder() } as never;
 
-    await acharSessaoDoRobo(admin, "org-9");
+    await findSessionDoRobot(admin, "org-9");
 
-    expect(filtros).toContainEqual(["organization_id", "org-9"]);
-    expect(filtros).toContainEqual(["provider", "telegram"]);
+    expect(filters).toContainEqual(["organization_id", "org-9"]);
+    expect(filters).toContainEqual(["provider", "telegram"]);
   });
 });

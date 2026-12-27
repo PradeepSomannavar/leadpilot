@@ -1,17 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST   /api/v1/conversations/[id]/snooze — define lembrete ("avise se o lead não responder em X h").
- * DELETE /api/v1/conversations/[id]/snooze — cancela o lembrete ativo.
- *
- * Reabertura + aviso interno no vencimento é responsabilidade do cron
- * `snooze-watcher` — nada é enviado ao cliente aqui.
- *
- * `.eq("organization_id", org.orgId)` é defesa extra; a RLS
- * `conversations_tenant_isolation_all` já cobre o UPDATE por membro da org.
- * `.select("id").maybeSingle()` confirma que a linha existia e era escrevível —
- * sem isso, um UPDATE barrado pela RLS afeta 0 linhas mas ainda retornaria
- * sucesso + audit falso (mutação que não ocorreu). Mesma lição do DELETE de
- * message-templates.
+ * POST   /api/v1/conversations/[id]/snooze — sets a reminder ("notify me if the lead doesn't reply in X h").
+ * DELETE /api/v1/conversations/[id]/snooze — cancels the active reminder.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -21,29 +11,29 @@ import { fail, ok, noContent } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { snoozeSchema } from "@/lib/schemas/snooze";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-interface RouteParams {
+interface RouteParameters {
   params: Promise<{ id: string }>;
 }
 
-export async function POST(req: NextRequest, { params }: RouteParams): Promise<Response> {
+export async function POST(req: NextRequest, { params }: RouteParameters): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
   const raw = await req.json().catch(() => null);
   const parsed = snoozeSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
@@ -62,7 +52,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     .select("id")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!data) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   void audit({
     action: "conversation.snoozed",
@@ -76,14 +66,14 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   return ok({ snooze_until: snoozeUntil }, { requestId });
 }
 
-export async function DELETE(_req: NextRequest, { params }: RouteParams): Promise<Response> {
+export async function DELETE(_req: NextRequest, { params }: RouteParameters): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -96,7 +86,7 @@ export async function DELETE(_req: NextRequest, { params }: RouteParams): Promis
     .select("id")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!data) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!data) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   void audit({
     action: "conversation.snooze_cancelled",

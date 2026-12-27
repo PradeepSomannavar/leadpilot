@@ -1,41 +1,30 @@
 /**
  * Tabela de preços/promessas versionada com carga por ponteiro (F4-01; blueprint
- * 6.4/6.5, anti-"vendo por R$1"; CLAUDE.md regra dura nº 10). ESPELHA o padrão de
- * `agent/playbook.ts`: conteúdo em `promise_table_versions` (imutável — trigger no
- * banco veta UPDATE; mudança = versão nova); ponteiro ativo em
- * `promise_table_pointers`; trocar versão/rollback = mover o ponteiro, sem restart.
- *
- * A tabela é por ORG e carregada de fonte confiável (organization_id do contexto do
- * turno, nunca do body — regra dura nº 1). Sem ponteiro = org não fiscaliza
- * promessa (gate no-op) — opt-in por publicar uma tabela.
+ * 6.4/6.5, anti-"vendo por R$1"; CLAUDE.md regra dura nº 10).
  */
 import type pg from 'pg';
 import type { Queryable } from '../../queue/queue';
 
-/**
- * Valores estruturados PERMITIDOS. Cada campo é uma dimensão de risco comercial;
- * campo ausente = dimensão não fiscalizada (o operador liga o que importa à org).
- * knobs versionados, não constantes: moram no DB, trocam com o ponteiro.
- */
+
 export interface PromiseTable {
-  /** Piso de preço em centavos: preço candidato ABAIXO disso → veto (anti-"R$1"). */
+
   minPriceCents?: number;
-  /** Teto de desconto %: desconto candidato ACIMA disso → veto. */
+
   maxDiscountPercent?: number;
-  /** Teto de parcelas: parcelamento candidato ACIMA disso → veto. */
+
   maxInstallments?: number;
 }
 
 export interface LoadedPromiseTable {
   table: PromiseTable;
-  /** Versão ativa no momento da carga (auditoria/telemetria). */
+
   versionId: string;
 }
 
-/** Valida o shape do jsonb antes de publicar: só números finitos ≥ 0 nos campos conhecidos. */
+
 export function validatePromiseTable(values: unknown): PromiseTable {
   if (typeof values !== 'object' || values === null || Array.isArray(values)) {
-    throw new Error('tabela de promessa inválida: esperado objeto de valores permitidos');
+    throw new Error('invalid promise table: expected an object of allowed values');
   }
   const o = values as Record<string, unknown>;
   const table: PromiseTable = {};
@@ -43,14 +32,14 @@ export function validatePromiseTable(values: unknown): PromiseTable {
     const v = o[key];
     if (v === undefined) continue;
     if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) {
-      throw new Error(`tabela de promessa inválida: '${key}' deve ser número finito ≥ 0`);
+      throw new Error(`invalid promise table: '${key}' must be a finite number ≥ 0`);
     }
     table[key] = v;
   }
   return table;
 }
 
-/** Publica uma versão nova (imutável desde o INSERT — o trigger do banco veta UPDATE). */
+
 export async function insertPromiseTableVersion(
   db: pg.Pool,
   input: { tenantId: string; values: PromiseTable },
@@ -67,8 +56,7 @@ export async function insertPromiseTableVersion(
 
 /**
  * Move o ponteiro da org para uma versão — é O deploy e O rollback (sem restart).
- * A org vem DA VERSÃO no próprio SQL (fonte confiável): apontar para versão de
- * outra org é impossível por construção.
+ * A org vem DA VERSÃO no próprio SQL (fonte confiável):
  */
 export async function setPromiseTablePointer(
   db: pg.Pool,
@@ -84,15 +72,11 @@ export async function setPromiseTablePointer(
     [input.versionId, input.tenantId],
   );
   if (rowCount === 0) {
-    throw new Error('versão de tabela de promessa não encontrada para a org — ponteiro não movido');
+    throw new Error('promise table version not found for the org — pointer not moved');
   }
 }
 
-/**
- * Resolve o ponteiro da org. Chamada sob o lock de cada tentativa de envio
- * (sem cache de processo): ponteiro movido = próxima tentativa já vê a versão nova.
- * Sem ponteiro → null (org não fiscaliza promessa; o gate vira no-op).
- */
+
 export async function loadPromiseTable(db: Queryable, tenantId: string): Promise<LoadedPromiseTable | null> {
   const { rows } = await db.query<{ version_id: string; values: unknown }>(
     `select v.id as version_id, v.values

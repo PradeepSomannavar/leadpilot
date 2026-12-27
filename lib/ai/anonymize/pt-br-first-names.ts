@@ -1,16 +1,4 @@
-/**
- * Curated PT-BR first-name lookup for the conversation RAG anonymizer.
- *
- * Lowercase ASCII-and-accented entries (≥200). Used only inside the anonymizer
- * to mask tokens that match. Excludes polysemous words (e.g. "rosa", "flor",
- * "neve") that double as common nouns to avoid false positives in product /
- * policy chatter.
- *
- * If you add an entry, keep it lowercase and consider whether the word ever
- * appears as a non-name in PT-BR conversation. When in doubt, leave it out —
- * false negatives in this set are preferable to false positives that scrub
- * meaningful product context.
- */
+/** Curated PT-BR first-name lookup for the conversation RAG anonymizer. */
 
 export const FIRST_NAMES_PT_BR: ReadonlySet<string> = new Set<string>([
   // Top masculino

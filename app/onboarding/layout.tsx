@@ -1,19 +1,19 @@
 import { redirect } from "next/navigation";
 
-import { exigirProvaDeMfa, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
+import { requireMfaProof, requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { loadOnboardingState } from "@/app/actions/onboarding/_shared";
 import { Stepper } from "./_components/Stepper";
-import { OutrasOrganizacoes } from "./_components/OutrasOrganizacoes";
+import { OtherOrganizations } from "./_components/OtherOrganizations";
 import { SkipToEnd } from "./_components/SkipToEnd";
-import { SimboloDoProduto } from "@/components/branding/MarcaDoProduto";
-import { marcaEhADoProduto } from "@/lib/branding";
-import { marcaDaInstalacao } from "@/lib/branding/instalacao";
-import { ICONE_DESENHADO, iconeDaAba } from "@/lib/branding/icone";
-import { marcaDaSaida } from "@/lib/branding/saida";
-import { baseDoStorage } from "@/lib/branding/logo";
-import { passosVisiveis } from "@/lib/onboarding/passos";
+import { ProductMark } from "@/components/branding/ProductBranding";
+import { isProductBranding } from "@/lib/branding";
+import { installationBranding } from "@/lib/branding/installation";
+import { DRAWN_ICON, tabIcon } from "@/lib/branding/icon";
+import { outputBranding } from "@/lib/branding/exit";
+import { storageBase } from "@/lib/branding/logo";
+import { visibleSteps } from "@/lib/onboarding/steps";
 import { env } from "@/lib/env";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAuth();
@@ -21,19 +21,18 @@ export default async function OnboardingLayout({ children }: { children: React.R
   // Acompanhamento observa a organização incompleta no shell com saída explícita.
   if (user.support) redirect("/app/inbox");
   // Sem organização o onboarding não tem o que mostrar — mas mandar para
-  // `/login` fechava o círculo: quem entrasse de novo voltaria para cá. A saída
-  // é a tela que CRIA a organização que falta.
+  // `/login` fechava o círculo: quem entrasse de novo voltaria para cá.
   if (!activeOrg) redirect("/get-started");
 
   const { state, onboardedAt } = await loadOnboardingState(activeOrg.orgId);
   if (onboardedAt) redirect("/app/inbox");
   // A mesma regra de sessão do layout de `/app`: quem tem fator prova antes do
   // wizard. Depois dos redirects, para só quem vai VER o wizard pagar a leitura.
-  await exigirProvaDeMfa();
+  await requireMfaProof();
 
   // Os passos que ESTA instalação oferece, com o que já foi resolvido. O
   // indicador não decide mais nada sozinho — ele desenha o que recebe.
-  const passos = passosVisiveis({ lojaLigada: env.NUVEMSHOP_ENABLED }).map((p) => ({
+  const passos = visibleSteps({ lojaLigada: env.NUVEMSHOP_ENABLED }).map((p) => ({
     segmento: p.segmento,
     rotulo: p.rotulo,
     cumprido: p.cumprido(state),
@@ -41,21 +40,13 @@ export default async function OnboardingLayout({ children }: { children: React.R
 
   const isDev = process.env.NODE_ENV !== "production";
   // Ícone pequeno de REFORÇO, nunca o logotipo completo: o nome já é escrito
-  // como legenda ao lado (`marca.name`), então usar o logo inteiro aqui duplica
-  // a marca em dois formatos ao mesmo tempo. `iconeDaAba` é a mesma resolução
-  // de `app/icon.tsx` — arquivo subido em Marca › ícone da aba, com fallback
-  // para o ladrilho desenhado quando não há upload.
-  //
-  // Sem ícone subido e sem marca própria, o `/icon` desenharia o símbolo do
-  // produto num PNG sempre claro. Aí vale o SVG inline, que acompanha o tema:
-  // a marca padrão não muda de cara. A condição é a MESMA de `app/icon.tsx`
-  // (`marcaDaSaida(null)`, banco acima do `.env`). Nenhuma das duas lança.
-  const linhaDaMarca = await marcaDaInstalacao();
-  const iconeUrl = iconeDaAba(linhaDaMarca?.favicon_path, baseDoStorage());
-  const marcaDoIcone = await marcaDaSaida(null);
+  // como legenda ao lado (`marca.name`), então usar o logo inteiro aqui duplica …
+  const linhaDaMarca = await installationBranding();
+  const iconeUrl = tabIcon(linhaDaMarca?.favicon_path, storageBase());
+  const marcaDoIcone = await outputBranding(null);
   const simboloDoProduto =
-    iconeUrl === ICONE_DESENHADO &&
-    marcaEhADoProduto({ name: marcaDoIcone.nome, logoUrl: marcaDoIcone.logoUrl });
+    iconeUrl === DRAWN_ICON &&
+    isProductBranding({ name: marcaDoIcone.nome, logoUrl: marcaDoIcone.logoUrl });
 
   return (
     <IdiomaProvider locale={user.idioma}>
@@ -65,11 +56,10 @@ export default async function OnboardingLayout({ children }: { children: React.R
             <div className="flex items-center gap-3">
               {/* O nome está escrito logo abaixo — o símbolo é reforço, não legenda. */}
               {simboloDoProduto ? (
-                <SimboloDoProduto nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
+                <ProductMark nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
               ) : (
                 // <img> em vez de next/image de propósito, mesmo motivo de
-                // `components/shell/Sidebar.tsx`: a URL vem de quem hospeda (banco),
-                // fora da allowlist de domínios fechada no build da imagem pré-buildada.
+                // `components/shell/Sidebar.tsx`:
                 // eslint-disable-next-line @next/next/no-img-element
                 <img
                   src={iconeUrl}
@@ -91,7 +81,7 @@ export default async function OnboardingLayout({ children }: { children: React.R
                 do topo levava a um wizard sem porta de volta — o layout de `/app`
                 sai da árvore e leva o `TenantSwitcher` junto.
               */}
-              <OutrasOrganizacoes
+              <OtherOrganizations
                 outras={user.organizations
                   .filter((o) => o.organization_id !== activeOrg.orgId)
                   .map((o) => ({ id: o.organization_id, nome: o.organization_name }))}

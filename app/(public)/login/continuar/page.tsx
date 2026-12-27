@@ -2,24 +2,15 @@ import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
-// A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Confirmar acesso"));
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/publishes-screen-title.ts`).
+export const generateMetadata = () => publicPageTitle((t) => t("Confirm access"));
 
-/**
- * Parada dos links de e-mail (recuperação, convite, confirmação de cadastro).
- *
- * `/auth/confirm` não gasta mais o `token_hash` no GET: verificadores de link
- * (Safe Links do Hotmail/Outlook, gateways de e-mail corporativos) abrem o link
- * na entrega e ficavam com o token de uso único antes da pessoa. Esta tela só
- * devolve o token num formulário; quem o gasta é o POST do botão, que nenhum
- * verificador aperta. Sem JavaScript de propósito: o botão funciona em qualquer
- * navegador, inclusive o embutido do app de e-mail.
- */
-export default async function ContinuarPage({
+/** Landing page for email links (recovery, invitation, sign-up confirmation). */
+export default async function ContinueLoginPage({
   searchParams,
 }: {
   searchParams: Promise<{ token_hash?: string; type?: string }>;
@@ -29,16 +20,16 @@ export default async function ContinuarPage({
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante((user?.user_metadata?.locale as string | undefined) ?? null);
-  const t = (texto: string) => traduzir(texto, idioma);
+  const locale = await visitorLanguage((user?.user_metadata?.locale as string | undefined) ?? null);
+  const t = (text: string) => translate(text, locale);
 
   if (!tokenHash || !type) {
     return (
       <div className="space-y-6 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Link inválido ou incompleto")}</h1>
-        <p className="text-sm text-muted-foreground">{t("Peça um novo link para continuar.")}</p>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Invalid or incomplete link")}</h1>
+        <p className="text-sm text-muted-foreground">{t("Request a new link to continue.")}</p>
         <Link href="/login/forgot" className="text-sm font-medium text-foreground underline underline-offset-4">
-          {t("Recuperar senha")}
+          {t("Reset password")}
         </Link>
       </div>
     );
@@ -47,16 +38,16 @@ export default async function ContinuarPage({
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Confirmar acesso")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Confirm access")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Para sua segurança, confirme que foi você quem abriu este link.")}
+          {t("For your security, confirm that you are the one who opened this link.")}
         </p>
       </div>
       <form method="post" action="/auth/confirm">
         <input type="hidden" name="token_hash" value={tokenHash} />
         <input type="hidden" name="type" value={type} />
         <Button type="submit" className="w-full">
-          {t("Continuar")}
+          {t("Continue")}
         </Button>
       </form>
     </div>

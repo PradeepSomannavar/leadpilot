@@ -12,7 +12,6 @@ interface TransferArgs {
   reason?: string;
 }
 
-/** G3-01: transferência imediata (decisão G1-06d) — POST /transfer grava o evento auditável. */
 export function useTransferConversation() {
   const qc = useQueryClient();
   const t = useT();
@@ -31,7 +30,7 @@ export function useTransferConversation() {
     onSuccess: (_data, args) => {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation", args.conversation_id] });
-      toast.success(t("Conversa transferida."));
+      toast.success(t("Conversation transferred."));
     },
   });
 }

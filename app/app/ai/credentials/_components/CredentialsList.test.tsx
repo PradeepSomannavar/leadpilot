@@ -1,8 +1,3 @@
-/**
- * "Usada em" marca a chave que o Jev de fato usa, e qual é depende da ORIGEM
- * (#2964): via OpenRouter é a credencial OpenRouter da conversa, não a TypeSafe
- * que ficou cadastrada de antes. Marcar a errada levava a apagar a chave viva.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
@@ -15,7 +10,7 @@ vi.mock("../_actions", () => ({ refreshCredentialsView: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiClient: api }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), loading: vi.fn(), dismiss: vi.fn() } }));
 
-const conferida = (over: Partial<CredentialRow>): CredentialRow => ({
+const checked = (over: Partial<CredentialRow>): CredentialRow => ({
   id: "c1",
   organization_id: "o1",
   provider: "typesafe",
@@ -31,18 +26,18 @@ const conferida = (over: Partial<CredentialRow>): CredentialRow => ({
   ...over,
 });
 
-describe("CredentialsList — a chave do Jev segue a origem", () => {
-  it("com o Jev pela OpenRouter, 'Usada em' fica na credencial OpenRouter, não na TypeSafe", () => {
-    const linhas = [
-      conferida({}),
-      conferida({ id: "c2", provider: "openrouter", label: "Conversa (OpenRouter)", api_key_last4: "9876" }),
+describe("CredentialsList — Jev's key follows its provider", () => {
+  it("marks the OpenRouter credential as used by Jev rather than TypeSafe when Jev uses OpenRouter", () => {
+    const rows = [
+      checked({}),
+      checked({ id: "c2", provider: "openrouter", label: "Conversa (OpenRouter)", api_key_last4: "9876" }),
     ];
-    api.get.mockResolvedValue({ data: linhas });
+    api.get.mockResolvedValue({ data: rows });
 
     render(
       <QueryClientProvider client={new QueryClient()}>
         <CredentialsList
-          initialData={linhas}
+          initialData={rows}
           canWrite
           usageMap={{}}
           jev={{ tarefas: ["Clima da conversa"], temIaPrincipal: true, origem: "openrouter" }}
@@ -50,10 +45,10 @@ describe("CredentialsList — a chave do Jev segue a origem", () => {
       </QueryClientProvider>,
     );
 
-    const marcas = screen.getAllByTestId("credencial-usada-em");
-    expect(marcas).toHaveLength(1);
-    const cartao = marcas[0]!.closest("li");
-    expect(cartao).toHaveTextContent("Conversa (OpenRouter)");
-    expect(cartao).not.toHaveTextContent("Jev (TypeSafe AI)");
+    const marks = screen.getAllByTestId("credencial-usada-em");
+    expect(marks).toHaveLength(1);
+    const card = marks[0]!.closest("li");
+    expect(card).toHaveTextContent("Conversa (OpenRouter)");
+    expect(card).not.toHaveTextContent("Jev (TypeSafe AI)");
   });
 });

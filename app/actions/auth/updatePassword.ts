@@ -3,14 +3,14 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { logger } from "@/lib/logger";
 import { resetPasswordSchema, type ResetPasswordInput } from "@/lib/auth/schemas";
 import { audit } from "@/lib/audit";
-import { mfaBloqueadoPorFalhas, registrarFalhaDeMfa } from "@/lib/auth/rate-limit";
+import { isMfaLockedByFailures, recordMfaFailure } from "@/lib/auth/rate-limit";
 import { loadAuthUser } from "@/lib/auth/server";
 import { permanentAccessError } from "@/lib/impersonate/support";
 
@@ -29,9 +29,8 @@ export type UpdatePasswordResult = {
 };
 
 /**
- * Define a nova senha dentro da sessão de recovery (estabelecida pelo link do
- * e-mail via /auth/confirm). Ao concluir, encerra a sessão e redireciona para
- * /login?reset=success — o usuário prova a senha nova num login limpo.
+ * Sets the new password in the recovery session (established by the email link
+ * through /auth/confirm).
  */
 export async function updatePassword(
   input: ResetPasswordInput,
@@ -53,17 +52,16 @@ export async function updatePassword(
 
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // Conta com MFA: a sessão de recovery entra em AAL1, mas o GoTrue recusa a
-  // troca de senha em AAL1 quando há fator verificado ("AAL2 session is
-  // required..."). Elevamos para AAL2 com um challenge TOTP antes do update.
+  // Account with MFA: the recovery session starts at AAL1, but GoTrue rejects
+  // an AAL1 password change when a verified factor exists ("AAL2 session is …
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.currentLevel === "aal1" && aal?.nextLevel === "aal2") {
     if (!parsed.data.mfa_code) return { ok: false, error: "mfa_required" };
-    // Mesmo balde por usuário do verifyMfa: o código conferido aqui é o mesmo.
-    if (await mfaBloqueadoPorFalhas(user.id)) return { ok: false, error: "mfa_locked" };
+    // Same per-user bucket as verifyMfa: both check the same code.
+    if (await isMfaLockedByFailures(user.id)) return { ok: false, error: "mfa_locked" };
     const { data: factors } = await supabase.auth.mfa.listFactors();
     const totp = factors?.totp?.[0];
     if (!totp) return { ok: false, error: "update_failed" };
@@ -77,7 +75,7 @@ export async function updatePassword(
       code: parsed.data.mfa_code,
     });
     if (verifyErr) {
-      await registrarFalhaDeMfa(user.id);
+      await recordMfaFailure(user.id);
       return { ok: false, error: "mfa_invalid" };
     }
   }
@@ -88,9 +86,8 @@ export async function updatePassword(
     if (/different from the old password/i.test(error.message)) {
       return { ok: false, error: "same_password" };
     }
-    // O bcrypt corta em 72 bytes: o schema já recusa o caso normal, mas a
-    // versão do GoTrue pode divergir da nossa régua. Causa conhecida tem
-    // código próprio — não cai no genérico.
+    // bcrypt truncates at 72 bytes: the schema rejects the usual case, but the
+    // GoTrue version may enforce a different limit.
     if (/cannot be longer than 72 characters/i.test(error.message)) {
       return { ok: false, error: "password_too_long" };
     }
@@ -105,7 +102,7 @@ export async function updatePassword(
     return { ok: false, error: "update_failed" };
   }
 
-  await limparSenhaProvisoria(supabase, user.id, requestId);
+  await clearTemporaryPassword(supabase, user.id, requestId);
 
   await audit({
     action: "auth.password_reset_completed",
@@ -121,29 +118,23 @@ export async function updatePassword(
 }
 
 /**
- * A pessoa acabou de escolher a própria senha, então a senha provisória
- * (#3876) deixou de valer: a marca sai, a mesma garantia da troca do primeiro
- * acesso. Sem isto, quem recuperou a senha ainda passava pela tela de troca.
- *
- * A leitura é com a sessão (a RLS mostra à pessoa os próprios vínculos); a
- * escrita é com o cliente de serviço, porque a sessão não escreve a marca
- * (gatilho da migration 9381). A senha nova já valeu: uma falha aqui é
- * registrada e não desfaz a recuperação — o pior caso é uma troca a mais.
+ * The user just chose their own password, so the temporary password
+ * (#3876) is no longer valid:
  */
-async function limparSenhaProvisoria(
+async function clearTemporaryPassword(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
   requestId: string | null,
 ): Promise<void> {
-  // A marca mora no vínculo, e vínculo não se escreve em acompanhamento (a regra
-  // é uma só, `permanentAccessError`). Quem acompanha não tem vínculo marcado.
+  // The flag lives on the membership, which support sessions cannot write
+  // (`permanentAccessError` is the shared rule). Support sessions have no flagged membership.
   if (permanentAccessError((await loadAuthUser())?.support)) return;
-  const { data: marcados, error: leErr } = await supabase
+  const { data: flagged, error: leErr } = await supabase
     .from("user_organizations")
     .select("organization_id")
     .eq("user_id", userId)
     .eq("senha_provisoria", true);
-  const orgs = (marcados ?? []).map((v) => v.organization_id as string);
+  const orgs = (flagged ?? []).map((v) => v.organization_id as string);
   if (leErr || orgs.length === 0) {
     if (leErr) {
       logger.error("recuperação: marca da senha provisória não pôde ser lida", {
@@ -168,5 +159,5 @@ async function limparSenhaProvisoria(
     });
     return;
   }
-  invalidarUsuario(userId);
+  invalidateUser(userId);
 }

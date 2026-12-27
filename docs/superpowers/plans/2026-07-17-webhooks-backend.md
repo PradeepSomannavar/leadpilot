@@ -1,48 +1,48 @@
-# Webhooks Universais + Motor de Regras — Plano de Implementação (Parte 1: Backend)
+# Universal Webhooks + Rules Engine — Implementation Plan (Part 1: Backend)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Porta de entrada pública de leads (`POST /api/v1/webhooks/in/[token]`) + mini motor de regras gatilho→condições→ações sobre o `event_log`, com drain genérico, 5 ações (incl. WhatsApp com anti-banimento e webhook outbound) e APIs de gestão.
+**Goal:** Public lead gateway (`POST /api/v1/webhooks/in/[token]`) + mini rules engine trigger→conditions→actions on `event_log`, with generic drain, 5 actions (incl. WhatsApp with anti-ban and outbound webhook) and APIs management.
 
-**Architecture:** Tudo sobre o `event_log` existente (Abordagem A da spec `docs/superpowers/specs/2026-07-17-webhooks-design.md`). Inbound cria lead via `createLeadHandler` (que já emite `lead.created`); um cron drain genérico novo drena eventos pendentes para o registry `lib/event-log/dispatcher.ts`; o motor de regras é um `EventHandler` registrado nesse registry; outbound é uma ação do motor.
+**Architecture:** Everything about the existing `event_log` (Approach A of the `docs/superpowers/specs/2026-07-17-webhooks-design.md` spec). Inbound creates lead via `createLeadHandler` (which already issues `lead.created`); a new generic cron drain drains pending events to the `lib/event-log/dispatcher.ts` registry; the rules engine is a `EventHandler` registered in this registry; outbound is an engine action.
 
 **Tech Stack:** Next.js 15 App Router (route handlers), Supabase (Postgres + RLS), Zod, Vitest, TypeScript estrito.
 
-## Global Constraints (valem para TODAS as tasks)
+## Global Constraints (valid for ALL tasks)
 
-- Toda tabela nova: `organization_id uuid not null references organizations(id) on delete cascade` + RLS.
-- Schema: migration versionada `supabase/migrations/<ts>_0038_webhooks_automation.sql` **+** apêndice idempotente no fim de `supabase/baseline.sql` **+** linha no `supabase/migrations/MANIFEST.md`. Nunca `ALTER` solto no banco.
-- Rotas API: wrappers `ok()`/`fail()` de `lib/api/wrappers.ts`; Zod em TODO input externo; `X-Request-Id` (os wrappers já setam); audit em toda mutação via `audit()` de `lib/audit`.
-- Service role (admin client) em handler ⇒ filtrar `organization_id` manualmente, resolvido de fonte confiável (path token / cookie), **nunca do body**.
-- `type` discriminador em coluna = `text` + `check`, não enum. Dinheiro não se aplica aqui.
-- Sem `console.log` novo — usar `logger` de `@/lib/logger` (exceção: os handlers existentes usam `console.error` em fire-and-forget de `emit_event`; siga o padrão local do arquivo que estiver editando).
-- Trigger Postgres NUNCA faz HTTP. Side effect = `event_log` + worker.
-- Rodar sempre ao final de cada task: `npm run typecheck` e `npm run lint` (zerados).
-- Testes de invariante rodam com `npx vitest run tests/invariants/<arquivo> --config vitest.invariants.config.ts` se esse config existir; senão `npx vitest run tests/invariants/<arquivo>`. Olhe como `tests/invariants/gov-7-tags.test.ts` é invocado no CI (`.github/workflows/`) e use o mesmo comando.
-- Commits: 1 commit atômico por task, mensagem `feat(webhooks): <slug da task>`.
-- Branch de trabalho: criar `feat/webhooks-automation` a partir de `main` atualizada (NÃO trabalhar em `gov/G4`). Se `main` local estiver atrás do remoto, `git fetch origin && git checkout -b feat/webhooks-automation origin/main`.
+- All new table: `organization_id uuid not null references organizations(id) on delete cascade` + RLS.
+- Schema: versioned migration `supabase/migrations/<ts>_0038_webhooks_automation.sql` **+** idempotent appendix at the end of `supabase/baseline.sql` **+** line in `supabase/migrations/MANIFEST.md`. Never `ALTER` loose on the bench.
+- API Routes: wrappers `ok()`/`fail()` of `lib/api/wrappers.ts`; Zod on ALL external input; `X-Request-Id` (the wrappers are already set); audit on every mutation via `audit()` of `lib/audit`.
+- Service role (admin client) in handler ⇒ filter `organization_id` manually, resolved from trusted source (path token / cookie), **never from body**.
+- `type` discriminator on column = `text` + `check`, not enum. Money does not apply here.
+- Without `console.log` new — use `logger` from `@/lib/logger` (exception: existing handlers use `console.error` in fire-and-forget from `emit_event`; follow the local pattern of the file you are editing).
+- Trigger Postgres NEVER does HTTP. Side effect = `event_log` + worker.
+- Always run at the end of each task: `npm run typecheck` and `npm run lint` (zero).
+- Invariant tests run with `npx vitest run tests/invariants/<arquivo> --config vitest.invariants.config.ts` if this config exists; else `npx vitest run tests/invariants/<arquivo>`. Look at how `tests/invariants/gov-7-tags.test.ts` is invoked in CI (`.github/workflows/`) and use the same command.
+- Commits: 1 atomic commit per task, message `feat(webhooks): <slug da task>`.
+- Working branch: create `feat/webhooks-automation` from updated `main` (DO NOT work on `gov/G4`). If `main` local is behind remote, `git fetch origin && git checkout -b feat/webhooks-automation origin/main`.
 
 **Eventos-gatilho v1 (contrato congelado):** `lead.created`, `lead.stage_changed`, `message.received`, `lead.tag_added`, `contact.tag_added`.
-**Ações v1 (contrato congelado):** `create_or_move_lead`, `send_whatsapp_message`, `add_tag`, `assign_owner`, `call_webhook`.
+**Shares v1 (frozen contract):** `create_or_move_lead`, `send_whatsapp_message`, `add_tag`, `assign_owner`, `call_webhook`.
 
 ---
 
-### Task 1: Migration 0038 — tabelas, RLS, baseline, MANIFEST, types
+### Task 1: Migration 0038 — tables, RLS, baseline, MANIFEST, types
 
 **Files:**
 - Create: `supabase/migrations/<YYYYMMDDHHMMSS-de-hoje>_0038_webhooks_automation.sql`
-- Modify: `supabase/baseline.sql` (apêndice no fim do arquivo)
-- Modify: `supabase/migrations/MANIFEST.md` (linha nova na tabela Applied)
+- Modify: `supabase/baseline.sql` (appendix at the end of the file)
+- Modify: `supabase/migrations/MANIFEST.md` (new row in Applied table)
 - Modify: `lib/database.types.ts` (regenerar)
 - Test: `tests/invariants/webhooks-rls.test.ts`
 
 **Interfaces:**
-- Consumes: `fn_user_org_ids()`, `fn_is_platform_admin()`, `fn_role_at_least(org, role)` (já existem no schema).
-- Produces: tabelas `webhook_sources`, `automation_rules`, `automation_rule_runs` com as colunas EXATAS abaixo — todas as tasks seguintes dependem desses nomes.
+- Consumes: `fn_user_org_ids()`, `fn_is_platform_admin()`, `fn_role_at_least(org, role)` (already exist in the schema).
+- Produces: tables `webhook_sources`, `automation_rules`, `automation_rule_runs` with the EXACT columns below — all subsequent tasks depend on these names.
 
 - [ ] **Step 1: Escrever a migration**
 
-Antes de escrever, confira em `supabase/baseline.sql` o alvo do FK de `crm_leads.created_by_user_id` (busque `created_by_user_id` na definição de `crm_leads`); use o MESMO alvo (ou nenhum FK, se lá não houver) para os `created_by_user_id` abaixo. Conteúdo da migration:
+Before writing, check `supabase/baseline.sql` for the FK target of `crm_leads.created_by_user_id` (look for `created_by_user_id` in the definition of `crm_leads`); use the SAME target (or no FK, if there is none) for the `created_by_user_id` below. Migration content:
 
 ```sql
 -- 0038: webhooks universais + mini motor de regras
@@ -162,14 +162,14 @@ create policy "automation_rule_runs_select" on public.automation_rule_runs
   );
 ```
 
-- [ ] **Step 2: Aplicar a migration no banco de dev**
+- [ ] **Step 2: Apply the migration to the dev database**
 
-Use o MCP do Supabase: `mcp__plugin_supabase_supabase__apply_migration` com o nome `0038_webhooks_automation` e o SQL acima (ou `supabase db push` se preferir a CLI). Capture o output.
-Expected: sucesso sem erro; `select count(*) from webhook_sources` retorna 0.
+Use Supabase MCP: `mcp__plugin_supabase_supabase__apply_migration` with the name `0038_webhooks_automation` and the SQL above (or `supabase db push` if you prefer the CLI). Capture the output.
+Expected: success without error; `select count(*) from webhook_sources` returns 0.
 
-- [ ] **Step 3: Apêndice no baseline.sql**
+- [ ] **Step 3: Appendix at baseline.sql**
 
-Abra `supabase/baseline.sql`, vá ao FIM do arquivo (após o bloco `-- ---- métricas por responsável ... (migration 0037) ----`) e cole o MESMO SQL do Step 1, precedido do cabeçalho:
+Open `supabase/baseline.sql`, go to the END of the file (after the `-- ---- métricas por responsável ... (migration 0037) ----` block) and paste the SAME SQL as in Step 1, preceded by the header:
 
 ```sql
 -- ---- webhooks universais + motor de regras (migration 0038) ----
@@ -177,9 +177,9 @@ Abra `supabase/baseline.sql`, vá ao FIM do arquivo (após o bloco `-- ---- mét
 -- (create if not exists / drop policy if exists) — auto-curativo no update.sh.
 ```
 
-- [ ] **Step 4: Linha no MANIFEST.md**
+- [ ] **Step 4: Line at MANIFEST.md**
 
-Adicionar na tabela Applied de `supabase/migrations/MANIFEST.md`, seguindo o formato das linhas existentes (versão | nome | descrição):
+Add to the Applied table of `supabase/migrations/MANIFEST.md`, following the format of the existing lines (version | name | description):
 
 ```
 | `<timestamp usado>` | `0038_webhooks_automation` | Webhooks universais + mini motor de regras (spec docs/superpowers/specs/2026-07-17-webhooks-design.md): `webhook_sources` (fontes de captação inbound, path_token único, field_map jsonb, pipeline/stage default), `automation_rules` (trigger_event + conditions jsonb AND + actions jsonb ordenadas, is_active default FALSE — regra nasce pausada), `automation_rule_runs` (1 linha por execução, actions_result jsonb, alimenta a UI de Atividade). RLS padrão 0030: select membro-da-org/platform-admin; write manager+ nas duas tabelas de config; runs é select-only (escrita via service_role). Índice parcial `idx_automation_rules_org_trigger` WHERE is_active p/ o hot path do motor. |
@@ -187,13 +187,13 @@ Adicionar na tabela Applied de `supabase/migrations/MANIFEST.md`, seguindo o for
 
 - [ ] **Step 5: Regenerar database.types.ts**
 
-Use `mcp__plugin_supabase_supabase__generate_typescript_types` (ou `supabase gen types typescript --linked > lib/database.types.ts`) e confirme que `webhook_sources`, `automation_rules`, `automation_rule_runs` aparecem no arquivo.
+Use `mcp__plugin_supabase_supabase__generate_typescript_types` (or `supabase gen types typescript --linked > lib/database.types.ts`) and confirm that `webhook_sources`, `automation_rules`, `automation_rule_runs` appear in the file.
 Run: `npm run typecheck`
 Expected: zerado.
 
-- [ ] **Step 6: Escrever teste de invariante RLS (2 tenants, não-vazamento)**
+- [ ] **Step 6: Write RLS invariant test (2 tenants, non-leak)**
 
-`tests/invariants/webhooks-rls.test.ts` — siga a estrutura de `tests/invariants/gov-7-tags.test.ts` e os helpers de `tests/invariants/gov-helpers.ts` (leia ambos antes; eles criam orgs/users de teste e clients autenticados). O teste deve:
+`tests/invariants/webhooks-rls.test.ts` — follow the structure of `tests/invariants/gov-7-tags.test.ts` and the helpers of `tests/invariants/gov-helpers.ts` (read both first; they create test orgs/users and authenticated clients). The test must:
 
 ```ts
 // Estrutura (adapte às assinaturas reais de gov-helpers.ts):
@@ -209,10 +209,10 @@ Expected: zerado.
 //    (runs é select-only para authenticated).
 ```
 
-- [ ] **Step 7: Rodar o teste de invariante**
+- [ ] **Step 7: Run the invariant test**
 
-Run: comando de invariantes do repo (ver Global Constraints) apontando para `tests/invariants/webhooks-rls.test.ts`
-Expected: PASS em todas as assertions.
+Run: repo invariants command (see Global Constraints) pointing to `tests/invariants/webhooks-rls.test.ts`
+Expected: PASS on all assertions.
 
 - [ ] **Step 8: Commit**
 
@@ -223,18 +223,18 @@ git commit -m "feat(webhooks): migration 0038 — webhook_sources, automation_ru
 
 ---
 
-### Task 2: Drain genérico do event_log + extensão `retry` do HandlerResult
+### Task 2: Generic drain from event_log + extension `retry` from HandlerResult
 
 **Files:**
 - Create: `lib/event-log/drain.ts`
 - Create: `app/api/v1/cron/event-log-drain/route.ts`
-- Modify: `lib/event-log/dispatcher.ts` (adicionar status `"retry"` + `retry_at` ao `HandlerResult`)
-- Modify: `vercel.ts` (cron novo)
+- Modify: `lib/event-log/dispatcher.ts` (add status `"retry"` + `retry_at` to `HandlerResult`)
+- Modify: `vercel.ts` (new cron)
 - Test: `tests/invariants/event-log-drain.test.ts`
 
 **Interfaces:**
 - Consumes: `dispatchEvent(row): Promise<HandlerResult[]>`, `getRegisteredHandlers()`, `ensureHandlersRegistered()` de `lib/event-log/*`; `createAdminClient()` de `@/lib/supabase/admin`.
-- Produces: `drainEventLog(admin, opts?): Promise<DrainSummary>` com `DrainSummary = { scanned: number; done: number; retried: number; failed: number; dead: number }`. Task 9 (throttle) depende do contrato `retry`: handler retorna `{ consumer_key, status: "retry", retry_at: string }` ⇒ drain mantém o evento `pending` com `next_attempt_at = retry_at` **sem** incrementar `attempts`.
+- Produces: `drainEventLog(admin, opts?): Promise<DrainSummary>` with `DrainSummary = { scanned: number; done: number; retried: number; failed: number; dead: number }`. Task 9 (throttle) depends on contract `retry`: handler returns `{ consumer_key, status: "retry", retry_at: string }` ⇒ drain maintains event `pending` with `next_attempt_at = retry_at` **without** incrementing `attempts`.
 
 - [ ] **Step 1: Estender HandlerResult em `lib/event-log/dispatcher.ts`**
 
@@ -249,9 +249,9 @@ export interface HandlerResult {
 }
 ```
 
-(Alteração aditiva — handlers existentes seguem compilando.)
+(Additive change — existing handlers continue to compile.)
 
-- [ ] **Step 2: Escrever o teste do drain (falhando)**
+- [ ] **Step 2: Write the drain test (failing)**
 
 `tests/invariants/event-log-drain.test.ts` — usa admin client (service_role) e um handler fake registrado no registry. Cobre a matriz de estados:
 
@@ -289,7 +289,7 @@ registerHandler({
 // 6. next_attempt_at no futuro → não é processado neste tick.
 ```
 
-- [ ] **Step 3: Rodar o teste — deve falhar** (módulo `drain.ts` não existe)
+- [ ] **Step 3: Run the test — should fail** (module `drain.ts` does not exist)
 
 - [ ] **Step 4: Implementar `lib/event-log/drain.ts`**
 
@@ -403,7 +403,7 @@ export async function drainEventLog(
 }
 ```
 
-Nota: confira no `supabase/baseline.sql:1535` se `event_log.next_attempt_at` aceita null; se for `not null`, troque o `null` do caso `dead` por manter o valor atual (remova a chave do update).
+Nota: check `supabase/baseline.sql:1535` if `event_log.next_attempt_at` accepts null; if it is `not null`, change the `null` in the `dead` case to keep the current value (remove the update key).
 
 - [ ] **Step 5: Implementar a rota cron**
 
@@ -440,14 +440,14 @@ export async function POST(req: NextRequest) { return handle(req); }
 
 - [ ] **Step 6: Cron no `vercel.ts`**
 
-Adicionar ao array `crons`:
+Add to array `crons`:
 
 ```ts
     // Webhooks/automação: drain genérico do event_log (spec 2026-07-17).
     { path: "/api/v1/cron/event-log-drain", schedule: "*/1 * * * *" },
 ```
 
-- [ ] **Step 7: Rodar o teste do drain — PASS.** Depois `npm run typecheck && npm run lint`.
+- [ ] **Step 7: Run the drain test — PASS.** Then `npm run typecheck && npm run lint`.
 
 - [ ] **Step 8: Commit**
 
@@ -458,24 +458,24 @@ git commit -m "feat(webhooks): drain genérico do event_log + status retry no Ha
 
 ---
 
-### Task 3: Emissões de gatilho faltantes nos fluxos existentes
+### Task 3: Missing trigger emissions in existing flows
 
 **Files:**
-- Modify: `app/api/v1/leads/_handler.ts` (`moveLeadHandler` — emitir `lead.stage_changed`; `updateLeadHandler` — emitir `lead.tag_added`)
-- Modify: `app/api/v1/contacts/_handler.ts` (`patchContactHandler` — emitir `contact.tag_added`)
-- Modify: `lib/waha/ingest.ts` (`handleInbound` — emitir `message.received`)
+- Modify: `app/api/v1/leads/_handler.ts` (`moveLeadHandler` — emit `lead.stage_changed`; `updateLeadHandler` — emit `lead.tag_added`)
+- Modify: `app/api/v1/contacts/_handler.ts` (`patchContactHandler` — emit `contact.tag_added`)
+- Modify: `lib/waha/ingest.ts` (`handleInbound` — emit `message.received`)
 - Test: `tests/invariants/webhooks-trigger-events.test.ts`
 
 **Interfaces:**
-- Produces (contrato de payload consumido pelo motor na Task 7):
+- Produces (payload contract consumed by the engine in Task 7):
   - `lead.stage_changed`: entity `crm_lead`, payload `{ pipeline_id, from_stage_id, to_stage_id }`
   - `lead.tag_added`: entity `crm_lead`, payload `{ added_tags: string[], tags: string[] }`
   - `contact.tag_added`: entity `contact`, payload `{ added_tags: string[], tags: string[] }`
   - `message.received`: entity `message`, payload `{ conversation_id, contact_id, channel_session_id, body_preview }`
 
-- [ ] **Step 1: Teste falhando**
+- [ ] **Step 1: Test failing**
 
-`tests/invariants/webhooks-trigger-events.test.ts` (admin client + org de teste via padrão gov-helpers):
+`tests/invariants/webhooks-trigger-events.test.ts` (admin client + test org via gov-helpers pattern):
 
 ```ts
 // 1. Cria pipeline com 2 stages + lead no stage 1 (inserts diretos via admin).
@@ -491,11 +491,11 @@ git commit -m "feat(webhooks): drain genérico do event_log + status retry no Ha
 //    ASSERT: linha 'contact.tag_added' com added_tags=["cliente"].
 ```
 
-- [ ] **Step 2: Rodar — FAIL** (eventos não existem).
+- [ ] **Step 2: Run — FAIL** (events do not exist).
 
-- [ ] **Step 3: Implementar as emissões**
+- [ ] **Step 3: Implement emissions**
 
-Em `moveLeadHandler` (`app/api/v1/leads/_handler.ts`, após o update bem-sucedido, ao lado do audit existente — siga o padrão fire-and-forget de `emit_event` já usado no `createLeadHandler` do MESMO arquivo):
+In `moveLeadHandler` (`app/api/v1/leads/_handler.ts`, after successful update, next to the existing audit — follow the fire-and-forget pattern of `emit_event` already used in `createLeadHandler` of the SAME file):
 
 ```ts
   await supabase
@@ -516,9 +516,9 @@ Em `moveLeadHandler` (`app/api/v1/leads/_handler.ts`, após o update bem-sucedid
     });
 ```
 
-(Se `moveLeadHandler` não tiver `const a = actorAuditPayload(ctx.actor)` no escopo, adicione antes.)
+(If `moveLeadHandler` does not have `const a = actorAuditPayload(ctx.actor)` in scope, add it first.)
 
-Em `updateLeadHandler`, ANTES do update, capture as tags atuais (o select inicial pega só `id, organization_id` — amplie para `id, organization_id, tags`); DEPOIS do update bem-sucedido:
+In `updateLeadHandler`, BEFORE the update, capture the current tags (the initial select only takes `id, organization_id` — expand to `id, organization_id, tags`); AFTER successful update:
 
 ```ts
   if (input.tags !== undefined) {
@@ -541,9 +541,9 @@ Em `updateLeadHandler`, ANTES do update, capture as tags atuais (o select inicia
   }
 ```
 
-Em `patchContactHandler` (`app/api/v1/contacts/_handler.ts`): amplie o select inicial para incluir `tags`, e após o update aplique o MESMO padrão acima com `p_event_type: "contact.tag_added"`, `p_entity_kind: "contact"`, `p_entity_id: contactId`. Esse handler não tem `actorAuditPayload` — use `p_metadata: { request_id: ctx.requestId }`.
+In `patchContactHandler` (`app/api/v1/contacts/_handler.ts`): expand the initial select to include `tags`, and after the update apply the SAME pattern as above with `p_event_type: "contact.tag_added"`, `p_entity_kind: "contact"`, `p_entity_id: contactId`. This handler doesn't have `actorAuditPayload` — use `p_metadata: { request_id: ctx.requestId }`.
 
-Em `handleInbound` (`lib/waha/ingest.ts`), logo APÓS o bloco existente que emite `ai_agent.dispatch_requested` (dentro do mesmo `if (insertedMessage?.id)`), adicione uma segunda emissão no mesmo padrão `admin.rpc("emit_event" as never, {...})`:
+In `handleInbound` (`lib/waha/ingest.ts`), right AFTER the existing block that emits `ai_agent.dispatch_requested` (within the same `if (insertedMessage?.id)`), add a second emission in the same pattern `admin.rpc("emit_event" as never, {...})`:
 
 ```ts
     admin
@@ -581,10 +581,10 @@ git commit -m "feat(webhooks): emite lead.stage_changed, lead/contact.tag_added 
 **Files:**
 - Modify: `lib/api/handlers/types.ts` (union `Actor`)
 - Modify: `app/api/v1/leads/_handler.ts` (`actorAuditPayload` + insert do `createLeadHandler`)
-- Test: `lib/schemas/leads.test.ts` NÃO muda (o Zod REST continua server-managed); teste via `tests/invariants/webhooks-inbound.test.ts` da Task 6 — aqui só typecheck.
+- Test: `lib/schemas/leads.test.ts` DOES NOT change (Zod REST remains server-managed); test via `tests/invariants/webhooks-inbound.test.ts` from Task 6 — here just typecheck.
 
 **Interfaces:**
-- Produces: `Actor` ganha variante `{ type: "webhook_source"; id: string }` (id = `webhook_sources.id`). `createLeadHandler` passa a aceitar, além de `CreateLeadInput`, os opcionais `custom_fields?: Record<string, unknown>` e `source_metadata?: Record<string, unknown>` (tipados como interseção no parâmetro, sem mudar o schema Zod REST — o REST continua não aceitando esses campos).
+- Produces: `Actor` gets variant `{ type: "webhook_source"; id: string }` (id = `webhook_sources.id`). `createLeadHandler` now accepts, in addition to `CreateLeadInput`, the optional `custom_fields?: Record<string, unknown>` and `source_metadata?: Record<string, unknown>` (typed as an intersection in the parameter, without changing the Zod REST schema — REST still does not accept these fields).
 
 - [ ] **Step 1: Estender o Actor** em `lib/api/handlers/types.ts`:
 
@@ -622,9 +622,9 @@ function actorAuditPayload(actor: Actor): {
 }
 ```
 
-Busque com Grep por outros `switch`/`if` sobre `actor.type` no repo (`grep -rn "actor.type" app/ lib/`) e confirme que nenhum quebra com a variante nova (TypeScript acusa no typecheck os casos não-exaustivos).
+Search with Grep for others `switch`/`if` about `actor.type` in the repo (`grep -rn "actor.type" app/ lib/`) and confirm that none break with the new variant (TypeScript reports non-exhaustive cases in the typecheck).
 
-- [ ] **Step 3: Passthrough no insert do `createLeadHandler`** — assinatura e insert:
+- [ ] **Step 3: Passthrough in `createLeadHandler`** insertion — signature and insertion:
 
 ```ts
 export async function createLeadHandler(
@@ -637,7 +637,7 @@ export async function createLeadHandler(
 ): Promise<Record<string, unknown>> {
 ```
 
-e no objeto do `.insert({...})` troque as duas linhas fixas:
+and in the `.insert({...})` object swap the two fixed lines:
 
 ```ts
       source_metadata: input.source_metadata ?? {},
@@ -663,7 +663,7 @@ git commit -m "feat(webhooks): actor webhook_source + custom_fields/source_metad
 - Test: `lib/webhooks/inbound.test.ts`
 
 **Interfaces:**
-- Produces (consumido pela rota da Task 6):
+- Produces (consumed by the Task 6 route):
 
 ```ts
 export interface FieldMap { name?: string[]; phone?: string[]; email?: string[] }
@@ -679,7 +679,7 @@ export function normalizePhoneBR(raw: unknown): string | null;
 export function verifyInboundSignature(rawBody: string, header: string | null, secret: string): boolean;
 ```
 
-- [ ] **Step 1: Teste falhando** — `lib/webhooks/inbound.test.ts` (Vitest puro, sem DB):
+- [ ] **Step 1: Failing test** — `lib/webhooks/inbound.test.ts` (pure Vitest, no DB):
 
 ```ts
 import { describe, it, expect } from "vitest";
@@ -859,12 +859,12 @@ git commit -m "feat(webhooks): parser inbound — field_map, E.164 BR, HMAC sha2
 
 **Files:**
 - Create: `app/api/v1/webhooks/in/[token]/route.ts`
-- Modify: `lib/audit/actions.ts` (actions novas — append no FIM do union, nunca renomear)
+- Modify: `lib/audit/actions.ts` (new actions — append at the END of the union, never rename)
 - Test: `tests/invariants/webhooks-inbound.test.ts`
 
 **Interfaces:**
 - Consumes: `mapInboundPayload`/`verifyInboundSignature` (Task 5), `createLeadHandler` estendido (Task 4), `checkRateLimit` de `@/lib/ai/dispatcher/rate-limit`, `createAdminClient`, `audit`, `ok`/`fail`.
-- Produces: contrato HTTP público — `200 {data:{lead_id, contact_hint}}` JSON; `303` redirect quando form-post com `redirect_to`; `404` token desconhecido/inativo; `401` HMAC inválido; `400` payload sem campo mapeável; `429` rate limit.
+- Produces: public HTTP contract — `200 {data:{lead_id, contact_hint}}` JSON; `303` redirect when form-post with `redirect_to`; `404` unknown/inactive token; `401` Invalid HMAC; `400` payload without mappable field; `429` rate limit.
 
 - [ ] **Step 1: Audit actions novas** — append em `lib/audit/actions.ts` (fim do union):
 
@@ -881,7 +881,7 @@ git commit -m "feat(webhooks): parser inbound — field_map, E.164 BR, HMAC sha2
   | "automation.run_resent";
 ```
 
-- [ ] **Step 2: Teste falhando** — `tests/invariants/webhooks-inbound.test.ts`. A rota exporta `POST`; teste chamando o handler diretamente com `NextRequest` construído na mão (padrão: `new NextRequest("http://localhost/api/v1/webhooks/in/" + token, { method: "POST", body, headers })` e `ctx = { params: Promise.resolve({ token }) }`):
+- [ ] **Step 2: Test failing** — `tests/invariants/webhooks-inbound.test.ts`. Route exports `POST`; test by calling the handler directly with `NextRequest` built in hand (default: `new NextRequest("http://localhost/api/v1/webhooks/in/" + token, { method: "POST", body, headers })` and `ctx = { params: Promise.resolve({ token }) }`):
 
 ```ts
 // Setup: org de teste + pipeline com 1 stage + webhook_source ativa (insert
@@ -905,7 +905,7 @@ git commit -m "feat(webhooks): parser inbound — field_map, E.164 BR, HMAC sha2
 //    body ou header).
 ```
 
-- [ ] **Step 3: Rodar — FAIL.**
+- [ ] **Step 3: Run — FAIL.**
 
 - [ ] **Step 4: Implementar a rota** — `app/api/v1/webhooks/in/[token]/route.ts`:
 
@@ -1096,7 +1096,7 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 }
 ```
 
-Notas de implementação: (a) confira a assinatura real de `ApiError` em `lib/api/types.ts` (ordem status/code/mensagem) e ajuste o `catch`; (b) `createLeadHandler` valida stage∈pipeline∈org — se o pipeline/stage default da fonte foi apagado, o erro vira 404 no catch, comportamento aceitável; (c) `checkRateLimit` já tem fallback in-memory sem Upstash (requisito VPS).
+Implementation notes: (a) check the real signature of `ApiError` in `lib/api/types.ts` (status/code/message order) and adjust `catch`; (b) `createLeadHandler` validates stage∈pipeline∈org — if the source's default pipeline/stage was deleted, the error becomes 404 in catch, acceptable behavior; (c) `checkRateLimit` already has in-memory fallback without Upstash (VPS requirement).
 
 - [ ] **Step 5: Rodar o teste — PASS.** `npm run typecheck && npm run lint`.
 
@@ -1109,14 +1109,14 @@ git commit -m "feat(webhooks): rota inbound pública /api/v1/webhooks/in/[token]
 
 ---
 
-### Task 7: Avaliador de condições
+### Task 7: Condition Evaluator
 
 **Files:**
 - Create: `lib/automation/conditions.ts`
 - Test: `lib/automation/conditions.test.ts`
 
 **Interfaces:**
-- Produces (consumido pelo engine na Task 8):
+- Produces (consumed by the engine in Task 8):
 
 ```ts
 export type ConditionOp = "eq" | "neq" | "contains";
@@ -1169,7 +1169,7 @@ describe("evaluateConditions", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
 - [ ] **Step 3: Implementar `lib/automation/conditions.ts`**
 
@@ -1215,7 +1215,7 @@ export function evaluateConditions(
 }
 ```
 
-Atenção ao detalhe do teste: `campo ausente + neq` — o teste acima só exige `eq`-ausente=falso. A implementação retorna `true` para `neq` de campo ausente ("não é igual a x" vale para ausente). Adicione um caso de teste explícito para congelar isso:
+Pay attention to the test detail: `campo ausente + neq` — the test above only requires `eq`-absent=false. The implementation returns `true` for `neq` of missing field ("not equal to x" goes for missing). Add an explicit test case to freeze this:
 
 ```ts
   it("campo ausente com neq → true (ausente ≠ valor)", () =>
@@ -1239,12 +1239,12 @@ git commit -m "feat(webhooks): avaliador de condições do motor de regras"
 - Create: `lib/automation/types.ts`
 - Create: `lib/automation/engine.ts`
 - Create: `lib/automation/engine.handler.ts`
-- Create: `lib/automation/actions/index.ts` (registry de executores — nasce vazio, ações entram nas Tasks 9-11)
+- Create: `lib/automation/actions/index.ts` (executor registry — born empty, actions go into Tasks 9-11)
 - Modify: `lib/event-log/register-handlers.ts`
 - Test: `tests/invariants/automation-engine.test.ts`
 
 **Interfaces:**
-- Consumes: `EventRow`, `HandlerResult` (Task 2), `evaluateConditions`/`RuleCondition` (Task 7), tabelas da Task 1.
+- Consumes: `EventRow`, `HandlerResult` (Task 2), `evaluateConditions`/`RuleCondition` (Task 7), Task 1 tables.
 - Produces:
 
 ```ts
@@ -1279,7 +1279,7 @@ export const AUTOMATION_CONSUMER_KEY = "automation-rules";
 export async function runAutomationForEvent(admin: SupabaseClient, row: EventRow): Promise<HandlerResult>;
 ```
 
-- [ ] **Step 1: Teste falhando** — `tests/invariants/automation-engine.test.ts`. Registre executores fake via `registerAction` e monte `EventRow` na mão (o engine recebe o row, não precisa de evento real no banco — mas os RUNS são gravados, então precisa de org+rule reais):
+- [ ] **Step 1: Test failing** — `tests/invariants/automation-engine.test.ts`. Register fake executors via `registerAction` and assemble `EventRow` by hand (the engine receives the row, it doesn't need a real event in the database — but the RUNS are recorded, so it needs real org+rule):
 
 ```ts
 // Setup: org de teste + automation_rules via admin:
@@ -1307,11 +1307,11 @@ export async function runAutomationForEvent(admin: SupabaseClient, row: EventRow
 //    [{type:'nope',status:'failed',error:'unknown_action'}], demais ações seguem.
 ```
 
-- [ ] **Step 2: Rodar — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
 - [ ] **Step 3: Implementar `lib/automation/types.ts` e `lib/automation/actions/index.ts`**
 
-`types.ts` exatamente como no bloco Interfaces acima (com os imports: `SupabaseClient` de `@supabase/supabase-js`, `EventRow` de `@/lib/event-log/dispatcher`). `actions/index.ts`:
+`types.ts` exactly as in the Interfaces block above (with imports: `SupabaseClient` from `@supabase/supabase-js`, `EventRow` from `@/lib/event-log/dispatcher`). `actions/index.ts`:
 
 ```ts
 import type { ActionExecutor } from "@/lib/automation/types";
@@ -1471,7 +1471,7 @@ export async function runAutomationForEvent(
 }
 ```
 
-Nota: `event_id: row.id` — o teste monta `EventRow` na mão; para o insert de run não violar o FK, o teste deve usar um evento REAL criado via `emit_event` (leia o id de volta em `event_log`) em vez de uuid inventado. Ajuste o teste do Step 1 nesse detalhe.
+Nota: `event_id: row.id` — the test mounts `EventRow` in the hand; for the run insert not to violate the FK, the test must use a REAL event created via `emit_event` (read the id back from `event_log`) instead of the made-up uuid. Adjust the Step 1 test in this detail.
 
 - [ ] **Step 5: Implementar `lib/automation/engine.handler.ts` e registrar**
 
@@ -1491,14 +1491,14 @@ export const automationRulesHandler: EventHandler = {
 };
 ```
 
-Crie também `lib/automation/actions/register-all.ts` (por ora vazio, com comentário; as Tasks 9-11 adicionam os `registerAction(...)` aqui):
+Also create `lib/automation/actions/register-all.ts` (empty for now, with comment; Tasks 9-11 add `registerAction(...)` here):
 
 ```ts
 /** Side-effect module: registra todos os executores de ação do motor. */
 export {};
 ```
 
-E em `lib/event-log/register-handlers.ts` adicione:
+And in `lib/event-log/register-handlers.ts` add:
 
 ```ts
 import { automationRulesHandler } from "@/lib/automation/engine.handler";
@@ -1517,7 +1517,7 @@ git commit -m "feat(webhooks): engine do motor de regras + anti-loop + rule_runs
 
 ---
 
-### Task 9: Ações simples — `add_tag`, `assign_owner`, `create_or_move_lead`
+### Task 9: Simple actions — `add_tag`, `assign_owner`, `create_or_move_lead`
 
 **Files:**
 - Create: `lib/automation/actions/add-tag.ts`
@@ -1528,10 +1528,10 @@ git commit -m "feat(webhooks): engine do motor de regras + anti-loop + rule_runs
 
 **Interfaces:**
 - Consumes: `ActionExecutor`/`ActionCtx`/`ActionResultDetail` (Task 8), `moveLeadHandler`/`createLeadHandler` de `app/api/v1/leads/_handler.ts`.
-- Produces: executores registrados com `type` EXATAMENTE `"add_tag"`, `"assign_owner"`, `"create_or_move_lead"`. Configs (contrato com a UI e o Zod da Task 12):
-  - `add_tag`: `{ tags: string[] }` — merge idempotente nas tags do LEAD do contexto (ou do CONTATO, se o contexto não tiver lead).
-  - `assign_owner`: `{ user_id: string }` — valida membership na org; seta `owner_user_id`+`assigned_at` do lead do contexto.
-  - `create_or_move_lead`: `{ pipeline_id: string, stage_id: string }` — se contexto tem lead: move (mesmo pipeline via `moveLeadHandler`; pipeline diferente → `failed` com error `cross_pipeline_move_not_allowed`); se não tem lead mas tem contact: cria lead via `createLeadHandler` com `caused_by_rule` — TODA emissão derivada de ação carrega esse metadata.
+- Produces: executors registered with `type` EXACTLY `"add_tag"`, `"assign_owner"`, `"create_or_move_lead"`. Configs (contract with Task 12 UI and Zod):
+  - `add_tag`: `{ tags: string[] }` — idempotent merge into the context's LEAD tags (or CONTACT, if the context has no lead).
+  - `assign_owner`: `{ user_id: string }` — validates membership in the org; context lead arrow `owner_user_id`+`assigned_at`.
+  - `create_or_move_lead`: `{ pipeline_id: string, stage_id: string }` — if context has lead: move (same pipeline via `moveLeadHandler`; different pipeline → `failed` with error `cross_pipeline_move_not_allowed`); if you don't have a lead but have contact: create a lead via `createLeadHandler` with `caused_by_rule` — EVERY emission derived from an action carries this metadata.
 
 - [ ] **Step 1: Teste falhando** — `tests/invariants/automation-actions-crud.test.ts`:
 
@@ -1559,7 +1559,7 @@ git commit -m "feat(webhooks): engine do motor de regras + anti-loop + rule_runs
 //    lead.created do novo lead tem metadata.caused_by_rule.
 ```
 
-- [ ] **Step 2: Rodar — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
 - [ ] **Step 3: Implementar `add-tag.ts`**
 
@@ -1606,7 +1606,7 @@ registerAction({ type: "add_tag", execute });
 
 - [ ] **Step 4: Implementar `assign-owner.ts`**
 
-Descubra a tabela de membership consultando como `fn_user_role_in_org` resolve (busque `organization_members`/`memberships` no `supabase/baseline.sql` — use o nome real):
+Discover the membership table by querying how `fn_user_role_in_org` resolves (search for `organization_members`/`memberships` in `supabase/baseline.sql` — use the real name):
 
 ```ts
 import { registerAction } from "@/lib/automation/actions";
@@ -1639,9 +1639,9 @@ registerAction({ type: "assign_owner", execute });
 
 - [ ] **Step 5: Implementar `create-or-move-lead.ts`**
 
-Reusa os handlers de leads com `HandlerCtx` de actor `webhook_source`… não: o actor aqui é a REGRA. Use `{ type: "ai_agent", id: ctx.ruleId, role: "manager" }`? Não — introduza o padrão correto: os handlers aceitam `Actor`; use `{ type: "webhook_source", id: ctx.ruleId }` (variante da Task 4 — semanticamente "ator automático"; o audit metadata registra actor_type=webhook_source com o id da regra). Para o `caused_by_rule` nos eventos emitidos pelos handlers reusados, os handlers emitem com o metadata DELES (request_id/actor) — sem `caused_by_rule`. Solução mínima: após chamar o handler, o executor NÃO reemite; em vez disso, passe `requestId: \`rule:${ctx.ruleId}\`` no HandlerCtx e ajuste o ENGINE (Task 8) para também pular eventos cujo `metadata.request_id` comece com `"rule:"`. Implemente assim:
+Reuse lead handlers with `HandlerCtx` of actor `webhook_source`… no: the actor here is the RULE. Use `{ type: "ai_agent", id: ctx.ruleId, role: "manager" }`? No — enter the correct pattern: handlers accept `Actor`; use `{ type: "webhook_source", id: ctx.ruleId }` (Task 4 variant — semantically "automatic actor"; the audit metadata records actor_type=webhook_source with the rule id). For the `caused_by_rule` in events emitted by the reused handlers, the handlers emit with THEIR metadata (request_id/actor) — without `caused_by_rule`. Minimal solution: after calling the handler, the executor DOES NOT reissue; instead, pass `requestId: \`rule:${ctx.ruleId}\`` into HandlerCtx and adjust ENGINE (Task 8) to also skip events whose `metadata.request_id` starts with `"rule:"`. Implement it like this:
 
-1. Em `lib/automation/engine.ts`, troque o guard anti-loop por:
+1. In `lib/automation/engine.ts`, replace the anti-loop guard with:
 
 ```ts
   const causedByRule =
@@ -1652,7 +1652,7 @@ Reusa os handlers de leads com `HandlerCtx` de actor `webhook_source`… não: o
   }
 ```
 
-2. Ajuste os ASSERTs 3/6/7 do teste (Step 1) para aceitar `metadata.caused_by_rule` OU `metadata.request_id` prefixado `rule:` — congele nos testes o mecanismo que você implementar.
+2. Adjust the ASSERTs 3/6/7 of the test (Step 1) to accept `metadata.caused_by_rule` OR `metadata.request_id` prefixed `rule:` — freeze the mechanism you implement in tests.
 
 3. O executor:
 
@@ -1727,7 +1727,7 @@ git commit -m "feat(webhooks): ações add_tag, assign_owner e create_or_move_le
 
 ---
 
-### Task 10: Ação `call_webhook` (outbound) + anti-SSRF
+### Task 10: Action `call_webhook` (outbound) + anti-SSRF
 
 **Files:**
 - Create: `lib/automation/outbound-url.ts`
@@ -1736,8 +1736,8 @@ git commit -m "feat(webhooks): ações add_tag, assign_owner e create_or_move_le
 - Test: `lib/automation/outbound-url.test.ts` (unit) + `tests/invariants/automation-call-webhook.test.ts`
 
 **Interfaces:**
-- Produces: executor `type: "call_webhook"`, config `{ url: string, secret?: string }`. Envelope enviado: POST JSON `{ event: string, occurred_at: string, data: Record<string,unknown> }` (data = payload do evento + lead/contact do contexto; SEM organization_id). Headers: `Content-Type: application/json`, `X-Deskcomm-Event: <event_type>`, e `X-Deskcomm-Signature: <hmac sha256 hex do body>` quando houver secret.
-- `assertSafeOutboundUrl(url: string): void` — lança `Error` com mensagem `unsafe_url:<motivo>` se inválida.
+- Produces: executor `type: "call_webhook"`, config `{ url: string, secret?: string }`. Sent envelope: POST JSON `{ event: string, occurred_at: string, data: Record<string,unknown> }` (data = event payload + lead/contact from context; NO organization_id). Headers: `Content-Type: application/json`, `X-Deskcomm-Event: <event_type>`, and `X-Deskcomm-Signature: <hmac sha256 hex do body>` when a secret is present.
+- `assertSafeOutboundUrl(url: string): void` — throws `Error` with message `unsafe_url:<motivo>` if invalid.
 
 - [ ] **Step 1: Teste unit falhando** — `lib/automation/outbound-url.test.ts`:
 
@@ -1764,7 +1764,7 @@ describe("assertSafeOutboundUrl", () => {
 });
 ```
 
-- [ ] **Step 2: Rodar — FAIL.** Depois implementar `lib/automation/outbound-url.ts`:
+- [ ] **Step 2: Run — FAIL.** Then implement `lib/automation/outbound-url.ts`:
 
 ```ts
 /**
@@ -1796,7 +1796,7 @@ export function assertSafeOutboundUrl(url: string): void {
 
 Run: `npx vitest run lib/automation/outbound-url.test.ts` → PASS.
 
-- [ ] **Step 3: Teste de integração falhando** — `tests/invariants/automation-call-webhook.test.ts`. Suba um servidor HTTP local efêmero no teste (`node:http`, porta 0) que registre as requests recebidas; como `http://127.0.0.1` é negado pelo anti-SSRF, o teste do executor injeta a exceção: exporte do módulo `call-webhook.ts` a função interna `executeCallWebhook(ctx, config, opts?: { skipUrlCheck?: boolean })` e teste por ela (a versão registrada chama sem opts):
+- [ ] **Step 3: Integration test failing** — `tests/invariants/automation-call-webhook.test.ts`. Upload an ephemeral local HTTP server to the test (`node:http`, port 0) that records incoming requests; as `http://127.0.0.1` is denied by anti-SSRF, the executor test injects the exception: export from module `call-webhook.ts` the internal function `executeCallWebhook(ctx, config, opts?: { skipUrlCheck?: boolean })` and test against it (the registered version calls without opts):
 
 ```ts
 // 1. Sucesso: servidor responde 200. execute → success; servidor recebeu POST
@@ -1894,9 +1894,9 @@ registerAction({
 });
 ```
 
-Adicionar em `register-all.ts`: `import "@/lib/automation/actions/call-webhook";`
+Add in `register-all.ts`: `import "@/lib/automation/actions/call-webhook";`
 
-- [ ] **Step 5: Rodar os dois testes — PASS.** `npm run typecheck && npm run lint`.
+- [ ] **Step 5: Run both tests — PASS.** `npm run typecheck && npm run lint`.
 
 - [ ] **Step 6: Commit**
 
@@ -1907,7 +1907,7 @@ git commit -m "feat(webhooks): ação call_webhook com HMAC, retry e anti-SSRF"
 
 ---
 
-### Task 11: Ação `send_whatsapp_message` + start-conversation + throttle anti-banimento
+### Task 11: Action `send_whatsapp_message` + start-conversation + throttle anti-ban
 
 **Files:**
 - Create: `lib/automation/throttle.ts`
@@ -1918,7 +1918,7 @@ git commit -m "feat(webhooks): ação call_webhook com HMAC, retry e anti-SSRF"
 - Test: `lib/automation/throttle.test.ts` + `lib/automation/template.test.ts` (unit) + `tests/invariants/automation-send-whatsapp.test.ts`
 
 **Interfaces:**
-- Consumes: `sendMessageHandler` de `app/api/v1/messages/_handler.ts` (assinatura `(supabase, ctx, input: SendMessageInput)`; `SendMessageInput` tem `conversation_id`, `type`, `body` — confira em `lib/schemas/messaging.ts`); RPCs `fn_upsert_wa_contact`/`fn_upsert_wa_conversation` NÃO servem aqui (são para identidade WAHA da ingestão) — a conversa é criada por insert direto.
+- Consumes: `sendMessageHandler` of `app/api/v1/messages/_handler.ts` (signature `(supabase, ctx, input: SendMessageInput)`; `SendMessageInput` has `conversation_id`, `type`, `body` — check `lib/schemas/messaging.ts`); RPCs `fn_upsert_wa_contact`/`fn_upsert_wa_conversation` are NOT useful here (they are for the identity WAHA of the ingestion) — the conversation is created by direct insertion.
 - Produces:
 
 ```ts
@@ -1937,9 +1937,9 @@ export async function ensureConversation(
 ): Promise<string>; // conversation_id (acha aberta ou cria)
 ```
 
-- Executor `type: "send_whatsapp_message"`, config `{ channel_session_id: string, template: string }`. Implementa `postponeUntil` (janela + limite diário) — é o consumidor do contrato all-or-nothing da Task 8 e do `retry` da Task 2.
+- Executor `type: "send_whatsapp_message"`, config `{ channel_session_id: string, template: string }`. Implements `postponeUntil` (window + daily limit) — is the consumer of Task 8's all-or-nothing contract and Task 2's `retry`.
 
-- [ ] **Step 1: Testes unit falhando**
+- [ ] **Step 1: Unit tests failing**
 
 `lib/automation/throttle.test.ts`:
 
@@ -2068,9 +2068,9 @@ export function jitterMs(): number {
 }
 ```
 
-Nota: confira as colunas reais de `channel_session_warmup` no `supabase/baseline.sql:1293` (`day`, `messages_sent`, chave por sessão) e ajuste nomes se divergirem.
+Nota: check the actual columns of `channel_session_warmup` in `supabase/baseline.sql:1293` (`day`, `messages_sent`, key per session) and adjust names if they differ.
 
-Implementar `template.ts`:
+Implement `template.ts`:
 
 ```ts
 import { resolveField } from "@/lib/automation/conditions";
@@ -2091,7 +2091,7 @@ export function renderTemplate(template: string, context: Record<string, unknown
 
 Run: `npx vitest run lib/automation/throttle.test.ts lib/automation/template.test.ts` → PASS.
 
-- [ ] **Step 3: Teste de integração falhando** — `tests/invariants/automation-send-whatsapp.test.ts`. WAHA não está configurado no ambiente de teste — o `sendMessageHandler` então deixa a mensagem com `metadata.queued_reason='waha_not_configured'`, o que já prova o caminho inteiro sem rede:
+- [ ] **Step 3: Integration test failing** — `tests/invariants/automation-send-whatsapp.test.ts`. WAHA is not configured in the test environment — `sendMessageHandler` then leaves the message with `metadata.queued_reason='waha_not_configured'`, which already proves the entire path without a network:
 
 ```ts
 // Setup: org + channel_session (insert admin, status='WORKING',
@@ -2157,7 +2157,7 @@ export async function ensureConversation(
 }
 ```
 
-Nota: confira em `supabase/baseline.sql:1378` se `conversations` tem defaults/colunas obrigatórias além dessas (ex. `last_message_at`); adicione o mínimo que o insert exigir.
+Nota: check `supabase/baseline.sql:1378` if `conversations` has defaults/mandatory columns in addition to these (e.g. `last_message_at`); add as little as the insert requires.
 
 - [ ] **Step 5: Implementar `actions/send-whatsapp.ts`**
 
@@ -2241,7 +2241,7 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 registerAction({ type: "send_whatsapp_message", postponeUntil, execute });
 ```
 
-Notas: (a) `sendMessageHandler` faz `sent_via: ctx.actor.type === "ai_agent" ? "ai" : "user"` — com actor `webhook_source` sai `"user"` com `sent_by_user_id=null`; se o check constraint de `messages.sent_via` aceitar `'ai'`, prefira ajustar o handler para `ctx.actor.type !== "user" ? "ai" : "user"` (mantém a métrica de TTFR humana da 0037 correta, que filtra por `sent_by_user_id IS NOT NULL` — confirme no baseline e escolha o valor que não quebre o constraint); (b) adicionar `import "@/lib/automation/actions/send-whatsapp";` em `register-all.ts`.
+Notas: (a) `sendMessageHandler` does `sent_via: ctx.actor.type === "ai_agent" ? "ai" : "user"` — with actor `webhook_source` leaves `"user"` with `sent_by_user_id=null`; if the check constraint of `messages.sent_via` accepts `'ai'`, prefer to adjust the handler to `ctx.actor.type !== "user" ? "ai" : "user"` (keeps the human TTFR metric of 0037 correct, which filters by `sent_by_user_id IS NOT NULL` — confirm in the baseline and choose the value that does not break the constraint); (b) add `import "@/lib/automation/actions/send-whatsapp";` to `register-all.ts`.
 
 - [ ] **Step 6: Rodar todos — PASS.** `npx vitest run lib/automation tests/invariants/automation-send-whatsapp.test.ts` e `npm run typecheck && npm run lint`.
 
@@ -2254,7 +2254,7 @@ git commit -m "feat(webhooks): ação send_whatsapp_message com throttle anti-ba
 
 ---
 
-### Task 12: APIs de gestão — webhook-sources e automation-rules
+### Task 12: APIs management — webhook-sources and automation-rules
 
 **Files:**
 - Create: `lib/schemas/webhooks.ts`
@@ -2267,15 +2267,15 @@ git commit -m "feat(webhooks): ação send_whatsapp_message com throttle anti-ba
 - Test: `lib/schemas/webhooks.test.ts`
 
 **Interfaces:**
-- Consumes: `requireRole` de `@/lib/auth/require-role`, `createClient` de `@/lib/supabase/server` (client RLS-scoped — as tabelas têm policy manager_write, mas o gate de rota é `requireRole("manager")` mesmo assim, padrão do repo), `ok`/`fail`, `audit`, actions da Task 6, `executeCallWebhook` da Task 10.
-- Produces: contratos REST consumidos pela UI (plano Parte 2):
-  - `GET /api/v1/webhook-sources` → `{data: WebhookSource[]}`; `POST` body `{name, default_pipeline_id, default_stage_id, redirect_to?, field_map?, secret?}` → 201 com a fonte criada (path_token gerado no server: `randomBytes(24).toString("base64url")`).
+- Consumes: `requireRole` from `@/lib/auth/require-role`, `createClient` from `@/lib/supabase/server` (client RLS-scoped — the tables have policy manager_write, but the route gate is `requireRole("manager")` anyway, repo default), `ok`/`fail`, `audit`, actions from Task 6, `executeCallWebhook` from Task 10.
+- Produces: REST contracts consumed by the UI (Part 2 plan):
+  - `GET /api/v1/webhook-sources` → `{data: WebhookSource[]}`; `POST` body `{name, default_pipeline_id, default_stage_id, redirect_to?, field_map?, secret?}` → 201 with the created source (path_token generated on the server: `randomBytes(24).toString("base64url")`).
   - `PATCH /api/v1/webhook-sources/[id]` aceita `{name?, is_active?, redirect_to?, field_map?, default_pipeline_id?, default_stage_id?, secret?}`; `DELETE` → 204.
-  - `GET /api/v1/automation-rules` → lista; `POST` body `{name, trigger_event, conditions?, actions}` → 201 (is_active NUNCA aceito no create — regra nasce pausada); `PATCH` aceita também `{is_active}` (o switch da UI).
+  - `GET /api/v1/automation-rules` → list; `POST` body `{name, trigger_event, conditions?, actions}` → 201 (is_active NEVER accepted in create — rule is born paused); `PATCH` also accepts `{is_active}` (the UI switch).
   - `GET /api/v1/automation-rules/[id]/runs?limit=50` → runs desc.
-  - `POST /api/v1/automation-rules/runs/[runId]/resend` → reexecuta SÓ as ações `call_webhook` do run (com o event payload persistido no run? NÃO — o run referencia `event_id`; recarregue o `event_log` row; se o evento foi apagado → 409 `event_gone`), grava run NOVO, audita `automation.run_resent`.
+  - `POST /api/v1/automation-rules/runs/[runId]/resend` → reexecutes ONLY the `call_webhook` actions of the run (with the event payload persisted in the run? NO — the run references `event_id`; reload the `event_log` row; if the event was deleted → 409 `event_gone`), writes NEW run, audits `automation.run_resent`.
 
-- [ ] **Step 1: Zod schemas + teste falhando**
+- [ ] **Step 1: Zod schemas + test failing**
 
 `lib/schemas/webhooks.ts`:
 
@@ -2338,7 +2338,7 @@ export type CreateAutomationRuleInput = z.infer<typeof createAutomationRuleSchem
 export type UpdateAutomationRuleInput = z.infer<typeof updateAutomationRuleSchema>;
 ```
 
-`lib/schemas/webhooks.test.ts` (siga o estilo de `lib/schemas/leads.test.ts`):
+`lib/schemas/webhooks.test.ts` (follow the style of `lib/schemas/leads.test.ts`):
 
 ```ts
 // 1. createWebhookSourceSchema: happy path passa; name vazio falha; uuid
@@ -2353,9 +2353,9 @@ export type UpdateAutomationRuleInput = z.infer<typeof updateAutomationRuleSchem
 
 Run: `npx vitest run lib/schemas/webhooks.test.ts` → FAIL, implementar, PASS.
 
-- [ ] **Step 2: Rotas CRUD**
+- [ ] **Step 2: CRUD Routes**
 
-Siga EXATAMENTE o padrão de `app/api/v1/settings/api-tokens/route.ts` (leia antes): `requireRole("manager", { requestId, resource })`, client `createClient()` (RLS-scoped), Zod `safeParse` do body com `fail("invalid_request", ..., 400, {details: parsed.error.flatten()})`, audit em cada mutação. Pontos específicos:
+Follow the `app/api/v1/settings/api-tokens/route.ts` pattern EXACTLY (read first): `requireRole("manager", { requestId, resource })`, client `createClient()` (RLS-scoped), Zod `safeParse` of the body with `fail("invalid_request", ..., 400, {details: parsed.error.flatten()})`, audit in each mutation. Specific points:
 
 ```ts
 // POST /api/v1/webhook-sources — gerar o token no server:
@@ -2392,13 +2392,13 @@ const pathToken = randomBytes(24).toString("base64url");
 //    novo com os resultados + audit "automation.run_resent".
 ```
 
-(Exportar `buildContext` exige trocar `async function buildContext` por `export async function buildContext` em `lib/automation/engine.ts`.)
+(Exporting `buildContext` requires replacing `async function buildContext` with `export async function buildContext` in `lib/automation/engine.ts`.)
 
-- [ ] **Step 3: Verificação manual das rotas** (não há harness de route-test no repo além dos invariantes; o E2E da Parte 2 cobre o fluxo)
+- [ ] **Step 3: Manual checking of routes** (there is no route-test harness in the repo other than the invariants; E2E from Part 2 covers the flow)
 
-Run: `npm run dev` em background e, com um cookie de sessão de manager do seed E2E (`scripts/seed-e2e-credentials.ts` gera `.e2e-creds.json`), exercite com curl:
-`POST /api/v1/webhook-sources` (201, path_token presente) → `GET` (lista 1) → `PATCH is_active:false` (200) → `POST /api/v1/automation-rules` com 1 ação `add_tag` (201, is_active=false no retorno) → `PATCH {is_active:true}` (200) → `DELETE` ambos (204).
-Expected: códigos acima; qualquer 500 é bug — corrija antes de commitar.
+Run: `npm run dev` in the background and, with an E2E seed manager session cookie (`scripts/seed-e2e-credentials.ts` generates `.e2e-creds.json`), exercise with curl:
+`POST /api/v1/webhook-sources` (201, path_token present) → `GET` (list 1) → `PATCH is_active:false` (200) → `POST /api/v1/automation-rules` with 1 action `add_tag` (201, is_active=false on return) → `PATCH {is_active:true}` (200) → `DELETE` both (204).
+Expected: codes above; any 500 is a bug — fix it before committing.
 
 - [ ] **Step 4:** `npm run typecheck && npm run lint` zerados.
 
@@ -2411,23 +2411,23 @@ git commit -m "feat(webhooks): APIs de gestão de fontes e regras + Zod"
 
 ---
 
-### Task 13: Verificação final do backend
+### Task 13: Final backend check
 
-**Files:** nenhum novo — gate de qualidade.
+**Files:** none new — quality gate.
 
-- [ ] **Step 1:** Rodar TODOS os testes novos de uma vez:
+- [ ] **Step 1:** Run ALL new tests at once:
 
-Run: `npx vitest run lib/webhooks lib/automation lib/schemas/webhooks.test.ts` e o comando de invariantes para `tests/invariants/webhooks-*.test.ts tests/invariants/automation-*.test.ts tests/invariants/event-log-drain.test.ts`
+Run: `npx vitest run lib/webhooks lib/automation lib/schemas/webhooks.test.ts` and the invariants command for `tests/invariants/webhooks-*.test.ts tests/invariants/automation-*.test.ts tests/invariants/event-log-drain.test.ts`
 Expected: tudo PASS.
 
-- [ ] **Step 2:** Rodar a suíte PRÉ-EXISTENTE de invariantes (regressão — as RLS de 0035/0036 e os handlers de leads/contacts foram tocados):
+- [ ] **Step 2:** Run the PRE-EXISTING suite of invariants (regression — the RLS of 0035/0036 and the leads/contact handlers were touched):
 
-Run: comando de invariantes do repo para `tests/invariants/` inteiro
-Expected: PASS. `gov-*` quebrando = regressão SUA (provavelmente na Task 3 ou 4) — corrija.
+Run: repo invariants command for `tests/invariants/` integer
+Expected: PASS. `gov-*` breaking = SUA regression (probably in Task 3 or 4) — fix.
 
 - [ ] **Step 3:** `npm run typecheck && npm run lint && npm run test:unit` zerados.
 
-- [ ] **Step 4:** Fluxo real de ponta a ponta via curl (npm run dev + seed E2E):
+- [ ] **Step 4:** Actual end-to-end flow via curl (npm run dev + E2E seed):
 
 ```bash
 # 1. Criar fonte via API (manager) → anotar path_token.
@@ -2442,9 +2442,9 @@ Expected: PASS. `gov-*` quebrando = regressão SUA (provavelmente na Task 3 ou 4
 #    automation_rule_runs tem 1 run status='success'.
 ```
 
-Expected: os 5 passos observados com evidência (cole os outputs no resumo da task).
+Expected: the 5 steps clearly observed (paste the outputs in the task summary).
 
-- [ ] **Step 5: Commit final (se houve fix)** e push do branch:
+- [ ] **Step 5: Final commit (if there was a fix)** and branch push:
 
 ```bash
 git push -u origin feat/webhooks-automation
@@ -2452,23 +2452,20 @@ git push -u origin feat/webhooks-automation
 
 ---
 
-## Cobertura da spec (self-check do plano)
+## Spec coverage (plan self-check)
 
 | Spec § | Task |
 |---|---|
-| §4 modelo de dados + §13 doutrina migrations | 1 |
-| §6 drain genérico | 2 |
-| §7 emissões de gatilho | 3 |
+| §4 data model + §13 doctrine migrations | 1 |
+| §6 generic drain | 2 |
+| §7 trigger emissions | 3 |
 | §5 endpoint inbound | 4, 5, 6 |
-| §7 motor (condições, anti-loop, runs) | 7, 8 |
-| §8 ações | 9, 10, 11 |
+| §7 engine (conditions, anti-loop, runs) | 7, 8 |
+| §8 actions | 9, 10, 11 |
 | §8 throttle anti-banimento | 11 |
-| §9 API de gestão (UI consome) | 12 |
-| §10 segurança (RLS, rate limit, HMAC, SSRF) | 1, 5, 6, 10 |
-| §11 testes | todas + 13 |
-| §6 crontab kit HostGator + §9 UI + E2E Playwright | **Plano Parte 2** (`2026-07-17-webhooks-ui.md`) |
-
-
-
+| §9 Management API (UI consumes) | 12 |
+| §10 security (RLS, rate limit, HMAC, SSRF) | 1, 5, 6, 10 |
+| §11 tests | all + 13 |
+| §6 crontab kit HostGator + §9 UI + E2E Playwright | **Plan Part 2** (`2026-07-17-webhooks-ui.md`) |
 
 

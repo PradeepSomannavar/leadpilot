@@ -1,10 +1,10 @@
 "use client";
 
-import { useLocaleDeData } from "@/hooks/i18n/useLocaleDeData";
+import { useDateLocale } from "@/hooks/i18n/useLocaleDeData";
 
 import { differenceInDays, format, isBefore } from "date-fns";
 import { useT } from "@/hooks/i18n/useT";
-import { diasAtePrazo, diasDeAtraso, progressoDoPrazo } from "@/lib/lgpd/sla";
+import { daysUntilDeadline, daysOverdue, deadlineProgress } from "@/lib/lgpd/sla";
 
 interface SlaTimelineProps {
   received_at: string;
@@ -24,30 +24,22 @@ function getMilestones(
 ): { label: string; day: number }[] {
   if (requestType === "data_request") {
     return [
-      { label: "Recebido", day: 0 },
-      { label: "Revisão intermediária", day: 5 },
-      { label: "Entrega ao titular", day: 7 },
+      { label: "Received", day: 0 },
+      { label: "Intermediate review", day: 5 },
+      { label: "Delivery to the data subject", day: 7 },
     ];
   }
   // redact / store_redact
   return [
-    { label: "Recebido", day: 0 },
-    { label: "Processamento", day: 10 },
-    { label: "Anonimização concluída", day: 15 },
+    { label: "Received", day: 0 },
+    { label: "Processing", day: 10 },
+    { label: "Anonymization completed", day: 15 },
   ];
 }
 
 /**
  * O estado do último marco. `prazoPassou` chega calculado de `diasDeAtraso` —
- * ver `SlaTimeline`, abaixo —, e não de `isBefore(dueDate, now)`: `due_at` é o
- * INÍCIO do dia guardado, então o predicado antigo já dava o prazo por passado
- * às 21h da VÉSPERA (São Paulo), enquanto o resto da tela dizia "vence hoje".
- * Agora ele vira no mesmo instante que o selo `expired`.
- *
- * Na prática o ramo `isLast && prazoPassou` não é alcançado hoje: o último marco
- * (D+7 ou D+15 corridos) cai antes do prazo (7 ou 15 dias ÚTEIS), e o marco já
- * está "completed" quando o prazo passa — medido em 4.380 recebimentos de 2026
- * e 2027, zero alcançam o ramo, com o predicado antigo ou com este.
+ * ver `SlaTimeline`, abaixo —, e não de `isBefore(dueDate, now)`:
  */
 function milestoneStatus(
   milestoneDate: Date,
@@ -62,13 +54,13 @@ function milestoneStatus(
 }
 
 export function SlaTimeline({ received_at, due_at, request_type }: SlaTimelineProps) {
-  const localeDaData = useLocaleDeData();
+  const localeDaData = useDateLocale();
   const t = useT();
   const receivedAt = new Date(received_at);
   const now = new Date();
 
-  const diasRestantes = diasAtePrazo(due_at, now);
-  const prazoPassou = diasDeAtraso(due_at, now) > 0;
+  const diasRestantes = daysUntilDeadline(due_at, now);
+  const prazoPassou = daysOverdue(due_at, now) > 0;
 
   const milestoneConfigs = getMilestones(receivedAt, request_type);
   const milestones: (Milestone & { status: "completed" | "current" | "future" })[] =
@@ -87,7 +79,7 @@ export function SlaTimeline({ received_at, due_at, request_type }: SlaTimelinePr
 
   // Medida até o FIM do dia guardado. Antes, até a meia-noite UTC do dia do
   // prazo: a barra chegava a 100% às 21h da VÉSPERA (São Paulo).
-  const progress = progressoDoPrazo(received_at, due_at, now);
+  const progress = deadlineProgress(received_at, due_at, now);
   const progressPct = Math.round(progress * 100);
 
   const daysElapsed = differenceInDays(now, receivedAt);
@@ -104,13 +96,13 @@ export function SlaTimeline({ received_at, due_at, request_type }: SlaTimelinePr
       {/* Progress bar */}
       <div className="space-y-1">
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>D+{daysElapsed} ({t("hoje")})</span>
+          <span>D+{daysElapsed} ({t("today")})</span>
           <span>
             {diasRestantes > 0
-              ? `${diasRestantes}${t("d restantes")}`
+              ? `${diasRestantes}${t("d remaining")}`
               : diasRestantes === 0
-                ? t("vence hoje")
-                : `${Math.abs(diasRestantes)}${t("d em atraso")}`}
+                ? t("due today")
+                : `${Math.abs(diasRestantes)}${t("d overdue")}`}
           </span>
         </div>
         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">

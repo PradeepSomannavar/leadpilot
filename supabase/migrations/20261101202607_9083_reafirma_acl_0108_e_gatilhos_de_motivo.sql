@@ -2,7 +2,7 @@
 --
 -- 9083 — a cadeia e a instalação chegam à mesma ACL dessas três funções.
 --
--- `tests/invariants/baseline-e-cadeia-chegam-ao-mesmo-schema.test.ts` aplica a
+-- `tests/invariants/baseline-and-chain-arrive-on-same-schema.test.ts` aplica a
 -- cadeia sobre o baseline e compara os dois bancos. A 0108 está na lista das
 -- migrations que não aplicam sobre o baseline (`rls_auto_enable` não existe),
 -- então o que ela fechou em `activate_kb_version` não chegava ao caminho da

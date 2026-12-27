@@ -41,60 +41,45 @@
  */
 import { z } from "zod";
 
-import { lerEnvelope, type LeituraDeEnvelope } from "@/lib/webhooks/contrato";
+import { readEnvelope, type EnvelopeReadResult } from "@/lib/webhooks/contract";
 
-const texto = z.string().nullish();
+const textLocal = z.string().nullish();
 
-/** Quem está do outro lado. A ordem de precedência das âncoras vive em `webhook.ts`. */
 const zernioSenderSchema = z.looseObject({
-  phoneNumber: texto,
-  businessScopedUserId: texto,
-  whatsappUsername: texto,
-  name: texto,
-  displayName: texto,
+  phoneNumber: textLocal,
+  businessScopedUserId: textLocal,
+  whatsappUsername: textLocal,
+  name: textLocal,
+  displayName: textLocal,
 });
 
 const zernioMessageSchema = z.looseObject({
-  id: texto,
-  conversationId: texto,
-  platform: texto,
-  platformMessageId: texto,
-  direction: texto,
-  text: texto,
-  /** Corpo novo de uma edição — `content`/`text`/`body`, nesta ordem. */
-  content: texto,
-  body: texto,
-  sentAt: texto,
+  id: textLocal,
+  conversationId: textLocal,
+  platform: textLocal,
+  platformMessageId: textLocal,
+  direction: textLocal,
+  text: textLocal,
+  content: textLocal,
+  body: textLocal,
+  sentAt: textLocal,
   sender: zernioSenderSchema.nullish(),
-  /**
-   * Ver a REGRA no cabeçalho: quem lê já aceita qualquer forma.
-   *
-   * ⚠️ O `.optional()` NÃO é enfeite: no Zod 4 um `z.unknown()` solto dentro
-   * de um objeto é OBRIGATÓRIO, e sem ele toda mensagem SEM anexo — a
-   * maioria delas — seria recusada.
-   */
   attachments: z.unknown().optional(),
 });
 
 export const zernioEnvelopeSchema = z.looseObject({
-  event: texto,
-  accountId: texto,
-  /** Detalhe do aviso de número, quando a plataforma o manda solto. */
-  reason: texto,
-  account: z.looseObject({ id: texto, accountId: texto }).nullish(),
-  conversation: z.looseObject({ participantId: texto, participantName: texto }).nullish(),
-  template: z.looseObject({ name: texto, status: texto, reason: texto }).nullish(),
-  /** `phoneNumber` decide se o evento de número é DESTA sessão (ver `zernioInbound`). */
-  number: z.looseObject({ reason: texto, phoneNumber: texto }).nullish(),
-  /**
-   * O `code` chega como NÚMERO no payload real (`"code": 131047`) e o leitor
-   * trata as duas formas — medido nos logs de entrega, ver `explicacaoDoErro`.
-   */
+  event: textLocal,
+  accountId: textLocal,
+  reason: textLocal,
+  account: z.looseObject({ id: textLocal, accountId: textLocal }).nullish(),
+  conversation: z.looseObject({ participantId: textLocal, participantName: textLocal }).nullish(),
+  template: z.looseObject({ name: textLocal, status: textLocal, reason: textLocal }).nullish(),
+  number: z.looseObject({ reason: textLocal, phoneNumber: textLocal }).nullish(),
   error: z
     .looseObject({
       code: z.union([z.string(), z.number()]).nullish(),
-      title: texto,
-      explanation: texto,
+      title: textLocal,
+      explanation: textLocal,
     })
     .nullish(),
   message: zernioMessageSchema.nullish(),
@@ -102,6 +87,6 @@ export const zernioEnvelopeSchema = z.looseObject({
 
 export type ZernioEnvelope = z.infer<typeof zernioEnvelopeSchema>;
 
-export function lerEnvelopeZernio(rawBody: string): LeituraDeEnvelope<ZernioEnvelope> {
-  return lerEnvelope(rawBody, zernioEnvelopeSchema);
+export function readZernioEnvelope(rawBody: string): EnvelopeReadResult<ZernioEnvelope> {
+  return readEnvelope(rawBody, zernioEnvelopeSchema);
 }

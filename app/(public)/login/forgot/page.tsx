@@ -2,36 +2,36 @@ import Link from "next/link";
 
 import { ForgotPasswordForm } from "@/components/auth/ForgotPasswordForm";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { tituloDaTelaPublica } from "@/lib/i18n/titulo-da-tela-publica";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
+import { publicPageTitle } from "@/lib/i18n/publishes-screen-title";
 
-// A aba no idioma do visitante, como o corpo (`lib/i18n/titulo-da-tela-publica.ts`).
-export const generateMetadata = () => tituloDaTelaPublica((t) => t("Recuperar senha"));
+// The browser tab uses the visitor's language, just like the page body (`lib/i18n/publishes-screen-title.ts`).
+export const generateMetadata = () => publicPageTitle((t) => t("Reset password"));
 
 export default async function ForgotPasswordPage() {
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const locale = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (text: string) => translate(text, locale);
 
   return (
     <div className="space-y-6">
       <div className="space-y-1.5 text-center">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Recuperar senha")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Reset password")}</h1>
         <p className="text-sm text-muted-foreground">
-          {t("Informe seu e-mail e enviaremos um link de redefinição")}
+          {t("Enter your email and we'll send you a reset link")}
         </p>
       </div>
       <ForgotPasswordForm />
       <p className="text-center text-sm text-muted-foreground">
-        {t("Lembrou a senha?")}{" "}
+        {t("Remembered your password?")}{" "}
         <Link href="/login" className="font-medium text-foreground underline underline-offset-4">
-          {t("Entrar")}
+          {t("Log in")}
         </Link>
       </p>
     </div>

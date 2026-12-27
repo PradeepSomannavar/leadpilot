@@ -11,21 +11,11 @@ interface Props {
   disabled?: boolean;
 }
 
-/** Onda 5.1: botão "Sugerir resposta" — gera rascunho via agente publicado, sem enviar. */
 export function DraftReplyButton({ conversationId, onDraft, disabled }: Props) {
   const t = useT();
   const mutation = useDraftReply();
 
   return (
-    // #3268: a dica do TERCEIRO ícone da linha de ações — o "+" e o emoji já a
-    // têm (AttachMenu/EmojiButton). Mesmo componente (`components/ui/tooltip`)
-    // e mesmo Provider LOCAL, como em MessageBubble.tsx: o painel do inbox não
-    // tem TooltipProvider ancestral e o Radix lança sem ele — o throw derruba a
-    // árvore inteira, não só a dica. Provider/Tooltip/Trigger não criam nó
-    // nenhum: quem entra na linha de ações continua sendo o mesmo botão
-    // `size="icon"`, então a altura dela não muda. `aria-label` fica: o balão
-    // é enfeite para quem usa ponteiro, o rótulo é a fonte para o leitor de
-    // tela (e o Radix abre a dica no FOCO por teclado também).
     <TooltipProvider delayDuration={200}>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -34,7 +24,7 @@ export function DraftReplyButton({ conversationId, onDraft, disabled }: Props) {
             size="icon"
             variant="ghost"
             className="h-9 w-9 shrink-0"
-            aria-label={t("Sugerir resposta")}
+            aria-label={t("Suggest reply")}
             aria-busy={mutation.isPending}
             disabled={disabled || mutation.isPending}
             onClick={() => {
@@ -46,7 +36,7 @@ export function DraftReplyButton({ conversationId, onDraft, disabled }: Props) {
             <Sparkle size={18} weight={mutation.isPending ? "duotone" : "regular"} aria-hidden />
           </Button>
         </TooltipTrigger>
-        <TooltipContent>{t("Sugerir resposta")}</TooltipContent>
+        <TooltipContent>{t("Suggest reply")}</TooltipContent>
       </Tooltip>
     </TooltipProvider>
   );

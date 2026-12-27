@@ -1,0 +1,210 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { useT } from "@/hooks/i18n/useT";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { saveAiKey } from "@/app/actions/onboarding/aiKey";
+import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
+import { installerExplanation } from "@/lib/installation/failure-explanation";
+
+/** "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar. */
+export interface KeyState {
+  origem: "org" | "instalacao" | "nenhuma";
+  provedor: string;
+  rotulo: string;
+  /** Só os últimos dígitos — o resto nunca sai do banco cifrado. */
+  final: string | null;
+}
+
+type Prova =
+  | { estado: "conferindo" }
+  | { estado: "ok" }
+  | { estado: "problema"; codigo: string }
+  | { estado: "nao_deu" };
+
+export function AiKeySetup({ inicial }: { inicial: KeyState }) {
+  const t = useT();
+  const [chave, setChave] = useState(inicial);
+  const [prova, setProva] = useState<Prova | null>(null);
+  const [salvando, setSalvando] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [provedor, setProvedor] = useState(inicial.provedor);
+
+  const temChave = chave.origem !== "nenhuma";
+
+  useEffect(() => {
+    if (!temChave) return;
+    let vivo = true;
+    let tentativas = 0;
+
+    async function conferir(): Promise<void> {
+      setProva({ estado: "conferindo" });
+      try {
+        const r = await fetch("/api/v1/system/instalacao?provar=1");
+        const corpo = r.ok ? await r.json() : null;
+        if (!vivo) return;
+        const p = corpo?.data?.prova as
+          | { feita: boolean; ok?: boolean; codigo?: string; aindaVerificando?: boolean }
+          | undefined;
+
+        // A chave recém-colada ainda está sendo validada em segundo plano, e
+        // `loadCredential` recusa credencial não validada.
+        if (p?.aindaVerificando && tentativas < 4) {
+          tentativas += 1;
+          setTimeout(() => void (vivo && conferir()), 2000);
+          return;
+        }
+
+        // "Não deu para conferir" é resposta distinta de "está com problema", e
+        // colapsar as duas mandaria a pessoa trocar uma chave que está certa.
+        if (!p || !p.feita) return setProva({ estado: "nao_deu" });
+        if (p.ok) return setProva({ estado: "ok" });
+        setProva({ estado: "problema", codigo: p.codigo ?? "" });
+      } catch {
+        if (vivo) setProva({ estado: "nao_deu" });
+      }
+    }
+
+    void conferir();
+    return () => {
+      vivo = false;
+    };
+  }, [temChave]);
+
+  if (!temChave) {
+    return (
+      <section className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/5 p-5">
+        <div>
+          <h3 className="text-sm font-medium">{t("It doesn't have a brain yet")}</h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t(
+              "Your employee thinks using the AI you sign up for. The installation didn't come with a key — paste yours here and it'll start working right away.",
+            )}
+          </p>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,180px)_1fr]">
+          <div className="space-y-1.5">
+            <Label htmlFor="provedor_da_ia">{t("Which one did you sign up for")}</Label>
+            <select
+              id="provedor_da_ia"
+              value={provedor}
+              onChange={(e) => setProvedor(e.target.value)}
+              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+            >
+              {/* A assinatura do ChatGPT nunca: ela não se cola, conecta-se pelo login em Credenciais. */}
+              {CONVERSATION_PROVIDERS.filter((p) => p.id !== SUBSCRIPTION_PROVIDER || p.id === provedor).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.rotulo}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="api_key_da_ia">{t("The key")}</Label>
+            <Input
+              id="api_key_da_ia"
+              type="password"
+              value={apiKey}
+              onChange={(e) => setApiKey(e.target.value)}
+              placeholder={t("Paste the key the AI provider gave you here")}
+              autoComplete="off"
+            />
+          </div>
+        </div>
+
+        {/*
+          A escolha vale para a EMPRESA, não só para este atendente — e quem lê
+          a tela precisa saber disso antes de escolher, não depois. É a mesma
+          decisão que o passo grava em `organizations.settings.llm`.
+        */}
+        <p className="text-xs text-muted-foreground">
+          {t(
+            "This choice applies to your whole company: this is the AI that handles your clients.",
+          )}
+        </p>
+
+        <div className="flex items-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            disabled={salvando || apiKey.trim().length < 8}
+            onClick={async () => {
+              setSalvando(true);
+              const fd = new FormData();
+              fd.set("provider", provedor);
+              fd.set("api_key", apiKey);
+              const r = await saveAiKey(fd);
+              setSalvando(false);
+              if (!r.ok) return toast.error(t(r.erro));
+              // A chave sai da memória da tela no mesmo instante em que é aceita.
+              setApiKey("");
+              setChave({
+                origem: "org",
+                provedor,
+                rotulo: CONVERSATION_PROVIDERS.find((p) => p.id === provedor)?.rotulo ?? provedor,
+                final: r.final,
+              });
+              // A escolha acima passa a valer para a empresa inteira; quando ela
+              // NÃO passou a valer, a tela diz por quê.
+              if (r.aviso === "sem_modelo_no_catalogo") {
+                toast.warning(
+                  t(
+                    "The key was saved. This AI provider's list of models hasn't reached this installation yet — for now the company's AI stays the same as before. No need to paste the key again.",
+                  ),
+                );
+              } else if (r.aviso) {
+                toast.warning(
+                  t(
+                    "The key was saved, but I couldn't change the company's AI right now. You can switch it in AI › Providers.",
+                  ),
+                );
+              } else {
+                toast.success(t("Key saved. Now it can think."));
+              }
+            }}
+          >
+            {salvando ? t("Saving...") : t("Save the key")}
+          </Button>
+          <span className="text-xs text-muted-foreground">
+            {t("It's stored encrypted — not even we can read it afterward.")}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="space-y-1 rounded-lg border bg-background p-5">
+      <h3 className="text-sm font-medium">
+        {t("Its brain:")} {chave.rotulo}
+        {chave.final ? (
+          <span className="ml-1 font-normal text-muted-foreground">
+            ({t("ending in")} {chave.final})
+          </span>
+        ) : null}
+      </h3>
+      <p className="text-sm text-muted-foreground">
+        {prova?.estado === "conferindo" && t("Checking whether the key has credit…")}
+        {prova?.estado === "ok" && t("Just tested it: the key responded and has credit.")}
+        {prova?.estado === "problema" && (
+          <>
+            {t("The key was accepted, but the test didn't pass:")}{" "}
+            <span className="text-amber-700 dark:text-amber-500">
+              {t(installerExplanation(prova.codigo))}
+            </span>
+          </>
+        )}
+        {prova?.estado === "nao_deu" &&
+          t(
+            "Couldn't test the credit right now. You can move on — but check the balance in the AI provider's account before relying on it.",
+          )}
+        {prova === null && t("Ready to use.")}
+      </p>
+    </section>
+  );
+}

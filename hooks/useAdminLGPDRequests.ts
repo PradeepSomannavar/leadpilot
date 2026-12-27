@@ -2,14 +2,10 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { apiClient } from "@/lib/api/client";
 
-// ---------------------------------------------------------------------------
 // Types
-// ---------------------------------------------------------------------------
 
 export type AdminLgpdRiskLevel = "expired" | "at_risk" | "warning" | "ok";
 export type AdminLgpdStatus = "received" | "processing" | "completed" | "failed" | "pending_review";
-// Alias do tipo canônico (lib/lgpd/types.ts): o admin e o app falam o MESMO
-// vocabulário do banco. Duas listas era como uma podia divergir sozinha.
 import type { LgpdRequestType } from "@/lib/lgpd/types";
 export type AdminLgpdRequestType = LgpdRequestType;
 
@@ -44,9 +40,7 @@ interface ListResponse {
   meta?: { cursor?: string | null; has_more?: boolean };
 }
 
-// ---------------------------------------------------------------------------
 // Hook
-// ---------------------------------------------------------------------------
 
 export function useAdminLGPDRequests(filters: AdminLgpdFilters = {}) {
   return useInfiniteQuery({

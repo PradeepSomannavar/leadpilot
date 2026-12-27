@@ -5,13 +5,13 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  AVISO,
+  NOTICE,
   useOrganizationTransition,
 } from "@/components/shell/OrganizationTransitionProvider";
 
-const assinarHidratacao = () => () => {};
-const hidratadoNoCliente = () => true;
-const hidratadoNoServidor = () => false;
+const subscribeHydration = () => () => {};
+const hydratedInCustomer = () => true;
+const hydratedInServer = () => false;
 
 export interface ImpersonatingInfo {
   agencyId?: string;
@@ -21,10 +21,9 @@ export interface ImpersonatingInfo {
   accessMode?: "full" | "support_readonly";
 }
 export function notifySupportTransition() {
-  const carimbo = String(Date.now());
-  localStorage.setItem(AVISO, carimbo);
-  // Por aba: o documento que esta aba abre em seguida reconhece o próprio aviso.
-  sessionStorage.setItem(AVISO, carimbo);
+  const timestamp = String(Date.now());
+  localStorage.setItem(NOTICE, timestamp);
+  sessionStorage.setItem(NOTICE, timestamp);
 }
 export function ImpersonateBanner({
   impersonating,
@@ -35,13 +34,13 @@ export function ImpersonateBanner({
 }) {
   const t = useT();
   const [busy, setBusy] = useState(false);
-  const hidratado = useSyncExternalStore(assinarHidratacao, hidratadoNoCliente, hidratadoNoServidor);
+  const hydrated = useSyncExternalStore(subscribeHydration, hydratedInCustomer, hydratedInServer);
   const transition = useOrganizationTransition();
   useEffect(() => {
     if (!impersonating || ended) return;
     const timer = setTimeout(
       () => {
-        transition.begin("Acompanhamento encerrado. Confirmando acesso…");
+        transition.begin("Support session ended. Confirming access…");
         window.location.assign("/support-ended");
       },
       Math.max(0, new Date(impersonating.expiresAt).getTime() - Date.now()),
@@ -52,7 +51,7 @@ export function ImpersonateBanner({
   async function handleEnd() {
     flushSync(() => {
       setBusy(true);
-      transition.begin("Encerrando acompanhamento…");
+      transition.begin("Ending support session…");
     });
     try {
       const res = await fetch(
@@ -61,13 +60,13 @@ export function ImpersonateBanner({
           : "/api/v1/admin/impersonate/end",
         { method: "POST" },
       );
-      if (!res.ok) throw new Error("Não foi possível encerrar o acompanhamento. Tente novamente.");
+      if (!res.ok) throw new Error("Couldn't end the support session. Try again.");
       notifySupportTransition();
       window.location.assign(impersonating?.agencyId ? "/app/settings/organizacoes" : "/app/inbox");
     } catch (error) {
       transition.cancel();
       setBusy(false);
-      toast.error(error instanceof Error ? error.message : "Falha de conexão.");
+      toast.error(error instanceof Error ? error.message : "Connection failure.");
     }
   }
   return (
@@ -77,18 +76,18 @@ export function ImpersonateBanner({
     >
       <span>
         {ended
-          ? t("Acompanhamento encerrado")
+          ? t("Assist session ended")
           : impersonating.agencyId
-            ? t("Administrando cliente da agência")
-            : t("Suporte à organização")}{" "}
+            ? t("Managing an agency client")
+            : t("Organization support")}{" "}
         <strong>{impersonating.tenantName}</strong>
         {!ended &&
           (impersonating.accessMode === "support_readonly"
-            ? ` — ${t("Somente leitura")}`
-            : ` — ${t("Edição permitida")}`)}
+            ? ` — ${t("Read only")}`
+            : ` — ${t("Editing allowed")}`)}
       </span>
-      <Button size="sm" variant="outline" onClick={handleEnd} disabled={busy || !hidratado}>
-        {impersonating.agencyId ? t("Voltar à agência") : t("Sair do acompanhamento")}
+      <Button size="sm" variant="outline" onClick={handleEnd} disabled={busy || !hydrated}>
+        {impersonating.agencyId ? t("Back to the agency") : t("Exit assist session")}
       </Button>
     </div>
   );

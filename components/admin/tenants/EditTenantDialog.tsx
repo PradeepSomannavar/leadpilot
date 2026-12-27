@@ -39,9 +39,7 @@ function valoresIniciais(o: TenantOrganization): TenantInput {
 
 /**
  * Edição dos dados cadastrais pelo admin da plataforma: o MESMO formulário que
- * o admin do tenant usa em Configurações › Empresa, gravando pela rota do admin.
- * O e-mail de login das pessoas não é dado da empresa — ele se troca na lista
- * de membros, ao lado.
+ * o admin do tenant usa em Configurações › Empresa, gravando pela rota do admin. …
  */
 export function EditTenantDialog({ open, onClose, organization }: EditTenantDialogProps) {
   const t = useT();
@@ -56,9 +54,9 @@ export function EditTenantDialog({ open, onClose, organization }: EditTenantDial
     >
       <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Editar dados do tenant")}</DialogTitle>
+          <DialogTitle>{t("Edit tenant details")}</DialogTitle>
           <DialogDescription>
-            {t("Os mesmos dados que o administrador da empresa vê em Configurações › Empresa.")}
+            {t("The same details the company administrator sees in Settings › Company.")}
           </DialogDescription>
         </DialogHeader>
         {open && (

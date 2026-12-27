@@ -8,7 +8,7 @@
 --
 -- 1 · NULLABLE E SEM CHECK. A obrigatoriedade do motivo de ganho é OPT-IN por
 --     funil (`settings.won_reason_required`, decidida no servidor em
---     `lib/leads/campos-exigidos.ts`); uma CHECK no banco tornaria obrigatório
+--     `lib/leads/fields-exigidos.ts`); uma CHECK no banco tornaria obrigatório
 --     para TODO install, incluindo os que nunca cadastraram motivo nenhum —
 --     e quebraria toda escrita de ganho existente num upgrade.
 --
@@ -25,4 +25,4 @@ alter table public.crm_leads
   add column if not exists won_reason text;
 
 comment on column public.crm_leads.won_reason is
-  'Motivo do ganho (issue #1536, migration 0420): por que este negócio foi fechado como ganho. null quando ninguém informou. Texto livre por padrão; settings.won_reasons do funil transforma em lista e settings.won_reason_required liga a obrigatoriedade — as duas decididas no servidor (lib/leads/campos-exigidos.ts), nunca por CHECK: o ganho não tinha exigência nenhuma antes e não pode ganhar uma para o install inteiro.';
+  'Motivo do ganho (issue #1536, migration 0420): por que este negócio foi fechado como ganho. null quando ninguém informou. Texto livre por padrão; settings.won_reasons do funil transforma em lista e settings.won_reason_required liga a obrigatoriedade — as duas decididas no servidor (lib/leads/fields-exigidos.ts), nunca por CHECK: o ganho não tinha exigência nenhuma antes e não pode ganhar uma para o install inteiro.';

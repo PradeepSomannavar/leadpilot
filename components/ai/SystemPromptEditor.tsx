@@ -26,7 +26,6 @@ export function SystemPromptEditor({ value, onChange, disabled }: Props) {
     const end = el.selectionEnd ?? value.length;
     const next = value.slice(0, start) + token + value.slice(end);
     onChange(next);
-    // Restaura cursor após inserção (tick depois)
     requestAnimationFrame(() => {
       el.focus();
       const pos = start + token.length;
@@ -46,10 +45,10 @@ export function SystemPromptEditor({ value, onChange, disabled }: Props) {
           disabled={disabled}
           rows={18}
           className="font-mono text-sm"
-          placeholder={t("Você é um assistente da loja. Responda com clareza e cordialidade…")}
+          placeholder={t("You are a store assistant. Respond clearly and courteously…")}
         />
         <p className="text-xs text-muted-foreground">
-          {t("Mínimo 20 caracteres, máximo 10.000. Use placeholders para injetar contexto dinâmico.")}
+          {t("Minimum 20 characters, maximum 10,000. Use placeholders to inject dynamic context.")}
         </p>
       </div>
 
@@ -70,7 +69,7 @@ export function SystemPromptEditor({ value, onChange, disabled }: Props) {
                   onClick={() => insertPlaceholder(p.token)}
                   disabled={disabled}
                 >
-                  {t("Inserir")}
+                  {t("Insert")}
                 </Button>
               </div>
               <span className="text-[11px] text-muted-foreground">{t(p.description)}</span>

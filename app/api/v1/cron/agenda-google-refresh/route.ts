@@ -1,56 +1,27 @@
-/**
- * GET/POST /api/v1/cron/agenda-google-refresh — o anti-morte da agenda conectada.
- *
- * ─── Por que esta rota é trabalho novo, e não cópia de nada ───────────────
- *
- * Medido antes de escrever: **não existe nenhum worker, cron ou rota de refresh
- * de token OAuth neste repo**. `tenant_integrations` tem
- * `oauth_refresh_token_encrypted` e `expires_at` desde sempre, com ZERO leitores
- * e ZERO escritores — porque o token da Nuvemshop não expira. O do Google expira
- * em cerca de uma hora, e sem esta rodada a agenda conectada morre no fim do
- * primeiro dia útil, calada.
- *
- * É o invariante 7 do Sistema Vivo em forma de rota: o laço que fecha quando a
- * conexão erra.
- *
- * ─── O que ela NÃO faz, e cada ausência tem razão ─────────────────────────
- *
- * - **Não renova o que não está para vencer.** A varredura usa a folga de
- *   `precisaRenovar`, e o índice parcial que a 0177 criou para isto
- *   (`calendar_connections_renovacao_idx`) já exclui conexão desconectada.
- * - **Não desiste da rodada quando uma conexão falha.** Cada uma é tratada
- *   sozinha; um timeout numa agenda não pode deixar as outras sem renovar. É
- *   por isso que `renovarToken` e `classificarErroDoGoogle` não lançam.
- * - **Não audita rodada vazia.** Cron que não fez nada não é mutação — esta base
- *   já pagou 51.840 linhas/mês de batida vazia, e há um gate que varre o AST de
- *   toda rota de `app/api/v1/cron/` para impedir a reincidência.
- * - **Não apaga o `refresh_token`.** A resposta da renovação vem sem ele; quem
- *   gravar o que chegou apaga a chave que acabou de renovar. Por isso o token
- *   passa por `fundirTokens` antes de qualquer escrita.
- */
+/** GET/POST /api/v1/cron/agenda-google-refresh — keeps the connected calendar alive. */
 
 import { NextResponse, type NextRequest } from "next/server";
-import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
 
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { decryptWebhookSecret, encryptWebhookSecret } from "@/lib/webhooks/secrets";
-import { configuracaoDoGoogle } from "@/lib/agenda/google/config";
-import { classificarErroDoGoogle, estadoDaConexaoApos } from "@/lib/agenda/google/erros";
-import { fundirTokens, precisaRenovar, type TokenDoGoogle } from "@/lib/agenda/google/oauth";
-import { renovarToken } from "@/lib/agenda/google/token";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { googleConfig } from "@/lib/calendar/google/config";
+import { classifyGoogleError, resultingConnectionState } from "@/lib/calendar/google/errors";
+import { mergeTokens, needsRefresh, type GoogleToken } from "@/lib/calendar/google/oauth";
+import { refreshToken } from "@/lib/calendar/google/token";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-/** Quanto à frente do vencimento a rodada já renova. Uma rodada de folga. */
-export const JANELA_DE_RENOVACAO_MS = 15 * 60 * 1000;
+/** How far ahead of expiry the run already renews. One run of slack. */
+export const RENEWAL_WINDOW_MS = 15 * 60 * 1000;
 
-/** Teto por rodada: renovar mil agendas num tick estouraria a cota do Google. */
-export const TETO_POR_RODADA = 50;
+/** Cap per run: renewing a thousand calendars in one tick would blow the Google quota. */
+export const CAP_PER_ROUND = 50;
 
-export interface ResumoDaRodada {
+export interface RoundSummary {
   examinadas: number;
   renovadas: number;
   reautenticar: number;
@@ -58,7 +29,7 @@ export interface ResumoDaRodada {
   semAppOAuth: boolean;
 }
 
-interface LinhaDeConexao {
+interface ConnectionRow {
   id: string;
   organization_id: string;
   user_id: string;
@@ -70,11 +41,11 @@ interface LinhaDeConexao {
   scopes: string[] | null;
 }
 
-export async function renovarAgendasDoGoogle(
+export async function renewGoogleCalendars(
   admin: ReturnType<typeof createAdminClient>,
-  opcoes: { agora: Date },
-): Promise<ResumoDaRodada> {
-  const resumo: ResumoDaRodada = {
+  options: { agora: Date },
+): Promise<RoundSummary> {
+  const summary: RoundSummary = {
     examinadas: 0,
     renovadas: 0,
     reautenticar: 0,
@@ -82,15 +53,15 @@ export async function renovarAgendasDoGoogle(
     semAppOAuth: false,
   };
 
-  const app = await configuracaoDoGoogle();
+  const app = await googleConfig();
   if (!app) {
-    // Instalação sem app OAuth não tem conexão para renovar. Não é falha, e não
-    // audita — é o estado de quem nunca conectou o Google.
-    resumo.semAppOAuth = true;
-    return resumo;
+    // An installation without an OAuth app has no connection to renew. It isn't a failure, and it
+    // doesn't audit — it's the state of someone who never connected Google.
+    summary.semAppOAuth = true;
+    return summary;
   }
 
-  const limite = new Date(opcoes.agora.getTime() + JANELA_DE_RENOVACAO_MS).toISOString();
+  const limit = new Date(options.agora.getTime() + RENEWAL_WINDOW_MS).toISOString();
   const { data, error } = await admin
     .from("calendar_connections")
     .select(
@@ -98,123 +69,122 @@ export async function renovarAgendasDoGoogle(
     )
     .in("status", ["healthy", "rate_limited"])
     .not("token_expires_at", "is", null)
-    .lte("token_expires_at", limite)
+    .lte("token_expires_at", limit)
     .order("token_expires_at", { ascending: true })
-    .limit(TETO_POR_RODADA);
+    .limit(CAP_PER_ROUND);
 
-  if (error || !data) return resumo;
-  // A agenda de quem SAIU da organização para de ser lida. O token do Google
-  // continua válido — ele não sabe nada de RH —, então o corte é aqui.
-  const linhas = await apenasDeMembrosAtivos(admin, data as unknown as LinhaDeConexao[]);
+  if (error || !data) return summary;
+  // The calendar of whoever LEFT the organization stops being read. The Google token
+  // stays valid — it knows nothing about HR — so the cutoff is here.
+  const rows = await onlyFromActiveMembers(admin, data as unknown as ConnectionRow[]);
 
-  for (const linha of linhas) {
-    resumo.examinadas += 1;
+  for (const row of rows) {
+    summary.examinadas += 1;
 
-    // A varredura já filtrou pelo banco, mas a régua de "está na hora" é uma só
-    // — a mesma que o caminho de uso aplica. Duas réguas divergiriam em silêncio.
-    if (!precisaRenovar(linha.token_expires_at, opcoes.agora, JANELA_DE_RENOVACAO_MS)) continue;
+    // The scan already filtered by the database, but the "is it time" rule is a single one
+    // — the same one the usage path applies. Two rules would diverge in silence.
+    if (!needsRefresh(row.token_expires_at, options.agora, RENEWAL_WINDOW_MS)) continue;
 
-    if (!linha.oauth_refresh_token_encrypted) {
-      // Conexão sem chave de renovação não se recupera sozinha. Desde a rota de
-      // callback isso não nasce mais; linhas antigas podem existir.
-      await marcarConexao(admin, linha, "token_expired", "sem chave de renovação guardada");
-      resumo.reautenticar += 1;
+    if (!row.oauth_refresh_token_encrypted) {
+      // A connection without a refresh key doesn't recover on its own. Since the
+      // callback route it is no longer born this way; old rows may exist.
+      await markConnection(admin, row, "token_expired", "no stored refresh key");
+      summary.reautenticar += 1;
       continue;
     }
 
-    const refresh = await decryptWebhookSecret(admin, linha.oauth_refresh_token_encrypted);
+    const refresh = await decryptWebhookSecret(admin, row.oauth_refresh_token_encrypted);
     if (!refresh) {
-      // Decifra que falha é a chave de cifra da instalação ausente ou trocada.
-      // Não rebaixa a conexão: o problema é do servidor, não da autorização, e
-      // marcar `token_expired` mandaria a pessoa reconectar uma agenda boa.
-      resumo.falhas += 1;
+      // A decryption that fails means the installation's cipher key is missing or was changed.
+      // It doesn't demote the connection:
+      summary.falhas += 1;
       continue;
     }
 
-    const leitura = await renovarToken(app, refresh, { agora: opcoes.agora });
+    const leitura = await refreshToken(app, refresh, { agora: options.agora });
     if (!leitura.ok) {
-      // O status vai junto (#2393): sem ele, uma recusa 400 do Google virava
-      // "sem resposta" na tela e `transitorio` na classificação.
-      const classificacao = classificarErroDoGoogle(
+      // The status goes along (#2393): without it, a 400 refusal from Google became
+      // "no response" on the screen and `transitorio` in the classification.
+      const classification = classifyGoogleError(
         { error: leitura.detalhe, status: leitura.status },
         "token",
       );
-      const novoEstado = estadoDaConexaoApos(classificacao.desfecho);
-      if (novoEstado && novoEstado !== "healthy") {
-        await marcarConexao(admin, linha, novoEstado, classificacao.mensagem);
-        if (novoEstado === "token_expired") resumo.reautenticar += 1;
-        else resumo.falhas += 1;
+      const newState = resultingConnectionState(classification.desfecho);
+      if (newState && newState !== "healthy") {
+        await markConnection(admin, row, newState, classification.mensagem);
+        if (newState === "token_expired") summary.reautenticar += 1;
+        else summary.falhas += 1;
       } else {
-        resumo.falhas += 1;
+        summary.falhas += 1;
       }
       continue;
     }
 
-    // ⚠️ A FUSÃO É OBRIGATÓRIA. A resposta da renovação vem sem `refresh_token`;
-    // gravar o que chegou apagaria a chave que acabou de renovar.
-    const anterior: TokenDoGoogle = {
+    // ⚠️ THE MERGE IS MANDATORY. The renewal response comes without `refresh_token`;
+    // writing what arrived would erase the key that was just renewed.
+    const previous: GoogleToken = {
       access_token: "",
       refresh_token: refresh,
-      scope: linha.scopes ?? [],
+      scope: row.scopes ?? [],
       token_type: "Bearer",
-      expira_em: linha.token_expires_at ?? opcoes.agora.toISOString(),
+      expira_em: row.token_expires_at ?? options.agora.toISOString(),
     };
-    const fundido = fundirTokens(anterior, leitura.token);
+    const merged = mergeTokens(previous, leitura.token);
 
-    const accessCifrado = await encryptWebhookSecret(admin, fundido.access_token);
-    if (!accessCifrado) {
-      resumo.falhas += 1;
+    const encryptedAccess = await encryptWebhookSecret(admin, merged.access_token);
+    if (!encryptedAccess) {
+      summary.falhas += 1;
       continue;
     }
 
-    const { error: erroAoGravar } = await admin
+    const { error: writeError } = await admin
       .from("calendar_connections")
       .update({
-        oauth_access_token_encrypted: accessCifrado,
-        token_expires_at: fundido.expira_em,
+        oauth_access_token_encrypted: encryptedAccess,
+        token_expires_at: merged.expira_em,
         status: "healthy",
         last_sync_error: null,
       })
-      .eq("id", linha.id);
+      .eq("id", row.id);
 
-    if (erroAoGravar) resumo.falhas += 1;
-    else resumo.renovadas += 1;
+    if (writeError) summary.falhas += 1;
+    else summary.renovadas += 1;
   }
 
-  // Só audita rodada que fez alguma coisa. Rodada vazia não é mutação.
-  if (resumo.renovadas > 0 || resumo.reautenticar > 0 || resumo.falhas > 0) {
+  // It only audits a run that did something. An empty run isn't a mutation.
+  if (summary.renovadas > 0 || summary.reautenticar > 0 || summary.falhas > 0) {
     await audit({
       action: "agenda.google.renovacao_executada",
       metadata: {
-        examinadas: resumo.examinadas,
-        renovadas: resumo.renovadas,
-        reautenticar: resumo.reautenticar,
-        falhas: resumo.falhas,
+        examinadas: summary.examinadas,
+        renovadas: summary.renovadas,
+        reautenticar: summary.reautenticar,
+        falhas: summary.falhas,
       },
     });
   }
 
-  return resumo;
+  return summary;
 }
 
-async function marcarConexao(
+async function markConnection(
   admin: ReturnType<typeof createAdminClient>,
-  linha: LinhaDeConexao,
-  situacao: string,
-  motivo: string,
+  row: ConnectionRow,
+  state: string,
+  reason: string,
 ): Promise<void> {
   await admin
     .from("calendar_connections")
-    .update({ status: situacao, last_sync_error: motivo })
-    .eq("id", linha.id);
+    .update({ status: state, last_sync_error: reason })
+    .eq("id", row.id);
 }
 
 async function executar(req: NextRequest): Promise<Response> {
-  if (!autorizaCron(req)) {
-    return comIdDaRequisicao(NextResponse.json({ error: { code: "unauthenticated", message: "cron secret inválido" } }, { status: 401 }), req);
+  if (!authorizeCron(req)) {
+    return withRequestId(NextResponse.json({ error: { code: "unauthenticated", message: "invalid cron secret" } }, { status: 401 }), req);
   }
-  const resumo = await renovarAgendasDoGoogle(createAdminClient(), { agora: new Date() });
-  return comIdDaRequisicao(NextResponse.json({ data: resumo }), req);
+  const summary = await renewGoogleCalendars(createAdminClient(), { agora: new Date() });
+  return withRequestId(NextResponse.json({ data: summary }), req);
 }
 
 export async function GET(req: NextRequest): Promise<Response> {

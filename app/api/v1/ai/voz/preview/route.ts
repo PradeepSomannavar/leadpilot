@@ -1,14 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * POST /api/v1/ai/voz/preview — sintetiza uma frase curta com a voz escolhida
- * e devolve o áudio inline (base64), para a tela tocar antes de salvar.
- *
- * Fase 7 do plano de voz. Não persiste o áudio (nem Storage), mas a síntese
- * é paga ao ElevenLabs do mesmo jeito que a do agente — então passa pelo MESMO
- * teto (`aplicarOrcamento`, como `resolverVozDoTurno`) antes de sair, e grava o
- * MESMO custo (`registrarCustoDeVoz`, como `sendTurnMessage`) depois. Uma
- * prévia fora do orçamento seria gasto de IA da organização que a tela de Uso
- * de IA não mostra e o teto não para.
+ * POST /api/v1/ai/voz/preview — synthesizes a short sentence with the chosen voice
+ * and returns the audio inline (base64), for the screen to play before saving.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -22,30 +15,27 @@ import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 import { loadEnv } from "@/lib/agent-engine/env";
 import { LlmNotConfiguredError, resolveOrgLlmConfig } from "@/lib/agent-engine/edge/llm/credentials";
 import {
-  aplicarOrcamento,
+  applyBudget,
   LlmBudgetExceededError,
   llmEdgeConfigFromEnv,
 } from "@/lib/agent-engine/edge/llm/run-model-call";
-import { registrarCustoDeVoz } from "@/lib/agent-engine/edge/crm/send-voice";
-import { chaveDeOrcamentoDaInstalacao } from "@/lib/instalacao/comportamento";
-import { sintetizarVoz } from "@/lib/ai/voz/sintetizar";
-import { ErroDoProvedorDeVoz } from "@/lib/ai/voz/erro-do-provedor";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { recordVoiceCost } from "@/lib/agent-engine/edge/crm/send-voice";
+import { installationBudgetKey } from "@/lib/installation/behavior";
+import { synthesizeVoice } from "@/lib/ai/voice/sintetizar";
+import { VoiceProviderError } from "@/lib/ai/voice/provider-error";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-const FRASE_PADRAO =
-  "Olá! Esta é uma prévia de como o seu agente vai soar ao responder em áudio.";
-const MODELO_PADRAO = "eleven_multilingual_v2";
+const DEFAULT_PHRASE =
+  "Hi! This is a preview of how your agent will sound when replying with audio.";
+const DEFAULT_MODEL = "eleven_multilingual_v2";
 
-// O orçamento limita o GASTO do mês; o rate limit limita o RITMO. Generoso o
-// bastante para "ouvir três ou quatro vozes decidindo", curto o bastante para
-// não virar torneira: a mesma ordem de grandeza do rate limit de troca de logo
-// (`app/api/v1/marca/logo/route.ts`).
-const TETO_POR_ORGANIZACAO = 10;
-const JANELA_SEGUNDOS = 60;
+// The budget limits the month's SPEND; the rate limit limits the PACE.
+const PER_ORG_CAP = 10;
+const WINDOW_SECONDS = 60;
 
-const corpo = z.object({
+const bodySchema = z.object({
   voice_id: z.string().trim().min(1).max(200),
   model_id: z.string().trim().min(1).max(200).optional(),
   texto: z.string().trim().min(1).max(280).optional(),
@@ -58,39 +48,39 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "ai_providers" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
 
-  const parsed = corpo.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_body", t("corpo inválido"), 422, { requestId, details: parsed.error.issues });
+    return fail("invalid_body", t("invalid body"), 422, { requestId, details: parsed.error.issues });
   }
 
-  const limite = await checkRateLimit(`voz-preview:${org.orgId}`, TETO_POR_ORGANIZACAO, JANELA_SEGUNDOS);
-  if (!limite.allowed) {
+  const limit = await checkRateLimit(`voz-preview:${org.orgId}`, PER_ORG_CAP, WINDOW_SECONDS);
+  if (!limit.allowed) {
     return fail(
       "rate_limited",
-      t("Muitas prévias em sequência. Espere um minuto e tente de novo."),
+      t("Too many previews in a row. Wait a minute and try again."),
       429,
-      { requestId, headers: { "Retry-After": String(JANELA_SEGUNDOS) } },
+      { requestId, headers: { "Retry-After": String(WINDOW_SECONDS) } },
     );
   }
 
-  const modelId = parsed.data.model_id ?? MODELO_PADRAO;
+  const modelId = parsed.data.model_id ?? DEFAULT_MODEL;
 
-  // A MESMA resolução e o MESMO teto da voz do agente (`resolverVozDoTurno`):
-  // credencial ativa e validada da organização da SESSÃO, e o gate do seam.
+  // The SAME resolution and the SAME cap as the agent's voice (`resolverVozDoTurno`):
+  // an active, validated credential of the SESSION's organization, and the seam gate.
   let apiKey: string;
   try {
     const cfg = llmEdgeConfigFromEnv(loadEnv());
     const pool = getRequestPool();
     const elevenlabs = await resolveOrgLlmConfig(pool, cfg, org.orgId, { provider: "elevenlabs" });
-    await aplicarOrcamento({
+    await applyBudget({
       db: pool,
       organizationId: org.orgId,
       orcamentoDaConfig: elevenlabs.orcamento,
       orcamentoIndisponivelPorque: elevenlabs.orcamentoIndisponivelPorque,
-      chave: chaveDeOrcamentoDaInstalacao(cfg.budgetEnforcement ?? "on"),
+      chave: installationBudgetKey(cfg.budgetEnforcement ?? "on"),
       origemDaChave: elevenlabs.origemDaChave,
       purpose: "sintese_de_voz",
       provider: "elevenlabs",
@@ -103,7 +93,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof LlmNotConfiguredError) {
       return fail(
         "credential_required",
-        t("Cadastre e valide uma chave do ElevenLabs em Agente de IA → Credenciais antes de ouvir a prévia."),
+        t("Add and validate an ElevenLabs key in AI Agent → Credentials before listening to the preview."),
         422,
         { requestId },
       );
@@ -111,26 +101,26 @@ export async function POST(req: NextRequest): Promise<Response> {
     if (err instanceof LlmBudgetExceededError) {
       return fail(
         "budget_exceeded",
-        t("O orçamento de IA deste mês acabou, então a prévia não foi gerada. Ajuste o limite em Uso de IA › Orçamento."),
+        t("This month's AI budget has run out, so the preview wasn't generated. Adjust the limit in AI Usage › Budget."),
         402,
         { requestId },
       );
     }
-    return fail("internal_error", t("Falha ao ler a credencial do ElevenLabs."), 500, { requestId });
+    return fail("internal_error", t("Failed to read the ElevenLabs credential."), 500, { requestId });
   }
 
   try {
-    const { audio, mimeType, caracteres } = await sintetizarVoz({
+    const { audio, mimeType, caracteres: characters } = await synthesizeVoice({
       apiKey,
       voiceId: parsed.data.voice_id,
       modelId,
-      texto: parsed.data.texto ?? FRASE_PADRAO,
+      texto: parsed.data.texto ?? DEFAULT_PHRASE,
     });
-    registrarCustoDeVoz({
+    recordVoiceCost({
       supabase: createAdminClient(),
       organizationId: org.orgId,
       jobId: null,
-      caracteres,
+      caracteres: characters,
       modelId,
     });
     return ok(
@@ -139,14 +129,12 @@ export async function POST(req: NextRequest): Promise<Response> {
     );
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    // A recusa do provedor sobre a VOZ (id que não existe na conta, voz
-    // removida, chave sem acesso a ela) chega à tela com o motivo dele: é a
-    // única forma de quem colou um `voice_id` à mão entender o que corrigir.
-    // O status e o código seguem os de antes — o contrato não muda.
-    if (err instanceof ErroDoProvedorDeVoz && err.mensagemDoProvedor) {
+    // The provider's refusal about the VOICE (an id that doesn't exist in the account, a voice
+    // removed, a key without access to it) reaches the screen with its reason:
+    if (err instanceof VoiceProviderError && err.mensagemDoProvedor) {
       return fail(
         "synthesis_failed",
-        `${t("O provedor recusou esta voz:")} ${err.mensagemDoProvedor}`,
+        `${t("The provider rejected this voice:")} ${err.mensagemDoProvedor}`,
         502,
         {
           requestId,
@@ -154,10 +142,9 @@ export async function POST(req: NextRequest): Promise<Response> {
         },
       );
     }
-    // `synthesis_401` = chave/voz inválida; qualquer outro = provedor fora —
-    // nos dois casos a tela mostra "não consegui gerar a prévia", nunca um
-    // áudio quebrado.
-    return fail("synthesis_failed", t("Não consegui gerar a prévia agora. Tente de novo."), 502, {
+    // `synthesis_401` = invalid key/voice; anything else = provider down —
+    // in both cases the screen shows "couldn't generate the preview", never a …
+    return fail("synthesis_failed", t("Couldn't generate the preview right now. Try again."), 502, {
       requestId,
       details: { error: msg.slice(0, 200) },
     });

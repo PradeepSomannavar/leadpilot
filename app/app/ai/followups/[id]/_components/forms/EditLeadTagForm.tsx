@@ -9,15 +9,7 @@ import { editLeadTagConfigSchema } from "@/lib/followup/graph-schema";
 
 import type { ConfigOf } from "./shared";
 
-/**
- * O nó `edit_lead_tag` (#2065) — as tags que a caixa grava no lead.
- *
- * O texto digitado fica NO CAMPO (vírgula no fim não some enquanto a pessoa
- * escreve) e o config só recebe o que passou no `editLeadTagConfigSchema` — os
- * MESMOS limites da ação `add_tag` (até 10 tags de até 60 caracteres). O merge
- * é idempotente e vem de lá: tag que o lead já tem não duplica, e nada é
- * apagado.
- */
+/** The `edit_lead_tag` node (#2065) — the tags this control writes to the lead. */
 export function EditLeadTagForm({
   config,
   onChange,
@@ -26,37 +18,37 @@ export function EditLeadTagForm({
   onChange: (c: ConfigOf<"edit_lead_tag">) => void;
 }) {
   const t = useT();
-  const [texto, setTexto] = useState(() => config.tags.join(", "));
-  const [erro, setErro] = useState<string | null>(null);
+  const [text, setText] = useState(() => config.tags.join(", "));
+  const [error, setError] = useState<string | null>(null);
 
-  const gravar = (bruto: string) => {
-    setTexto(bruto);
+  const save = (bruto: string) => {
+    setText(bruto);
     const tags = bruto
       .split(",")
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
     const parsed = editLeadTagConfigSchema.safeParse({ tags });
     if (!parsed.success) {
-      setErro(parsed.error.issues[0]?.message ?? t("Configuração inválida."));
+      setError(parsed.error.issues[0]?.message ?? t("Invalid configuration."));
       return;
     }
-    setErro(null);
+    setError(null);
     if (parsed.data.tags.join("\u0000") !== config.tags.join("\u0000")) onChange(parsed.data);
   };
 
   return (
     <div className="space-y-2">
-      <Label htmlFor="edit-lead-tag">{t("Tags para gravar no lead")}</Label>
+      <Label htmlFor="edit-lead-tag">{t("Tags to save on the lead")}</Label>
       <Input
         id="edit-lead-tag"
-        value={texto}
-        placeholder={t("ex.: vip, orcamento-aberto")}
-        onChange={(e) => gravar(e.target.value)}
-        aria-invalid={erro !== null}
+        value={text}
+        placeholder={t("e.g.: vip, open-quote")}
+        onChange={(e) => save(e.target.value)}
+        aria-invalid={error !== null}
       />
-      {erro && <p className="text-xs text-error-fg">{erro}</p>}
+      {error && <p className="text-xs text-error-fg">{error}</p>}
       <p className="text-xs text-text-muted">
-        {t("Separe por vírgula. Tags que o lead já tem são mantidas e nada é apagado.")}
+        {t("Separate with commas. Tags the lead already has are kept and nothing is deleted.")}
       </p>
     </div>
   );

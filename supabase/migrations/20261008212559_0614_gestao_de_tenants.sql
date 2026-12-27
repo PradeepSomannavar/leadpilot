@@ -37,7 +37,7 @@
 -- antes de sumir. Suspensão por COBRANÇA é recusada (`PT409`
 -- `organizacao_com_cobranca_pendente`): excluir a empresa deixaria a assinatura
 -- cobrando no provedor. Tipo nulo vale como administrativa (regra de
--- `lib/organizacao/operante.ts`). A rota confere o tipo antes de tocar em
+-- `lib/organization/operante.ts`). A rota confere o tipo antes de tocar em
 -- nada; aqui é conferido de novo porque `fn_suspender_organizacao` pode trocar
 -- o tipo entre a leitura da rota e esta transação.
 --
@@ -57,7 +57,7 @@
 -- tentativa morre (resposta perdida, processo reiniciado), a memória some: a
 -- lápide guarda os identificadores SEM SEGREDO (`inventario_externo`) e os
 -- membros, e a rota retoma a limpeza a partir dela quando há lápide sem
--- `organization.deletion_completed` (`lib/tenants/exclusao.ts`). Os logins
+-- `organization.deletion_completed` (`lib/tenants/deletion.ts`). Os logins
 -- removíveis são recalculados na hora por `fn_logins_sem_vinculo` — a mesma
 -- régua desta função, porque alguém pode ter ganho vínculo no intervalo.
 --
@@ -362,7 +362,7 @@ alter table public.agent_inbox_items
     -- entre duas chamadas calaria a IA sem nenhum sinal anterior.
     --
     -- Entra NESTA lista, e AQUI no fim, por duas razões distintas: bloco único
-    -- por constraint (#159), e porque `tests/unit/midia-nao-lida.test.ts` procura
+    -- por constraint (#159), e porque `tests/unit/media-not-read.test.ts` procura
     -- `'midia_nao_lida'` nos primeiros 2000 caracteres a partir do `add
     -- constraint` — um valor comentado inserido ACIMA dele empurra-o para fora da
     -- janela e reprova um teste que não tem nada a ver com o kind novo (medido:
@@ -392,7 +392,7 @@ alter table public.agent_inbox_items
     -- saem por `pointers_armados = 0` em silêncio — `active` na tela, morto no
     -- motor. Entra NESTA lista e no FIM dela, pelas duas razões de sempre
     -- (bloco único por constraint, #159; e a janela de 2000 caracteres que
-    -- `tests/unit/midia-nao-lida.test.ts` varre a partir do `add constraint`).
+    -- `tests/unit/media-not-read.test.ts` varre a partir do `add constraint`).
     'followup_sem_agente',
     -- (migration 0339, doc 11 decisão B) O canal de WhatsApp em modo de teste
     -- SEM número autorizado não responde a ninguém — e o esquecimento é o
@@ -422,7 +422,7 @@ alter table public.agent_inbox_items
     -- viu nada, um pedido para falar com uma pessoa ou para parar de receber
     -- mensagens, e a empresa escolheu "Avisar a equipe". Um kind por pedido, e
     -- não `other`: a Central dá rótulo e destino por kind, e o `other` não leva
-    -- a uma conversa (lib/ai/inbox-destino.ts); e o aviso é um por CONVERSA e
+    -- a uma conversa (lib/ai/inbox-destination.ts); e o aviso é um por CONVERSA e
     -- pedido. O Jev só abre o aviso — quem passa a conversa é a regra de hoje
     -- ou uma pessoa, e quem bloqueia é só o STOP do próprio cliente. NESTA
     -- lista pelas razões de sempre (#159; a janela do `midia-nao-lida.test.ts`).

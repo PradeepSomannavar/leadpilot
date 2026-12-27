@@ -35,7 +35,7 @@ export function AdminSidePanel({ data }: Props) {
               {contact.is_anonymized ? (
                 <span className="italic text-muted-foreground">Contato anonimizado</span>
               ) : (
-                contact.name ?? t("Sem nome")
+                contact.name ?? t("No name")
               )}
             </div>
             {contact.phone_number && (
@@ -54,7 +54,7 @@ export function AdminSidePanel({ data }: Props) {
             )}
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">{t("Sem contato vinculado.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No contact linked.")}</p>
         )}
       </section>
 
@@ -83,7 +83,7 @@ export function AdminSidePanel({ data }: Props) {
             </Link>
           </div>
         ) : (
-          <p className="text-xs text-muted-foreground">{t("Sem organização vinculada.")}</p>
+          <p className="text-xs text-muted-foreground">{t("No organization linked.")}</p>
         )}
       </section>
     </aside>

@@ -1,25 +1,17 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/team/[user_id]/revoke — revoke a member.
- *
- * Guardrails:
- *  - Caller must be admin of the active org.
- *  - Cannot revoke self.
- *  - Cannot revoke the last admin.
- *  - The member's push subscriptions in this org are removed with the membership.
- */
+/** POST /api/v1/team/[user_id]/revoke — revoke a member. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { invalidarUsuario } from "@/lib/auth/cache-curto";
+import { invalidateUser } from "@/lib/auth/short-lived-cache";
 import { requireRole } from "@/lib/auth/require-role";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { registrarTrocaDeComando } from "@/lib/inbox/atividade-de-comando";
+import { translate } from "@/lib/i18n/dicionario";
+import { recordControlChange } from "@/lib/inbox/command-activity";
 
 export const dynamic = "force-dynamic";
 
@@ -35,10 +27,10 @@ export async function POST(
 
   const authz = await requireRole("admin", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
   if (targetUserId === authUser.id) {
-    return fail("state_conflict", t("Não é possível revogar o próprio acesso."), 409, { requestId });
+    return fail("state_conflict", t("You can't revoke your own access."), 409, { requestId });
   }
 
   const supabase = await createClient();
@@ -50,7 +42,7 @@ export async function POST(
     .eq("user_id", targetUserId)
     .maybeSingle();
   if (fetchErr) return fail("internal_error", fetchErr.message, 500, { requestId });
-  if (!target) return fail("not_found", t("Membro não encontrado."), 404, { requestId });
+  if (!target) return fail("not_found", t("Member not found."), 404, { requestId });
   if (target.revoked_at) {
     return ok({ user_id: targetUserId, already_revoked: true }, { requestId });
   }
@@ -66,15 +58,15 @@ export async function POST(
     if ((count ?? 0) <= 1) {
       return fail(
         "state_conflict",
-        t("Não é possível revogar o último admin do tenant."),
+        t("You can't remove the tenant's last admin."),
         409,
         { requestId },
       );
     }
   }
 
-  // Conversas abertas atribuídas a quem está saindo — o trigger do banco desatribui
-  // para a fila e a rota grava a linha do tempo e o audit de liberação de cada uma (#1562).
+  // Open conversations assigned to whoever is leaving — the database trigger unassigns
+  // them to the queue and the route writes the timeline and the release audit of each one (#1562).
   const { data: openConvs } = await supabase
     .from("conversations")
     .select("id, contact_id")
@@ -82,11 +74,9 @@ export async function POST(
     .eq("assigned_to_user_id", targetUserId)
     .in("status", ["open", "pending", "claimed", "ai_handling"]);
 
-  // #3696: derrubar o snapshot ANTES da escrita fecha a janela em que uma tela
-  // que atualiza "ao vivo" (evento → `router.refresh`) pede o valor velho no
-  // meio do UPDATE e o guarda de novo. A invalidação de baixo, depois do
-  // commit, cobre o intervalo que sobra.
-  invalidarUsuario(targetUserId);
+  // #3696: dropping the snapshot BEFORE the write closes the window in which a screen
+  // that updates "live" (event → `router.refresh`) asks for the old value in …
+  invalidateUser(targetUserId);
 
   const nowIso = new Date().toISOString();
   const { error: updErr } = await supabase
@@ -95,15 +85,12 @@ export async function POST(
     .eq("id", target.id);
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
 
-  // #3696: acesso REVOGADO não pode sobreviver ao cache curto. A próxima
-  // requisição da pessoa já nega — é o caso que
-  // `tests/unit/acesso-revogado-nao-espera-o-cache.test.ts` trava.
-  invalidarUsuario(targetUserId);
+  // #3696: REVOKED access must not survive the short cache.
+  invalidateUser(targetUserId);
 
-  // A inscrição é do membro, e a RLS de `push_subscriptions` só deixa cada um
-  // tocar a própria: a remoção vai pelo service role, presa à organização.
-  // Falhar aqui não desfaz a revogação — o envio já exige vínculo ativo.
-  const { count: pushRemovidos, error: pushErr } = await createAdminClient()
+  // The subscription belongs to the member, and `push_subscriptions` RLS only lets each one
+  // touch their own:
+  const { count: removedPushSubscriptions, error: pushErr } = await createAdminClient()
     .from("push_subscriptions")
     .delete({ count: "exact" })
     .eq("organization_id", activeOrg.orgId)
@@ -124,14 +111,14 @@ export async function POST(
         metadata: { reason: "member_revoked", target_user_id: targetUserId },
       });
 
-      await registrarTrocaDeComando({
+      await recordControlChange({
         supabase,
         organizationId: activeOrg.orgId,
         conversationId: conv.id,
         contactId: conv.contact_id,
         tipo: "conversation_released",
         actor: { type: "user", id: authUser.id, role: authz.org.role },
-        motivo: "Atendente revogado da organização",
+        motivo: "Agent removed from the organization",
       });
     }
   }
@@ -147,7 +134,7 @@ export async function POST(
       target_user_id: targetUserId,
       revoked_role: target.role,
       released_conversations_count: openConvs?.length ?? 0,
-      removed_push_subscriptions_count: pushErr ? null : (pushRemovidos ?? 0),
+      removed_push_subscriptions_count: pushErr ? null : (removedPushSubscriptions ?? 0),
     },
   });
 

@@ -1,0 +1,44 @@
+
+import type pg from 'pg';
+
+import { env } from '@/lib/env';
+
+import { getRequestPool } from '../db/request-pool';
+import { runModelCall, type LlmEdgeConfig } from '../edge/llm/run-model-call';
+import { llmEdgeConfigFromEnv } from '../edge/llm/credentials';
+import {
+  interpretDecision,
+  buildDecisionMessage,
+  type ActionDecision,
+  type DecisionInput,
+} from '@/lib/automation/decider';
+
+
+const POINT_OF_AUTOMATIONS = 'automation_ai_message';
+
+
+const CAP_OF_OUTPUT = 300;
+
+export interface ActionDecisionInput extends DecisionInput {
+
+  tenantId: string;
+
+  leadId?: string | null;
+}
+
+
+export async function decideAction(input: ActionDecisionInput): Promise<ActionDecision> {
+  const pool: pg.Pool = getRequestPool();
+  const cfg: LlmEdgeConfig = llmEdgeConfigFromEnv(env);
+
+  const { result } = await runModelCall(pool, cfg, {
+    tenantId: input.tenantId,
+    leadId: input.leadId ?? null,
+    jobId: null,
+    purpose: POINT_OF_AUTOMATIONS,
+    messages: [{ role: 'user', content: buildDecisionMessage(input) }],
+    maxOutputTokens: CAP_OF_OUTPUT,
+  });
+
+  return interpretDecision(result.text, input.opcoes);
+}

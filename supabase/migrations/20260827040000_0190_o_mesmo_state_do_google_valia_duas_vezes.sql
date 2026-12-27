@@ -5,7 +5,7 @@
 --
 -- POR QUÊ: o `state` é assinado com HMAC e tem prazo de dez minutos, e dentro
 -- desse prazo ele valia quantas vezes fosse apresentado — o nonce era emitido e
--- jogado fora. A dívida estava declarada em `lib/agenda/google/estado.ts` desde
+-- jogado fora. A dívida estava declarada em `lib/calendar/google/state.ts` desde
 -- que aquele arquivo nasceu, e o cético a provou POR EXECUÇÃO.
 --
 -- TABELA E NÃO REDIS, e a razão é falhar fechado. Postgres é o único

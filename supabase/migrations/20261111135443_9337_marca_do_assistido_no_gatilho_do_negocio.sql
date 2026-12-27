@@ -31,7 +31,7 @@ begin
 
   -- Doc 301 = B (#4319): a IA no modo ASSISTIDO (ou a regra que rodou por causa
   -- dela) escreve com o cabeçalho `x-actor-operation-mode: assisted`
-  -- (`escritaComMarca`, lib/automation/parada-no-assistido.ts). O evento leva a
+  -- (`escritaComMarca`, lib/automation/assisted-stop.ts). O evento leva a
   -- marca e o motor de automação segura o que fala com o cliente. Forjar o
   -- cabeçalho só deixa a automação mais contida: não abre nada.
   if coalesce(nullif(current_setting('request.headers', true), '')::jsonb

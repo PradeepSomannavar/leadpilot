@@ -1,71 +1,65 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { WacallsClient, wacallsFriendlyError, wacallsSemConexao } from "./client";
+import { WacallsClient, wacallsFriendlyError, isWacallsDisconnected } from "./client";
 
-/**
- * O corpo EXATO que o WaCalls devolveu na VPS em 2026-09-15 11:10 UTC, 60 s
- * depois de "sessão pareada" — copiado do log do app, não reconstruído.
- */
-const SOCKET_CAIDO = new Error(
+const DISCONNECTED_SOCKET = new Error(
   'wacalls_500: {"error":"usync devices: failed to send usync query: websocket not connected"}\n',
 );
 
-describe("wacallsSemConexao", () => {
-  it("reconhece o socket caído pelo texto que vem de dentro do whatsmeow", () => {
-    expect(wacallsSemConexao(SOCKET_CAIDO)).toBe(true);
+describe("WaCalls disconnected", () => {
+  it("Recognizes disconnected sockets from whatsmeow text", () => {
+    expect(isWacallsDisconnected(DISCONNECTED_SOCKET)).toBe(true);
   });
 
-  it("não confunde com as outras recusas do upstream", () => {
-    expect(wacallsSemConexao(new Error("wacalls_503: not paired"))).toBe(false);
-    expect(wacallsSemConexao(new Error("wacalls_409: operator already on a call"))).toBe(false);
-    expect(wacallsSemConexao(new Error("network timeout"))).toBe(false);
+  it("Does not confuse other upstream rejections", () => {
+    expect(isWacallsDisconnected(new Error("wacalls_503: not paired"))).toBe(false);
+    expect(isWacallsDisconnected(new Error("wacalls_409: operator already on a call"))).toBe(false);
+    expect(isWacallsDisconnected(new Error("network timeout"))).toBe(false);
   });
 });
 
 describe("wacallsFriendlyError", () => {
-  it("socket caído diz que é passageiro e o que fazer, em vez do genérico", () => {
-    const texto = wacallsFriendlyError(SOCKET_CAIDO);
-    expect(texto).not.toBe("Não foi possível completar a chamada. Tente novamente em instantes.");
-    expect(texto).toContain("sem conexão com o WhatsApp");
-    expect(texto).toContain("Aguarde alguns segundos");
-    expect(texto).toContain("Configurações › Canais");
+  it("Disconnected sockets explain transience and next action rather than generic failure", () => {
+    const textLocal = wacallsFriendlyError(DISCONNECTED_SOCKET);
+    expect(textLocal).not.toBe("Couldn't complete the call. Try again in a moment.");
+    expect(textLocal).toContain("The voice number is disconnected from WhatsApp right now.");
+    expect(textLocal).toContain("Wait a few seconds and try again; if it continues, disconnect the number and pair it again in Settings › Channels.");
+    expect(textLocal).toContain("Settings › Channels");
   });
 
-  it("traduz operator already on a call para mensagem amigável", () => {
+  it("Translates operator already on a call into friendly wording", () => {
     expect(wacallsFriendlyError(new Error("operator already on a call"))).toBe(
-      "Você já está em outra chamada. Encerre-a antes de iniciar uma nova.",
+      "You're already on another call. End it before starting a new one.",
     );
   });
 
-  it("traduz not paired para orientação de pareamento", () => {
+  it("Translates not paired into pairing instructions", () => {
     expect(wacallsFriendlyError(new Error("session not paired"))).toBe(
-      "O número de chamada de voz ainda não foi pareado. Configure em Configurações › Canais.",
+      "The voice calling number hasn't been paired yet. Set it up in Settings › Channels.",
     );
   });
 
-  it("traduz o texto que o upstream escreve de fato — `no session <id>`", () => {
+  it("Translates actual upstream no-session text", () => {
     expect(wacallsFriendlyError(new Error('wacalls_404: {"error":"no session 2f27b0e0"}'))).toBe(
-      "Sessão de chamada de voz não encontrada.",
+      "Voice call session not found.",
     );
   });
 
-  it("traduz no such session para sessão não encontrada", () => {
+  it("Translates no such session into session-not-found wording", () => {
     expect(wacallsFriendlyError(new Error("no such session found"))).toBe(
-      "Sessão de chamada de voz não encontrada.",
+      "Voice call session not found.",
     );
   });
 
-  it("devolve mensagem genérica para erros desconhecidos", () => {
+  it("Unknown errors use generic wording", () => {
     expect(wacallsFriendlyError(new Error("network timeout"))).toBe(
-      "Não foi possível completar a chamada. Tente novamente em instantes.",
+      "Couldn't complete the call. Try again in a moment.",
     );
   });
 });
 
 describe("WacallsClient", () => {
   const baseUrl = "http://wacalls-test:8080";
-  // O upstream autenticado não tem modo aberto: o cliente exige o Bearer no
-  // construtor, e sem ele toda chamada volta 401. Ver lib/env.ts.
   const token = "token-de-teste";
   let client: WacallsClient;
 
@@ -74,7 +68,7 @@ describe("WacallsClient", () => {
     vi.restoreAllMocks();
   });
 
-  it("createSession envia POST para /api/sessions com JSON", async () => {
+  it("createSession POSTs JSON to /api/sessions", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -93,7 +87,7 @@ describe("WacallsClient", () => {
     );
   });
 
-  it("startCall passa X-Client-Id no header e telefone no body sem gravar", async () => {
+  it("startCall sends X-Client-Id header and phone body without storage", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
@@ -119,7 +113,7 @@ describe("WacallsClient", () => {
     expect(parsedBody.record).toBeUndefined();
   });
 
-  it("lança erro estruturado quando a API do WaCalls responde com status de erro", async () => {
+  it("Throws structured errors for WaCalls API error statuses", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: false,
       status: 400,

@@ -1,17 +1,11 @@
 import type { ProspectingDelivery } from "@/lib/prospecting/guard";
 import type { AgentOperationContext } from "@/lib/ai/agents/operation";
 import type { ApprovedReplyContext } from "@/lib/ai/replies/delivery";
-import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/agenda/meet-delivery";
-import type { ProactiveContext } from "@/lib/agenda/efeito";
-import type { ServiceOrigin } from "@/lib/atendimento/origem";
-import type { ServiceBoundary } from "@/lib/atendimento/fronteira";
-/**
- * Shared types for `app/api/v1/<resource>/_handler.ts` core functions.
- *
- * Handlers são chamados tanto pelos Route Handlers REST quanto pelo MCP server
- * (S-13.03). O `Actor` discriminado permite que o mesmo handler atenda usuário
- * humano (cookie session) ou agente de IA (Bearer token com actor_type='ai_agent').
- */
+import type { MeetingDeliveryContext, MeetingBookingContext } from "@/lib/calendar/meet-delivery";
+import type { ProactiveContext } from "@/lib/calendar/effect";
+import type { ServiceOrigin } from "@/lib/customer-service/source";
+import type { ServiceBoundary } from "@/lib/customer-service/fronteira";
+/** Shared types for `app/api/v1/<resource>/_handler.ts` core functions. */
 import type { Idioma } from "@/lib/i18n/idiomas";
 
 export type Actor =
@@ -37,12 +31,7 @@ export type Actor =
       role: string;
       api_token_id?: string;
       agent_id?: string;
-      /**
-       * `assisted` quando quem age é um agente em modo ASSISTIDO (doc 301 = B).
-       * Viaja para o `metadata` do evento como `actor_operation_mode`, e é por
-       * ele que o motor de automação segura as ações que falam com o cliente
-       * (`lib/automation/parada-no-assistido.ts`). Ausente = automático.
-       */
+
       operation_mode?: "assisted";
     }
   /**
@@ -89,7 +78,7 @@ export type Actor =
    *
    * `operation_mode` (doc 301 = B) é a marca HERDADA: a regra rodou por causa de
    * algo que a IA fez no modo assistido, e o que ela escreve leva a mesma marca
-   * (`marcaHerdadaDoEvento` em `lib/automation/parada-no-assistido.ts`).
+   * (`marcaHerdadaDoEvento` em `lib/automation/assisted-stop.ts`).
    */
   | { type: "webhook_source"; id: string; textoEscritoPelaIA?: true; agent_id?: string; operation_mode?: "assisted" };
 
@@ -103,43 +92,22 @@ export interface HandlerCtx {
   proactiveContext?: ProactiveContext;
   /** Trusted origin captured by the runtime, never request-body metadata. */
   serviceBoundary?: ServiceBoundary | null;
-  /** Origem de evento derivado; não é campo de input público. */
+
   serviceOrigin?: ServiceOrigin;
   /**
    * Texto ORIGINAL de uma mensagem que saiu como nota de voz (Fase 6a do
-   * plano de voz) — vira `messages.media_derived_text`, para a thread não
-   * ficar cega depois que o `body` virou áudio (busca, LGPD, classificador de
-   * follow-up leem esta coluna, não `body`, para mídia).
-   *
-   * Nunca vem do corpo de uma requisição pública, de propósito: um campo
-   * assim aberto deixaria qualquer chamador da API gravar texto que não bate
-   * com o áudio de verdade. Só `sendTurnMessage` o preenche.
+   * plano de voz) — vira `messages.media_derived_text`, para a thread não …
    */
   aiVoiceDerivedText?: string | null;
-  /** Chave HTTP validada na borda para replay de uma criação. */
+
   idempotencyKey?: string;
-  /** Identidade estável do job interno; não usar claim, que muda em cada reclaim. */
+
   sourceJobId?: string;
   organization_id: string;
   actor: Actor;
-  /**
-   * Autoria "em nome de" (#1613): a PESSOA por cuja decisão o token envia.
-   *
-   * Vive no CTX, e não no input, de propósito: o mesmo input atravessa as tools
-   * MCP, que não têm escopo nenhum, e um campo gravável ali seria um envio
-   * forjado sem passar pelo gate `messages:on_behalf`. Quem preenche é
-   * `app/api/v1/messages/route.ts`, depois de validar o escopo do token e o
-   * membership do usuário; o handler recusa alto quando o input traz o campo e
-   * o ctx não — falha fechada, nunca grava por omissão.
-   */
+
   onBehalfOf?: { userId: string; userName?: string | null; tokenName?: string | null };
   requestId: string;
-  /**
-   * Idioma de quem chamou, só quando é um usuário humano de verdade — as
-   * rotas REST passam `authz.user.idioma`. MCP e webhook não têm preferência
-   * de idioma humana, então ficam `undefined` de propósito: mensagem de erro
-   * que atravessa o handler degrada para português (o fallback de
-   * `traduzir()`), que é o comportamento de sempre para esses dois canais.
-   */
+
   idioma?: Idioma;
 }

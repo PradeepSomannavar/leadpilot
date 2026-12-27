@@ -20,44 +20,44 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Plus, Trash, CaretUp, CaretDown } from "@/lib/ui/icons";
-import { acoesQueFechamLaco, createAutomationRuleSchema, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
+import { actionsThatCloseLoop, createAutomationRuleSchema, TRIGGER_EVENTS } from "@/lib/schemas/webhooks";
 import {
-  DIAS_MAX,
-  DIAS_MIN,
+  MAX_DAYS,
+  MIN_DAYS,
   GATILHO_DE_DATA_DO_FUNIL,
-  configDoGatilhoDeData,
-} from "@/lib/automation/gatilho-de-data-do-funil";
+  dateTriggerConfig,
+} from "@/lib/automation/trigger-of-pipeline-date";
 import {
-  DIRECOES_DO_SILENCIO,
+  SILENCE_DIRECTIONS,
   GATILHO_ETAPA_PARADA,
   GATILHO_SILENCIO,
-  configDaEtapaParada,
-  configDoSilencio,
-  type DirecaoDoSilencio,
-} from "@/lib/automation/gatilhos-de-tempo";
+  staleStageConfig,
+  silenceConfig,
+  type SilenceDirection,
+} from "@/lib/automation/time-triggers";
 import {
-  DIAS_DE_ANTECEDENCIA_MAX,
-  configDoAniversario,
-} from "@/lib/automation/aniversario-do-contato";
-import { configAoSalvarDaTela } from "@/lib/automation/config-ao-salvar";
+  MAX_LEAD_TIME_DAYS,
+  birthdayConfig,
+} from "@/lib/automation/contact-birthday";
+import { configWhenSavingFromScreen } from "@/lib/automation/config-on-save";
 import {
-  INTERVALO_POR_CONTATO_MAX_HORAS,
-  INTERVALO_POR_CONTATO_MIN_HORAS,
-  horasDoIntervaloDaTela,
-  horasDoIntervaloNaConfig,
-} from "@/lib/automation/limite-por-contato";
+  MAX_PER_CONTACT_INTERVAL_HOURS,
+  MIN_PER_CONTACT_INTERVAL_HOURS,
+  screenIntervalHours,
+  configIntervalHours,
+} from "@/lib/automation/per-contact-limit";
 import {
-  CAMPOS_ALTERAVEIS_DO_NEGOCIO,
-  CONDICOES_DO_CONTATO,
-  OPERADORES_SEM_VALOR,
-  operadorCabeNoCampo,
-  rotuloDoCampoAlterado,
-  valorPadraoDoCampo,
+  CHANGEABLE_DEAL_FIELDS,
+  CONTACT_CONDITIONS,
+  VALUELESS_OPERATORS,
+  isOperatorValidForField,
+  changedFieldLabel,
+  fieldDefaultValue,
   type ConditionNode,
   type ConditionOp,
   type Conditions,
 } from "@/lib/automation/conditions";
-import { camposDeDataDoNegocio } from "@/lib/leads/campos-do-funil";
+import { dealDateFields } from "@/lib/leads/pipeline-fields";
 import {
   useCreateAutomationRule,
   useUpdateAutomationRule,
@@ -67,15 +67,15 @@ import { usePipelines, usePipelineStages, useWebhookSources } from "@/hooks/webh
 import {
   TRIGGER_LABELS,
   ACTION_LABELS,
-  acaoOferecida,
-  gatilhoOferecido,
+  offeredAction,
+  offeredTrigger,
   type TriggerEvent,
   type ActionType,
 } from "./labels";
-import { useCapacidadesLigadas, useModulosLigados } from "@/hooks/auth/AuthProvider";
+import { useEnabledCapabilities, useEnabledModules } from "@/hooks/auth/AuthProvider";
 import { ActionConfigForm, defaultActionConfig, type ActionItem } from "./ActionConfigForm";
-import { EtapaDeQualquerFunil } from "./EtapaDeQualquerFunil";
-import { ValorDaCondicaoDoContato } from "./CondicaoDoContato";
+import { StageFromAnyPipeline } from "./AnyPipelineStage";
+import { ContactConditionValue } from "./ContactCondition";
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
@@ -94,10 +94,7 @@ interface ConditionRow {
 
 /**
  * Como o grupo do TOPO combina as condições (#2727). O motor guarda a lista
- * simples ou um grupo `{all:…}`/`{any:…}` do TOPO (a porta recusa aninhamento;
- * ver `conditionGroupSchema`); a tela expõe esse grupo e serializa
- * `todas` como a lista simples (o formato antigo, ≡ `all`) e `qualquer` como
- * `{any:[…]}`. Grupos ANINHADOS são do modelo/avaliador, não desta tela.
+ * simples ou um grupo `{all:…}`/`{any:…}` do TOPO (a porta recusa aninhamento …
  */
 type ModoDoGrupo = "todas" | "qualquer";
 
@@ -105,69 +102,60 @@ export interface CuratedField {
   value: string;
   label: string;
   op: Op;
-  /**
-   * Como o campo pede o valor: `stage` desenha o seletor de etapas; `sim_nao`
-   * é a condição do contato (#3814) — sim/não, com prazo e tipo na de agenda
-   * (`ValorDaCondicaoDoContato`). Ausente = texto livre.
-   */
+  /** Como o campo pede o valor: `stage` desenha o seletor de etapas; */
   kind?: "stage" | "sim_nao";
   /**
    * O campo guarda uma LISTA (tags). Em lista, `contains` é pertinência — a tag
-   * inteira, sem diferenciar caixa (decisão do dono, #956) —, e chamar isso de
-   * "contém" na tela promete o que o motor não faz: quem lê "contém Google"
-   * espera pegar `Google Ads`. O rótulo vira "tem a tag" só nesses campos.
+   * inteira, sem diferenciar caixa (decisão do dono, #956) —, e chamar isso de …
    */
   lista?: true;
 }
 
 const LEAD_FIELDS: CuratedField[] = [
-  { value: "lead.title", label: "Nome do lead", op: "eq" },
-  { value: "lead.tags", label: "Tags do lead", op: "contains", lista: true },
+  { value: "lead.title", label: "Lead name", op: "eq" },
+  { value: "lead.tags", label: "Lead tags", op: "contains", lista: true },
   // utm_* entram pelo webhook em source_metadata (decisão da rota inbound),
   // não em custom_fields — o path aqui tem que apontar pra onde o dado mora.
-  { value: "lead.source_metadata.utm_source", label: "Origem (utm_source)", op: "eq" },
+  { value: "lead.source_metadata.utm_source", label: "Source (utm_source)", op: "eq" },
   // Os quatro níveis que a ficha do contato mostra, com as MESMAS palavras —
-  // dois vocabulários para o mesmo dado fariam o operador montar a regra sobre
-  // um campo e ler o resultado em outro.
-  { value: "lead.source_metadata.utm_campaign", label: "Campanha (utm_campaign)", op: "eq" },
-  { value: "lead.source_metadata.utm_adset", label: "Conjunto (utm_adset)", op: "eq" },
-  { value: "lead.source_metadata.utm_ad", label: "Anúncio (utm_ad)", op: "eq" },
+  // dois vocabulários para o mesmo dado fariam o operador montar a regra sobre …
+  { value: "lead.source_metadata.utm_campaign", label: "Campaign (utm_campaign)", op: "eq" },
+  { value: "lead.source_metadata.utm_adset", label: "Ad set (utm_adset)", op: "eq" },
+  { value: "lead.source_metadata.utm_ad", label: "Ad (utm_ad)", op: "eq" },
   {
     value: "lead.source_metadata.utm_placement",
-    label: "Posicionamento (utm_placement)",
+    label: "Placement (utm_placement)",
     op: "eq",
   },
 ];
 const STAGE_FIELD: CuratedField = {
   value: "event.to_stage_id",
-  label: "Etapa de destino",
+  label: "Destination stage",
   op: "eq",
   kind: "stage",
 };
 const MESSAGE_FIELDS: CuratedField[] = [
-  { value: "event.body_preview", label: "Texto da mensagem", op: "contains" },
-  { value: "contact.tags", label: "Tags do contato", op: "contains", lista: true },
+  { value: "event.body_preview", label: "Message text", op: "contains" },
+  { value: "contact.tags", label: "Contact tags", op: "contains", lista: true },
 ];
 const CONTACT_FIELDS: CuratedField[] = [
-  { value: "contact.tags", label: "Tags do contato", op: "contains", lista: true },
-  { value: "contact.name", label: "Nome do contato", op: "contains" },
+  { value: "contact.tags", label: "Contact tags", op: "contains", lista: true },
+  { value: "contact.name", label: "Contact name", op: "contains" },
 ];
 const TAG_ADDED_FIELD: CuratedField = {
   value: "event.added_tags",
-  label: "Tag adicionada",
+  label: "Tag added",
   op: "contains",
   lista: true,
 };
 
 /**
  * O tipo vem do PAYLOAD, não da linha do compromisso, e é de propósito: a linha
- * guarda `event_type_id`, um uuid que ninguém digita numa condição. O nome
- * viajou no evento justamente para caber aqui, e `contém` resolve o caso real
- * ("Manutenção" pega as três).
+ * guarda `event_type_id`, um uuid que ninguém digita numa condição.
  */
 const AGENDAMENTO_FIELDS: CuratedField[] = [
-  { value: "event.event_type_name", label: "Tipo de atendimento", op: "contains" },
-  { value: "contact.tags", label: "Tags do contato", op: "contains", lista: true },
+  { value: "event.event_type_name", label: "Service type", op: "contains" },
+  { value: "contact.tags", label: "Contact tags", op: "contains", lista: true },
 ];
 
 // A etapa de destino lista as etapas de todos os funis, agrupadas
@@ -176,59 +164,45 @@ export const CURATED_FIELDS: Record<TriggerEvent, CuratedField[]> = {
   "lead.created": LEAD_FIELDS,
   "lead.stage_changed": [...LEAD_FIELDS, STAGE_FIELD],
   // #1528 — os quatro do encerramento/reabertura/atribuição: as condições são
-  // as do NEGÓCIO (é dele o desfecho). O motivo da perda não é condição — quem
-  // filtra por motivo de perda filtra o campo livre na própria etapa/linha; o
-  // que dá para filtrar aqui é o que o lead é (funil, tags, origem).
+  // as do NEGÓCIO (é dele o desfecho).
   "lead.won": LEAD_FIELDS,
   "lead.lost": LEAD_FIELDS,
   "lead.reopened": LEAD_FIELDS,
   "lead.assigned": LEAD_FIELDS,
   "message.received": MESSAGE_FIELDS,
   // O que a regra quer filtrar numa falha é o MOTIVO (só o 131047, só o
-  // timeout) e de QUEM é o contato — `event.erro.codigo` é o mesmo valor que a
-  // coluna `messages.error_code` grava, então quem compara com o webhook da
-  // Meta compara com o mesmo texto aqui.
+  // timeout) e de QUEM é o contato — `event.erro.codigo` é o mesmo valor que a …
   "message.failed": [
-    { value: "event.erro.codigo", label: "Código do erro", op: "eq" },
-    { value: "contact.tags", label: "Tags do contato", op: "contains", lista: true },
+    { value: "event.erro.codigo", label: "Error code", op: "eq" },
+    { value: "contact.tags", label: "Contact tags", op: "contains", lista: true },
   ],
   "lead.tag_added": [...LEAD_FIELDS, TAG_ADDED_FIELD],
   "contact.tag_added": [TAG_ADDED_FIELD],
   // #2812 — quem filtra "o contato ganhou telefone" filtra por QUEM é o contato
-  // (tags), como o irmão `contact.birthday`: o telefone em si é o gatilho, e
-  // virar condição seria uma regra sempre-verdadeira disfarçada de filtro.
+  // (tags), como o irmão `contact.birthday`:
   "contact.phone_added": CONTACT_FIELDS,
   "appointment.created": AGENDAMENTO_FIELDS,
   "appointment.confirmed": AGENDAMENTO_FIELDS,
   "appointment.rescheduled": AGENDAMENTO_FIELDS,
   "appointment.cancelled": AGENDAMENTO_FIELDS,
   // Mesmos campos dos irmãos (#1612): quem filtra o desfecho quer filtrar por
-  // QUEM é o contato e de QUEM é o atendimento — "só a Limpeza, e só quem tem
-  // a tag cliente". A situação em si NÃO vira condição: ela é o gatilho. Um
-  // gatilho "compareceu" com a condição "situação = compareceu" é uma regra
-  // que só pode ser verdadeira, e que parece filtro sem filtrar nada.
+  // QUEM é o contato e de QUEM é o atendimento — "só a Limpeza, e só quem tem …
   "appointment.completed": AGENDAMENTO_FIELDS,
   "appointment.no_show": AGENDAMENTO_FIELDS,
   // O aniversário não tem campo próprio para filtrar: o que a organização quer
-  // decidir é sobre QUEM faz aniversário, e não sobre a data. Por isso os campos
-  // são os do contato — "só quem tem a tag cliente", tipicamente.
+  // decidir é sobre QUEM faz aniversário, e não sobre a data.
   "contact.birthday": CONTACT_FIELDS,
   // A data do funil dispara sobre o NEGÓCIO, então as condições são as do lead:
-  // "só os que estão com a etiqueta vip", "só o que veio do Instagram". O
-  // campo de data em si NÃO entra como condição — quem o escolhe é a
-  // configuração do gatilho, logo acima.
+  // "só os que estão com a etiqueta vip", "só o que veio do Instagram".
   "lead.date_field_due": LEAD_FIELDS,
   // #1540 — gatilhos por TEMPO: o N e a direção são da CONFIGURAÇÃO do gatilho,
-  // não da condição. Como condição sobra o que a regra sempre quis filtrar —
-  // funil (via etapa/tags) e tags do contato.
+  // não da condição.
   "lead.silent_for": LEAD_FIELDS,
   "lead.stage_stale": [...LEAD_FIELDS, STAGE_FIELD],
   // #1749 — "negócio alterado". A condição própria do gatilho é "o campo X está
-  // entre os nomes que a edição mudou"; os VALORES do negócio nunca viajam no
-  // evento, e para filtrar pelo valor ATUAL valem os campos do lead (hidratados
-  // no contexto), como em qualquer gatilho de negócio.
+  // entre os nomes que a edição mudou";
   "lead.updated": [
-    { value: "event.fields", label: "Nome do campo alterado", op: "campo_alterado" },
+    { value: "event.fields", label: "Name of the changed field", op: "campo_alterado" },
     ...LEAD_FIELDS,
   ],
   // #4365 — as condições são as do CONTATO: quem monta a regra quer filtrar
@@ -238,28 +212,25 @@ export const CURATED_FIELDS: Record<TriggerEvent, CuratedField[]> = {
 
 export const OP_LABELS: Record<Op, string> = {
   eq: "é",
-  neq: "não é",
+  neq: "is not",
   contains: "contém",
-  not_contains: "não contém",
-  is_empty: "está vazio",
-  is_not_empty: "está preenchido",
-  gt: "maior que",
-  gte: "maior ou igual a",
-  lt: "menor que",
-  lte: "menor ou igual a",
+  not_contains: "doesn't contain",
+  is_empty: "is empty",
+  is_not_empty: "is filled",
+  gt: "greater than",
+  gte: "greater than or equal to",
+  lt: "less than",
+  lte: "less than or equal to",
   // #1749 — o operador pergunta ao EVENTO quais campos a edição mudou; o valor
-  // da condição é o NOME do campo (ex.: `expected_close_date`), nunca o valor
-  // dele. Só existe no gatilho "negócio alterado" — a porta recusa nos outros.
-  campo_alterado: "foi alterado",
+  // da condição é o NOME do campo (ex.:
+  campo_alterado: "was changed",
 };
 
 /**
  * Operadores que NÃO pedem valor: "está vazio" e "está preenchido" perguntam
- * pelo campo, não por um texto. A lista é a MESMA do desenho e do avaliador
- * (`OPERADORES_SEM_VALOR`, #2727) — enquanto cada tela tinha a sua cópia, o
- * desenho descartava a condição `is_empty` no save e a regra ia vazia.
+ * pelo campo, não por um texto.
  */
-const OPS_SEM_VALOR = OPERADORES_SEM_VALOR;
+const OPS_SEM_VALOR = VALUELESS_OPERATORS;
 
 /** Um nó de linha é uma condição de campo (tem `field`), não um grupo. */
 function ehLinha(no: ConditionNode): no is { field: string; op: Op; value: string } {
@@ -272,9 +243,7 @@ function emptyCondition(): ConditionRow {
 
 /**
  * O que a regra de data precisa guardar além do gatilho (#989). Os campos do
- * funil são a CHAVE (`pipelines.settings.fields[].key`), não o rótulo: é a
- * chave que endereça o valor em `crm_leads.custom_fields`, e é por ela que a
- * varredura procura.
+ * funil são a CHAVE (`pipelines.settings.fields[].key`), não o rótulo:
  */
 interface ConfigDaData {
   pipeline_id: string;
@@ -284,26 +253,17 @@ interface ConfigDaData {
 
 const DIAS_PADRAO = "7";
 
-/**
- * Sentinela dos seletores de recorte (#2483).
- *
- * O Radix recusa `SelectItem` com `value=""`, então "sem filtro" viaja como um
- * valor nomeado e vira `null` na hora de gravar (e `""` no estado, que é o
- * mesmo "todos/qualquer" da limpeza).
- */
+/** Sentinela dos seletores de recorte (#2483). */
 const TODOS_OS_FUNIS = "__todos_os_funis__";
 const QUALQUER_ETAPA = "__qualquer_etapa__";
 
 /**
  * O que os gatilhos por TEMPO (#1540) guardam além do nome deles: N dias, de
  * QUEM é o silêncio (só no `lead.silent_for`) e se a agenda protege.
- *
- * Mesmo desenho da `ConfigDaData` — o leitor é o MESMO que a varredura usa, e
- * se ele não reconhecer o que está guardado a tela não inventa nada.
  */
 interface ConfigDoTempo {
   dias: string;
-  direcao: DirecaoDoSilencio;
+  direcao: SilenceDirection;
   proteger_pela_agenda: boolean;
   /**
    * O recorte da varredura (#2483): `""` = todos os funis. A tela passou a
@@ -318,8 +278,8 @@ const QUALQUER_FONTE = "__qualquer_fonte__";
 
 export function RuleEditor({ open, onOpenChange, rule }: Props) {
   const t = useT();
-  const modulosLigados = useModulosLigados();
-  const capacidadesLigadas = useCapacidadesLigadas();
+  const modulosLigados = useEnabledModules();
+  const capacidadesLigadas = useEnabledCapabilities();
   const isEdit = !!rule;
   const [name, setName] = React.useState("");
   const [triggerEvent, setTriggerEvent] = React.useState<TriggerEvent | "">("");
@@ -340,31 +300,11 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     stage_id: "",
   });
   const [webhookSourceId, setWebhookSourceId] = React.useState(QUALQUER_FONTE);
-  /**
-   * "Dias de antecedência" do aniversário (#3726), como TEXTO.
-   *
-   * Texto porque o campo vazio precisa virar `NaN` (recusado pelo schema) e não
-   * um `0` silencioso — o mesmo cuidado dos outros N da tela. `"0"` é o
-   * comportamento histórico: avisar no próprio dia.
-   */
+  /** "Dias de antecedência" do aniversário (#3726), como TEXTO. */
   const [antecedenciaDoAniversario, setAntecedenciaDoAniversario] = React.useState("0");
-  /**
-   * "No máximo uma vez por contato" (#2974), do gatilho de contato novo.
-   *
-   * A opção é gravada LIGADA ou DESLIGADA (o schema recusa qualquer outra
-   * coisa), então o estado é booleano e o `false` também vai para a API: sem
-   * isso o `merge` do `configAoSalvarDaTela` faria um `true` guardado
-   * sobreviver, e o operador não conseguiria desligar.
-   */
+  /** "No máximo uma vez por contato" (#2974), do gatilho de contato novo. */
   const [umaVezPorContato, setUmaVezPorContato] = React.useState(false);
-  /**
-   * "Não repetir para o mesmo contato por N horas" (#2974, fatia 2), como TEXTO.
-   *
-   * Texto porque campo vazio é "sem intervalo" — `Number("")` é `0`, que viraria
-   * "não repete por zero hora" (ou seja, nada). O mesmo cuidado dos outros N da
-   * tela. A régua de leitura/gravação mora em `lib/automation/limite-por-contato`
-   * para a gaveta e o desenho não divergirem.
-   */
+  /** "Não repetir para o mesmo contato por N horas" (#2974, fatia 2), como TEXTO. */
   const [repetirAposHoras, setRepetirAposHoras] = React.useState("");
 
   const create = useCreateAutomationRule();
@@ -384,8 +324,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     setName(rule?.name ?? "");
     setTriggerEvent((rule?.trigger_event as TriggerEvent) ?? "");
     // O guardado é a lista simples (formato antigo, ≡ "todas") ou um grupo
-    // `{all|any}` (§#2727). A tela lê o grupo do TOPO; um grupo aninhado dentro
-    // dele é do modelo, não desta tela, e não é desenhado aqui.
+    // `{all|any}` (§#2727). A tela lê o grupo do TOPO;
     const guardadas: Conditions = rule?.conditions ?? [];
     const listaDoTopo = Array.isArray(guardadas) ? guardadas : (guardadas.any ?? guardadas.all ?? []);
     setModoDasCondicoes(!Array.isArray(guardadas) && Array.isArray(guardadas.any) ? "qualquer" : "todas");
@@ -401,17 +340,15 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     setUmaVezPorContato(rule?.trigger_config?.uma_vez_por_contato === true);
     // O intervalo pela MESMA régua do motor: valor guardado fora de 1..720 abre
     // como vazio, em vez de a tela mostrar um N que o motor não vai respeitar.
-    const horas = horasDoIntervaloNaConfig(rule?.trigger_config);
+    const horas = configIntervalHours(rule?.trigger_config);
     setRepetirAposHoras(horas === null ? "" : String(horas));
     // #3726 — o leitor é o MESMO da varredura. Regra antiga (sem a chave) abre
     // com 0, que é o comportamento que ela já tem no banco.
     setAntecedenciaDoAniversario(
-      String(configDoAniversario(rule?.trigger_config)?.dias_antecedencia ?? 0),
+      String(birthdayConfig(rule?.trigger_config)?.dias_antecedencia ?? 0),
     );
-    // A configuração salva volta pelo MESMO leitor que a varredura usa: se ela
-    // não reconhece o que está guardado, a tela não inventa nada e o operador
-    // reescolhe — em vez de a tela mostrar um funil que o cron ignora.
-    const guardada = configDoGatilhoDeData(rule?.trigger_config);
+    // A configuração salva volta pelo MESMO leitor que a varredura usa:
+    const guardada = dateTriggerConfig(rule?.trigger_config);
     setConfigDaData(
       guardada
         ? {
@@ -421,8 +358,8 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
           }
         : { pipeline_id: "", campo: "", dias: DIAS_PADRAO },
     );
-    const silencioGuardado = configDoSilencio(rule?.trigger_config);
-    const etapaGuardada = configDaEtapaParada(rule?.trigger_config);
+    const silencioGuardado = silenceConfig(rule?.trigger_config);
+    const etapaGuardada = staleStageConfig(rule?.trigger_config);
     const tempoGuardado = silencioGuardado ?? etapaGuardada;
     setConfigDoTempo({
       dias: tempoGuardado ? String(tempoGuardado.dias) : DIAS_PADRAO,
@@ -436,17 +373,16 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
   }, [open, rule]);
 
   // As duas condições do contato valem em QUALQUER gatilho: elas perguntam pelo
-  // contato do evento, não pelo evento. Por isso entram depois das do gatilho,
-  // e não na tabela de cada um (que é por tipo de evento).
+  // contato do evento, não pelo evento.
   const curatedFields: CuratedField[] = triggerEvent
-    ? [...CURATED_FIELDS[triggerEvent], ...CONDICOES_DO_CONTATO]
+    ? [...CURATED_FIELDS[triggerEvent], ...CONTACT_CONDITIONS]
     : [];
   const ehGatilhoDeData = triggerEvent === GATILHO_DE_DATA_DO_FUNIL;
   const ehGatilhoDeTempo =
     triggerEvent === GATILHO_SILENCIO || triggerEvent === GATILHO_ETAPA_PARADA;
   const ehGatilhoDeNovoContato = triggerEvent === "lead.created";
   const ehGatilhoDoAniversario = triggerEvent === "contact.birthday";
-  const camposDeData = camposDeDataDoNegocio(
+  const camposDeData = dealDateFields(
     (pipelinesRes?.data ?? []).find((p) => p.id === configDaData.pipeline_id)?.settings ?? null,
   );
 
@@ -489,8 +425,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
       name,
       trigger_event: triggerEvent,
       // Serializa o grupo do topo: "todas" ⇒ a lista simples (formato antigo,
-      // compatível) e "qualquer" ⇒ `{any:[…]}`. Operador sem valor não exige o
-      // campo de valor. Regra sem condição nenhuma vai como `[]` nos dois modos.
+      // compatível) e "qualquer" ⇒ `{any:[…]}`.
       conditions: (() => {
         const linhas = conditions
           .filter((c) => c.field.trim() && (OPS_SEM_VALOR.has(c.op) || c.value.trim()))
@@ -505,14 +440,9 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
       })(),
       actions,
       // `Number("")` é 0 — o que gravaria "avisar no dia" para quem não
-      // digitou nada. O campo vazio vira `NaN`, que o schema recusa com a
-      // mensagem certa em vez de aceitar um zero silencioso.
-      //
-      // As duas ramificações preservam o que a tela NÃO edita (issue #2483):
-      // o `pipeline_id`/`stage_id` gravados pela API sobrevivem ao salvar. Ver
-      // `configAoSalvarDaTela`.
+      // digitou nada.
       trigger_config: ehGatilhoDeData
-        ? configAoSalvarDaTela({
+        ? configWhenSavingFromScreen({
             gatilhoDaRegra: rule?.trigger_event,
             configDaRegra: rule?.trigger_config,
             gatilhoDaTela: triggerEvent,
@@ -523,7 +453,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
             },
           })
         : ehGatilhoDeTempo
-          ? configAoSalvarDaTela({
+          ? configWhenSavingFromScreen({
               gatilhoDaRegra: rule?.trigger_event,
               configDaRegra: rule?.trigger_config,
               gatilhoDaTela: triggerEvent,
@@ -534,8 +464,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 ...(triggerEvent === GATILHO_SILENCIO ? { direcao: configDoTempo.direcao } : {}),
                 proteger_pela_agenda: configDoTempo.proteger_pela_agenda,
                 // O recorte da varredura (#2483): a tela DESENHA e GRAVA o funil
-                // (nos dois gatilhos de tempo) e a etapa (só no de etapa
-                // parada). "" = todos/qualquer, que a API guarda como `null`.
+                // (nos dois gatilhos de tempo) e a etapa (só no de etapa …
                 pipeline_id: configDoTempo.pipeline_id || null,
                 ...(triggerEvent === GATILHO_ETAPA_PARADA
                   ? { stage_id: configDoTempo.stage_id || null }
@@ -544,20 +473,16 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
             })
           : ehGatilhoDeNovoContato
             ? (() => {
-                // Trilha idêntica à de `triggerConfigDaTela` (o desenho): o N vai
-                // pela régua compartilhada, e "sem intervalo" APAGA a chave
-                // depois do merge — omitir deixaria um `repetir_apos_horas`
-                // guardado para sempre, e o operador não teria como desligar.
-                const horas = horasDoIntervaloDaTela(repetirAposHoras, umaVezPorContato);
-                const config = configAoSalvarDaTela({
+                // Trilha idêntica à de `triggerConfigDaTela` (o desenho):
+                const horas = screenIntervalHours(repetirAposHoras, umaVezPorContato);
+                const config = configWhenSavingFromScreen({
                   gatilhoDaRegra: rule?.trigger_event,
                   configDaRegra: rule?.trigger_config,
                   gatilhoDaTela: triggerEvent,
                   configDaTela: {
                     webhook_source_id: webhookSourceId === QUALQUER_FONTE ? null : webhookSourceId,
                     // Ligado OU desligado, sempre gravado (#2974): omitir o
-                    // `false` faria o merge abaixo manter um `true` guardado e a
-                    // opção não poderia ser desligada pela tela.
+                    // `false` faria o merge abaixo manter um `true` guardado e a …
                     uma_vez_por_contato: umaVezPorContato,
                     ...(horas !== null ? { repetir_apos_horas: horas } : {}),
                   },
@@ -566,16 +491,13 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 return config;
               })()
             : ehGatilhoDoAniversario
-              ? configAoSalvarDaTela({
+              ? configWhenSavingFromScreen({
                   gatilhoDaRegra: rule?.trigger_event,
                   configDaRegra: rule?.trigger_config,
                   gatilhoDaTela: triggerEvent,
                   configDaTela: {
                     // #3726 — o N de antecedência é a ÚNICA configuração deste
-                    // gatilho. Campo vazio vira NaN, que o safeParse desta tela
-                    // recusa antes de qualquer envio, em vez de gravar 0 calado.
-                    // Pela API é outra conta: `null` NÃO é recusado — o
-                    // `configDoAniversario` o lê como 0 (no dia).
+                    // gatilho.
                     dias_antecedencia:
                       antecedenciaDoAniversario.trim() === ""
                         ? Number.NaN
@@ -583,12 +505,8 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                   },
                 })
               : // Gatilho sem configuração própria: `configDaTela` vazio devolve o
-              // que está guardado quando o gatilho não mudou — é assim que uma
-              // opção gravada pela API (o "uma vez por contato", #2974, cujo
-              // controle só é desenhado no gatilho de contato novo) sobrevive a
-              // abrir e salvar nesta gaveta em vez de sumir. Trocando o gatilho,
-              // o resultado é `{}`, como sempre foi.
-              configAoSalvarDaTela({
+              // que está guardado quando o gatilho não mudou — é assim que uma …
+              configWhenSavingFromScreen({
                 gatilhoDaRegra: rule?.trigger_event,
                 configDaRegra: rule?.trigger_config,
                 gatilhoDaTela: triggerEvent,
@@ -597,16 +515,16 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     };
     const parsed = createAutomationRuleSchema.safeParse(payload);
     if (!parsed.success) {
-      toast.error(t(parsed.error.issues[0]?.message ?? "Revise os campos da automação."));
+      toast.error(t(parsed.error.issues[0]?.message ?? "Review the automation's fields."));
       return;
     }
     try {
       if (rule) {
         await update.mutateAsync({ id: rule.id, ...parsed.data });
-        toast.success(t("Automação atualizada."));
+        toast.success(t("Automation updated."));
       } else {
         await create.mutateAsync(parsed.data);
-        toast.success(t("Automação criada — ligue quando estiver pronta."));
+        toast.success(t("Automation created — turn it on when you're ready."));
       }
       onOpenChange(false);
     } catch {
@@ -618,28 +536,28 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-3xl">
         <SheetHeader>
-          <SheetTitle>{isEdit ? t("Editar automação") : t("Nova automação")}</SheetTitle>
+          <SheetTitle>{isEdit ? t("Edit automation") : t("New automation")}</SheetTitle>
           <SheetDescription>
             {t(
-              "Monte a regra em três passos: quando algo acontece, opcionalmente confira uma condição, e então dispare uma ou mais ações.",
+              "Build the rule in three steps: when something happens, optionally check a condition, then trigger one or more actions.",
             )}
           </SheetDescription>
         </SheetHeader>
 
         <div className="mt-6 space-y-8">
           <div className="space-y-2">
-            <Label htmlFor="rule-name">{t("Nome da automação")}</Label>
+            <Label htmlFor="rule-name">{t("Automation name")}</Label>
             <Input
               id="rule-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t("Boas-vindas a contato novo")}
+              placeholder={t("Welcome to new contact")}
               maxLength={120}
             />
           </div>
 
           <section className="space-y-2">
-            <h3 className="text-lg font-semibold text-text">{t("QUANDO")}</h3>
+            <h3 className="text-lg font-semibold text-text">{t("WHEN")}</h3>
             <Select
               value={triggerEvent}
               onValueChange={(v) => {
@@ -651,10 +569,10 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
               }}
             >
               <SelectTrigger>
-                <SelectValue placeholder={t("Escolha o gatilho")} />
+                <SelectValue placeholder={t("Choose the trigger")} />
               </SelectTrigger>
               <SelectContent>
-                {TRIGGER_EVENTS.filter((ev) => gatilhoOferecido(ev, capacidadesLigadas, triggerEvent)).map((ev) => (
+                {TRIGGER_EVENTS.filter((ev) => offeredTrigger(ev, capacidadesLigadas, triggerEvent)).map((ev) => (
                   <SelectItem key={ev} value={ev}>
                     {t(TRIGGER_LABELS[ev])}
                   </SelectItem>
@@ -664,15 +582,15 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
 
             {ehGatilhoDeNovoContato ? (
               <div className="space-y-1 rounded-sm border border-border p-3">
-                <Label>{t("Fonte do formulário")}</Label>
+                <Label>{t("Form source")}</Label>
                 <Select value={webhookSourceId} onValueChange={setWebhookSourceId}>
-                  <SelectTrigger aria-label={t("Fonte do formulário")}>
-                    <SelectValue placeholder={t("Qualquer fonte")} />
+                  <SelectTrigger aria-label={t("Form source")}>
+                    <SelectValue placeholder={t("Any source")} />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value={QUALQUER_FONTE}>{t("Qualquer fonte")}</SelectItem>
+                    <SelectItem value={QUALQUER_FONTE}>{t("Any source")}</SelectItem>
                     {webhookSourceId !== QUALQUER_FONTE && !webhookSources.some((source) => source.id === webhookSourceId) ? (
-                      <SelectItem value={webhookSourceId}>{t("Fonte removida")}</SelectItem>
+                      <SelectItem value={webhookSourceId}>{t("Source removed")}</SelectItem>
                     ) : null}
                     {webhookSources.map((source) => (
                       <SelectItem key={source.id} value={source.id}>{source.name}</SelectItem>
@@ -680,7 +598,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  {t("Escolha uma fonte para limitar esta automação a um formulário. Qualquer fonte mantém o comportamento geral.")}
+                  {t("Choose a source to limit this automation to one form. Any source keeps the general behavior.")}
                 </p>
                 {/* #2974 — o limite por contato. Fica no gatilho de contato novo,
                     que é o caso relatado (o lead volta pelo mesmo anúncio e
@@ -691,10 +609,10 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     checked={umaVezPorContato}
                     onChange={(e) => setUmaVezPorContato(e.target.checked)}
                   />
-                  {t("Rodar no máximo uma vez por contato")}
+                  {t("Run at most once per contact")}
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  {t("Ligado, esta automação roda uma única vez para cada contato: se ele voltar pelo mesmo anúncio, a sequência não repete. A execução fica registrada na aba Atividade, e a próxima entrada deste contato só registra que a regra foi pulada.")}
+                  {t("When on, this automation runs only once for each contact: if they come back through the same ad, the sequence doesn't repeat. The run is recorded in the Activity tab, and this contact's next entry only records that the rule was skipped.")}
                 </p>
                 {/* #2974, fatia 2 — o intervalo mínimo. Fica AO LADO do
                     checkbox, e não numa terceira opção: são o mesmo limite por
@@ -703,7 +621,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     convivem pela tela. */}
                 <div className="mt-3 space-y-1">
                   <Label htmlFor="repetir-apos-horas">
-                    {t("Não repetir para o mesmo contato por (horas)")}
+                    {t("Don't repeat for the same contact for (hours)")}
                   </Label>
                   <Input
                     id="repetir-apos-horas"
@@ -711,15 +629,15 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     inputMode="numeric"
                     className="w-40"
                     value={repetirAposHoras}
-                    min={INTERVALO_POR_CONTATO_MIN_HORAS}
-                    max={INTERVALO_POR_CONTATO_MAX_HORAS}
+                    min={MIN_PER_CONTACT_INTERVAL_HOURS}
+                    max={MAX_PER_CONTACT_INTERVAL_HOURS}
                     disabled={umaVezPorContato}
                     onChange={(e) => setRepetirAposHoras(e.target.value)}
                   />
                   <p className="text-xs text-muted-foreground">
                     {umaVezPorContato
-                      ? t("Desligue “rodar no máximo uma vez por contato” para usar um intervalo.")
-                      : t("Deixe vazio para não ter intervalo. Com um número, a automação não repete para o mesmo contato antes de passar esse tanto de horas (1 a 720, ou seja até 30 dias). O contador é por contato e por automação, e sobrevive a reinício.")}
+                      ? t("Turn off “run at most once per contact” to use an interval.")
+                      : t("Leave empty for no interval. With a number, the automation doesn't repeat for the same contact until that many hours have passed (1 to 720, i.e. up to 30 days). The counter is per contact and per automation, and survives restarts.")}
                   </p>
                 </div>
               </div>
@@ -731,20 +649,20 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
             {ehGatilhoDoAniversario ? (
               <div className="space-y-2 rounded-sm border border-border p-3">
                 <div className="w-40 space-y-1">
-                  <Label htmlFor="dias-de-antecedencia">{t("Dias de antecedência")}</Label>
+                  <Label htmlFor="dias-de-antecedencia">{t("Days in advance")}</Label>
                   <Input
                     id="dias-de-antecedencia"
                     type="number"
                     inputMode="numeric"
                     value={antecedenciaDoAniversario}
                     min={0}
-                    max={DIAS_DE_ANTECEDENCIA_MAX}
+                    max={MAX_LEAD_TIME_DAYS}
                     onChange={(e) => setAntecedenciaDoAniversario(e.target.value)}
                   />
                 </div>
                 <p className="text-xs text-muted-foreground">
                   {t(
-                    "O aviso sai N dias antes da data de nascimento, sempre às 9h no fuso da organização. Deixe 0 para avisar no próprio dia. Cada contato recebe um aviso por ano, por automação.",
+                    "The alert goes out N days before the birth date, always at 9 a.m. in the organization's time zone. Leave 0 to alert on the day itself. Each contact receives one alert per year, per automation.",
                   )}
                 </p>
               </div>
@@ -758,23 +676,22 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
               <div className="space-y-3 rounded-sm border border-border p-3">
                 <p className="text-sm text-muted-foreground">
                   {t(
-                    "O aviso sai no dia em que faltarem N dias para a data, uma vez por negócio. Para avisar DEPOIS da data, use N negativo — -60 confirma a entrega 60 dias após o casamento.",
+                    "The alert goes out on the day N days remain until the date, once per deal. To alert AFTER the date, use a negative N — -60 confirms delivery 60 days after the wedding.",
                   )}
                 </p>
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex-1 basis-52 space-y-1">
-                    <Label>{t("Funil do campo")}</Label>
+                    <Label>{t("Pipeline for the field")}</Label>
                     <Select
                       value={configDaData.pipeline_id}
                       onValueChange={(v) =>
                         // Trocar de funil zera o campo: a chave de um funil não
-                        // existe no outro, e manter a antiga seria gravar uma
-                        // regra que não acha o valor.
+                        // existe no outro, e manter a antiga seria gravar uma …
                         setConfigDaData((prev) => ({ ...prev, pipeline_id: v, campo: "" }))
                       }
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder={t("Escolha o funil")} />
+                        <SelectValue placeholder={t("Choose the pipeline")} />
                       </SelectTrigger>
                       <SelectContent>
                         {(pipelinesRes?.data ?? []).map((pipeline) => (
@@ -787,14 +704,14 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                   </div>
 
                   <div className="flex-1 basis-52 space-y-1">
-                    <Label>{t("Campo de data")}</Label>
+                    <Label>{t("Date field")}</Label>
                     <Select
                       value={configDaData.campo}
                       onValueChange={(v) => setConfigDaData((prev) => ({ ...prev, campo: v }))}
                       disabled={camposDeData.length === 0}
                     >
                       <SelectTrigger>
-                        <SelectValue placeholder={t("Escolha o campo")} />
+                        <SelectValue placeholder={t("Choose the field")} />
                       </SelectTrigger>
                       <SelectContent>
                         {camposDeData.map((campo) => (
@@ -807,14 +724,14 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                   </div>
 
                   <div className="w-40 space-y-1">
-                    <Label htmlFor="dias-da-data">{t("Faltam N dias")}</Label>
+                    <Label htmlFor="dias-da-data">{t("N days left")}</Label>
                     <Input
                       id="dias-da-data"
                       type="number"
                       inputMode="numeric"
                       value={configDaData.dias}
-                      min={DIAS_MIN}
-                      max={DIAS_MAX}
+                      min={MIN_DAYS}
+                      max={MAX_DAYS}
                       onChange={(e) =>
                         setConfigDaData((prev) => ({ ...prev, dias: e.target.value }))
                       }
@@ -824,7 +741,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 {configDaData.pipeline_id && camposDeData.length === 0 ? (
                   <p className="text-xs text-muted-foreground">
                     {t(
-                      "Este funil ainda não tem campo de data. Cadastre um em Funis → Campos personalizados para poder escolhê-lo aqui.",
+                      "This pipeline doesn't have a date field yet. Add one in Pipelines → Custom fields so you can choose it here.",
                     )}
                   </p>
                 ) : null}
@@ -840,15 +757,15 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                 <p className="text-sm text-muted-foreground">
                   {triggerEvent === GATILHO_SILENCIO
                     ? t(
-                        "O lembrete sai quando se passarem N dias sem mensagem na direção escolhida. Chegando mensagem nova, o relógio zera — e um novo silêncio de N dias gera outro lembrete. Nada é enviado ao cliente.",
+                        "The reminder goes out once N days pass with no message in the chosen direction. When a new message arrives, the clock resets — and another N-day silence generates another reminder. Nothing is sent to the client.",
                       )
                     : t(
-                        "O lembrete sai quando se passarem N dias com o card na mesma etapa. Mudando a etapa, o relógio zera. Nada é enviado ao cliente.",
+                        "The reminder goes out once the card has spent N days in the same stage. Changing the stage resets the clock. Nothing is sent to the client.",
                       )}
                 </p>
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="w-40 space-y-1">
-                    <Label htmlFor="dias-do-tempo">{t("Depois de N dias")}</Label>
+                    <Label htmlFor="dias-do-tempo">{t("After N days")}</Label>
                     <Input
                       id="dias-do-tempo"
                       type="number"
@@ -864,28 +781,28 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
 
                   {triggerEvent === GATILHO_SILENCIO ? (
                     <div className="flex-1 basis-52 space-y-1">
-                      <Label>{t("Silêncio de")}</Label>
+                      <Label>{t("Silence of")}</Label>
                       <Select
                         value={configDoTempo.direcao}
                         onValueChange={(v) =>
                           setConfigDoTempo((prev) => ({
                             ...prev,
-                            direcao: v as DirecaoDoSilencio,
+                            direcao: v as SilenceDirection,
                           }))
                         }
                       >
                         <SelectTrigger>
-                          <SelectValue placeholder={t("De quem é o silêncio")} />
+                          <SelectValue placeholder={t("Whose silence it is")} />
                         </SelectTrigger>
                         <SelectContent>
-                          {DIRECOES_DO_SILENCIO.map((direcao) => (
+                          {SILENCE_DIRECTIONS.map((direcao) => (
                             <SelectItem key={direcao} value={direcao}>
                               {t(
                                 direcao === "da_equipe"
-                                  ? "Da equipe (nós não falamos)"
+                                  ? "From the team (we didn't reply)"
                                   : direcao === "do_cliente"
-                                    ? "Do cliente (ele não respondeu)"
-                                    : "De qualquer um",
+                                    ? "From the customer (they didn't reply)"
+                                    : "From anyone",
                               )}
                             </SelectItem>
                           ))}
@@ -901,7 +818,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     `null` que a API já grava. */}
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="flex-1 basis-52 space-y-1">
-                    <Label>{t("Funil")}</Label>
+                    <Label>{t("Pipeline")}</Label>
                     <Select
                       value={configDoTempo.pipeline_id || TODOS_OS_FUNIS}
                       onValueChange={(v) =>
@@ -914,11 +831,11 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         }))
                       }
                     >
-                      <SelectTrigger aria-label={t("Funil")}>
-                        <SelectValue placeholder={t("Todos os funis")} />
+                      <SelectTrigger aria-label={t("Pipeline")}>
+                        <SelectValue placeholder={t("All pipelines")} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={TODOS_OS_FUNIS}>{t("Todos os funis")}</SelectItem>
+                        <SelectItem value={TODOS_OS_FUNIS}>{t("All pipelines")}</SelectItem>
                         {(pipelinesRes?.data ?? []).map((pipeline) => (
                           <SelectItem key={pipeline.id} value={pipeline.id}>
                             {pipeline.name}
@@ -930,7 +847,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
 
                   {triggerEvent === GATILHO_ETAPA_PARADA ? (
                     <div className="flex-1 basis-52 space-y-1">
-                      <Label>{t("Etapa")}</Label>
+                      <Label>{t("Stage")}</Label>
                       <Select
                         value={configDoTempo.stage_id || QUALQUER_ETAPA}
                         onValueChange={(v) =>
@@ -941,11 +858,11 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         }
                         disabled={!configDoTempo.pipeline_id}
                       >
-                        <SelectTrigger aria-label={t("Etapa")}>
-                          <SelectValue placeholder={t("Qualquer etapa")} />
+                        <SelectTrigger aria-label={t("Stage")}>
+                          <SelectValue placeholder={t("Any stage")} />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={QUALQUER_ETAPA}>{t("Qualquer etapa")}</SelectItem>
+                          <SelectItem value={QUALQUER_ETAPA}>{t("Any stage")}</SelectItem>
                           {etapasDoTempo.map((etapa) => (
                             <SelectItem key={etapa.id} value={etapa.id}>
                               {etapa.name}
@@ -968,20 +885,20 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       }))
                     }
                   />
-                  {t("Não gerar lembrete quando o cliente tiver compromisso marcado")}
+                  {t("Don't generate a reminder when the client has an appointment scheduled")}
                 </label>
               </div>
             ) : null}
           </section>
 
           <section className="space-y-3">
-            <h3 className="text-lg font-semibold text-text">{t("SE (opcional)")}</h3>
+            <h3 className="text-lg font-semibold text-text">{t("IF (optional)")}</h3>
             {/* #2727 — o grupo do TOPO: "todas" combina por E (a lista simples,
                 o formato de sempre) e "qualquer uma" grava `{any:[…]}`. */}
             {conditions.length > 0 ? (
               <div className="flex flex-wrap items-center gap-2">
                 <Label className="text-sm text-muted-foreground">
-                  {t("Combinar as condições por")}
+                  {t("Combine the conditions by")}
                 </Label>
                 <Select
                   value={modoDasCondicoes}
@@ -991,16 +908,15 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="todas">{t("Todas as condições")}</SelectItem>
-                    <SelectItem value="qualquer">{t("Qualquer uma das condições")}</SelectItem>
+                    <SelectItem value="todas">{t("All conditions")}</SelectItem>
+                    <SelectItem value="qualquer">{t("Any of the conditions")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
             ) : null}
             {conditions.map((cond, idx) => {
               // Linha nova (campo vazio) começa no modo curado — o avançado é
-              // escape p/ quem sabe o path; só cai nele sozinho ao EDITAR uma
-              // regra cujo campo salvo não está na lista curada.
+              // escape p/ quem sabe o path;
               const isAdvanced =
                 advancedRows[idx] ??
                 (cond.field !== "" && !curatedFields.some((f) => f.value === cond.field));
@@ -1013,7 +929,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         className="flex-1 basis-40"
                         value={cond.field}
                         onChange={(e) => updateCondition(idx, { field: e.target.value })}
-                        placeholder={t("ex: lead.custom_fields.minha_chave")}
+                        placeholder={t("e.g.: lead.custom_fields.my_key")}
                       />
                     ) : (
                       <Select
@@ -1021,10 +937,8 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         onValueChange={(v) => {
                           const f = curatedFields.find((cf) => cf.value === v);
                           // Condição do contato nasce com um valor que a porta
-                          // aceita ("sim"), senão a linha recém-escolhida seria
-                          // recusada por "escolha sim ou não" antes de a pessoa
-                          // tocar no campo de valor.
-                          const padrao = valorPadraoDoCampo(v, cond.value);
+                          // aceita ("sim"), senão a linha recém-escolhida seria …
+                          const padrao = fieldDefaultValue(v, cond.value);
                           updateCondition(idx, {
                             field: v,
                             op: f?.op ?? "eq",
@@ -1033,7 +947,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         }}
                       >
                         <SelectTrigger className="flex-1 basis-40">
-                          <SelectValue placeholder={t("Campo")} />
+                          <SelectValue placeholder={t("Field")} />
                         </SelectTrigger>
                         <SelectContent>
                           {curatedFields.map((f) => (
@@ -1053,38 +967,38 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       </SelectTrigger>
                       <SelectContent>
                         {(Object.keys(OP_LABELS) as Op[])
-                          .filter((op) => operadorCabeNoCampo(op, cond.field))
+                          .filter((op) => isOperatorValidForField(op, cond.field))
                           .map((op) => (
                           <SelectItem key={op} value={op}>
                             {/* Em campo de lista, `contains` é pertinência: o
                                 rótulo diz o que o motor faz. No modo avançado
                                 (path digitado à mão) não há campo curado, então
                                 o rótulo genérico continua. */}
-                            {t(curated?.lista && op === "contains" ? "tem a tag" : OP_LABELS[op])}
+                            {t(curated?.lista && op === "contains" ? "has the tag" : OP_LABELS[op])}
                           </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                     {OPS_SEM_VALOR.has(cond.op) ? null : curated?.kind === "stage" ? (
-                      <EtapaDeQualquerFunil
+                      <StageFromAnyPipeline
                         value={cond.value}
                         onChange={(v) => updateCondition(idx, { value: v })}
                       />
                     ) : curated?.kind === "sim_nao" ? (
-                      <ValorDaCondicaoDoContato
+                      <ContactConditionValue
                         campo={cond.field}
                         valor={cond.value}
                         onChange={(v) => updateCondition(idx, { value: v })}
                       />
                     ) : cond.op === "campo_alterado" ? (
                       <Select value={cond.value} onValueChange={(v) => updateCondition(idx, { value: v })}>
-                        <SelectTrigger className="flex-1 basis-40" aria-label={t("Campo do negócio")}>
-                          <SelectValue placeholder={t("Escolha o campo")} />
+                        <SelectTrigger className="flex-1 basis-40" aria-label={t("Deal field")}>
+                          <SelectValue placeholder={t("Choose the field")} />
                         </SelectTrigger>
                         <SelectContent>
-                          {Object.keys(CAMPOS_ALTERAVEIS_DO_NEGOCIO).map((nome) => (
+                          {Object.keys(CHANGEABLE_DEAL_FIELDS).map((nome) => (
                             <SelectItem key={nome} value={nome}>
-                              {t(rotuloDoCampoAlterado(nome))}
+                              {t(changedFieldLabel(nome))}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -1094,7 +1008,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                         className="flex-1 basis-40"
                         value={cond.value}
                         onChange={(e) => updateCondition(idx, { value: e.target.value })}
-                        placeholder={t("Valor")}
+                        placeholder={t("Value")}
                       />
                     )}
                     <Button
@@ -1102,7 +1016,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       variant="ghost"
                       size="icon"
                       onClick={() => removeCondition(idx)}
-                      aria-label={t("Remover condição")}
+                      aria-label={t("Remove condition")}
                     >
                       <Trash />
                     </Button>
@@ -1114,7 +1028,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       setAdvancedRows((prev) => ({ ...prev, [idx]: !isAdvanced }))
                     }
                   >
-                    {isAdvanced ? t("usar campo da lista") : t("usar campo avançado")}
+                    {isAdvanced ? t("use field from list") : t("use advanced field")}
                   </button>
                 </div>
               );
@@ -1125,12 +1039,12 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
               onClick={addCondition}
               disabled={!triggerEvent || conditions.length >= 10}
             >
-              <Plus /> {t("Adicionar condição")}
+              <Plus /> {t("Add condition")}
             </Button>
           </section>
 
           <section className="space-y-3">
-            <h3 className="text-lg font-semibold text-text">{t("ENTÃO")}</h3>
+            <h3 className="text-lg font-semibold text-text">{t("THEN")}</h3>
             {actions.map((action, idx) => (
               <div key={idx} className="space-y-3 rounded-sm border border-border p-3">
                 <div className="flex items-center justify-between">
@@ -1142,7 +1056,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       size="icon"
                       disabled={idx === 0}
                       onClick={() => moveAction(idx, -1)}
-                      aria-label={t("Mover ação para cima")}
+                      aria-label={t("Move action up")}
                     >
                       <CaretUp />
                     </Button>
@@ -1152,7 +1066,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       size="icon"
                       disabled={idx === actions.length - 1}
                       onClick={() => moveAction(idx, 1)}
-                      aria-label={t("Mover ação para baixo")}
+                      aria-label={t("Move action down")}
                     >
                       <CaretDown />
                     </Button>
@@ -1161,7 +1075,7 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
                       variant="ghost"
                       size="icon"
                       onClick={() => removeAction(idx)}
-                      aria-label={t("Remover ação")}
+                      aria-label={t("Remove action")}
                     >
                       <Trash />
                     </Button>
@@ -1181,14 +1095,14 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
               disabled={actions.length >= 10}
             >
               <SelectTrigger>
-                <SelectValue placeholder={t("Adicionar ação")} />
+                <SelectValue placeholder={t("Add action")} />
               </SelectTrigger>
               <SelectContent>
                 {/* Os gatilhos de ganho/perda/reabertura/responsável não oferecem
                     as ações que regravam o lead: fechariam laço (#1528). */}
                 {(Object.keys(ACTION_LABELS) as ActionType[])
-                  .filter((actionType) => !acoesQueFechamLaco(triggerEvent, [{ type: actionType }]).length)
-                  .filter((actionType) => acaoOferecida(actionType, modulosLigados))
+                  .filter((actionType) => !actionsThatCloseLoop(triggerEvent, [{ type: actionType }]).length)
+                  .filter((actionType) => offeredAction(actionType, modulosLigados))
                   .map((actionType) => (
                     <SelectItem key={actionType} value={actionType}>
                       {t(ACTION_LABELS[actionType])}
@@ -1200,16 +1114,16 @@ export function RuleEditor({ open, onOpenChange, rule }: Props) {
 
           {!isEdit ? (
             <p className="rounded-sm border border-border bg-muted p-3 text-sm text-muted-foreground">
-              {t("A automação nasce pausada. Revise e ligue quando estiver pronta.")}
+              {t("The automation starts paused. Review it and turn it on when you're ready.")}
             </p>
           ) : null}
 
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="button" onClick={onSubmit} disabled={saving}>
-              {saving ? t("Salvando…") : isEdit ? t("Salvar alterações") : t("Criar automação")}
+              {saving ? t("Saving…") : isEdit ? t("Save changes") : t("Create automation")}
             </Button>
           </div>
         </div>

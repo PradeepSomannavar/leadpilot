@@ -1,85 +1,75 @@
-/**
- * Ajudante da integração com MySQL de verdade.
- *
- * Cada arquivo de teste cria o próprio banco (`novoBanco`) e o apaga no fim. O
- * usuário `root` do serviço é o único que cria banco/usuário; os usuários de
- * teste (`criarUsuario`) nascem com a concessão que o caso quer medir.
- *
- * `registrar` escreve a MEDIÇÃO no resumo do job (`$GITHUB_STEP_SUMMARY`) e no
- * log: é de lá que a sessão do Claude lê o que o servidor de fato fez.
- */
 import { randomUUID } from "node:crypto";
 import { appendFileSync } from "node:fs";
 
 import mysql from "mysql2/promise";
 
-import type { ConexaoExterna, ModoTls } from "@/lib/external-db/types";
+import type { ExternalConnection, ModoTls } from "@/lib/external-db/types";
 
 export const HOST = process.env.MYSQL_TEST_HOST ?? "127.0.0.1";
-export const PORTA = Number(process.env.MYSQL_TEST_PORT ?? "3306");
-export const SENHA_ROOT = process.env.MYSQL_TEST_ROOT_PASSWORD ?? "";
+export const PORT = Number(process.env.MYSQL_TEST_PORT ?? "3306");
+export const ROOT_PASSWORD = process.env.MYSQL_TEST_ROOT_PASSWORD ?? "";
 
 export type Root = Awaited<ReturnType<typeof mysql.createConnection>>;
 
-export async function conectarComoRoot(): Promise<Root> {
+export async function connectAsRoot(): Promise<Root> {
   return mysql.createConnection({
     host: HOST,
-    port: PORTA,
+    port: PORT,
     user: "root",
-    password: SENHA_ROOT,
+    password: ROOT_PASSWORD,
     ssl: { rejectUnauthorized: false },
     multipleStatements: false,
   });
 }
 
-export function sufixo(): string {
+export function suffix(): string {
   return randomUUID().replace(/-/g, "").slice(0, 8);
 }
 
-export async function novoBanco(root: Root, prefixo: string): Promise<string> {
-  const nome = `${prefixo}_${sufixo()}`;
-  await root.query(`create database \`${nome}\` character set utf8mb4`);
-  return nome;
+export async function createDatabase(root: Root, prefix: string): Promise<string> {
+  const name = `${prefix}_${suffix()}`;
+  await root.query(`create database \`${name}\` character set utf8mb4`);
+  return name;
 }
 
-export async function apagarBanco(root: Root, nome: string): Promise<void> {
-  await root.query(`drop database if exists \`${nome}\``).catch(() => undefined);
+export async function dropDatabase(root: Root, name: string): Promise<void> {
+  await root.query(`drop database if exists \`${name}\``).catch(() => undefined);
 }
 
-export interface UsuarioDeTeste {
+export interface TestUser {
   usuario: string;
   senha: string;
 }
 
-/** Cria um usuário com UMA concessão (ex.: "select on `banco`.`v`"). */
-export async function criarUsuario(root: Root, concessao: string): Promise<UsuarioDeTeste> {
-  const usuario = `u_${sufixo()}`;
-  const senha = `S3nha-${sufixo()}`;
-  await root.query(`create user '${usuario}'@'%' identified by '${senha}'`);
-  await root.query(`grant ${concessao} to '${usuario}'@'%'`);
-  return { usuario, senha };
+
+export async function createUser(root: Root, grant: string): Promise<TestUser> {
+  const user = `u_${suffix()}`;
+  const password = `S3nha-${suffix()}`;
+  await root.query(`create user '${user}'@'%' identified by '${password}'`);
+  await root.query(`grant ${grant} to '${user}'@'%'`);
+  return { usuario: user, senha: password };
 }
 
-export async function apagarUsuario(root: Root, u: UsuarioDeTeste): Promise<void> {
+export async function dropUser(root: Root, u: TestUser): Promise<void> {
   await root.query(`drop user if exists '${u.usuario}'@'%'`).catch(() => undefined);
 }
 
-/** A `ConexaoExterna` de um banco de teste, com o usuário e o modo TLS pedidos. */
-export function conexaoDe(
-  banco: string,
-  extra: Partial<ConexaoExterna> & { usuario?: UsuarioDeTeste; sslMode?: ModoTls } = {},
-): ConexaoExterna {
-  const { usuario, ...resto } = extra;
+
+export function connectionFor(
+  database: string,
+  extra: Partial<ExternalConnection> & { usuario?: TestUser; sslMode?: ModoTls } = {},
+): ExternalConnection {
+  const { usuario: user, ...rest } = extra;
   return {
-    id: `integracao-${sufixo()}`,
+    id: `integracao-${suffix()}`,
     organizationId: "org-integracao",
     dbType: "mysql",
     label: "MySQL de integração",
     host: HOST,
-    port: PORTA,
-    database: banco,
-    username: usuario?.usuario ?? "root",
-    password: usuario?.senha ?? SENHA_ROOT,
+    port: PORT,
+    database: database,
+    username: user?.usuario ?? "root",
+    password: user?.senha ?? ROOT_PASSWORD,
     sslMode: "require",
     maxRows: 200,
     maxFilters: 20,
@@ -88,26 +78,26 @@ export function conexaoDe(
     sourceMode: "all",
     fontes: [],
     versao: "integracao",
-    ...resto,
+    ...rest,
   };
 }
 
-/** Uma medição: vai para o resumo do job e para o log. NÃO é afirmação. */
-export function registrar(id: string, texto: string): void {
-  const linha = `- **${id}** — ${texto}`;
-  console.info(`[medicao] ${linha}`);
-  const resumo = process.env.GITHUB_STEP_SUMMARY;
-  if (resumo) {
+
+export function record(id: string, text: string): void {
+  const row = `- **${id}** — ${text}`;
+  console.info(`[medicao] ${row}`);
+  const summary = process.env.GITHUB_STEP_SUMMARY;
+  if (summary) {
     try {
-      appendFileSync(resumo, `${linha}\n`);
+      appendFileSync(summary, `${row}\n`);
     } catch {
-      // sem resumo (execução local ou arquivo travado): o log basta.
+      // no summary (local run or locked file): the log is enough.
     }
   }
 }
 
-export function erroCurto(err: unknown): string {
+export function shortError(err: unknown): string {
   const e = err as { code?: string; errno?: number; message?: string };
-  const codigo = [e.code, e.errno].filter((x) => x !== undefined).join("/");
-  return `${codigo || "erro"}: ${(e.message ?? String(err)).split("\n", 1)[0]!.slice(0, 160)}`;
+  const code = [e.code, e.errno].filter((x) => x !== undefined).join("/");
+  return `${code || "erro"}: ${(e.message ?? String(err)).split("\n", 1)[0]!.slice(0, 160)}`;
 }

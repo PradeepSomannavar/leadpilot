@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ModuloDeEnv from "@/lib/env";
-import type * as ModuloDaLeitura from "@/lib/messaging/media/leitura-adiada";
+import type * as ModuloDaLeitura from "@/lib/messaging/media/read-deferred";
 
 const uploadMock = vi.fn();
 const updateEqMock = vi.fn();
@@ -11,8 +11,8 @@ const messageRow = {
   organization_id: "org1",
   conversation_id: "conv1",
   channel_session_id: "channel1",
-  // Os casos de sempre não dizem o tipo: a trava da foto (abaixo) só alcança
-  // quem diz `image`, e eles continuam exercitando o caminho de antes.
+
+
   type: undefined as string | undefined,
   media_url: "http://localhost:3030/api/files/abc.jpg" as string | null,
   media_mime: "image/jpeg",
@@ -20,11 +20,11 @@ const messageRow = {
   metadata: { raw_type: "image" } as Record<string, unknown>,
 };
 
-// A trava "foto só com leitor": o knob, a pergunta por organização e o pool
-// que o worker entrega a ela.
-const leitor = vi.hoisted(() => ({
+
+
+const reader = vi.hoisted(() => ({
   knob: "always",
-  haLeitorMock: vi.fn(async (..._args: unknown[]) => true),
+  haLeitorMock: vi.fn(async (...argsLocal: unknown[]) => true),
   pool: { query: async () => ({ rows: [] }) },
   falhaNaTrava: false,
   redigidaNaTrava: false,
@@ -35,23 +35,20 @@ vi.mock("@/lib/env", async (importOriginal) => {
     env: {
       ...real.env,
       get MEDIA_VISION_WITHOUT_READER() {
-        return leitor.knob;
+        return reader.knob;
       },
     },
   };
 });
-vi.mock("@/lib/messaging/media/leitura-adiada", async (importOriginal) => ({
+vi.mock("@/lib/messaging/media/read-deferred", async (importOriginal) => ({
   ...(await importOriginal<typeof ModuloDaLeitura>()),
-  haLeitorDaDescricao: (...args: unknown[]) => leitor.haLeitorMock(...args),
+  hasDescriptionReader: (...args: unknown[]) => reader.haLeitorMock(...args),
 }));
-vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => leitor.pool }));
+vi.mock("@/lib/agent-engine/db/request-pool", () => ({ getRequestPool: () => reader.pool }));
 
-// Grupo nunca deriva (Task 8, controller A): a IA não serve grupos, e a
-// derivação (visão/transcrição paga) não pode ser pedida para eles.
+
+
 const conversationRow = { is_group: false };
-// Fixture de erro (fix round 1, ruling do controller): leitura de
-// `conversations.is_group` que falha — o worker precisa fechar FECHADO
-// (não deriva) em vez de assumir `is_group: false` por omissão.
 let conversationReadError: { message: string } | null = null;
 let sessionReadError: { message: string } | null = null;
 let sessionExists = true;
@@ -63,15 +60,9 @@ vi.mock("@/lib/logger", () => ({
 
 vi.mock("@/lib/supabase/admin", () => ({
   createAdminClient: () => ({
-    // Três consultas agora, cada uma com um encadeamento diferente: a mensagem
-    // casa por `id` + `organization_id` (dois `eq`), a SESSÃO casa só por `id`
-    // (um `eq`), a CONVERSA casa por `id` + `organization_id` (dois `eq`,
-    // igual à mensagem). O dublê responde pela TABELA porque, sem isso, a
-    // consulta da sessão receberia a linha da mensagem — e o worker cairia em
-    // "canal sem mídia" achando que a sessão não existe.
-    from: (tabela: string) => ({
+    from: (table: string) => ({
       select: () => {
-        if (tabela === "conversations") {
+        if (table === "conversations") {
           return {
             eq: () => ({
               eq: () => ({
@@ -84,7 +75,7 @@ vi.mock("@/lib/supabase/admin", () => ({
           };
         }
         const resolvido = {
-          maybeSingle: async () => tabela === "channel_sessions"
+          maybeSingle: async () => table === "channel_sessions"
             ? { data: sessionReadError || !sessionExists ? null : sessionRow, error: sessionReadError }
             : { data: messageRow, error: null },
         };
@@ -92,18 +83,18 @@ vi.mock("@/lib/supabase/admin", () => ({
       },
       update: (patch: Record<string, unknown>) => {
         updateEqMock(patch);
-        const naTrava = patch.media_derived_status === "skipped";
-        const falha = leitor.falhaNaTrava && naTrava;
-        // Anonimizada entre o upload e a trava: o filtro do corpo redigido não casa nada.
-        const linhas = leitor.redigidaNaTrava && naTrava ? [] : [{ id: "msg1" }];
+        const inLock = patch.media_derived_status === "skipped";
+        const failure = reader.falhaNaTrava && inLock;
+
+        const rows = reader.redigidaNaTrava && inLock ? [] : [{ id: "msg1" }];
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const cadeia: any = {
-          eq: () => cadeia,
-          filter: () => cadeia,
+        const chain: any = {
+          eq: () => chain,
+          filter: () => chain,
           select: async () =>
-            falha ? { data: null, error: { message: "conexão caiu" } } : { data: linhas, error: null },
+            failure ? { data: null, error: { message: "conexão caiu" } } : { data: rows, error: null },
         };
-        return cadeia;
+        return chain;
       },
     }),
     storage: { from: () => ({ upload: uploadMock }) },
@@ -111,14 +102,6 @@ vi.mock("@/lib/supabase/admin", () => ({
   }),
 }));
 
-/**
- * A sessão que o worker resolve para escolher QUEM baixa.
- *
- * `provider: "waha"` mantém este arquivo exercitando o mesmo caminho de sempre —
- * o que muda é que agora ele passa pelo adapter em vez de chamar o transporte
- * fixo. Se o dublê não existisse, o worker sairia em "canal sem mídia" e todos
- * os casos abaixo passariam por AUSÊNCIA.
- */
 const sessionRow = {
   provider: "waha",
   waha_session_name: "default",
@@ -132,7 +115,7 @@ vi.mock("@/lib/messaging/media/waha-source", () => ({
 
 import { persistMessageMedia } from "@/workers/media-persist-worker";
 import { fetchWahaMedia } from "@/lib/messaging/media/waha-source";
-import { adiarSemLeitorLigado, MOTIVO_SEM_LEITOR } from "@/lib/messaging/media/leitura-adiada";
+import { isDeferWithoutReaderEnabled, NO_READER_REASON } from "@/lib/messaging/media/read-deferred";
 
 function eventRow(attempts = 0) {
   return {
@@ -157,9 +140,9 @@ describe("persistMessageMedia", () => {
     messageRow.media_url = "http://localhost:3030/api/files/abc.jpg";
     messageRow.metadata = { raw_type: "image" };
     messageRow.type = undefined;
-    leitor.knob = "always";
-    leitor.haLeitorMock.mockReset().mockResolvedValue(true);
-    leitor.falhaNaTrava = false;
+    reader.knob = "always";
+    reader.haLeitorMock.mockReset().mockResolvedValue(true);
+    reader.falhaNaTrava = false;
     conversationRow.is_group = false;
     conversationReadError = null;
     sessionReadError = null;
@@ -171,7 +154,7 @@ describe("persistMessageMedia", () => {
     });
   });
 
-  it("baixa, sobe pro bucket e atualiza a mensagem", async () => {
+  it("download, upload to the bucket and update the message", async () => {
     const result = await persistMessageMedia(eventRow());
     expect(result.status).toBe("ok");
     expect(uploadMock).toHaveBeenCalledWith(
@@ -192,7 +175,7 @@ describe("persistMessageMedia", () => {
     );
   });
 
-  it("1:1 (controle): persiste E pede derivação", async () => {
+  it("1:1 (control): persists AND asks for derivation", async () => {
     conversationRow.is_group = false;
     const result = await persistMessageMedia(eventRow());
     expect(result.status).toBe("ok");
@@ -203,7 +186,7 @@ describe("persistMessageMedia", () => {
     );
   });
 
-  it("histórico importado (#999): guarda no storage mas NÃO pede derivação (sem visão/transcrição paga)", async () => {
+  it("imported history (#999): saves in storage but DOES NOT request derivation (no vision/paid transcription)", async () => {
     messageRow.metadata = { raw_type: "image", historico_importado: "true" };
     const result = await persistMessageMedia(eventRow());
     expect(result.status).toBe("ok");
@@ -220,7 +203,7 @@ describe("persistMessageMedia", () => {
     );
   });
 
-  it("grupo: persiste mas NÃO pede derivação (a IA não serve grupos)", async () => {
+  it("group: persists but DOES NOT ask for derivation (AI does not serve groups)", async () => {
     conversationRow.is_group = true;
     const result = await persistMessageMedia(eventRow());
     expect(result.status).toBe("ok");
@@ -234,12 +217,12 @@ describe("persistMessageMedia", () => {
     );
   });
 
-  it("erro ao ler conversations.is_group: fecha FECHADO — NÃO pede derivação, avisa com organização/conversa/causa", async () => {
+  it("error reading conversations.is_group: close CLOSED — DOES NOT ask for a derivation, warns with organization/conversation/cause", async () => {
     conversationReadError = { message: "conexão recusada" };
     const result = await persistMessageMedia(eventRow());
     expect(result.status).toBe("ok");
     expect(uploadMock).toHaveBeenCalled();
-    // A mídia continua persistida mesmo sem saber se a conversa é de grupo.
+
     expect(updateEqMock).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: expect.objectContaining({ media_status: "stored" }) }),
     );
@@ -257,9 +240,9 @@ describe("persistMessageMedia", () => {
     );
   });
 
-  it("mídia apagada pela retenção (#1534): pula com o motivo real e não baixa de novo", async () => {
-    // A poda anula `media_url` E `media_storage_path` e marca `expired`. Sem a
-    // guarda ANTES do `!media_url`, o detalhe diria "no media_url".
+  it("media deleted by retention (#1534): skips with the real reason and does not download again", async () => {
+
+
     messageRow.media_url = null;
     messageRow.metadata = { raw_type: "image", media_status: "expired" };
     vi.mocked(fetchWahaMedia).mockClear();
@@ -269,21 +252,21 @@ describe("persistMessageMedia", () => {
     expect(uploadMock).not.toHaveBeenCalled();
   });
 
-  it("pula mensagem já persistida (idempotência)", async () => {
+  it("skip already persisted message (idempotency)", async () => {
     messageRow.media_storage_path = "org1/conv1/msg1.jpg";
     const result = await persistMessageMedia(eventRow());
     expect(result.status).toBe("skipped");
     expect(uploadMock).not.toHaveBeenCalled();
   });
 
-  it("retorna error em falha de download com poucas tentativas, sem marcar failed", async () => {
+  it("returns error on download failure with few attempts, without marking failed", async () => {
     vi.mocked(fetchWahaMedia).mockRejectedValue(new Error("waha_media_503"));
     const result = await persistMessageMedia(eventRow(1));
     expect(result.status).toBe("error");
     expect(updateEqMock).not.toHaveBeenCalled();
   });
 
-  it("falha ao ler a sessão permite retry sem declarar que o canal não tem mídia", async () => {
+  it("failure to read session allows retry without declaring channel has no media", async () => {
     sessionReadError = { message: "connection reset ao consultar a sessão" };
     const result = await persistMessageMedia(eventRow());
 
@@ -295,7 +278,7 @@ describe("persistMessageMedia", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
-  it("última falha ao ler a sessão marca failed antes de o dreno desistir", async () => {
+  it("last failure to read session marks failed before drain gives up", async () => {
     sessionReadError = { message: "connection reset ao consultar a sessão" };
     const result = await persistMessageMedia(eventRow(4));
 
@@ -312,7 +295,7 @@ describe("persistMessageMedia", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
-  it("sessão ausente sem erro continua sendo canal sem mídia de entrada", async () => {
+  it("missing session without error continues to be channel without input media", async () => {
     sessionExists = false;
     const result = await persistMessageMedia(eventRow());
 
@@ -323,25 +306,25 @@ describe("persistMessageMedia", () => {
     expect(rpcMock).not.toHaveBeenCalled();
   });
 
-  it("a tentativa seguinte persiste a mídia quando a leitura da sessão se recupera", async () => {
+  it("the next attempt persists the media when the session read recovers", async () => {
     sessionReadError = { message: "connection reset ao consultar a sessão" };
-    const primeira = await persistMessageMedia(eventRow());
-    const escritasDuranteFalha = updateEqMock.mock.calls.slice();
+    const first = await persistMessageMedia(eventRow());
+    const writesDuringFailure = updateEqMock.mock.calls.slice();
     sessionReadError = null;
-    const segunda = await persistMessageMedia(eventRow(1));
+    const second = await persistMessageMedia(eventRow(1));
 
-    expect(segunda.status).toBe("ok");
+    expect(second.status).toBe("ok");
     expect(fetchWahaMedia).toHaveBeenCalledTimes(1);
     expect(uploadMock).toHaveBeenCalledTimes(1);
     expect(rpcMock).toHaveBeenCalledWith("emit_event", expect.objectContaining({
       p_event_type: "media.derive_requested",
       p_entity_id: "msg1",
     }));
-    expect(primeira.status).toBe("error");
-    expect(escritasDuranteFalha).toEqual([]);
+    expect(first.status).toBe("error");
+    expect(writesDuringFailure).toEqual([]);
   });
 
-  it("marca failed quando o download falha na última tentativa (drain dead-letra em seguida)", async () => {
+  it("mark failed when the download fails on the last attempt (drain dead-letter then)", async () => {
     vi.mocked(fetchWahaMedia).mockRejectedValue(new Error("waha_media_503"));
     const result = await persistMessageMedia(eventRow(4));
     expect(result.status).toBe("error");
@@ -350,7 +333,7 @@ describe("persistMessageMedia", () => {
     );
   });
 
-  it("marca failed quando o upload falha na última tentativa", async () => {
+  it("mark failed when the upload fails on the last attempt", async () => {
     uploadMock.mockResolvedValue({ error: { message: "bucket unreachable" } });
     const result = await persistMessageMedia(eventRow(4));
     expect(result.status).toBe("error");
@@ -360,20 +343,10 @@ describe("persistMessageMedia", () => {
   });
 });
 
-/**
- * FOTO SÓ PASSA PELA VISÃO QUANDO ALGUÉM DA EMPRESA VAI LER A DESCRIÇÃO.
- *
- * Com `MEDIA_VISION_WITHOUT_READER=defer` (o padrão), a foto de uma empresa sem
- * NENHUM leitor (agente com "ver as fotos" ligado, inscrição sem agente, token,
- * anúncio, modo external, venda pelo canal) é guardada e fica `skipped` com a
- * marca `derivacao_adiada` — o dreno e o cron a reabrem quando aparecer quem
- * leia. Os controles reprovam a trava que alcança demais: só foto, a válvula
- * `always` desliga, e toda dúvida DERIVA.
- */
-describe("foto só com leitor (MEDIA_VISION_WITHOUT_READER)", () => {
-  const pediuDerivacao = () =>
+describe("photo with reader only (MEDIA_VISION_WITHOUT_READER)", () => {
+  const pediuDerivation = () =>
     rpcMock.mock.calls.some(
-      ([nome, args]) => nome === "emit_event" && (args as { p_event_type?: string }).p_event_type === "media.derive_requested",
+      ([name, args]) => name === "emit_event" && (args as { p_event_type?: string }).p_event_type === "media.derive_requested",
     );
 
   beforeEach(() => {
@@ -389,102 +362,102 @@ describe("foto só com leitor (MEDIA_VISION_WITHOUT_READER)", () => {
     conversationReadError = null;
     sessionReadError = null;
     sessionExists = true;
-    leitor.knob = "defer";
-    leitor.haLeitorMock.mockReset().mockResolvedValue(false);
-    leitor.falhaNaTrava = false;
-    leitor.redigidaNaTrava = false;
+    reader.knob = "defer";
+    reader.haLeitorMock.mockReset().mockResolvedValue(false);
+    reader.falhaNaTrava = false;
+    reader.redigidaNaTrava = false;
   });
 
-  it("foto de empresa sem leitor: guarda, fica skipped com a marca e NÃO pede a visão", async () => {
+  it("company photo without reader: keep it, stay skipped with the brand and DO NOT ask for the vision", async () => {
     const result = await persistMessageMedia(eventRow());
 
     expect(result).toMatchObject({ status: "ok", detail: "leitura_adiada_sem_leitor" });
     expect(uploadMock).toHaveBeenCalled();
-    expect(pediuDerivacao(), "a visão paga foi pedida numa empresa sem leitor").toBe(false);
+    expect(pediuDerivation(), "a visão paga foi pedida numa empresa sem leitor").toBe(false);
     expect(updateEqMock).toHaveBeenCalledWith(
       expect.objectContaining({
         media_derived_status: "skipped",
         metadata: expect.objectContaining({
           media_status: "stored",
           derivacao_adiada: "sem_leitor",
-          media_derived_motivo: MOTIVO_SEM_LEITOR,
+          media_derived_motivo: NO_READER_REASON,
         }),
       }),
     );
   });
 
-  it("a régua é a ORGANIZAÇÃO: pergunta com o pool e o id da empresa, nada da sessão", async () => {
+  it("the ruler is the ORGANIZATION: question with the pool and company id, nothing from the session", async () => {
     await persistMessageMedia(eventRow());
-    expect(leitor.haLeitorMock).toHaveBeenCalledTimes(1);
-    expect(leitor.haLeitorMock).toHaveBeenCalledWith(leitor.pool, "org1");
+    expect(reader.haLeitorMock).toHaveBeenCalledTimes(1);
+    expect(reader.haLeitorMock).toHaveBeenCalledWith(reader.pool, "org1");
   });
 
-  it.each(["audio", "document", "video"])("controle: %s sem leitor deriva como sempre", async (tipo) => {
-    messageRow.type = tipo;
+  it.each(["audio", "document", "video"])("control: %s without reader drifts as always", async (type) => {
+    messageRow.type = type;
     await persistMessageMedia(eventRow());
-    expect(pediuDerivacao()).toBe(true);
-    expect(leitor.haLeitorMock).not.toHaveBeenCalled();
+    expect(pediuDerivation()).toBe(true);
+    expect(reader.haLeitorMock).not.toHaveBeenCalled();
   });
 
-  it("controle: com leitor, a foto deriva", async () => {
-    leitor.haLeitorMock.mockResolvedValue(true);
+  it("control: with reader, the photo drifts", async () => {
+    reader.haLeitorMock.mockResolvedValue(true);
     await persistMessageMedia(eventRow());
-    expect(pediuDerivacao()).toBe(true);
+    expect(pediuDerivation()).toBe(true);
   });
 
-  it("controle: a pergunta ao banco falhou — deriva (falha aberta) e avisa", async () => {
-    leitor.haLeitorMock.mockRejectedValue(new Error("pool fora do ar"));
+  it("control: the question to the bank failed — drifts (open failure) and warns", async () => {
+    reader.haLeitorMock.mockRejectedValue(new Error("pool fora do ar"));
     await persistMessageMedia(eventRow());
-    expect(pediuDerivacao()).toBe(true);
+    expect(pediuDerivation()).toBe(true);
     expect(loggerWarnMock).toHaveBeenCalledWith(
       expect.stringContaining("media-persist"),
       expect.objectContaining({ message_id: "msg1", detail: expect.stringContaining("pool fora do ar") }),
     );
   });
 
-  it("controle: a gravação da própria trava falhou — deriva, senão a foto nunca mais seria pedida", async () => {
-    leitor.falhaNaTrava = true;
+  it("control: recording of the lock itself failed — drift, otherwise the photo would never be requested again", async () => {
+    reader.falhaNaTrava = true;
     const result = await persistMessageMedia(eventRow());
     expect(result.status).toBe("ok");
-    expect(pediuDerivacao()).toBe(true);
+    expect(pediuDerivation()).toBe(true);
   });
 
-  it("anonimizada entre o upload e a trava: skipped/message_redacted, igual ao ramo irmão, e sem visão", async () => {
-    leitor.redigidaNaTrava = true;
+  it("anonymized between upload and lock: skipped/message_redacted, same as sister branch, and no vision", async () => {
+    reader.redigidaNaTrava = true;
     const result = await persistMessageMedia(eventRow());
     expect(result).toMatchObject({ status: "skipped", detail: "message_redacted" });
-    expect(pediuDerivacao()).toBe(false);
+    expect(pediuDerivation()).toBe(false);
   });
 
   it.each(["always", "ALWAYS", " Always "])(
-    "controle: a válvula %j desliga a trava — deriva sem perguntar ao banco",
-    async (valor) => {
-      leitor.knob = valor;
+    "control: valve %j turns off the lock — drift without asking the bank",
+    async (value) => {
+      reader.knob = value;
       await persistMessageMedia(eventRow());
-      expect(pediuDerivacao()).toBe(true);
-      expect(leitor.haLeitorMock).not.toHaveBeenCalled();
+      expect(pediuDerivation()).toBe(true);
+      expect(reader.haLeitorMock).not.toHaveBeenCalled();
     },
   );
 
   it.each(["", "defe", " DEFER "])(
-    "knob %j (vazio ou torto) fica no padrão: a trava segue ligada",
-    async (valor) => {
-      leitor.knob = valor;
+    "knob %j (empty or crooked) remains in default: the lock remains on",
+    async (value) => {
+      reader.knob = value;
       const result = await persistMessageMedia(eventRow());
       expect(result).toMatchObject({ detail: "leitura_adiada_sem_leitor" });
-      expect(pediuDerivacao()).toBe(false);
+      expect(pediuDerivation()).toBe(false);
     },
   );
 
-  it("o padrão da instalação (lib/env.ts) é a trava LIGADA: foto de empresa sem leitor não paga visão", async () => {
+  it("the installation default (lib/env.ts) is the lock ON: company photo without reader does not pay vision", async () => {
     const { env: real } = await vi.importActual<typeof ModuloDeEnv>("@/lib/env");
     expect(real.MEDIA_VISION_WITHOUT_READER).toBeDefined();
-    expect(adiarSemLeitorLigado(real.MEDIA_VISION_WITHOUT_READER)).toBe(true);
-    // O padrão pelo caminho do worker, não só pela função: o env de verdade.
-    leitor.knob = real.MEDIA_VISION_WITHOUT_READER;
+    expect(isDeferWithoutReaderEnabled(real.MEDIA_VISION_WITHOUT_READER)).toBe(true);
+
+    reader.knob = real.MEDIA_VISION_WITHOUT_READER;
     const result = await persistMessageMedia(eventRow());
     expect(result).toMatchObject({ status: "ok", detail: "leitura_adiada_sem_leitor" });
-    expect(pediuDerivacao()).toBe(false);
-    expect(adiarSemLeitorLigado("always")).toBe(false);
+    expect(pediuDerivation()).toBe(false);
+    expect(isDeferWithoutReaderEnabled("always")).toBe(false);
   });
 });

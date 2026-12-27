@@ -7,7 +7,7 @@
 --       array do trigger, o encerramento da origem volta com 22023
 --       `lost_reason_invalid`, a origem fica aberta no funil antigo e o negócio
 --       existe nos dois lugares: o defeito que a troca veio consertar, de novo.
---       Quem escreve este motivo é `lib/leads/motivo-da-perda.ts`
+--       Quem escreve este motivo é `lib/leads/loss-reason.ts`
 --       (`MOTIVO_DA_TRANSFERENCIA`), e é ele que a troca usa quando o chamador
 --       não informa `lost_reason` — antes, `other`.
 --

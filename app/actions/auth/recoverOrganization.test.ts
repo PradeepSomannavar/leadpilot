@@ -1,41 +1,17 @@
-/**
- * O PRIMEIRO ACESSO QUE FALHOU GANHA SAÍDA — E SÓ ELE.
- *
- * ─── O beco, medido em 2005aea6 ─────────────────────────────────────────────
- *
- * `app/auth/confirm/route.ts` firma a SESSÃO e só depois provisiona. Quando o
- * provisionamento levanta, ele auditava e mandava para `/login` — com a pessoa
- * já logada e sem organização. Daí para frente todo caminho fechava:
- *
- *     /login      → `signInWithPassword.ts:110` → /app/inbox
- *     /app/inbox  → "Aceite um convite ou contate o admin"
- *     /onboarding → `layout.tsx` sem org → redirect("/login")   ← o laço
- *
- * As duas saídas oferecidas não existem para quem INSTALOU o sistema: não há
- * convite e o admin é ele. O desbloqueio pedia SQL na mão.
- *
- * ─── Por que a metade "e só ele" pesa igual ─────────────────────────────────
- *
- * Uma tela que CRIA organização a partir de uma sessão qualquer é uma porta
- * nova. Três casos existem só para prová-la fechada: quem já tem organização
- * não cria outra, quem tem convite pendente não vira dono de empresa própria, e
- * o teto por identidade entra antes da escrita. Sem eles o arquivo provaria
- * apenas que a saída existe — que é a metade fácil.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
 import { ensureTenantForUser } from "@/lib/auth/provision";
-import { modoDeCadastro } from "@/lib/auth/politica-de-cadastro";
-import { createRegistrationRequest, estadoDoPedido } from "@/lib/auth/registration-requests";
+import { signupMode } from "@/lib/auth/registration-policy";
+import { createRegistrationRequest, requestState } from "@/lib/auth/registration-requests";
 
 vi.mock("next/headers", () => ({ headers: vi.fn() }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  // O `redirect()` do Next LANÇA. Reproduzir isso é o que permite distinguir
-  // "saiu pela porta" de "seguiu adiante e provisionou assim mesmo".
+  // Next's `redirect()` THROWS. Reproducing it distinguishes taking the exit
+  // from continuing onward and provisioning anyway.
   redirect: vi.fn((destino: string) => {
     throw new Error(`NEXT_REDIRECT:${destino}`);
   }),
@@ -43,24 +19,24 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/auth/server", () => ({ requireAuth: vi.fn(), resolveActiveOrg: vi.fn() }));
 vi.mock("@/lib/auth/provision", () => ({ ensureTenantForUser: vi.fn() }));
-vi.mock("@/lib/auth/politica-de-cadastro", () => ({
-  modoDeCadastro: vi.fn(async () => "aberto"),
+vi.mock("@/lib/auth/registration-policy", () => ({
+  signupMode: vi.fn(async () => "aberto"),
 }));
 vi.mock("@/lib/auth/registration-requests", () => ({
   createRegistrationRequest: vi.fn(async () => ({ created: true, id: "pedido-1" })),
-  estadoDoPedido: vi.fn(async () => null),
+  requestState: vi.fn(async () => null),
 }));
 vi.mock("@/lib/audit", async (orig) => ({
   ...(await orig<Record<string, unknown>>()),
   audit: vi.fn(async () => undefined),
 }));
 
-const USUARIO = { id: "11111111-1111-4111-8111-111111111111", email: "dono@exemplo.com.br" };
+const USER = { id: "11111111-1111-4111-8111-111111111111", email: "dono@exemplo.com.br" };
 
-const atualizarConta = vi.fn(async (_: unknown) => ({ error: null }));
-function comUsuario(user_metadata: Record<string, unknown> = {}) {
+const updateAccount = vi.fn(async (_: unknown) => ({ error: null }));
+function withUser(user_metadata: Record<string, unknown> = {}) {
   vi.mocked(createClient).mockResolvedValue({
-    auth: { getUser: vi.fn(async () => ({ data: { user: { ...USUARIO, user_metadata } } })), updateUser: atualizarConta },
+    auth: { getUser: vi.fn(async () => ({ data: { user: { ...USER, user_metadata } } })), updateUser: updateAccount },
   } as never);
 }
 const PLANO = "33333333-3333-4333-8333-333333333333";
@@ -70,21 +46,21 @@ describe("recoverOrganization", () => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.mocked(headers).mockResolvedValue({
-      // IP diferente por caso não é possível aqui, então o teto por IP (5) é
-      // maior que o número de escritas de qualquer caso isolado.
+      // A different IP per case is not possible here, so the per-IP limit (5)
+      // is greater than the number of writes in any single case.
       get: (k: string) => (k === "x-forwarded-for" ? "203.0.113.42" : null),
     } as never);
-    vi.mocked(requireAuth).mockResolvedValue({ id: USUARIO.id } as never);
+    vi.mocked(requireAuth).mockResolvedValue({ id: USER.id } as never);
     vi.mocked(resolveActiveOrg).mockResolvedValue(null);
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+    vi.mocked(signupMode).mockResolvedValue("aberto");
     vi.mocked(ensureTenantForUser).mockResolvedValue({
       provisioned: true,
       organizationId: "22222222-2222-4222-8222-222222222222",
     } as never);
-    comUsuario();
+    withUser();
   });
 
-  it("⭐ conta sem organização: provisiona e sai para o onboarding", async () => {
+  it("⭐ provisions an organization for an account without one and redirects to onboarding", async () => {
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista")).rejects.toThrow(
@@ -92,16 +68,16 @@ describe("recoverOrganization", () => {
     );
     expect(ensureTenantForUser).toHaveBeenCalledTimes(1);
 
-    // O NOME é o único dado do cliente que atravessa — e chega pelo mesmo campo
-    // que o signup usa. `organization_id` e papel nunca vêm de fora.
-    const [usuario, opcoes] = vi.mocked(ensureTenantForUser).mock.calls[0]!;
-    expect(usuario.user_metadata?.org_name).toBe("Clínica Boa Vista");
-    expect(opcoes?.source).toBe("recovery");
+    // The NAME is the only client data passed through, in the same field sign-up
+    // uses. `organization_id` and role never come from outside.
+    const [user, options] = vi.mocked(ensureTenantForUser).mock.calls[0]!;
+    expect(user.user_metadata?.org_name).toBe("Clínica Boa Vista");
+    expect(options?.source).toBe("recovery");
   });
 
-  it("⭐ quem JÁ tem organização não ganha uma segunda", async () => {
-    // Sem esta guarda, a tela viraria "abra quantas empresas quiser" para
-    // qualquer sessão válida que digitasse a URL.
+  it("⭐ does not provision a second organization for an account that already has one", async () => {
+    // Without this guard, anyone with a valid session who entered the URL
+    // could create as many companies as they wanted.
     vi.mocked(resolveActiveOrg).mockResolvedValue({ orgId: "existente" } as never);
     const { recoverOrganization } = await import("./recoverOrganization");
 
@@ -109,11 +85,8 @@ describe("recoverOrganization", () => {
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("⭐ quem tem convite pendente não vira dono de empresa própria", async () => {
-    // A mesma bifurcação de `app/auth/confirm/route.ts`: convidado entra na
-    // organização de quem convidou. Um token que não decodifica cai em
-    // `recusar`, que também não provisiona — falha FECHADA.
-    comUsuario({ invite_token: "token-que-nao-decodifica" });
+  it("⭐ a pending invitation prevents creating a company of one's own", async () => {
+    withUser({ invite_token: "token-que-nao-decodifica" });
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Empresa Nova")).resolves.toEqual({
@@ -123,7 +96,7 @@ describe("recoverOrganization", () => {
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("o nome passa por Zod antes de qualquer coisa", async () => {
+  it("validates the name with Zod before doing anything else", async () => {
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("x")).resolves.toEqual({
@@ -138,30 +111,30 @@ describe("recoverOrganization", () => {
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("⭐ o teto por identidade entra ANTES da escrita", async () => {
-    // `AUTH_LIMITS.org_recovery.id = 3`. Cada acerto CRIA uma organização, e o
-    // caminho legítimo é usado uma vez na vida de uma conta.
+  it("⭐ applies the per-identity limit BEFORE writing", async () => {
+    // `AUTH_LIMITS.org_recovery.id = 3`. Each success CREATES an organization;
+    // an account uses the legitimate path once in its lifetime.
     const { recoverOrganization } = await import("./recoverOrganization");
 
-    const desfechos: string[] = [];
+    const outcomes: string[] = [];
     for (let i = 0; i < 4; i++) {
       try {
         await recoverOrganization(`Empresa ${i}`);
-        desfechos.push("ok");
+        outcomes.push("ok");
       } catch (e) {
-        desfechos.push(e instanceof Error && e.message.includes("NEXT_REDIRECT") ? "ok" : "erro");
+        outcomes.push(e instanceof Error && e.message.includes("NEXT_REDIRECT") ? "ok" : "erro");
       }
     }
-    // A 4ª volta como valor (não redireciona), então o loop acima a registra
-    // via o `resolves` do próprio retorno — conferido aqui pela contagem.
+    // The 4th returns a value without redirecting, so the loop above records it
+    // through `resolves` on the result; the count here verifies it.
     expect(
       vi.mocked(ensureTenantForUser).mock.calls.length,
       "o teto não segurou: houve mais escritas que o limite por identidade",
     ).toBeLessThanOrEqual(3);
   });
 
-  it("⭐ #2846 o plano escolhido nesta tela vence o que a conta trazia, e chega ao provisionamento", async () => {
-    comUsuario({ org_name: "Velho", cobranca_plan_id: "44444444-4444-4444-8444-444444444444" });
+  it("⭐ #2846 the plan chosen here overrides the account plan and reaches provisioning", async () => {
+    withUser({ org_name: "Velho", cobranca_plan_id: "44444444-4444-4444-8444-444444444444" });
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista", PLANO)).rejects.toThrow("NEXT_REDIRECT:/onboarding/welcome");
@@ -170,21 +143,21 @@ describe("recoverOrganization", () => {
     });
   });
 
-  it("⭐ #2846 o gatilho recusa por falta de plano: a tela diz para escolher um, em vez de 'tente de novo'", async () => {
+  it("⭐ #2846 when the trigger rejects a missing plan, asks the user to choose one rather than try again", async () => {
     vi.mocked(ensureTenantForUser).mockRejectedValue(new Error("signup provisioning: org insert failed: plano_obrigatorio"));
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista")).resolves.toEqual({ ok: false, error: "plano_obrigatorio" });
   });
 
-  it("plano que não é uuid para antes de qualquer escrita", async () => {
+  it("rejects a non-UUID plan before writing", async () => {
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista", "1 or 1=1")).resolves.toEqual({ ok: false, error: "validation_error" });
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("provisionamento que levanta vira erro tratado, não tela branca", async () => {
+  it("handles a provisioning exception instead of showing a blank page", async () => {
     vi.mocked(ensureTenantForUser).mockRejectedValue(new Error("banco fora do ar"));
     const { recoverOrganization } = await import("./recoverOrganization");
 
@@ -195,64 +168,46 @@ describe("recoverOrganization", () => {
   });
 });
 
-describe("o laço está cortado nos três pontos que o formavam", () => {
-  /**
-   * Guarda de CLASSE. Os casos acima provam que a SAÍDA funciona; estes provam
-   * que ela é ALCANÇÁVEL — e é a alcançabilidade que o defeito quebrava. Um
-   * conserto que devolvesse qualquer um destes três para `/login` recriaria o
-   * laço inteiro com a action nova intacta e todos os casos acima verdes.
-   */
-  const PONTOS: Array<[string, string]> = [
+describe("breaks the loop at all three entry points", () => {
+  const ENTRY_POINTS: Array<[string, string]> = [
     ["app/onboarding/layout.tsx", 'if (!activeOrg) redirect("/get-started")'],
     ["app/onboarding/page.tsx", 'if (!activeOrg) redirect("/get-started")'],
     ["app/auth/confirm/route.ts", 'return redirectTo("/get-started")'],
   ];
 
-  it.each(PONTOS)("%s manda para a saída, não de volta para o login", async (arquivo, esperado) => {
+  it.each(ENTRY_POINTS)("%s sends the user to recovery rather than back to login", async (file, expected) => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const fonte = readFileSync(join(process.cwd(), arquivo), "utf8");
-    expect(fonte).toContain(esperado);
+    const source = readFileSync(join(process.cwd(), file), "utf8");
+    expect(source).toContain(expected);
   });
 
-  it("o estado vazio do Inbox oferece a porta, e não só a frase", async () => {
+  it("the empty Inbox offers a way forward, not just a message", async () => {
     const { readFileSync } = await import("node:fs");
     const { join } = await import("node:path");
-    const fonte = readFileSync(join(process.cwd(), "app/app/inbox/page.tsx"), "utf8");
-    expect(fonte).toContain('href="/get-started"');
+    const source = readFileSync(join(process.cwd(), "app/app/inbox/page.tsx"), "utf8");
+    expect(source).toContain('href="/get-started"');
   });
 });
 
-/**
- * A QUARTA PORTA do modo `so_convite` (migration 0233), e a que não estava no
- * desenho — apareceu medindo quais caminhos provisionam organização.
- *
- * Esta action é a saída de emergência de quem ficou logado sem empresa. Numa
- * instalação fechada ela reabriria tudo o que as outras três fecham: bastaria
- * ter conta por qualquer via e pedir a recuperação.
- */
-describe("recoverOrganization — instalação que só aceita convidados", () => {
-  // Setup próprio: o `beforeEach` acima é do outro `describe`, e sem este as
-  // contagens de chamada vazam do caso anterior — foi o que aconteceu na
-  // primeira escrita deste bloco, e o teste passou a acusar uma chamada que era
-  // de outro caso.
+describe("recoverOrganization — invitation-only installation", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.mocked(headers).mockResolvedValue({
       get: (k: string) => (k === "x-forwarded-for" ? "203.0.113.43" : null),
     } as never);
-    vi.mocked(requireAuth).mockResolvedValue({ id: USUARIO.id } as never);
+    vi.mocked(requireAuth).mockResolvedValue({ id: USER.id } as never);
     vi.mocked(resolveActiveOrg).mockResolvedValue(null);
     vi.mocked(ensureTenantForUser).mockResolvedValue({
       provisioned: true,
       organizationId: "22222222-2222-4222-8222-222222222222",
     } as never);
-    comUsuario();
+    withUser();
   });
 
-  it("recusa, e não chega a provisionar", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("so_convite");
+  it("rejects without provisioning", async () => {
+    vi.mocked(signupMode).mockResolvedValue("so_convite");
 
     const { recoverOrganization } = await import("./recoverOrganization");
     const res = await recoverOrganization("Plata Iphones");
@@ -261,15 +216,12 @@ describe("recoverOrganization — instalação que só aceita convidados", () =>
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE — aberto, a recuperação continua funcionando", async () => {
-    // Sem este caso, uma recusa incondicional passaria — e quem ficou logado
-    // sem empresa numa instalação ABERTA perderia a única saída que tem.
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+  it("CONTROL — recovery still works when sign-up is open", async () => {
+    // Without this case, unconditional rejection would pass, and anyone signed in
+    // without a company on an OPEN installation would lose their only way out.
+    vi.mocked(signupMode).mockResolvedValue("aberto");
 
     const { recoverOrganization } = await import("./recoverOrganization");
-    // O caminho de sucesso NÃO retorna: ele redireciona, e o stub do
-    // `next/navigation` transforma isso em throw — é como os demais casos
-    // verdes deste arquivo distinguem "saiu pela porta" de "seguiu adiante".
     await expect(recoverOrganization("Plata Iphones")).rejects.toThrow(
       "NEXT_REDIRECT:/onboarding/welcome",
     );
@@ -278,56 +230,48 @@ describe("recoverOrganization — instalação que só aceita convidados", () =>
   });
 });
 
-/**
- * CADASTRO COM APROVAÇÃO (migration 0383, recorte do PR #714 de @betoarts).
- *
- * Esta action é a ÚNICA porta que cria o pedido: `/auth/confirm` e
- * `/auth/callback` mandam para `/get-started` em vez de provisionar. Então é
- * aqui que "a empresa nasce só na aprovação" se prova — e o controle do modo
- * `aberto` prova que, com a chave desligada, nada mudou.
- */
-describe("recoverOrganization — instalação com aprovação", () => {
+describe("recoverOrganization — installation with approval", () => {
   beforeEach(() => {
     vi.resetModules();
     vi.clearAllMocks();
     vi.mocked(headers).mockResolvedValue({
       get: (k: string) => (k === "x-forwarded-for" ? "203.0.113.44" : null),
     } as never);
-    vi.mocked(requireAuth).mockResolvedValue({ id: USUARIO.id } as never);
+    vi.mocked(requireAuth).mockResolvedValue({ id: USER.id } as never);
     vi.mocked(resolveActiveOrg).mockResolvedValue(null);
     vi.mocked(ensureTenantForUser).mockResolvedValue({
       provisioned: true,
       organizationId: "22222222-2222-4222-8222-222222222222",
     } as never);
     vi.mocked(createRegistrationRequest).mockResolvedValue({ created: true, id: "pedido-1" });
-    vi.mocked(estadoDoPedido).mockResolvedValue(null);
-    comUsuario();
+    vi.mocked(requestState).mockResolvedValue(null);
+    withUser();
   });
 
-  it("⭐ o pedido entra PENDENTE e a empresa não nasce", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+  it("⭐ queues the request as PENDING without creating a company", async () => {
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
     const { recoverOrganization } = await import("./recoverOrganization");
 
-    // Volta para a própria tela, que passa a mostrar "Pedido enviado".
+    // Returns to the same screen, which now shows "Request sent".
     await expect(recoverOrganization("Clínica Boa Vista")).rejects.toThrow(
       "NEXT_REDIRECT:/get-started",
     );
-    expect(createRegistrationRequest).toHaveBeenCalledWith(USUARIO.id, "Clínica Boa Vista");
+    expect(createRegistrationRequest).toHaveBeenCalledWith(USER.id, "Clínica Boa Vista");
     expect(ensureTenantForUser, "a empresa nasceu sem aprovação").not.toHaveBeenCalled();
   });
 
-  it("⭐ #2846 o plano escolhido fica na CONTA, que é de onde a aprovação o lê", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
+  it("⭐ #2846 saves the chosen plan on the ACCOUNT where approval reads it", async () => {
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista", PLANO)).rejects.toThrow("NEXT_REDIRECT:/get-started");
-    expect(atualizarConta).toHaveBeenCalledWith({ data: { cobranca_plan_id: PLANO } });
+    expect(updateAccount).toHaveBeenCalledWith({ data: { cobranca_plan_id: PLANO } });
     expect(createRegistrationRequest).toHaveBeenCalled();
   });
 
-  it("⭐ recusa é final: pedir de novo não enfileira outro pedido", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
-    vi.mocked(estadoDoPedido).mockResolvedValue("rejected");
+  it("⭐ rejection is final: resubmitting does not queue another request", async () => {
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
+    vi.mocked(requestState).mockResolvedValue("rejected");
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista")).resolves.toEqual({
@@ -338,9 +282,9 @@ describe("recoverOrganization — instalação com aprovação", () => {
     expect(ensureTenantForUser).not.toHaveBeenCalled();
   });
 
-  it("quem tem convite continua sem poder pedir empresa própria", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("com_aprovacao");
-    comUsuario({ invite_token: "token-que-nao-decodifica" });
+  it("an invitation still prevents requesting a company of one's own", async () => {
+    vi.mocked(signupMode).mockResolvedValue("com_aprovacao");
+    withUser({ invite_token: "token-que-nao-decodifica" });
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Empresa Nova")).resolves.toEqual({
@@ -350,8 +294,8 @@ describe("recoverOrganization — instalação com aprovação", () => {
     expect(createRegistrationRequest).not.toHaveBeenCalled();
   });
 
-  it("CONTROLE — chave desligada: provisiona como antes e não toca na fila", async () => {
-    vi.mocked(modoDeCadastro).mockResolvedValue("aberto");
+  it("CONTROL — with the setting off, provisions as before without touching the queue", async () => {
+    vi.mocked(signupMode).mockResolvedValue("aberto");
     const { recoverOrganization } = await import("./recoverOrganization");
 
     await expect(recoverOrganization("Clínica Boa Vista")).rejects.toThrow(
@@ -359,6 +303,6 @@ describe("recoverOrganization — instalação com aprovação", () => {
     );
     expect(ensureTenantForUser).toHaveBeenCalledTimes(1);
     expect(createRegistrationRequest).not.toHaveBeenCalled();
-    expect(estadoDoPedido).not.toHaveBeenCalled();
+    expect(requestState).not.toHaveBeenCalled();
   });
 });

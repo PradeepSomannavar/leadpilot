@@ -1,12 +1,3 @@
-/**
- * O SELETOR DE MODELO: BUSCA, PREÇO NO "$" E O MODELO QUE JÁ ESTAVA SALVO.
- *
- * Quem escolhe modelo escolhe entre centenas (a OpenRouter lista 400+):
- * sem busca, a lista é rolagem; sem preço, o leigo só descobre o custo na
- * fatura. A lista que chega aqui já vem sem `:batch` (a rota filtra, ver
- * `models/route.test.ts`), mas um agente pode ter o id salvo de antes — e o
- * gatilho não pode ficar em branco nem calar sobre o motivo de ele falhar.
- */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -56,7 +47,7 @@ const CATALOGO: ModelOption[] = [
   },
 ];
 
-function montar(value: string, onChange = vi.fn()) {
+function renderList(value: string, onChange = vi.fn()) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
@@ -66,116 +57,116 @@ function montar(value: string, onChange = vi.fn()) {
   return onChange;
 }
 
-async function abrir() {
+async function open() {
   const user = userEvent.setup();
   await user.click(await screen.findByRole("combobox"));
   return user;
 }
 
-describe("ModelPicker — busca, preço e modelo salvo", () => {
+describe("ModelPicker — search, price and saved model", () => {
   beforeEach(() => {
     vi.mocked(apiClient.get).mockResolvedValue({ data: { models: CATALOGO } } as never);
   });
 
-  it("filtra a lista pelo que a pessoa digita, sem ligar para caixa nem acento", async () => {
-    montar("");
-    const user = await abrir();
+  it("filters the list by typed input, ignoring case and accents", async () => {
+    renderList("");
+    const user = await open();
     expect(screen.getAllByRole("option")).toHaveLength(4);
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "LUNA");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "LUNA");
 
-    const opcoes = screen.getAllByRole("option");
-    expect(opcoes).toHaveLength(1);
-    expect(opcoes[0]).toHaveTextContent("OpenAI: GPT-6 Luna");
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(1);
+    expect(options[0]).toHaveTextContent("OpenAI: GPT-6 Luna");
   });
 
-  it("acha pelo identificador também, não só pelo nome de exibição", async () => {
-    montar("");
-    const user = await abrir();
+  it("also matches by identifier, not just display name", async () => {
+    renderList("");
+    const user = await open();
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "deepseek-v4");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "deepseek-v4");
 
     expect(screen.getAllByRole("option")).toHaveLength(1);
   });
 
-  it("diz quando nada casa, em vez de uma lista em branco", async () => {
-    montar("");
-    const user = await abrir();
+  it("says when nothing matches instead of showing a blank list", async () => {
+    renderList("");
+    const user = await open();
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "zzzz");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "zzzz");
 
     expect(screen.queryAllByRole("option")).toHaveLength(0);
-    expect(screen.getByText("Nenhum modelo encontrado")).toBeInTheDocument();
+    expect(screen.getByText("No model found")).toBeInTheDocument();
   });
 
-  it("Enter na busca escolhe o primeiro resultado e fecha a lista", async () => {
-    const onChange = montar("");
-    const user = await abrir();
+  it("Enter in search selects the first result and closes the list", async () => {
+    const onChange = renderList("");
+    const user = await open();
 
-    await user.type(screen.getByRole("textbox", { name: "Buscar modelo" }), "luna{Enter}");
+    await user.type(screen.getByRole("textbox", { name: "Search model" }), "luna{Enter}");
 
     expect(onChange).toHaveBeenCalledWith("openai/gpt-6-luna", { contextWindow: 1_050_000 });
     expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
   });
 
-  it("o '$' de cada modelo traz entrada e saída por milhão, em dólares", async () => {
-    montar("");
-    await abrir();
+  it("each model's '$' shows input and output cost per million tokens in dollars", async () => {
+    renderList("");
+    await open();
 
     const luna = screen
       .getAllByRole("option")
       .find((o) => within(o).queryByText(/GPT-6 Luna/))!;
-    const icone = within(luna).getByTestId("preco-do-modelo");
+    const icon = within(luna).getByTestId("preco-do-modelo");
 
-    const rotulo = (icone.getAttribute("aria-label") ?? "").replace(/ /g, " ");
-    expect(rotulo).toContain("Preço por 1 milhão de tokens");
-    expect(rotulo).toContain("Entrada US$ 0,10");
-    expect(rotulo).toContain("Saída US$ 0,50");
+    const label = (icon.getAttribute("aria-label") ?? "").replace(/ /g, " ");
+    expect(label).toContain("Price per 1 million tokens");
+    expect(label).toContain("Income $0.10");
+    expect(label).toContain("Expense $0.50");
   });
 
-  it("passar o cursor sobre o '$' mostra o custo", async () => {
-    montar("");
-    const user = await abrir();
+  it("hovering over '$' shows the cost", async () => {
+    renderList("");
+    const user = await open();
     const luna = screen
       .getAllByRole("option")
       .find((o) => within(o).queryByText(/GPT-6 Luna/))!;
 
     await user.hover(within(luna).getByTestId("preco-do-modelo"));
 
-    const balao = await screen.findByRole("tooltip");
-    expect(balao.textContent?.replace(/ /g, " ")).toMatch(/Entrada: US\$ 0,10/);
-    expect(balao.textContent?.replace(/ /g, " ")).toMatch(/Saída: US\$ 0,50/);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip.textContent?.replace(/ /g, " ")).toMatch(/Income: \$0\.10/);
+    expect(tooltip.textContent?.replace(/ /g, " ")).toMatch(/Expense: \$0\.50/);
   });
 
-  it("preço desconhecido diz 'não informado' e zero diz 'Grátis' — não se confundem", async () => {
-    montar("");
-    await abrir();
-    const opcoes = screen.getAllByRole("option");
-    const rotuloDe = (nome: RegExp) =>
-      within(opcoes.find((o) => within(o).queryByText(nome))!)
+  it("unknown price says 'not provided' and zero says 'Free' — they are distinct", async () => {
+    renderList("");
+    await open();
+    const options = screen.getAllByRole("option");
+    const labelFor = (name: RegExp) =>
+      within(options.find((o) => within(o).queryByText(name))!)
         .getByTestId("preco-do-modelo")
         .getAttribute("aria-label");
 
-    expect(rotuloDe(/Sem Preço/)).toContain("Preço não informado");
-    expect(rotuloDe(/Sem Preço/)).not.toContain("Grátis");
-    expect(rotuloDe(/De Graça/)).toContain("Grátis");
+    expect(labelFor(/Sem Preço/)).toContain("Price not provided");
+    expect(labelFor(/Sem Preço/)).not.toContain("Free");
+    expect(labelFor(/De Graça/)).toContain("Free");
   });
 
-  it("modelo salvo que a lista não oferece (:batch) continua visível e avisa o porquê", async () => {
-    montar("openai/gpt-6-luna:batch");
+  it("a saved model no longer offered in the list (:batch) stays visible and explains why", async () => {
+    renderList("openai/gpt-6-luna:batch");
 
-    const gatilho = await screen.findByRole("combobox");
-    await waitFor(() => expect(gatilho).toHaveTextContent("openai/gpt-6-luna:batch"));
-    expect(screen.getByRole("alert")).toHaveTextContent(/variante de lote e não responde no chat/);
+    const trigger = await screen.findByRole("combobox");
+    await waitFor(() => expect(trigger).toHaveTextContent("openai/gpt-6-luna:batch"));
+    expect(screen.getByRole("alert")).toHaveTextContent(/This model is the batch variant and doesn't reply in chat\./);
   });
 
-  it("modelo normal salvo não dispara o aviso de lote", async () => {
-    montar("openai/gpt-6-luna");
+  it("a normally saved model does not trigger the batch notice", async () => {
+    renderList("openai/gpt-6-luna");
 
-    const gatilho = await screen.findByRole("combobox");
-    // Primeiro "Carregando…" (nunca o id cru), depois o nome de exibição.
-    expect(gatilho).toHaveTextContent("Carregando…");
-    await waitFor(() => expect(gatilho).toHaveTextContent("OpenAI: GPT-6 Luna"));
+    const trigger = await screen.findByRole("combobox");
+    // First "Loading…" (never the raw ID), then the display name.
+    expect(trigger).toHaveTextContent("Loading…");
+    await waitFor(() => expect(trigger).toHaveTextContent("OpenAI: GPT-6 Luna"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

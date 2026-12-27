@@ -1,9 +1,9 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import { useMemo, useState } from "react";
-import { FUSOS_OFERECIDOS, fusoOferecidoOuPadrao } from "@/lib/tempo/fusos";
+import { OFFERED_TIME_ZONES, offeredTimeZoneOrDefault } from "@/lib/time/time-zones";
 
 import {
   useAttendants,
@@ -13,7 +13,7 @@ import {
   type AttendantAvailability,
 } from "@/hooks/team/useAttendants";
 import { useAssignSector, useSectors, type Sector } from "@/hooks/team/useSectors";
-import { estaDePlantao } from "@/lib/routing/eligibility";
+import { isOnDuty } from "@/lib/routing/eligibility";
 import {
   ROUTING_MODES,
   type RoutingConfig,
@@ -63,24 +63,23 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { CaretDown, Clock, Copy, Plus, Trash } from "@/lib/ui/icons";
 import {
-  copiarParaDiasUteis,
-  podeCopiarParaDiasUteis,
-  resumoDaJornada,
-  ROTULOS_DOS_DIAS,
-} from "@/lib/agenda/editor-de-jornada";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+  copyToWeekdays,
+  canCopyToWeekdays,
+  workingHoursSummary,
+  DAY_LABELS,
+} from "@/lib/calendar/working-hours-editor";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 /**
- * Os rótulos da semana vêm de `lib/agenda/editor-de-jornada` — a MESMA fonte do
- * resumo do que foi publicado. Duas listas aqui e ali seria o segundo rótulo
- * para o mesmo dia, que é a segunda régua do mesmo número.
+ * Os rótulos da semana vêm de `lib/calendar/working-hours-editor` — a MESMA fonte do
+ * resumo do que foi publicado.
  */
-const DOW_LABELS: readonly string[] = ROTULOS_DOS_DIAS;
+const DOW_LABELS: readonly string[] = DAY_LABELS;
 
 const MODE_LABELS: Record<(typeof ROUTING_MODES)[number], string> = {
-  manual: "Manual (atendente puxa da fila)",
-  round_robin: "Rodízio (distribui automático)",
-  load: "Menor carga (quem tem menos conversas na mão)",
+  manual: "Manual (agent pulls from the queue)",
+  round_robin: "Round robin (distributes automatically)",
+  load: "Lowest load (whoever has the fewest conversations on hand)",
 };
 
 interface Attendant {
@@ -98,9 +97,7 @@ const SEM_SETOR = "__sem_setor__";
 
 /**
  * O setor da pessoa, na mesma linha da jornada e da capacidade. Gerente escolhe
- * na hora; quem só lê vê o nome. Setor apagado em outra aba não vira id cru na
- * tela: sem nome conhecido, a célula diz "Sem setor", que é o que o banco diz
- * depois do `on delete cascade` do vínculo.
+ * na hora; quem só lê vê o nome.
  */
 function SectorCell({
   attendant,
@@ -114,17 +111,15 @@ function SectorCell({
   const t = useT();
   const assign = useAssignSector();
   const atuais = sectors.filter((s) => attendant.sectorIds.includes(s.id));
-  const rotulo = atuais.length === 0 ? t("Sem setor") : atuais.map((s) => s.name).join(", ");
+  const rotulo = atuais.length === 0 ? t("No sector") : atuais.map((s) => s.name).join(", ");
   if (!canManage) {
     return <span className="text-sm">{rotulo}</span>;
   }
   if (sectors.length === 0) {
-    return <span className="text-xs text-muted-foreground">{t("Cadastre setores na aba Setores")}</span>;
+    return <span className="text-xs text-muted-foreground">{t("Register sectors in the Sectors tab")}</span>;
   }
   // N setores por pessoa: um Select de valor único não consegue dizer "esta pessoa
-  // atende comercial E financeiro" — a célula virou lista de caixas. A troca é
-  // gravada a CADA clique (o conjunto inteiro vai junto), e o item não fecha o
-  // menu, para marcar duas filas custar dois cliques e não quatro.
+  // atende comercial E financeiro" — a célula virou lista de caixas.
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -133,7 +128,7 @@ function SectorCell({
           size="sm"
           className="h-8 w-[180px] justify-between font-normal"
           disabled={assign.isPending}
-          aria-label={`${t("Setores de")} ${attendant.name}`}
+          aria-label={`${t("Departments of")} ${attendant.name}`}
         >
           <span className="truncate">{rotulo}</span>
           <CaretDown className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden />
@@ -167,27 +162,10 @@ function SectorCell({
 
 /**
  * ⚠️ JANELA VAZIA NÃO É "24/7" — a mesma coluna significa COISAS OPOSTAS nos dois
- * sistemas que a leem, e isto está medido em `lib/agenda/horarios-livres.ts:214`:
- *
- *   roteamento (`isWithinSchedule`)  ·  vazio = aceita conversa a qualquer hora
- *   agenda (horários livres)         ·  vazio = nada publicado ⇒ ZERO horário
- *
- * Esta tela dizia só o primeiro. Quem lia "24/7" concluía, com razão, que estava
- * tudo configurado — e a Agenda, na tela ao lado, dizia "você ainda não publicou
- * seus horários" sobre a MESMA linha do banco. O dono do produto passou por
- * aqui, leu 24/7 e foi procurar o problema em outro lugar.
- *
- * "Não publicado" é o rótulo certo porque nomeia o que FALTA. O outro efeito —
- * o roteamento aceitando a qualquer hora — é dito por extenso no diálogo, onde
- * há espaço para as duas metades.
+ * sistemas que a leem, e isto está medido em `lib/calendar/available-slots.ts:214`:
  */
-/**
- * O fuso ao lado do resumo da jornada, só quando ele difere do da organização.
- * A janela é avaliada no fuso de CADA pessoa (`schedule.timezone`), e quem lê a
- * tabela pensa no da organização: "seg 08:00–18:00" de quem está em outro fuso
- * é outro instante. Igual ao da organização, o sufixo seria ruído.
- */
-export function fusoNoResumo(
+/** O fuso ao lado do resumo da jornada, só quando ele difere do da organização. */
+export function summaryTimeZone(
   windows: ScheduleWindow[],
   fusoDaPessoa: string | undefined,
   fusoDaOrganizacao: string | undefined,
@@ -197,66 +175,36 @@ export function fusoNoResumo(
 }
 
 function summarizeSchedule(windows: ScheduleWindow[], t: (texto: string) => string): string {
-  if (windows.length === 0) return t("Não publicado");
+  if (windows.length === 0) return t("Not published");
   return windows.map((w) => `${t(DOW_LABELS[w.dow] ?? "")} ${w.start}–${w.end}`).join(", ");
 }
 
-/**
- * O selo diz DE PLANTÃO AGORA — não "o navegador está aberto".
- *
- * Ele lia `is_available && !isHeartbeatStale(...)`, e as duas metades mentiam:
- * o sinal de vida nunca era emitido por ninguém, então o selo virava "Offline"
- * ~15 min depois de qualquer clique e ficava assim para sempre; e a jornada
- * publicada, que é o que de fato decide, não entrava na conta.
- *
- * Agora é `estaDePlantao` — a MESMA conta do roteador, sem a capacidade. A tela
- * e o motor passam a dizer a mesma coisa sobre a mesma pessoa.
- *
- * "Fora do horário" ganha selo próprio porque é um terceiro estado, e confundi-lo
- * com "desligado" é o que fazia o operador ir procurar defeito: quem está com a
- * chave ligada às 22h não desligou nada — a jornada dele acabou, e volta amanhã.
- */
+/** O selo diz DE PLANTÃO AGORA — não "o navegador está aberto". */
 function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   const t = useT();
   const a = attendant.availability;
   const ligado = !!a?.is_available;
-  if (estaDePlantao({ isAvailable: ligado, schedule: a?.schedule }, now)) {
-    return <Badge variant="default">{t("De plantão")}</Badge>;
+  if (isOnDuty({ isAvailable: ligado, schedule: a?.schedule }, now)) {
+    return <Badge variant="default">{t("On duty")}</Badge>;
   }
   if (ligado) {
     return (
       <Badge variant="outline" className="text-muted-foreground">
-        {t("Fora do horário")}
+        {t("Outside hours")}
       </Badge>
     );
   }
   return (
     <Badge variant="outline" className="text-muted-foreground">
-      {t("Desligado")}
+      {t("Off")}
     </Badge>
   );
 }
 
-/**
- * O SEGUNDO SELO DA MESMA CÉLULA: "tem alguém aí?" (issue #996).
- *
- * O selo de cima diz se a pessoa ESTÁ DE PLANTÃO — decisão dela, limitada pela
- * jornada. Este diz se o NAVEGADOR dela está aberto agora, que é outra coisa e
- * mora em outra coluna (`last_heartbeat_at`). Os dois lado a lado é o ponto: o
- * operador que via "De plantão" e ligava para a pessoa sem resposta passa a
- * enxergar as duas metades na mesma linha, sem que uma apague a outra.
- *
- * O valor vem do SERVIDOR (`present`, derivado com o prazo de
- * `lib/atendimento/presenca.ts`), e não de uma conta feita aqui: recalculá-lo
- * nesta tela criaria a segunda régua do mesmo número — exatamente o defeito que
- * o #720 mediu entre esta tela e o roteador. O carimbo exato vai no `title`
- * para quem precisa do "quando", e a hora aparece ao lado do selo.
- *
- * ⚠️ Presença NÃO é plantão e não desliga plantão: este selo é leitura pura.
- */
+/** O SEGUNDO SELO DA MESMA CÉLULA: "tem alguém aí?" (issue #996). */
 function PresenceBadge({ attendant }: { attendant: Attendant }) {
   const t = useT();
-  const tagDoIdioma = useTagDeIdioma();
+  const tagDoIdioma = useLanguageTag();
   const carimbo = attendant.availability?.last_heartbeat_at ?? null;
   const presente = !!attendant.availability?.present;
   const hora =
@@ -267,7 +215,7 @@ function PresenceBadge({ attendant }: { attendant: Attendant }) {
   if (hora === null) {
     return (
       <Badge variant="neutral" data-testid="presenca" data-presente="nao">
-        {t("Sem sinal de tela")}
+        {t("No screen signal")}
       </Badge>
     );
   }
@@ -276,34 +224,21 @@ function PresenceBadge({ attendant }: { attendant: Attendant }) {
     <span className="inline-flex items-center gap-2">
       {presente ? (
         <Badge variant="success" data-testid="presenca" data-presente="sim" title={carimbo ?? ""}>
-          {t("Com a tela aberta")}
+          {t("With the screen open")}
         </Badge>
       ) : (
         <Badge variant="neutral" data-testid="presenca" data-presente="nao" title={carimbo ?? ""}>
-          {t("Sem sinal de tela")}
+          {t("No screen signal")}
         </Badge>
       )}
       <span className="text-xs text-muted-foreground">
-        {t("último sinal às")} {hora}
+        {t("last signal at")} {hora}
       </span>
     </span>
   );
 }
 
-/**
- * Editor de janela de horário (schedule tz-aware) de um atendente.
- *
- * Duas peças da issue #2312 moram aqui, e as duas são respostas ao MESMO
- * defeito — a pessoa achava que preencheu a semana e só a segunda foi gravada:
- *
- *   o BOTÃO copia as faixas do dia-modelo para os outros dias úteis
- *   (`lib/agenda/editor-de-jornada`) — a semana deixa de ser digitação;
- *
- *   o RESUMO depois de salvar mostra o que SAIU GRAVADO, lido do retorno da
- *   gravação, e o diálogo SÓ FECHA quando a pessoa pede — fechar no sucesso
- *   transformaria o resumo num toast que ninguém lê, que é o mesmo silêncio
- *   do bug.
- */
+/** Editor de janela de horário (schedule tz-aware) de um atendente. */
 export function ScheduleDialog({
   attendant,
   open,
@@ -322,17 +257,12 @@ export function ScheduleDialog({
 }) {
   const t = useT();
   const initial = attendant.availability?.schedule;
-  const defaultTimezone = fusoOferecidoOuPadrao(organizationTimezone);
+  const defaultTimezone = offeredTimeZoneOrDefault(organizationTimezone);
   const [timezone, setTimezone] = useState(initial?.timezone || defaultTimezone);
   const [windows, setWindows] = useState<ScheduleWindow[]>(initial?.windows ?? []);
   /**
    * O que o SERVIDOR guardou no último "Salvar", lido do RETORNO da gravação.
    * `null` enquanto nada foi publicado nesta abertura do diálogo.
-   *
-   * Não é uma cópia de `windows`: o formulário é o rascunho, e o rascunho pode
-   * divergir do banco (janela removida, limite da rota, outra pessoa mexendo).
-   * O resumo existe justamente para mostrar a diferença — se ele lesse o
-   * formulário, repetiria o defeito da #2312 com outra roupa.
    */
   const [gravacao, setGravacao] = useState<{
     rascunho: ScheduleWindow[];
@@ -340,14 +270,13 @@ export function ScheduleDialog({
     janelas: ScheduleWindow[];
   } | null>(null);
   // O resumo vale para o rascunho que foi gravado. Mexeu depois (outra faixa,
-  // o botão de copiar, o fuso)? O resumo sai e o "Salvar" volta — senão a
-  // edição sumiria no "Fechar" sem aviso, que é o defeito da #2312 de novo.
+  // o botão de copiar, o fuso)? O resumo sai e o "Salvar" volta — senão a …
   const publicado =
     gravacao && gravacao.rascunho === windows && gravacao.timezone === timezone
       ? gravacao.janelas
       : null;
   /** Desligado quando não há o que copiar ou quando a cópia estouraria a rota. */
-  const podeCopiar = podeCopiarParaDiasUteis(windows);
+  const podeCopiar = canCopyToWeekdays(windows);
 
   async function salvar() {
     try {
@@ -362,17 +291,17 @@ export function ScheduleDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Horário de")} {attendant.name}</DialogTitle>
+          <DialogTitle>{t("Hours for")} {attendant.name}</DialogTitle>
           <DialogDescription>
             {t(
-              "Sem janelas, o roteamento aceita conversa a qualquer hora — mas a Agenda não oferece NENHUM horário para marcar. Adicione janelas para publicar seus horários de atendimento.",
+              "Without windows, routing accepts conversations at any time — but the Calendar doesn't offer ANY time slot to book. Add windows to publish your support hours.",
             )}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="tz">{t("Fuso horário")}</Label>
+            <Label htmlFor="tz">{t("Time zone")}</Label>
             {/* Mesma razão do painel anti-banimento, e aqui o custo é maior:
                 este fuso é lido por `localMoment`, que LANÇA num fuso inexistente
                 — e o atendente com agenda quebrada nunca fica elegível, sem que
@@ -383,7 +312,7 @@ export function ScheduleDialog({
               onChange={(e) => setTimezone(e.target.value)}
               className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
             >
-              {FUSOS_OFERECIDOS.map((f) => (
+              {OFFERED_TIME_ZONES.map((f) => (
                 <option key={f.codigo} value={f.codigo}>
                   {f.rotulo} — {f.codigo}
                 </option>
@@ -394,7 +323,7 @@ export function ScheduleDialog({
           <div className="space-y-2">
             {windows.length === 0 ? (
               <p className="text-sm text-muted-foreground">
-                {t("Nenhuma janela publicada — ninguém consegue marcar com esta pessoa.")}
+                {t("No window published — nobody can book with this person.")}
               </p>
             ) : null}
             {windows.map((w, i) => (
@@ -407,7 +336,7 @@ export function ScheduleDialog({
                     )
                   }
                 >
-                  <SelectTrigger className="w-[90px]" aria-label="Dia da semana">
+                  <SelectTrigger className="w-[90px]" aria-label="Day of the week">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -422,7 +351,7 @@ export function ScheduleDialog({
                   type="time"
                   className="min-w-0 max-md:px-2"
                   value={w.start}
-                  aria-label={t("Início")}
+                  aria-label={t("Start")}
                   onChange={(e) =>
                     setWindows((ws) =>
                       ws.map((x, j) => (j === i ? { ...x, start: e.target.value } : x)),
@@ -434,7 +363,7 @@ export function ScheduleDialog({
                   type="time"
                   className="min-w-0 max-md:px-2"
                   value={w.end}
-                  aria-label="Fim"
+                  aria-label="End"
                   onChange={(e) =>
                     setWindows((ws) =>
                       ws.map((x, j) => (j === i ? { ...x, end: e.target.value } : x)),
@@ -444,7 +373,7 @@ export function ScheduleDialog({
                 <Button
                   variant="ghost"
                   size="icon"
-                  aria-label={t("Remover janela")}
+                  aria-label={t("Remove window")}
                   onClick={() => setWindows((ws) => ws.filter((_, j) => j !== i))}
                 >
                   <Trash size={18} />
@@ -458,7 +387,7 @@ export function ScheduleDialog({
                 setWindows((ws) => [...ws, { dow: 1, start: "08:00", end: "18:00" }])
               }
             >
-              <Plus size={16} className="mr-1" /> Adicionar janela
+              <Plus size={16} className="mr-1" /> Add window
             </Button>
             {/*
               O DEFEITO DA #2312 EM UMA LINHA: preenchia-se a segunda e o
@@ -476,12 +405,12 @@ export function ScheduleDialog({
               title={
                 podeCopiar || windows.length === 0
                   ? undefined
-                  : t("Limite de 50 janelas por atendente: remova algumas antes de copiar.")
+                  : t("Limit of 50 windows per agent: remove some before copying.")
               }
-              onClick={() => setWindows((ws) => copiarParaDiasUteis(ws))}
+              onClick={() => setWindows((ws) => copyToWeekdays(ws))}
             >
               <Copy size={16} className="mr-1" />{" "}
-              {t("Copiar estes horários para os outros dias úteis")}
+              {t("Copy these hours to the other weekdays")}
             </Button>
           </div>
         </div>
@@ -499,14 +428,14 @@ export function ScheduleDialog({
         <div role="status">
           {publicado ? (
             <div data-testid="resumo-publicado" className="space-y-1 rounded-md border p-3">
-              <p className="text-sm font-medium">{t("Publicado")}</p>
+              <p className="text-sm font-medium">{t("Published")}</p>
               <ul className="text-sm text-muted-foreground">
-                {resumoDaJornada(publicado, t).map((linha) => (
+                {workingHoursSummary(publicado, t).map((linha) => (
                   <li key={linha}>{linha}</li>
                 ))}
               </ul>
               <p className="text-xs text-muted-foreground">
-                {t("É isto que ficou gravado — confira os dias e os horários antes de sair.")}
+                {t("This is what was saved — check the days and times before leaving.")}
               </p>
             </div>
           ) : null}
@@ -514,14 +443,14 @@ export function ScheduleDialog({
 
         <DialogFooter>
           {publicado ? (
-            <Button onClick={() => onOpenChange(false)}>{t("Fechar")}</Button>
+            <Button onClick={() => onOpenChange(false)}>{t("Close")}</Button>
           ) : (
             <>
               <Button variant="ghost" onClick={() => onOpenChange(false)}>
                 Cancelar
               </Button>
               <Button disabled={isPending} onClick={salvar}>
-                Salvar
+                {t("Save")}
               </Button>
             </>
           )}
@@ -556,7 +485,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
     return (
       <Card>
         <CardContent className="pt-6">
-          <p className="text-sm text-destructive">{t("Erro ao carregar a configuração de roteamento.")}</p>
+          <p className="text-sm text-destructive">{t("Error loading routing configuration.")}</p>
         </CardContent>
       </Card>
     );
@@ -573,9 +502,9 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{t("Modo de roteamento")}</CardTitle>
+        <CardTitle>{t("Routing mode")}</CardTitle>
         <CardDescription>
-          {t("Como as conversas novas são distribuídas entre os atendentes da organização.")}
+          {t("How new conversations are distributed among the organization's agents.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -587,7 +516,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
               disabled={!canManage}
               onValueChange={(v) => set({ mode: v as RoutingConfig["mode"] })}
             >
-              <SelectTrigger aria-label={t("Modo de roteamento")}>
+              <SelectTrigger aria-label={t("Routing mode")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -600,7 +529,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="max_retries">{t("Tentativas máx.")}</Label>
+            <Label htmlFor="max_retries">{t("Max attempts")}</Label>
             <Input
               id="max_retries"
               type="number"
@@ -631,7 +560,7 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
               onClick={() => update.mutate(current, { onSuccess: () => setDraft(null) })}
               className="w-full sm:w-auto"
             >
-              Salvar
+              {t("Save")}
             </Button>
           </div>
         ) : null}
@@ -665,7 +594,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
     () =>
       (avail.data?.data ?? []).map((a) => ({
         userId: a.user_id,
-        name: rotuloDoMembro({ full_name: a.name, email: a.email, user_id: a.user_id }, t),
+        name: memberLabel({ full_name: a.name, email: a.email, user_id: a.user_id }, t),
         email: a.email,
         availability: a,
         sectorIds: a.sector_ids ?? [],
@@ -689,7 +618,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
 
       <div className="rounded-md border">
         <div className="border-b px-4 py-3" data-testid="atendentes-e-horarios">
-          <h2 className="text-sm font-semibold">{t("Atendentes e horários de atendimento")}</h2>
+          <h2 className="text-sm font-semibold">{t("Agents and support hours")}</h2>
           <p className="text-xs text-muted-foreground">
             {/*
               A frase NOMEIA o que a coluna "Horário" faz, e isso é o conserto —
@@ -700,21 +629,21 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
               destino tinha de dizer que é o lugar certo.
             */}
             {t(
-              "Status, carga e capacidade de cada atendente — e a jornada semanal que decide os horários oferecidos na Agenda. Sem ela ninguém consegue marcar.",
+              "Status, load, and capacity for each agent — and the weekly schedule that decides the time slots offered in the Calendar. Without it, nobody can book.",
             )}
           </p>
           {sectors.length > 0 ? (
             <div className="mt-3 flex items-center gap-2">
               <Label htmlFor="filtro-setor" className="text-xs">
-                {t("Setor")}
+                {t("Sector")}
               </Label>
               <Select value={filtroSetor} onValueChange={setFiltroSetor}>
-                <SelectTrigger id="filtro-setor" className="h-8 w-[200px]" aria-label={t("Filtrar por setor")}>
+                <SelectTrigger id="filtro-setor" className="h-8 w-[200px]" aria-label={t("Filter by sector")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={TODOS_OS_SETORES}>{t("Todos os setores")}</SelectItem>
-                  <SelectItem value={SEM_SETOR}>{t("Sem setor")}</SelectItem>
+                  <SelectItem value={TODOS_OS_SETORES}>{t("All sectors")}</SelectItem>
+                  <SelectItem value={SEM_SETOR}>{t("No sector")}</SelectItem>
                   {sectors.map((s) => (
                     <SelectItem key={s.id} value={s.id}>
                       {s.name}
@@ -733,29 +662,29 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
             ))}
           </div>
         ) : isError ? (
-          <p className="p-4 text-sm text-destructive">Erro ao carregar atendentes.</p>
+          <p className="p-4 text-sm text-destructive">Error loading agents.</p>
         ) : attendants.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">
-            {t("Nenhum atendente na organização. Convide membros com papel de atendente ou superior.")}
+            {t("No agents in the organization. Invite members with the agent role or higher.")}
           </p>
         ) : (
           <Table className="max-md:block">
             <TableHeader className="max-md:hidden">
               <TableRow>
-                <TableHead>{t("Atendente")}</TableHead>
-                {setoresLigado ? <TableHead>{t("Setor")}</TableHead> : null}
+                <TableHead>{t("Agent")}</TableHead>
+                {setoresLigado ? <TableHead>{t("Sector")}</TableHead> : null}
                 <TableHead>Status</TableHead>
-                <TableHead>{t("Carga")}</TableHead>
-                <TableHead>{t("Capacidade")}</TableHead>
-                <TableHead>{t("Horário")}</TableHead>
-                {canManage ? <TableHead className="w-[120px]">{t("Disponível")}</TableHead> : null}
+                <TableHead>{t("Load")}</TableHead>
+                <TableHead>{t("Capacity")}</TableHead>
+                <TableHead>{t("Hours")}</TableHead>
+                {canManage ? <TableHead className="w-[120px]">{t("Available")}</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody className="max-md:block">
               {visiveis.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={(canManage ? 6 : 5) + (setoresLigado ? 1 : 0)} className="text-sm text-muted-foreground">
-                    {t("Nenhum atendente neste setor.")}
+                    {t("No attendants in this sector.")}
                   </TableCell>
                 </TableRow>
               ) : null}
@@ -776,7 +705,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                     </TableCell>
                     {setoresLigado ? (
                       <TableCell
-                        data-rotulo={t("Setor")}
+                        data-rotulo={t("Sector")}
                         className={`max-md:flex max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                       >
                         <SectorCell attendant={a} sectors={sectors} canManage={canManage} />
@@ -788,13 +717,13 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                         <PresenceBadge attendant={a} />
                       </div>
                     </TableCell>
-                    <TableCell data-rotulo={t("Carga")} className={`max-md:p-0 ${ROTULO_NO_CELULAR}`}>
+                    <TableCell data-rotulo={t("Load")} className={`max-md:p-0 ${ROTULO_NO_CELULAR}`}>
                       <span className={load >= capacity ? "font-medium text-destructive" : ""}>
                         {load}
                       </span>
                     </TableCell>
                     <TableCell
-                      data-rotulo={t("Capacidade")}
+                      data-rotulo={t("Capacity")}
                       className={`max-md:flex max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                     >
                       {canManage ? (
@@ -804,7 +733,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                           max={1000}
                           defaultValue={capacity}
                           className="h-8 w-20"
-                          aria-label={`Capacidade de ${a.name}`}
+                          aria-label={`${t("Capacity of")} ${a.name}`}
                           onBlur={(e) => {
                             const next = Number(e.target.value);
                             if (Number.isInteger(next) && next >= 1 && next !== capacity) {
@@ -817,20 +746,20 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                       )}
                     </TableCell>
                     <TableCell
-                      data-rotulo={t("Horário")}
+                      data-rotulo={t("Hours")}
                       className={`text-sm text-muted-foreground max-md:flex max-md:basis-full max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                     >
                       <div className="flex items-center gap-2">
                         <span>
                           {summarizeSchedule(windows, t)}
-                          {fusoNoResumo(windows, a.availability?.schedule?.timezone, organizationTimezone)}
+                          {summaryTimeZone(windows, a.availability?.schedule?.timezone, organizationTimezone)}
                         </span>
                         {canManage ? (
                           <Button
                             variant="ghost"
                             size="icon"
                             className="md:h-7 md:w-7"
-                            aria-label={`Editar horário de ${a.name}`}
+                            aria-label={`Edit ${a.name}'s hours`}
                             onClick={() => setScheduleFor(a)}
                           >
                             {/* Rótulo visível (item opcional da #2312): achar o
@@ -838,19 +767,19 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
                                 ícone solto na coluna. O `aria-label` fica, é ele
                                 que a automação e o leitor de tela usam. */}
                             <Clock size={16} />
-                            <span className="ml-1 hidden lg:inline">{t("Editar")}</span>
+                            <span className="ml-1 hidden lg:inline">{t("Edit")}</span>
                           </Button>
                         ) : null}
                       </div>
                     </TableCell>
                     {canManage ? (
                       <TableCell
-                        data-rotulo={t("Disponível")}
+                        data-rotulo={t("Available")}
                         className={`max-md:ml-auto max-md:flex max-md:items-center max-md:p-0 ${ROTULO_NO_CELULAR}`}
                       >
                         <Switch
                           checked={!!a.availability?.is_available}
-                          aria-label={`Disponibilidade de ${a.name}`}
+                          aria-label={`${t("Availability of")} ${a.name}`}
                           onCheckedChange={(v) =>
                             patch.mutate({ userId: a.userId, patch: { is_available: v } })
                           }
@@ -874,8 +803,7 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
           organizationTimezone={organizationTimezone}
           onSave={async (windows, timezone) => {
             // `mutateAsync`, e não `mutate`: o resumo lê o RETORNO da gravação
-            // (issue #2312) — fechar o diálogo no `onSuccess` era exatamente o
-            // que impedia a pessoa de conferir o que ficou publicado.
+            // (issue #2312) — fechar o diálogo no `onSuccess` era exatamente o …
             const resposta = await patch.mutateAsync({
               userId: scheduleFor.userId,
               patch: { schedule: { timezone, windows } },

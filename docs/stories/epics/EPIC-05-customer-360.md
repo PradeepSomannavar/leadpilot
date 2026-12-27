@@ -44,115 +44,115 @@ deferred:
 
 # EPIC-05 — Customer 360 + Contacts
 
-> **Para o epic-executor**: leia este arquivo inteiro antes de qualquer wave. As stories estão em ordem de dependência. Cada story = 1 wave. Não pular ordem mesmo que pareça independente — `Deps:` é lei.
+> **For epic-executor**: read this entire file before any wave. The stories are in order of dependency. Each story = 1 wave. Don't skip orders even if they seem independent — `Deps:` is the law.
 >
-> Schema canônico (contacts, crm_lead_activities, crm_lead_links, merge_queue) é assumido aplicado pela Spec 02 §13 (migrations 020–035). Triggers `fn_update_last_activity_at`, `fn_emit_event_on_lead_change`, RLS, `decrypt_cpf` já existem. Este epic constrói **API + UI + workers leves** sobre esse schema.
+> Canonical Schema (contacts, crm_lead_activities, crm_lead_links, merge_queue) is assumed applied by Spec 02 §13 (migrations 020–035). Triggers `fn_update_last_activity_at`, `fn_emit_event_on_lead_change`, RLS, `decrypt_cpf` already exist. This epic builds **API + UI + lightweight workers** on top of this schema.
 
 ## 1. Objetivo
 
-Entregar Customer 360 funcional: lista e detalhe de contatos com timeline polimórfica unificada (whatsapp / nuvemshop / crm / ai / system), editor de custom fields dirigido por `pipeline.settings.fields`, fila de merge resolúvel por manager+, e endpoint LGPD de anonimização irreversível (regra L-04). Ao final, qualquer atendente acha um cliente em ≤1 search e vê a história completa em uma tela.
+Deliver functional Customer 360: contact list and details with unified polymorphic timeline (whatsapp / nuvemshop / crm / ai / system), custom fields editor directed by `pipeline.settings.fields`, merge queue resolvable by manager+, and irreversible anonymization endpoint LGPD (rule L-04). In the end, any attendant finds a customer in ≤1 search and sees the complete story on one screen.
 
 ## 2. Resultado esperado (Definition of Done do Epic)
 
-- [ ] Atendente lista contatos em `/app/contacts` com search por name/email/phone/CPF e filtros tag+source, paginação cursor (HMAC, regra Spec 02 §9.3).
-- [ ] Detalhe `/app/contacts/[id]` mostra ContactInfo + TimelineView (≥5 tipos polimórficos) + OrdersList + LeadsList em <500ms p95.
-- [ ] PATCH em contact valida E.164 (regex `^\+\d{8,15}$`) e CPF (dígito verificador) com erro 422 estruturado.
-- [ ] Custom Fields Editor lê `crm_pipelines.settings.fields[]` e renderiza form Zod-validado pros 10 tipos suportados (Spec 02 §6.2).
-- [ ] Manager+ resolve item de `merge_queue` via diff side-by-side; merge atômico (transação serializável, Spec 02 §5.1) registra `api_audit_log.action='contact.merged'` e emite `event.contact.merged`.
-- [ ] `POST /api/v1/lgpd/anonymize` cascateia em contact + leads (mantém id, nulifica PII) + activities (denorm contact_id preservado, payload mídia removido) + messages (mídia em Storage deletada) e seta `is_anonymized=true` irreversível (L-04).
-- [ ] Contact com `is_anonymized=true` exibe banner sticky "Contato anonimizado (LGPD) — edição bloqueada" e todo PATCH retorna 403 `lgpd_anonymization_irreversible`.
-- [ ] Agent (role 1) NÃO acessa `/app/contacts/[id]/merge`; manager+ (role ≥3) sim. RLS de `merge_queue` confirmado em test cross-tenant.
-- [ ] Regression suite cumulativa passando (≥35 tests entre UI/API/RLS/event).
+- [ ] Attendant lists contacts in `/app/contacts` with search by name/email/phone/CPF and tag+source filters, cursor pagination (HMAC, rule Spec 02 §9.3).
+- [ ] Detail `/app/contacts/[id]` shows ContactInfo + TimelineView (≥5 polymorphic types) + OrdersList + LeadsList in <500ms p95.
+- [ ] PATCH in contact validates E.164 (regex `^\+\d{8,15}$`) and CPF (check digit) with structured error 422.
+- [ ] Custom Fields Editor reads `crm_pipelines.settings.fields[]` and renders a Zod-validated form for the 10 supported types (Spec 02 §6.2).
+- [ ] Manager+ resolves item from `merge_queue` via side-by-side diff; atomic merge (serializable transaction, Spec 02 §5.1) registers `api_audit_log.action='contact.merged'` and outputs `event.contact.merged`.
+- [ ] `POST /api/v1/lgpd/anonymize` cascades into contact + leads (keeps id, nullifies PII) + activities (denorm contact_id preserved, payload media removed) + messages (media in Storage deleted) and arrow `is_anonymized=true` irreversible (L-04).
+- [ ] Contact with `is_anonymized=true` displays sticky banner "Anonymized contact (LGPD) — edit blocked" and every PATCH returns 403 `lgpd_anonymization_irreversible`.
+- [ ] Agent (role 1) DOES NOT access `/app/contacts/[id]/merge`; manager+ (roll ≥3) yes. RLS of `merge_queue` confirmed in cross-tenant test.
+- [ ] Cumulative regression suite passing (≥35 tests between UI/API/RLS/event).
 
-## 3. Pré-requisitos
+## 3. Prerequisites
 
 - Epics anteriores completos: `EPIC-00`, `EPIC-01`.
 - Migrations no Supabase: 0001-0035 aplicadas (Spec 01 + Spec 02 §13).
-- Variáveis de env já configuradas: `CPF_ENCRYPTION_KEY`, `CURSOR_HMAC_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET_WHATSAPP_MEDIA`.
-- Dev server rodando em `localhost:3001`.
+- Env variables already configured: `CPF_ENCRYPTION_KEY`, `CURSOR_HMAC_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`, `STORAGE_BUCKET_WHATSAPP_MEDIA`.
+- Dev server running on `localhost:3001`.
 - Playwright MCP conectado pra QA.
-- Seeds: ao menos 1 organization com 50+ contacts mistos (com/sem CPF, com/sem phone), 200+ activities cobrindo ≥5 types distintos.
+- Seeds: at least 1 organization with 50+ mixed contacts (with/without CPF, with/without phone), 200+ activities covering ≥5 different types.
 
 ## 4. Architecture Contracts
 
 ### 4.1 Contracts consumidos (de epics anteriores)
 
-| Contract ID | Tipo | Origem | Como usar |
+| Contract ID | Type | Origin | How to use |
 |---|---|---|---|
 | `auth.user-session` | session | EPIC-01 | Via `useAuth()` hook |
-| `hook.usePermission` | react_hook | EPIC-01 | Gate de UI manager+ |
-| `hook.useApiClient` | react_hook | EPIC-00 | HTTP wrapper c/ idempotency-key |
-| `infra.tanstack-query` | infra | EPIC-00 | Cache layer canônico (ADR-01 Spec 09) |
-| `lib.toast` | lib | EPIC-00 | sonner pra success/error |
-| `lib.phosphor` | lib | EPIC-00 | Icons da timeline |
-| `db.contacts` | db_table | migration 022 | RLS via `fn_user_org_ids()`; `decrypt_cpf()` para read CPF |
+| `hook.usePermission` | react_hook | EPIC-01 | UI manager+ gate |
+| `hook.useApiClient` | react_hook | EPIC-00 | HTTP wrapper w/ idempotency-key |
+| `infra.tanstack-query` | below | EPIC-00 | Canonical cache layer (ADR-01 Spec 09) |
+| `lib.toast` | lib | EPIC-00 | sonner for success/error |
+| `lib.phosphor` | lib | EPIC-00 | Timeline icons |
+| `db.contacts` | db_table | migration 022 | RLS via `fn_user_org_ids()`; `decrypt_cpf()` to read CPF |
 | `db.crm_leads` | db_table | migration 025 | FK contact_id |
-| `db.crm_lead_activities` | db_table | migration 026 | Timeline polimórfica (append-only) |
+| `db.crm_lead_activities` | db_table | migration 026 | Polymorphic timeline (append-only) |
 | `db.crm_lead_links` | db_table | migration 027 | Lead↔order, lead↔conversation |
-| `db.merge_queue` | db_table | migration 028 | Fila de candidatos ambíguos (manager+ only) |
-| `service.resolveContact` | server_service | Spec 02 §4.4 | Reusado por `POST /contacts` em conflito |
-| `service.mergeContacts` | server_service | Spec 02 §5 | Chamado por endpoint de merge |
-| `lib.fn_log_event` | sql_function | EPIC-00 | Insert em event_log |
+| `db.merge_queue` | db_table | migration 028 | Queue of ambiguous candidates (manager+ only) |
+| `service.resolveContact` | server_service | Spec 02 §4.4 | Reused by `POST /contacts` in conflict |
+| `service.mergeContacts` | server_service | Spec 02 §5 | Called by merge endpoint |
+| `lib.fn_log_event` | sql_function | EPIC-00 | Insert in event_log |
 
-### 4.2 Contracts expostos (consumíveis por epics futuros)
+### 4.2 Exposed Contracts (consumable by future epics)
 
-| Contract ID | Tipo | Wave que expõe | Descrição pra consumidores |
+| Contract ID | Type | Wave exposing | Description for consumers |
 |---|---|---|---|
 | `api.GET /api/v1/contacts` | api_route | S-05.01 | Query: `search,tag,source,cursor,limit`. Returns `{ data: Contact[], next_cursor }` |
-| `api.POST /api/v1/contacts` | api_route | S-05.01 | Body `ContactCreate`, returns `Contact`. Em conflito (E11000-like) chama `resolveContact` e devolve `{ contact, action: 'matched'\|'created'\|'merge_pending' }` |
-| `api.PATCH /api/v1/contacts/[id]` | api_route | S-05.01 | 403 se `is_anonymized=true` |
-| `api.GET /api/v1/contacts/[id]` | api_route | S-05.01 | Inclui `decrypt_cpf` opcional via header `X-Decrypt-Purpose` |
-| `api.GET /api/v1/contacts/[id]/timeline` | api_route | S-05.02 | Query: `cursor,limit,type[]`. Polimórfica via `crm_lead_activities` joined com `contact_id` direto OU via leads do contact |
-| `api.GET /api/v1/merge_queue` | api_route | S-05.07 | manager+ only; lista pending |
+| `api.POST /api/v1/contacts` | api_route | S-05.01 | Body `ContactCreate`, returns `Contact`. In conflict (E11000-like) calls `resolveContact` and returns `{ contact, action: 'matched'\|'created'\|'merge_pending' }` |
+| `api.PATCH /api/v1/contacts/[id]` | api_route | S-05.01 | 403 if `is_anonymized=true` |
+| `api.GET /api/v1/contacts/[id]` | api_route | S-05.01 | Includes optional `decrypt_cpf` via `X-Decrypt-Purpose` header |
+| `api.GET /api/v1/contacts/[id]/timeline` | api_route | S-05.02 | Query: `cursor,limit,type[]`. Polymorphic via `crm_lead_activities` joined with `contact_id` direct OR via contact leads |
+| `api.GET /api/v1/merge_queue` | api_route | S-05.07 | manager+only; pending list |
 | `api.POST /api/v1/merge_queue/[id]/resolve` | api_route | S-05.07 | Body `{ primary_id, action: 'merge'\|'discard' }` |
-| `api.POST /api/v1/lgpd/anonymize` | api_route | S-05.08 | Body `{ contact_id, justification }`. Idempotente. Emite `event.contact.anonymized` |
+| `api.POST /api/v1/lgpd/anonymize` | api_route | S-05.08 | Body `{ contact_id, justification }`. Idempotent. Outputs `event.contact.anonymized` |
 | `hook.useContact` | react_hook | S-05.04 | `useContact(id) → { data, isLoading, error }` |
 | `hook.useTimeline` | react_hook | S-05.04 | `useTimeline(contactId, { types?, limit? }) → infinite query` |
-| `hook.useUpdateContact` | react_hook | S-05.04 | Mutation com optimistic update + invalida `contacts`, `contact:[id]` |
-| `hook.useAnonymizeContact` | react_hook | S-05.08 | Mutation; UI exige confirm dupla |
+| `hook.useUpdateContact` | react_hook | S-05.04 | Mutation with optimistic update + invalidates `contacts`, `contact:[id]` |
+| `hook.useAnonymizeContact` | react_hook | S-05.08 | mutation; UI requires double confirm |
 | `hook.useMergeQueue` | react_hook | S-05.07 | `useMergeQueue() → list` + `useResolveMerge()` |
-| `ui.<TimelineView>` | react_component | S-05.05 | Props `{ contactId, types?, height? }`. Renderer polimórfico |
+| `ui.<TimelineView>` | react_component | S-05.05 | Props `{ contactId, types?, height? }`. Polymorphic renderer |
 | `ui.<CustomFieldsEditor>` | react_component | S-05.06 | Props `{ pipelineId, value, onChange, mode: 'lead'\|'contact' }` |
 | `ui.<MergeDialog>` | react_component | S-05.07 | Props `{ queueItemId, onResolved }` |
-| `route./app/contacts` | route | S-05.03 | Lista |
-| `route./app/contacts/[id]` | route | S-05.04 | Detalhe |
-| `event.contact.anonymized` | domain_event | S-05.08 | Payload `{ contact_id, actor_user_id, justification }`. Workers Spec 06/07 invalidam caches |
+| `route./app/contacts` | route | S-05.03 | List |
+| `route./app/contacts/[id]` | route | S-05.04 | Detail |
+| `event.contact.anonymized` | domain_event | S-05.08 | Payload `{ contact_id, actor_user_id, justification }`. Workers Spec 06/07 invalidate caches |
 
-## 5. Stories (em ordem de dependência)
+## 5. Stories (in order of dependence)
 
-> Cada story abaixo vira UMA wave do epic-executor. Wave 1 = primeira story; wave N = última.
+> Each story below becomes ONE wave of the epic-executor. Wave 1 = first story; wave N = last.
 
 ---
 
-### S-05.01 — API CRUD `/api/v1/contacts` (4 routes + validação E.164/CPF)
+### S-05.01 — CRUD API `/api/v1/contacts` (4 routes + E.164/CPF validation)
 
 **Points**: 4 | **Priority**: P0 | **Deps**: (none) | **FR refs**: Spec 02 §2.1, §4, §9; BR L-04, L-07
 
-#### Contexto
-Primeira camada do epic é a API de contacts. **Tudo** que vem depois (lista, detalhe, timeline, merge, anonymize) consome estas 4 rotas. Validação E.164 e CPF acontece no boundary (Zod) antes de tocar DB — DB tem check constraint redundante (defesa em profundidade). PATCH respeita L-04 retornando 403 quando `is_anonymized=true`.
+#### Context
+The first layer of epic is the contacts API. **Everything** that comes after (list, detail, timeline, merge, anonymize) consumes these 4 routes. E.164 and CPF validation happens at the boundary (Zod) before touching DB — DB has redundant check constraint (defense in depth). PATCH respects L-04 by returning 403 when `is_anonymized=true`.
 
 #### Files to create
 - `src/app/api/v1/contacts/route.ts` — GET (list+filters), POST (create via `resolveContact`)
 - `src/app/api/v1/contacts/[id]/route.ts` — GET (with optional CPF decrypt), PATCH
-- `src/server/services/contacts/listContacts.ts` — query builder com cursor HMAC
-- `src/server/services/contacts/upsertContact.ts` — wrapper sobre `resolveContact` p/ POST
+- `src/server/services/contacts/listContacts.ts` — query builder with HMAC cursor
+- `src/server/services/contacts/upsertContact.ts` — wrapper over `resolveContact` for POST
 - `src/server/services/contacts/updateContact.ts` — guard L-04 + audit
 - `src/server/services/contacts/schemas.ts` — Zod (`ContactCreate`, `ContactPatch`, `ContactListQuery`)
-- `src/server/services/identity/normalize.ts` — `normalizeE164`, `isValidCpf`, `hashCpf`, `encryptCpf` (se ainda não existir)
+- `src/server/services/identity/normalize.ts` — `normalizeE164`, `isValidCpf`, `hashCpf`, `encryptCpf` (if not already existing)
 
 #### Files to modify
-- `src/server/services/identity/resolveContact.ts` — confirma export (já especificado em Spec 02 §4.4)
+- `src/server/services/identity/resolveContact.ts` — confirm export (already specified in Spec 02 §4.4)
 
 #### Implementation steps (sequential)
-1. Criar `normalize.ts` com `normalizeE164` (libphonenumber-js, region BR default), `isValidCpf` (dígito verificador), `hashCpf` (sha256 hex).
-2. Criar `schemas.ts` com Zod canônico: `phone_number: z.string().regex(/^\+\d{8,15}$/)`, `cpf: z.string().refine(isValidCpf)`, `email: z.string().email()`.
-3. Implementar `GET /api/v1/contacts` com filters: `search` (ILIKE em name/email/phone, ou cpf_hash se input parece CPF), `tag` (array contains), `source`, `cursor`, `limit ≤ 100`.
-4. Implementar `POST /api/v1/contacts` chamando `resolveContact` — devolve 200 com `action` discriminado quando match, 201 quando created, 202 quando merge_pending (com `Location: /app/contacts/merge_queue/[queue_id]`).
-5. Implementar `GET /api/v1/contacts/[id]` retornando contact + flag `cpf_available`. Se header `X-Decrypt-Purpose` presente, chama `decrypt_cpf(contact_id)` (audit automático na função SQL).
-6. Implementar `PATCH /api/v1/contacts/[id]`: SELECT com `is_anonymized` primeiro; se true → 403 `lgpd_anonymization_irreversible`. Senão valida payload e UPDATE.
-7. Adicionar middleware de audit em PATCH (L-06): registra diff de `email/phone_number/cpf/consent` em `api_audit_log`.
+1. Create `normalize.ts` with `normalizeE164` (libphonenumber-js, region BR default), `isValidCpf` (check digit), `hashCpf` (sha256 hex).
+2. Create `schemas.ts` with canonical Zod: `phone_number: z.string().regex(/^\+\d{8,15}$/)`, `cpf: z.string().refine(isValidCpf)`, `email: z.string().email()`.
+3. Implement `GET /api/v1/contacts` with filters: `search` (ILIKE in name/email/phone, or cpf_hash if input looks like CPF), `tag` (array contains), `source`, `cursor`, `limit ≤ 100`.
+4. Implement `POST /api/v1/contacts` by calling `resolveContact` — returns 200 with `action` itemized when match, 201 when created, 202 when merge_pending (with `Location: /app/contacts/merge_queue/[queue_id]`).
+5. Implement `GET /api/v1/contacts/[id]` returning contact + flag `cpf_available`. If header `X-Decrypt-Purpose` present, call `decrypt_cpf(contact_id)` (automatic audit in SQL function).
+6. Implement `PATCH /api/v1/contacts/[id]`: SELECT with `is_anonymized` first; if true → 403 `lgpd_anonymization_irreversible`. Otherwise, it validates payload and UPDATE.
+7. Add audit middleware in PATCH (L-06): records diff from `email/phone_number/cpf/consent` to `api_audit_log`.
 
-#### Acceptance Criteria (testáveis)
+#### Acceptance Criteria (testable)
 
 ```gherkin
 Given um tenant com 0 contacts
@@ -192,17 +192,17 @@ And cursor é assinado HMAC; corromper a sig retorna 400 cursor_invalid_signatur
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | api | POST cria contact | curl -d '{...}' /api/v1/contacts; espera 201 |
-| t2 | api | POST conflito phone vira matched | seed phone; POST mesmo; espera 200 + action=matched |
+| t2 | api | POST with a conflicting phone becomes matched | seed phone; POST the same; expect 200 + action=matched |
 | t3 | api | PATCH bloqueado em anonymized | seed is_anonymized=true; PATCH; espera 403 |
-| t4 | api | E.164 inválido → 422 | POST phone="11999"; espera 422 |
-| t5 | api | CPF inválido → 422 | POST cpf="111.111.111-11"; espera 422 |
-| t6 | rls | Tenant A não vê contacts B | autenticar como A; GET retorna só os de A |
-| t7 | api | Cursor pagination roundtrip | GET com cursor decoda last_seen, retorna próximo lote |
+| t4 | api | Invalid E.164 → 422 | POST phone="11999"; wait 422 |
+| t5 | api | CPF invalid → 422 | POST cpf="111.111.111-11"; wait 422 |
+| t6 | rls | Tenant A does not see contacts B | authenticate as A; GET returns only those from A |
+| t7 | api | Cursor pagination roundtrip | GET with cursor decodes last_seen, returns next batch |
 | t8 | db | CPF persistido encrypted | SELECT cpf_encrypted IS NOT NULL AND cpf_hash IS NOT NULL |
-| t9 | audit | PATCH gera api_audit_log | UPDATE email; verifica linha em api_audit_log com diff |
+| t9 | audit | PATCH generates api_audit_log | UPDATE email; verify a row in api_audit_log with the diff |
 
 #### Architecture contracts emitted
 
@@ -225,27 +225,27 @@ exposes:
     error_codes: [lgpd_anonymization_irreversible, phone_must_be_e164, invalid_cpf]
 ```
 
-#### Decisões a registrar
-- "POST /contacts é roteado por `resolveContact` SEMPRE — nunca insert direto, mesmo em UI 'criar manualmente'. Garante idempotência cross-source."
-- "Header `X-Decrypt-Purpose` é OBRIGATÓRIO pra GET retornar CPF descriptografado; ausente → cpf nunca volta no payload."
+#### Decisions to record
+- "POST /contacts is routed by `resolveContact` ALWAYS — never insert directly, even in 'create manually' UI. Guarantees cross-source idempotence."
+- "Header `X-Decrypt-Purpose` is MANDATORY for GET to return CPF decrypted; absent → cpf never returns in the payload."
 
 #### Definition of Done
-- [ ] Todos os ACs passam em Playwright/curl
-- [ ] Typecheck zero erros novos
-- [ ] Lint zero erros novos
-- [ ] Sem warnings no console
+- [ ] All ACs pass Playwright/curl
+- [ ] Typecheck zero new errors
+- [ ] Lint zero new errors
+- [ ] No warnings in the console
 - [ ] Commit `feat(EPIC-05): contacts API CRUD + identity validation [wave 1]`
 - [ ] Architecture contracts registrados no state file
-- [ ] Sem regressão em waves anteriores
+- [ ] No regression in previous waves
 
 ---
 
-### S-05.02 — API `GET /api/v1/contacts/[id]/timeline` (polimórfica)
+### S-05.02 — API `GET /api/v1/contacts/[id]/timeline` (polymorphic)
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-05.01 | **FR refs**: Spec 02 §2.5, §10
 
 #### Contexto
-Timeline é a fonte gravitacional do Customer 360. Lê `crm_lead_activities` filtrando por `(organization_id, contact_id)` (denorm já populado). Suporta filtros `type[]` e cursor pagination ordenado por `performed_at DESC`. Append-only no DB (Spec 02 §2.5) — endpoint NÃO expõe POST. Activities são criadas por triggers/workers de outros epics (whatsapp em E03, nuvemshop em E07, ai em E06).
+Timeline is the gravitational source of Customer 360. Reads `crm_lead_activities` filtering by `(organization_id, contact_id)` (already populated denorm). Supports filters `type[]` and cursor pagination ordered by `performed_at DESC`. Append-only in DB (Spec 02 §2.5) — endpoint does NOT expose POST. Activities are created by triggers/workers from other epics (whatsapp in E03, nuvemshop in E07, then in E06).
 
 #### Files to create
 - `src/app/api/v1/contacts/[id]/timeline/route.ts` — GET only
@@ -255,12 +255,12 @@ Timeline é a fonte gravitacional do Customer 360. Lê `crm_lead_activities` fil
 - (none)
 
 #### Implementation steps (sequential)
-1. Validar `contact_id` pertence ao tenant via RLS (SELECT 1 from contacts retorna ou 404).
+1. Validate `contact_id` belongs to the tenant via RLS (SELECT 1 from contacts returns or 404).
 2. Query base: `select * from crm_lead_activities where organization_id = $1 and contact_id = $2 order by performed_at desc limit $3 + 1`.
 3. Filter opcional `type IN (...)` via array param `?type=whatsapp_inbound&type=nuvemshop_order_created`.
 4. Cursor encoda `(performed_at_iso, id)` HMAC-signed (mesmo formato S-05.01).
-5. Decodificar cursor: `WHERE (performed_at, id) < (cursor.performed_at, cursor.id)` (tuple comparison estável).
-6. Limite hard 100, default 30.
+5. Decode cursor: `WHERE (performed_at, id) < (cursor.performed_at, cursor.id)` (stable tuple comparison).
+6. Hard limit 100, default 30.
 
 #### Acceptance Criteria
 
@@ -290,13 +290,13 @@ Then activities não se repetem entre páginas (tuple compare estável)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | Retorna timeline DESC | seed 50 activities; GET; verifica ordem |
-| t2 | api | Filter por type funciona | GET ?type=X; só X retorna |
+| t1 | api | Returns timeline DESC | seeds 50 activities; GET; check order |
+| t2 | api | Filter by type works | GET ?type=X; only X returns |
 | t3 | rls | Cross-tenant 404 | tenant B autenticado; espera 404 |
-| t4 | api | Cursor estável (sem duplicate) | page1+page2; intersect=∅ |
-| t5 | api | Limit hard cap 100 | ?limit=500; retorna 100 |
+| t4 | api | Stable cursor (no duplicate) | page1+page2; intersect=∅ |
+| t5 | api | Limit hard cap 100 | ?limit=500; returns 100 |
 
 #### Architecture contracts emitted
 
@@ -308,8 +308,8 @@ exposes:
     response_schema: "{ data: Activity[], next_cursor }"
 ```
 
-#### Decisões a registrar
-- "Cursor de timeline usa tuple `(performed_at, id)` pra evitar instabilidade quando há activities com mesmo timestamp."
+#### Decisions to record
+- "Timeline cursor uses tuple `(performed_at, id)` to avoid instability when there are activities with the same timestamp."
 
 #### Definition of Done
 - [ ] ACs passam
@@ -323,7 +323,7 @@ exposes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-05.01 | **FR refs**: Spec 02 §9; Spec 09 (TanStack Query)
 
 #### Contexto
-Lista de contatos é a porta de entrada da feature. Search debounced detecta automaticamente formato (email/phone/CPF) e roteia query. Filtros por tag (multiselect) e source (select). Infinite scroll via `useInfiniteQuery` consumindo cursor da API.
+Contact list is the entry point for the feature. Search debounced automatically detects format (email/phone/CPF) and routes query. Filters by tag (multiselect) and source (select). Infinite scroll via `useInfiniteQuery` consuming API cursor.
 
 #### Files to create
 - `src/app/(app)/contacts/page.tsx` — server component shell
@@ -336,13 +336,13 @@ Lista de contatos é a porta de entrada da feature. Search debounced detecta aut
 - `src/client/components/sidebar/SidebarNav.tsx` — adiciona link "Contatos"
 
 #### Implementation steps (sequential)
-1. `useContacts({ search, tags, source })` retorna `useInfiniteQuery` com `getNextPageParam: lp => lp.next_cursor`.
-2. Search input debounced 300ms; detecta CPF (regex `\d{3}\.?\d{3}\.?\d{3}-?\d{2}`) e formata antes de mandar; phone (regex `\+?\d{10,}`) também.
-3. Tag filter usa `<TagPicker>` consumindo lista distinta de tags (subquery ou settings).
-4. Infinite scroll via IntersectionObserver no último row.
+1. `useContacts({ search, tags, source })` returns `useInfiniteQuery` with `getNextPageParam: lp => lp.next_cursor`.
+2. Search input debounced 300ms; detects CPF (regex `\d{3}\.?\d{3}\.?\d{3}-?\d{2}`) and formats before sending; phone (regex `\+?\d{10,}`) too.
+3. The tag filter uses `<TagPicker>`, consuming a distinct list of tags (subquery or settings).
+4. Infinite scroll via IntersectionObserver in the last row.
 5. Empty state ilustrado (regra Spec 09 §empty-state).
-6. Loading: skeleton de 6 rows.
-7. Cada row: link pra `/app/contacts/[id]`; avatar usa initials se sem photo_url.
+6. Loading: 6 row skeleton.
+7. Each row: link to `/app/contacts/[id]`; avatar uses initials if without photo_url.
 
 #### Acceptance Criteria
 
@@ -373,13 +373,13 @@ Then query usa cpf_hash match (não ILIKE em name)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Lista renderiza | Playwright getByRole('row') count > 0 |
-| t2 | ui | Infinite scroll dispara | scroll; espera 2ª página carregar |
-| t3 | ui | Search debounced | digitar 5 chars; só 1 fetch |
+| t2 | ui | Infinite scroll fires | scroll; wait for 2nd page to load |
+| t3 | ui | Search debounced | enter 5 characters; only 1 fetch |
 | t4 | ui | Filter tag funciona | click chip; lista filtra |
-| t5 | ui | Empty state | tenant 0 contacts; renderiza ilustração |
+| t5 | ui | Empty state | tenant 0 contacts; renders illustration |
 
 #### Architecture contracts emitted
 
@@ -405,7 +405,7 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-05.02, S-05.03 | **FR refs**: Spec 02 §2.6, §5
 
 #### Contexto
-Tela "ouro" do Customer 360. Layout: header (avatar, nome, badges status/blocked/anonymized) + 2 colunas: esquerda ContactInfo (phone, email, CPF gated, consent, tags, custom fields), direita TimelineView; abaixo grid OrdersList (de `crm_lead_links` target=order) + LeadsList (de crm_leads contact_id).
+The Customer 360 flagship screen. Layout: header (avatar, name, status/blocked/anonymized badges) + 2 columns: ContactInfo on the left (phone, email, gated CPF, consent, tags, custom fields), TimelineView on the right; below, an OrdersList grid (from `crm_lead_links` target=order) + LeadsList (from crm_leads contact_id).
 
 #### Files to create
 - `src/app/(app)/contacts/[id]/page.tsx` — server component
@@ -424,9 +424,9 @@ Tela "ouro" do Customer 360. Layout: header (avatar, nome, badges status/blocked
 1. `useContact(id)` query simples; `staleTime: 30s`.
 2. `useTimeline(contactId, { types? })` infinite query baseada em S-05.02.
 3. `useUpdateContact` — mutation; `onMutate` aplica optimistic update; `onError` rollback; invalida `['contact', id]` e `['contacts']`.
-4. ContactInfo: cada campo inline-editable; botão "Mostrar CPF" dispara request com header `X-Decrypt-Purpose: agent_view` e exibe por 30s antes de re-mascarar.
-5. OrdersList: query separada `GET /api/v1/contacts/[id]/orders` (cria endpoint trivial que faz join via crm_lead_links target_kind='order').
-6. LeadsList: `GET /api/v1/leads?contact_id=[id]` (consome contract de EPIC-04).
+4. ContactInfo: each field inline-editable; "Show CPF" button triggers request with header `X-Decrypt-Purpose: agent_view` and displays for 30s before re-masking.
+5. OrdersList: separate query `GET /api/v1/contacts/[id]/orders` (create a simple endpoint that joins via crm_lead_links target_kind='order').
+6. LeadsList: `GET /api/v1/leads?contact_id=[id]` (consumes the EPIC-04 contract).
 7. Layout responsivo: 2 colunas ≥lg, stack <md.
 
 #### Acceptance Criteria
@@ -458,14 +458,14 @@ Then retorna 404 (server component)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Header renderiza | Playwright getByText(name) |
-| t2 | ui | Timeline carrega | Timeline visível + ≥1 item |
+| t2 | ui | Timeline loads | Visible timeline + ≥1 item |
 | t3 | ui | OrdersList linka pedidos | click order → navega |
 | t4 | ui | LeadsList linka leads | click → navega |
 | t5 | api | CPF decrypt audita | inspect api_audit_log |
-| t6 | ui | Optimistic rollback | falhar PATCH; UI volta valor antigo |
+| t6 | ui | Optimistic rollback | fail PATCH; UI restores the old value |
 | t7 | rls | Cross-tenant 404 | tenant B GET; 404 |
 
 #### Architecture contracts emitted
@@ -485,8 +485,8 @@ exposes:
     signature: "() => UseMutationResult<Contact, Error, ContactPatch>"
 ```
 
-#### Decisões a registrar
-- "ContactInfo edita inline com optimistic; toast de sucesso só dispara após server confirm."
+#### Decisions to record
+- "ContactInfo edits inline with optimistic; success toast only fires after server confirm."
 
 #### Definition of Done
 - [ ] ACs passam
@@ -497,10 +497,10 @@ exposes:
 
 ### S-05.05 — `<TimelineView>` polymorphic renderer
 
-**Points**: 3 | **Priority**: P0 | **Deps**: S-05.04 | **FR refs**: Spec 02 §10 (catálogo de events)
+**Points**: 3 | **Priority**: P0 | **Deps**: S-05.04 | **FR refs**: Spec 02 §10 (event catalog)
 
 #### Contexto
-Componente que renderiza N tipos distintos de activity numa lista vertical com ícone + descrição contextual + timestamp relativo. Tipos canônicos cobertos no MVP: `whatsapp_inbound`, `whatsapp_outbound`, `nuvemshop_order_created`, `nuvemshop_order_paid`, `nuvemshop_order_cancelled`, `ai_responded`, `handoff_triggered`, `system.contact_blocked_by_stop`, `lead.created`, `lead.stage_changed`, `lead.won`, `lead.lost`. Renderer extensível via map `type → Renderer`.
+Component that renders N different types of activity in a vertical list with icon + contextual description + relative timestamp. Canonical types covered in MVP: `whatsapp_inbound`, `whatsapp_outbound`, `nuvemshop_order_created`, `nuvemshop_order_paid`, `nuvemshop_order_cancelled`, `ai_responded`, `handoff_triggered`, `system.contact_blocked_by_stop`, `lead.created`, `lead.stage_changed`, `lead.won`, `lead.lost`. Renderer extensible via map `type → Renderer`.
 
 #### Files to create
 - `src/client/components/TimelineView/TimelineView.tsx` — orchestrator
@@ -510,23 +510,23 @@ Componente que renderiza N tipos distintos de activity numa lista vertical com �
 - `src/client/components/TimelineView/renderers/AiRenderer.tsx`
 - `src/client/components/TimelineView/renderers/CrmRenderer.tsx`
 - `src/client/components/TimelineView/renderers/SystemRenderer.tsx`
-- `src/client/components/TimelineView/TimelineItem.tsx` — wrapper genérico (ícone, time, slot)
+- `src/client/components/TimelineView/TimelineItem.tsx` — generic wrapper (icon, team, slot)
 - `src/client/components/TimelineView/types.ts`
 
 #### Files to modify
-- `src/app/(app)/contacts/[id]/page.tsx` — usa `<TimelineView>`
+- `src/app/(app)/contacts/[id]/page.tsx` — uses `<TimelineView>`
 
 #### Implementation steps (sequential)
 1. Definir union type `Activity` discriminado por `(source_module, type)`.
-2. Registry `RENDERERS: Record<string, ComponentType<{ activity }>>` com fallback `<UnknownRenderer>` (renderiza JSON colapsado em modo dev).
-3. Cada renderer recebe `activity` e retorna conteúdo dentro de `<TimelineItem>`.
-4. WhatsAppRenderer: ícone phosphor `WhatsappLogo`, mostra body truncado (preview 80 chars) + "ver mensagem" → linka conversation Spec 03.
-5. NuvemshopRenderer: ícone `ShoppingCart`, mostra `order_number` + valor + status; link pra order.
-6. AiRenderer: ícone `Robot`, mostra `intent` + `confidence`; em handoff_triggered usa cor de alerta.
+2. Registry `RENDERERS: Record<string, ComponentType<{ activity }>>` with fallback `<UnknownRenderer>` (renders collapsed JSON in dev mode).
+3. Each renderer receives `activity` and returns content within `<TimelineItem>`.
+4. WhatsAppRenderer: phosphor icon `WhatsappLogo`, shows truncated body (preview 80 chars) + "see message" → linka conversation Spec 03.
+5. NuvemshopRenderer: icon `ShoppingCart`, shows `order_number` + value + status; link to order.
+6. AiRenderer: icon `Robot`, shows `intent` + `confidence`; in handoff_triggered uses alert color.
 7. CrmRenderer (lead.* events): mostra "Movido de Stage X → Y" usando `usePipelineVocabulary`.
 8. Timestamp relativo via `date-fns/formatDistanceToNowStrict` em pt-BR.
 9. Group-by-day separator (sticky header "Hoje" / "Ontem" / "DD/MM/YYYY").
-10. Filter UI dropdown multi-select de types (passa pra `useTimeline`).
+10. Filter UI dropdown multi-select of types (goes to `useTimeline`).
 
 #### Acceptance Criteria
 
@@ -556,13 +556,13 @@ Then só inbound aparecem; outros somem
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | 12 types renderizam | seed 12; visual snapshot |
-| t2 | ui | Unknown não crasha | type fake; sem error boundary trigger |
+| t2 | ui | Unknown doesn't crash | type fake; no error boundary trigger |
 | t3 | ui | Filter dropdown filtra | click; refetch com types[] |
-| t4 | ui | Group-by-day separator | seed dias diferentes; vê header sticky |
-| t5 | ui | Timestamp pt-BR | vê "há 2 horas" |
+| t4 | ui | Group-by-day separator | seed different days; see sticky header |
+| t5 | ui | Timestamp pt-BR | see "2 hours ago" |
 
 #### Architecture contracts emitted
 
@@ -574,8 +574,8 @@ exposes:
     file: "src/client/components/TimelineView/TimelineView.tsx"
 ```
 
-#### Decisões a registrar
-- "Renderer registry é fonte única de verdade — adicionar novo type = adicionar entry no map. Workers de outros epics que emitem novo type DEVEM atualizar o registry no mesmo PR."
+#### Decisions to record
+- "Renderer registry is single source of truth — add new type = add entry to map. Workers from other epics that emit new type MUST update the registry in the same PR."
 
 #### Definition of Done
 - [ ] ACs passam
@@ -589,7 +589,7 @@ exposes:
 **Points**: 3 | **Priority**: P0 | **Deps**: S-05.04 | **FR refs**: Spec 02 §6
 
 #### Contexto
-Editor lê `crm_pipelines.settings.fields[]` (schema declarativo, Spec 02 §6.1) e gera form Zod-validado dinamicamente. 10 tipos suportados: text, textarea, number, currency, date, boolean, select, multiselect, url, email. Usado em duas superfícies: lead detail (custom fields do lead) e contact detail (em uma pipeline default da org). MVP: lead-only no consumo direto desta wave; mode='contact' fica registrado mas pode ser exposto em E07.
+Editor reads `crm_pipelines.settings.fields[]` (declarative schema, Spec 02 §6.1) and generates Zod-validated form dynamically. 10 types supported: text, textarea, number, currency, date, boolean, select, multiselect, url, email. Used on two surfaces: lead detail (lead custom fields) and contact detail (in an org's default pipeline). MVP: lead-only in direct consumption of this wave; mode='contact' is registered but can be exposed in E07.
 
 #### Files to create
 - `src/client/components/CustomFieldsEditor/CustomFieldsEditor.tsx`
@@ -599,17 +599,17 @@ Editor lê `crm_pipelines.settings.fields[]` (schema declarativo, Spec 02 §6.1)
 - `src/client/hooks/usePipelineFields.ts`
 
 #### Files to modify
-- `src/app/api/v1/leads/[id]/route.ts` — PATCH usa `buildLeadCustomFieldsSchema` no save (já especificado §6.4 mas implementação concreta aqui)
+- `src/app/api/v1/leads/[id]/route.ts` — PATCH uses `buildLeadCustomFieldsSchema` on save (already specified §6.4 but concrete implementation here)
 - `src/app/api/v1/contacts/[id]/route.ts` — idem opcional (mode contact)
 
 #### Implementation steps (sequential)
 1. `buildLeadCustomFieldsSchema(fields)` exatamente como Spec 02 §6.3 (`.strict()` rejeita keys desconhecidas).
-2. `usePipelineFields(pipelineId)` busca via `GET /api/v1/pipelines/[id]` e retorna `fields[]` filtrando `deprecated=false`.
-3. `<CustomFieldsEditor>` renderiza grid 2-col; cada field via renderer correspondente; valida onSubmit usando schema gerado.
-4. react-hook-form + `@hookform/resolvers/zod` integrando schema dinâmico.
-5. Erros 422 do server (`field_value_not_in_options`, `field_required`, `field_unknown_key`) mapeados pro form context (setError no campo específico).
-6. Mode='lead': onSubmit chama PATCH /leads/:id com `custom_fields` partial. Mode='contact' fica stub TODO.
-7. Field deprecated: NÃO renderiza, mas mantém valor existente no payload (não apaga).
+2. `usePipelineFields(pipelineId)` fetches via `GET /api/v1/pipelines/[id]` and returns `fields[]`, filtering by `deprecated=false`.
+3. `<CustomFieldsEditor>` renders a 2-column grid; each field uses its corresponding renderer; validate onSubmit using the generated schema.
+4. react-hook-form + `@hookform/resolvers/zod` integrating dynamic schema.
+5. Server errors 422 (`field_value_not_in_options`, `field_required`, `field_unknown_key`) mapped to the form context (setError in the specific field).
+6. Mode='lead': onSubmit calls PATCH /leads/:id with `custom_fields` partial. Mode='contact' gets stub ALL.
+7. Field deprecated: DOES NOT render, but keeps the existing value in the payload (does not delete).
 
 #### Acceptance Criteria
 
@@ -647,13 +647,13 @@ Then retorna 422 field_unknown_key
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | ui | 10 tipos renderizam | seed pipeline com 1 field de cada; vê todos |
-| t2 | ui | Required dispara erro | submit vazio; vê erro inline |
-| t3 | api | strict() rejeita key extra | PATCH com campo fantasma; 422 |
+| t1 | ui | 10 types render | seed pipeline with 1 field of each; see all |
+| t2 | ui | Required triggers error | empty submit; see inline error |
+| t3 | api | strict() rejects extra key | PATCH with ghost field; 422 |
 | t4 | ui | Currency converte cents | input 10.00; payload 1000 |
-| t5 | ui | Deprecated não renderiza | flag true; field oculto; valor preservado |
+| t5 | ui | Deprecated does not render | flag true; hidden field; value preserved |
 
 #### Architecture contracts emitted
 
@@ -668,8 +668,8 @@ exposes:
     signature: "(fields: PipelineFieldDefinition[]) => z.ZodObject"
 ```
 
-#### Decisões a registrar
-- "Field deprecated nunca renderiza, mas valor é preservado no payload — não apaga histórico."
+#### Decisions to record
+- "Field deprecated never renders, but value is preserved in the payload — does not erase history."
 
 #### Definition of Done
 - [ ] ACs passam
@@ -683,14 +683,14 @@ exposes:
 **Points**: 4 | **Priority**: P0 | **Deps**: S-05.04 | **FR refs**: Spec 02 §5; RLS §2.9
 
 #### Contexto
-Quando `resolveContact` encontra ambiguidade, enfileira em `merge_queue`. Manager+ resolve via UI: lista pending items, abre dialog com diff side-by-side dos candidatos, escolhe primary (com sugestão automática "primary wins" Spec 02 §5.2), executa merge atômico via `mergeContacts` (já em service, Spec 02 §5.1) ou descarta. RLS bloqueia agent (role 1).
+When `resolveContact` encounters ambiguity, queues to `merge_queue`. Manager+ resolves via UI: list pending items, opens dialog with side-by-side diff of candidates, chooses primary (with automatic suggestion "primary wins" Spec 02 §5.2), performs atomic merge via `mergeContacts` (already in service, Spec 02 §5.1) or discards. RLS blocks agent (role 1).
 
 #### Files to create
 - `src/app/api/v1/merge_queue/route.ts` — GET (list pending)
 - `src/app/api/v1/merge_queue/[id]/resolve/route.ts` — POST
 - `src/app/(app)/contacts/merge_queue/page.tsx` — lista
 - `src/client/components/MergeDialog/MergeDialog.tsx` — diff side-by-side
-- `src/client/components/MergeDialog/DiffRow.tsx` — linha de comparação
+- `src/client/components/MergeDialog/DiffRow.tsx` — comparison line
 - `src/client/hooks/useMergeQueue.ts`
 - `src/client/hooks/useResolveMerge.ts`
 - `src/server/services/contacts/pickPrimary.ts` — algoritmo Spec 02 §5.2
@@ -699,12 +699,12 @@ Quando `resolveContact` encontra ambiguidade, enfileira em `merge_queue`. Manage
 - `src/client/components/sidebar/SidebarNav.tsx` — link "Merge Queue" gated por `usePermission('manager+')` com badge de count pending
 
 #### Implementation steps (sequential)
-1. `pickPrimary(candidates)` retorna ranking 1..N seguindo §5.2 (completude > created_at ASC > last_activity_at DESC > UUID).
-2. `GET /api/v1/merge_queue?status=pending` retorna lista com snapshot dos candidates expandidos.
-3. `POST /api/v1/merge_queue/[id]/resolve` com body `{ action: 'merge'|'discard', primary_id?, loser_ids? }`. Action 'merge' chama `mergeContacts({primary_id, loser_ids, actor_user_id, reason: 'merge_queue_resolved'})`. Action 'discard' apenas seta `status='discarded'`. Ambos requerem role ≥3 (RLS já cobre, redundância no handler).
-4. `<MergeDialog>` usa Tabs ou grid 2/3 colunas (depende do número de candidates) com toggle "Primary" (default = sugerido). DiffRow destaca campos divergentes em amber.
-5. Confirm dupla antes de submit ("Esta ação é irreversível").
-6. Após resolve: invalida `useMergeQueue`, navega pro contact primary, mostra toast "Mesclados N contatos em [name]".
+1. `pickPrimary(candidates)` returns a 1..N ranking following §5.2 (completeness > created_at ASC > last_activity_at DESC > UUID).
+2. `GET /api/v1/merge_queue?status=pending` returns list with snapshot of expanded candidates.
+3. `POST /api/v1/merge_queue/[id]/resolve` with body `{ action: 'merge'|'discard', primary_id?, loser_ids? }`. Action 'merge' calls `mergeContacts({primary_id, loser_ids, actor_user_id, reason: 'merge_queue_resolved'})`. Action 'discard' just arrow `status='discarded'`. Both require role ≥3 (RLS already covers, redundancy in the handler).
+4. `<MergeDialog>` uses Tabs or grid 2/3 columns (depends on the number of candidates) with "Primary" toggle (default = suggested). DiffRow highlights divergent fields in amber.
+5. Double Confirm before submit ("This action is irreversible").
+6. After resolves: invalidates `useMergeQueue`, navigates to primary contact, shows toast "Merged N contacts in [name]".
 7. Realtime: subscribe a `postgres_changes` em `merge_queue` filter `organization_id` → invalida list.
 
 #### Acceptance Criteria
@@ -745,15 +745,15 @@ Then GET retorna 410 com Location header pro primary
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | rls | Agent não vê merge_queue | autenticar role=1; SELECT vazio |
-| t2 | api | manager+ vê pending | autenticar role=3; lista populada |
-| t3 | api | merge atômico | POST resolve; verifica savepoints todos commitados |
-| t4 | api | Merge falha → rollback | mock erro em SP3; nada persistido |
-| t5 | ui | Diff destaca divergências | renderizar; campos diff têm amber |
-| t6 | ui | Confirm dupla | sem confirm; submit não dispara |
-| t7 | api | Loser GET → 410 | após merge; GET; espera 410 + Location |
+| t1 | rls | Agent doesn't see merge_queue | authenticate role=1; empty SELECT |
+| t2 | api | manager+ sees pending | authenticate role=3; populated list |
+| t3 | api | atomic merge | POST resolves; checks all committed savepoints |
+| t4 | api | Merge fails → rollback | mock error at SP3; nothing persisted |
+| t5 | ui | Diff highlights divergences | render; diff fields have amber |
+| t6 | ui | Double Confirm | without confirm; submit does not fire |
+| t7 | api | Loser GET → 410 | after merge; GET; wait 410 + Location |
 
 #### Architecture contracts emitted
 
@@ -774,8 +774,8 @@ exposes:
     id: "<MergeDialog>"
 ```
 
-#### Decisões a registrar
-- "Merge é irreversível na UI; banco preserva snapshot em api_audit_log.metadata.before_state pra auditoria humana."
+#### Decisions to record
+- "Merge is irreversible in the UI; bank preserves snapshot in api_audit_log.metadata.before_state for human audit."
 
 #### Definition of Done
 - [ ] ACs passam
@@ -784,12 +784,12 @@ exposes:
 
 ---
 
-### S-05.08 — `POST /api/v1/lgpd/anonymize` (cascade irreversível)
+### S-05.08 — `POST /api/v1/lgpd/anonymize` (irreversible cascade)
 
 **Points**: 3 | **Priority**: P0 | **Deps**: S-05.07 | **FR refs**: BR L-04; Spec 02 §5.4 (tombstone analog)
 
 #### Contexto
-Endpoint dedicado pro direito ao esquecimento. Diferente de merge: contact mantém id (pra integridade referencial de leads/activities/orders), mas todo PII é nulificado, e mídias em Storage são deletadas. `is_anonymized=true` é set irreversível (check constraint Spec 02 §2.1 + guard L-04 em PATCH). Idempotente: chamada repetida não falha, retorna 200 com `already_anonymized=true`.
+Endpoint dedicated to the right to be forgotten. Different from merge: contact maintains id (for referential integrity of leads/activities/orders), but all PII is null, and media in Storage are deleted. `is_anonymized=true` is an irreversible set (check constraint Spec 02 §2.1 + guard L-04 in PATCH). Idempotent: repeated call does not fail, returns 200 with `already_anonymized=true`.
 
 #### Files to create
 - `src/app/api/v1/lgpd/anonymize/route.ts` — POST
@@ -800,17 +800,17 @@ Endpoint dedicado pro direito ao esquecimento. Diferente de merge: contact mant�
 - (none)
 
 #### Implementation steps (sequential)
-1. `anonymizeContact(args: { organization_id, contact_id, actor_user_id, justification })` em transação:
+1. `anonymizeContact(args: { organization_id, contact_id, actor_user_id, justification })` in transaction:
    - SELECT contact; if `is_anonymized` → return `{ already_anonymized: true }`.
    - UPDATE contacts SET name=null, display_name=null, email=null, phone_number=null, cpf_encrypted=null, cpf_hash=null, birthdate=null, tags='{}', source_metadata='{}', is_anonymized=true, anonymized_at=now().
-   - Listar leads do contact: para cada lead, blur: `title=COALESCE('Lead anonimizado', null)`, `description=null`, `custom_fields='{}'`, `external_id=null` (mantém position e stage e status histórico).
-   - Em activities (`crm_lead_activities` where contact_id): UPDATE payload removendo chaves `body`, `text`, `media_url`, `customer_*`; mantém `type`, `performed_at`, `source_module` (estatísticas legítimas).
-   - Em messages (Spec 03): UPDATE body=null, media_url=null; storage worker enfileira delete da mídia (event `lgpd.media_purge_requested`).
+   - List contact leads: for each lead, blur: `title=COALESCE('Lead anonimizado', null)`, `description=null`, `custom_fields='{}'`, `external_id=null` (maintains position and stage and historical status).
+   - In activities (`crm_lead_activities` where contact_id): UPDATE payload removing keys `body`, `text`, `media_url`, `customer_*`; keeps `type`, `performed_at`, `source_module` (legitimate statistics).
+   - In messages (Spec 03): UPDATE body=null, media_url=null; storage worker queues media delete (event `lgpd.media_purge_requested`).
    - Insert api_audit_log `action='contact.anonymized'`, `metadata={justification, before_state_summary}`.
    - Insert event_log `event='contact.anonymized'`.
 2. POST handler valida role ≥3 (manager+), body Zod `{ contact_id: uuid, justification: z.string().min(10) }`.
-3. Hook `useAnonymizeContact` mutation; UI requer confirm dupla com input "ANONIMIZAR" pra liberar botão.
-4. Pós-success: redireciona pra detalhe do contact (que agora exibe banner — S-05.09).
+3. Hook `useAnonymizeContact` mutation; UI requires double confirm with "ANONIMIZE" input to release button.
+4. Post-success: redirects to the contact detail (which now displays banner — S-05.09).
 
 #### Acceptance Criteria
 
@@ -851,15 +851,15 @@ Then retorna 422 (min 10 chars)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
-| t1 | api | Cascade aplica | POST; verifica DB em todas as tabelas |
+| t1 | api | Cascade applies | POST; checks DB on all tables |
 | t2 | api | Idempotente | POST 2×; ambos 200 |
 | t3 | api | Role gate | role=1 → 403 |
-| t4 | api | L-04 enforce | PATCH pós-anonymize → 403 |
+| t4 | api | L-04 enforce | PATCH post-anonymize → 403 |
 | t5 | event | event_log emitido | SELECT event_log; achar contact.anonymized |
 | t6 | api | Justification min | <10 chars → 422 |
-| t7 | storage | Mídia delete enfileirado | event lgpd.media_purge_requested presente |
+| t7 | storage | Media delete queued | event lgpd.media_purge_requested present |
 
 #### Architecture contracts emitted
 
@@ -880,12 +880,12 @@ exposes:
     payload: "{ message_ids[], contact_id }"
 ```
 
-#### Decisões a registrar
-- "Anonymize NÃO deleta linhas de leads/activities — preserva integridade referencial e histórico estatístico. Apenas PII vai a null."
-- "Mídia em Storage é deletada async via worker que consome `lgpd.media_purge_requested` (worker fica em E08, mas evento é emitido aqui)."
+#### Decisions to record
+- "Anonymize does NOT delete leads/activities rows — preserves referential integrity and statistical history. Only PII goes to null."
+- "Media in Storage is deleted async via worker that consumes `lgpd.media_purge_requested` (worker is in E08, but event is emitted here)."
 
 #### Definition of Done
-- [ ] ACs passam (incluindo idempotência)
+- [ ] ACs pass (including idempotence)
 - [ ] Typecheck/lint OK
 - [ ] Commit `feat(EPIC-05): LGPD anonymize endpoint + cascade [wave 8]`
 
@@ -896,23 +896,23 @@ exposes:
 **Points**: 1 | **Priority**: P0 | **Deps**: S-05.08 | **FR refs**: BR L-04
 
 #### Contexto
-Última wave: feedback visual irrevogável. Quando `contact.is_anonymized=true`, página de detalhe exibe banner sticky no topo, todos os inputs ficam disabled, botões de ação (anonymize, edit, merge) somem, e tentativas via API direta retornam 403 (já implementado em S-05.01).
+Last wave: irrevocable visual feedback. When `contact.is_anonymized=true`, the detail page displays a sticky banner at the top, all inputs are disabled, action buttons (anonymize, edit, merge) disappear, and attempts via the direct API return 403 (already implemented in S-05.01).
 
 #### Files to create
 - `src/app/(app)/contacts/[id]/_components/AnonymizedBanner.tsx`
 
 #### Files to modify
-- `src/app/(app)/contacts/[id]/_components/ContactHeader.tsx` — esconde botões de ação
+- `src/app/(app)/contacts/[id]/_components/ContactHeader.tsx` — hides action buttons
 - `src/app/(app)/contacts/[id]/_components/ContactInfo.tsx` — todos inputs `disabled`
-- `src/client/components/CustomFieldsEditor/CustomFieldsEditor.tsx` — aceita prop `disabled` que repassa pra todos renderers
+- `src/client/components/CustomFieldsEditor/CustomFieldsEditor.tsx` — accepts prop `disabled` and passes it on to all renderers
 - `src/app/(app)/contacts/[id]/page.tsx` — renderiza `<AnonymizedBanner>` no topo se `contact.is_anonymized`
 
 #### Implementation steps (sequential)
-1. `<AnonymizedBanner>` sticky top, fundo amber, ícone `Shield`, texto "Contato anonimizado em [data]. Edição bloqueada (LGPD - direito ao esquecimento, irreversível)."
-2. `ContactHeader` filtra botões: se anonimizado, oculta "Editar", "Anonimizar", "Mesclar".
-3. `ContactInfo` passa `disabled` para todos campos editáveis.
-4. CustomFieldsEditor recebe `disabled` boolean e propaga aos renderers.
-5. TimelineView continua renderizando (history é preservada), mas activities anonimizadas mostram payload sanitized (texto "—" onde body foi removido).
+1. `<AnonymizedBanner>` sticky top, amber background, icon `Shield`, text "Anonymized contact on [date]. Edit blocked (LGPD - right to be forgotten, irreversible)."
+2. `ContactHeader` filters buttons: if anonymized, hides "Edit", "Anonymize", "Merge".
+3. `ContactInfo` passes `disabled` for all editable fields.
+4. CustomFieldsEditor receives `disabled` boolean and propagates it to renderers.
+5. TimelineView continues rendering (history is preserved), but anonymized activities show sanitized payload (text "—" where body has been removed).
 
 #### Acceptance Criteria
 
@@ -938,13 +938,13 @@ Then retorna 403 (defesa em profundidade — UI + API)
 
 #### QA test cases
 
-| ID | Tipo | Descrição | Como testar |
+| ID | Type | Description | How to test |
 |---|---|---|---|
 | t1 | ui | Banner renderiza | seed anonimizado; visual snapshot |
-| t2 | ui | Inputs disabled | tentar typing; nada acontece |
-| t3 | ui | Botões ocultos | anonymize/merge/edit não no DOM |
+| t2 | ui | Inputs disabled | try typing; nothing happens |
+| t3 | ui | Hidden buttons | anonymize/merge/edit not in DOM |
 | t4 | api | PATCH 403 | curl PATCH; espera 403 |
-| t5 | ui | TimelineView resiliente | activities sanitized renderizam sem crash |
+| t5 | ui | Resilient TimelineView | sanitized activities render without crashing |
 
 #### Architecture contracts emitted
 
@@ -958,14 +958,14 @@ exposes:
 #### Definition of Done
 - [ ] ACs passam
 - [ ] Typecheck/lint OK
-- [ ] Visual snapshot aprovado
+- [ ] Visual snapshot approved
 - [ ] Commit `feat(EPIC-05): anonymized contact UI guard [wave 9]`
 
 ---
 
-## 6. Regression Suite Cumulativo (esperado ao final)
+## 6. Regression Suite Cumulative (expected at the end)
 
-| Categoria | # de tests | Origem |
+| Category | # of tests | Origin |
 |---|---|---|
 | API contracts (CRUD contact) | 9 | S-05.01 |
 | API timeline | 5 | S-05.02 |
@@ -978,29 +978,29 @@ exposes:
 | RLS isolation cross-tenant | 4 | S-05.01, S-05.02, S-05.04, S-05.07 |
 | **Total** | **59** | |
 
-## 7. Riscos & Mitigações específicos do epic
+## 7. Epic-Specific Risks & Mitigations
 
-| Risco | Severidade | Mitigação |
+| Risk | Severity | Mitigation |
 |---|---|---|
-| Merge atômico falha parcial → contacts inconsistentes | Crítica | Transação serializável + savepoints (Spec 02 §5.1); test `merge.atomic.test.ts` mata conexão no meio; rollback verificado |
-| LGPD anonymize esquece tabela com FK soft → PII residual | Alta | Checklist explícito (Spec 02 §5.3 análogo); test que faz grep em todas as tabelas pelo email/phone/CPF original |
-| L-04 violado por endpoint novo no futuro | Alta | Guard centralizado em `updateContact` service; lint rule custom (`no-direct-contact-update`) |
-| Custom fields schema mudou após dados existirem | Média | Field deprecated mantém valor; PATCH com campo desconhecido → 422 strict; runbook §6.5 governa promoção |
-| CPF leaked em logs | Crítica | `beforeSend` Sentry mascara regex CPF (regra L-08, herdada Spec 02); test unitário do sanitizador |
-| Cursor HMAC secret rotaciona → cursors em uso quebram | Baixa | Versão no payload (`v:1`); rotação fica documentada em runbook |
+| Atomic merge partial failure → inconsistent contacts | Review | Serializable transaction + savepoints (Spec 02 §5.1); test `merge.atomic.test.ts` kills connection in the middle; rollback checked |
+| LGPD anonymize forget table with FK soft → residual PII | High | Explicit checklist (similar Spec 02 §5.3); test that greps all tables by email/phone/CPF original |
+| L-04 breached by new endpoint in the future | High | Guard centralized in `updateContact` service; lint rule custom (`no-direct-contact-update`) |
+| Custom fields schema changed after data exists | Average | Field deprecated retains value; PATCH with unknown field → 422 strict; runbook §6.5 governs promotion |
+| CPF leaked in logs | Review | `beforeSend` Sentry mask regex CPF (rule L-08, inherited Spec 02); unit test of the sanitizer |
+| HMAC secret cursor rotates → cursors in use break | Low | Version in payload (`v:1`); rotation is documented in runbook |
 
-## 8. Decisões arquiteturais novas que este epic introduz
+## 8. New architectural decisions this epic introduces
 
-- **ADR-EPIC-05.A**: TimelineView usa registry pattern `type → Renderer`; novos types adicionados por outros epics DEVEM atualizar registry no mesmo PR (test cobre fallback `<UnknownRenderer>` mas mostra dev-warning).
-- **ADR-EPIC-05.B**: Header `X-Decrypt-Purpose` é OBRIGATÓRIO em qualquer endpoint que retorna CPF descriptografado; ausência → CPF nunca volta no payload, mesmo pra super-admin.
-- **ADR-EPIC-05.C**: Anonymize NÃO deleta rows; nulifica PII e mantém referência (preserva estatísticas e integridade). Mídia em Storage é deletada async via evento.
-- **ADR-EPIC-05.D**: Merge UI sempre exige confirm dupla; merge é irreversível formalmente, mas `before_state` em audit_log permite recovery humano em casos extremos.
-- **ADR-EPIC-05.E**: Field `deprecated=true` em custom fields nunca renderiza no editor, mas valor é preservado no payload do save.
+- **ADR-EPIC-05.A**: TimelineView uses the registry pattern `type → Renderer`; new types added by other epics MUST update the registry in the same PR (the test covers the `<UnknownRenderer>` fallback but displays a dev-warning).
+- **ADR-EPIC-05.B**: Header `X-Decrypt-Purpose` is REQUIRED on any endpoint that returns CPF decrypted; absence → CPF never returns in the payload, even for super-admin.
+- **ADR-EPIC-05.C**: Anonymize DOES NOT delete rows; Nullifies PII and maintains reference (preserves statistics and integrity). Media in Storage is deleted async via event.
+- **ADR-EPIC-05.D**: Merge UI always requires double confirm; merge is formally irreversible, but `before_state` in audit_log allows human recovery in extreme cases.
+- **ADR-EPIC-05.E**: Field `deprecated=true` in custom fields never renders in the editor, but value is preserved in the save payload.
 
 ## 9. Anexos
 
 - Specs refs: `docs/specs/02-spec-customer-360.md` §2, §4, §5, §6, §9, §10; `docs/specs/09-spec-frontend-backend-integration.md` (TanStack Query, cursor HMAC).
-- Business rules: L-04 (anonymize irreversível), L-06 (audit), L-07 (CPF encrypted), L-08 (CPF nunca em logs), P-08 (lead duplicado por contact), P-07 (vocabulary).
+- Business rules: L-04 (irreversible anonymize), L-06 (audit), L-07 (CPF encrypted), L-08 (CPF never in logs), P-08 (duplicate lead per contact), P-07 (vocabulary).
 - Reconciliation log: R-01..R-05 (assumidas aplicadas).
 - Screen flow refs: `docs/design-system/screen-flow/03-screen-inventory.md` rotas `/app/contacts`, `/app/contacts/[id]`, `/app/contacts/merge_queue`.
 - Migrations base: 022 (contacts), 026 (crm_lead_activities), 028 (merge_queue), 029 (RLS), 035 (revoke writes activities).

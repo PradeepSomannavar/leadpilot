@@ -12,8 +12,8 @@ export interface StrictJsonLimits {
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "prototype", "constructor"]);
 
-// O pacote publica enums reais em runtime, embora seu .d.ts os declare como `const enum`.
-// Este adaptador usa os valores publicados e continua compatível com isolatedModules.
+
+
 const runtimeEnums = jsoncParser as unknown as {
   ScanError: { None: number };
   SyntaxKind: Record<
@@ -50,7 +50,7 @@ function tooLarge(): never {
 function validateLimits(limits: StrictJsonLimits) {
   for (const value of Object.values(limits)) {
     if (!Number.isSafeInteger(value) || value < 1) {
-      throw new TypeError("Os limites do parser JSON devem ser inteiros positivos.");
+      throw new TypeError("The JSON parser limits must be positive integers.");
     }
   }
 }
@@ -71,10 +71,7 @@ function isJsonbSafeString(value: string) {
   return true;
 }
 
-/**
- * Faz a varredura de custo limitado antes de chamar o parser recursivo.
- * A varredura não monta árvore nem objeto JavaScript.
- */
+
 function scanBeforeParse(text: string, limits: StrictJsonLimits) {
   const scanner = jsoncParser.createScanner(text, false);
   let depth = 0;

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  callbacksHabilitados,
-  filtrarToolsComCallbackDesabilitado,
-  podeExporScheduleFollowup,
+  callbacksEnabled,
+  filterToolsWithDisabledCallback,
+  canExposeScheduleFollowup,
 } from "./callback-policy";
 
-describe("política de criação de retornos pelo agente", () => {
+describe("agent-created return policy", () => {
   it.each([
     [undefined, true],
     [{ enabled: false, flow_pointer_ids: [] }, true],
@@ -14,19 +14,19 @@ describe("política de criação de retornos pelo agente", () => {
     [{ callback_enabled: false }, false],
     [null, true],
     ["inválido", true],
-  ])("interpreta %j como callback_enabled=%s", (followup, esperado) => {
-    expect(callbacksHabilitados(followup)).toBe(esperado);
+  ])("interprets %j as callback_enabled=%s", (followup, expected) => {
+    expect(callbacksEnabled(followup)).toBe(expected);
   });
 
-  it("só oferece schedule_followup quando há knobs e callbacks estão habilitados", () => {
+  it("offers schedule_followup only with knobs and enabled callbacks", () => {
     const knobs = { minAheadMs: 60_000 };
-    expect(podeExporScheduleFollowup(undefined, knobs)).toBe(true);
-    expect(podeExporScheduleFollowup({ callback_enabled: true }, knobs)).toBe(true);
-    expect(podeExporScheduleFollowup({ callback_enabled: false }, knobs)).toBe(false);
-    expect(podeExporScheduleFollowup(undefined, undefined)).toBe(false);
+    expect(canExposeScheduleFollowup(undefined, knobs)).toBe(true);
+    expect(canExposeScheduleFollowup({ callback_enabled: true }, knobs)).toBe(true);
+    expect(canExposeScheduleFollowup({ callback_enabled: false }, knobs)).toBe(false);
+    expect(canExposeScheduleFollowup(undefined, undefined)).toBe(false);
   });
 
-  it("remove somente a ferramenta MCP que cria retorno; mantém leitura, cancelamento, fluxos e agenda", () => {
+  it("removes only return-creation MCP tool, retaining reads/cancellation/flows/calendar", () => {
     const ids = [
       "crm_schedule_followup",
       "crm_list_followups",
@@ -37,7 +37,7 @@ describe("política de criação de retornos pelo agente", () => {
       "crm_find_and_book_appointment",
     ];
 
-    expect(filtrarToolsComCallbackDesabilitado(ids, { callback_enabled: false })).toEqual([
+    expect(filterToolsWithDisabledCallback(ids, { callback_enabled: false })).toEqual([
       "crm_list_followups",
       "crm_cancel_followup",
       "crm_enroll_followup_flow",
@@ -45,7 +45,7 @@ describe("política de criação de retornos pelo agente", () => {
       "crm_book_appointment",
       "crm_find_and_book_appointment",
     ]);
-    expect(filtrarToolsComCallbackDesabilitado(ids, undefined)).toEqual(ids);
-    expect(filtrarToolsComCallbackDesabilitado(ids, { callback_enabled: true })).toEqual(ids);
+    expect(filterToolsWithDisabledCallback(ids, undefined)).toEqual(ids);
+    expect(filterToolsWithDisabledCallback(ids, { callback_enabled: true })).toEqual(ids);
   });
 });

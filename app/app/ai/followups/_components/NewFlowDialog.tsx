@@ -20,7 +20,7 @@ import type { FollowupFlowSurface } from "@/lib/followup/api-schemas";
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Superfície do fluxo criado. Ausente = 'followup' (default do banco). */
+/** Surface of the created flow. Omitted = 'followup' (database default). */
   surface?: FollowupFlowSurface;
 }
 
@@ -28,30 +28,28 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
   const t = useT();
   const [name, setName] = useState("");
   const create = useCreateFollowupFlow();
-  const deAtendimento = surface === "atendimento";
+  const fromServiceFlow = surface === "atendimento";
 
-  const [erro, setErro] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setErro(null);
+    setError(null);
     create.mutate(
       { name: name.trim(), ...(surface ? { surface } : {}) },
       {
       onSuccess: () => {
         setName("");
-        setErro(null);
+        setError(null);
         onOpenChange(false);
       },
-      // Sem isto o POST podia falhar e o diálogo ficava lá, parado, sem dizer
-      // nada: o usuário clica "Criar fluxo" de novo achando que não pegou. O
-      // erro fica DENTRO do diálogo (não num toast que some) porque é ali que
-      // ele está olhando, e o diálogo NÃO fecha — fechar apagaria o nome digitado.
+// Without this, a failed POST left the dialog open without any message:
+// the user could click "Create flow" again, thinking the first click did not work.
       onError: (err: unknown) => {
-        setErro(
+        setError(
           err instanceof Error && err.message
             ? t(err.message)
-            : t("Não consegui criar o fluxo. Tente de novo."),
+            : t("Couldn't create the flow. Try again."),
         );
       },
     });
@@ -63,7 +61,7 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
       onOpenChange={(next) => {
         if (!next) {
           setName("");
-          setErro(null);
+          setError(null);
         }
         onOpenChange(next);
       }}
@@ -71,30 +69,30 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>
-            {deAtendimento ? t("Novo fluxo de atendimento") : t("Novo fluxo de follow-up")}
+            {fromServiceFlow ? t("New support flow") : t("New follow-up flow")}
           </DialogTitle>
           <DialogDescription>
-            {deAtendimento
-              ? t("Nasce como rascunho. Você cadastra as perguntas e a finalização no editor em seguida.")
-              : t("Nasce como rascunho. Você monta as etapas no editor visual em seguida.")}
+            {fromServiceFlow
+              ? t("Starts as a draft. You add the questions and the closing step in the editor next.")
+              : t("It starts as a draft. You'll build the stages in the visual editor next.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="flow-name">{t("Nome")}</Label>
+            <Label htmlFor="flow-name">{t("Name")}</Label>
             <Input
               id="flow-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={t("Ex: Recuperação de carrinho abandonado")}
+              placeholder={t("E.g.: Abandoned cart recovery")}
               maxLength={80}
               required
               autoFocus
             />
           </div>
-          {erro && (
+          {error && (
             <p role="alert" data-testid="new-flow-error" className="text-sm text-error-fg">
-              {erro}
+              {error}
             </p>
           )}
           <DialogFooter>
@@ -104,10 +102,10 @@ export function NewFlowDialog({ open, onOpenChange, surface }: Props) {
               onClick={() => onOpenChange(false)}
               disabled={create.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={create.isPending || name.trim().length === 0}>
-              {create.isPending ? t("Criando…") : t("Criar fluxo")}
+              {create.isPending ? t("Creating…") : t("Create flow")}
             </Button>
           </DialogFooter>
         </form>

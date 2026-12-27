@@ -1,27 +1,6 @@
 /**
- * PATCH /api/v1/settings/art15 — as alíneas a), c) e d) do art. 15.º, n.º 1
- * que o RELATÓRIO DE ACESSO imprime em nome do controlador (issue #2356).
- *
- * A porta que faltava. O #2354 fez o PDF ler `organizations.settings.art15`
- * (`lib/legal/art15.ts`), mas nada no produto GRAVAVA esta chave: cada chave de
- * `settings` tem a sua rota própria e esta não existia, então só um `UPDATE` em
- * SQL preenchia os campos — na prática, toda organização de Portugal imprimia
- * "não informado pelo controlador" nas três alíneas.
- *
- * Mesma forma de `settings/assinatura`: merge NÃO destrutivo do jsonb (preserva
- * as demais chaves de `settings`), leitura que falhou PARA a gravação — tratá-la
- * como `{}` regravaria o settings inteiro só com esta chave —, e o PRÓPRIO
- * `art15SettingsSchema` como validação. Os limites (2000, 2000 e 500) moram num
- * lugar só, ao lado de quem os lê no PDF: a tela repete o limite na
- * `maxLength`, mas quem RECUSA é o schema.
- *
- * Gate `admin`, e não `manager`: as alíneas são a declaração do controlador
- * perante a autoridade de supervisão, e a tela que as serve (Configurações ›
- * Empresa) já é admin-only (`app/app/settings/tenant/page.tsx`).
- *
- * Vazio vira `null` (a mesma leitura de `art15DoControlador`): uma alínea em
- * branco na tela não é "guardou vazio", é "não informado pelo controlador" no
- * documento — e o relatório tem de continuar dizendo isso em vez de inventar.
+ * PATCH /api/v1/settings/art15 — points a), c), and d) of art. 15(1)
+ * printed in the ACCESS REPORT on behalf of the controller (issue #2356).
  */
 import { randomUUID } from "node:crypto";
 
@@ -30,34 +9,32 @@ import type { NextRequest } from "next/server";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { art15DoControlador, art15SettingsSchema, type Art15Settings } from "@/lib/legal/art15";
+import { controllerArt15, art15SettingsSchema, type Art15Settings } from "@/lib/legal/art15";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
 export async function PATCH(req: NextRequest): Promise<Response> {
-  const negado = await requireSupportWrite();
-  if (negado) return negado;
+  const deniedResponse = await requireSupportWrite();
+  if (deniedResponse) return deniedResponse;
 
   const requestId = randomUUID();
   const authz = await requireRole("admin", { requestId, resource: "settings_art15" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (sourceText: string) => translate(sourceText, authz.user.idioma);
 
   const parsed = art15SettingsSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
-  // `|| null` e não `?? null`: string só espaços é `trim()` para "" no schema, e
-  // "" é o MESMO "não preenchido" de `null` em `art15DoControlador`. Guardar ""
-  // deixaria a chave preenchida no jsonb com um valor que o relatório trata
-  // como ausente — duas formas de dizer a mesma coisa na mesma coluna.
-  const alineas: Art15Settings = {
+  // Use `|| null`, not `?? null`: the schema uses `trim()` to turn whitespace-only strings into "",
+  // and "" means the SAME "not filled in" as `null` in `art15DoControlador`.
+  const clauses: Art15Settings = {
     finalidades: parsed.data.finalidades || null,
     destinatarios: parsed.data.destinatarios || null,
     prazo_conservacao: parsed.data.prazo_conservacao || null,
@@ -74,7 +51,7 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const currentSettings = (orgRow?.settings as Record<string, unknown> | null) ?? {};
   const { error: updErr } = await supabase
     .from("organizations")
-    .update({ settings: { ...currentSettings, art15: alineas } })
+    .update({ settings: { ...currentSettings, art15: clauses } })
     .eq("id", authz.org.orgId);
   if (updErr) return fail("internal_error", updErr.message, 500, { requestId });
 
@@ -85,11 +62,10 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     resourceType: "organization",
     resourceId: authz.org.orgId,
     requestId,
-    // Os três textos, e não só os tamanhos: a pergunta que a trilha responde é
-    // "o que o controlador DECLAROU quando". O conteúdo é declaração da própria
-    // organização, publicada no relatório de acesso — não é dado de titular.
-    metadata: alineas,
+    // Keep all three texts, not just their lengths: the audit trail must answer
+    // "what the controller DECLARED, and when".
+    metadata: clauses,
   });
 
-  return ok(art15DoControlador({ art15: alineas }), { requestId });
+  return ok(controllerArt15({ art15: clauses }), { requestId });
 }

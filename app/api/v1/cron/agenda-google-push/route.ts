@@ -1,30 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { googlePushCandidates } from "@/lib/agenda/google/candidates";
-import { apenasDeMembrosAtivos } from "@/lib/agenda/google/membros";
-import { reconcileAppointment } from "@/lib/agenda/google/sync-executor";
-import { comIdDaRequisicao, ok } from "@/lib/api/wrappers";
+import { googlePushCandidates } from "@/lib/calendar/google/candidates";
+import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
+import { reconcileAppointment } from "@/lib/calendar/google/sync-executor";
+import { withRequestId, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/floor-idle";
 export const dynamic = "force-dynamic";
 
-/**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO (#3773), na ordem do arquivo.
- *
- * O `if (await recursoOcioso(...))` desta rota é saída antecipada da ROTA
- * INTEIRA: o que vier depois dele não roda em instalação ociosa. Esta lista é a
- * declaração do que roda ali — `tests/unit/cron-passa-pelo-portao.test.ts` lê o
- * AST deste arquivo e reprova, com arquivo e linha, quando o que está de fato
- * abaixo do portão divergir dela. Passo novo abaixo do portão entra aqui, e só
- * depois de a pessoa ver que ele NÃO roda na instalação parada, que é o caso
- * comum. O #3650 mediu o custo de não haver essa cerca: três passos novos na
- * `historico-import` ficaram fora do sinal do portão e o autor teve de alargá-lo
- * à mão.
- *
- * Em runtime a constante não serve para nada — o `void` existe só para o lint
- * não acusar variável sem uso.
- */
+/** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "const db",
   "const {data, error}",
@@ -38,26 +23,23 @@ const PASSOS_DEPOIS_DO_PORTAO = [
 void PASSOS_DEPOIS_DO_PORTAO;
 
 async function executar(req: NextRequest) {
-  if (!autorizaCron(req))
-    return comIdDaRequisicao(NextResponse.json(
-      { error: { code: "unauthenticated", message: "cron secret inválido" } },
+  if (!authorizeCron(req))
+    return withRequestId(NextResponse.json(
+      { error: { code: "unauthenticated", message: "invalid cron secret" } },
       { status: 401 },
     ), req);
-  // O PISO OCIOSO (#3731): sem compromisso que `googlePushCandidates` pegaria
-  // (o mesmo `or`, sem filtro de status da conexão — a rota também não tem), a
-  // leitura de pendências volta vazia em toda instalação que nunca usou a agenda
-  // Google. Sai antes dela, pelo retrato em memória. Conexão que precisa de
-  // atenção NÃO faz pular: o compromisso dela ainda recebe o aviso do executor.
-  if (await recursoOcioso("agenda_google_push")) return ok({ pulado: "recurso_ocioso" });
+  // THE IDLE FLOOR (#3731): with no appointment that `googlePushCandidates` would pick up
+  // (the same `or`, with no connection status filter — the route doesn't have one either), the …
+  if (await idleResource("agenda_google_push")) return ok({ pulado: "recurso_ocioso" });
   const db = createAdminClient();
   const { data, error } = await googlePushCandidates(db);
   if (error)
-    return comIdDaRequisicao(NextResponse.json(
-      { error: { code: "internal_error", message: "Não foi possível ler a pendência Google." } },
+    return withRequestId(NextResponse.json(
+      { error: { code: "internal_error", message: "Couldn't read the pending Google item." } },
       { status: 500 },
     ), req);
   const effects = new Map<string, { processados: number; falhas: number }>();
-  const active = await apenasDeMembrosAtivos(db, data ?? []);
+  const active = await onlyFromActiveMembers(db, data ?? []);
   for (const item of active) {
     let result: string;
     try {
@@ -79,7 +61,7 @@ async function executar(req: NextRequest) {
         metadata: { direcao: "ida", ...summary },
       });
   }
-  return comIdDaRequisicao(NextResponse.json({ data: { candidatos: data?.length ?? 0, organizacoes: effects.size } }), req);
+  return withRequestId(NextResponse.json({ data: { candidatos: data?.length ?? 0, organizacoes: effects.size } }), req);
 }
 export const GET = executar;
 export const POST = executar;

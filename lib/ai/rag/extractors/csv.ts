@@ -1,24 +1,6 @@
-/**
- * CSV text extractor for the RAG ingestion pipeline.
- *
- * Reusa `decodificarCsv`/`parseCsv` de `lib/contacts/csv.ts` em vez de duplicar
- * charset e parsing: aquele arquivo já resolve o problema difícil (Excel pt-BR
- * exporta cp1252, detecção de delimitador, `.xlsx` renomeado para `.csv` que
- * chegaria como binário) e é o único lugar que deve saber disso. Duplicar aqui
- * criaria uma segunda verdade sobre "o que é um CSV válido" que envelhece sozinha.
- *
- * Por que não XLSX: mesma decisão de `lib/contacts/csv.ts` — o repo não carrega
- * SheetJS/exceljs para uma leitura que todo Excel já exporta como CSV. `.xlsx` é
- * recusado na BORDA (rota de upload), nunca chega até aqui.
- *
- * Formato de saída: cada linha de dado vira um bloco `Coluna: valor` (uma por
- * campo, pulando campo vazio ou sem cabeçalho), blocos separados por linha em
- * branco — o chunker (`lib/ai/rag/chunker.ts`) trata cada bloco como um
- * parágrafo, então cada linha da planilha vira uma unidade de busca própria em
- * vez de virar uma tabela ilegível depois de embedada.
- */
+/** CSV text extractor for the RAG ingestion pipeline. */
 
-import { decodificarCsv, parseCsv } from "@/lib/contacts/csv";
+import { decodeCsv, parseCsv } from "@/lib/contacts/csv";
 
 export class CsvExtractError extends Error {
   constructor(
@@ -30,56 +12,48 @@ export class CsvExtractError extends Error {
   }
 }
 
-/**
- * Defensivo: acima disso o material vira milhares de chunks embedados por um
- * envio só. Quem tem mais dado que isso é catálogo/import, não conhecimento —
- * as rotas de `lib/catalogo` e `lib/leads` continuam sendo o caminho certo.
- */
-export const CSV_MAX_LINHAS_DE_DADOS = 2000;
 
-/**
- * Extrai texto buscável de um buffer CSV.
- * Lança `CsvExtractError` com frase de gente em toda falha.
- */
+export const CSV_MAX_DATA_ROWS = 2000;
+
+
 export function extractCsvText(buffer: Buffer): string {
-  const decodificado = decodificarCsv(buffer);
-  if ("erro" in decodificado) {
-    throw new CsvExtractError(decodificado.erro);
+  const decoded = decodeCsv(buffer);
+  if ("erro" in decoded) {
+    throw new CsvExtractError(decoded.erro);
   }
 
-  const linhas = parseCsv(decodificado.texto);
-  if (linhas.length === 0) {
-    throw new CsvExtractError("a planilha está vazia");
+  const rows = parseCsv(decoded.texto);
+  if (rows.length === 0) {
+    throw new CsvExtractError("the spreadsheet is empty");
   }
 
-  const [cabecalho, ...dados] = linhas as [string[], ...string[][]];
-  if (dados.length === 0) {
-    throw new CsvExtractError("a planilha só tem cabeçalho, sem linha de dado nenhuma");
+  const [header, ...data] = rows as [string[], ...string[][]];
+  if (data.length === 0) {
+    throw new CsvExtractError("the spreadsheet only has a header, with no data rows at all");
   }
-  if (dados.length > CSV_MAX_LINHAS_DE_DADOS) {
+  if (data.length > CSV_MAX_DATA_ROWS) {
     throw new CsvExtractError(
-      `a planilha tem ${dados.length} linhas de dado — o limite para material de conhecimento ` +
-        `é ${CSV_MAX_LINHAS_DE_DADOS}. Divida em arquivos menores ou use o catálogo de produtos.`,
+      `the spreadsheet has ${data.length} rows of data — the limit for knowledge material is ${CSV_MAX_DATA_ROWS}. Split it into smaller files or use the product catalog.`,
     );
   }
 
-  const blocos = dados
-    .map((linha) =>
-      cabecalho
-        .map((coluna, i) => {
-          const nomeColuna = coluna.trim();
-          const valor = (linha[i] ?? "").trim();
-          if (!nomeColuna || !valor) return null;
-          return `${nomeColuna}: ${valor}`;
+  const blocks = data
+    .map((row) =>
+      header
+        .map((column, i) => {
+          const columnName = column.trim();
+          const value = (row[i] ?? "").trim();
+          if (!columnName || !value) return null;
+          return `${columnName}: ${value}`;
         })
-        .filter((campo): campo is string => campo !== null)
+        .filter((field): field is string => field !== null)
         .join("\n"),
     )
-    .filter((bloco) => bloco.length > 0);
+    .filter((block) => block.length > 0);
 
-  if (blocos.length === 0) {
-    throw new CsvExtractError("nenhuma linha tem conteúdo para indexar");
+  if (blocks.length === 0) {
+    throw new CsvExtractError("no row has content to index");
   }
 
-  return blocos.join("\n\n");
+  return blocks.join("\n\n");
 }

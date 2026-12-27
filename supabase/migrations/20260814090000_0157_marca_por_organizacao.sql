@@ -40,17 +40,17 @@
 -- impede escalação caso o EXECUTE desta função escape um dia para
 -- `authenticated` (o ator vem por argumento porque o admin client não tem
 -- `auth.uid()`). Essa fuga é vigiada por
--- `tests/invariants/hardening-definer-varredura.test.ts`.
+-- `tests/invariants/hardening-definer-sweep.test.ts`.
 --
 -- ─── O CHECK que o jsonb não pode ter ───────────────────────────────────────
 --
 -- `accent_hex` dentro de jsonb não aceita CHECK de coluna, então a validação de
 -- forma vive na função, com a MESMA regex de `platform_branding_accent_hex`:
--- `^#[0-9a-f]{6}$`, que é o que `normalizarHex` (lib/branding/rampa.ts) emite.
+-- `^#[0-9a-f]{6}$`, que é o que `normalizarHex` (lib/branding/ramp.ts) emite.
 -- Aceitar `#FFF` criaria duas grafias da mesma cor e a pergunta "mudou?"
 -- passaria a mentir.
 --
--- ⚠️ Isto NÃO entra em `tests/invariants/vocabulario-banco-x-typescript.test.ts`:
+-- ⚠️ Isto NÃO entra em `tests/invariants/vocabulary-database-x-typescript.test.ts`:
 -- aquele extrator só reconhece CHECK de CONJUNTO (`= ANY (ARRAY[...])`), e aqui
 -- não há sequer CHECK de coluna — a regra é da função.
 --

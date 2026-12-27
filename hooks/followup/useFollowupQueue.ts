@@ -4,27 +4,14 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import { dossieQueryKey } from "./useFollowupEnrollment";
+import { dossierQueryKey } from "./useFollowupEnrollment";
 
-/**
- * Os estados que `followup_enrollments.status` aceita — todos eles.
- *
- * É o ÚNICO union do TypeScript que enumera o conjunto inteiro: o
- * `EnrollmentStatus` do motor (`lib/followup/node-handlers.ts`) lista o que o
- * motor manipula, e o motor nunca escreve nem lê `paused_manual` (o claim filtra
- * `active|waiting_reply`). Por isso este é o par do banco em
- * `tests/invariants/vocabulario-banco-x-typescript.test.ts`: status novo no
- * CHECK sem entrada aqui reprova o CI, em vez de virar uma linha na fila com
- * rótulo cru.
- */
 export type FollowupEnrollmentStatus =
   | "active"
   | "waiting_reply"
   | "dormente"
   | "paused_handoff"
   | "paused_manual"
-  // Roteiro de atendimento em andamento (0394): conduzido pelo turno do agente,
-  // não pelo relógio. O motor de follow-up nunca o lê.
   | "coletando"
   | "completed"
   | "cancelled"
@@ -94,9 +81,9 @@ export function useCancelFollowupEnrollment() {
       return res.data;
     },
     onSuccess: (_data, enrollmentId) => {
-      void qc.invalidateQueries({ queryKey: dossieQueryKey(enrollmentId) });
+      void qc.invalidateQueries({ queryKey: dossierQueryKey(enrollmentId) });
       void qc.invalidateQueries({ queryKey: ["followup", "queue"] });
-      toast.success(t("Follow-up cancelado."));
+      toast.success(t("Follow-up canceled."));
     },
     onError: (err) => {
       showApiError(err);
@@ -104,15 +91,6 @@ export function useCancelFollowupEnrollment() {
   });
 }
 
-/**
- * Desmarcar a PROMESSA — o retorno avulso que o agente combinou.
- *
- * Mutação separada da de enrollment porque são duas coisas diferentes no banco
- * e no significado: uma encerra a caminhada num fluxo publicado, a outra desfaz
- * uma promessa que o agente fez numa conversa. A fila mostra as duas juntas
- * (é o que o operador quer ver), mas unificar o comando faria um cancelamento
- * atingir a linha errada em silêncio.
- */
 export function useCancelFollowupPromise() {
   const t = useT();
   const qc = useQueryClient();
@@ -127,7 +105,7 @@ export function useCancelFollowupPromise() {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["followup", "queue"] });
-      toast.success(t("Retorno cancelado."));
+      toast.success(t("Follow-up canceled."));
     },
     onError: (err) => {
       showApiError(err);

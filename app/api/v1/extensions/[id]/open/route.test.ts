@@ -1,49 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "@/lib/auth/require-role";
-import { EXTENSION_CAPABILITIES, PORTA_DA_CAPACIDADE } from "@/lib/extensions/capacidades";
+import { EXTENSION_CAPABILITIES, CAPABILITY_PORT } from "@/lib/extensions/capabilities";
 import { loadExtensionGuide } from "@/lib/extensions/service";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 
 import { POST } from "./route";
-
-/**
- * O DESTINO DO CLIQUE SAI DA CAPACIDADE PEDIDA — não de um literal.
- *
- * ─── O defeito, medido em tela ──────────────────────────────────────────────
- *
- * Esta rota devolvia `{ href: "/app/tasks" }` escrito no código. Com o schema do pedido ainda
- * preso em `tasks.open`, o furo ficava escondido atrás de uma recusa: o botão não abria NADA.
- * Consertado o schema, o furo apareceu inteiro — o clique em `inbox.open` navegava para
- * `/app/tasks`. Seis portas viravam seis botões que abrem Tarefas, que é o contrário do que o
- * perfil v2 promete.
- *
- * ─── Por que este arquivo, e não só o do vocabulário ────────────────────────
- *
- * `tests/unit/caminho-da-porta-aceita-o-vocabulario-inteiro.test.ts` prova que cada capacidade
- * é ACEITA em cada ponto. Aceitar não é resolver: a rota aceitava as seis e respondia uma. A
- * diferença só aparece em quem responde o HTTP, e é o que este arquivo exercita.
- */
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn() }));
 vi.mock("@/lib/extensions/service", () => ({ loadExtensionGuide: vi.fn() }));
 
 const org = "30000000-0000-4000-8000-000000000001";
-const instalacao = "30000000-0000-4000-8000-000000000002";
+const installation = "30000000-0000-4000-8000-000000000002";
 const CARD = "um-cartao";
 
-function pedido(capability: string) {
-  return new Request(`http://localhost/api/v1/extensions/${instalacao}/open`, {
+function requestData(capability: string) {
+  return new Request(`http://localhost/api/v1/extensions/${installation}/open`, {
     method: "POST",
     headers: { "content-type": "application/json", "X-Expected-Organization-Id": org },
     body: JSON.stringify({ capability, expected_revision: 1, card_id: CARD }),
   });
 }
 
-const contexto = { params: Promise.resolve({ id: instalacao }) };
+const routeContext = { params: Promise.resolve({ id: installation }) };
 
-function guiaCom(capability: string) {
+function guideWith(capability: string) {
   return {
     revision: 1,
     manifest: { contributions: { crm_cards: [{ id: CARD, action: { capability } }] } },
@@ -60,33 +42,33 @@ beforeEach(() => {
   } as never);
 });
 
-describe("a rota do clique resolve o destino pela capacidade", () => {
-  it.each([...EXTENSION_CAPABILITIES])("%s abre a porta dela, não Tarefas", async (capacidade) => {
-    vi.mocked(loadExtensionGuide).mockResolvedValue(guiaCom(capacidade) as never);
+describe("the click route resolves the destination by capability", () => {
+  it.each([...EXTENSION_CAPABILITIES])("%s opens its own destination, not Tasks", async (capability) => {
+    vi.mocked(loadExtensionGuide).mockResolvedValue(guideWith(capability) as never);
 
-    const resposta = await POST(pedido(capacidade), contexto);
-    const corpo = (await resposta.json()) as { data?: { href?: string } };
+    const response = await POST(requestData(capability), routeContext);
+    const responseBody = (await response.json()) as { data?: { href?: string } };
 
-    expect(resposta.status).toBe(200);
+    expect(response.status).toBe(200);
     expect(
-      corpo.data?.href,
-      `${capacidade} devolveu ${corpo.data?.href}: o botão leva a pessoa para o lugar errado`,
-    ).toBe(PORTA_DA_CAPACIDADE[capacidade].destino);
+      responseBody.data?.href,
+      `${capability} devolveu ${responseBody.data?.href}: o botão leva a pessoa para o lugar errado`,
+    ).toBe(CAPABILITY_PORT[capability].destino);
   });
 
-  it("controle: os seis destinos são distintos", () => {
-    // Sem este caso, um handler que devolvesse sempre o mesmo href passaria no anterior se o
-    // mapa também apontasse tudo para um lugar só — que é exatamente o defeito que houve.
-    const destinos = EXTENSION_CAPABILITIES.map((c) => PORTA_DA_CAPACIDADE[c].destino);
-    expect(new Set(destinos).size).toBe(destinos.length);
+  it("control: all six destinations are distinct", () => {
+    // Without this case, a handler returning the same href would pass the preceding test if the
+    // map also pointed everything to one place — exactly what went wrong.
+    const destinations = EXTENSION_CAPABILITIES.map((c) => CAPABILITY_PORT[c].destino);
+    expect(new Set(destinations).size).toBe(destinations.length);
   });
 
-  it("o card da versão instalada manda: capacidade divergente é recusada", async () => {
-    // O pacote nomeia a capacidade no pedido, mas quem decide é o card JÁ instalado.
-    vi.mocked(loadExtensionGuide).mockResolvedValue(guiaCom("tasks.open") as never);
+  it("uses the installed version's card and rejects a mismatched capability", async () => {
+    // The package names the capability in the request, but the installed card decides.
+    vi.mocked(loadExtensionGuide).mockResolvedValue(guideWith("tasks.open") as never);
 
-    const resposta = await POST(pedido("inbox.open"), contexto);
+    const response = await POST(requestData("inbox.open"), routeContext);
 
-    expect(resposta.status).not.toBe(200);
+    expect(response.status).not.toBe(200);
   });
 });

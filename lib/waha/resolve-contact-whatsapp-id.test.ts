@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { wahaContactPayload } from "@/lib/waha/contact-card";
 import {
-  limparMemoCheckExists,
+  clearCheckExistsCache,
   resolveCanonicalCusChatId,
   resolveWhatsappIdForContactCard,
   sendChatIdFromCheckResult,
@@ -10,7 +10,7 @@ import {
 } from "@/lib/waha/resolve-contact-whatsapp-id";
 
 
-beforeEach(() => limparMemoCheckExists());
+beforeEach(() => clearCheckExistsCache());
 
 describe("whatsappIdFromCheckResult", () => {
   it("prefere pn sobre chatId", () => {

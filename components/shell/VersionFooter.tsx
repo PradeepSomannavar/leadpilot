@@ -6,18 +6,11 @@ import { useT } from "@/hooks/i18n/useT";
 import { useSystemVersion } from "@/hooks/system/useSystemVersion";
 import { cn } from "@/lib/utils";
 
-/**
- * Controle essencial da instalação: não é removível pela interface do vínculo.
- * Versão instalada no rodapé da sidebar. Vira um aviso clicável só para quem
- * é dono do servidor E tem versão nova — quem não pode atualizar não é
- * alertado sobre algo que não pode resolver.
- */
 export function VersionFooter({
   collapsed,
   onNavigate,
 }: {
   collapsed: boolean;
-  /** Fecha a gaveta do mobile — é o único Link do drawer que não a recebia. */
   onNavigate?: () => void;
 }) {
   const t = useT();
@@ -25,37 +18,33 @@ export function VersionFooter({
   if (!data) return null;
 
   const label = data.current_version.replace(/^v/i, "");
-  const personalizada = data.identity?.customized === true;
-  const titulo = label
-    ? `${t("Versão")} ${label}${personalizada ? ` · ${t("Personalizada")}` : ""}`
-    : t("Versão ainda não confirmada");
-  // Só acende quando existe versão nova de verdade. `off_release` sozinho não
-  // conta: uma instalação de desenvolvimento sem versão publicada mais nova
-  // ficava com o ponto pulsando pra sempre, e o texto "Nova versão · " com o
-  // número vazio, apontando para uma tela que não tem o que oferecer.
-  const alerta = data.is_owner && data.update_available;
+  const customizedLocal = data.identity?.customized === true;
+  const titleLocal = label
+    ? `${t("Version")} ${label}${customizedLocal ? ` · ${t("Custom")}` : ""}`
+    : t("Version not confirmed yet");
+  const alert = data.is_owner && data.update_available;
 
-  const instalada = (
+  const installed = (
     <p
       className={cn("px-3 py-1 text-[11px] text-muted-foreground", collapsed && "px-0 text-center")}
-      title={titulo}
+      title={titleLocal}
     >
-      {collapsed && label ? label.split(".").slice(0, 2).join(".") : titulo}
+      {collapsed && label ? label.split(".").slice(0, 2).join(".") : titleLocal}
       {data.identity && data.identity.status !== "confirmed" && (
-        <span className="block text-[10px]">{t("Execução não confirmada")}</span>
+        <span className="block text-[10px]">{t("Execution not confirmed")}</span>
       )}
     </p>
   );
-  if (!alerta) return instalada;
+  if (!alert) return installed;
 
-  const novo = data.latest_version?.replace(/^v/i, "") ?? "";
+  const newLocal = data.latest_version?.replace(/^v/i, "") ?? "";
   return (
     <div>
-      {instalada}
+      {installed}
       <Link
         href="/app/settings/atualizacao"
         onClick={onNavigate}
-        title={`${t("Nova versão")} ${novo} ${t("disponível")}`}
+        title={`${t("New version")} ${newLocal} ${t("available")}`}
         className={cn(
           "flex items-center gap-2 rounded-md px-3 py-2 text-xs text-foreground hover:bg-accent/50",
           collapsed && "justify-center px-2",
@@ -67,8 +56,8 @@ export function VersionFooter({
         </span>
         {!collapsed && (
           <span className="truncate">
-            {t("Nova versão")}
-            {novo ? ` · ${novo}` : ""}
+            {t("New version")}
+            {newLocal ? ` · ${newLocal}` : ""}
           </span>
         )}
         {collapsed && <ArrowCircleUp size={16} aria-hidden />}

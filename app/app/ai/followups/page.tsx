@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { requireAuth, resolveActiveOrg } from "@/lib/auth/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { ROLE_RANK } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
 import type { FollowupFlowPointerRow } from "@/hooks/followup/useFollowupFlows";
@@ -15,21 +15,20 @@ const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updat
 
 export default async function FollowupFlowsPage() {
   const user = await requireAuth();
-  // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização →
-  // padrão vive em `lib/auth/server.ts`).
-  const t = (texto: string) => traduzir(texto, user.idioma);
+// Use local `t` instead of the hook: this is a SERVER component, where the
+// language is resolved in `user.idioma` (person → organization → …
+  const t = (text: string) => translate(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  // Fluxos (edição) segue exigindo manager+; a Fila (leitura) é de qualquer
-  // member — o gate por tela fica dentro das abas (canWrite), não na rota.
+// Flows (editing) still requires manager+; the Queue (read-only) is available to
+// any member — per-screen gating lives in the tabs (`canWrite`), not the route.
 
   const supabase = await createClient();
   const { data } = await supabase
     .from("followup_flow_pointers")
     .select(FLOW_COLUMNS)
     .eq("organization_id", activeOrg.orgId)
-    // Roteiro de atendimento não é follow-up (prova do #1130): tem tela própria.
+    // A service playbook is not a follow-up (proof in #1130): it has its own screen.
     .neq("surface", "atendimento")
     .order("updated_at", { ascending: false });
 
@@ -42,14 +41,14 @@ export default async function FollowupFlowsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Follow-ups</h1>
           <p className="text-sm text-text-muted">
-            {t("Fluxos automáticos de reengajamento — silêncio, etapa, webhook ou resposta do contato, sem intervenção em cada mensagem.")}
+            {t("Automatic re-engagement flows — silence, stage, webhook, or contact reply, with no intervention on each message.")}
           </p>
         </div>
       </header>
       <Tabs defaultValue="fluxos" className="flex flex-1 flex-col">
         <TabsList>
-          <TabsTrigger value="fluxos">{t("Fluxos")}</TabsTrigger>
-          <TabsTrigger value="fila">{t("Fila")}</TabsTrigger>
+          <TabsTrigger value="fluxos">{t("Flows")}</TabsTrigger>
+          <TabsTrigger value="fila">{t("Queue")}</TabsTrigger>
         </TabsList>
         <TabsContent value="fluxos">
           <FlowsList initialData={flows} canWrite={canWrite} />

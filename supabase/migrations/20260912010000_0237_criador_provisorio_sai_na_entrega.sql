@@ -186,7 +186,7 @@ revoke all on function public.fn_accept_team_invite(uuid, uuid, text, uuid, time
 grant execute on function public.fn_accept_team_invite(uuid, uuid, text, uuid, timestamptz, timestamptz, jsonb) to service_role;
 
 -- O atalho de 6 argumentos é REEMITIDO porque
--- `tests/unit/apendice-do-baseline-nao-diverge-da-cadeia.test.ts` compara, por
+-- `tests/unit/apendice-of-baseline-not-diverge-of-chain.test.ts` compara, por
 -- NOME de função, a última definição da cadeia com a última do apêndice — e no
 -- baseline a última é este atalho. Terminar na de 7 argumentos faz os dois
 -- lados divergirem. Reemitir é idempotente: o corpo é idêntico ao que já está lá.

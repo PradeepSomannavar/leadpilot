@@ -1,6 +1,6 @@
 "use client";
 
-import { useTagDeIdioma } from "@/hooks/i18n/useLocaleDeData";
+import { useLanguageTag } from "@/hooks/i18n/useLocaleDeData";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
@@ -26,26 +26,26 @@ import {
 import { MagnifyingGlass, Tray } from "@/lib/ui/icons";
 import {
   useLeadCaptures,
-  type DesfechoDaCaptacao,
+  type LeadCaptureOutcome,
   type LeadCaptureFilters,
   type LeadCaptureRow,
 } from "@/hooks/webhooks/useLeadCaptures";
 import { useWebhookSources } from "@/hooks/webhooks/useWebhookSources";
-import { CapturaDetail } from "./CapturaDetail";
+import { LeadCaptureDetail } from "./CaptureDetail";
 import { useT } from "@/hooks/i18n/useT";
 
 const TODAS = "__todas__";
 
-export const DESFECHO_LABEL: Record<DesfechoDaCaptacao, string> = {
-  criado: "Virou lead",
-  duplicado: "Reenvio",
+export const OUTCOME_LABEL: Record<LeadCaptureOutcome, string> = {
+  criado: "Became a lead",
+  duplicado: "Resend",
   // `atualizado` (#2316) só aparece em fonte com a opção ligada, e é o único
   // desfecho em que o envio MUDOU o card que já existia — "Reenvio" mentiria.
-  atualizado: "Card atualizado",
-  recusado: "Não entrou",
+  atualizado: "Card updated",
+  recusado: "Didn't enter",
 };
 
-const DESFECHO_VARIANTE: Record<DesfechoDaCaptacao, "success" | "neutral" | "error"> = {
+const DESFECHO_VARIANTE: Record<LeadCaptureOutcome, "success" | "neutral" | "error"> = {
   criado: "success",
   duplicado: "neutral",
   // O card recebeu o dado novo: é o meio-termo — deu certo, mas não é lead novo.
@@ -53,14 +53,7 @@ const DESFECHO_VARIANTE: Record<DesfechoDaCaptacao, "success" | "neutral" | "err
   recusado: "error",
 };
 
-/**
- * Data e hora ABSOLUTAS, não "há 3 horas".
- *
- * O resto da tela de Webhooks usa tempo relativo, e ali é o certo: "último
- * recebimento há 2 min" responde "está vivo?". Aqui a pergunta é outra — a
- * pessoa está conferindo se o lead que ela viu chegar às 14h07 é o mesmo que
- * está no funil, e relativo não casa com nada que ela tenha em mãos.
- */
+/** Data e hora ABSOLUTAS, não "há 3 horas". */
 function quando(iso: string, idioma: string): { data: string; hora: string } {
   const d = new Date(iso);
   return {
@@ -70,7 +63,7 @@ function quando(iso: string, idioma: string): { data: string; hora: string } {
 }
 
 function identidade(row: LeadCaptureRow, t: (texto: string) => string): string {
-  return row.captured_name ?? row.captured_phone ?? row.captured_email ?? t("(sem identificação)");
+  return row.captured_name ?? row.captured_phone ?? row.captured_email ?? t("(no identification)");
 }
 
 /** `datetime-local` devolve hora local sem fuso; o filtro é ISO. */
@@ -80,8 +73,8 @@ function paraIso(valor: string): string | undefined {
   return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
 }
 
-export function CapturasTab() {
-  const tagDoIdioma = useTagDeIdioma();
+export function LeadCapturesTab() {
+  const tagDoIdioma = useLanguageTag();
   const t = useT();
   const [busca, setBusca] = React.useState("");
   const [buscaAplicada, setBuscaAplicada] = React.useState("");
@@ -97,7 +90,7 @@ export function CapturasTab() {
   const filtros: LeadCaptureFilters = React.useMemo(
     () => ({
       ...(fonte !== TODAS ? { source_id: fonte } : {}),
-      ...(desfecho !== TODAS ? { outcome: desfecho as DesfechoDaCaptacao } : {}),
+      ...(desfecho !== TODAS ? { outcome: desfecho as LeadCaptureOutcome } : {}),
       ...(buscaAplicada ? { q: buscaAplicada } : {}),
       ...(paraIso(de) ? { from: paraIso(de) } : {}),
       ...(paraIso(ate) ? { to: paraIso(ate) } : {}),
@@ -116,7 +109,7 @@ export function CapturasTab() {
         <div className="grid grid-cols-1 gap-3 md:grid-cols-5">
           <div className="space-y-1">
             <label className="block text-xs text-muted-foreground" htmlFor="captura-busca">
-              {t("Nome, telefone ou e-mail")}
+              {t("Name, phone, or email")}
             </label>
             <div className="flex gap-2">
               <Input
@@ -126,13 +119,13 @@ export function CapturasTab() {
                 onKeyDown={(e) => {
                   if (e.key === "Enter") setBuscaAplicada(busca.trim());
                 }}
-                placeholder={t("quem você procura")}
+                placeholder={t("who you're looking for")}
               />
               <Button
                 type="button"
                 variant="secondary"
                 size="icon"
-                aria-label={t("Buscar")}
+                aria-label={t("Search")}
                 onClick={() => setBuscaAplicada(busca.trim())}
               >
                 <MagnifyingGlass />
@@ -140,13 +133,13 @@ export function CapturasTab() {
             </div>
           </div>
           <div className="space-y-1">
-            <label className="block text-xs text-muted-foreground">{t("Fonte")}</label>
+            <label className="block text-xs text-muted-foreground">{t("Source")}</label>
             <Select value={fonte} onValueChange={setFonte}>
-              <SelectTrigger aria-label={t("Filtrar por fonte")}>
+              <SelectTrigger aria-label={t("Filter by source")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={TODAS}>{t("Todas as fontes")}</SelectItem>
+                <SelectItem value={TODAS}>{t("All sources")}</SelectItem>
                 {fontes.map((f) => (
                   <SelectItem key={f.id} value={f.id}>
                     {f.name}
@@ -156,23 +149,23 @@ export function CapturasTab() {
             </Select>
           </div>
           <div className="space-y-1">
-            <label className="block text-xs text-muted-foreground">{t("Resultado")}</label>
+            <label className="block text-xs text-muted-foreground">{t("Result")}</label>
             <Select value={desfecho} onValueChange={setDesfecho}>
-              <SelectTrigger aria-label={t("Filtrar por resultado")}>
+              <SelectTrigger aria-label={t("Filter by result")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={TODAS}>{t("Todos")}</SelectItem>
-                <SelectItem value="criado">{t(DESFECHO_LABEL.criado)}</SelectItem>
-                <SelectItem value="duplicado">{t(DESFECHO_LABEL.duplicado)}</SelectItem>
-                <SelectItem value="atualizado">{t(DESFECHO_LABEL.atualizado)}</SelectItem>
-                <SelectItem value="recusado">{t(DESFECHO_LABEL.recusado)}</SelectItem>
+                <SelectItem value={TODAS}>{t("All")}</SelectItem>
+                <SelectItem value="criado">{t(OUTCOME_LABEL.criado)}</SelectItem>
+                <SelectItem value="duplicado">{t(OUTCOME_LABEL.duplicado)}</SelectItem>
+                <SelectItem value="atualizado">{t(OUTCOME_LABEL.atualizado)}</SelectItem>
+                <SelectItem value="recusado">{t(OUTCOME_LABEL.recusado)}</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
             <label className="block text-xs text-muted-foreground" htmlFor="captura-de">
-              {t("De")}
+              {t("Of")}
             </label>
             <Input
               id="captura-de"
@@ -183,7 +176,7 @@ export function CapturasTab() {
           </div>
           <div className="space-y-1">
             <label className="block text-xs text-muted-foreground" htmlFor="captura-ate">
-              {t("Até")}
+              {t("Until")}
             </label>
             <Input
               id="captura-ate"
@@ -203,19 +196,16 @@ export function CapturasTab() {
         </div>
       ) : isError ? (
         // ERRO NÃO É LISTA VAZIA. A versão anterior mostrava "Ninguém preencheu
-        // seus formulários ainda" quando a CONSULTA falhou — a frase mais
-        // tranquilizadora possível para o estado em que a pessoa mais precisa
-        // saber que algo quebrou. Ela iria conferir a landing page em vez de
-        // recarregar a tela.
+        // seus formulários ainda" quando a CONSULTA falhou — a frase mais …
         <div className="flex justify-center pt-10">
           <Card className="max-w-md">
             <CardContent className="space-y-3 pt-6 text-center">
-              <p className="text-sm text-text">{t("Não foi possível carregar o histórico.")}</p>
+              <p className="text-sm text-text">{t("Couldn't load the history.")}</p>
               <p className="text-xs text-muted-foreground">
-                {t("Isto é uma falha ao consultar — não quer dizer que ninguém preencheu.")}
+                {t("This is a query failure — it doesn't mean no one filled it out.")}
               </p>
               <Button type="button" variant="secondary" onClick={() => refetch()}>
-                {t("Tentar de novo")}
+                {t("Try again")}
               </Button>
             </CardContent>
           </Card>
@@ -227,9 +217,9 @@ export function CapturasTab() {
               <Tray className="mx-auto h-10 w-10 text-accent" />
               <p className="text-sm text-muted-foreground">
                 {temFiltro
-                  ? t("Nenhuma captação com esses filtros. Tente ampliar o período.")
+                  ? t("No captures with these filters. Try widening the period.")
                   : t(
-                      "Ninguém preencheu seus formulários ainda. Assim que o primeiro envio chegar, ele aparece aqui — com os dados, o horário e a origem.",
+                      "No one has filled out your forms yet. As soon as the first submission arrives, it will appear here — with the data, the time, and the origin.",
                     )}
               </p>
             </CardContent>
@@ -243,12 +233,12 @@ export function CapturasTab() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("Quem")}</TableHead>
-                  <TableHead>{t("Contato")}</TableHead>
-                  <TableHead>{t("Fonte")}</TableHead>
-                  <TableHead>{t("Quando")}</TableHead>
-                  <TableHead>{t("Origem")}</TableHead>
-                  <TableHead>{t("Resultado")}</TableHead>
+                  <TableHead>{t("Who")}</TableHead>
+                  <TableHead>{t("Contact")}</TableHead>
+                  <TableHead>{t("Source")}</TableHead>
+                  <TableHead>{t("When")}</TableHead>
+                  <TableHead>{t("Source")}</TableHead>
+                  <TableHead>{t("Result")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -256,11 +246,6 @@ export function CapturasTab() {
                   const w = quando(row.received_at, tagDoIdioma);
                   return (
                     // A linha continua sendo `row` para quem usa leitor de tela:
-                    // um `role="button"` na <tr> a TIRA da tabela, e o leitor
-                    // deixa de anunciar "linha 3 de 12" e o cabeçalho de cada
-                    // célula — que é justamente o que torna uma tabela legível
-                    // sem enxergar. Quem carrega o papel de botão é a primeira
-                    // célula, que também é o alvo de teclado.
                     <TableRow key={row.id} className="cursor-pointer" onClick={() => setAberta(row)}>
                       <TableCell className="max-w-[220px] truncate font-medium">
                         <button
@@ -288,7 +273,7 @@ export function CapturasTab() {
                       </TableCell>
                       <TableCell>
                         <Badge variant={DESFECHO_VARIANTE[row.outcome]}>
-                          {t(DESFECHO_LABEL[row.outcome])}
+                          {t(OUTCOME_LABEL[row.outcome])}
                         </Badge>
                       </TableCell>
                     </TableRow>
@@ -306,14 +291,14 @@ export function CapturasTab() {
                 onClick={() => fetchNextPage()}
                 disabled={isFetchingNextPage}
               >
-                {isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+                {isFetchingNextPage ? t("Loading…") : t("Load more")}
               </Button>
             </div>
           ) : null}
         </>
       )}
 
-      <CapturaDetail captura={aberta} onOpenChange={(o) => !o && setAberta(null)} />
+      <LeadCaptureDetail captura={aberta} onOpenChange={(o) => !o && setAberta(null)} />
     </div>
   );
 }

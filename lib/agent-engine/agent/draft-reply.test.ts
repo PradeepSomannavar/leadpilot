@@ -87,7 +87,7 @@ beforeEach(() => {
 });
 
 describe("generateDraftReply", () => {
-  it("agente publicado + contexto com histórico → chama runModelCall SEM tools/maxSteps e retorna o rascunho", async () => {
+  it("published agent + context history → calls runModelCall WITHOUT tools/maxSteps and returns the draft", async () => {
     mockLoadAgent.mockResolvedValue(AGENT);
     mockGetLeadContext.mockResolvedValue(contextResult());
     mockRunModelCall.mockResolvedValue({
@@ -113,7 +113,7 @@ describe("generateDraftReply", () => {
     expect(runInput).not.toHaveProperty("maxSteps");
   });
 
-  it("agente que não vê imagens (9108): o rascunho lê o contexto com verImagens=false; o padrão vê", async () => {
+  it("agent without image support (9108): draft reads context with verImagens=false; default sees images", async () => {
     mockGetLeadContext.mockResolvedValue({ ok: false, error: { code: "crm_error", message: "x" } } as never);
     mockLoadAgent.mockResolvedValueOnce({ ...AGENT, imageVisionEnabled: false });
     await generateDraftReply(db, llmCfg, crmCfg, input);
@@ -123,7 +123,7 @@ describe("generateDraftReply", () => {
     expect(mockGetLeadContext.mock.calls[1]![3]).toMatchObject({ verImagens: true });
   });
 
-  it("sem agente publicado → no_agent, sem chamar runModelCall", async () => {
+  it("no published agent → no_agent, without calling runModelCall", async () => {
     mockLoadAgent.mockResolvedValue(null);
 
     const result = await generateDraftReply(db, llmCfg, crmCfg, input);
@@ -133,7 +133,7 @@ describe("generateDraftReply", () => {
     expect(mockRunModelCall).not.toHaveBeenCalled();
   });
 
-  it("contato bloqueado → blocked, sem chamar runModelCall", async () => {
+  it("blocked contact → blocked, without calling runModelCall", async () => {
     mockLoadAgent.mockResolvedValue(AGENT);
     mockGetLeadContext.mockResolvedValue(
       contextResult({
@@ -153,7 +153,7 @@ describe("generateDraftReply", () => {
     expect(mockRunModelCall).not.toHaveBeenCalled();
   });
 
-  it("contato anonimizado (lgpd.isAnonymized) → blocked, sem chamar runModelCall", async () => {
+  it("anonymized contact (lgpd.isAnonymized) → blocked, without calling runModelCall", async () => {
     mockLoadAgent.mockResolvedValue(AGENT);
     mockGetLeadContext.mockResolvedValue(
       contextResult({
@@ -171,7 +171,7 @@ describe("generateDraftReply", () => {
     expect(mockRunModelCall).not.toHaveBeenCalled();
   });
 
-  it("erro de leitura do CRM (getLeadContext ok:false) → error, não blocked, sem chamar runModelCall", async () => {
+  it("CRM read error (getLeadContext ok:false) → error, not blocked, without calling runModelCall", async () => {
     mockLoadAgent.mockResolvedValue(AGENT);
     mockGetLeadContext.mockResolvedValue({ ok: false, reason: "crm_unavailable" } as never);
 
@@ -181,7 +181,7 @@ describe("generateDraftReply", () => {
     expect(mockRunModelCall).not.toHaveBeenCalled();
   });
 
-  it("histórico vazio (sem mensagens) → empty, sem chamar runModelCall", async () => {
+  it("empty history (no messages) → empty, without calling runModelCall", async () => {
     mockLoadAgent.mockResolvedValue(AGENT);
     mockGetLeadContext.mockResolvedValue(
       contextResult({
@@ -201,7 +201,7 @@ describe("generateDraftReply", () => {
     expect(mockRunModelCall).not.toHaveBeenCalled();
   });
 
-  it("result.text vazio/whitespace → empty", async () => {
+  it("empty/whitespace result.text → empty", async () => {
     mockLoadAgent.mockResolvedValue(AGENT);
     mockGetLeadContext.mockResolvedValue(contextResult());
     mockRunModelCall.mockResolvedValue({
@@ -220,16 +220,16 @@ describe("generateDraftReply", () => {
   });
 });
 
-describe("o rascunho conhece a decisão do vendedor", () => {
-  /** O `system` que efetivamente foi ao modelo — é o que está sob nosso controle. */
-  async function systemGerado(
-    decisao: { action: string; decision: "approved" | "dismissed"; at: string } | null,
+describe("the draft knows the salesperson's decision", () => {
+
+  async function systemGenerated(
+    decisionLocal: { action: string; decision: "approved" | "dismissed"; at: string } | null,
   ): Promise<string> {
     mockLoadAgent.mockResolvedValue(AGENT);
     const base = contextResult() as Extract<LeadContextResult, { ok: true }>;
     mockGetLeadContext.mockResolvedValue({
       ...base,
-      context: { ...base.context, last_human_decision: decisao },
+      context: { ...base.context, last_human_decision: decisionLocal },
     });
     mockRunModelCall.mockResolvedValue({
       result: { text: "Claro! Segue o valor." },
@@ -241,39 +241,36 @@ describe("o rascunho conhece a decisão do vendedor", () => {
     } as never);
 
     await generateDraftReply(db, llmCfg, crmCfg, input);
-    const chamada = mockRunModelCall.mock.calls[0]?.[2] as { system: string };
-    return chamada.system;
+    const callLocal = mockRunModelCall.mock.calls[0]?.[2] as { system: string };
+    return callLocal.system;
   }
 
-  it("proposta DESCARTADA entra como instrução de NÃO repropor", async () => {
-    // O caso que fecha a promessa da Wave 4: sem isto, o vendedor recusa uma
-    // proposta, pede um rascunho, e o rascunho sugere o que ele acabou de negar
-    // — escrito COMO ELE, sem disclosure. O botão "Ignorar" viraria mentira.
-    const system = await systemGerado({
+  it("a DISCARDED proposal becomes an instruction NOT to propose again", async () => {
+    const system = await systemGenerated({
       action: "ligar para o Carlos amanhã",
       decision: "dismissed",
       at: "2026-07-25T10:00:00Z",
     });
-    expect(system).toContain("DESCARTOU");
+    expect(system).toContain("DISCARDED");
     expect(system).toContain("ligar para o Carlos amanhã");
-    expect(system).toMatch(/NÃO sugira/i);
+    expect(system).toMatch(/DON'T suggest/i);
   });
 
-  it("proposta APROVADA entra como instrução de APOIAR, não de substituir", async () => {
-    const system = await systemGerado({
+  it("an APPROVED proposal becomes an instruction to SUPPORT, not replace", async () => {
+    const system = await systemGenerated({
       action: "enviar a proposta revisada",
       decision: "approved",
       at: "2026-07-25T10:00:00Z",
     });
-    expect(system).toContain("APROVOU");
+    expect(system).toContain("APPROVED");
     expect(system).toContain("enviar a proposta revisada");
   });
 
-  it("sem decisão nenhuma o prompt NÃO ganha bloco vazio", async () => {
-    // Um "[DECISÃO DO VENDEDOR]" sem conteúdo gastaria contexto e ensinaria o
-    // modelo a preencher lacuna — pior que não dizer nada.
-    const system = await systemGerado(null);
-    expect(system).not.toContain("DECISÃO DO VENDEDOR");
-    expect(system).toContain("[MODO RASCUNHO]");
+  it("no decision adds NO empty block to the prompt", async () => {
+
+
+    const system = await systemGenerated(null);
+    expect(system).not.toContain("SALESPERSON'S DECISION");
+    expect(system).toContain("[DRAFT MODE]");
   });
 });

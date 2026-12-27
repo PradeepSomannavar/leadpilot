@@ -10,7 +10,7 @@
 -- canônico da Nota Técnica é `12.ABC.345/01DE-35`.
 --
 -- O código já sabia ler esse formato desde a cobrança (`isValidCnpj`, em
--- `lib/cobranca/documento.ts`), mas `normalizeCnpj` — a régua do cadastro de
+-- `lib/billing/document.ts`), mas `normalizeCnpj` — a régua do cadastro de
 -- empresa — filtrava `\D` antes de conferir: as letras sumiam, o tamanho dava
 -- 9, e a empresa era RECUSADA como "CNPJ inválido". Mesmo que a régua de código
 -- fosse corrigida sozinha, o INSERT continuaria morrendo aqui: a constraint

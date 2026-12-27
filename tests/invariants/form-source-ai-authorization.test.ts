@@ -35,10 +35,10 @@ const request = "fa000000-0000-4000-8000-000000000008";
 const session = "fa000000-0000-4000-8000-000000000009";
 const valid =
   '{"ai_service_consent":true,"submission_status":"completed","ai_service_consent_version":"synthetic-v1"}';
-// O default do gate (AI_ALLOWLIST_TTL_DAYS = 21 dias), em ms, como a rota envia.
-const ttl21d = 21 * 24 * 60 * 60 * 1000;
+
+const ttl21D = 21 * 24 * 60 * 60 * 1000;
 const signature = "public.fn_authorize_ai_form_capture(uuid,uuid,uuid,uuid,uuid,bigint)";
-function authorize(organizationId = org, ttlMs = ttl21d) {
+function authorize(organizationId = org, ttlMs = ttl21D) {
   return sql(
     `select public.fn_authorize_ai_form_capture('${organizationId}','${source}','${lead}','${contact}','${request}',${ttlMs});`,
   );
@@ -107,7 +107,7 @@ describe("form origin authorization", () => {
     'update public.contacts set consent=\'{"automated_service":{"declined_at":"2026-01-01"}}\'',
     "update public.crm_leads set source='manual'",
     "update public.crm_leads set source_metadata='{}'",
-    // Sem external_id não há idempotência que barre a repetição: não concede.
+
     `update public.crm_leads set external_id=null where id='${lead}'`,
     `update public.crm_leads set external_id='   ' where id='${lead}'`,
     "update public.webhook_lead_captures set outcome='duplicado'",
@@ -120,7 +120,7 @@ describe("form origin authorization", () => {
     'update public.webhook_lead_captures set fields=fields || \'{"ai_service_consent_version":" "}\'',
     "update public.webhook_lead_captures set fields=fields || '{\"ai_service_consent_version\":1}'",
   ])("denies unsafe or incomplete input: %s", (change) => {
-    // Isolated database, only this suite's synthetic records.
+
     sql(change + ";");
     expect(authorize()).toBe("f");
     expect(sql(`select ai_authorized_at is null from public.contacts where id='${contact}';`)).toBe(
@@ -151,10 +151,10 @@ describe("form origin authorization", () => {
   });
   const expired = `update public.contacts set ai_authorized_at=now()-interval '30 days',ai_authorized_reason='anterior' where id='${contact}'`;
   it.each([
-    ["a current authorization", `update public.contacts set ai_authorized_at=now()-interval '20 days',ai_authorized_reason='anterior' where id='${contact}'`, ttl21d],
-    ["an expired authorization without external_id", `${expired}; update public.crm_leads set external_id=null where id='${lead}'`, ttl21d],
+    ["a current authorization", `update public.contacts set ai_authorized_at=now()-interval '20 days',ai_authorized_reason='anterior' where id='${contact}'`, ttl21D],
+    ["an expired authorization without external_id", `${expired}; update public.crm_leads set external_id=null where id='${lead}'`, ttl21D],
     ["an expired authorization with a non-positive TTL", expired, 0],
-  ])("does not renew %s", (_label, change, ttlMs) => {
+  ])("does not renew %s", (label, change, ttlMs) => {
     sql(change + ";");
     const before = authorizedAt();
     expect(authorize(org, ttlMs)).toBe("f");
@@ -175,13 +175,13 @@ describe("form origin authorization", () => {
     expect(authorize(other)).toBe("f");
     expect(
       sql(
-        `select public.fn_authorize_ai_form_capture('${org}','${source}','${lead}','${contact}','${other}',${ttl21d});`,
+        `select public.fn_authorize_ai_form_capture('${org}','${source}','${lead}','${contact}','${other}',${ttl21D});`,
       ),
     ).toBe("f");
   });
   it("concurrent attempts grant once without renewing the timestamp", async () => {
     const call = () =>
-      new Promise<string>((resolve, reject) => {
+      new Promise<string>((resolves, reject) => {
         execFile(
           "docker",
           [
@@ -194,9 +194,9 @@ describe("form origin authorization", () => {
             "postgres",
             "-tA",
             "-c",
-            `select public.fn_authorize_ai_form_capture('${org}','${source}','${lead}','${contact}','${request}',${ttl21d});`,
+            `select public.fn_authorize_ai_form_capture('${org}','${source}','${lead}','${contact}','${request}',${ttl21D});`,
           ],
-          (error, stdout) => (error ? reject(error) : resolve(stdout.trim())),
+          (error, stdout) => (error ? reject(error) : resolves(stdout.trim())),
         );
       });
     expect((await Promise.all([call(), call()])).sort()).toEqual(["f", "t"]);
@@ -204,7 +204,7 @@ describe("form origin authorization", () => {
   it("service role can authorize with invoker privileges", () => {
     expect(
       sql(
-        `set role service_role; select public.fn_authorize_ai_form_capture('${org}','${source}','${lead}','${contact}','${request}',${ttl21d});`,
+        `set role service_role; select public.fn_authorize_ai_form_capture('${org}','${source}','${lead}','${contact}','${request}',${ttl21D});`,
       )
         .split("\n")
         .at(-1),

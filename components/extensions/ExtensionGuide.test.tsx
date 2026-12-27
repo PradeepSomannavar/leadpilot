@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import type { ExtensionGuideView } from "@/lib/extensions/view";
 
 import { ExtensionGuide } from "./ExtensionGuide";
@@ -116,7 +116,7 @@ describe("ExtensionGuide", () => {
             error: {
               code: "extension_removed",
               message:
-                "O responsável pela instalação removeu esta extensão de todas as organizações.",
+                "The installation owner removed this extension from all organizations.",
             },
           },
           410,
@@ -135,14 +135,14 @@ describe("ExtensionGuide", () => {
 
     expect(
       await screen.findByText(
-        "O responsável pela instalação removeu esta extensão de todas as organizações.",
+        "The installation owner removed this extension from all organizations.",
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Tentar novamente" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
     expect(
-      screen.queryByText("Volte à gestão para conferir se ela está ativa e qual é o próximo passo."),
+      screen.queryByText("Go back to management to check whether it's active and what the next step is."),
     ).toBeNull();
-    expect(screen.getByRole("link", { name: "Voltar às extensões" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to extensions" })).toBeInTheDocument();
   });
 
   it("um card indicado que a versão vigente não tem é avisado, não perdido em silêncio", async () => {
@@ -159,7 +159,7 @@ describe("ExtensionGuide", () => {
     );
 
     expect(await screen.findByTestId("extension-guide-missing-card")).toHaveTextContent(
-      "O card indicado não existe na versão 1.0.0 desta extensão.",
+      "The indicated card doesn't exist in version 1.0.0 of this extension.",
     );
     rerender(
       <IdiomaProvider locale="pt-BR">
@@ -214,11 +214,11 @@ describe("ExtensionGuide", () => {
     await user.click(await screen.findByRole("button", { name: "Abrir tarefas" }));
 
     expect(
-      await screen.findByRole("heading", { name: "Este guia não está disponível" }),
+      await screen.findByRole("heading", { name: "This guide isn't available" }),
     ).toBeInTheDocument();
     expect(router.push).not.toHaveBeenCalled();
     expect(
-      screen.getByText("Volte à gestão para conferir se ela está ativa e qual é o próximo passo."),
+      screen.getByText("Go back to management to check whether it's active and what the next step is."),
     ).toBeInTheDocument();
   });
 
@@ -231,7 +231,7 @@ describe("ExtensionGuide", () => {
             error: {
               code: "extension_context_changed",
               message:
-                "A organização ativa mudou em outra aba. Recarregue a página antes de continuar.",
+                "The active organization changed in another tab. Reload the page before continuing.",
             },
           },
           409,

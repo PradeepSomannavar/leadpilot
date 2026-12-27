@@ -1,39 +1,10 @@
-/**
- * Cliente HTTP isolado da BrasilAPI (CNPJ e CEP).
- *
- * Só consulta documentos e CEPs explicitamente pedidos pelo usuário
- * (cadastro/import). Timeout curto; Zod na borda; nunca lança para o React —
- * retorna Result.
- */
+
 import { z } from "zod";
 
 const DEFAULT_BASE = "https://brasilapi.com.br/api";
 const DEFAULT_TIMEOUT_MS = 8_000;
 
-/**
- * O `User-Agent` PADRÃO DO NODE É RECUSADO PELA BRASILAPI — por isso este é explícito.
- *
- * Quando o código não define o cabeçalho, o `fetch` do Node 22 (o do `.nvmrc`)
- * manda `User-Agent: node` sozinho. A borda que serve a BrasilAPI recusa esse
- * VALOR. Medido contra o mesmo CNPJ, da mesma máquina, na mesma rodada:
- *
- *   403/429  `User-Agent: node`  (era exatamente o que daqui saía)
- *   429      sem `User-Agent`, ou com ele vazio
- *   200      `User-Agent: self-hosted-crm/1.0`, e também `curl/8.7.1`
- *
- * O status da recusa variou entre 403 e 429 de uma medição para outra; o 200 do
- * valor abaixo, não. Não era bloqueio temporário nem limite de uso do IP de
- * alguém: deixava a consulta de CNPJ quebrada em TODA instalação — o lookup do
- * cadastro, o enriquecimento de `lib/crm-b2b/enrich.ts` e a importação em lote,
- * que usam este mesmo cliente.
- *
- * O valor é NEUTRO de propósito, e não reusa o `APP_USER_AGENT` de
- * `lib/nuvemshop/config.ts`. Lá o nome do produto está na allowlist de marca
- * porque identifica uma aplicação REGISTRADA na Nuvemshop; aqui não há registro
- * nenhum. Mandar o nome da marca entregaria o revendedor a um terceiro,
- * variaria por instalação (deixando o tráfego justamente inidentificável) e
- * pediria linha nova numa allowlist que, por doutrina, só encolhe.
- */
+
 const USER_AGENT = "self-hosted-crm/1.0";
 
 const cnaeSchema = z
@@ -85,19 +56,12 @@ export interface BrasilApiClientOpts {
   fetchFn?: typeof fetch;
 }
 
-/** Contrato do cliente — o que o handler de lookup injeta no teste. */
+
 export interface BrasilApiClient {
   lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult>;
 }
 
-/**
- * O CEP do contato pessoa física (#3494).
- *
- * `/cep/v1` e não `/cep/v2`: a v2 acrescenta coordenadas e, quando o serviço de
- * geocodificação não responde, devolve erro para um CEP que existe. O endereço
- * de entrega/cobrança não usa coordenada, então a rota mais simples é também a
- * que não inventa falha.
- */
+
 export const brasilApiCepSchema = z
   .object({
     cep: z.string().nullable().optional(),
@@ -120,14 +84,7 @@ export type BrasilApiCepResult =
       status?: number;
     };
 
-/**
- * Contrato do CEP, separado do de CNPJ.
- *
- * Interface PRÓPRIA em vez de um método a mais em `BrasilApiClient`: os dublês
- * de CNPJ (`lib/crm-b2b/*.test.ts`) já montam o objeto inteiro, e exigir um
- * método novo neles seria mudar teste alheio para acomodar esta fatia. Quem
- * consulta CEP declara a interface que precisa.
- */
+
 export interface BrasilApiCepClient {
   lookupCep(normalizedCep: string): Promise<BrasilApiCepResult>;
 }
@@ -141,14 +98,13 @@ export function createBrasilApiClient(
 
   return {
     async lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult> {
-      // 12 posições de dígito ou LETRA + 2 dígitos verificadores: o CNPJ
-      // alfanumérico da Receita (#3495). Recusar aqui devolveria `invalid_cnpj`
-      // para um documento legítimo que a rota de empresa já aceita.
+
+
       if (!/^[0-9A-Z]{14}$/.test(normalizedCnpj)) {
         return {
           ok: false,
           code: "invalid_cnpj",
-          message: "CNPJ deve ter 14 posições (12 alfanuméricas e 2 dígitos verificadores).",
+          message: "The CNPJ must have 14 positions (12 alphanumeric and 2 check digits).",
         };
       }
 
@@ -164,7 +120,7 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "not_found",
-            message: "CNPJ não encontrado na BrasilAPI.",
+            message: "CNPJ not found in BrasilAPI.",
             status: 404,
           };
         }
@@ -182,14 +138,14 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "incomplete",
-            message: "Resposta da BrasilAPI incompleta ou inválida.",
+            message: "Incomplete or invalid response from BrasilAPI.",
           };
         }
         if (!parsed.data.razao_social && !parsed.data.nome_fantasia) {
           return {
             ok: false,
             code: "incomplete",
-            message: "BrasilAPI sem razão social nem nome fantasia.",
+            message: "BrasilAPI with no legal name or trade name.",
           };
         }
         return { ok: true, data: parsed.data, raw };
@@ -199,37 +155,29 @@ export function createBrasilApiClient(
           ok: false,
           code: aborted ? "timeout" : "upstream_error",
           message: aborted
-            ? "Timeout ao consultar a BrasilAPI."
-            : "Falha de rede ao consultar a BrasilAPI.",
+            ? "Timeout while querying BrasilAPI."
+            : "Network failure while querying BrasilAPI.",
         };
       } finally {
         clearTimeout(timer);
       }
     },
 
-    /**
-     * CEP → endereço (issue #3494). Mesmo `baseUrl`, mesmo `User-Agent`
-     * explícito, mesmo `AbortController` e mesmas famílias de erro do CNPJ —
-     * quem já depura uma chamada desta BrasilAPI reconhece a outra.
-     *
-     * A validação de forma é aqui de propósito: a rota que chama isto é pública
-     * para a tela, e um CEP de 7 dígitos não pode virar uma requisição a um
-     * serviço de terceiro nem um 500 por causa de `fetch` com URL estranha.
-     */
+
     async lookupCep(normalizedCep: string): Promise<BrasilApiCepResult> {
-      const digitos = normalizedCep.replace(/\D/g, "");
-      if (digitos.length !== 8) {
+      const digits = normalizedCep.replace(/\D/g, "");
+      if (digits.length !== 8) {
         return {
           ok: false,
           code: "invalid_cep",
-          message: "CEP deve ter 8 dígitos.",
+          message: "Postal code must have 8 digits.",
         };
       }
 
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), timeoutMs);
       try {
-        const res = await fetchFn(`${baseUrl}/cep/v1/${digitos}`, {
+        const res = await fetchFn(`${baseUrl}/cep/v1/${digits}`, {
           method: "GET",
           headers: { Accept: "application/json", "User-Agent": USER_AGENT },
           signal: ctrl.signal,
@@ -238,7 +186,7 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "not_found",
-            message: "CEP não encontrado na BrasilAPI.",
+            message: "Postal code not found in BrasilAPI.",
             status: 404,
           };
         }
@@ -256,16 +204,16 @@ export function createBrasilApiClient(
           return {
             ok: false,
             code: "incomplete",
-            message: "Resposta da BrasilAPI incompleta ou inválida.",
+            message: "Incomplete or invalid response from BrasilAPI.",
           };
         }
-        // CEP de município inteiro (o "CEP geral" de cidade pequena) vem só com
-        // cidade/UF — isso é resposta VÁLIDA. Vazio de tudo é que não serve.
+
+
         if (!parsed.data.city && !parsed.data.state) {
           return {
             ok: false,
             code: "incomplete",
-            message: "BrasilAPI sem cidade nem UF para este CEP.",
+            message: "BrasilAPI with no city or state for this postal code.",
           };
         }
         return { ok: true, data: parsed.data, raw };
@@ -275,8 +223,8 @@ export function createBrasilApiClient(
           ok: false,
           code: aborted ? "timeout" : "upstream_error",
           message: aborted
-            ? "Timeout ao consultar a BrasilAPI."
-            : "Falha de rede ao consultar a BrasilAPI.",
+            ? "Timeout while querying BrasilAPI."
+            : "Network failure while querying BrasilAPI.",
         };
       } finally {
         clearTimeout(timer);
@@ -285,7 +233,7 @@ export function createBrasilApiClient(
   };
 }
 
-/** Mapeia payload BrasilAPI → colunas de `companies` (sem id/org). */
+
 export function mapBrasilApiToCompanyFields(data: BrasilApiCnpj): Record<string, unknown> {
   const capital =
     data.capital_social === null || data.capital_social === undefined

@@ -1,18 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/lgpd/requests/[id]/approve
- *
- * Manually approves an LGPD request that is in 'received' status.
- * Emits the canonical event to event_log, writes audit lgpd.manually_approved,
- * and transitions status → 'processing'.
- *
- * Para o pedido de dados, esta rota é o ÚNICO gatilho da exportação (doc 134):
- * o webhook da Nuvemshop só cria o pedido, e o worker ignora evento sem
- * `manually_approved` + `approved_by` — a marca que só este emissor grava.
- *
- * Auth: cookie session, role >= admin.
- * Idempotency-Key header is REQUIRED. Returns 202 on success.
- */
+/** POST /api/v1/lgpd/requests/[id]/approve */
 import { randomUUID, createHash } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -21,10 +8,10 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
-import { perfilDaOrganizacao } from "@/lib/legal/perfil-do-pais";
-import { exclusaoForaDoBrasil } from "@/lib/lgpd/atestado-de-anonimizacao";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
+import { organizationProfile } from "@/lib/legal/country-profile";
+import { deletionOutsideBrazil } from "@/lib/lgpd/anonymization-certificate";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -48,7 +35,7 @@ export async function POST(
     permiteOrgSuspensa: true,
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (message: string) => translate(message, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   // Idempotency-Key is required
@@ -57,7 +44,7 @@ export async function POST(
   if (!idempotencyKey) {
     return fail(
       "missing_idempotency_key",
-      t("Header Idempotency-Key é obrigatório."),
+      t("The Idempotency-Key header is required."),
       422,
       { requestId },
     );
@@ -72,12 +59,12 @@ export async function POST(
   try {
     rawBody = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(rawBody);
   if (!parsed.success) {
-    return fail("validation_failed", t("Parâmetros inválidos."), 422, {
+    return fail("validation_failed", t("Invalid parameters."), 422, {
       details: parsed.error.flatten(),
       requestId,
     });
@@ -126,14 +113,14 @@ export async function POST(
     return fail("internal_error", reqErr.message, 500, { requestId });
   }
   if (!request) {
-    return fail("not_found", t("Solicitação não encontrada."), 404, { requestId });
+    return fail("not_found", t("Request not found."), 404, { requestId });
   }
 
   // Only 'received' can be approved
   if (request.status !== "received") {
     return fail(
       "conflict",
-      `Solicitação está em status '${request.status}' — apenas 'received' pode ser aprovada.`,
+      `The request is in status '${request.status}' — only 'received' can be approved.`,
       409,
       { requestId },
     );
@@ -172,28 +159,17 @@ export async function POST(
     // Non-blocking — worker can recover via cron
   }
 
-  // ─── A EVIDÊNCIA DO ATO, para o atestado do pedido ───────────────────────
-  //
-  // O atestado tem de declarar QUEM executou, de QUAL IP e QUANDO, e esta rota
-  // é o único ponto que vê os três: o worker roda depois, noutro processo e sem
-  // requisição. A evidência vai no `request_payload` do pedido — o mesmo lugar
-  // onde o produto guarda o contexto, e o que o worker lê —, e NÃO na trilha de
-  // auditoria: a auditoria segue sem PII, e IP de quem opera é dado de pessoa
-  // identificável.
-  //
-  // E SÓ quando ela vai virar papel: pedido de exclusão fora do Brasil, a mesma
-  // regra (`exclusaoForaDoBrasil`) que o worker usa para emitir o atestado. No
-  // Brasil e em pedido de dados ninguém a lê, e dado de quem opera sem leitor
-  // não fica guardado. (Levar o IP para o `actor_ip` da auditoria de
-  // `lgpd.manually_approved` é dívida anotada no PR #3321.)
-  const perfil = await perfilDaOrganizacao(admin, orgId);
-  const geraAtestado = exclusaoForaDoBrasil(request.request_type, perfil.codigo);
+  // The certificate must state WHO ran the action, from WHICH IP, and WHEN;
+  // this route is the only place that sees all three:
+  const perfil = await organizationProfile(admin, orgId);
+  const shouldGenerateCertificate = deletionOutsideBrazil(request.request_type, perfil.codigo);
+  // Source contract: tests/unit/atestado-no-worker.test.ts.
   const evidenciaDaExecucao = {
     origem: "aprovacao_manual" as const,
     executor: {
       user_id: authUser.id,
-      // `full_name` pode não existir (conta criada por convite sem nome): o
-      // documento imprime o endereço, que é o que identifica quem executou.
+      // `full_name` may be missing (an invitation created the account without a name):
+      // the document prints the address, which identifies who ran the action.
       nome: authUser.full_name ?? authUser.email,
       email: authUser.email,
       papel:
@@ -201,7 +177,7 @@ export async function POST(
           ? String((activeOrg as { role?: unknown }).role)
           : "administrador",
     },
-    ip: ipDoCliente(req.headers),
+    ip: clientIpFromHeaders(req.headers),
     em: new Date().toISOString(),
   };
 
@@ -211,7 +187,7 @@ export async function POST(
     .update({
       status: "processing",
       updated_at: new Date().toISOString(),
-      ...(geraAtestado
+      ...(shouldGenerateCertificate
         ? {
             request_payload: {
               ...(typeof request.request_payload === "object" && request.request_payload !== null

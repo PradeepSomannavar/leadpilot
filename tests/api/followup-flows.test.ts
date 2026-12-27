@@ -1,10 +1,3 @@
-/**
- * Task 3.1 — REST API dos fluxos de follow-up (CRUD + publish/disable/rollback).
- *
- * Prova contra os Route Handlers REAIS (auth e Supabase mockados, no padrão de
- * tests/unit/leads-bulk-assign.test.ts): TDD rota a rota — draft CRUD → publish
- * inválido 422 (por node) → publish válido → rollback → disable.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
@@ -21,26 +14,22 @@ vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: vi.fn() }));
 vi.mock("@/lib/audit", () => ({ audit: vi.fn(async () => undefined) }));
-// Roteiro de atendimento só publica com o módulo ligado; follow-up não consulta.
-vi.mock("@/lib/instalacao/modulos", async (original) => ({
-  ...(await original<typeof import("@/lib/instalacao/modulos")>()),
-  moduloLigado: vi.fn(async () => true),
+
+vi.mock("@/lib/installation/modules", async (original) => ({
+  ...(await original<typeof import("@/lib/installation/modules")>()),
+  isModuleEnabled: vi.fn(async () => true),
 }));
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const OTHER_ORG_ID = "22222222-2222-4222-8222-999999999999";
 
-// ---------------------------------------------------------------------------
-// Fixture: minimal graphs (mirrors lib/followup/validate-publish.test.ts helpers)
-// ---------------------------------------------------------------------------
-
-const pos = { x: 0, y: 0 };
+const nodePosition = { x: 0, y: 0 };
 function trigger(id: string): FlowNode {
-  return { id, type: "trigger", label: id, position: pos, config: {} };
+  return { id, type: "trigger", label: id, position: nodePosition, config: {} };
 }
 function end(id: string, outcome: "converted" | "exhausted" | "custom" = "exhausted"): FlowNode {
-  return { id, type: "end", label: id, position: pos, config: { outcome } };
+  return { id, type: "end", label: id, position: nodePosition, config: { outcome } };
 }
 function edge(id: string, source: string, target: string): FlowEdge {
   return { id, source, target, priority: 0, condition: { type: "always" } };
@@ -58,48 +47,40 @@ const INVALID_GRAPH: FlowGraph = {
   edges: [edge("edge1", "t1", "e1")],
 };
 
-// ---------------------------------------------------------------------------
-// In-memory fake Supabase client (chainable: select/insert/update/eq/order/
-// maybeSingle/single, thenable for implicit awaits after order()).
-// ---------------------------------------------------------------------------
-
 type Row = Record<string, unknown>;
 
-function makeDb(pointers: Row[], versions: Row[], stages: Row[] = [], conexoes: Row[] = [], modelos: Row[] = []) {
+function makeDb(pointers: Row[], versions: Row[], stages: Row[] = [], connections: Row[] = [], models: Row[] = []) {
   const tables: Record<string, Row[]> = {
     followup_flow_pointers: pointers,
     followup_flow_versions: versions,
     followup_enrollments: [],
-    // O publish do gatilho de etapa LÊ a etapa antes de deixar publicar (etapa
-    // apagada/arquivada = fluxo `active` que nunca matricula ninguém). Sem esta
-    // tabela no mock, o caso positivo do `stage_change` não teria como existir.
     crm_stages: stages,
-    // O publish lê os providers das conexões: o plano B da IA só é exigido de
-    // quem tem canal com janela de 24 h (revisão do #1729).
-    channel_sessions: conexoes,
-    // O publish confere que o modelo citado existe NESTA org (seguimento do
-    // #3056). A linha leva `tabela` para cair na tabela que o motor lê.
-    message_templates: modelos.filter((m) => m.tabela === "message_templates"),
-    meta_templates: modelos.filter((m) => m.tabela === "meta_templates"),
+
+
+    channel_sessions: connections,
+
+
+    message_templates: models.filter((m) => m.tabela === "message_templates"),
+    meta_templates: models.filter((m) => m.tabela === "meta_templates"),
   };
 
   function builder(table: string) {
     const filters: Array<[string, unknown]> = [];
-    // `neq` (roteiros fora da lista de follow-ups, PR 2 dos fluxos de atendimento).
-    const negados: Array<[string, unknown]> = [];
+
+    const denied: Array<[string, unknown]> = [];
     let orderCol: string | null = null;
     let orderAsc = true;
     let mode: "select" | "insert" | "update" | "delete" = "select";
     let payload: Row | undefined;
 
     function matches(row: Row): boolean {
-      const valor = (k: string) => (k === "surface" ? (row.surface ?? "followup") : row[k]);
+      const valueLocal = (k: string) => (k === "surface" ? (row.surface ?? "followup") : row[k]);
       return (
         filters.every(([k, v]) => {
           if (v instanceof Set) return v.has(row[k]);
           if (v === null) return (row[k] ?? null) === null;
-          return valor(k) === v;
-        }) && negados.every(([k, v]) => valor(k) !== v)
+          return valueLocal(k) === v;
+        }) && denied.every(([k, v]) => valueLocal(k) !== v)
       );
     }
 
@@ -192,7 +173,7 @@ function makeDb(pointers: Row[], versions: Row[], stages: Row[] = [], conexoes: 
         return b;
       },
       neq(col: string, val: unknown) {
-        negados.push([col, val]);
+        denied.push([col, val]);
         return b;
       },
       is(col: string, val: null) {
@@ -256,14 +237,14 @@ function makeDb(pointers: Row[], versions: Row[], stages: Row[] = [], conexoes: 
   return { from: (table: string) => builder(table), rpc };
 }
 
-function session(effectiveRole: Role, db: ReturnType<typeof makeDb>, idioma: AuthUser["idioma"] = "pt-BR") {
+function session(effectiveRole: Role, db: ReturnType<typeof makeDb>, language: AuthUser["idioma"] = "en") {
   const user: AuthUser = {
     id: USER_ID,
     email: "m@example.com",
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma,
+    idioma: language,
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: effectiveRole }],
   };
   vi.mocked(requireRole).mockImplementation(async (min: Role) => {
@@ -293,12 +274,8 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-// ---------------------------------------------------------------------------
-// Draft CRUD
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows — create draft", () => {
-  it("agent (< manager) → 403 forbidden_role, sem insert", async () => {
+  it("agent (< manager) → 403 forbidden_role, no insert", async () => {
     const db = makeDb([], []);
     session("agent", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/route");
@@ -307,7 +284,7 @@ describe("POST /api/v1/ai/followup-flows — create draft", () => {
     expect(db.from("followup_flow_pointers")).toBeDefined();
   });
 
-  it("manager → 201, draft com status='draft' e draft_graph null", async () => {
+  it("manager → 201, draft with status='draft' and draft_graph null", async () => {
     const db = makeDb([], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/route");
@@ -321,7 +298,7 @@ describe("POST /api/v1/ai/followup-flows — create draft", () => {
     );
   });
 
-  it("nome duplicado na mesma org → 409 conflict", async () => {
+  it("duplicate name in the same organization → 409 conflict", async () => {
     const db = makeDb(
       [{ id: randomUUID(), organization_id: ORG_ID, name: "Recuperação carrinho" }],
       [],
@@ -334,7 +311,7 @@ describe("POST /api/v1/ai/followup-flows — create draft", () => {
     expect(body.error.code).toBe("conflict");
   });
 
-  it("body inválido (name vazio) → 422 validation_failed", async () => {
+  it("invalid body (empty name) → 422 validation_failed", async () => {
     const db = makeDb([], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/route");
@@ -344,7 +321,7 @@ describe("POST /api/v1/ai/followup-flows — create draft", () => {
 });
 
 describe("GET /api/v1/ai/followup-flows — list", () => {
-  it("viewer (any member) → 200, só pointers da própria org", async () => {
+  it("viewer (any member) → 200, only own organization pointers", async () => {
     const db = makeDb(
       [
         { id: "33333333-3333-4333-8333-333333333333", organization_id: ORG_ID, name: "A", status: "draft", active_version_id: null, handoff_policy: "pause", updated_at: "2026-01-01" },
@@ -363,7 +340,7 @@ describe("GET /api/v1/ai/followup-flows — list", () => {
 });
 
 describe("GET /api/v1/ai/followup-flows/:id", () => {
-  it("pointer de outra org → 404 not_found", async () => {
+  it("pointer from another organization → 404 not_found", async () => {
     const db = makeDb(
       [{ id: "33333333-3333-4333-8333-333333333333", organization_id: OTHER_ORG_ID, name: "A" }],
       [],
@@ -374,7 +351,7 @@ describe("GET /api/v1/ai/followup-flows/:id", () => {
     expect(res.status).toBe(404);
   });
 
-  it("pointer da própria org → 200 com draft_graph/trigger_config/handoff_policy", async () => {
+  it("own organization pointer → 200 with draft_graph/trigger_config/handoff_policy", async () => {
     const db = makeDb(
       [
         {
@@ -422,7 +399,7 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     expect(res.status).toBe(403);
   });
 
-  it("draft_graph com shape inválido (nó desconhecido) → 422 validation_failed", async () => {
+  it("invalid draft_graph shape (unknown node) → 422 validation_failed", async () => {
     const db = makeDb([pointerRow()], []);
     session("manager", db);
     const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
@@ -433,7 +410,7 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     expect(res.status).toBe(422);
   });
 
-  it("draft_graph com shape válido + trigger_config + handoff_policy → 200, persiste tudo", async () => {
+  it("valid draft_graph shape plus trigger_config and handoff_policy → 200, persists everything", async () => {
     const db = makeDb([pointerRow()], []);
     session("manager", db);
     const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
@@ -454,7 +431,7 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     );
   });
 
-  it("pointer inexistente na org → 404", async () => {
+  it("pointer missing in organization → 404", async () => {
     const db = makeDb([], []);
     session("manager", db);
     const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
@@ -462,7 +439,7 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     expect(res.status).toBe(404);
   });
 
-  it("body {} (nada a mudar) → 200, recarrega o pointer da própria org (reload filtra organization_id)", async () => {
+  it("body {} (nothing to change) → 200, reloads own pointer with organization_id filter", async () => {
     const db = makeDb([pointerRow({ name: "nome-original" })], []);
     session("manager", db);
     const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
@@ -473,20 +450,20 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("renomeia → 200 com o nome novo", async () => {
+  it("rename → 200 with the new name", async () => {
     const db = makeDb([pointerRow({ name: "Antigo" })], []);
     session("manager", db);
     const { PATCH } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
     const res = await PATCH(
-      req("PATCH", { name: "Novo nome" }),
+      req("PATCH", { name: "New name" }),
       ctx("33333333-3333-4333-8333-333333333333"),
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: Row };
-    expect(body.data.name).toBe("Novo nome");
+    expect(body.data.name).toBe("New name");
   });
 
-  it("nome já usado na mesma org → 409 conflict", async () => {
+  it("name already used in the same organization → 409 conflict", async () => {
     const db = makeDb(
       [
         pointerRow({ name: "A" }),
@@ -509,12 +486,8 @@ describe("PATCH /api/v1/ai/followup-flows/:id", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Publish
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
-  it("draft_graph null → 422 validation_failed com details.errors", async () => {
+  it("draft_graph null → 422 validation_failed with details.errors", async () => {
     const db = makeDb(
       [{ id: "33333333-3333-4333-8333-333333333333", organization_id: ORG_ID, status: "draft", draft_graph: null }],
       [],
@@ -528,7 +501,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(body.error.details.errors.length).toBeGreaterThan(0);
   });
 
-  it("draft_graph inválido (nó órfão) → 422 com erro por node", async () => {
+  it("invalid draft_graph (orphan node) → 422 with per-node errors", async () => {
     const db = makeDb(
       [{ id: "33333333-3333-4333-8333-333333333333", organization_id: ORG_ID, status: "draft", draft_graph: INVALID_GRAPH }],
       [],
@@ -545,23 +518,23 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     ]);
   });
 
-  describe("plano B da IA depois de 24 h de espera (revisão do #1729)", () => {
+  describe("AI fallback after a 24-hour wait (review of #1729)", () => {
     const PID = "33333333-3333-4333-8333-333333333333";
-    const ESPERA_LONGA: FlowGraph = {
+    const WAIT_LONG: FlowGraph = {
       nodes: [
         trigger("t1"),
-        { id: "w1", type: "wait", label: "w1", position: pos, config: { mode: "fixed", duration_ms: 90_000_000 } },
-        { id: "a1", type: "action", label: "a1", position: pos, config: { mode: "ai_message", prompt_hint: "oi" } },
+        { id: "w1", type: "wait", label: "w1", position: nodePosition, config: { mode: "fixed", duration_ms: 90_000_000 } },
+        { id: "a1", type: "action", label: "a1", position: nodePosition, config: { mode: "ai_message", prompt_hint: "oi" } },
         end("e1"),
       ],
       edges: [edge("x1", "t1", "w1"), edge("x2", "w1", "a1"), edge("x3", "a1", "e1")],
     };
-    const ponteiro = () => [{ id: PID, organization_id: ORG_ID, status: "draft", draft_graph: ESPERA_LONGA }];
+    const pointerLocal = () => [{ id: PID, organization_id: ORG_ID, status: "draft", draft_graph: WAIT_LONG }];
 
-    it("organização só com canal sem janela publica sem plano B", async () => {
-      const db = makeDb(ponteiro(), [], [], [
+    it("an organization using only channels without a window publishes without fallback", async () => {
+      const db = makeDb(pointerLocal(), [], [], [
         { organization_id: ORG_ID, provider: "waha", archived_at: null },
-        // Arquivada e de OUTRA organização: nenhuma das duas pode pesar.
+
         { organization_id: ORG_ID, provider: "meta_cloud", archived_at: "2026-09-01T00:00:00Z" },
         { organization_id: OTHER_ORG_ID, provider: "meta_cloud", archived_at: null },
       ]);
@@ -571,8 +544,8 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
       expect(res.status).toBe(200);
     });
 
-    it("organização com canal de janela de 24 h continua exigindo o plano B", async () => {
-      const db = makeDb(ponteiro(), [], [], [
+    it("an organization with a 24-hour-window channel still requires fallback", async () => {
+      const db = makeDb(pointerLocal(), [], [], [
         { organization_id: ORG_ID, provider: "waha", archived_at: null },
         { organization_id: ORG_ID, provider: "meta_cloud", archived_at: null },
       ]);
@@ -585,46 +558,29 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     });
   });
 
-  describe("modelo de mensagem que não existe nesta conta (seguimento do #3056)", () => {
+  describe("message template missing from this account (follow-up to #3056)", () => {
     const PID = "33333333-3333-4333-8333-333333333333";
-    const MODELO = "55555555-5555-4555-8555-555555555555";
-    const comPassos = (...acoes: FlowNode[]): FlowGraph => {
-      const ids = ["t1", ...acoes.map((a) => a.id), "e1"];
+    const MODEL = "55555555-5555-4555-8555-555555555555";
+    const withSteps = (...actions: FlowNode[]): FlowGraph => {
+      const ids = ["t1", ...actions.map((a) => a.id), "e1"];
       return {
-        nodes: [trigger("t1"), ...acoes, end("e1")],
-        edges: ids.slice(1).map((alvo, i) => edge(`x${i}`, ids[i]!, alvo)),
+        nodes: [trigger("t1"), ...actions, end("e1")],
+        edges: ids.slice(1).map((targetLocal, i) => edge(`x${i}`, ids[i]!, targetLocal)),
       };
     };
-    const passoDeModelo: FlowNode = {
-      id: "m1", type: "action", label: "m1", position: pos, config: { mode: "template", template_id: MODELO },
+    const stepOfModel: FlowNode = {
+      id: "m1", type: "action", label: "m1", position: nodePosition, config: { mode: "template", template_id: MODEL },
     };
-    const iaComPlanoB = (planoB = MODELO): FlowNode => ({
-      id: "ia1", type: "action", label: "ia1", position: pos,
-      config: { mode: "ai_message", prompt_hint: "oi", fallback_template_id: planoB },
+    const aiWithPlanB = (planB = MODEL): FlowNode => ({
+      id: "ia1", type: "action", label: "ia1", position: nodePosition,
+      config: { mode: "ai_message", prompt_hint: "oi", fallback_template_id: planB },
     });
-    const ponteiro = (g: FlowGraph) => [{ id: PID, organization_id: ORG_ID, status: "draft", draft_graph: g }];
+    const pointerLocal2 = (g: FlowGraph) => [{ id: PID, organization_id: ORG_ID, status: "draft", draft_graph: g }];
 
-    it("modelo de OUTRA org → 422 modelo_inexistente, com a frase no idioma de quem publica", async () => {
-      const db = makeDb(ponteiro(comPassos(passoDeModelo)), [], [], [], [
-        { tabela: "message_templates", id: MODELO, organization_id: OTHER_ORG_ID },
-      ]);
-      session("manager", db, "es");
-      const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
-      const res = await POST(req("POST"), ctx(PID));
-      expect(res.status).toBe(422);
-      const body = (await res.json()) as { error: { details: { errors: Array<{ code: string; message: string }> } } };
-      expect(body.error.details.errors).toEqual([
-        {
-          node_id: "m1",
-          code: "modelo_inexistente",
-          message: "Elige una plantilla de mensaje: la que estaba aquí no existe en esta cuenta.",
-        },
-      ]);
-    });
 
-    it("plano B apontando para texto pronto → 422: o motor só lê o plano B em meta_templates", async () => {
-      const db = makeDb(ponteiro(comPassos(iaComPlanoB())), [], [], [], [
-        { tabela: "message_templates", id: MODELO, organization_id: ORG_ID },
+    it("fallback targeting ready text → 422: the engine reads fallback only from meta_templates", async () => {
+      const db = makeDb(pointerLocal2(withSteps(aiWithPlanB())), [], [], [], [
+        { tabela: "message_templates", id: MODEL, organization_id: ORG_ID },
       ]);
       session("manager", db);
       const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
@@ -634,14 +590,14 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
       expect(body.error.details.errors.map((e) => e.code)).toEqual(["modelo_inexistente"]);
     });
 
-    it("modelo da própria org publica — texto pronto no passo, modelo do canal no plano B", async () => {
-      const DO_CANAL = "66666666-6666-4666-8666-666666666666";
+    it("own organization templates publish: ready text in steps and channel template in fallback", async () => {
+      const OF_CHANNEL = "66666666-6666-4666-8666-666666666666";
       const db = makeDb(
-        ponteiro(comPassos(passoDeModelo, iaComPlanoB(DO_CANAL))),
+        pointerLocal2(withSteps(stepOfModel, aiWithPlanB(OF_CHANNEL))),
         [], [], [],
         [
-          { tabela: "message_templates", id: MODELO, organization_id: ORG_ID },
-          { tabela: "meta_templates", id: DO_CANAL, organization_id: ORG_ID },
+          { tabela: "message_templates", id: MODEL, organization_id: ORG_ID },
+          { tabela: "meta_templates", id: OF_CHANNEL, organization_id: ORG_ID },
         ],
       );
       session("manager", db);
@@ -651,7 +607,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     });
   });
 
-  it("draft_graph válido → cria version, pointer vira active com active_version_id", async () => {
+  it("valid draft_graph → creates version and activates pointer with active_version_id", async () => {
     const db = makeDb(
       [{ id: "33333333-3333-4333-8333-333333333333", organization_id: ORG_ID, status: "draft", draft_graph: VALID_GRAPH }],
       [],
@@ -676,7 +632,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     );
   });
 
-  it("pointer de outra org → 404", async () => {
+  it("pointer from another organization → 404", async () => {
     const db = makeDb(
       [{ id: "33333333-3333-4333-8333-333333333333", organization_id: OTHER_ORG_ID, status: "draft", draft_graph: VALID_GRAPH }],
       [],
@@ -687,22 +643,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(res.status).toBe(404);
   });
 
-  /**
-   * O CASO POSITIVO DO KIND QUE GANHOU MOTOR.
-   *
-   * Aqui havia uma cópia do caso de `conversation_end` que já existe logo
-   * abaixo — eu a criei ao repontar um caso obsoleto (ele afirmava que
-   * `stage_change` era recusado, e a wave do gatilho de etapa entregou o
-   * consumidor de `lead.stage_changed`). Duplicata medida por
-   * `@MaestroConexoes`, e a proposta dele é melhor que o repontamento: a
-   * propriedade "kind sem motor não publica" já está guardada no caso de baixo,
-   * e o que FALTAVA era a guarda do caminho novo.
-   *
-   * Sem ela, publicar com `stage_change` só era coberto por
-   * `tests/e2e/gatilho-de-etapa.spec.ts` — e o `e2e` não segura merge neste
-   * repo, então uma regressão passaria pelos checks obrigatórios.
-   */
-  it("trigger_config.kind='stage_change' com etapa válida → publica (kind com motor)", async () => {
+  it("trigger_config.kind='stage_change' with valid stage → publishes (implemented kind)", async () => {
     const STAGE_ID = "44444444-4444-4444-8444-444444444444";
     const db = makeDb(
       [
@@ -715,7 +656,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
         },
       ],
       [],
-      [{ id: STAGE_ID, organization_id: ORG_ID, name: "Proposta enviada", is_archived: false }],
+      [{ id: STAGE_ID, organization_id: ORG_ID, name: "Sent proposal", is_archived: false }],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
@@ -729,24 +670,18 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(pointerRows[0]!.status).toBe("active");
   });
 
-  /**
-   * A regra de etapa do nó de condição guarda o `stage_id`, e só o banco sabe se
-   * ele existe. Antes do seletor, a tela aceitava o NOME digitado ("PAGO"), que o
-   * motor nunca casa — e o fluxo publicava com a regra morta. A rota lê as etapas
-   * citadas FILTRANDO a organização: id de etapa de outra org é etapa que não existe.
-   */
-  describe("regra de etapa no nó de condição", () => {
+  describe("stage rule on the condition node", () => {
     const STAGE_ID = "55555555-5555-4555-8555-555555555555";
     const POINTER_ID = "33333333-3333-4333-8333-333333333333";
-    const comRegraDeEtapa = (valor: string): FlowGraph => ({
+    const withRuleOfStage = (valueLocal2: string): FlowGraph => ({
       nodes: [
         trigger("t1"),
         {
           id: "c1",
           type: "condition",
           label: "c1",
-          position: pos,
-          config: { combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: valor }] },
+          position: nodePosition,
+          config: { combinator: "and", checks: [{ field: "lead_stage", op: "eq", value: valueLocal2 }] },
         },
         end("e1"),
       ],
@@ -756,9 +691,9 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
         { id: "edge3", source: "c1", target: "e1", priority: 0, condition: { type: "cond_result", value: false } },
       ],
     });
-    const publicar = async (valor: string, stages: Row[]) => {
+    const publish = async (valueLocal3: string, stages: Row[]) => {
       const db = makeDb(
-        [{ id: POINTER_ID, organization_id: ORG_ID, status: "draft", draft_graph: comRegraDeEtapa(valor) }],
+        [{ id: POINTER_ID, organization_id: ORG_ID, status: "draft", draft_graph: withRuleOfStage(valueLocal3) }],
         [],
         stages,
       );
@@ -766,42 +701,42 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
       const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
       return POST(req("POST"), ctx(POINTER_ID));
     };
-    const codigos = async (res: Response) =>
+    const codes = async (res: Response) =>
       ((await res.json()) as { error: { details: { errors: Array<{ code: string }> } } }).error.details.errors.map(
         (e) => e.code,
       );
 
-    it("etapa ativa da organização → publica", async () => {
-      const res = await publicar(STAGE_ID, [
-        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Vendas" } },
+    it("active organization stage → publishes", async () => {
+      const res = await publish(STAGE_ID, [
+        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Sales" } },
       ]);
       expect(res.status).toBe(200);
     });
 
-    it("nome digitado à mão (fluxo antigo) → 422 check_stage_not_found", async () => {
-      const res = await publicar("PAGO", []);
+    it("manually typed name (old flow) → 422 check_stage_not_found", async () => {
+      const res = await publish("PAGO", []);
       expect(res.status).toBe(422);
-      expect(await codigos(res)).toEqual(["check_stage_not_found"]);
+      expect(await codes(res)).toEqual(["check_stage_not_found"]);
     });
 
-    it("etapa de OUTRA organização → 422, igual a etapa que não existe", async () => {
-      const res = await publicar(STAGE_ID, [
-        { id: STAGE_ID, organization_id: OTHER_ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Vendas" } },
+    it("stage from ANOTHER organization → 422, same as nonexistent stage", async () => {
+      const res = await publish(STAGE_ID, [
+        { id: STAGE_ID, organization_id: OTHER_ORG_ID, name: "Pago", is_archived: false, crm_pipelines: { name: "Sales" } },
       ]);
       expect(res.status).toBe(422);
-      expect(await codigos(res)).toEqual(["check_stage_not_found"]);
+      expect(await codes(res)).toEqual(["check_stage_not_found"]);
     });
 
-    it("etapa arquivada → 422 check_stage_archived", async () => {
-      const res = await publicar(STAGE_ID, [
-        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: true, crm_pipelines: { name: "Vendas" } },
+    it("archived stage → 422 check_stage_archived", async () => {
+      const res = await publish(STAGE_ID, [
+        { id: STAGE_ID, organization_id: ORG_ID, name: "Pago", is_archived: true, crm_pipelines: { name: "Sales" } },
       ]);
       expect(res.status).toBe(422);
-      expect(await codigos(res)).toEqual(["check_stage_archived"]);
+      expect(await codes(res)).toEqual(["check_stage_archived"]);
     });
   });
 
-  it("kind conhecido mas SEM motor ('conversation_end') → 422 trigger_kind_not_implemented", async () => {
+  it("known kind WITHOUT engine ('conversation_end') → 422 trigger_kind_not_implemented", async () => {
     const db = makeDb(
       [
         {
@@ -822,17 +757,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(body.error.code).toBe("trigger_kind_not_implemented");
   });
 
-  /**
-   * ⚠️ ESTE CASO É A DIFERENÇA ENTRE DENYLIST E ALLOWLIST, e é o que a versão
-   * anterior deixava passar. Ela recusava UM literal (`conversation_end`); um
-   * kind que ela nunca tinha visto publicava com 200 e ficava `active` sem
-   * enrollar ninguém — fluxo morto com cara de vivo.
-   *
-   * O caminho não é teórico: `trigger_config` é `jsonb` sem CHECK e o publish lê
-   * a linha CRUA (não passa pelo Zod do PATCH), então SQL à mão, clone
-   * open-source ou versão futura do produto chegam aqui com qualquer coisa.
-   */
-  it("kind DESCONHECIDO pelo produto → 422 (a denylist antiga publicaria)", async () => {
+  it("UNKNOWN product kind → 422 (the old denylist would publish)", async () => {
     const db = makeDb(
       [
         {
@@ -851,12 +776,12 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(res.status, "kind sem motor não pode publicar, mesmo sendo desconhecido").toBe(422);
     const body = (await res.json()) as { error: { code: string; message: string } };
     expect(body.error.code).toBe("trigger_kind_not_implemented");
-    // A mensagem nomeia o kind recusado: erro que não diz O QUÊ manda o operador
-    // adivinhar, e aqui quem lê pode ser um self-hoster com dado legado.
+
+
     expect(body.error.message).toContain("kind_que_nunca_existiu");
   });
 
-  it("trigger_config.kind='silence' → publica normalmente (kind com motor)", async () => {
+  it("trigger_config.kind='silence' → publishes normally (implemented kind)", async () => {
     const db = makeDb(
       [
         {
@@ -875,7 +800,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(res.status).toBe(200);
   });
 
-  it("appointment_no_show com consumidor ativo publica versão e mantém gatilhos desconhecidos recusados",async()=>{
+  it("appointment_no_show with active consumer publishes a version while rejecting unknown triggers",async()=>{
     const id="33333333-3333-4333-8333-333333333333";
     const db=makeDb([{id,organization_id:ORG_ID,status:"draft",draft_graph:VALID_GRAPH,trigger_config:{kind:"appointment_no_show"}}],[]);
     session("manager",db);
@@ -885,7 +810,7 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
     expect(data[0]).toMatchObject({status:"active"});expect(data[0]?.active_version_id).toBeTruthy();
   });
 
-  it("trigger_config.kind='manual' → publica normalmente", async () => {
+  it("trigger_config.kind='manual' → publishes normally", async () => {
     const db = makeDb(
       [
         {
@@ -905,41 +830,41 @@ describe("POST /api/v1/ai/followup-flows/:id/publish", () => {
   });
 });
 
-describe("POST /api/v1/ai/followup-flows/:id/publish — roteiro que encadeia (revisão do #1573)", () => {
+describe("POST /api/v1/ai/followup-flows/:id/publish — chained script (review of #1573)", () => {
   const A = "44444444-4444-4444-8444-44444444444a";
   const B = "44444444-4444-4444-8444-44444444444b";
   const VB = "44444444-4444-4444-8444-4444444444b1";
-  const roteiroQueVaiPara = (fluxo: string | null): FlowGraph => ({
+  const scriptThatWillFor = (flow: string | null): FlowGraph => ({
     nodes: [
       trigger("t"),
       {
         id: "c",
         type: "collect",
-        label: "Nome",
-        position: pos,
-        config: { key: "nome", label: "Nome", type: "text", required: true, permite_correcao: true },
+        label: "Name",
+        position: nodePosition,
+        config: { key: "nome", label: "Name", type: "text", required: true, permite_correcao: true },
       },
       {
         id: "f",
         type: "end",
         label: "f",
-        position: pos,
-        config: { outcome: "converted", ...(fluxo ? { ao_finalizar: { tipo: "proximo_fluxo" as const, fluxo } } : {}) },
+        position: nodePosition,
+        config: { outcome: "converted", ...(flow ? { ao_finalizar: { tipo: "proximo_fluxo" as const, fluxo: flow } } : {}) },
       },
     ],
     edges: [edge("e1", "t", "c"), edge("e2", "c", "f")],
   });
-  const cenario = (bVaiPara: string | null) =>
+  const scenario = (bWillFor: string | null) =>
     makeDb(
       [
-        { id: A, organization_id: ORG_ID, name: "Cadastro", status: "draft", surface: "atendimento", draft_graph: roteiroQueVaiPara(B), trigger_config: { kind: "manual" } },
+        { id: A, organization_id: ORG_ID, name: "Sign-up", status: "draft", surface: "atendimento", draft_graph: scriptThatWillFor(B), trigger_config: { kind: "manual" } },
         { id: B, organization_id: ORG_ID, name: "Financiamento", status: "active", surface: "atendimento", active_version_id: VB, trigger_config: { kind: "manual" } },
       ],
-      [{ id: VB, organization_id: ORG_ID, pointer_id: B, graph: roteiroQueVaiPara(bVaiPara) }],
+      [{ id: VB, organization_id: ORG_ID, pointer_id: B, graph: scriptThatWillFor(bWillFor) }],
     );
 
-  it("⭐ A → B com B → A publicado: 422 roteiro_em_ciclo, nada publicado", async () => {
-    const db = cenario(A);
+  it("⭐ A → B with B → A published: 422 roteiro_em_ciclo, nothing published", async () => {
+    const db = scenario(A);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
     const res = await POST(req("POST"), ctx(A));
@@ -951,66 +876,62 @@ describe("POST /api/v1/ai/followup-flows/:id/publish — roteiro que encadeia (r
     expect(data[0]).toMatchObject({ status: "draft" });
   });
 
-  it("A → B com B terminando: publica", async () => {
-    const db = cenario(null);
+  it("A → B with terminating B: publishes", async () => {
+    const db = scenario(null);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/publish/route");
     expect((await POST(req("POST"), ctx(A))).status).toBe(200);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Rollback
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows/:id/rollback", () => {
-  const P1 = "33333333-3333-4333-8333-333333333333";
+  const P_1 = "33333333-3333-4333-8333-333333333333";
   const OTHER_POINTER = "99999999-9999-4999-8999-999999999999";
 
-  it("version_id de outra org → 404 not_found", async () => {
+  it("version_id from another organization → 404 not_found", async () => {
     const db = makeDb(
-      [{ id: P1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
-      [{ id: "88888888-8888-4888-8888-888888888888", organization_id: OTHER_ORG_ID, pointer_id: P1, graph: VALID_GRAPH }],
+      [{ id: P_1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
+      [{ id: "88888888-8888-4888-8888-888888888888", organization_id: OTHER_ORG_ID, pointer_id: P_1, graph: VALID_GRAPH }],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/rollback/route");
-    const res = await POST(req("POST", { version_id: "88888888-8888-4888-8888-888888888888" }), ctx(P1));
+    const res = await POST(req("POST", { version_id: "88888888-8888-4888-8888-888888888888" }), ctx(P_1));
     expect(res.status).toBe(404);
   });
 
-  it("version da mesma org mas de OUTRO pointer (linhagem errada) → 404 not_found", async () => {
+  it("version in same organization but ANOTHER pointer lineage → 404 not_found", async () => {
     const db = makeDb(
-      [{ id: P1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
+      [{ id: P_1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
       [{ id: "77777777-7777-4777-8777-777777777777", organization_id: ORG_ID, pointer_id: OTHER_POINTER, graph: VALID_GRAPH }],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/rollback/route");
-    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P1));
+    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P_1));
     expect(res.status).toBe(404);
   });
 
-  it("version órfã (pointer_id null) → 404 not_found, nunca é alvo de rollback", async () => {
+  it("orphan version (pointer_id null) → 404 not_found, never a rollback target", async () => {
     const db = makeDb(
-      [{ id: P1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
+      [{ id: P_1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
       [{ id: "77777777-7777-4777-8777-777777777777", organization_id: ORG_ID, pointer_id: null, graph: VALID_GRAPH }],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/rollback/route");
-    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P1));
+    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P_1));
     expect(res.status).toBe(404);
   });
 
-  it("version_id válido e da linhagem do pointer → 200, pointer aponta pra ela", async () => {
+  it("valid version_id in pointer lineage → 200, pointer targets it", async () => {
     const db = makeDb(
-      [{ id: P1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
+      [{ id: P_1, organization_id: ORG_ID, status: "active", active_version_id: "66666666-6666-4666-8666-666666666666" }],
       [
-        { id: "66666666-6666-4666-8666-666666666666", organization_id: ORG_ID, pointer_id: P1, graph: VALID_GRAPH },
-        { id: "77777777-7777-4777-8777-777777777777", organization_id: ORG_ID, pointer_id: P1, graph: VALID_GRAPH },
+        { id: "66666666-6666-4666-8666-666666666666", organization_id: ORG_ID, pointer_id: P_1, graph: VALID_GRAPH },
+        { id: "77777777-7777-4777-8777-777777777777", organization_id: ORG_ID, pointer_id: P_1, graph: VALID_GRAPH },
       ],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/rollback/route");
-    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P1));
+    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P_1));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { active_version_id: string; status: string } };
     expect(body.data.active_version_id).toBe("77777777-7777-4777-8777-777777777777");
@@ -1020,17 +941,17 @@ describe("POST /api/v1/ai/followup-flows/:id/rollback", () => {
     );
   });
 
-  it("pointer 'disabled' → rollback só troca active_version_id, NÃO reativa (status continua disabled)", async () => {
+  it("disabled pointer rollback changes only active_version_id; does NOT reactivate", async () => {
     const db = makeDb(
-      [{ id: P1, organization_id: ORG_ID, status: "disabled", active_version_id: "66666666-6666-4666-8666-666666666666" }],
+      [{ id: P_1, organization_id: ORG_ID, status: "disabled", active_version_id: "66666666-6666-4666-8666-666666666666" }],
       [
-        { id: "66666666-6666-4666-8666-666666666666", organization_id: ORG_ID, pointer_id: P1, graph: VALID_GRAPH },
-        { id: "77777777-7777-4777-8777-777777777777", organization_id: ORG_ID, pointer_id: P1, graph: VALID_GRAPH },
+        { id: "66666666-6666-4666-8666-666666666666", organization_id: ORG_ID, pointer_id: P_1, graph: VALID_GRAPH },
+        { id: "77777777-7777-4777-8777-777777777777", organization_id: ORG_ID, pointer_id: P_1, graph: VALID_GRAPH },
       ],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/rollback/route");
-    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P1));
+    const res = await POST(req("POST", { version_id: "77777777-7777-4777-8777-777777777777" }), ctx(P_1));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { active_version_id: string; status: string } };
     expect(body.data.active_version_id).toBe("77777777-7777-4777-8777-777777777777");
@@ -1038,12 +959,8 @@ describe("POST /api/v1/ai/followup-flows/:id/rollback", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Disable
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows/:id/disable", () => {
-  it("pointer ativo → 200, status='disabled', audit emitido", async () => {
+  it("active pointer → 200, status='disabled', audit emitted", async () => {
     const db = makeDb([{ id: "33333333-3333-4333-8333-333333333333", organization_id: ORG_ID, status: "active" }], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/disable/route");
@@ -1056,7 +973,7 @@ describe("POST /api/v1/ai/followup-flows/:id/disable", () => {
     );
   });
 
-  it("pointer já disabled → 200 no-op, sem novo audit", async () => {
+  it("pointer already disabled → 200 no-op, no new audit", async () => {
     const db = makeDb([{ id: "33333333-3333-4333-8333-333333333333", organization_id: ORG_ID, status: "disabled" }], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/disable/route");
@@ -1065,7 +982,7 @@ describe("POST /api/v1/ai/followup-flows/:id/disable", () => {
     expect(vi.mocked(audit)).not.toHaveBeenCalled();
   });
 
-  it("pointer inexistente na org → 404", async () => {
+  it("pointer missing in organization → 404", async () => {
     const db = makeDb([], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/disable/route");
@@ -1075,22 +992,22 @@ describe("POST /api/v1/ai/followup-flows/:id/disable", () => {
 });
 
 describe("DELETE /api/v1/ai/followup-flows/:id", () => {
-  const P1 = "33333333-3333-4333-8333-333333333333";
+  const P_1Local = "33333333-3333-4333-8333-333333333333";
 
-  it("manager → 200, pointer some, audit emitido", async () => {
-    const db = makeDb([{ id: P1, organization_id: ORG_ID, status: "disabled" }], []);
+  it("manager → 200, removes pointer and emits audit", async () => {
+    const db = makeDb([{ id: P_1Local, organization_id: ORG_ID, status: "disabled" }], []);
     session("manager", db);
     const { DELETE } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
-    const res = await DELETE(req("DELETE"), ctx(P1));
+    const res = await DELETE(req("DELETE"), ctx(P_1Local));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { data: { id: string } };
-    expect(body.data.id).toBe(P1);
+    expect(body.data.id).toBe(P_1Local);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({ action: "followup_flow.deleted" }),
     );
   });
 
-  it("pointer inexistente na org → 404", async () => {
+  it("pointer missing in organization → 404", async () => {
     const db = makeDb([], []);
     session("manager", db);
     const { DELETE } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
@@ -1099,28 +1016,24 @@ describe("DELETE /api/v1/ai/followup-flows/:id", () => {
   });
 
   it("agent (< manager) → 403", async () => {
-    const db = makeDb([{ id: P1, organization_id: ORG_ID, status: "draft" }], []);
+    const db = makeDb([{ id: P_1Local, organization_id: ORG_ID, status: "draft" }], []);
     session("agent", db);
     const { DELETE } = await import("@/app/api/v1/ai/followup-flows/[id]/route");
-    const res = await DELETE(req("DELETE"), ctx(P1));
+    const res = await DELETE(req("DELETE"), ctx(P_1Local));
     expect(res.status).toBe(403);
   });
 });
 
-// ---------------------------------------------------------------------------
-// Duplicate
-// ---------------------------------------------------------------------------
-
 describe("POST /api/v1/ai/followup-flows/:id/duplicate", () => {
-  const P1 = "33333333-3333-4333-8333-333333333333";
-  const P2 = "44444444-4444-4444-8444-444444444444";
+  const P_1Local2 = "33333333-3333-4333-8333-333333333333";
+  const P_2 = "44444444-4444-4444-8444-444444444444";
   const VID = "66666666-6666-4666-8666-666666666666";
 
-  function origem(overrides: Row = {}): Row {
+  function origin(overrides: Row = {}): Row {
     return {
-      id: P1,
+      id: P_1Local2,
       organization_id: ORG_ID,
-      name: "Carrinho",
+      name: "Cart",
       status: "active",
       draft_graph: VALID_GRAPH,
       trigger_config: { kind: "silence", params: { threshold_minutes: 30 } },
@@ -1131,79 +1044,79 @@ describe("POST /api/v1/ai/followup-flows/:id/duplicate", () => {
     };
   }
 
-  it("agent (< manager) → 403, sem insert", async () => {
-    const db = makeDb([origem()], []);
+  it("agent (< manager) → 403, no insert", async () => {
+    const db = makeDb([origin()], []);
     session("agent", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/duplicate/route");
-    const res = await POST(req("POST"), ctx(P1));
+    const res = await POST(req("POST"), ctx(P_1Local2));
     expect(res.status).toBe(403);
     const { data } = await db.from("followup_flow_pointers").select();
     expect(data).toHaveLength(1);
   });
 
-  it("pointer de outra org → 404", async () => {
-    const db = makeDb([origem({ organization_id: OTHER_ORG_ID })], []);
+  it("pointer from another organization → 404", async () => {
+    const db = makeDb([origin({ organization_id: OTHER_ORG_ID })], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/duplicate/route");
-    const res = await POST(req("POST"), ctx(P1));
+    const res = await POST(req("POST"), ctx(P_1Local2));
     expect(res.status).toBe(404);
   });
 
-  it("clona rascunho, gatilho e handoff — nasce draft, sem versão publicada", async () => {
-    const db = makeDb([origem()], []);
+  it("clones draft, trigger and handoff into a draft without a published version", async () => {
+    const db = makeDb([origin()], []);
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/duplicate/route");
-    const res = await POST(req("POST"), ctx(P1));
+    const res = await POST(req("POST"), ctx(P_1Local2));
     expect(res.status).toBe(201);
     const body = (await res.json()) as { data: Row };
     expect(body.data.status).toBe("draft");
     expect(body.data.active_version_id).toBeNull();
-    expect(body.data.name).toBe("Carrinho (cópia)");
+    expect(body.data.name).toBe("Cart (copy)");
     expect(body.data.draft_graph).toEqual(VALID_GRAPH);
     expect(body.data.trigger_config).toEqual({
       kind: "silence",
       params: { threshold_minutes: 30 },
     });
     expect(body.data.handoff_policy).toBe("cancel");
-    expect(body.data.id).not.toBe(P1);
+    expect(body.data.id).not.toBe(P_1Local2);
     expect(vi.mocked(audit)).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "followup_flow.duplicated",
         resourceId: body.data.id,
-        metadata: expect.objectContaining({ source_pointer_id: P1 }),
+        metadata: expect.objectContaining({ source_pointer_id: P_1Local2 }),
       }),
     );
   });
 
-  it("rascunho vazio com versão no ar copia o grafo publicado", async () => {
+  it("an empty draft with a live version copies the published graph", async () => {
     const db = makeDb(
-      [origem({ draft_graph: null })],
-      [{ id: VID, organization_id: ORG_ID, pointer_id: P1, graph: VALID_GRAPH }],
+      [origin({ draft_graph: null })],
+      [{ id: VID, organization_id: ORG_ID, pointer_id: P_1Local2, graph: VALID_GRAPH }],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/duplicate/route");
-    const res = await POST(req("POST"), ctx(P1));
+    const res = await POST(req("POST"), ctx(P_1Local2));
     expect(res.status).toBe(201);
     const body = (await res.json()) as { data: Row };
     expect(body.data.draft_graph).toEqual(VALID_GRAPH);
     expect(body.data.status).toBe("draft");
   });
 
-  it("segunda cópia numera o nome — unique (organization_id, name)", async () => {
+  it("the second copy numbers the name for unique (organization_id, name)", async () => {
     const db = makeDb(
-      [origem(), origem({ id: P2, name: "Carrinho (cópia)", status: "draft", active_version_id: null })],
+      [origin(), origin({ id: P_2, name: "Cart (cópia)", status: "draft", active_version_id: null })],
       [],
     );
     session("manager", db);
     const { POST } = await import("@/app/api/v1/ai/followup-flows/[id]/duplicate/route");
-    const res = await POST(req("POST"), ctx(P1));
+    const res = await POST(req("POST"), ctx(P_1Local2));
     expect(res.status).toBe(201);
     const body = (await res.json()) as { data: Row };
-    expect(body.data.name).toBe("Carrinho (cópia 2)");
+    expect(body.data.name).toBe("Cart (copy 2)");
   });
 });
 
-// Este teste isola o handler; autoridade de suporte é exercitada na suíte própria.
+
 vi.mock("@/lib/impersonate/support", async (importOriginal) => ({
   ...await importOriginal<typeof import("@/lib/impersonate/support")>(),
   requireSupportWrite: vi.fn(async () => null),

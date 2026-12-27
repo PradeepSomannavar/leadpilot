@@ -2,38 +2,22 @@ import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { fail, ok } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import {
-  criarTabelaDeValores,
-  listarTabelasDeValores,
-} from "@/lib/tabela-de-valores/store";
+  createPriceTable,
+  listPriceTables,
+} from "@/lib/price-table/store";
 
 export const dynamic = "force-dynamic";
 const headers = { "Cache-Control": "no-store" };
 
-/**
- * TABELAS DE VALORES DE NEGOCIAÇÃO — listar e criar (issue #4612, fatia 1).
- *
- * A tabela é o cabeçalho: um nome e a organização. Os procedimentos (código,
- * descrição, valor de partida e valor limite) vivem em `tabela_de_valores_itens`
- * e entram pela importação de planilha, em `[id]/importar`.
- *
- * ─── Por que a criação é rota separada da importação ─────────────────────
- *
- * Importar exige um destino: um `tabela_id` que já existe e é da organização.
- * Criar a tabela junto com o primeiro upload faria "confirmei a prévia" e "criei
- * uma tabela" serem o mesmo clique — e uma prévia recusada deixaria tabela
- * vazia para trás. Aqui a ordem é explícita: cria a tabela, importa, confere.
- *
- * Escrita só para `admin` da organização; leitura para `viewer`. A organização
- * vem SEMPRE da autenticação — nada do corpo vira `organization_id`.
- */
-const criarSchema = z.object({
+/** NEGOTIATED PRICE TABLES — list and create (issue #4612, slice 1). */
+const createSchema = z.object({
   nome: z.string().trim().min(2).max(120),
   descricao: z.string().trim().max(500).nullish(),
 });
@@ -48,8 +32,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
   if (!authz.ok) return authz.response;
 
-  const tabelas = await listarTabelasDeValores(getRequestPool(), authz.organizationId);
-  return ok({ tabelas }, { requestId, headers });
+  const tables = await listPriceTables(getRequestPool(), authz.organizationId);
+  return ok({ tabelas: tables }, { requestId, headers });
 }
 
 export async function POST(req: NextRequest): Promise<Response> {
@@ -63,40 +47,38 @@ export async function POST(req: NextRequest): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const teto = await tetoDeEscritaDoToken(authz, "tabela_de_valores", requestId);
-  if (teto) return teto;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
-  // Como na importação de prospecção: criar tabela de valores é operação de
-  // tela. O `proxy.ts` já recusa o Bearer antes daqui (a rota não está em
-  // `PUBLIC_PATHS`); esta linha deixa a intenção escrita no handler e cobre o
-  // dia em que alguém abrir a porta sem lembrar do resto.
+  const cap = await tokenWriteLimit(authz, "tabela_de_valores", requestId);
+  if (cap) return cap;
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
+  // As with prospecting imports, creating a price table is a
+  // UI operation.
   if (authz.via === "token")
-    return fail("forbidden", t("Criar tabela de valores exige a tela."), 403, {
+    return fail("forbidden", t("Creating a price table requires the screen."), 403, {
       requestId,
       headers,
     });
 
-  let corpo: unknown;
+  let body: unknown;
   try {
-    corpo = await req.json();
+    body = await req.json();
   } catch {
-    return fail("validation_failed", t("Envie um JSON com o nome da tabela."), 422, {
+    return fail("validation_failed", t("Send a JSON with the table name."), 422, {
       requestId,
       headers,
     });
   }
-  const campos = criarSchema.safeParse(corpo);
-  if (!campos.success)
-    return fail("validation_failed", t("Confira o nome da tabela."), 422, {
+  const fields = createSchema.safeParse(body);
+  if (!fields.success)
+    return fail("validation_failed", t("Check the table name."), 422, {
       requestId,
       headers,
-      details: campos.error.flatten().fieldErrors as Record<string, unknown>,
+      details: fields.error.flatten().fieldErrors as Record<string, unknown>,
     });
 
-  const tabela = await criarTabelaDeValores(
+  const table = await createPriceTable(
     getRequestPool(),
     authz.organizationId,
-    campos.data,
+    fields.data,
     authz.actor.type === "user" ? authz.actor.id : null,
   );
   await audit({
@@ -104,9 +86,9 @@ export async function POST(req: NextRequest): Promise<Response> {
     organizationId: authz.organizationId,
     actorUserId: authz.actor.type === "user" ? authz.actor.id : null,
     resourceType: "tabela_de_valores",
-    resourceId: tabela.id,
-    metadata: { nome: tabela.nome },
+    resourceId: table.id,
+    metadata: { nome: table.nome },
     requestId,
   });
-  return ok({ id: tabela.id, nome: tabela.nome }, { requestId, headers });
+  return ok({ id: table.id, nome: table.nome }, { requestId, headers });
 }

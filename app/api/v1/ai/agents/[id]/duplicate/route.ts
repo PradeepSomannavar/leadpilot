@@ -1,15 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/ai/agents/:id/duplicate (admin)
- *
- * Spec 10 §4.3. Cria novo agent kind='mcp_agent' clonando o "current draft"
- * (versão draft mais recente; se não houver, clona a published). A nova versão
- * vira v1 status='draft' do novo agent. O nome é o primeiro livre na
- * organização: " (cópia)", " (cópia 2)"… — duplicar o mesmo agente duas vezes
- * não pode tentar o mesmo nome (o índice é `unique (organization_id, name)`).
- *
- * Não copia: published_version_id, archived_at, runs, audit history.
- */
+/** POST /api/v1/ai/agents/:id/duplicate (admin) */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -18,8 +8,8 @@ import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { duplicateAgentWithVersion } from "@/lib/ai/agents/duplicate";
-import { MENSAGEM_PROVEDOR_DESLIGADO } from "@/lib/ai/pontos/provedores-oferecidos";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { PROVIDER_DISABLED_MESSAGE } from "@/lib/ai/points/providers-offered";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -33,17 +23,17 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await requireRole("admin", { requestId, resource: "ai_agents" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const admin = createAdminClient();
 
-  // Implementação compartilhada com o botão "Duplicar" da lista
-  // (`duplicateAgentAction`), que fazia cópia rasa e devolvia agente em branco.
+  // Shared implementation with the list's "Duplicate" button
+  // (`duplicateAgentAction`), which used to make a shallow copy and return a blank agent.
   const result = await duplicateAgentWithVersion(admin, {
     orgId: activeOrg.orgId,
     agentId: id,
@@ -53,17 +43,17 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (!result.ok) {
     if (result.error === "not_found") {
-      return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+      return fail("not_found", t("Agent not found."), 404, { requestId });
     }
     if (result.error === "provedor_desligado") {
-      return fail("provedor_desligado", MENSAGEM_PROVEDOR_DESLIGADO, 422, { requestId });
+      return fail("provedor_desligado", PROVIDER_DISABLED_MESSAGE, 422, { requestId });
     }
     if (result.error === "no_version_to_duplicate") {
-      return fail("state_conflict", t("Agent não tem versão para duplicar."), 409, { requestId });
+      return fail("state_conflict", t("Agent has no version to duplicate."), 409, { requestId });
     }
     return fail(
       "internal_error",
-      result.error === "version_insert_failed" ? t("Erro ao duplicar versão.") : "Erro ao duplicar agent.",
+      result.error === "version_insert_failed" ? t("Error duplicating version.") : "Error duplicating the agent.",
       500,
       { requestId },
     );
@@ -76,9 +66,8 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     resourceType: "ai_agent",
     resourceId: (result.agent as { id: string }).id,
     requestId,
-    // `source_version_id` responde "cópia de QUAL versão?" — a nova (`result.version`)
-    // não responde isso. Foi perdido na reescrita que extraiu o helper e voltou aqui
-    // porque o audit é append-only: linha emitida pobre não se enriquece depois.
+    // `source_version_id` answers "copy of WHICH version?" — the new one (`result.version`)
+    // does not answer that.
     metadata: {
       source_agent_id: id,
       source_version_id: result.sourceVersionId,

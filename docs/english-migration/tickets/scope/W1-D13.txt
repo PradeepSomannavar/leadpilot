@@ -1,0 +1,6 @@
+# W1-D13 — exact files owned by this ticket (do not edit other files)
+# areas: docs/stories/epics/, docs/superpowers/handoffs/
+docs/stories/epics/EPIC-13-ai-agents-module.md
+docs/stories/epics/MASTER.md
+docs/stories/epics/TEMPLATE.md
+docs/superpowers/handoffs/2026-07-17-webhooks.md

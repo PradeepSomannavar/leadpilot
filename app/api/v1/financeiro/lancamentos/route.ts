@@ -1,19 +1,4 @@
-/**
- * OS LANÇAMENTOS — o dinheiro que não veio de comanda.
- *
- * Até aqui `financial_entries` só nascia de `fn_finalizar_comanda`. Consequência
- * prática: o relatório de faturamento tinha uma linha "Saiu" que era zero para
- * sempre, porque não havia como registrar aluguel, material ou salário. Metade
- * do financeiro existia.
- *
- * ⚠️ SÓ ENTRADA MANUAL, nunca de comanda. `origin` é gravado como `'manual'` e
- * não vem do corpo: deixar quem chama escolher `'sale'` permitiria criar uma
- * entrada que o relatório conta como venda sem existir comanda nenhuma por trás.
- *
- * ⚠️ CLIENT DE SESSÃO. A RLS já diz que escrever exige `agent`, e a rota cobra o
- * mesmo degrau de propósito — pedir `manager` aqui criaria uma segunda régua, e
- * quem chamasse com um token de servidor passaria pela RLS mesmo assim.
- */
+/** THE ENTRIES — the money that didn't come from a tab. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -22,24 +7,23 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
-import { moedaDaOrganizacao } from "@/lib/catalogo/moeda-da-org";
+import { organizationCurrency } from "@/lib/catalog/org-currency";
 import { requireSupportWrite } from "@/lib/impersonate/support";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const LIMITE_MAXIMO = 500;
+const MAX_LIMIT = 500;
 
-const criarSchema = z.object({
+const createSchema = z.object({
   account_id: z.string().uuid(),
   account_plan_id: z.string().uuid().nullish(),
   direction: z.enum(["in", "out"]),
-  // O CHECK do banco exige positivo, e quem dá o sinal é `direction`. Recusar
-  // zero aqui é o mesmo motivo: um lançamento de R$ 0,00 não é dinheiro, é ruído
-  // no extrato.
+  // The database CHECK requires a positive value, and `direction` gives the sign. Refusing
+  // zero here is the same reason:
   amount_cents: z.number().int().min(1).max(1_000_000_000),
   description: z.string().min(1).max(300),
-  entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+  entry_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid date."),
   status: z.enum(["pending", "paid"]).default("pending"),
 });
 
@@ -49,8 +33,8 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const url = new URL(req.url);
-  const de = url.searchParams.get("de");
-  const ate = url.searchParams.get("ate");
+  const from = url.searchParams.get("de");
+  const until = url.searchParams.get("ate");
   const status = url.searchParams.get("status");
 
   const supabase = await createClient();
@@ -60,10 +44,10 @@ export async function GET(req: NextRequest): Promise<Response> {
       "id, account_id, account_plan_id, sale_id, direction, amount_cents, currency, description, entry_date, status, paid_at, origin, reverses_entry_id, created_at",
     )
     .order("entry_date", { ascending: false })
-    .limit(LIMITE_MAXIMO);
+    .limit(MAX_LIMIT);
 
-  if (de) q = q.gte("entry_date", de);
-  if (ate) q = q.lte("entry_date", ate);
+  if (from) q = q.gte("entry_date", from);
+  if (until) q = q.lte("entry_date", until);
   if (status === "pending" || status === "paid") q = q.eq("status", status);
 
   const { data, error } = await q;
@@ -80,42 +64,34 @@ export async function POST(req: NextRequest): Promise<Response> {
   const authz = await requireRole("agent", { requestId, resource: "financeiro" });
   if (!authz.ok) return authz.response;
 
-  const lido = criarSchema.safeParse(await req.json().catch(() => ({})));
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "corpo inválido", 422, {
+  const parsed = createSchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid body", 422, {
       requestId,
     });
   }
 
   const supabase = await createClient();
 
-  // ─── A MOEDA É DA ORGANIZAÇÃO, NUNCA DO CORPO (#3379) ──────────────────
-  //
-  // `financial_entries.currency` tem `default 'BRL'` e este insert não mandava
-  // nada: numa organização em dólar o lançamento manual de `1,300` gravava
-  // 130000 centavos em BRL — o número certo depois do #3378, com o rótulo de
-  // outra unidade na lista, que é o pior desfecho porque parece certo. Mesmo
-  // leitor da comanda (`moedaDaOrganizacao`), e o corpo nem declara o campo: o
-  // Zod o descarta antes de chegar aqui.
-  const moeda = await moedaDaOrganizacao(supabase, authz.org.orgId);
+  // `financial_entries.currency` has `default 'BRL'` and this insert sent
+  // nothing:
+  const currency = await organizationCurrency(supabase, authz.org.orgId);
 
   const { data, error } = await supabase
     .from("financial_entries")
     .insert({
       organization_id: authz.org.orgId,
-      currency: moeda,
-      account_id: lido.data.account_id,
-      account_plan_id: lido.data.account_plan_id ?? null,
-      direction: lido.data.direction,
-      amount_cents: lido.data.amount_cents,
-      description: lido.data.description,
-      entry_date: lido.data.entry_date,
-      status: lido.data.status,
-      // Nasce pago só se quem lançou disse que já pagou. `paid_at` acompanha o
-      // status e não vem do corpo: uma data de pagamento que não corresponde ao
-      // status é a linha que faz o relatório e o extrato contarem histórias
-      // diferentes.
-      paid_at: lido.data.status === "paid" ? new Date().toISOString() : null,
+      currency: currency,
+      account_id: parsed.data.account_id,
+      account_plan_id: parsed.data.account_plan_id ?? null,
+      direction: parsed.data.direction,
+      amount_cents: parsed.data.amount_cents,
+      description: parsed.data.description,
+      entry_date: parsed.data.entry_date,
+      status: parsed.data.status,
+      // It's born paid only if whoever entered it said it's already paid. `paid_at` follows the
+      // status and doesn't come from the body:
+      paid_at: parsed.data.status === "paid" ? new Date().toISOString() : null,
       origin: "manual",
       created_by_user_id: authz.user.id,
     })
@@ -123,10 +99,10 @@ export async function POST(req: NextRequest): Promise<Response> {
     .single();
 
   if (error) {
-    // 23503 = a conta não existe nesta organização. Sem a tradução, chegaria
-    // como 500 e a pessoa não saberia que basta escolher outra conta.
+    // 23503 = the account doesn't exist in this organization. Without the translation, it would arrive
+    // as 500 and the person wouldn't know that picking another account is enough.
     if (error.code === "23503") {
-      return fail("validation_failed", "Conta ou plano de contas inválido.", 422, { requestId });
+      return fail("validation_failed", "Invalid account or chart of accounts.", 422, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }

@@ -1,0 +1,66 @@
+import { describe, expect, it } from "vitest";
+
+import type { SheetMatrix } from "@/lib/spreadsheet/read-file";
+import { fileKey, buildPreview } from "@/lib/price-table/import";
+import { readPriceTableSpreadsheet } from "@/lib/price-table/spreadsheet";
+import type { PriceTableReadResult } from "@/lib/price-table/types";
+
+function read(headers: string[], rows: string[][]): PriceTableReadResult {
+  const sheet: SheetMatrix = { headers, rows };
+  const r = readPriceTableSpreadsheet(sheet);
+  if ("erro" in r) throw new Error(r.erro);
+  return r;
+}
+
+const SPREADSHEET = read(
+  ["codigo", "descricao", "valor de partida", "valor limite"],
+  [
+    ["1010", "Consultation", "120,00", "180,00"],
+    ["2020", "Radiografia", "45,50", "70,00"],
+    ["3030", "Urgência", "300,00", "250,00"],
+  ],
+);
+
+describe("Build preview — pure preview with one classification", () => {
+  it("Separates accepted/rejected rows with per-reason summary", () => {
+    const preview = buildPreview(SPREADSHEET, { chave_do_arquivo: "abc" });
+
+    expect(preview.entram.map((l) => l.item.codigo)).toEqual(["1010", "2020"]);
+    expect(preview.fora.map((l) => l.codigo)).toEqual(["limite_menor_que_partida"]);
+    expect(preview.total_linhas).toBe(3);
+    expect(preview.chave_do_arquivo).toBe("abc");
+    expect(Object.keys(preview.resumo)).toHaveLength(8);
+    expect(preview.resumo.sem_codigo).toBe(0);
+    expect(preview.resumo.limite_menor_que_partida).toBe(1);
+  });
+
+  it("Existing table codes reject instead of overwriting", () => {
+    const previewLocal = buildPreview(SPREADSHEET, {
+      chave_do_arquivo: "abc",
+      codigos_na_tabela: new Set(["1010"]),
+    });
+    expect(previewLocal.entram.map((l) => l.item.codigo)).toEqual(["2020"]);
+    expect(previewLocal.fora.map((l) => [l.codigo, l.codigo_do_procedimento])).toEqual([
+      ["ja_existe_na_tabela", "1010"],
+      ["limite_menor_que_partida", "3030"],
+    ]);
+    expect(previewLocal.fora.map((l) => l.linha)).toEqual([2, 4]);
+  });
+
+  it("Row-specific reasons precede already-exists because the defect belongs to the file", () => {
+    const previewLocal2 = buildPreview(SPREADSHEET, {
+      chave_do_arquivo: "abc",
+      codigos_na_tabela: new Set(["3030"]),
+    });
+    const ofReversed = previewLocal2.fora.find((l) => l.codigo_do_procedimento === "3030");
+    expect(ofReversed?.codigo).toBe("limite_menor_que_partida");
+  });
+
+  it("File key is SHA-256 of its bytes", () => {
+    const bytes = new TextEncoder().encode("codigo;descricao\n1010;Consulta\n");
+    expect(fileKey(bytes)).toBe(
+      "fa5e1084d4945c7a8a47065e61abf54c86e560ea4532337fbb169e8b48de5be4",
+    );
+    expect(fileKey(new TextEncoder().encode("outro"))).not.toBe(fileKey(bytes));
+  });
+});

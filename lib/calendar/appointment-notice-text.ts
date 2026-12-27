@@ -1,0 +1,217 @@
+import { firstName } from "@/lib/escalation/notice-text";
+import { translate } from "@/lib/i18n/dicionario";
+import type { Idioma } from "@/lib/i18n/idiomas";
+
+import type { AppointmentNoticeEvent } from "./appointment-notice-vocabulary";
+
+export type AppointmentOrigin = "ai" | "user" | "google" | "contact" | "system";
+
+const ORIGIN_LABEL: Record<AppointmentOrigin, string> = {
+  ai: "AI",
+  user: "Team",
+  google: "Google Calendar",
+  contact: "Client",
+  system: "System",
+};
+
+export function authorOrigin(author: unknown): AppointmentOrigin {
+  return typeof author === "string" && author in ORIGIN_LABEL
+    ? (author as AppointmentOrigin)
+    : "system";
+}
+
+const EVENT_TITLE: Record<AppointmentNoticeEvent, string> = {
+  "appointment.created": "new appointment",
+  "appointment.rescheduled": "appointment rescheduled",
+  "appointment.cancelled": "appointment canceled",
+};
+
+const EVENT_ICON: Record<AppointmentNoticeEvent, string> = {
+  "appointment.created": "📅",
+  "appointment.rescheduled": "🔁",
+  "appointment.cancelled": "❌",
+};
+
+function languageLocale(language: Idioma): string {
+  return language === "en" ? "en" : language;
+}
+
+export function dayAndTime(instant: Date, timezone: string, language: Idioma): string {
+  const options: Intl.DateTimeFormatOptions = {
+    weekday: "short",
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  };
+  try {
+    return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: timezone }).format(instant);
+  } catch {
+    return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: "UTC" }).format(instant);
+  }
+}
+
+export function timeOnly(instant: Date, timezone: string, language: Idioma): string {
+  const options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit", hour12: false };
+  try {
+    return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: timezone }).format(instant);
+  } catch {
+    return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: "UTC" }).format(instant);
+  }
+}
+
+export function dayOnly(instant: Date, timezone: string, language: Idioma): string {
+  const options: Intl.DateTimeFormatOptions = { weekday: "short", day: "2-digit", month: "2-digit" };
+  try {
+    return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: timezone }).format(instant);
+  } catch {
+    return new Intl.DateTimeFormat(languageLocale(language), { ...options, timeZone: "UTC" }).format(instant);
+  }
+}
+
+function short(v: string | null | undefined, limit = 60): string | null {
+  if (typeof v !== "string") return null;
+  const clean = v.replace(/\s+/g, " ").trim();
+  if (clean === "") return null;
+  return clean.length > limit ? `${clean.slice(0, limit - 1)}…` : clean;
+}
+
+export interface AppointmentNotice {
+  marca: string;
+  idioma: Idioma;
+  evento: AppointmentNoticeEvent;
+  cliente: string | null;
+  servico: string | null;
+  inicio: Date;
+  /** `organizations.timezone`. */
+  fuso: string;
+  profissional: string | null;
+  origem: AppointmentOrigin;
+}
+
+export function buildAppointmentNotice(notice: AppointmentNotice): string {
+  const t = (text: string): string => translate(text, notice.idioma);
+  const rows = [
+    `${EVENT_ICON[notice.evento]} ${notice.marca}: ${t(EVENT_TITLE[notice.evento])}`,
+    "",
+  ];
+  const customer = firstName(notice.cliente);
+  if (customer) rows.push(`${t("Client")}: ${customer}`);
+  const service = short(notice.servico);
+  if (service) rows.push(`${t("Service")}: ${service}`);
+  rows.push(`${t("When")}: ${dayAndTime(notice.inicio, notice.fuso, notice.idioma)}`);
+  const professional = firstName(notice.profissional);
+  if (professional) rows.push(`${t("Professional")}: ${professional}`);
+  rows.push(`${t("Source")}: ${t(ORIGIN_LABEL[notice.origem])}`);
+  return rows.join("\n");
+}
+
+export interface SummaryRow {
+  inicio: Date;
+  cliente: string | null;
+  servico: string | null;
+  profissional: string | null;
+}
+
+export interface OvernightChange {
+  evento: AppointmentNoticeEvent;
+  inicio: Date;
+  cliente: string | null;
+}
+
+export interface DailySummary {
+  marca: string;
+  idioma: Idioma;
+  fuso: string;
+  dia: Date;
+  agenda: SummaryRow[];
+  daNoite: OvernightChange[];
+}
+
+export function buildDailySummary(summary: DailySummary): string {
+  const t = (text: string): string => translate(text, summary.idioma);
+  const rows = [
+    `☀️ ${summary.marca}: ${t("today's schedule")} (${dayOnly(summary.dia, summary.fuso, summary.idioma)})`,
+    "",
+  ];
+
+  const calendar = [...summary.agenda].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
+  if (calendar.length === 0) {
+    rows.push(t("No appointments for today."));
+  } else {
+    for (const row of calendar) {
+      const parts = [timeOnly(row.inicio, summary.fuso, summary.idioma)];
+      const customer = firstName(row.cliente);
+      if (customer) parts.push(customer);
+      const service = short(row.servico, 40);
+      if (service) parts.push(service);
+      const professional = firstName(row.profissional);
+      if (professional) parts.push(`${t("with")} ${professional}`);
+      rows.push(parts.join(" · "));
+    }
+  }
+  rows.push("", `${t("Total")}: ${calendar.length}`);
+
+  if (summary.daNoite.length > 0) {
+    rows.push("", t("Overnight (10 p.m. to 7 a.m.):"));
+    const atNight = [...summary.daNoite].sort((a, b) => a.inicio.getTime() - b.inicio.getTime());
+    for (const m of atNight) {
+      const parts = [t(EVENT_TITLE[m.evento]), dayAndTime(m.inicio, summary.fuso, summary.idioma)];
+      const customer = firstName(m.cliente);
+      if (customer) parts.push(customer);
+      rows.push(`• ${parts.join(" · ")}`);
+    }
+  }
+  return rows.join("\n");
+}
+
+export function buildAppointmentNoticeTest(entry: { marca: string; idioma: Idioma }): string {
+  const t = (text: string): string => translate(text, entry.idioma);
+  return [
+    `📅 ${entry.marca}: ${t("appointment alert test")}`,
+    "",
+    t("If this message arrived, appointment alerts are set up and working."),
+    "",
+    t(
+      "When an appointment is booked, rescheduled or canceled, the customer's first name, the service, the day and time, who's serving and where it came from arrive here. At 7 a.m. the day's summary arrives.",
+    ),
+  ].join("\n");
+}
+
+export interface OwnerReminder {
+  marca: string;
+  idioma: Idioma;
+  cliente: string | null;
+  servico: string | null;
+  inicio: Date;
+  fuso: string;
+  degrauMin: number;
+  link: string | null;
+  linkPendente: boolean;
+}
+
+function noticeLocal(stepMin: number, t: (text: string) => string): string {
+  if (stepMin % 1440 === 0) {
+    const days = stepMin / 1440;
+    return days === 1 ? t("in 1 day") : t("in {n} days").replace("{n}", String(days));
+  }
+  if (stepMin % 60 === 0) {
+    const hours = stepMin / 60;
+    return hours === 1 ? t("in 1 hour") : t("in {n} hours").replace("{n}", String(hours));
+  }
+  return t("in {n} minutes").replace("{n}", String(stepMin));
+}
+
+export function buildOwnerReminder(l: OwnerReminder): string {
+  const t = (text: string): string => translate(text, l.idioma);
+  const rows = [`⏰ ${l.marca}: ${t("appointment reminder")} ${noticeLocal(l.degrauMin, t)}`, ""];
+  const customer = firstName(l.cliente);
+  if (customer) rows.push(`${t("Client")}: ${customer}`);
+  const service = short(l.servico);
+  if (service) rows.push(`${t("Service")}: ${service}`);
+  rows.push(`${t("When")}: ${dayAndTime(l.inicio, l.fuso, l.idioma)}`);
+  if (l.link) rows.push(`${t("Meeting link:")} ${l.link}`);
+  else if (l.linkPendente) rows.push(t("The Google Meet link is still being created; it appears in the event on your Google Calendar."));
+  return rows.join("\n");
+}

@@ -25,12 +25,6 @@ export interface AgentRow {
   paused_at?: string | null;
   operation_mode?: "automatic" | "assisted";
   operation_revision?: number;
-  /**
-   * Provedor e modelo da versão PUBLICADA — o que de fato responde. Vem por join
-   * na lista, e é opcional porque nem todo chamador precisa dele. Sem isto, a
-   * tela só tinha `ai_agents.model`, que para `mcp_agent` é o valor do cadastro
-   * e nunca é atualizado ao publicar.
-   */
   versao_publicada?: { provider: string; model: string } | null;
   archived_at?: string | null;
   created_at: string;
@@ -103,7 +97,7 @@ export function useUpdateAgent(id: string) {
     onSuccess: (data) => {
       qc.setQueryData(agentQueryKey(id), data);
       qc.invalidateQueries({ queryKey: ["ai", "agents", "list"] });
-      toast.success(t("Salvo"));
+      toast.success(t("Saved"));
     },
   });
 }

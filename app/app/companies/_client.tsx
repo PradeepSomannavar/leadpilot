@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Buildings, CheckCircle, MagnifyingGlass, Plus } from "@/lib/ui/icons";
-import { FormPessoaComContato } from "@/components/crm-b2b/FormPessoaComContato";
+import { PersonWithContactForm } from "@/components/crm-b2b/FormPersonWithContact";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
@@ -60,13 +60,13 @@ export function CompaniesListClient() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [saving, setSaving] = useState(false);
-  // 2º passo do cadastro: a empresa já existe e o diálogo pede a primeira pessoa.
-  const [criada, setCriada] = useState<{ id: string; nome: string } | null>(null);
-  const [salvandoPessoa, setSalvandoPessoa] = useState(false);
+  // Registration step 2: the company already exists and the dialog asks for its first person.
+  const [createdCompany, setCreatedCompany] = useState<{ id: string; nome: string } | null>(null);
+  const [savingPerson, setSavingPerson] = useState(false);
   const [consulting, setConsulting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** Aviso que NÃO é erro: consulta ok, mas algo o usuário precisa ver. */
-  const [aviso, setAviso] = useState<string | null>(null);
+  /** A warning that is NOT an error: lookup succeeded, but there is something the user needs to see. */
+  const [warning, setWarning] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(searchInput), 250);
@@ -87,28 +87,27 @@ export function CompaniesListClient() {
   }, [load]);
 
   /**
-   * Consulta ANTES de criar (#1937): o CNPJ vai pra BrasilAPI, os dados públicos
-   * preenchem o formulário e quem cria revisa. Nada é gravado aqui — a rota de
-   * lookup só lê.
+   * Lookup BEFORE creation (#1937): the CNPJ goes to BrasilAPI, public data
+   * fills the form, and the person creating the company reviews it.
    */
-  async function consultar() {
+  async function lookup() {
     setConsulting(true);
     setError(null);
-    setAviso(null);
+    setWarning(null);
     const res = await fetch(`/api/v1/companies/lookup?cnpj=${encodeURIComponent(cnpj)}`);
     const json = await res.json().catch(() => null);
     setConsulting(false);
     if (!res.ok) {
-      const dica = json?.error?.details?.dica;
+      const hint = json?.error?.details?.dica;
       setError(
-        [json?.error?.message ?? t("Não foi possível consultar o CNPJ."), dica]
+        [json?.error?.message ?? t("We couldn't look up the tax ID (CNPJ)."), hint]
           .filter(Boolean)
           .join(" "),
       );
       return;
     }
-    const dados = json?.data ?? {};
-    const f = dados.fields ?? {};
+    const lookupData = json?.data ?? {};
+    const f = lookupData.fields ?? {};
     setLegalName((f.legal_name as string) || legalName);
     setTradeName((f.trade_name as string) || tradeName);
     setStreet((f.street as string) || "");
@@ -120,11 +119,11 @@ export function CompaniesListClient() {
     setZipCode((f.zip_code as string) || "");
     setEmail((f.email as string) || "");
     setPhone((f.phone as string) || "");
-    if (dados.cnpj) setCnpj(dados.cnpj);
-    setAviso(
-      dados.already_registered
-        ? t("Já existe uma empresa com este CNPJ nesta organização. Revise antes de criar.")
-        : t("Dados públicos preenchidos. Revise antes de criar."),
+    if (lookupData.cnpj) setCnpj(lookupData.cnpj);
+    setWarning(
+      lookupData.already_registered
+        ? t("A company with this tax ID (CNPJ) already exists in this organization. Review before creating.")
+        : t("Public data filled in. Review before creating."),
     );
   }
 
@@ -153,10 +152,10 @@ export function CompaniesListClient() {
     const json = await res.json();
     setSaving(false);
     if (!res.ok) {
-      setError(json.error?.message ?? t("Não foi possível criar."));
+      setError(json.error?.message ?? t("Could not create."));
       return;
     }
-    const nome = tradeName || legalName || cnpj;
+    const displayName = tradeName || legalName || cnpj;
     setLegalName("");
     setTradeName("");
     setCnpj("");
@@ -169,25 +168,23 @@ export function CompaniesListClient() {
     setZipCode("");
     setEmail("");
     setPhone("");
-    setAviso(null);
-    // Cadastro seguido: o diálogo NÃO fecha. Vira o 2º passo ("quem fala por ela?")
-    // e só depois leva à página da empresa. Os campos do 1º passo foram limpos
-    // acima: sem CNPJ não há trava de duplicata, e voltar a um formulário cheio
-    // convidaria a criar a mesma empresa duas vezes.
-    const novoId = (json?.data as { id?: string } | undefined)?.id;
-    if (novoId) {
-      setCriada({ id: novoId, nome });
+    setWarning(null);
+    // Continued registration: the dialog does NOT close. It becomes step 2 ("who speaks for it?")
+    // and only then opens the company's page.
+    const newId = (json?.data as { id?: string } | undefined)?.id;
+    if (newId) {
+      setCreatedCompany({ id: newId, nome: displayName });
       return;
     }
     setCreateOpen(false);
     void load();
   }
 
-  /** Toda saída do 2º passo (Salvar, Pular, Esc, X) termina na página da empresa. */
-  function irParaEmpresa() {
-    const id = criada?.id;
+  /** Every exit from step 2 (Salvar, Pular, Esc, X) ends on the company's page. */
+  function goToCompany() {
+    const id = createdCompany?.id;
     setCreateOpen(false);
-    setCriada(null);
+    setCreatedCompany(null);
     if (id) router.push(`/app/companies/${id}`);
     else void load();
   }
@@ -196,14 +193,14 @@ export function CompaniesListClient() {
     <div className="flex flex-col gap-4 p-4 md:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">{t("Empresas")}</h1>
+          <h1 className="text-xl font-semibold tracking-tight">{t("Companies")}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("Cadastro B2B com CNPJ e enriquecimento via BrasilAPI.")}
+            {t("B2B registration with CNPJ and data enrichment via BrasilAPI.")}
           </p>
         </div>
         <Button onClick={() => setCreateOpen(true)}>
           <Plus className="mr-2 size-4" />
-          {t("Nova empresa")}
+          {t("New company")}
         </Button>
       </div>
 
@@ -211,7 +208,7 @@ export function CompaniesListClient() {
         <MagnifyingGlass className="absolute left-2.5 top-2.5 size-4 text-muted-foreground" />
         <Input
           className="pl-8"
-          placeholder={t("Buscar por nome ou CNPJ")}
+          placeholder={t("Search by name or CNPJ")}
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           autoComplete="new-password"
@@ -222,26 +219,26 @@ export function CompaniesListClient() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("Nome fantasia")}</TableHead>
-              <TableHead>{t("Razão social")}</TableHead>
+              <TableHead>{t("Trade name")}</TableHead>
+              <TableHead>{t("Legal name")}</TableHead>
               <TableHead>CNPJ</TableHead>
-              <TableHead>{t("Cidade/UF")}</TableHead>
-              <TableHead>{t("Situação")}</TableHead>
-              <TableHead>{t("Atualizado")}</TableHead>
+              <TableHead>{t("City/State")}</TableHead>
+              <TableHead>{t("Status")}</TableHead>
+              <TableHead>{t("Updated")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
                 <TableCell colSpan={6} className="text-muted-foreground">
-                  {t("Carregando…")}
+                  {t("Loading…")}
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">
                   <Buildings className="mx-auto mb-2 size-8 opacity-40" />
-                  {t("Nenhuma empresa ainda.")}
+                  {t("No companies yet.")}
                 </TableCell>
               </TableRow>
             ) : (
@@ -270,55 +267,55 @@ export function CompaniesListClient() {
 
       <Dialog
         open={createOpen}
-        onOpenChange={(aberto) => {
-          if (!aberto && criada) {
-            if (!salvandoPessoa) irParaEmpresa();
+        onOpenChange={(isOpen) => {
+          if (!isOpen && createdCompany) {
+            if (!savingPerson) goToCompany();
             return;
           }
-          setCreateOpen(aberto);
-          if (aberto) {
+          setCreateOpen(isOpen);
+          if (isOpen) {
             setError(null);
-            setAviso(null);
+            setWarning(null);
           }
         }}
       >
         <DialogContent
-          onInteractOutside={(e) => criada && e.preventDefault()}
-          onEscapeKeyDown={(e) => salvandoPessoa && e.preventDefault()}
+          onInteractOutside={(e) => createdCompany && e.preventDefault()}
+          onEscapeKeyDown={(e) => savingPerson && e.preventDefault()}
         >
-          {criada ? (
+          {createdCompany ? (
             <>
               <DialogHeader>
-                <DialogTitle>{t("Empresa criada — quem fala por ela?")}</DialogTitle>
+                <DialogTitle>{t("Company created — who speaks for it?")}</DialogTitle>
                 <DialogDescription className="flex items-center gap-2">
                   <CheckCircle className="size-4 shrink-0 text-emerald-600" aria-hidden="true" />
                   <span role="status">
-                    {t("Empresa criada")}
-                    {criada.nome ? `: ${criada.nome}` : ""}
+                    {t("Company created")}
+                    {createdCompany.nome ? `: ${createdCompany.nome}` : ""}
                   </span>
                 </DialogDescription>
               </DialogHeader>
-              <FormPessoaComContato
-                key={criada.id}
-                empresaId={criada.id}
-                rotuloSecundario={t("Pular por agora")}
-                onSecundario={irParaEmpresa}
-                onSalvandoChange={setSalvandoPessoa}
-                onSalvo={irParaEmpresa}
+              <PersonWithContactForm
+                key={createdCompany.id}
+                empresaId={createdCompany.id}
+                rotuloSecundario={t("Skip for now")}
+                onSecundario={goToCompany}
+                onSalvandoChange={setSavingPerson}
+                onSalvo={goToCompany}
               />
             </>
           ) : (
             <>
           <DialogHeader>
-            <DialogTitle>{t("Nova empresa")}</DialogTitle>
+            <DialogTitle>{t("New company")}</DialogTitle>
           </DialogHeader>
           <div className="grid max-h-[60vh] gap-3 overflow-y-auto py-2 pr-1">
             <div className="grid gap-1.5">
-              <Label>{t("Razão social")}</Label>
+              <Label>{t("Legal name")}</Label>
               <Input value={legalName} onChange={(e) => setLegalName(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
-              <Label>{t("Nome fantasia")}</Label>
+              <Label>{t("Trade name")}</Label>
               <Input value={tradeName} onChange={(e) => setTradeName(e.target.value)} />
             </div>
             <div className="grid gap-1.5">
@@ -333,16 +330,16 @@ export function CompaniesListClient() {
                 <Button
                   type="button"
                   variant="outline"
-                  onClick={() => void consultar()}
+                  onClick={() => void lookup()}
                   disabled={consulting || !cnpj.trim()}
                 >
-                  {consulting ? t("Consultando…") : t("Consultar CNPJ")}
+                  {consulting ? t("Checking…") : t("Look up tax ID (CNPJ)")}
                 </Button>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label>{t("E-mail")}</Label>
+                <Label>{t("Email")}</Label>
                 <Input
                   type="email"
                   value={email}
@@ -351,13 +348,13 @@ export function CompaniesListClient() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Telefone")}</Label>
+                <Label>{t("Phone")}</Label>
                 <Input value={phone} maxLength={40} onChange={(e) => setPhone(e.target.value)} />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
               <div className="grid gap-1.5">
-                <Label>{t("Rua")}</Label>
+                <Label>{t("Street")}</Label>
                 <Input
                   value={street}
                   maxLength={300}
@@ -365,13 +362,13 @@ export function CompaniesListClient() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Número")}</Label>
+                <Label>{t("Number")}</Label>
                 <Input value={number} maxLength={40} onChange={(e) => setNumber(e.target.value)} />
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="grid gap-1.5">
-                <Label>{t("Complemento")}</Label>
+                <Label>{t("Address line 2")}</Label>
                 <Input
                   value={complement}
                   maxLength={120}
@@ -379,7 +376,7 @@ export function CompaniesListClient() {
                 />
               </div>
               <div className="grid gap-1.5">
-                <Label>{t("Bairro")}</Label>
+                <Label>{t("Neighborhood")}</Label>
                 <Input
                   value={district}
                   maxLength={120}
@@ -389,7 +386,7 @@ export function CompaniesListClient() {
             </div>
             <div className="grid gap-3 sm:grid-cols-[1fr_5rem_9rem]">
               <div className="grid gap-1.5">
-                <Label>{t("Cidade")}</Label>
+                <Label>{t("City")}</Label>
                 <Input value={city} maxLength={120} onChange={(e) => setCity(e.target.value)} />
               </div>
               <div className="grid gap-1.5">
@@ -409,12 +406,12 @@ export function CompaniesListClient() {
                 />
               </div>
             </div>
-            {aviso ? (
+            {warning ? (
               <p
                 role="status"
                 className="rounded-md border border-warning/40 bg-warning-bg p-3 text-sm text-warning-fg"
               >
-                {aviso}
+                {warning}
               </p>
             ) : null}
             {error ? (
@@ -425,10 +422,10 @@ export function CompaniesListClient() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button onClick={() => void create()} disabled={saving || (!legalName && !tradeName && !cnpj)}>
-              {saving ? t("Salvando…") : t("Criar")}
+              {saving ? t("Saving…") : t("Create")}
             </Button>
           </DialogFooter>
             </>

@@ -10,11 +10,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requestPasswordReset } from "@/app/actions/auth/requestPasswordReset";
-import { AvisoSemResposta, useEnvioComTeto } from "@/components/auth/teto-da-espera";
+import { NoReplyNotice, useSubmitWithTimeout } from "@/components/auth/wait-cap";
 
 export function ForgotPasswordForm() {
   const t = useT();
-  const { pendente: isPending, semResposta, enviar } = useEnvioComTeto();
+  const { pendente: isPending, semResposta: withoutResponse, enviar: send } = useSubmitWithTimeout();
   const [serverError, setServerError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
@@ -29,27 +29,23 @@ export function ForgotPasswordForm() {
 
   const onSubmit = (values: ForgotPasswordInput) => {
     setServerError(null);
-    void enviar(() => requestPasswordReset(values), (res) => {
+    void send(() => requestPasswordReset(values), (res) => {
       if (res.ok) {
         setSent(true);
         return;
       }
       if (res.error === "rate_limited") {
-        setServerError(t("Muitas tentativas. Aguarde alguns minutos."));
+        setServerError(t("Too many attempts. Wait a few minutes."));
       } else if (res.error === "validation_error") {
-        setServerError(t("Email inválido. Confira o campo."));
+        setServerError(t("Invalid email. Check the field."));
       } else if (res.error === "smtp_not_configured") {
-        // #2755 — sem SMTP e sem Resend no CRM a recuperação nem é tentada: dizer
-        // "tente novamente" mandava quem esqueceu a senha repetir um gesto que
-        // nunca vai funcionar. A frase diz só o que o CRM sabe (#3039): o SMTP
-        // posto à mão no `.env` do Supabase ele não enxerga.
         setServerError(
           t(
-            "A recuperação de senha não está disponível nesta instalação: sem SMTP nem Resend configurados no CRM, não enviamos o e-mail de recuperação. Contate o administrador para configurar em /admin/email.",
+            "Password recovery isn't available in this installation: without SMTP or Resend set up in the CRM, we don't send the recovery email. Contact the administrator to set it up in /admin/email.",
           ),
         );
       } else {
-        setServerError(t("Não foi possível enviar o e-mail. Tente novamente."));
+        setServerError(t("Couldn't send the email. Please try again."));
       }
     });
   };
@@ -60,9 +56,9 @@ export function ForgotPasswordForm() {
         className="space-y-2 rounded-md border bg-muted/40 px-4 py-6 text-center"
         role="status"
       >
-        <p className="text-sm font-medium">{t("Verifique seu e-mail")}</p>
+        <p className="text-sm font-medium">{t("Check your email")}</p>
         <p className="text-sm text-muted-foreground">
-          {t("Se existir uma conta com esse e-mail, enviamos um link para redefinir a senha.")}
+          {t("If there's an account with that email, we've sent a link to reset the password.")}
         </p>
       </div>
     );
@@ -92,9 +88,9 @@ export function ForgotPasswordForm() {
           {serverError}
         </div>
       )}
-      {semResposta && <AvisoSemResposta />}
+      {withoutResponse && <NoReplyNotice />}
       <Button type="submit" className="w-full" disabled={isPending}>
-        {isPending ? t("Enviando...") : t("Enviar link de redefinição")}
+        {isPending ? t("Sending...") : t("Send reset link")}
       </Button>
     </form>
   );

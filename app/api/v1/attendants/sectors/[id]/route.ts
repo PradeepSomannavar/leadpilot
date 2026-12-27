@@ -1,16 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH  /api/v1/attendants/sectors/[id] — renomeia / redescreve (manager+).
- * DELETE /api/v1/attendants/sectors/[id] — apaga o setor (manager+).
- *
- * Apagar o setor solta os atendentes dele (FK `on delete cascade` no VÍNCULO,
- * migration 0801): eles ficam "sem setor", com jornada, carga e conversas
- * intactas. O audit guarda quantos estavam no setor, porque a linha do vínculo
- * deixa de existir e a trilha é o único lugar onde a resposta "quem estava lá"
- * sobrevive.
- *
- * Admin client com org filtrada à mão (activeOrg do cookie): a tabela não
- * concede escrita a `authenticated`.
+ * PATCH  /api/v1/attendants/sectors/[id] — renames / updates description (manager+).
+ * DELETE /api/v1/attendants/sectors/[id] — deletes the sector (manager+).
  */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
@@ -19,11 +10,11 @@ import { z } from "zod";
 import { ok, fail } from "@/lib/api/wrappers";
 import { ApiError } from "@/lib/api/types";
 import { audit } from "@/lib/audit";
-import { seSetoresDesligado } from "@/lib/atendimento/setores-modulo";
+import { ifDepartmentsDisabled } from "@/lib/customer-service/sectors-module";
 import { requireRole } from "@/lib/auth/require-role";
 import { sectorPatchSchema, validateRequest } from "@/lib/schemas";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -38,15 +29,15 @@ export async function PATCH(
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seSetoresDesligado(requestId);
-  if (desligado) return desligado;
+  const disabledResponse = await ifDepartmentsDisabled(requestId);
+  if (disabledResponse) return disabledResponse;
   const authz = await requireRole("manager", { requestId, resource: "attendant_sectors" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!idSchema.safeParse(id).success) {
-    return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+    return fail("not_found", t("Sector not found."), 404, { requestId });
   }
 
   let input;
@@ -64,21 +55,19 @@ export async function PATCH(
 
   const admin = createAdminClient();
 
-  // A trilha guarda o DE/PARA da cor. "Pintou a fila" sem o tom anterior não
-  // responde a pergunta que a auditoria existe para responder ("quem mudou, de
-  // que para quê") nem permite desfazer. É UMA leitura a mais, e só quando a cor
-  // está no corpo — PATCH de nome/horário não paga por ela.
-  let corAnterior: string | null = null;
+  // The audit trail records the color FROM/TO. "The queue got painted" without the previous shade does not
+  // answer the question the audit is meant to answer ("who changed what, …
+  let previousColor: string | null = null;
   if ("color" in input) {
-    const { data: atual, error: atualError } = await admin
+    const { data: current, error: currentError } = await admin
       .from("attendant_sectors")
       .select("color")
       .eq("organization_id", authz.org.orgId)
       .eq("id", id)
       .maybeSingle();
-    if (atualError) return fail("internal_error", atualError.message, 500, { requestId });
-    if (!atual) return fail("not_found", t("Setor não encontrado."), 404, { requestId });
-    corAnterior = (atual as { color: string | null }).color;
+    if (currentError) return fail("internal_error", currentError.message, 500, { requestId });
+    if (!current) return fail("not_found", t("Sector not found."), 404, { requestId });
+    previousColor = (current as { color: string | null }).color;
   }
 
   const { data: row, error } = await admin
@@ -91,11 +80,11 @@ export async function PATCH(
 
   if (error) {
     if (error.code === "23505") {
-      return fail("sector_name_taken", t("Já existe um setor com este nome."), 409, { requestId });
+      return fail("sector_name_taken", t("A sector with this name already exists."), 409, { requestId });
     }
     return fail("internal_error", error.message, 500, { requestId });
   }
-  if (!row) return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Sector not found."), 404, { requestId });
 
   void audit({
     action: "attendant.sector_updated",
@@ -108,9 +97,9 @@ export async function PATCH(
     metadata: {
       fields_changed: Object.keys(input),
       name: row.name,
-      // Só quando a cor andou: PATCH de nome não ganha par de cor nenhum.
+      // Only when the color changed: a name-only PATCH does not get a color pair.
       ...("color" in input
-        ? { color_from: corAnterior, color_to: (row as { color: string | null }).color }
+        ? { color_from: previousColor, color_to: (row as { color: string | null }).color }
         : {}),
     },
   });
@@ -126,15 +115,15 @@ export async function DELETE(
   if (supportDenied) return supportDenied;
 
   const requestId = randomUUID();
-  const desligado = await seSetoresDesligado(requestId);
-  if (desligado) return desligado;
+  const disabledResponse = await ifDepartmentsDisabled(requestId);
+  if (disabledResponse) return disabledResponse;
   const authz = await requireRole("manager", { requestId, resource: "attendant_sectors" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id } = await ctx.params;
   if (!idSchema.safeParse(id).success) {
-    return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+    return fail("not_found", t("Sector not found."), 404, { requestId });
   }
 
   const admin = createAdminClient();
@@ -153,7 +142,7 @@ export async function DELETE(
     .select("id, name")
     .maybeSingle();
   if (error) return fail("internal_error", error.message, 500, { requestId });
-  if (!row) return fail("not_found", t("Setor não encontrado."), 404, { requestId });
+  if (!row) return fail("not_found", t("Sector not found."), 404, { requestId });
 
   void audit({
     action: "attendant.sector_deleted",

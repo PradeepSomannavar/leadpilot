@@ -2,25 +2,18 @@ import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
  * GET  /api/v1/ai/agents/:id/versions  — list (manager+).
  * POST /api/v1/ai/agents/:id/versions  — create new draft (admin) = "Save".
- *
- * Spec 10 §4.4. Calcula próximo version_number = max(version_number)+1 com
- * unique constraint cobrindo a corrida; em caso de 23505, tenta novamente uma
- * vez.
- *
- * Auth: sessão de navegador OU Bearer `dsk_...` (api_tokens), resolvidos por
- * `lib/api/auth-dual.ts` — a org sai do JWT (sessão) ou da linha do token.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
-import { resolveAuthDual, tetoDeEscritaDoToken } from "@/lib/api/auth-dual";
+import { resolveAuthDual, tokenWriteLimit } from "@/lib/api/auth-dual";
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { codigoDoEscopo, mensagemDoEscopo, validarEscopoDaVersao } from "@/lib/ai/agents/escopo";
+import { scopeCode, scopeMessage, validateVersionScope } from "@/lib/ai/agents/scope";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
-import { lerAmbiente } from "@/lib/instalacao/ambiente";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { readEnvironment } from "@/lib/installation/environment";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -49,7 +42,7 @@ async function assertAgentInOrg(
 export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await resolveAuthDual(req, {
     requestId,
@@ -67,7 +60,7 @@ export async function GET(req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("agent_id", id)
     .order("version_number", { ascending: false });
 
-  if (error) return fail("internal_error", "Erro ao listar versions.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing versions.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -77,7 +70,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const requestId = randomUUID();
   const { id } = await ctx.params;
-  if (!UUID_RX.test(id)) return fail("invalid_request", "id inválido.", 400, { requestId });
+  if (!UUID_RX.test(id)) return fail("invalid_request", "invalid id.", 400, { requestId });
 
   const authz = await resolveAuthDual(req, {
     requestId,
@@ -86,11 +79,11 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.idioma ?? "pt-BR");
+  const t = (text: string) => translate(text, authz.idioma ?? "en");
   const { organizationId, actor, apiTokenId } = authz;
 
-  const teto = await tetoDeEscritaDoToken(authz, "ai_agents", requestId);
-  if (teto) return teto;
+  const writeLimit = await tokenWriteLimit(authz, "ai_agents", requestId);
+  if (writeLimit) return writeLimit;
 
   const authUserId = actor.type === "user" ? actor.id : null;
 
@@ -98,12 +91,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   try {
     raw = await req.json();
   } catch {
-    return fail("invalid_request", t("Body JSON inválido."), 400, { requestId });
+    return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
   const parsed = versionCreateSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Campos inválidos."), 422, {
+    return fail("validation_failed", t("Invalid fields."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -112,12 +105,12 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
 
   const agentCheck = await assertAgentInOrg(id, organizationId);
   if (!agentCheck.ok) {
-    return fail("not_found", t("Agent não encontrado."), 404, { requestId });
+    return fail("not_found", t("Agent not found."), 404, { requestId });
   }
 
   const admin = createAdminClient();
 
-  // Ordering: insert with retry on 23505 (race com unique(agent_id,version_number)).
+  // Ordering: insert with retry on 23505 (race with unique(agent_id,version_number)).
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data: maxRow } = await admin
       .from("ai_agent_versions")
@@ -128,25 +121,18 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       .limit(1)
       .maybeSingle();
 
-    // ⚠️ FALHA FECHADA: `credential_id: null` significa "usa a chave da
-    // instalação". Se ela não existir para este provedor, a versão seria
-    // publicada para morrer em toda mensagem — e o dono só descobriria com o
-    // primeiro cliente. O schema valida FORMA; quem conhece o ambiente do
-    // servidor é esta rota.
-    if (v.credential_id === null && lerAmbiente().chavesDeProvedor[v.provider] !== true) {
+    // ⚠️ FAIL CLOSED: `credential_id: null` means "use the installation key".
+    if (v.credential_id === null && readEnvironment().chavesDeProvedor[v.provider] !== true) {
       return fail(
         "credential_required",
-        `Esta instalação não tem chave de ${v.provider} no ambiente. Cadastre uma chave em IA › Credenciais ou escolha outra empresa de inteligência artificial.`,
+        `This installation has no ${v.provider} key in its environment. Add a key in AI › Credentials or choose another AI company.`,
         422,
         { requestId },
       );
     }
 
-    // O escopo aponta para coisas que EXISTEM nesta organização. Sem esta
-    // conferência, um id de outra organização (ou de um material apagado) entra
-    // no array, a versão é publicada, e o assistente não acha nada — sem erro,
-    // com a tela mostrando a marcação como se estivesse valendo.
-    const escopo = await validarEscopoDaVersao(admin, organizationId, {
+    // The scope points to things that EXIST in this organization.
+    const scopeResult = await validateVersionScope(admin, organizationId, {
       provider: v.provider,
       pipeline_ids: v.pipeline_ids,
       knowledge_source_ids: v.knowledge_source_ids,
@@ -154,8 +140,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       credential_id: v.credential_id,
       channel_session_id: v.channel_session_id,
     });
-    if (!escopo.ok) {
-      return fail(codigoDoEscopo(escopo), mensagemDoEscopo(escopo), 422, { requestId });
+    if (!scopeResult.ok) {
+      return fail(scopeCode(scopeResult), scopeMessage(scopeResult), 422, { requestId });
     }
 
     const nextNumber = (maxRow?.version_number ?? 0) + 1;
@@ -191,9 +177,8 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
         followup: v.followup,
         voz_enabled: v.voz_enabled,
         voz_quando: v.voz_quando,
-        // Mesmo descarte silencioso da rota de criação de agente: o corpo aceita
-        // e o INSERT ignorava. Criar uma versão nova pela API com escopo ou
-        // acervo produzia uma versão vazia, com 201.
+        // Same silent discard as the agent-creation route: the body accepts it,
+        // but the INSERT used to ignore it.
         operator_enabled: v.operator_enabled,
         operator_model: v.operator_model,
         operator_tool_ids: v.operator_tool_ids,
@@ -220,9 +205,9 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       return ok(data, { status: 201, requestId });
     }
     if (error?.code !== "23505") {
-      return fail("internal_error", "Erro ao criar version.", 500, { requestId });
+      return fail("internal_error", "Error creating version.", 500, { requestId });
     }
   }
 
-  return fail("internal_error", "Conflito de versionamento — tente novamente.", 500, { requestId });
+  return fail("internal_error", "Versioning conflict — try again.", 500, { requestId });
 }

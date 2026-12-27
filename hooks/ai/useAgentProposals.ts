@@ -16,7 +16,6 @@ export interface ProposalRow {
   applied_by: string | null;
 }
 
-/** Propostas do flywheel na tela do agente (Operação Visível F3). */
 export function useAgentProposals(agentId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["agent-proposals", agentId],

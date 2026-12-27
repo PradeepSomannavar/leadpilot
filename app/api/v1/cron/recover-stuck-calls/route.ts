@@ -1,54 +1,23 @@
-/**
- * GET/POST /api/v1/cron/recover-stuck-calls — a ligação que ficou "tocando".
- *
- * Toda ligação nasce em `voice_calls` como `starting` (saída) ou `ringing`
- * (entrada) e só sai desse estado quando quem a acompanha registra o fim: a
- * ponte de eventos do WaCalls (`lib/wacalls/events-bridge.ts`) ou o worker de
- * voz SIP (`workers/voice-agent/index.ts`, `handleChannelDestroyed`). Quando esse
- * fim se perde — evento que não chegou, worker reiniciado no meio, ou o canal
- * SIP que caiu antes de o AudioSocket conectar (medido numa VPS em 2026-11-04,
- * cinco linhas presas) — a linha fica aberta PARA SEMPRE. O painel de voz
- * (`hooks/voice/useVoiceCallSession.ts`) adota no boot a mais recente que não
- * está `ended`, e quem abre o CRM vê o banner de "ligação chegando" sem ninguém
- * ligar.
- *
- * O que ele faz, e o que deliberadamente NÃO faz:
- *
- *   - encerra (`ended`, `end_reason = 'timeout'`) toda ligação `starting` ou
- *     `ringing` criada há mais de 5 min. Nenhum toque real dura isso: provedor
- *     SIP e WhatsApp desistem em cerca de um minuto. `timeout` é o mesmo motivo
- *     que o worker SIP grava quando o canal cai tocando, e o que
- *     `lib/cold-call/regras.ts` lê como "sem resposta";
- *   - **não toca em `connected`.** Ligação em andamento pode durar uma hora, e
- *     não há prazo que separe a longa da presa sem olhar o canal;
- *   - não abre aviso na Central. O aviso de ligação perdida
- *     (`voice_call_missed`) é aberto por quem encerra a ligação no caminho
- *     normal; abri-lo só aqui faria a mesma ligação perdida avisar ou não
- *     conforme o caminho que a fechou.
- *
- * Auth: mesmo contrato dos demais crons (Bearer INTERNAL_CRON_SECRET|
- * INTERNAL_SECRET, fail-closed). Agendado no serviço `scheduler`
- * (`docker/scheduler/entrypoint.sh`).
- */
+/** GET/POST /api/v1/cron/recover-stuck-calls — the call that got stuck "ringing". */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
-import { autorizaCron } from "@/lib/auth/cron-auth";
-import { recursoOcioso } from "@/lib/cron/piso-ocioso";
+import { authorizeCron } from "@/lib/auth/cron-auth";
+import { idleResource } from "@/lib/cron/floor-idle";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/** Mesmo prazo do `recover-stuck-messages`; muito acima de qualquer toque real. */
+/** Same deadline as `recover-stuck-messages`; far above any real ring. */
 export const STUCK_CALL_AFTER_MS = 5 * 60 * 1000;
 
-/** Estados que só existem ANTES de alguém atender. */
-export const STATUS_DE_TOQUE = ["starting", "ringing"] as const;
+/** States that only exist BEFORE someone answers. */
+export const RINGING_STATUSES = ["starting", "ringing"] as const;
 
-/** Teto por invocação — a rodada seguinte pega o resto. */
+/** Cap per invocation — the next run picks up the rest. */
 const SCAN_LIMIT = 500;
 
 export interface RecoverCallsResult {
@@ -58,7 +27,7 @@ export interface RecoverCallsResult {
 }
 
 /**
- * Separado do handler HTTP para o teste exercitar a REGRA sem montar
+  * Split from the HTTP handler so the test can exercise the RULE without setting up
  * request/auth.
  */
 export async function recoverStuckCalls(
@@ -68,42 +37,40 @@ export async function recoverStuckCalls(
 ): Promise<RecoverCallsResult> {
   const cutoff = new Date(now.getTime() - STUCK_CALL_AFTER_MS).toISOString();
 
-  // Corte por `created_at`, que ninguém reescreve. `started_at` da ponte do
-  // WaCalls vem do relógio do upstream; medir pela coluna que outro código
-  // escreve deixaria a idade da linha depender dele.
+  // Cut by `created_at`, which nobody rewrites. `started_at` from the WaCalls
+  // bridge comes from the upstream clock;
   const { data, error } = await admin
     .from("voice_calls")
     .select("id, organization_id")
-    .in("status", [...STATUS_DE_TOQUE])
+    .in("status", [...RINGING_STATUSES])
     .lt("created_at", cutoff)
     .limit(SCAN_LIMIT);
 
   if (error) throw new Error(`query_failed: ${error.message}`);
 
-  const presas = (data ?? []) as { id: string; organization_id: string }[];
-  if (presas.length === 0) return { scanned: 0, ended: 0, organizations: 0 };
+  const stuck = (data ?? []) as { id: string; organization_id: string }[];
+  if (stuck.length === 0) return { scanned: 0, ended: 0, organizations: 0 };
 
-  const porOrg = new Map<string, string[]>();
-  for (const c of presas) porOrg.set(c.organization_id, [...(porOrg.get(c.organization_id) ?? []), c.id]);
+  const byOrg = new Map<string, string[]>();
+  for (const c of stuck) byOrg.set(c.organization_id, [...(byOrg.get(c.organization_id) ?? []), c.id]);
 
-  let encerradas = 0;
-  let organizacoes = 0;
+  let endedCount = 0;
+  let orgCount = 0;
 
-  for (const [orgId, ids] of porOrg) {
-    // O filtro de status no UPDATE é o claim atômico: se a ligação foi
-    // atendida (ou encerrada pelo caminho normal) entre o SELECT e o UPDATE,
-    // ela já não está em toque e não é tocada.
-    const { data: updated, error: updErr } = await admin
+  for (const [orgId, ids] of byOrg) {
+    // The status filter on the UPDATE is the atomic claim: if the call was
+    // answered (or ended the normal way) between the SELECT and the UPDATE …
+    const { data: updated, error: updateError } = await admin
       .from("voice_calls")
       .update({ status: "ended", end_reason: "timeout", ended_at: now.toISOString() })
       .in("id", ids)
       .eq("organization_id", orgId)
-      .in("status", [...STATUS_DE_TOQUE])
+      .in("status", [...RINGING_STATUSES])
       .select("id");
 
-    if (updErr) {
+    if (updateError) {
       logger.error("[recover-stuck-calls] update falhou", {
-        error: updErr.message,
+        error: updateError.message,
         organization_id: orgId,
         requestId,
       });
@@ -112,8 +79,8 @@ export async function recoverStuckCalls(
 
     const n = (updated ?? []).length;
     if (n === 0) continue;
-    encerradas += n;
-    organizacoes += 1;
+    endedCount += n;
+    orgCount += 1;
     logger.info("[recover-stuck-calls] ligações presas encerradas", {
       organization_id: orgId,
       ended: n,
@@ -121,12 +88,12 @@ export async function recoverStuckCalls(
     });
   }
 
-  return { scanned: presas.length, ended: encerradas, organizations: organizacoes };
+  return { scanned: stuck.length, ended: endedCount, organizations: orgCount };
 }
 
 /**
- * O QUE RODA DEPOIS DO PORTÃO DO PISO OCIOSO, na ordem do arquivo.
- * `tests/unit/cron-passa-pelo-portao.test.ts` compara esta lista com o AST.
+  * WHAT RUNS AFTER THE IDLE-FLOOR GATE, in file order.
+  * `tests/unit/cron-passes-through-portao.test.ts` compares this list with the AST.
  */
 const PASSOS_DEPOIS_DO_PORTAO = [
   "let result",
@@ -139,12 +106,12 @@ void PASSOS_DEPOIS_DO_PORTAO;
 async function handle(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  if (!autorizaCron(req)) {
+  if (!authorizeCron(req)) {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // Sem ligação em toque antiga não há o que encerrar.
-  if (await recursoOcioso("ligacao_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
+  // With no old ringing call there is nothing to end.
+  if (await idleResource("ligacao_presa")) return ok({ pulado: "recurso_ocioso" }, { requestId });
 
   let result: RecoverCallsResult;
   try {
@@ -155,7 +122,7 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to recover stuck calls.", 500, { requestId });
   }
 
-  // Rodada que não encerrou nada não é mutação e não audita.
+  // A run that ended nothing is not a mutation and doesn't audit.
   if (result.ended > 0) {
     void audit({
       action: "voice.recover_stuck_run",

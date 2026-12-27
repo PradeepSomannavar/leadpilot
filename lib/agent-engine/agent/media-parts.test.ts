@@ -3,15 +3,6 @@ import { describe, expect, it, vi } from "vitest";
 import { buildNativeMediaParts } from "./media-parts";
 import type { LeadContextMessage } from "@/lib/agent-engine/edge/crm/get-lead-context";
 
-/**
- * Regressão da VISÃO NATIVA (Onda 3 / re-verificado 2026-07-23): prova que a
- * parte nativa É montada no formato que o AI SDK v7 entrega ao modelo
- * (`{type:'file', data:Buffer, mediaType}`) quando as condições valem. A
- * conclusão anterior de que "a parte não chega ao modelo" estava ERRADA —
- * confirmado ao vivo com Anthropic e OpenAI (com tools+multi-step). Este teste
- * trava o wiring pra o mito não voltar.
- */
-
 // admin.storage.from(bucket).download(path) → { data: Blob, error: null }
 function fakeAdmin(bytes: Buffer, opts: { fail?: boolean } = {}) {
   return {
@@ -36,8 +27,8 @@ const imageInbound: LeadContextMessage = {
   media_mime: "image/jpeg",
 };
 
-describe("buildNativeMediaParts — regressão da visão nativa", () => {
-  it("imagem inbound + provider capaz + multimodal on → 1 file part com mediaType MIME e bytes Buffer", async () => {
+describe("buildNativeMediaParts — native vision regression", () => {
+  it("inbound image + capable provider + multimodal on → 1 file part with MIME mediaType and Buffer bytes", async () => {
     const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]); // header JPEG
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
@@ -53,7 +44,7 @@ describe("buildNativeMediaParts — regressão da visão nativa", () => {
     expect(parts[0]!.data.equals(bytes)).toBe(true);
   });
 
-  it("multimodalInput=false → [] (feature desligada no agente)", async () => {
+  it("multimodalInput=false → []; feature disabled for the agent", async () => {
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
       provider: "openai",
@@ -64,7 +55,7 @@ describe("buildNativeMediaParts — regressão da visão nativa", () => {
     expect(parts).toEqual([]);
   });
 
-  it("provider sem capacidade de visão → [] (derivado textual cobre)", async () => {
+  it("provider without vision capability → []; textual derivation covers it", async () => {
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
       provider: "desconhecido",
@@ -75,7 +66,7 @@ describe("buildNativeMediaParts — regressão da visão nativa", () => {
     expect(parts).toEqual([]);
   });
 
-  it("última inbound sem mídia → [] (não re-anexa mídia antiga do histórico)", async () => {
+  it("latest inbound without media → []; never reattaches old history media", async () => {
     const parts = await buildNativeMediaParts({
       messages: [imageInbound, { direction: "inbound", body: "e aí?", sent_at: "2026-07-23T10:05:00Z" }],
       provider: "openai",
@@ -86,7 +77,7 @@ describe("buildNativeMediaParts — regressão da visão nativa", () => {
     expect(parts).toEqual([]);
   });
 
-  it("download do storage falha → [] sem lançar (turno nunca aborta pela mídia)", async () => {
+  it("storage download failure → [] without throwing; media never aborts the turn", async () => {
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
       provider: "openai",
@@ -98,33 +89,18 @@ describe("buildNativeMediaParts — regressão da visão nativa", () => {
   });
 });
 
-/**
- * ═══ O ROTEADOR: o call site REAL consulta o catálogo, e o direto NÃO ═══════
- *
- * A regra vive em `lib/ai/pontos/capacidade-em-vigor.ts` e tem teste próprio.
- * O que faltava é o que este bloco guarda: que ESTE arquivo a chama, e com o
- * catálogo ligado. Sem isso, trocar `visaoEmVigor` de volta por
- * `modelCapabilities(...).image` deixaria a suíte verde e o motor voltaria a
- * anexar a imagem a um modelo que a recusa — teste guarda a função, não o
- * call site.
- *
- * ⚠️ O dublê deste arquivo NÃO tinha `.from`, então nenhum caso passava pelo
- * ramo do roteador. A ausência de `.from` também é o caso de "banco fora", e
- * ele tem um teste aqui de propósito: falha de catálogo não pode derrubar o
- * turno — cai no palpite, que é o comportamento de antes da regra existir.
- */
-function fakeAdminComCatalogo(bytes: Buffer, supports_vision: boolean | null) {
-  const consultas: string[] = [];
+function fakeAdminWithCatalog(bytes: Buffer, supports_vision: boolean | null) {
+  const queries: string[] = [];
   const chain: Record<string, unknown> = {};
   chain.select = () => chain;
   chain.eq = (_c: string, v: string) => {
-    consultas.push(v);
+    queries.push(v);
     return chain;
   };
   chain.is = () => chain;
   chain.maybeSingle = async () => ({ data: supports_vision === null ? null : { supports_vision } });
   return {
-    consultas,
+    consultas: queries,
     admin: {
       from: () => chain,
       storage: {
@@ -139,14 +115,11 @@ function fakeAdminComCatalogo(bytes: Buffer, supports_vision: boolean | null) {
   };
 }
 
-describe("buildNativeMediaParts — no roteador quem decide é o catálogo", () => {
+describe("buildNativeMediaParts — the catalog decides for router providers", () => {
   const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
 
-  it("openrouter + catálogo diz que NÃO enxerga → nenhuma parte nativa", async () => {
-    // O defeito que este caso existe para impedir: o registro casa o prefixo
-    // `openai/` e afirma que enxerga, o motor anexa os bytes, e o provedor
-    // recusa — derrubando a resposta daquela mensagem para o cliente.
-    const db = fakeAdminComCatalogo(bytes, false);
+  it("openrouter + catalog says NO vision → no native parts", async () => {
+    const db = fakeAdminWithCatalog(bytes, false);
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
       provider: "openrouter",
@@ -158,10 +131,10 @@ describe("buildNativeMediaParts — no roteador quem decide é o catálogo", () 
     expect(db.consultas, "o catálogo nem foi consultado").toContain("openai/gpt-3.5-turbo");
   });
 
-  it("openrouter + catálogo diz que enxerga → a parte nativa vai", async () => {
-    // Controle: sem ele, "no roteador nunca anexe" satisfaria o caso acima e a
-    // visão morreria para quem usa OpenRouter com um modelo que enxerga.
-    const db = fakeAdminComCatalogo(bytes, true);
+  it("openrouter + catalog says vision available → includes native parts", async () => {
+
+
+    const db = fakeAdminWithCatalog(bytes, true);
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
       provider: "openrouter",
@@ -172,8 +145,8 @@ describe("buildNativeMediaParts — no roteador quem decide é o catálogo", () 
     expect(parts).toHaveLength(1);
   });
 
-  it("openrouter SEM linha no catálogo → cai no prefixo, que é melhor que nada", async () => {
-    const db = fakeAdminComCatalogo(bytes, null);
+  it("openrouter WITHOUT a catalog row → falls back to prefix, better than nothing", async () => {
+    const db = fakeAdminWithCatalog(bytes, null);
     const parts = await buildNativeMediaParts({
       messages: [imageInbound],
       provider: "openrouter",
@@ -184,11 +157,8 @@ describe("buildNativeMediaParts — no roteador quem decide é o catálogo", () 
     expect(parts).toHaveLength(1);
   });
 
-  it("⚠️ provedor DIRETO não paga ida ao banco — o dublê explode se for consultado", async () => {
-    // Guarda de custo: um roundtrip por turno com mídia, para confirmar o que o
-    // registro já sabe. Se alguém tirar o atalho de `visaoEmVigor`, este caso
-    // vira vermelho em vez de a conta do banco subir em silêncio.
-    const db = fakeAdminComCatalogo(bytes, false);
+  it("⚠️ DIRECT providers incur no database trip; the double throws if queried", async () => {
+    const db = fakeAdminWithCatalog(bytes, false);
     (db.admin as unknown as { from: () => never }).from = () => {
       throw new Error("provedor direto NÃO pode consultar o catálogo");
     };
@@ -202,8 +172,8 @@ describe("buildNativeMediaParts — no roteador quem decide é o catálogo", () 
     expect(parts).toHaveLength(1);
   });
 
-  it("catálogo fora do ar não derruba o turno — cai no palpite", async () => {
-    const db = fakeAdminComCatalogo(bytes, false);
+  it("unavailable catalog does not crash the turn; falls back to the heuristic", async () => {
+    const db = fakeAdminWithCatalog(bytes, false);
     (db.admin as unknown as { from: () => never }).from = () => {
       throw new Error("banco fora");
     };

@@ -1,11 +1,3 @@
-/**
- * POST /api/v1/contacts/:id/roteiros/:enrollmentId/negocio (#3363) — a escolha
- * do card é HUMANA e PRIMEIRO-VENCE. Esta rota é a única porta em que a equipe
- * troca a "seleção pelo último card editado" por um destino explícito; o que os
- * testes guardam: nada de sobrescrever um vínculo existente (trocar o destino no
- * meio é o redirecionamento vedado) e nada de escolher card que não é daquele
- * contato ou que já está fechado.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -21,66 +13,66 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: deps.suporte 
 vi.mock("@/lib/audit", () => ({ audit: deps.audit }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: deps.client }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({}) }));
-vi.mock("@/lib/instalacao/modulos", () => ({ moduloLigado: deps.modulo }));
+vi.mock("@/lib/installation/modules", () => ({ isModuleEnabled: deps.modulo }));
 
 import { POST } from "./route";
 
-const CONTATO = "11111111-1111-4111-8111-111111111111";
+const CONTACT = "11111111-1111-4111-8111-111111111111";
 const ENROLLMENT = "22222222-2222-4222-8222-222222222222";
 const LEAD = "33333333-3333-4333-8333-333333333333";
-const ctx = { params: Promise.resolve({ id: CONTATO, enrollmentId: ENROLLMENT }) };
-const req = (corpo: unknown = { lead_id: LEAD }) =>
-  new NextRequest(`http://localhost/api/v1/contacts/${CONTATO}/roteiros/${ENROLLMENT}/negocio`, {
+const ctx = { params: Promise.resolve({ id: CONTACT, enrollmentId: ENROLLMENT }) };
+const req = (body: unknown = { lead_id: LEAD }) =>
+  new NextRequest(`http://localhost/api/v1/contacts/${CONTACT}/roteiros/${ENROLLMENT}/negocio`, {
     method: "POST",
-    body: JSON.stringify(corpo),
+    body: JSON.stringify(body),
     headers: { "content-type": "application/json" },
   });
 
-interface Inserido {
+interface InsertedRow {
   [k: string]: unknown;
 }
 
-function cadeia(resultado: unknown) {
+function queryChain(result: unknown) {
   const c = {
     select: () => c,
     eq: () => c,
     order: () => c,
     limit: () => c,
-    maybeSingle: async () => resultado,
+    maybeSingle: async () => result,
     then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) =>
-      Promise.resolve(resultado).then(res, rej),
+      Promise.resolve(result).then(res, rej),
   };
   return c;
 }
 
-function cliente(opts: {
+function fakeClient(opts: {
   enrollment?: unknown;
   lead?: unknown;
   vinculo?: unknown;
   erroDoInsert?: { code?: string; message: string } | null;
-  inseridos?: Inserido[];
+  inseridos?: InsertedRow[];
 }) {
-  const inseridos = opts.inseridos ?? [];
+  const insertedRows = opts.inseridos ?? [];
   return {
-    from: (tabela: string) => {
-      if (tabela === "followup_enrollments") return cadeia({ data: opts.enrollment ?? null, error: null });
-      if (tabela === "crm_leads") return cadeia({ data: opts.lead ?? null, error: null });
-      if (tabela === "followup_enrollment_events") {
+    from: (table: string) => {
+      if (table === "followup_enrollments") return queryChain({ data: opts.enrollment ?? null, error: null });
+      if (table === "crm_leads") return queryChain({ data: opts.lead ?? null, error: null });
+      if (table === "followup_enrollment_events") {
         return {
-          ...cadeia({ data: opts.vinculo ?? null, error: null }),
-          insert: async (linha: Inserido) => {
-            inseridos.push(linha);
+          ...queryChain({ data: opts.vinculo ?? null, error: null }),
+          insert: async (row: InsertedRow) => {
+            insertedRows.push(row);
             return { data: null, error: opts.erroDoInsert ?? null };
           },
         };
       }
-      return cadeia({ data: null, error: null });
+      return queryChain({ data: null, error: null });
     },
   };
 }
 
-const enrollmentVivo = { id: ENROLLMENT, status: "coletando", contact_id: CONTATO };
-const leadAberto = { id: LEAD, status: "open", contact_id: CONTATO };
+const activeEnrollment = { id: ENROLLMENT, status: "coletando", contact_id: CONTACT };
+const openLead = { id: LEAD, status: "open", contact_id: CONTACT };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -94,7 +86,7 @@ beforeEach(() => {
 });
 
 describe("POST .../roteiros/:enrollmentId/negocio", () => {
-  it("acompanhamento em modo leitura: a guarda de efeito recusa antes do RBAC", async () => {
+  it("rejects read-only support before checking RBAC", async () => {
     deps.suporte.mockResolvedValue(new Response(null, { status: 403 }));
     const res = await POST(req(), ctx);
     expect(res.status).toBe(403);
@@ -102,53 +94,53 @@ describe("POST .../roteiros/:enrollmentId/negocio", () => {
     expect(deps.client).not.toHaveBeenCalled();
   });
 
-  it("módulo desligado: 404 e o banco nem é tocado", async () => {
+  it("returns 404 without touching the database when the module is disabled", async () => {
     deps.modulo.mockResolvedValue(false);
     const res = await POST(req(), ctx);
     expect(res.status).toBe(404);
     expect(deps.client).not.toHaveBeenCalled();
   });
 
-  it("lead_id que não é uuid: 400", async () => {
+  it("returns 400 when lead_id is not a UUID", async () => {
     const res = await POST(req({ lead_id: "lead-1" }), ctx);
     expect(res.status).toBe(400);
   });
 
-  it("roteiro de OUTRO contato não existe por aqui: 404", async () => {
-    deps.client.mockResolvedValue(cliente({ enrollment: null }));
+  it("returns 404 for another contact's script", async () => {
+    deps.client.mockResolvedValue(fakeClient({ enrollment: null }));
     const res = await POST(req(), ctx);
     expect(res.status).toBe(404);
   });
 
-  it("execução já encerrada: 409 (a próxima resolve de novo)", async () => {
+  it("returns 409 for a finished run (the next one resolves it again)", async () => {
     deps.client.mockResolvedValue(
-      cliente({ enrollment: { ...enrollmentVivo, status: "completed" } }),
+      fakeClient({ enrollment: { ...activeEnrollment, status: "completed" } }),
     );
     const res = await POST(req(), ctx);
     expect(res.status).toBe(409);
   });
 
-  it("card fechado, ou de outro contato, não é escolha válida: 422", async () => {
+  it("returns 422 for a closed card or one belonging to another contact", async () => {
     deps.client.mockResolvedValue(
-      cliente({ enrollment: enrollmentVivo, lead: { ...leadAberto, status: "won" } }),
+      fakeClient({ enrollment: activeEnrollment, lead: { ...openLead, status: "won" } }),
     );
     expect((await POST(req(), ctx)).status).toBe(422);
 
     deps.client.mockClear();
     deps.client.mockResolvedValue(
-      cliente({ enrollment: enrollmentVivo, lead: { ...leadAberto, contact_id: "outro" } }),
+      fakeClient({ enrollment: activeEnrollment, lead: { ...openLead, contact_id: "outro" } }),
     );
     expect((await POST(req(), ctx)).status).toBe(422);
   });
 
-  it("PRIMEIRO VENCE: com vínculo já gravado, devolve o existente e NÃO regrava", async () => {
-    const inseridos: Inserido[] = [];
+  it("FIRST WINS: returns an existing link without writing it again", async () => {
+    const insertedRows: InsertedRow[] = [];
     deps.client.mockResolvedValue(
-      cliente({
-        enrollment: enrollmentVivo,
-        lead: leadAberto,
+      fakeClient({
+        enrollment: activeEnrollment,
+        lead: openLead,
         vinculo: { payload: { lead_id: "44444444-4444-4444-8444-444444444444" } },
-        inseridos,
+        inseridos: insertedRows,
       }),
     );
     const res = await POST(req(), ctx);
@@ -156,19 +148,19 @@ describe("POST .../roteiros/:enrollmentId/negocio", () => {
     expect(await res.json()).toMatchObject({
       data: { lead_id: "44444444-4444-4444-8444-444444444444" },
     });
-    expect(inseridos).toHaveLength(0);
+    expect(insertedRows).toHaveLength(0);
     expect(deps.audit).not.toHaveBeenCalled();
   });
 
-  it("grava o vínculo na TRILHA da execução, com chave fixa e só o lead_id", async () => {
-    const inseridos: Inserido[] = [];
+  it("writes the link to the run's TRAIL with a fixed key and only lead_id", async () => {
+    const insertedRows: InsertedRow[] = [];
     deps.client.mockResolvedValue(
-      cliente({ enrollment: enrollmentVivo, lead: leadAberto, vinculo: null, inseridos }),
+      fakeClient({ enrollment: activeEnrollment, lead: openLead, vinculo: null, inseridos: insertedRows }),
     );
     const res = await POST(req(), ctx);
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ data: { lead_id: LEAD } });
-    expect(inseridos).toEqual([
+    expect(insertedRows).toEqual([
       {
         organization_id: "org",
         enrollment_id: ENROLLMENT,
@@ -178,7 +170,7 @@ describe("POST .../roteiros/:enrollmentId/negocio", () => {
         idempotency_key: "roteiro_negocio",
       },
     ]);
-    // A autoria de quem escolheu mora no log de auditoria — a trilha não tem autor.
+    // The audit log records who chose the deal; the trail has no author.
     expect(deps.audit).toHaveBeenCalledTimes(1);
     expect(deps.audit).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -186,23 +178,23 @@ describe("POST .../roteiros/:enrollmentId/negocio", () => {
         actorUserId: "eu",
         organizationId: "org",
         resourceId: ENROLLMENT,
-        metadata: { lead_id: LEAD, contact_id: CONTATO },
+        metadata: { lead_id: LEAD, contact_id: CONTACT },
       }),
     );
   });
 
-  it("corrida no insert (23505): a resposta é o vínculo do primeiro, não um erro", async () => {
+  it("on a concurrent insert (23505), returns the first link rather than an error", async () => {
     deps.client.mockResolvedValue(
-      cliente({
-        enrollment: enrollmentVivo,
-        lead: leadAberto,
+      fakeClient({
+        enrollment: activeEnrollment,
+        lead: openLead,
         vinculo: null,
         erroDoInsert: { code: "23505", message: "duplicate key" },
       }),
     );
     const res = await POST(req(), ctx);
-    // Sem vínculo legível depois do conflito, o honesto é 200 com o pedido:
-    // quem relê a ficha vê o card que de fato ficou gravado.
+    // If no link can be read after the conflict, return 200 with the requested deal:
+    // reloading the record shows the card that was actually saved.
     expect(res.status).toBe(200);
   });
 });

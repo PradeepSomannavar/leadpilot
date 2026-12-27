@@ -1,37 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * As definições aprovadas do canal INTERMEDIADO — listar, sincronizar, criar.
- *
- * ─── Por que uma rota nova, e não a de sempre ──────────────────────────────
- *
- * `/api/v1/channels/templates` resolve a conexão por `metaSessionForOrg` e lê
- * `wabaId`. Numa instalação que só tem o canal intermediado, isso devolve lista
- * VAZIA — e o operador conclui que não tem nenhuma definição aprovada quando
- * tem várias. Foi exatamente o que aconteceu: o seletor do inbox dizia "nenhum
- * modelo aprovado ainda" para uma conta cheia deles.
- *
- * A rota de lá continua intacta. Fundir as duas exigiria mexer no caminho do
- * canal oficial, que funciona, para servir um canal que ele não conhece.
- *
- * ─── Tudo passa pelo seam ──────────────────────────────────────────────────
- *
- * Esta rota não sabe com QUEM fala: pede o adapter da sessão e chama
- * `adapter.templates`. Quem não implementa devolve 501, e nenhum nome de
- * provider aparece aqui — o `lint:channels` reprovaria.
- *
- * ─── O espelho carrega a conexão de origem (migration 0144) ───────────────
- *
- * `channel_session_id` é o que permite responder "o que posso usar NESTA
- * conexão?". Sem ele, dois números do mesmo provider dividiriam a mesma lista.
- *
- * ─── Quem pode ──────────────────────────────────────────────────────────────
- *
- * Ler (`agent`): é a lista que o seletor do inbox usa, e quem atende precisa
- * dela. Sincronizar e criar (`admin`): escreve na conta da empresa na
- * plataforma, como a gestão de modelos do canal oficial. Antes daqui a rota só
- * pedia login — qualquer membro, inclusive `viewer`, criava modelo, e o gate de
- * MFA (que mora em `requireRole`) não era consultado.
- */
+/** The approved INTERMEDIATED channel definitions — list, sync, create. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -48,21 +16,20 @@ import {
   type ChannelSessionRef,
 } from "@/lib/channels";
 import { findPartnerSession } from "@/lib/channels/connect";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { acaoApagarSchema, acaoEditarSchema, executarGestao } from "@/lib/channels/gestao-de-modelos";
-import { limparModelosDeOutraConta } from "@/lib/channels/modelos-de-outra-conta";
+import { deleteActionSchema, editActionSchema, executeManagement } from "@/lib/channels/template-management";
+import { clearOtherAccountTemplates } from "@/lib/channels/other-account-templates";
 
 export const dynamic = "force-dynamic";
 
 /**
- * O corpo do POST. `components` viaja cru até a plataforma — ela é quem valida
- * o formato e devolve o motivo; aqui só se garante a forma e o vocabulário
- * fechado da categoria.
+ * The POST body. `components` travels raw to the platform — it validates
+ * the format and returns the reason;
  */
-const corpoSchema = z.discriminatedUnion("acao", [
+const bodySchema = z.discriminatedUnion("acao", [
   z.object({ acao: z.literal("sincronizar") }),
   z.object({
     acao: z.literal("criar"),
@@ -71,9 +38,9 @@ const corpoSchema = z.discriminatedUnion("acao", [
     category: z.enum(["AUTHENTICATION", "MARKETING", "UTILITY"]).default("UTILITY"),
     components: z.array(z.record(z.string(), z.unknown())).min(1).max(10),
   }),
-  // Editar e apagar pela tela (ver lib/channels/gestao-de-modelos.ts).
-  acaoEditarSchema,
-  acaoApagarSchema,
+  // Edit and delete through the screen (see lib/channels/template-management.ts).
+  editActionSchema,
+  deleteActionSchema,
 ]);
 
 interface Contexto {
@@ -85,58 +52,53 @@ interface Contexto {
   idioma: Idioma;
 }
 
-/**
- * Resolve org + conexão + adapter, ou devolve a resposta de erro pronta.
- *
- * A conexão vem do banco e não do corpo: `organization_id` tirado do body é o
- * anti-pattern nº 10 da doutrina, e aqui daria a um tenant a lista do outro.
- */
+/** Resolves org + connection + adapter, or returns a ready-made error response. */
 async function contexto(
   requestId: string,
-  papel: "agent" | "admin",
+  role: "agent" | "admin",
 ): Promise<{ ok: true; ctx: Contexto } | { ok: false; res: Response }> {
-  // O papel ANTES da conexão: o 404 de "sem conexão" diria a quem não pode
-  // nada se a organização tem ou não o canal.
-  const authz = await requireRole(papel, { requestId, resource: "channel_templates" });
+  // The role BEFORE the connection: the "no connection" 404 would tell someone who can't do
+  // anything whether the organization has the channel or not.
+  const authz = await requireRole(role, { requestId, resource: "channel_templates" });
   if (!authz.ok) return { ok: false, res: authz.response };
   const { user, org } = authz;
-  const t = (texto: string) => traduzir(texto, user.idioma);
+  const t = (text: string) => translate(text, user.idioma);
 
   const admin = createAdminClient();
-  const sessao = await findPartnerSession(admin, org.orgId);
-  if (!sessao || sessao.archivedAt) {
+  const session = await findPartnerSession(admin, org.orgId);
+  if (!session || session.archivedAt) {
     return {
       ok: false,
-      res: fail("not_found", t("Nenhuma conexão de parceiro ativa."), 404, { requestId }),
+      res: fail("not_found", t("No active partner connection."), 404, { requestId }),
     };
   }
 
-  const { data: linha } = await admin
+  const { data: row } = await admin
     .from("channel_sessions")
-    // As COLUNAS do ref vêm do seam. Escrevê-las à mão aqui nomeia os providers
-    // — e o `lint:channels` reprovou a primeira versão deste arquivo por isso,
-    // que é a catraca funcionando.
+    // The ref COLUMNS come from the seam. Writing them by hand here names providers
+    // — and `lint:channels` rejected the first version of this file for that,
+    // which is the gate working as intended.
     .select(`id, ${CHANNEL_SESSION_REF_COLUMNS}`)
     .eq("organization_id", org.orgId)
-    .eq("id", sessao.id)
+    .eq("id", session.id)
     .maybeSingle();
 
-  const provider = ((linha?.provider as string) ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider;
-  const sessionRef = linha ? resolveSessionRef(linha as unknown as ChannelSessionRef) : null;
+  const provider = ((row?.provider as string) ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider;
+  const sessionRef = row ? resolveSessionRef(row as unknown as ChannelSessionRef) : null;
   if (!sessionRef) {
     return {
       ok: false,
-      res: fail("failed_precondition", t("Conexão sem identificador utilizável."), 409, { requestId }),
+      res: fail("failed_precondition", t("Connection has no usable identifier."), 409, { requestId }),
     };
   }
 
   return {
     ok: true,
-    ctx: { orgId: org.orgId, userId: user.id, sessionId: sessao.id, sessionRef, provider, idioma: user.idioma },
+    ctx: { orgId: org.orgId, userId: user.id, sessionId: session.id, sessionRef, provider, idioma: user.idioma },
   };
 }
 
-/** Lista o que está ESPELHADO. Rápido, e é o que a tela mostra. */
+/** Lists what's MIRRORED. Fast, and it's what the screen displays. */
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const r = await contexto(requestId, "agent");
@@ -162,9 +124,8 @@ export async function GET(): Promise<Response> {
         category: (t.category as string | null) ?? null,
         rejectedReason: (t.rejected_reason as string | null) ?? null,
         syncedAt: t.synced_at as string,
-        // O CONTEÚDO, e não só o estado. Ver "APPROVED" sem ver o texto obriga
-        // o operador a abrir a plataforma para saber o que a definição diz —
-        // e é o texto que ele precisa para escolher qual mandar.
+        // The CONTENT, not just the status. Seeing "APPROVED" without the text forces
+        // the operator to open the platform to find out what the definition says …
         components: (t.components as unknown[]) ?? [],
       })),
     },
@@ -172,12 +133,7 @@ export async function GET(): Promise<Response> {
   );
 }
 
-/**
- * Sincroniza com a plataforma, ou CRIA uma definição nova.
- *
- * Duas ações na mesma rota porque as duas terminam no mesmo lugar — o espelho —
- * e separá-las obrigaria a tela a saber que criar também sincroniza.
- */
+/** Syncs with the platform, or CREATES a new definition. */
 export async function POST(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
@@ -185,59 +141,59 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const r = await contexto(requestId, "admin");
   if (!r.ok) return r.res;
-  const t = (texto: string) => traduzir(texto, r.ctx.idioma);
+  const t = (text: string) => translate(text, r.ctx.idioma);
 
-  const parsed = corpoSchema.safeParse(await req.json().catch(() => null));
+  const parsed = bodySchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return fail("invalid_request", t("Faltam nome, idioma ou conteúdo."), 422, { requestId });
+    return fail("invalid_request", t("Missing name, language, or content."), 422, { requestId });
   }
-  const corpo = parsed.data;
+  const body = parsed.data;
 
   const adapter = getAdapter(r.ctx.provider);
   if (!adapter.templates) {
-    return fail("not_implemented", t("Este canal não gerencia definições."), 501, { requestId });
+    return fail("not_implemented", t("This channel doesn't manage definitions."), 501, { requestId });
   }
 
   try {
-    if (corpo.acao === "editar" || corpo.acao === "apagar") {
-      const gestao = await executarGestao(
+    if (body.acao === "editar" || body.acao === "apagar") {
+      const management = await executeManagement(
         adapter.templates,
         createAdminClient(),
         { orgId: r.ctx.orgId, sessionId: r.ctx.sessionId, sessionRef: r.ctx.sessionRef },
-        corpo,
+        body,
       );
-      if (!gestao.ok) {
-        // Apagar um modelo em uso faria o passo do follow-up pular e o agente
-        // errar o envio, em silêncio. A tela mostra ONDE e pede a confirmação.
-        return fail("template_in_use", t("Este modelo está em uso. Confirme para apagar assim mesmo."), 409, {
+      if (!management.ok) {
+        // Deleting a template in use would make the follow-up step skip and the agent
+        // fail to send, silently. The screen shows WHERE and asks for confirmation.
+        return fail("template_in_use", t("This template is in use. Confirm to delete it anyway."), 409, {
           requestId,
           details: {
-            usos: gestao.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agente")} «${u.nome}»`),
+            usos: management.usos.map((u) => `${u.tipo === "fluxo" ? t("Follow-up") : t("Agent")} «${u.nome}»`),
           },
         });
       }
       await audit({
-        action: gestao.acao === "editar" ? "template.updated" : "template.deleted",
+        action: management.acao === "editar" ? "template.updated" : "template.deleted",
         actorUserId: r.ctx.userId,
         organizationId: r.ctx.orgId,
         resourceType: "channel_session",
         resourceId: r.ctx.sessionId,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
-    if (corpo.acao === "criar") {
-      // A plataforma valida o formato do nome e devolve o motivo com código. Não
-      // duplicamos a regra: regra copiada envelhece separado da fonte.
+    if (body.acao === "criar") {
+      // The platform validates the name format and returns the reason with a code. We don't
+      // duplicate the rule: copied rules age separately from their source.
       await adapter.templates.create({
         organizationId: r.ctx.orgId,
         sessionRef: r.ctx.sessionRef,
         draft: {
-          name: corpo.name,
-          language: corpo.language,
-          category: corpo.category,
-          components: corpo.components,
+          name: body.name,
+          language: body.language,
+          category: body.category,
+          components: body.components,
         },
       });
       await audit({
@@ -247,39 +203,27 @@ export async function POST(req: NextRequest): Promise<Response> {
         resourceType: "channel_session",
         resourceId: r.ctx.sessionId,
         requestId,
-        metadata: { name: corpo.name, language: corpo.language },
+        metadata: { name: body.name, language: body.language },
       });
     }
 
-    // Sincroniza sempre — inclusive depois de criar: a definição nasce em
-    // revisão, e o operador precisa VER que ela existe e está pendente. Sem
-    // isso ele criaria a mesma de novo, achando que não salvou.
+    // Always sync — even after creating: a definition is born in
+    // review, and the operator needs to SEE that it exists and is pending.
     const remotas = await adapter.templates.list({
       organizationId: r.ctx.orgId,
       sessionRef: r.ctx.sessionRef,
     });
     const admin = createAdminClient();
-    const agora = new Date().toISOString();
+    const now = new Date().toISOString();
 
-    // ─── SINCRONIZAR É ESPELHAR, NÃO SÓ ACRESCENTAR ──────────────────────────
-    //
-    // O laço abaixo faz `upsert` do que o provedor devolveu. Sozinho, ele nunca
-    // TIRA nada — e foi assim que uma instalação real ficou com os modelos de
-    // uma conta anterior listados sob o número novo: a linha da conexão foi
-    // reapontada para outra conta, e os modelos velhos seguiram ali, com o
-    // `waba_id` antigo, porque nada os apagava.
-    //
-    // Modelo aprovado pertence a uma conta ESPECÍFICA: usar um da conta errada
-    // é recusa certa da plataforma, com a tela dizendo "aprovado". Por isso o
-    // que não é desta conta sai — e só isso. Modelo desta conta que o provedor
-    // não devolveu FICA: a lista pode vir curta por erro transitório, e apagar
-    // por ausência trocaria um defeito visível por perda silenciosa.
-    const apagados = await limparModelosDeOutraConta(admin, {
+    // The loop below upserts what the provider returned. By itself, it never
+    // REMOVES anything — and that's how a real installation ended up with templates from …
+    const deletedCount = await clearOtherAccountTemplates(admin, {
       organizationId: r.ctx.orgId,
       sessionId: r.ctx.sessionId,
       accountId: r.ctx.sessionRef,
     });
-    if (apagados > 0) {
+    if (deletedCount > 0) {
       await audit({
         action: "template.deleted",
         actorUserId: r.ctx.userId,
@@ -287,7 +231,7 @@ export async function POST(req: NextRequest): Promise<Response> {
         resourceType: "channel_session",
         resourceId: r.ctx.sessionId,
         requestId,
-        metadata: { motivo: "conta_trocada", apagados },
+        metadata: { motivo: "conta_trocada", apagados: deletedCount },
       });
     }
 
@@ -297,10 +241,8 @@ export async function POST(req: NextRequest): Promise<Response> {
         {
           organization_id: r.ctx.orgId,
           channel_session_id: r.ctx.sessionId,
-          // A chave de unicidade herdada é `(org, waba_id, name, language)`. A
-          // conta do provider ocupa o lugar do waba porque é o que ela é: o id
-          // da conta na plataforma. O nome da coluna é da época em que só havia
-          // um canal; trocá-lo mexeria no caminho do outro, que funciona.
+          // The inherited uniqueness key is `(org, waba_id, name, language)`. The
+          // the provider account takes the place of the WABA because that's what it is:
           waba_id: r.ctx.sessionRef,
           name: t.name,
           language: t.language,
@@ -310,8 +252,8 @@ export async function POST(req: NextRequest): Promise<Response> {
           components: t.components,
           contract_hash: "",
           parameter_format: t.parameterFormat ?? "POSITIONAL",
-          synced_at: agora,
-          updated_at: agora,
+          synced_at: now,
+          updated_at: now,
         },
         { onConflict: "organization_id,waba_id,name,language" },
       );
@@ -326,8 +268,8 @@ export async function POST(req: NextRequest): Promise<Response> {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "erro";
     logger.error("[partner/templates] falhou", { detail: msg, requestId });
-    // A mensagem do provider CHEGA ao operador: é ela que distingue "nome
-    // inválido" de "conta sem permissão", e sem ela a tela diz só "falhou".
+    // The provider's message REACHES the operator: it distinguishes "invalid name"
+    // from "account lacks permission", and without it the screen only says "failed".
     return fail("upstream_error", msg, 502, { requestId });
   }
 }

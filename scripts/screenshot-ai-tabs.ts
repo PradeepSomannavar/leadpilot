@@ -1,8 +1,3 @@
-/**
- * Prova visual da aba de Credenciais (protocolo execução visível).
- * Loga como o admin do seed (com TOTP real) e fotografa as telas novas.
- * Uso: pnpm exec tsx scripts/screenshot-ai-tabs.ts <baseURL> <outDir>
- */
 import { chromium } from "@playwright/test";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -51,7 +46,7 @@ async function main() {
   await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await page.waitForURL(/\/login\/mfa/, { timeout: 20_000 });
   console.log("etapa: /login/mfa alcançado");
-  // Input OTP com auto-submit no onComplete — digitar via teclado, não fill().
+
   await page.locator("input").first().click();
   await page.keyboard.type(totp(secret), { delay: 60 });
   await page.waitForURL(/\/(app|onboarding)\//, { timeout: 30_000 });

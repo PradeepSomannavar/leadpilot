@@ -4,17 +4,17 @@ const mocks = vi.hoisted(() => ({
   audit: vi.fn(),
   headers: vi.fn(),
   loadAuthUser: vi.fn(),
-  escritaDeAdminOuRecusa: vi.fn(),
+  requireAdminWriteOrReject: vi.fn(),
   gravarPelaTela: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ headers: mocks.headers }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/auth/escritaDeAdminOuRecusa", () => ({
-  escritaDeAdminOuRecusa: mocks.escritaDeAdminOuRecusa,
+vi.mock("@/lib/auth/adminOuRejectionWrite", () => ({
+  requireAdminWriteOrReject: mocks.requireAdminWriteOrReject,
 }));
 vi.mock("@/lib/auth/server", () => ({ loadAuthUser: mocks.loadAuthUser }));
-vi.mock("@/lib/instalacao/config", () => ({ gravarPelaTela: mocks.gravarPelaTela }));
+vi.mock("@/lib/installation/config", () => ({ saveFromScreen: mocks.gravarPelaTela }));
 
 import { updateCustomBrandingCss } from "./updateCustomBrandingCss";
 
@@ -25,7 +25,7 @@ describe("updateCustomBrandingCss", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.headers.mockResolvedValue(new Headers({ "x-request-id": "req-test" }));
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({
+    mocks.requireAdminWriteOrReject.mockResolvedValue({
       ok: true,
       ctx: { user: ADMIN, platformAdmin: { scope: "full" } },
     });
@@ -33,60 +33,60 @@ describe("updateCustomBrandingCss", () => {
     mocks.gravarPelaTela.mockResolvedValue({ ok: true });
   });
 
-  it("recusa entrada que não é texto sem gravar", async () => {
-    const resultado = await updateCustomBrandingCss({ css: CSS } as never);
+  it("rejects non-text input without writing", async () => {
+    const result = await updateCustomBrandingCss({ css: CSS } as never);
 
-    expect(resultado.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("quem não pode gravar recebe a recusa, não a mensagem do validador", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden" });
+  it("users without write access receive the rejection, not the validator message", async () => {
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "forbidden" });
 
     for (const entrada of ["body { color: red; }", { css: CSS } as never]) {
       expect(await updateCustomBrandingCss(entrada)).toEqual({
         ok: false,
-        error: "Esta ação exige acesso completo à instalação.",
+        error: "This action requires full access to the installation.",
       });
     }
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("recusa escopo de plataforma insuficiente", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "forbidden_scope" });
+  it("rejects insufficient platform scope", async () => {
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "forbidden_scope" });
 
-    const resultado = await updateCustomBrandingCss(CSS);
+    const result = await updateCustomBrandingCss(CSS);
 
-    expect(resultado).toEqual({
+    expect(result).toEqual({
       ok: false,
-      error: "Esta ação exige acesso completo à instalação.",
+      error: "This action requires full access to the installation.",
     });
     expect(mocks.loadAuthUser).not.toHaveBeenCalled();
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("recusa sessão com dívida de verificação em duas etapas", async () => {
-    mocks.escritaDeAdminOuRecusa.mockResolvedValue({ ok: false, error: "mfa_required" });
+  it("rejects a session with pending two-step verification", async () => {
+    mocks.requireAdminWriteOrReject.mockResolvedValue({ ok: false, error: "mfa_required" });
 
-    const resultado = await updateCustomBrandingCss(CSS);
+    const result = await updateCustomBrandingCss(CSS);
 
-    expect(resultado).toEqual({ ok: false, error: "Confirme a verificação em duas etapas." });
+    expect(result).toEqual({ ok: false, error: "Confirm two-step verification." });
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("recusa alteração durante acompanhamento administrativo", async () => {
+  it("rejects changes during administrative support", async () => {
     mocks.loadAuthUser.mockResolvedValue({ support: { status: "active" } });
 
-    const resultado = await updateCustomBrandingCss(CSS);
+    const result = await updateCustomBrandingCss(CSS);
 
-    expect(resultado.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
   });
 
-  it("grava a folha validada e audita apenas metadados, não o CSS", async () => {
-    const resultado = await updateCustomBrandingCss({ claro: CSS, escuro: "" });
+  it("saves the validated stylesheet and audits only metadata, not CSS", async () => {
+    const result = await updateCustomBrandingCss({ claro: CSS, escuro: "" });
 
-    expect(resultado).toEqual({ ok: true });
+    expect(result).toEqual({ ok: true });
     expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS", CSS, {
       ehSegredo: false,
       ator: ADMIN.id,
@@ -103,35 +103,35 @@ describe("updateCustomBrandingCss", () => {
     expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(CSS);
   });
 
-  it("grava o tema escuro na chave dele, e as duas folhas no mesmo salvamento", async () => {
-    const ESCURO = ".card { background-color: #10261a; }";
+  it("saves the dark theme under its own key and both stylesheets in one save", async () => {
+    const DARK = ".card { background-color: #10261a; }";
 
-    expect(await updateCustomBrandingCss({ claro: CSS, escuro: ESCURO })).toEqual({ ok: true });
+    expect(await updateCustomBrandingCss({ claro: CSS, escuro: DARK })).toEqual({ ok: true });
 
     expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS", CSS, {
       ehSegredo: false,
       ator: ADMIN.id,
     });
-    expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS_DARK", ESCURO, {
+    expect(mocks.gravarPelaTela).toHaveBeenCalledWith("APP_CUSTOM_CSS_DARK", DARK, {
       ehSegredo: false,
       ator: ADMIN.id,
     });
-    // O escuro é auditado pelo NÚMERO de regras, nunca pelo texto.
+    // The dark stylesheet is audited by its RULE COUNT, never its text.
     expect(mocks.audit).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({ css_dark_rules: 1 }),
       }),
     );
-    expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(ESCURO);
+    expect(JSON.stringify(mocks.audit.mock.calls)).not.toContain(DARK);
   });
 
-  it("escuro inválido recusa o salvamento INTEIRO — o claro também não é gravado", async () => {
-    const resultado = await updateCustomBrandingCss({
+  it("an invalid dark theme rejects the ENTIRE save — the light theme is not saved either", async () => {
+    const result = await updateCustomBrandingCss({
       claro: CSS,
       escuro: ".card { position: fixed; }",
     });
 
-    expect(resultado.ok).toBe(false);
+    expect(result.ok).toBe(false);
     expect(mocks.gravarPelaTela).not.toHaveBeenCalled();
     expect(mocks.audit).not.toHaveBeenCalled();
   });

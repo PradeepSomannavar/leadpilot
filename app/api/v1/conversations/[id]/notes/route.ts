@@ -1,10 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * GET  /api/v1/conversations/[id]/notes — lista notas internas da conversa (nunca vai ao WhatsApp).
- * POST /api/v1/conversations/[id]/notes — cria nota interna (autor = user.id, org de authz).
- *
- * Ambos confirmam antes que a conversa pertence à org ativa (`.select("id").maybeSingle()`)
- * pra devolver 404 honesto em vez de vazar existência cross-org.
+ * GET  /api/v1/conversations/[id]/notes — lists internal conversation notes (never sent to WhatsApp).
+ * POST /api/v1/conversations/[id]/notes — creates an internal note (author = user.id, organization from authz).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -13,24 +10,19 @@ import { audit } from "@/lib/audit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import {
-  idsDeMencaoEstrutural,
-  mencaoAtingeUsuario,
-  textoLegivelDeMencao,
-  tokensDeMencao,
+  structuredMentionIds,
+  mentionTargetsUser,
+  readableMentionText,
+  mentionTokens,
 } from "@/lib/notifications/mentions";
 import { isMediaPathOwnedBy } from "@/lib/messaging/media/upload-validation";
 import { createNoteSchema } from "@/lib/schemas/notes";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
-// As três colunas de anexo (migration 0483) entram nos DOIS caminhos: sem elas
-// no SELECT o card da nota devolveria `undefined` em vez de `null` e o renderer
-// ligaria o anexo com um path inexistente. As duas da marca de retenção (9050,
-// #3756) pelo mesmo motivo, e com um a mais: o aviso só aparece se a tela
-// SOUBER que o anexo saiu por idade — sem elas no SELECT, a nota que perdeu o
-// anexo volta a ser indistinguível de uma nota que nunca teve.
+// The three attachment columns (migration 0483) are included in BOTH paths:
 const COLS =
   "id, conversation_id, body, created_by_user_id, created_by_name, created_at, media_storage_path, media_mime, media_size_bytes, media_expired_at, media_retention_days";
 
@@ -42,7 +34,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversation_notes" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org } = authz;
   const { id } = await params;
 
@@ -53,7 +45,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!conversation) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const { data, error } = await supabase
     .from("conversation_notes")
@@ -61,7 +53,7 @@ export async function GET(_req: NextRequest, { params }: RouteParams): Promise<R
     .eq("conversation_id", id)
     .eq("organization_id", org.orgId)
     .order("created_at", { ascending: true });
-  if (error) return fail("internal_error", "Erro ao listar notas.", 500, { requestId });
+  if (error) return fail("internal_error", "Error listing notes.", 500, { requestId });
   return ok(data ?? [], { requestId });
 }
 
@@ -72,7 +64,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "conversation_notes" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
   const { id } = await params;
 
@@ -83,27 +75,23 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     .eq("id", id)
     .eq("organization_id", org.orgId)
     .maybeSingle();
-  if (!conversation) return fail("not_found", t("Conversa não encontrada."), 404, { requestId });
+  if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
   const raw = await req.json().catch(() => null);
   const parsed = createNoteSchema.safeParse(raw);
   if (!parsed.success) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
     });
   }
 
-  // `anexo` é o trio que a rota de upload acabou de devolver. Ele NÃO é
-  // validado de novo aqui (mime/tamanho são da allowlist do upload, que já
-  // rodou com o arquivo na mão) — só a forma, pelo schema. `isMediaPathOwnedBy`
-  // é o corte de posse: um path fora de {org}/{conversa}/ não pode virar anexo
-  // de uma conversa que não é dele, nem que o cliente tenha agent.
-  const anexo = parsed.data.anexo;
-  if (anexo && !isMediaPathOwnedBy(anexo.storage_path, org.orgId, id)) {
-    return fail("validation_failed", t("Dados inválidos."), 422, {
+  // `anexo` is the trio just returned by the upload route.
+  const attachment = parsed.data.anexo;
+  if (attachment && !isMediaPathOwnedBy(attachment.storage_path, org.orgId, id)) {
+    return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
-      details: { anexo: ["anexo fora desta conversa."] },
+      details: { anexo: ["attachment outside this conversation."] },
     });
   }
 
@@ -115,17 +103,17 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
       body: parsed.data.body,
       created_by_user_id: user.id,
       created_by_name: user.full_name ?? null,
-      ...(anexo
+      ...(attachment
         ? {
-            media_storage_path: anexo.storage_path,
-            media_mime: anexo.media_mime,
-            media_size_bytes: anexo.media_size_bytes,
+            media_storage_path: attachment.storage_path,
+            media_mime: attachment.media_mime,
+            media_size_bytes: attachment.media_size_bytes,
           }
         : {}),
     })
     .select(COLS)
     .single();
-  if (error || !data) return fail("internal_error", "Erro ao criar nota.", 500, { requestId });
+  if (error || !data) return fail("internal_error", "Error creating note.", 500, { requestId });
 
   void audit({
     action: "conversation.note_added",
@@ -136,7 +124,7 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     requestId,
     metadata: { conversation_id: id },
   });
-  void emitirMencoesDaNota({
+  void emitNoteMentions({
     organizationId: org.orgId,
     conversationId: id,
     body: parsed.data.body,
@@ -145,30 +133,29 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
   return ok(data, { requestId, status: 201 });
 }
 
-async function emitirMencoesDaNota(input: {
+async function emitNoteMentions(input: {
   organizationId: string;
   conversationId: string;
   body: string;
   fromUserId: string;
 }): Promise<void> {
-  // DOIS caminhos, e a ordem deles importa: o ESTRUTURAL (gravado pelo
-  // autocompletar da #2372) carrega o id no corpo, então não depende de
-  // nome nenhum; o textual legado continua de pé para nota escrita à mão.
-  const estruturais = new Set(idsDeMencaoEstrutural(input.body));
-  const textuais = tokensDeMencao(input.body);
-  if (estruturais.size === 0 && textuais.length === 0) return;
+  // TWO paths, and their order matters: STRUCTURAL mentions (saved by the
+  // #2372 autocomplete) carry the ID in the body, so they do not depend on …
+  const structuralMentions = new Set(structuredMentionIds(input.body));
+  const textMentions = mentionTokens(input.body);
+  if (structuralMentions.size === 0 && textMentions.length === 0) return;
   const admin = createAdminClient();
   const { data: members } = await admin
     .from("user_organizations")
     .select("user_id")
     .eq("organization_id", input.organizationId)
     .is("revoked_at", null);
-  const ids = ((members ?? []) as Array<{ user_id: string }>).map((m) => m.user_id).filter((id) => id !== input.fromUserId);
-  // Legível ANTES de cortar: cortar o corpo cru poderia deixar meio token solto
-  // (`…(mencao:2f9c`) e a tela mostraria o escombro dele.
-  const preview = textoLegivelDeMencao(input.body.trim()).slice(0, 140);
+  const memberIds = ((members ?? []) as Array<{ user_id: string }>).map((member) => member.user_id).filter((memberId) => memberId !== input.fromUserId);
+  // Make it readable BEFORE truncating: cutting the raw body could leave half
+  // a token (`…(mencao:2f9c`) and the UI would show the debris.
+  const preview = readableMentionText(input.body.trim()).slice(0, 140);
 
-  const emitir = (userId: string) =>
+  const emit = (userId: string) =>
     admin.rpc("emit_event", {
       p_event_type: "user.mentioned",
       p_entity_kind: "conversation_note",
@@ -184,22 +171,30 @@ async function emitirMencoesDaNota(input: {
     });
 
   await Promise.all(
-    ids.map(async (userId) => {
-      // Estrutural: `userId` já veio da membership desta org, então o id no
-      // corpo só pode ser de alguém daqui — sem ida ao auth, sem olhar nome
-      // ou e-mail. É o caminho que notifica a PESSOA ESCOLHIDA e mais ninguém.
-      if (estruturais.has(userId.toLowerCase())) {
-        await emitir(userId);
+    memberIds.map(async (userId) => {
+      // Structural: `userId` came from this organization's membership, so the
+      // ID in the body can only refer to someone here — no auth lookup or name check …
+      if (structuralMentions.has(userId.toLowerCase())) {
+        await emit(userId);
         return;
       }
-      if (textuais.length === 0) return;
-      const { data: userRes } = await admin.auth.admin.getUserById(userId);
-      const u = userRes?.user;
-      if (!u?.email) return;
+      if (textMentions.length === 0) return;
+      const { data: userResult } = await admin.auth.admin.getUserById(userId);
+      const mentionedUser = userResult?.user;
+      if (!mentionedUser?.email) return;
       const fullName =
-        (typeof u.user_metadata?.full_name === "string" ? u.user_metadata.full_name : null) ?? null;
-      if (!mencaoAtingeUsuario(input.body, { id: userId, email: u.email, full_name: fullName })) return;
-      await emitir(userId);
+        (typeof mentionedUser.user_metadata?.full_name === "string"
+          ? mentionedUser.user_metadata.full_name
+          : null) ?? null;
+      if (
+        !mentionTargetsUser(input.body, {
+          id: userId,
+          email: mentionedUser.email,
+          full_name: fullName,
+        })
+      )
+        return;
+      await emit(userId);
     }),
   );
 }

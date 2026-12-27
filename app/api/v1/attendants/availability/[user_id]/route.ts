@@ -1,22 +1,5 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * PATCH /api/v1/attendants/availability/[user_id] — grava disponibilidade.
- *
- * Autz (spec 13 §5): o PRÓPRIO atendente muda a sua; manager+ muda de qualquer
- * membro da org. requireRole("agent") + checagem (user_id == auth.uid() OR
- * role>=manager). A RLS de attendant_availability (own OR manager) é backstop.
- *
- * Persistência do <AttendantStatusToggle> (spec 04 §8). A chave diz a INTENÇÃO
- * de quem atende ("estou de plantão"), e nada a desliga por conta própria: o
- * cron `attendant-heartbeat`, que marcava offline quem não pingasse em 15 min,
- * saiu no #720 — ele desligava justamente quem tinha acabado de se declarar
- * disponível. Quem limita o plantão passou a ser a jornada publicada, avaliada
- * na hora da pergunta (`estaDePlantao` em lib/routing/eligibility.ts); sem
- * jornada, a chave vale 24 horas.
- *
- * org_id de fonte confiável (activeOrg do cookie), NUNCA do body. Upsert por
- * unique(organization_id, user_id).
- */
+/** PATCH /api/v1/attendants/availability/[user_id] — updates availability. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -27,7 +10,7 @@ import { requireRole } from "@/lib/auth/require-role";
 import { roleAtLeast } from "@/lib/auth/types";
 import { availabilityPatchSchema, validateRequest } from "@/lib/schemas";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -46,7 +29,7 @@ export async function PATCH(
 
   const authz = await requireRole("agent", { requestId, resource: "attendant_availability" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org: activeOrg } = authz;
 
   const isSelf = targetUserId === authUser.id;
@@ -54,7 +37,7 @@ export async function PATCH(
   if (!isSelf && !isManager) {
     return fail(
       "forbidden_role",
-      t("Só o próprio atendente ou um manager pode alterar esta disponibilidade."),
+      t("Only the agent themselves or a manager can change this availability."),
       403,
       { requestId },
     );
@@ -75,8 +58,8 @@ export async function PATCH(
 
   const supabase = await createClient();
 
-  // Manager alterando outro: alvo tem que ser membro da org (evita linha órfã;
-  // a RLS permite manager inserir qualquer user_id da própria org).
+  // A manager editing another user: the target must be an organization member (prevents an orphan row;
+  // RLS allows a manager to insert any `user_id` in their own organization).
   if (!isSelf) {
     const { data: member, error: memberErr } = await supabase
       .from("user_organizations")
@@ -86,7 +69,7 @@ export async function PATCH(
       .is("revoked_at", null)
       .maybeSingle();
     if (memberErr) return fail("internal_error", memberErr.message, 500, { requestId });
-    if (!member) return fail("not_found", t("Atendente não encontrado na organização."), 404, { requestId });
+    if (!member) return fail("not_found", t("Agent not found in the organization."), 404, { requestId });
   }
 
   const now = new Date().toISOString();
@@ -98,17 +81,7 @@ export async function PATCH(
   if (input.is_available !== undefined) patch.is_available = input.is_available;
   if (input.capacity !== undefined) patch.capacity = input.capacity;
   if (input.schedule !== undefined) patch.schedule = input.schedule;
-  // ⚠️ AQUI ESCREVIA-SE `last_heartbeat_at = now`, e a coluna ficou.
-  //
-  // Ela se chama "último sinal de vida" e registrava, na verdade, o CLIQUE na
-  // chave — nunca houve emissor de presença nenhum no produto. Enquanto o cron
-  // de auto-offline existia, esse carimbo era o que o derrubava 15 min depois;
-  // com o cron fora, virou escrita que ninguém lê.
-  //
-  // Parou de ser escrita, e a coluna NÃO foi removida: se alguém construir um
-  // emissor de presença de verdade, ela é o lugar — e limpa, sem carimbos de
-  // clique se fingindo de batida. Remover pediria migration e fecharia essa
-  // porta enquanto a decisão está aberta (ver o PR do plantão).
+  // ⚠️ THIS USED TO WRITE `last_heartbeat_at = now`, and the column remained.
 
   const { data: row, error } = await supabase
     .from("attendant_availability")

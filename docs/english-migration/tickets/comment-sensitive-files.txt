@@ -1,0 +1,28 @@
+# Files whose COMMENTS are read by guard tests (tests/unit/*). The W0 cleanup left them untouched for that reason.
+# Translating their comments is allowed, but run the listed guard test afterwards and keep whatever it checks
+# (a column/function/view name, a marked line, an exemption reason). If the guard asserts Portuguese words, change
+# the guard and the comment in the same PR only if both files are in your scope; otherwise leave the comment.
+lib/channels/zernio/envelope.ts                     # cabecalho-do-envelope-zernio-descreve-o-schema
+tests/e2e/vps-fresh-onboarding.spec.ts              # e2e-cria-o-dono-que-a-spec-exige
+app/app/settings/tenant/_form.tsx                   # idioma-da-interface
+components/shell/Sidebar.tsx                        # idioma-da-interface
+components/inbox/ConversationHeader.tsx             # idioma-da-interface
+components/inbox/Composer.tsx                       # idioma-da-interface
+components/inbox/InboxFilters.tsx                   # idioma-da-interface
+lib/auth/server.ts                                  # idioma-da-interface, organizacao-ativa-e-deterministica
+lib/agent-engine/agent/followup-turn.ts             # seguranca-supressao-duplicata-e-desfecho-terminal
+lib/mcp/tools/conversations.ts                      # fila-tem-uma-definicao-so
+lib/agent-engine/agent/palavra-chave-do-gatilho.ts  # leitores-da-descricao-de-midia
+lib/agent-engine/edge/crm/send-message.ts           # leitores-da-descricao-de-midia
+lib/ai/voz/texto-falavel.ts                         # leitores-da-descricao-de-midia
+lib/messaging/media/escada-de-transcricao.ts        # leitores-da-descricao-de-midia
+lib/ai/log-invocation.ts                            # provedores-de-decisao-catraca
+app/api/v1/admin/dashboard/kpis/route.ts            # rpc-do-codigo-nasce-no-schema
+app/api/v1/agenda/google/callback/route.ts          # rpc-do-codigo-nasce-no-schema
+lib/ai/skills/package.ts                            # identificadores-que-cruzam-fronteira
+lib/lgpd/balde-de-sla.ts                            # lgpd-prazo-e-dia-civil
+lib/lgpd/contagem-do-prazo.ts                       # lgpd-prazo-e-dia-civil
+lib/agenda/ocupacao-externa.ts                      # ocupacao-do-google-vem-de-um-lugar-so
+app/api/v1/leads/_handler.ts                        # lead-audit-comentario-nao-promete-valor
+lib/leads/valores-audit.ts                          # lead-audit-comentario-nao-promete-valor
+lib/retencao/politica.ts                            # retencao-todo-piso-tem-dono

@@ -1,30 +1,18 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * PATCH/DELETE /api/v1/pipelines/[id]/stages/[stageId] — renomear, marcar
- * ganho/perda, reordenar e arquivar uma etapa.
- *
- * ⚠️ DELETE ARQUIVA, NÃO APAGA. `crm_leads_stage_id_fkey` é `ON DELETE RESTRICT`:
- * etapa com negócio não pode ser apagada — e não deveria mesmo, porque o
- * histórico dos negócios aponta para ela. Por isso a operação é arquivar, e por
- * isso arquivar exige destino para os negócios (`?destino=<id>`).
- *
- * ⚠️ AQUI SÓ HÁ TRANSPORTE. As regras e a ORDEM das escritas (que é o que os
- * índices únicos imediatos cobram) vivem em `lib/leads/stage-operations.ts`,
- * compartilhadas com o agente de IA — BRIEFING §3, Decisão 4.
- *
- * Auth: sessão por cookie, papel manager+. `organization_id` sai do JWT — nunca
- * do body nem da URL.
+ * PATCH/DELETE /api/v1/pipelines/[id]/stages/[stageId] — rename a stage,
+ * mark it won/lost, reorder it, or archive it.
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
 
-import { respostaDeRecusa } from "@/lib/api/recusa";
+import { rejectionResponse } from "@/lib/api/rejection";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { arquivarEtapa, atualizarEtapa } from "@/lib/leads/stage-operations";
+import { archiveStage, updateStage } from "@/lib/leads/stage-operations";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -33,10 +21,8 @@ interface RouteCtx {
 }
 
 /**
- * `depois_de` é o vizinho da ESQUERDA (`null` = primeira coluna), não um número
- * de posição: quem arrasta a coluna sabe onde ela caiu, não qual fração de
- * `position` isso vira. Mandar o número da tela duplicaria a conta que
- * `posicaoEntre` já faz — e as duas divergiriam no primeiro ajuste.
+ * `depois_de` identifies the neighbor on the LEFT (`null` = first column),
+ * not a numeric position:
  */
 const bodySchema = z
   .object({
@@ -44,30 +30,18 @@ const bodySchema = z
     is_won: z.boolean().optional(),
     is_lost: z.boolean().optional(),
     depois_de: z.string().min(1).nullable().optional(),
-    /**
-     * Probabilidade de ganho da etapa, 0–100 (migration 0426). `null` limpa a
-     * calibração — e a previsão passa a reportar a etapa no balde "sem
-     * probabilidade". O CHECK do banco é a rede de segurança; recusar aqui é
-     * para a mensagem sair em português, antes de tocar no banco.
-     */
+    /** Stage win probability, 0–100 (migration 0426). */
     win_probability: z.number().int().min(0).max(100).nullable().optional(),
-    /** Negócio que entra nesta etapa abre um aviso na Central (migration 0440). */
+    /** A deal entering this stage opens a notice in Central (migration 0440). */
     avisar_na_central: z.boolean().optional(),
     /**
-     * Janela de "esfriando" da etapa, em HORAS — a coluna
-     * `crm_stages.expected_duration_hours`, que o radar já lê
-     * (`resolveStageWindow`). `null` limpa e a etapa volta ao padrão de
-     * 24 h/72 h.
-     *
-     * 1 a 8760 inteiro (uma hora a um ano). A issue propõe um migration com
-     * `CHECK (between 1 and 8760)`, e ela é a parte 2 do escopo: a coluna hoje
-     * é `numeric` sem CHECK, então este Zod é a rede de segurança — recusar
-     * aqui é mandar a frase em português antes de tocar no banco.
+     * The stage's cooling window in HOURS — the
+     * `crm_stages.expected_duration_hours` column that Radar already reads.
      */
     expected_duration_hours: z.number().int().min(1).max(8760).nullable().optional(),
   })
   .strict()
-  .refine((b) => Object.keys(b).length > 0, { message: "Nada para alterar." });
+  .refine((b) => Object.keys(b).length > 0, { message: "Nothing to change." });
 
 export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const supportDenied = await requireSupportWrite();
@@ -76,7 +50,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "crm_stages" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
 
   const { id: pipelineId, stageId } = await ctx.params;
 
@@ -84,12 +58,12 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   try {
     json = await req.json();
   } catch {
-    return fail("invalid_request", t("Corpo não é JSON válido."), 400, { requestId });
+    return fail("invalid_request", t("Body is not valid JSON."), 400, { requestId });
   }
 
   const parsed = bodySchema.safeParse(json);
   if (!parsed.success) {
-    return fail("unprocessable_entity", t("Não entendi o que mudar nesta etapa."), 422, {
+    return fail("unprocessable_entity", t("I didn't understand what to change in this stage."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -97,7 +71,7 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
 
   const supabase = await createClient();
   try {
-    const { funil } = await atualizarEtapa(
+    const { funil: pipeline } = await updateStage(
       {
         supabase,
         organizationId: authz.org.orgId,
@@ -106,9 +80,9 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
       },
       { pipelineId, stageId, pedido: parsed.data },
     );
-    return ok(funil, { requestId });
+    return ok(pipeline, { requestId });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }
 
@@ -121,21 +95,21 @@ export async function DELETE(req: NextRequest, ctx: RouteCtx): Promise<Response>
   if (!authz.ok) return authz.response;
 
   const { id: pipelineId, stageId } = await ctx.params;
-  const destinoId = req.nextUrl.searchParams.get("destino");
+  const destinationId = req.nextUrl.searchParams.get("destino");
 
   const supabase = await createClient();
   try {
-    const { funil } = await arquivarEtapa(
+    const { funil: pipeline } = await archiveStage(
       {
         supabase,
         organizationId: authz.org.orgId,
         actor: { type: "user", id: authz.user.id, role: authz.org.role },
         requestId,
       },
-      { pipelineId, stageId, destinoId },
+      { pipelineId, stageId, destinoId: destinationId },
     );
-    return ok(funil, { requestId });
+    return ok(pipeline, { requestId });
   } catch (err) {
-    return respostaDeRecusa(err, requestId);
+    return rejectionResponse(err, requestId);
   }
 }

@@ -1,37 +1,32 @@
 /**
- * POST /api/v1/cobranca/assinatura/checkout — o botão "Assinar" (spec da
- * cobrança do revendedor §7b). As três fases moram em `lib/cobranca/checkout.ts`,
- * que o "Gerar link de pagamento" do dono também usa. Aqui: sessão, módulo,
- * `Idempotency-Key` e corpo. O e-mail do cliente no provedor é o do admin da
- * empresa (`emailDoAdminDaEmpresa`), como na porta do dono: quem clica pode ser o
- * dono, admin provisório da empresa que criou, e o e-mail fica no provedor.
- * Empresa suspensa também assina (o hub leva aqui). A org vem da sessão.
+ * POST /api/v1/cobranca/assinatura/checkout — the "Subscribe" button (reseller
+ * billing spec §7b).
  */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 import { z } from "zod";
 
-import { chaveDaRequisicao } from "@/lib/api/idempotency";
+import { requestKey } from "@/lib/api/idempotency";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { gerarLinkDePagamento } from "@/lib/cobranca/checkout";
-import { lerIntencaoDeContratacao } from "@/lib/cobranca/contratacao";
-import { emailDoAdminDaEmpresa } from "@/lib/cobranca/emails";
-import { urlDaContratacao, urlDoHub, urlDoPainelDaEmpresa } from "@/lib/cobranca/url";
+import { generatePaymentLink } from "@/lib/billing/checkout";
+import { readSubscriptionSignupIntent } from "@/lib/billing/contratacao";
+import { companyAdminEmail } from "@/lib/billing/emails";
+import { subscriptionSignupUrl, hubUrl, companyDashboardUrl } from "@/lib/billing/url";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
+import { isModuleEnabled } from "@/lib/installation/modules";
 import { logger } from "@/lib/logger";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-const corpoSchema = z.strictObject({
-  /** Só um destino nomeado (nunca uma URL livre: sem redirecionamento aberto). */
+const bodySchema = z.strictObject({
+  /** Only a named destination (never a free URL: no open redirect). */
   volta: z.enum(["hub", "contratacao"]).optional(),
-  /** Autoprosseguimento só com intenção auditada e revalidada nesta sessão/org. */
+  /** Auto-continuation only with an intent audited and revalidated in this session/org. */
   continuar_cadastro: z.boolean().optional(),
-  /** CPF ou CNPJ de quem paga, com ou sem máscara. Vai direto ao provedor e NÃO é guardado (spec §2.3, LGPD). */
+  /** CPF or CNPJ of the payer, with or without a mask. It goes straight to the provider and is NOT stored (spec §2.3, LGPD). */
   documento: z.string().max(32).optional(),
 });
 
@@ -42,52 +37,51 @@ export async function POST(req: NextRequest) {
   const authz = await requireRole("admin", { requestId, resource: "cobranca_assinaturas", permiteOrgSuspensa: true });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
-  const chave = chaveDaRequisicao(req);
-  if (chave !== null && !z.string().uuid().safeParse(chave).success) {
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  const idempotencyKey = requestKey(req);
+  if (idempotencyKey !== null && !z.string().uuid().safeParse(idempotencyKey).success) {
     return fail("validation_error", "Idempotency-Key deve ser UUID", 400, { requestId });
   }
-  const corpo = corpoSchema.safeParse(await req.json().catch(() => ({})));
-  if (!corpo.success) return fail("validation_failed", "Pedido inválido.", 400, { requestId, details: corpo.error.flatten() });
+  const parsedBody = bodySchema.safeParse(await req.json().catch(() => ({})));
+  if (!parsedBody.success) return fail("validation_failed", "Invalid request.", 400, { requestId, details: parsedBody.error.flatten() });
 
-  let planoDaIntencao: string | undefined;
-  if (corpo.data.continuar_cadastro === true) {
+  let intentPlanId: string | undefined;
+  if (parsedBody.data.continuar_cadastro === true) {
     try {
-      const intencao = await lerIntencaoDeContratacao(admin, authz.user.id, authz.org.orgId);
-      if (!intencao) return fail("state_conflict", "Confira seu plano e continue para o pagamento.", 409, { requestId });
-      planoDaIntencao = intencao.planoId;
+      const intent = await readSubscriptionSignupIntent(admin, authz.user.id, authz.org.orgId);
+      if (!intent) return fail("state_conflict", "Review your plan and continue to payment.", 409, { requestId });
+      intentPlanId = intent.planoId;
     } catch (e) {
       logger.warn("cobranca.checkout.intencao_indisponivel", { requestId, organizationId: authz.org.orgId, erro: e instanceof Error ? e.message : "desconhecido" });
-      return fail("unavailable", "Não foi possível retomar sua contratação. Tente novamente.", 503, { requestId });
+      return fail("unavailable", "We couldn't resume your subscription. Try again.", 503, { requestId });
     }
   }
 
   let email: string | null;
   try {
-    email = await emailDoAdminDaEmpresa(admin, authz.org.orgId);
+    email = await companyAdminEmail(admin, authz.org.orgId);
   } catch (e) {
-    // Só o código do PostgREST/Auth, nunca o endereço (`lib/cobranca/emails.ts`).
+    // Only the PostgREST/Auth code, never the address (`lib/billing/emails.ts`).
     logger.error("cobranca: admins da empresa ilegíveis no Assinar", {
       requestId,
       organizationId: authz.org.orgId,
       motivo: e instanceof Error ? e.message : "desconhecido",
     });
-    return fail("internal_error", "Não foi possível ler os administradores da empresa.", 500, { requestId });
+    return fail("internal_error", "We couldn't read the company's administrators.", 500, { requestId });
   }
 
-  const r = await gerarLinkDePagamento(admin, {
+  const r = await generatePaymentLink(admin, {
     orgId: authz.org.orgId,
-    documentoBruto: corpo.data.documento,
+    documentoBruto: parsedBody.data.documento,
     email,
-    // A intenção só PROVA o direito de continuar; a chave é a do clique
-    // (`lib/api/client.ts`). Fixar o nonce reaproveitaria por 7 dias a sessão
-    // de checkout que o provedor já expirou.
-    chaveIdempotencia: chave ?? randomUUID(),
-    urlDeVolta: corpo.data.volta === "contratacao" ? urlDaContratacao() : corpo.data.volta === "hub" ? urlDoHub() : urlDoPainelDaEmpresa(),
+    // The intent only PROVES the right to continue; the key is the one from the click
+    // (`lib/api/client.ts`).
+    chaveIdempotencia: idempotencyKey ?? randomUUID(),
+    urlDeVolta: parsedBody.data.volta === "contratacao" ? subscriptionSignupUrl() : parsedBody.data.volta === "hub" ? hubUrl() : companyDashboardUrl(),
     actorUserId: authz.user.id,
     requestId,
     comoDono: false,
-    planoEsperado: planoDaIntencao,
+    planoEsperado: intentPlanId,
   });
   if (r.ok) return ok({ url: r.url }, { requestId });
   return fail(r.code, r.message, r.status, {

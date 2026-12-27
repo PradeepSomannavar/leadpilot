@@ -1,29 +1,6 @@
 /**
- * GET /api/v1/voice/events — relay SSE do pareamento de chamada de voz pro
- * navegador (spec §4.2/§5.1). Escopo único: entregar o QR e o "pareado" da
- * tela de Configurações › Conexões. Status de LIGAÇÃO em andamento não passa
- * por aqui — isso é Supabase Realtime em `voice_calls`
- * (`hooks/voice/useVoiceCallSession.ts`), que já tem RLS por organização.
- *
- * Esta rota existe porque o WaCalls não devolve o QR na resposta do
- * `POST /api/sessions` (`lib/wacalls/client.ts`): ele empurra por SSE no
- * processo inteiro (`/api/events`, sem filtro por sessão). Filtramos aqui pela
- * sessão desta org antes de repassar — nunca vaza o QR de outra sessão
- * pareando ao mesmo tempo.
- *
- * ═══ A SESSÃO É RECONHECIDA PELO NOME, NÃO SÓ PELO ID DO BANCO ═══
- *
- * A tela abre esta stream ANTES de pedir o pareamento, e o `POST /api/sessions`
- * do upstream começa a emitir QR antes de a rota de pareamento gravar o id em
- * `channel_sessions`. Filtrar só pelo id do banco perdia esse primeiro QR por
- * construção. A versão anterior contornava com um passo "prepare_only" que só
- * registrava a sessão para este relay ter um id, e deixava o pareamento para um
- * segundo POST — que chamava o `/pair` do upstream, o que prendia o discador a
- * um cliente morto (ver `lib/wacalls/client.ts`). O broker emite `session-list` com
- * `name` na criação e antes de cada QR, e o nome é determinístico
- * (`nomeDaSessaoDeVoz`): é ele que diz "esta sessão é da organização desta
- * stream" no instante certo. O id do banco, quando existe, continua valendo —
- * as duas fontes SOMAM, nenhuma substitui a outra.
+ * GET /api/v1/voice/events — SSE relay of the voice call pairing to the
+ * browser (spec §4.2/§5.1). Single scope:
  */
 import { randomUUID } from "node:crypto";
 
@@ -33,9 +10,9 @@ import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { resolveWacallsSession } from "@/lib/wacalls/session";
 import { getWacallsClient } from "@/lib/wacalls/client";
-import { nomeDaSessaoDeVoz } from "@/lib/wacalls/nome-da-sessao";
+import { voiceSessionName } from "@/lib/wacalls/session-name";
 import { env } from "@/lib/env";
-import { comIdDaRequisicao } from "@/lib/api/wrappers";
+import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
@@ -55,20 +32,17 @@ export async function GET(): Promise<Response> {
   const { org: activeOrg } = authz;
 
   if (!getWacallsClient()) {
-    return comIdDaRequisicao(new Response(null, { status: 503 }), requestId);
+    return withRequestId(new Response(null, { status: 503 }), requestId);
   }
 
   const supabase = await createClient();
   const session = await resolveWacallsSession(supabase, activeOrg.orgId);
-  // Sem sessão ainda não é erro: é o primeiro pareamento, e a stream precisa
-  // estar aberta antes de a sessão existir. O nome fecha a lacuna.
-  const nossas = new Set<string>(session ? [session.wacallsSessionId] : []);
-  const nome = nomeDaSessaoDeVoz(activeOrg.orgId);
-  // A sessão cujo QR está na tela agora. "Venceu" só vale para ELA: o
-  // pareamento apaga a sessão anterior antes de criar a nova, e o WaCalls pode
-  // emitir `logged_out` para a que está sendo apagada — encerrar a stream por
-  // isso esconderia o QR novo que vem logo atrás.
-  let sessaoDoQrNaTela: string | null = null;
+  // No session yet is not an error: it is the first pairing, and the stream must
+  // be open before the session exists. The name closes the gap.
+  const ours = new Set<string>(session ? [session.wacallsSessionId] : []);
+  const sessionName = voiceSessionName(activeOrg.orgId);
+  // The session whose QR is on screen now. "Expired" only applies to IT:
+  let qrSessionOnScreen: string | null = null;
 
   const upstream = await fetch(`${env.WACALLS_API_BASE_URL}/api/events`, {
     headers: {
@@ -77,7 +51,7 @@ export async function GET(): Promise<Response> {
     },
   });
   if (!upstream.ok || !upstream.body) {
-    return comIdDaRequisicao(new Response(null, { status: 502 }), requestId);
+    return withRequestId(new Response(null, { status: 502 }), requestId);
   }
 
   const reader = upstream.body.getReader();
@@ -86,14 +60,8 @@ export async function GET(): Promise<Response> {
       const encoder = new TextEncoder();
       const decoder = new TextDecoder();
       let buf = "";
-      // Sem este primeiro byte, os headers desta resposta ficam retidos pelo
-      // Next até o corpo produzir ALGO — e o corpo só produz algo quando um
-      // evento do WaCalls casar com esta sessão. Como o pareamento (spec
-      // §5.1) só é disparado pelo NAVEGADOR depois que o `onopen` do
-      // `EventSource` confirma a stream aberta, as duas pontas ficavam
-      // esperando uma a outra: travamento medido, não hipotético. Comentário
-      // SSE (`:`) é ignorado por todo cliente EventSource e existe só para
-      // forçar o flush imediato dos headers.
+      // Without this first byte, this response's headers are held by
+      // Next until the body produces SOMETHING — and the body only produces something when an …
       controller.enqueue(encoder.encode(": conectado\n\n"));
       try {
         while (true) {
@@ -113,16 +81,16 @@ export async function GET(): Promise<Response> {
               continue;
             }
             if (ev["type"] === "session-list") {
-              const lista = Array.isArray(ev["sessions"])
+              const list = Array.isArray(ev["sessions"])
                 ? (ev["sessions"] as Array<Record<string, unknown>>)
                 : [];
-              for (const s of lista) {
-                if (s["name"] === nome && typeof s["id"] === "string") nossas.add(s["id"]);
+              for (const s of list) {
+                if (s["name"] === sessionName && typeof s["id"] === "string") ours.add(s["id"]);
               }
               continue;
             }
             if (ev["type"] !== "auth-state") continue;
-            if (typeof ev["sessionId"] !== "string" || !nossas.has(ev["sessionId"])) continue;
+            if (typeof ev["sessionId"] !== "string" || !ours.has(ev["sessionId"])) continue;
             const paired = ev["paired"] === true;
             const qr = typeof ev["qr"] === "string" ? ev["qr"] : null;
             if (paired) {
@@ -134,16 +102,12 @@ export async function GET(): Promise<Response> {
             if (qr) {
               const dataUrl = await QRCode.toDataURL(qr, { margin: 1, width: 320 });
               controller.enqueue(encoder.encode(sseLine({ type: "qr", dataUrl })));
-              sessaoDoQrNaTela = ev["sessionId"];
+              qrSessionOnScreen = ev["sessionId"];
               continue;
             }
-            // O whatsmeow encerrou o canal de QR sem leitura (`startPairing`,
-            // caso "timeout" → `setAuth(logged_out)`). Sem repassar isto, a tela
-            // mantinha o último QR — um código morto, que não faz nada ao ser
-            // escaneado. A sessão fica para trás sem QR; o próximo "Parear" a
-            // apaga e cria outra (ver a rota de pareamento). Só a sessão do QR
-            // exibido — ver `sessaoDoQrNaTela`.
-            if (ev["state"] === "logged_out" && ev["sessionId"] === sessaoDoQrNaTela) {
+            // whatsmeow closed the QR channel without a read (`startPairing`,
+            // "timeout" case → `setAuth(logged_out)`).
+            if (ev["state"] === "logged_out" && ev["sessionId"] === qrSessionOnScreen) {
               controller.enqueue(encoder.encode(sseLine({ type: "expired" })));
               controller.close();
               reader.cancel().catch(() => {});
@@ -153,25 +117,23 @@ export async function GET(): Promise<Response> {
         }
         controller.close();
       } catch {
-        // Erro no meio do laço (um QR que não codifica, um enqueue sobre
-        // stream já fechada) fecha a ponta do navegador — e precisa fechar a de
-        // cima também: sem isto a conexão com `/api/events` ficava aberta, sem
-        // leitor, e o WaCalls seguia com o assinante até o app reiniciar.
+        // An error in the middle of the loop (a QR that does not encode, an enqueue on
+        // an already closed stream) closes the browser end — and must close the …
         reader.cancel().catch(() => {});
         try {
           controller.close();
         } catch {
-          // stream já fechada — nada a fazer
+          // stream already closed — nothing to do
         }
       }
     },
     cancel() {
-      // O body está travado pelo reader; só ele consegue cancelar a conexão.
+      // The body is locked by the reader; only it can cancel the connection.
       reader.cancel().catch(() => {});
     },
   });
 
-  return comIdDaRequisicao(new Response(stream, {
+  return withRequestId(new Response(stream, {
     headers: {
       "Content-Type": "text/event-stream",
       "Cache-Control": "no-cache, no-transform",

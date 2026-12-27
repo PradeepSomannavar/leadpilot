@@ -102,7 +102,7 @@ comment on function public.fn_colegas_podem_mexer_na_agenda(uuid) is
 -- ⚠️ Recriar uma função a partir de uma cópia ANTIGA é exatamente como o portão
 -- some em silêncio — `create or replace` troca a definição inteira e não avisa o
 -- que sumiu. Quem vigia a classe inteira é
--- `tests/unit/mfa-nao-some-em-funcao-recriada.test.ts`, e é por isso que a linha
+-- `tests/unit/mfa-not-some-in-function-recreated.test.ts`, e é por isso que a linha
 -- do MFA está aqui, na mesma posição da definição em vigor: quem reescrever este
 -- corpo de novo encontra o portão no lugar onde ele estava.
 create or replace function public.fn_appointment_change_core(p_org uuid,p_id uuid,p_revision bigint,p_patch jsonb,p_remote boolean,p_base jsonb)

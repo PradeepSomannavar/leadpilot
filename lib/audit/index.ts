@@ -1,12 +1,6 @@
 /**
  * Append-only audit log writer. Fire-and-forget — failure must NEVER block the
  * primary mutation. Errors are surfaced via console.error (Sentry breadcrumb in prod).
- *
- * Schema source: docs/specs/01-spec-platform-base.md §2.5
- *   columns: organization_id, actor_user_id, actor_api_token_id,
- *            acting_as_platform_admin, actor_ip, actor_user_agent,
- *            action, resource_type, resource_id, request_id,
- *            bypassed_rls, metadata, created_at
  */
 import { createHash } from "node:crypto";
 
@@ -18,16 +12,7 @@ import type { AuditAction } from "./actions";
 export function isServiceRoleConfigured(): boolean {
   const key = env.SUPABASE_SERVICE_ROLE_KEY.trim();
   // NUNCA infira validade pelo comprimento. O Supabase emitia só JWT (200+
-  // caracteres) — daí o `length > 50` original — e passou a emitir também a
-  // chave curta `sb_secret_...` (~41 caracteres), que esse corte rejeitava
-  // mesmo sendo uma chave real e funcional. O comprimento nunca foi a
-  // resposta certa, era um proxy frágil para "isso parece um JWT" que quebra
-  // toda vez que o formato do terceiro muda. A pergunta real é só "tem
-  // chave de verdade?": ausência (string vazia) ou placeholder explícito são
-  // os únicos "não". Erra para o lado de "tenho a chave" — tentar e falhar
-  // alto é melhor que degradar em silêncio (que foi o efeito real do bug:
-  // login/convite/atribuição em massa falhando ou perdendo dado sem
-  // explicação, com a chave real configurada).
+  // caracteres) — daí o `length > 50` original — e passou a emitir também a …
   return key.length > 0 && !key.startsWith("PLACEHOLDER");
 }
 
@@ -51,9 +36,7 @@ interface AuditEntry {
 export async function audit(entry: AuditEntry): Promise<void> {
   try {
     // Prefer service-role admin (bypasses RLS, works for unauthenticated audit
-    // events like login_failed). Fall back to user-scoped client when service
-    // role is missing in dev — RLS policy `audit_log_insert_tenant_member` has
-    // null qual so authenticated users can insert their own audit rows.
+    // events like login_failed).
     const client = isServiceRoleConfigured() ? createAdminClient() : await createClient();
     let supportMetadata: Record<string, unknown> = {};
     try {
@@ -143,15 +126,7 @@ export async function audit(entry: AuditEntry): Promise<void> {
   }
 }
 
-/**
- * O mesmo fato de plataforma registrado na auditoria de N organizações, num único insert de N
- * linhas. Existe para a remoção de uma extensão: cada organização desligada precisa ver em
- * `/app/audit` por que o guia sumiu, e N chamadas a `audit()` seriam N idas ao banco.
- *
- * Não resolve contexto de suporte, porque o único emissor é ação de plataforma, que a guarda de
- * rota já proíbe durante o acompanhamento de suporte. A falha segue a doutrina: não bloqueia a
- * mutação e é reportada como a de `audit()`.
- */
+
 export async function auditForOrganizations(
   entry: Omit<AuditEntry, "organizationId" | "actorAuthSessionId">,
   organizationIds: readonly string[],
@@ -181,13 +156,7 @@ export async function auditForOrganizations(
   }
 }
 
-/**
- * Falha de audit não bloqueia a mutação (por doutrina), mas TEM que ser
- * barulhenta em algum lugar — senão a trilha de auditoria pode parar inteira
- * sem ninguém perceber. Foi exatamente o que aconteceu: TODA chamada de
- * ferramenta MCP falhava ao auditar ("invalid input syntax for type uuid") e o
- * único sinal era um console.error dentro do contêiner.
- */
+
 function reportAuditFailure(
   message: string,
   entry: Pick<AuditEntry, "action" | "resourceType" | "organizationId">,

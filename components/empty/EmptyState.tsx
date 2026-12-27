@@ -47,11 +47,6 @@ export function EmptyState({
   primary,
   secondary,
 }: EmptyStateProps) {
-  // A tradução mora AQUI, no ponto de render, e não em `variants.tsx`: as
-  // variantes são chamadas de função com texto literal, e envolvê-las uma a uma
-  // deixaria a próxima variante nova sem tradução por esquecimento. Aqui todas
-  // passam pelo mesmo lugar — e `t()` devolve a chave intacta para as que ainda
-  // não têm entrada, então nenhuma variante piora.
   const t = useT();
   return (
     <div className="flex flex-col items-center justify-center py-16 text-center">

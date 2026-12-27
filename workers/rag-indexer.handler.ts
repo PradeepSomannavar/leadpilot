@@ -1,9 +1,4 @@
-/**
- * Adapter that exposes `rag-indexer` to the event_log dispatcher.
- *
- * Kept separate from the worker pipeline file so unit tests can import
- * `processRagIndexer` directly without pulling in the dispatcher registry.
- */
+/** Adapter that exposes `rag-indexer` to the event_log dispatcher. */
 
 import type { EventHandler } from "@/lib/event-log/dispatcher";
 import { processRagIndexer } from "@/workers/rag-indexer";

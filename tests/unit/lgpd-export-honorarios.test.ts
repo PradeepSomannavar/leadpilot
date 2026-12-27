@@ -1,10 +1,3 @@
-/**
- * ADR-0002 D8 (achado da revisão do PR #1578): todo módulo com dados declara a
- * sua seção de export, mesmo sem estar na cascata de redação — honorários não
- * tem texto livre sobre a pessoa (é parâmetro financeiro e calendário), então
- * `tests/unit/lgpd-exporta-o-que-redige.test.ts` (que deriva a lista do que se
- * REDIGE) nunca cobriria esta lacuna. Este arquivo prova a seção diretamente.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mock = vi.hoisted(() => ({ admin: vi.fn() }));
@@ -17,7 +10,7 @@ type Row = Record<string, unknown>;
 const ORG = "tenant-a";
 const CONTACT = "contact-a";
 const LEAD = "lead-a";
-const CONTRATO = "contrato-a";
+const CONTRACT = "contrato-a";
 const request = {
   organizationId: ORG,
   requestId: "export-1",
@@ -25,10 +18,10 @@ const request = {
   externalCustomerId: null,
 };
 let rows: Record<string, Row[]>;
-/** 42P01 só para as duas tabelas do módulo — simula instalação sem o módulo. */
-let moduloDesinstalado: boolean;
-/** Erro de leitura que NÃO é "tabela inexistente" numa das tabelas do módulo. */
-let falhaDeLeitura: string | null;
+
+let moduleDesinstalado: boolean;
+
+let failureOfReading: string | null;
 
 class ReadQuery {
   columns = "";
@@ -70,11 +63,11 @@ class ReadQuery {
     return this.execute().then(resolve, reject);
   }
   async execute() {
-    if (falhaDeLeitura === this.table) {
+    if (failureOfReading === this.table) {
       return { data: null, error: { code: "57014", message: "canceling statement due to statement timeout" } };
     }
     if (
-      moduloDesinstalado &&
+      moduleDesinstalado &&
       (this.table === "honorarios_contratos" || this.table === "honorarios_parcelas")
     ) {
       return { data: null, error: { code: "42P01", message: "relation does not exist" } };
@@ -96,11 +89,11 @@ class ReadQuery {
 }
 
 beforeEach(() => {
-  moduloDesinstalado = false;
-  falhaDeLeitura = null;
+  moduleDesinstalado = false;
+  failureOfReading = null;
   rows = {
     organizations: [
-      { id: ORG, legal_name: "Escritório Teste", display_name: "Teste", dpo_email: null },
+      { id: ORG, legal_name: "Escritório Teste", display_name: "Test", dpo_email: null },
     ],
     contacts: [
       {
@@ -126,7 +119,7 @@ beforeEach(() => {
     ],
     honorarios_contratos: [
       {
-        id: CONTRATO,
+        id: CONTRACT,
         organization_id: ORG,
         lead_id: LEAD,
         modelo: "fixo",
@@ -140,7 +133,7 @@ beforeEach(() => {
       {
         id: "parcela-a",
         organization_id: ORG,
-        contrato_id: CONTRATO,
+        contrato_id: CONTRACT,
         numero: 1,
         vencimento: "2026-10-01",
         valor_cents: 250000,
@@ -152,35 +145,32 @@ beforeEach(() => {
   mock.admin.mockReturnValue({ from: (table: string) => new ReadQuery(table) });
 });
 
-describe("LGPD: honorários no pedido de acesso (ADR-0002 D8)", () => {
-  it("entrega o contrato do titular e o calendário de parcelas dele", async () => {
+describe("LGPD: fees for access request (ADR-0002 D8)", () => {
+  it("delivers the holder's contract and his installment schedule", async () => {
     const payload = await collectExportData(request);
     expect(payload.honorarios_contratos).toEqual([
-      expect.objectContaining({ id: CONTRATO, lead_id: LEAD, modelo: "fixo" }),
+      expect.objectContaining({ id: CONTRACT, lead_id: LEAD, modelo: "fixo" }),
     ]);
     expect(payload.honorarios_parcelas).toEqual([
-      expect.objectContaining({ id: "parcela-a", contrato_id: CONTRATO, numero: 1 }),
+      expect.objectContaining({ id: "parcela-a", contrato_id: CONTRACT, numero: 1 }),
     ]);
   });
 
-  it("módulo não instalado (42P01) → seção vazia, export não quebra, sem log de ruído", async () => {
-    moduloDesinstalado = true;
+  it("module not installed (42P01) → empty section, export does not break, no noise log", async () => {
+    moduleDesinstalado = true;
     const payload = await collectExportData(request);
     expect(payload.honorarios_contratos).toEqual([]);
     expect(payload.honorarios_parcelas).toEqual([]);
-    // 42P01 aqui é o estado ESPERADO (módulo não instalado), não uma falha de
-    // leitura — logar isso como warn a cada export poluiria o sinal de quem
-    // vigia o log procurando defeito de verdade.
     expect(logger.warn).not.toHaveBeenCalled();
   });
 
-  it("sem titular, ou titular sem lead: seção vazia e nenhuma consulta ao módulo", async () => {
+  it("without holder, or holder without lead: empty section and no query to the module", async () => {
     const payload = await collectExportData({ ...request, contactId: null });
     expect(payload.honorarios_contratos).toEqual([]);
     expect(payload.honorarios_parcelas).toEqual([]);
   });
 
-  it("contrato de outro lead do mesmo titular não some, mas de outro titular nunca aparece", async () => {
+  it("contract from another lead from the same holder does not disappear, but from another lead it never appears", async () => {
     rows.honorarios_contratos = [
       ...(rows.honorarios_contratos ?? []),
       {
@@ -195,12 +185,12 @@ describe("LGPD: honorários no pedido de acesso (ADR-0002 D8)", () => {
       },
     ];
     const payload = await collectExportData(request);
-    expect(payload.honorarios_contratos.map((c) => c.id)).toEqual([CONTRATO]);
+    expect(payload.honorarios_contratos.map((c) => c.id)).toEqual([CONTRACT]);
   });
   it.each(["honorarios_contratos", "honorarios_parcelas"])(
-    "módulo instalado e %s ilegível → o export falha e é retentado, nunca sai incompleto como se fosse completo",
-    async (tabela) => {
-      falhaDeLeitura = tabela;
+    "module installed and %s unreadable → the export fails and is retried, it never comes out incomplete as if it were complete",
+    async (tableLocal) => {
+      failureOfReading = tableLocal;
       await expect(collectExportData(request)).rejects.toThrow(/honorarios_.*_load_failed/);
     },
   );

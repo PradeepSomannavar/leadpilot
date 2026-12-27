@@ -1,19 +1,16 @@
 /**
- * POST /api/v1/cobranca/assinatura/sincronizar — "Já paguei" e a volta do
- * checkout (`?voltou=1`), spec §7b.4 e §7d.5. Relê o provedor pela MESMA
- * `sincronizar` do sinal e do cron: quem pagou e está suspensa volta aqui, na
- * hora. Uma releitura a cada 30 s por empresa — o mesmo custo que o coalescer
- * dá a um sinal forjado.
+ * POST /api/v1/cobranca/assinatura/sincronizar — "I already paid" and the checkout
+ * return (`?voltou=1`), spec §7b.4 and §7d.5.
  */
 import { randomUUID } from "node:crypto";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";
 import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { sincronizar } from "@/lib/cobranca/sincronizar";
+import { synchronize } from "@/lib/billing/sync";
 import { requireSupportWrite } from "@/lib/impersonate/support";
-import { moduloLigado } from "@/lib/instalacao/modulos";
-import { ehOperante } from "@/lib/organizacao/operante";
+import { isModuleEnabled } from "@/lib/installation/modules";
+import { isOperating } from "@/lib/organization/operante";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -25,33 +22,33 @@ export async function POST() {
   const authz = await requireRole("admin", { requestId, resource: "cobranca_assinaturas", permiteOrgSuspensa: true });
   if (!authz.ok) return authz.response;
   const admin = createAdminClient();
-  if (!(await moduloLigado(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
+  if (!(await isModuleEnabled(admin, "cobranca"))) return fail("not_found", "Not found", 404, { requestId });
   const orgId = authz.org.orgId;
 
-  const taxa = await checkRateLimit(`cobranca-sincronizar:${orgId}`, 1, 30);
-  if (!taxa.allowed) {
-    return fail("rate_limited", "Aguarde alguns segundos para conferir de novo.", 429, { requestId, headers: { "Retry-After": "30" } });
+  const rate = await checkRateLimit(`cobranca-sincronizar:${orgId}`, 1, 30);
+  if (!rate.allowed) {
+    return fail("rate_limited", "Wait a few seconds to check again.", 429, { requestId, headers: { "Retry-After": "30" } });
   }
-  const r = await sincronizar(admin, orgId);
-  if (r.tipo === "isenta") return fail("not_found", "Sua empresa não tem plano de cobrança.", 404, { requestId });
+  const r = await synchronize(admin, orgId);
+  if (r.tipo === "isenta") return fail("not_found", "Your company has no billing plan.", 404, { requestId });
   if (r.tipo === "falhou" && !r.transitorio) {
-    // Chave inválida ou leitura inválida é do dono do sistema: esperar não resolve.
-    return fail("provedor_recusou", "O provedor de pagamento recusou a conferência. Fale com quem administra o sistema.", 502, { requestId });
+    // An invalid key or invalid read belongs to the system owner: waiting does not solve it.
+    return fail("provedor_recusou", "The payment provider refused the check. Talk to whoever administers the system.", 502, { requestId });
   }
   if (r.tipo === "falhou") {
-    return fail("provedor_indisponivel", "Não conseguimos falar com o provedor de pagamento agora. Tente de novo em alguns minutos.", 503, { requestId });
+    return fail("provedor_indisponivel", "We can't reach the payment provider right now. Try again in a few minutes.", 503, { requestId });
   }
-  const [linha, org] = await Promise.all([
+  const [subscriptionRow, org] = await Promise.all([
     admin.from("cobranca_assinaturas").select("estado, assinaturas_vivas").eq("organization_id", orgId).maybeSingle(),
     admin.from("organizations").select("status").eq("id", orgId).maybeSingle(),
   ]);
-  if (linha.error || org.error) return fail("internal_error", "Não foi possível ler a situação.", 500, { requestId });
-  const lida = linha.data as { estado: string; assinaturas_vivas: number } | null;
+  if (subscriptionRow.error || org.error) return fail("internal_error", "Couldn't read the status.", 500, { requestId });
+  const subscription = subscriptionRow.data as { estado: string; assinaturas_vivas: number } | null;
   return ok(
     {
-      estado: lida?.estado ?? null,
-      assinaturas_vivas: lida?.assinaturas_vivas ?? 0,
-      org_operante: ehOperante((org.data as { status?: string } | null)?.status),
+      estado: subscription?.estado ?? null,
+      assinaturas_vivas: subscription?.assinaturas_vivas ?? 0,
+      org_operante: isOperating((org.data as { status?: string } | null)?.status),
     },
     { requestId },
   );

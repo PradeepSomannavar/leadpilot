@@ -14,7 +14,7 @@
 -- É o anti-pattern nº 6 do CLAUDE.md ("jsonb lock-in: UI lê path direto sem
 -- schema central"), que estava proibido POR ESCRITO e aconteceu assim mesmo —
 -- porque proibição em texto não gera atrito no teclado. Daí o invariante que
--- acompanha esta migration (tests/invariants/evidencia-jsonb-chaves.test.ts):
+-- acompanha esta migration (tests/invariants/evidence-jsonb-keys.test.ts):
 -- ele falha alto no dia em que alguém acrescentar chave de um lado só.
 --
 -- As duas partes cobrem promessas DIFERENTES do cenário 15:

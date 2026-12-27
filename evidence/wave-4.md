@@ -1,92 +1,92 @@
-# Wave 4 — CORE 4 · a próxima ação sobe para o card · 2026-07-25
+# Wave 4 — CORE 4 · next action moves up to card · 2026-07-25
 
-**Placar final: 17 verdes · 0 vermelhos · 0 bloqueados.**
+**Final score: 17 green · 0 red · 0 blocked.**
 
 | | |
 |---|---|
-| Carimbo | `HEAD=feaf5be`, oito dependências declaradas, **todas limpas** |
-| Aparato | `tests/capture-wave-4-cenarios.ts` |
-| Apoio | `tests/ataque-sonda-ambiguo.ts` (ataque à sonda do caso ambíguo) |
+| Stamp | `HEAD=feaf5be`, eight dependencies declared, **all clean** |
+| Apparatus | `tests/capture-wave-4-scenarios.ts` |
+| Support | `tests/ataque-probe-ambiguo.ts` (ambiguous case probe attack) |
 
-## O aparato foi escrito ANTES do código
+## The apparatus was written BEFORE the code
 
-Não por cerimônia. Um aparato escrito depois tende a descrever **o que o código
-faz**; escrito antes, descreve **o que o contrato exige**. A diferença apareceu
-exatamente nos dois critérios que ninguém lembraria de pedir depois: a recusa
-como sinal (13.c) e a autorização vencida (13.e).
+Not for ceremony. A device written later tends to describe what the code
+do**; written before, describes **what the contract requires**. The difference appeared
+exactly on the two criteria that no one would remember to ask for later: the refusal
+as a sign (13.c) and the expired authorization (13.e).
 
-## Os critérios
+## The criteria
 
-| # | Verificação | Prova |
+| # | Verification | Proof |
 |---|---|---|
-| 0 | existe caso REAL de demonstração? | mede o banco antes de construir qualquer coisa |
-| 13.a | a faixa mostra a proposta e os **dois** botões | ![card com a proposta](wave-4-13a-card-com-proposta.png) |
-| 13.b | **Aprovar** executa e a timeline registra | ator humano, motivo legível, sem identificador cru ![timeline da aprovação](wave-4-13b-timeline-aprovacao.png) |
-| 13.c | **Ignorar** TAMBÉM registra — a recusa é sinal | ![timeline da recusa](wave-4-13c-timeline-recusa.png) |
-| 13.d | uma ação, **um** card | contato com 2 negócios abertos ![um contato, dois negócios](wave-4-13d-um-contato-dois-negocios.png) |
-| 13.e | autorização vencida é **recusada** (409) | ![autorização vencida](wave-4-13e-autorizacao-vencida.png) |
-| 14 | lead sem proposta mostra o estado normal | ![card sem proposta](wave-4-14-card-sem-proposta.png) |
+| 0 | Is there a REAL demonstration case? | measure the bench before building anything |
+| 13.a | the banner shows the proposal and the **two** buttons | ![card with the proposal](wave-4-13a-card-with-proposal.png) |
+| 13.b | **Approve** executes and the timeline records | human actor, legible motif, no raw identifier ![approval timeline](wave-4-13b-timeline-approval.png) |
+| 13.c | **Ignore** ALSO registers — refusal is a sign | ![refusal timeline](wave-4-13c-timeline-rejection.png) |
+| 13.d | one action, **one** card | contact with 2 open businesses ![one contact, two businesses](wave-4-13d-one-contact-two-deals.png) |
+| 13.e | Expired authorization is **refused** (409) | ![authorization expired](wave-4-13e-expired-authorization.png) |
+| 14 | lead without proposal shows normal status | ![card without proposal](wave-4-14-card-without-proposal.png) |
 
 ## O que o aparato recusa medir
 
-- **Verde vazio.** 13.d ("aparece em no máximo um card") e 14.c ("card sem
-  proposta não tem botões") são asserções de **ausência**: passariam sozinhas num
-  board que não renderiza proposta nenhuma. Ficam BLOQUEADAS enquanto 13.a não
-  provar que a faixa existe.
-- **Caso indistinguível.** Os dois negócios do caso 13.d nascem com
-  `last_activity_at` **distintos**. Com empate, "não aparece em lugar nenhum"
-  também satisfaria o critério — e o teste passaria sem separar implementação
-  certa de implementação preguiçosa.
-- **Perna positiva ausente.** O cenário 14 só conta depois de provar que o card
-  tem título, valor e dono: *"não tem travessão"* é trivialmente verdade num card
-  que não renderizou.
-- **Clique por posição.** Os botões são achados pelo **nome acessível**. Inverter
-  a ordem de Aprovar e Ignorar faria um teste posicional aprovar quando queria
-  recusar — e continuar verde.
+- **Empty green.** 13.d ("appears on at most one card") and 14.c ("card without
+proposal has no buttons") are assertions of **absence**: they would pass alone in a
+board that does not render any proposal. They are BLOCKED while 13.a is not
+prove that the track exists.
+- **Indistinguishable case.** The two businesses in case 13.d are born with
+`last_activity_at` **distinct**. With a tie, "it doesn't appear anywhere"
+would also satisfy the criterion — and the test would pass without separating implementation
+certain of lazy implementation.
+- **Positive leg missing.** Scenario 14 only counts after proving that the card
+has title, value and owner: *"no dash"* is trivially true on a card
+which did not render.
+- **Click by position.** Buttons are found by **accessible name**. Reverse
+the Approve and Ignore order would make a positional test pass when it wanted
+refuse — and remain green.
 
-## Os dois vermelhos desta wave foram MEUS
+## The two reds in this wave were MINE
 
-Registrados porque são o modo de falha que mais deveria preocupar: **o
-instrumento apontando o dedo para quem construiu**.
+Recorded because they are the failure mode that should concern us most: **the
+instrument pointing a finger at its own builder**.
 
-1. **A regex sem o flag de caixa** reprovou um botão `Descartar` correto.
-2. **O 13.e reprovou o produto por um estado que o produto não produz.** Eu
-   trocava a próxima ação com `update` direto na tabela; depois do bloco de
-   identidade, quem carrega a proposta é `next_action_seq`, e ela só avança no
-   escritor único — de propósito, porque do lado do banco *"escreveu o mesmo valor
-   de novo"* é indistinguível de *"não escreveu"*. Meu SQL mudava o texto e
-   deixava a seq parada: para o servidor nada tinha mudado, e ele aprovou certo.
+1. **The regex without the box flag** disapproved a correct `Descartar` button.
+2. **13.e disapproved the product for a condition that the product does not produce.** I
+changed the next action with `update` directly in the table; after the block
+identity, the person carrying the proposal is `next_action_seq`, and it only advances in the
+single writer — on purpose, because on the bank's side *"he wrote the same amount
+again"* is indistinguishable from *"did not write"*. My SQL changed the text and
+left the sequence at a standstill: for the server nothing had changed, and he approved it.
 
-> Observação que sai daí, e não é vermelho: o invariante *"texto mudou ⇒ seq
-> mudou"* é sustentado por **convenção** (escritor único), não pelo banco.
-> Qualquer escrita direta quebra a trava em silêncio, e o modo de falha é
-> executar ação que o humano não autorizou.
+> Observation that comes from there, and is not red: the invariant *"text changed ⇒ seq
+> changed"* is supported by **convention** (single writer), not the database.
+> Any direct write breaks the lock silently, and the failure mode is
+> perform action that the human did not authorize.
 
-## O caso da demonstração evaporava
+## The demonstration case evaporated
 
-A interseção "contato com `next_action`" × "negócio aberto" oscilou 0 → 1 → 1 → 0
-entre rodadas. **Recurso que passa no teste e some do board não está entregue.**
+The intersection "contact with `next_action`" × "open business" fluctuated 0 → 1 → 1 → 0
+between rounds. **Resource that passes the test and disappears from the board is not delivered.**
 O seed passou a garantir o caso, e conferi a regra dele nas **duas** pernas —
-porque *"a 2ª execução semeia 0"* também seria verdade num seed que nunca escreve:
+because *"the 2nd execution seeds 0"* would also be true in a seed that never writes:
 
 | perna | resultado |
 |---|---|
-| pus uma sentinela na proposta e rodei o seed | sentinela intacta, nada semeado |
-| zerei a proposta e rodei de novo | semeou 1 |
+| I put a sentinel on the proposal and ran the seed | sentinel intact, nothing sown |
+| I reset the proposal and ran again | sowed 1 |
 
-## Ataque à sonda do caso ambíguo
+## Attack on ambiguous case probe
 
-O **escopo** da sonda estava certo: ela acha a linha pelo título do item e
-verifica o rótulo do tipo — strings diferentes, de lugares diferentes.
+The **scope** of the probe was right: it finds the line by the item title and
+checks the type label — different strings, from different places.
 
-O furo era de **procedência**: a contagem de avisos era lida só *depois* de abrir
-o board, sem leitura "antes". Ela respondia *"existe aviso para este contato?"*,
-não *"o board acabou de criar um"*. Plantei um aviso à mão, sem empate nenhum e
-sem rodar código de produção — e as quatro asserções fecharam 4/4.
+The hole was **original**: the warning count was only read *after* opening
+the board, without reading "before". She replied *"is there a notice for this contact?"*,
+no *"the board just created one"*. I planted a notice by hand, without any ties and
+without running production code — and the four assertions closed 4/4.
 
-## Escopo do que este placar afirma
+## Scope of what this scoreboard states
 
-Cenários 13 e 14 **no board**. O bloco 4.5 (o tipo de `LeadContext`) foi coberto
-por mutação, que é de outra natureza — não passa pela tela: omitir o campo dá
-`TS2741`, atribuir `undefined` dá `TS2322`, e o teste do produtor cai de 4/4 para
-1 reprovado quando o produtor devolve `null` sempre.
+Scenarios 13 and 14 **on the board**. Block 4.5 (the type of `LeadContext`) has been covered
+by mutation, which is of another nature — does not pass through the screen: omitting the field gives
+`TS2741`, assigning `undefined` gives `TS2322`, and the producer test drops from 4/4 to
+1 failed when the producer always returns `null`.

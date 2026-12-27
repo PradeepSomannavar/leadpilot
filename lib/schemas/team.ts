@@ -1,12 +1,6 @@
-/**
- * EPIC-09 Team & Permissions — Zod schemas for invite, accept, role change, and api token.
- *
- * Roles are stored as `text` with a check constraint (not enum) on
- * `user_organizations.role` per project doctrine — keep this list in sync
- * with the DB constraint when adding/removing roles.
- */
+/** EPIC-09 Team & Permissions — Zod schemas for invite, accept, role change, and api token. */
 import { z } from "zod";
-import { interfaceSettingsSchema, interfaceTemDestino } from "@/lib/navigation/interface";
+import { interfaceSettingsSchema, interfaceHasDestination } from "@/lib/navigation/interface";
 
 export const ROLES = ["viewer", "agent", "manager", "admin"] as const;
 export type Role = (typeof ROLES)[number];
@@ -20,8 +14,8 @@ export const inviteMemberSchema = z.object({
           role: z.enum(ROLES),
           interface_settings: interfaceSettingsSchema.optional(),
         })
-        .refine((v) => !v.interface_settings || interfaceTemDestino(v.interface_settings, v.role), {
-          message: "Selecione ao menos uma área permitida ao papel.",
+        .refine((v) => !v.interface_settings || interfaceHasDestination(v.interface_settings, v.role), {
+          message: "Select at least one area allowed for the role.",
           path: ["interface_settings"],
         }),
     )
@@ -30,29 +24,17 @@ export const inviteMemberSchema = z.object({
 });
 export type InviteMemberInput = z.infer<typeof inviteMemberSchema>;
 
-/**
- * Criar a pessoa SEM convite (#3876): a senha provisória é gerada pelo
- * SERVIDOR (`gerarSenhaProvisoria`) e devolvida uma vez; o corpo não carrega
- * senha nenhuma: quem administra não escolhe (nem reaproveita) a senha de
- * outra pessoa.
- *
- * `.strict()`: um `password` no corpo é recusado, não ignorado — cliente antigo
- * que ainda manda a senha descobre na hora que ela não vale.
- *
- * `interface_settings` segue a regra do convite (`interfaceTemDestino`): papel
- * sem nenhuma área permitida abriria uma conta que não abre nada.
- */
 export const createTeamUserSchema = z
   .object({
-    full_name: z.string().trim().min(2, "Informe o nome da pessoa").max(120),
-    email: z.string().email("Email inválido"),
+    full_name: z.string().trim().min(2, "Enter the person's name").max(120),
+    email: z.string().email("Invalid email"),
     role: z.enum(ROLES),
     interface_settings: interfaceSettingsSchema.optional(),
   })
   .strict()
-  .refine((v) => !v.interface_settings || interfaceTemDestino(v.interface_settings, v.role), {
+  .refine((v) => !v.interface_settings || interfaceHasDestination(v.interface_settings, v.role), {
     path: ["interface_settings"],
-    message: "Selecione ao menos uma área permitida ao papel.",
+    message: "Select at least one area allowed for the role.",
   });
 export type CreateTeamUserInput = z.infer<typeof createTeamUserSchema>;
 

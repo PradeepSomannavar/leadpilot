@@ -6,8 +6,7 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-/** As ações em lote da Inbox — o mesmo discriminante da rota (#2484, F1). */
-export type AcaoEmLote =
+export type BulkAction =
   | "close"
   | "archive"
   | "mark-read"
@@ -15,8 +14,7 @@ export type AcaoEmLote =
   | "reactivate-bot"
   | "transfer";
 
-/** Uma linha do relatório por item, como a rota devolve. */
-export interface ResultadoDoItem {
+export interface ItemResult {
   id: string;
   feito: boolean;
   codigo?: string;
@@ -24,50 +22,35 @@ export interface ResultadoDoItem {
   request_id?: string;
 }
 
-/** O relatório inteiro da chamada em lote. */
-export interface RelatorioDoLote {
-  acao: AcaoEmLote;
+export interface BulkReport {
+  acao: BulkAction;
   teto: number;
   total: number;
   feitos: number;
   recusados: number;
-  resultados: ResultadoDoItem[];
+  resultados: ItemResult[];
 }
 
 interface BulkArgs {
   ids: string[];
-  action: AcaoEmLote;
-  /** Só na transferência: membro agent+ da org de destino. */
+  action: BulkAction;
   to_user_id?: string;
   reason?: string;
 }
 
-/**
- * A camada de lote da Inbox: UMA chamada para N conversas (#2484, fatia F1).
- *
- * A rota é uma só (`POST /api/v1/conversations/bulk`); o hook espelha o
- * discriminante dela. Nada de permissão, organização ou auditoria aqui — cada
- * item é resolvido pelo handler da própria conversa, e o que volta é o
- * relatório por item.
- *
- * O toast de sucesso CONTA os dois lados: um lote pela metade não é sucesso
- * nem erro, e quem clicou precisa saber quantas conversas sobraram por fazer
- * — com o motivo de cada recusa, que a rota já manda traduzido.
- */
 export function useBulkConversations() {
   const qc = useQueryClient();
   const t = useT();
 
   return useMutation({
     mutationFn: (args: BulkArgs) =>
-      apiClient.post<{ data: RelatorioDoLote }>("/api/v1/conversations/bulk", {
+      apiClient.post<{ data: BulkReport }>("/api/v1/conversations/bulk", {
         action: args.action,
         ids: args.ids,
         ...(args.to_user_id ? { to_user_id: args.to_user_id } : {}),
         ...(args.reason ? { reason: args.reason } : {}),
       }),
     onError: (err) => {
-      // 403/422 da CHAMADA (sem permissão, acima do teto): o lote nem começou.
       showApiError(err);
     },
     onSuccess: (res, args) => {
@@ -75,34 +58,30 @@ export function useBulkConversations() {
       qc.invalidateQueries({ queryKey: ["conversations"] });
       qc.invalidateQueries({ queryKey: ["conversation-counts"] });
 
-      const recusados = r.resultados.filter((x) => !x.feito);
-      // O verbo do relatório concorda em NÚMERO (#2990). Ele era fixo no plural, e
-      // a barra escrevia "1 conversas fechadas" e "1 fechadas, 1 recusadas" na tela.
-      // Número 1 leva o singular dos dois lados — a mesma régua do lote de contatos
-      // (#2913), e as chaves singulares seguem o gênero de "conversa".
-      const fechamento = args.action === "close";
-      const participio = (n: number): string =>
-        fechamento
+      const refused = r.resultados.filter((x) => !x.feito);
+      const closure = args.action === "close";
+      const participle = (n: number): string =>
+        closure
           ? n === 1
-            ? t("fechada")
-            : t("fechadas")
+            ? t("closed")
+            : t("closed")
           : n === 1
-            ? t("atualizada")
-            : t("atualizadas");
-      if (recusados.length === 0) {
+            ? t("updated")
+            : t("updated");
+      if (refused.length === 0) {
         toast.success(
           r.feitos === 1
-            ? fechamento
-              ? t("1 conversa fechada.")
-              : t("1 conversa atualizada.")
-            : `${r.feitos} ${t("conversas")} ${participio(r.feitos)}.`,
+            ? closure
+              ? t("1 conversation closed.")
+              : t("1 conversation updated.")
+            : `${r.feitos} ${t("conversations")} ${participle(r.feitos)}.`,
         );
         return;
       }
-      const feitos = `${r.feitos} ${participio(r.feitos)}`;
-      const recusas = `${recusados.length} ${recusados.length === 1 ? t("recusada") : t("recusadas")}`;
-      toast.warning(`${feitos}, ${recusas}.`, {
-        description: recusados.map((x) => x.motivo ?? x.codigo ?? t("Recusada.")).join(" · "),
+      const completed = `${r.feitos} ${participle(r.feitos)}`;
+      const refusals = `${refused.length} ${refused.length === 1 ? t("rejected") : t("rejected")}`;
+      toast.warning(`${completed}, ${refusals}.`, {
+        description: refused.map((x) => x.motivo ?? x.codigo ?? t("Rejected.")).join(" · "),
       });
     },
   });

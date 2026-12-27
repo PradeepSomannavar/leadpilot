@@ -1,10 +1,4 @@
-/**
- * GET /api/v1/audit — list audit log entries for the active organization.
- *
- * Auth: cookie session, role manager+ (or platform admin).
- * Filters: actor_id, action (substring), resource_type, from, to, cursor, limit.
- * Pagination: keyset over (created_at DESC, id DESC).
- */
+/** GET /api/v1/audit — list audit log entries for the active organization. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -12,7 +6,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
 import { auditQuerySchema, decodeAuditCursor, encodeAuditCursor } from "@/lib/schemas/audit";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -24,13 +18,13 @@ export async function GET(req: NextRequest): Promise<Response> {
     allowPlatformAdmin: "leitura",
   });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { org: activeOrg } = authz;
 
   const params = Object.fromEntries(new URL(req.url).searchParams.entries());
   const parsed = auditQuerySchema.safeParse(params);
   if (!parsed.success) {
-    return fail("validation_failed", t("Query inválida."), 422, {
+    return fail("validation_failed", t("Invalid query."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -56,7 +50,7 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (q.cursor) {
     const c = decodeAuditCursor(q.cursor);
-    if (!c) return fail("invalid_cursor", t("Cursor inválido."), 400, { requestId });
+    if (!c) return fail("invalid_cursor", t("Invalid cursor."), 400, { requestId });
     // (created_at, id) < (cursor.created_at, cursor.id) — keyset DESC
     query = query.or(
       `created_at.lt.${c.created_at},and(created_at.eq.${c.created_at},id.lt.${c.id})`,

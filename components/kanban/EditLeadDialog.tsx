@@ -19,23 +19,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { useEditLead } from "@/hooks/kanban/useUpdateLead";
 import type { Lead } from "@/lib/types/leads";
 import { updateLeadSchema, type UpdateLeadInput } from "@/lib/schemas/leads";
-import { MOEDA_PADRAO, parseReaisToCents, simboloDaMoeda } from "@/lib/money";
+import { DEFAULT_CURRENCY, parseCurrencyToCents, currencySymbol } from "@/lib/money";
 import { ContactTagsEditor } from "@/components/inbox/ContactTagsEditor";
-import { lerRecorrenciaDoFormulario } from "@/lib/leads/valor-recorrente";
-import { EcoDoValor } from "./EcoDoValor";
+import { readFormRecurrence } from "@/lib/leads/value-recorrente";
+import { ValueEcho } from "./ValueEco";
 
-/**
- * As etiquetas do negócio SAÍRAM deste formulário (#2979): quem as edita é o
- * `ContactTagsEditor`, que grava na hora em `crm_leads.tags`. Manter um
- * `tagsRaw` aqui seria pior do que redundância — "Salvar" reenviaria a lista
- * carregada na abertura do diálogo e DESFARIA em silêncio a etiqueta que a
- * pessoa acabou de criar no editor.
- */
 interface FormShape {
   title: string;
   description: string;
   valueReais: string;
-  /** Mensalidade e duração do contrato (fatia 1 da #3602), em texto. */
   valorRecorrenteReais: string;
   recorrenciaMeses: string;
   expected_close_date: string;
@@ -53,17 +45,14 @@ function centsToReais(cents: number | null | undefined): string {
   return (cents / 100).toFixed(2).replace(".", ",");
 }
 
-/** Duração em meses como texto (`null` = sem prazo, que é o campo vazio). */
-function mesesComoTexto(meses: number | null | undefined): string {
-  return meses === null || meses === undefined ? "" : String(meses);
+function monthsAsText(months: number | null | undefined): string {
+  return months === null || months === undefined ? "" : String(months);
 }
 
 export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) {
   const t = useT();
   const org = useActiveOrg();
-  // A moeda do negócio JÁ GRAVADO vence: trocar a moeda da empresa não
-  // reescreve o que nasceu antes, e o cartão e o dossiê mostram a persistida.
-  const moedaDoValor = lead.currency ?? org?.currency ?? MOEDA_PADRAO;
+  const currencyOfValue = lead.currency ?? org?.currency ?? DEFAULT_CURRENCY;
   const edit = useEditLead(pipelineId);
 
   const form = useForm<FormShape>({
@@ -72,7 +61,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
       description: lead.description ?? "",
       valueReais: centsToReais(lead.value_cents),
       valorRecorrenteReais: centsToReais(lead.recurring_value_cents),
-      recorrenciaMeses: mesesComoTexto(lead.recurring_months),
+      recorrenciaMeses: monthsAsText(lead.recurring_months),
       expected_close_date: lead.expected_close_date ?? "",
     },
   });
@@ -84,7 +73,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
         description: lead.description ?? "",
         valueReais: centsToReais(lead.value_cents),
         valorRecorrenteReais: centsToReais(lead.recurring_value_cents),
-        recorrenciaMeses: mesesComoTexto(lead.recurring_months),
+        recorrenciaMeses: monthsAsText(lead.recurring_months),
         expected_close_date: lead.expected_close_date ?? "",
       });
     }
@@ -95,37 +84,28 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
     const reais = values.valueReais.trim();
     let valueCents: number | null = null;
     if (reais.length > 0) {
-      // A MESMA moeda que o rótulo do campo mostra ao lado («Valor ($)»): é ela
-      // que decide se a vírgula é decimal ou separador de milhar (#3331).
-      valueCents = parseReaisToCents(reais, moedaDoValor);
+      valueCents = parseCurrencyToCents(reais, currencyOfValue);
       if (valueCents === null) {
-        form.setError("valueReais", { message: t("Valor inválido") });
+        form.setError("valueReais", { message: t("Invalid value") });
         return;
       }
     }
 
-    // O RECORRENTE vai SEMPRE neste formulário, como o valor único: o diálogo
-    // manda o formulário inteiro, e é isso que faz apagar o campo LIMPAR a
-    // mensalidade (o `null` explícito é o "não tem mais"). A leitura é a régua
-    // compartilhada com a criação e com o dossiê.
-    // Apagar a mensalidade de um negócio que a TINHA leva a duração junto: é a
-    // regra 1 do trio, a mesma do servidor (`recorrenciaParaGravar`). Duração
-    // digitada num negócio que nunca teve mensalidade segue sendo recusa.
-    const apagouAMensalidade =
+    const deletedAMonthlyFee =
       lead.recurring_value_cents != null && values.valorRecorrenteReais.trim() === "";
-    const leitura = lerRecorrenciaDoFormulario(
+    const read = readFormRecurrence(
       values.valorRecorrenteReais,
-      apagouAMensalidade ? "" : values.recorrenciaMeses,
-      moedaDoValor,
+      deletedAMonthlyFee ? "" : values.recorrenciaMeses,
+      currencyOfValue,
     );
-    if (!leitura.ok) {
-      form.setError(leitura.campo === "valor" ? "valorRecorrenteReais" : "recorrenciaMeses", {
+    if (!read.ok) {
+      form.setError(read.campo === "valor" ? "valorRecorrenteReais" : "recorrenciaMeses", {
         message:
-          leitura.motivo === "valor_invalido"
-            ? t("Valor inválido")
-            : leitura.motivo === "duracao_invalida"
-              ? t("Duração inválida")
-              : t("Informe a mensalidade para usar a duração"),
+          read.motivo === "valor_invalido"
+            ? t("Invalid value")
+            : read.motivo === "duracao_invalida"
+              ? t("Invalid duration")
+              : t("Enter the monthly fee to use the duration"),
       });
       return;
     }
@@ -134,14 +114,14 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
       title: values.title.trim(),
       description: values.description.trim() ? values.description.trim() : null,
       value_cents: valueCents,
-      ...leitura.trio,
+      ...read.trio,
       expected_close_date: values.expected_close_date || null,
     };
 
     const parsed = updateLeadSchema.safeParse(patch);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      toast.error(first?.message ?? t("Dados inválidos"));
+      toast.error(first?.message ?? t("Invalid data"));
       return;
     }
 
@@ -150,7 +130,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
         leadId: lead.id,
         patch: parsed.data as UpdateLeadInput,
       });
-      toast.success(t("Negócio atualizado"));
+      toast.success(t("Deal updated"));
       onOpenChange(false);
     } catch {
       // toast already shown
@@ -161,14 +141,14 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{t("Editar negócio")}</DialogTitle>
+          <DialogTitle>{t("Edit deal")}</DialogTitle>
           <DialogDescription>
-            {t("Atualize os campos. Mover de etapa ou marcar ganho/perdido tem opções próprias.")}
+            {t("Update the fields. Moving between stages or marking won/lost has its own options.")}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
           <div className="space-y-2">
-            <Label htmlFor="title">{t("Título")}</Label>
+            <Label htmlFor="title">{t("Title")}</Label>
             <Input
               id="title"
               {...form.register("title", { required: true, minLength: 2 })}
@@ -176,22 +156,20 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="description">{t("Descrição")}</Label>
+            <Label htmlFor="description">{t("Description")}</Label>
             <Textarea id="description" rows={3} {...form.register("description")} />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
-              {/* O rótulo segue a moeda do NEGÓCIO (a organização é a reserva):
-                  `R$` em duro mentia para quem opera em euro. */}
-              <Label htmlFor="valueReais">{t("Valor")} ({simboloDaMoeda(moedaDoValor)})</Label>
+              <Label htmlFor="valueReais">{t("Value")} ({currencySymbol(currencyOfValue)})</Label>
               <Input
                 id="valueReais"
                 inputMode="decimal"
                 placeholder="0,00"
                 {...form.register("valueReais")}
               />
-              <EcoDoValor control={form.control} moeda={moedaDoValor} />
+              <ValueEcho control={form.control} moeda={currencyOfValue} />
               {form.formState.errors.valueReais && (
                 <p className="text-xs text-error-fg">
                   {form.formState.errors.valueReais.message}
@@ -199,7 +177,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="expected_close_date">{t("Fechamento previsto")}</Label>
+              <Label htmlFor="expected_close_date">{t("Expected close date")}</Label>
               <Input
                 id="expected_close_date"
                 type="date"
@@ -208,13 +186,10 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
             </div>
           </div>
 
-          {/* A MENSALIDADE (fatia 1 da #3602): o negócio de setup + mensalidade
-              aparece com os dois valores no card, e este é o lugar de mudá-los.
-              Apagar o valor recorrente limpa periodicidade e duração junto. */}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-2">
               <Label htmlFor="valorRecorrenteReais">
-                {t("Valor recorrente (mensal)")} ({simboloDaMoeda(moedaDoValor)})
+                {t("Recurring value (monthly)")} ({currencySymbol(currencyOfValue)})
               </Label>
               <Input
                 id="valorRecorrenteReais"
@@ -222,9 +197,9 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
                 placeholder="0,00"
                 {...form.register("valorRecorrenteReais")}
               />
-              <EcoDoValor
+              <ValueEcho
                 control={form.control}
-                moeda={moedaDoValor}
+                moeda={currencyOfValue}
                 campo="valorRecorrenteReais"
               />
               {form.formState.errors.valorRecorrenteReais && (
@@ -234,11 +209,11 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="recorrenciaMeses">{t("Duração (meses)")}</Label>
+              <Label htmlFor="recorrenciaMeses">{t("Duration (months)")}</Label>
               <Input
                 id="recorrenciaMeses"
                 inputMode="numeric"
-                placeholder={t("sem prazo")}
+                placeholder={t("no end date")}
                 {...form.register("recorrenciaMeses")}
               />
               {form.formState.errors.recorrenciaMeses && (
@@ -250,12 +225,7 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
           </div>
 
           <div className="space-y-2">
-            {/* A etiqueta do NEGÓCIO (#2979): o MESMO editor do Inbox, gravando
-                na OUTRA caixa — `crm_leads.tags` por `PATCH /api/v1/leads/{id}`,
-                nunca o perfil do contato (`lib/types/leads.ts`). Ele grava na
-                hora, como no Inbox; por isso este formulário não carrega mais
-                o campo de texto livre que substituía a lista inteira. */}
-            <p className="text-sm font-medium">{t("Tags do negócio")}</p>
+            <p className="text-sm font-medium">{t("Deal tags")}</p>
             <ContactTagsEditor
               entityType="lead"
               entityId={lead.id}
@@ -272,10 +242,10 @@ export function EditLeadDialog({ open, onOpenChange, lead, pipelineId }: Props) 
               onClick={() => onOpenChange(false)}
               disabled={edit.isPending}
             >
-              {t("Cancelar")}
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={edit.isPending}>
-              {edit.isPending ? t("Salvando…") : t("Salvar")}
+              {edit.isPending ? t("Saving…") : t("Save")}
             </Button>
           </DialogFooter>
         </form>

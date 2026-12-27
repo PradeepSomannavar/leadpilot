@@ -1,23 +1,14 @@
-/**
- * /team/accept-invite/[token] — public route (added to PUBLIC_PATHS).
- *
- * Behavior matrix:
- *  - Invalid/expired token         → render error
- *  - Unauthenticated user          → render CTA → /login?next=...
- *  - Authenticated, email mismatch → render mismatch + sign-out CTA
- *  - Authenticated, email match    → form posts to Server Action which inserts
- *                                    membership and redirects to /app/inbox
- */
+/** /team/accept-invite/[token] — public route (added to PUBLIC_PATHS). */
 import Link from "next/link";
 
 import { verifyInviteToken } from "@/lib/auth/invite-token";
 import { authRateLimited, AUTH_LIMITS } from "@/lib/auth/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 import { AcceptInviteForm } from "./AcceptInviteForm";
-import { IdiomaProvider } from "@/lib/i18n/IdiomaProvider";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
+import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import type { Idioma } from "@/lib/i18n/idiomas";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -29,30 +20,24 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   const { token } = await params;
 
   // Rota pública, fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá,
-  // então resolve o idioma direto, como `admin/forbidden/page.tsx`. Buscado
-  // ANTES do teto de tentativas e da validação do token porque toda ramificação
-  // abaixo (inclusive as de erro) precisa do mesmo idioma — quem ainda não tem
-  // conta cai no ramo sem `user` e usa o `Accept-Language` do navegador antes
-  // do padrão (`idiomaDoVisitante`).
+  // então resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const idioma = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   // O gargalo de enumeração é AQUI, não no aceite: a rota é pública e cada
-  // GET testa um token. Sem teto, varrer o espaço de tokens sai de graça
-  // (issue #64). Barrar antes de verificar mantém a resposta indistinguível
-  // entre token válido e inválido para quem está varrendo.
+  // GET testa um token.
   if (await authRateLimited("invite_accept", null, AUTH_LIMITS.invite_accept)) {
     return (
       <Shell idioma={idioma}>
-        <h1 className="text-xl font-semibold">{t("Muitas tentativas")}</h1>
+        <h1 className="text-xl font-semibold">{t("Too many attempts")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Aguarde alguns minutos e abra o link do convite de novo.")}
+          {t("Wait a few minutes and open the invitation link again.")}
         </p>
       </Shell>
     );
@@ -63,10 +48,10 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   if (!payload) {
     return (
       <Shell idioma={idioma}>
-        <h1 className="text-xl font-semibold">{t("Convite inválido ou expirado")}</h1>
+        <h1 className="text-xl font-semibold">{t("Invalid or expired invitation")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {t(
-            "Este link não é válido ou já passou da janela de 24h. Peça um novo convite ao admin do tenant.",
+            "This link isn't valid or the 24-hour window has already passed. Ask the tenant admin for a new invitation.",
           )}
         </p>
       </Shell>
@@ -77,11 +62,11 @@ export default async function AcceptInvitePage({ params }: PageProps) {
     const next = encodeURIComponent(`/team/accept-invite/${token}`);
     return (
       <Shell idioma={idioma}>
-        <h1 className="text-xl font-semibold">{t("Você foi convidado")}</h1>
+        <h1 className="text-xl font-semibold">{t("You've been invited")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Use o e-mail")} <strong>{payload.email}</strong>{" "}
+          {t("Use the email")} <strong>{payload.email}</strong>{" "}
           {t(
-            "para entrar na equipe que convidou você. Se ainda não tem conta, crie a sua. Se já tem, entre com ela.",
+            "to join the team that invited you. If you don't have an account yet, create one. If you already do, sign in with it.",
           )}
         </p>
         <div className="mt-4 flex flex-col items-stretch gap-3">
@@ -95,13 +80,13 @@ export default async function AcceptInvitePage({ params }: PageProps) {
             href={`/signup?invite=${encodeURIComponent(token)}`}
             className="inline-block rounded-md bg-primary px-4 py-2 text-center text-sm font-medium text-primary-foreground"
           >
-            {t("Criar minha conta")}
+            {t("Create my account")}
           </Link>
           <Link
             href={`/login?next=${next}`}
             className="text-center text-sm underline underline-offset-4"
           >
-            {t("Já tenho conta? Entrar")}
+            {t("Already have an account? Sign in")}
           </Link>
         </div>
       </Shell>
@@ -112,18 +97,18 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   if (userEmail !== payload.email.trim().toLowerCase()) {
     return (
       <Shell idioma={idioma}>
-        <h1 className="text-xl font-semibold">{t("Email não corresponde")}</h1>
+        <h1 className="text-xl font-semibold">{t("Email doesn't match")}</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {t("Você está logado como")} <strong>{user.email}</strong>,{" "}
-          {t("mas o convite foi enviado para")} <strong>{payload.email}</strong>.{" "}
-          {t("Saia e faça login com o email correto.")}
+          {t("You're logged in as")} <strong>{user.email}</strong>,{" "}
+          {t("but the invitation was sent to")} <strong>{payload.email}</strong>.{" "}
+          {t("Log out and log in with the correct email.")}
         </p>
         <form action="/api/auth/signout" method="post" className="mt-4">
           <button
             type="submit"
             className="rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent"
           >
-            {t("Sair")}
+            {t("Log out")}
           </button>
         </form>
       </Shell>
@@ -132,20 +117,18 @@ export default async function AcceptInvitePage({ params }: PageProps) {
 
   return (
     <Shell idioma={idioma}>
-      <h1 className="text-xl font-semibold">{t("Aceitar convite")}</h1>
+      <h1 className="text-xl font-semibold">{t("Accept invitation")}</h1>
       <p className="mt-2 text-sm text-muted-foreground">
-        {t("Você foi convidado para entrar como")} <strong>{payload.role}</strong>.{" "}
-        {t("Confirme abaixo para ativar seu acesso.")}
+        {t("You've been invited to join as")} <strong>{payload.role}</strong>.{" "}
+        {t("Confirm below to activate your access.")}
       </p>
-      <AcceptInviteForm token={token} label={t("Aceitar convite")} pendingLabel={t("Confirmando…")} failureLabel={t("Não foi possível aceitar este convite. Ele pode ter vencido ou seu acesso foi revogado. Peça um novo link ao administrador.")} planLimitLabel={t("A empresa que te convidou atingiu o limite de pessoas do plano. Avise quem te convidou.")} />
+      <AcceptInviteForm token={token} label={t("Accept invitation")} pendingLabel={t("Confirming…")} failureLabel={t("Couldn't accept this invitation. It may have expired or your access was revoked. Ask the admin for a new link.")} planLimitLabel={t("The company that invited you has reached the plan's people limit. Let whoever invited you know.")} />
     </Shell>
   );
 }
 
 // Toda ramificação passa por aqui, então é aqui que o idioma chega ao
-// `IdiomaProvider` — o único que acerta o `lang` do documento (ver
-// `admin/forbidden/page.tsx`). Sem ele, o convite em espanhol saía com
-// `lang="pt-BR"`, na primeira tela que o convidado vê.
+// `IdiomaProvider` — o único que acerta o `lang` do documento (ver …
 function Shell({ idioma, children }: { idioma: Idioma; children: React.ReactNode }) {
   return (
     <IdiomaProvider locale={idioma}>

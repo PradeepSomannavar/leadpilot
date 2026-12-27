@@ -17,7 +17,7 @@ export function PlatformAdminsClient() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t("Platform Admins")}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          {t("Administradores com acesso privilegiado à plataforma")}
+          {t("Administrators with privileged access to the platform")}
         </p>
       </div>
 
@@ -29,7 +29,7 @@ export function PlatformAdminsClient() {
         <PlatformAdminsTableSkeleton />
       ) : isError ? (
         <div className="flex items-center justify-center rounded-lg border py-12 text-sm text-muted-foreground">
-          {t("Erro ao carregar platform admins. Tente recarregar.")}
+          {t("Error loading platform admins. Try reloading.")}
         </div>
       ) : (
         <PlatformAdminsTable data={data ?? []} />

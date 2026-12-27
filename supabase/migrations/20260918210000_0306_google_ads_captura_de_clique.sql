@@ -2,7 +2,7 @@
 -- o que reportar de volta pro Google.
 --
 -- ─── O buraco que isto fecha ────────────────────────────────────────────────
--- `lib/plataformas-de-anuncio/registry.ts` (0213) já declara por que `google_ads`
+-- `lib/ad-platforms/registry.ts` (0213) já declara por que `google_ads`
 -- não tem transporte de conversão: "não existe extrator de gclid" — e a razão é
 -- que não existe LANDING PAGE que capture o clique do anúncio e o carregue para
 -- dentro da conversa do WhatsApp. Ao contrário do "Clique para o WhatsApp" da
@@ -113,7 +113,7 @@ create table if not exists public.google_ads_click_refs (
   -- acontece. Diferente de `contacts.source_metadata` (que só grava no
   -- PRIMEIRO toque do contato), este carimbo é sobre o CLIQUE: um clique só
   -- pode ser consumido uma vez, e é isto que a UPDATE condicional em
-  -- `lib/plataformas-de-anuncio/google/atribuicao.ts` garante.
+  -- `lib/ad-platforms/google/attribution.ts` garante.
   matched_at timestamptz,
   contact_id uuid references public.contacts(id) on delete set null
 );

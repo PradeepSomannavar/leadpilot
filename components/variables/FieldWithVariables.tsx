@@ -1,0 +1,72 @@
+"use client";
+
+import * as React from "react";
+
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { VariablePicker, type VariableShortcut } from "@/components/variables/VariablePicker";
+import { PreviewWithValues } from "@/components/variables/PreviewWithValues";
+import type { Resolver } from "@/lib/variables/catalog";
+
+export function FieldWithVariables({
+  id,
+  rotulo: label,
+  fonte: source,
+  valor: valueLocal,
+  onChange,
+  placeholder,
+  linhas: rowsLocal = 4,
+  extras,
+  ajuda: help,
+  obrigatorio: requiredLocal,
+  maxLength,
+}: {
+  id?: string;
+  rotulo: string;
+  fonte: Resolver;
+  valor: string;
+  onChange: (text: string) => void;
+  placeholder?: string;
+  linhas?: number;
+  extras?: readonly VariableShortcut[];
+  ajuda?: string;
+  obrigatorio?: boolean;
+  maxLength?: number;
+}) {
+  const fieldRef = React.useRef<HTMLTextAreaElement>(null);
+  const idGenerated = React.useId();
+  const idOfField = id ?? idGenerated;
+
+  const insert = (token: string) => {
+    const el = fieldRef.current;
+    const start = el?.selectionStart ?? valueLocal.length;
+    const end = el?.selectionEnd ?? valueLocal.length;
+    const next = valueLocal.slice(0, start) + token + valueLocal.slice(end);
+    onChange(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(start + token.length, start + token.length);
+    });
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={idOfField}>{label}</Label>
+        <VariablePicker fonte={source} onInserir={insert} extras={extras} />
+      </div>
+      <Textarea
+        id={idOfField}
+        ref={fieldRef}
+        rows={rowsLocal}
+        value={valueLocal}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        required={requiredLocal}
+        maxLength={maxLength}
+      />
+      <PreviewWithValues texto={valueLocal} fonte={source} />
+      {help ? <p className="text-xs text-muted-foreground">{help}</p> : null}
+    </div>
+  );
+}

@@ -17,12 +17,12 @@ import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import {
   interfaceSettingsSchema,
-  interfaceTemDestino,
-  lerInterface,
+  interfaceHasDestination,
+  readInterface,
 } from "@/lib/navigation/interface";
 import type { Role } from "@/lib/auth/types";
 import type { TeamMember } from "@/hooks/team/useTeamMembers";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 export function MemberInterfaceDialog({
   member,
   onClose,
@@ -31,7 +31,7 @@ export function MemberInterfaceDialog({
   onClose: () => void;
 }) {
   const t = useT();
-  const [settings, setSettings] = useState(lerInterface(member.interface_settings).settings);
+  const [settings, setSettings] = useState(readInterface(member.interface_settings).settings);
   const qc = useQueryClient();
   const router = useRouter();
   const save = useMutation({
@@ -40,7 +40,7 @@ export function MemberInterfaceDialog({
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["team"] });
       router.refresh();
-      toast.success(t("Interface atualizada."));
+      toast.success(t("Interface updated."));
       onClose();
     },
     onError: showApiError,
@@ -49,11 +49,11 @@ export function MemberInterfaceDialog({
     <Dialog open onOpenChange={(open) => !open && !save.isPending && onClose()}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{t("Interface de")} {rotuloDoMembro(member, t)}</DialogTitle>
-          <DialogDescription>{t("A alteração vale apenas nesta organização e aparece para o membro sem sair da conta.")}</DialogDescription>
+          <DialogTitle>{t("Interface for")} {memberLabel(member, t)}</DialogTitle>
+          <DialogDescription>{t("The change applies only to this organization and appears for the member without signing out.")}</DialogDescription>
         </DialogHeader>
-        {lerInterface(member.interface_settings).needsAdjustment && (
-          <p role="status">{t("A seleção anterior contém áreas que não existem mais. Confira e salve novamente.")}</p>
+        {readInterface(member.interface_settings).needsAdjustment && (
+          <p role="status">{t("The previous selection contains areas that no longer exist. Check it and save again.")}</p>
         )}
         <InterfaceEditor
           value={settings}
@@ -65,11 +65,11 @@ export function MemberInterfaceDialog({
           disabled={
             save.isPending ||
             !interfaceSettingsSchema.safeParse(settings).success ||
-            !interfaceTemDestino(settings, member.role as Role)
+            !interfaceHasDestination(settings, member.role as Role)
           }
           onClick={() => save.mutate()}
         >
-          {save.isPending ? t("Salvando…") : t("Salvar interface")}
+          {save.isPending ? t("Saving…") : t("Save interface")}
         </Button>
       </DialogContent>
     </Dialog>

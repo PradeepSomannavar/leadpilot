@@ -6,20 +6,19 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { Button } from "@/components/ui/button";
 import { finishOnboarding } from "@/app/actions/onboarding/finishOnboarding";
-import type { ItemDoResumo } from "@/lib/onboarding/passos";
-import type { PecaDoSistema } from "@/lib/onboarding/o-que-mais-existe";
+import type { SummaryItem } from "@/lib/onboarding/steps";
+import type { SystemFeature } from "@/lib/onboarding/what-else-exists";
 
 export function DoneClient({
   itens,
   pecas,
   noAr,
 }: {
-  itens: ItemDoResumo[];
-  pecas: PecaDoSistema[];
+  itens: SummaryItem[];
+  pecas: SystemFeature[];
   /**
    * Existe ao menos um agente PUBLICADO nesta organização (não-arquivado, com
-   * `published_version_id`)? É a página que lê o banco e passa — este componente
-   * é cliente e não tem como perguntar sem um fetch que faria a tela piscar.
+   * `published_version_id`)? É a página que lê o banco e passa — este componente …
    */
   noAr: boolean;
 }) {
@@ -32,26 +31,15 @@ export function DoneClient({
    */
   const semIa = itens.some((i) => i.segmento === "setup-ai" && !i.feito);
 
-  /**
-   * A CONCORDÂNCIA COM A REALIDADE.
-   *
-   * O fim do wizard era uma frase fixa: "Tudo pronto! Seu funcionário já está
-   * de pé" — dita também para quem pulou o passo da IA e para quem ficou com o
-   * atendente em rascunho. O wizard prometia o que não tinha entregue, e a
-   * pessoa só descobria isso no primeiro cliente que ninguém respondeu.
-   *
-   * O que decide é o BANCO (`noAr`), não a contagem de pendências: publicar é
-   * o que coloca o atendente no ar, e pular um passo que não depende da IA
-   * (telefone, equipe) não tira ninguém do ar.
-   */
-  const titulo = noAr ? t("Tudo pronto!") : t("Quase lá!");
+  /** A CONCORDÂNCIA COM A REALIDADE. */
+  const titulo = noAr ? t("All set!") : t("Almost there!");
   const resumo = !noAr
     ? semIa
-      ? t("O passo da IA ficou para depois: ele ainda não foi treinado nem colocado no ar.")
-      : t("Ele já foi treinado, mas o atendimento ainda não foi publicado — ele segue em rascunho.")
+      ? t("The AI step was left for later: it hasn't been trained or put online yet.")
+      : t("It's already been trained, but the assistant hasn't been published yet — it's still a draft.")
     : pendentes.length === 0
-      ? t("Seu funcionário está montado. Daqui em diante é só acompanhar.")
-      : t("Seu funcionário já está de pé. O que ficou para depois continua te esperando.");
+      ? t("Your employee is set up. From here on, just keep an eye on it.")
+      : t("Your employee is already up and running. What you left for later is still waiting for you.");
 
   return (
     <div className="space-y-6 rounded-lg border bg-background p-6">
@@ -78,7 +66,7 @@ export function DoneClient({
                 "(pulado)", inclusive passo que a instalação nunca ofereceu —
                 o wizard cobrando o que ninguém pediu.
               */}
-              {it.pulado ? ` (${t("você pulou")})` : it.feito ? "" : ` (${t("ainda não")})`}
+              {it.pulado ? ` (${t("you skipped")})` : it.feito ? "" : ` (${t("not yet")})`}
             </span>
           </li>
         ))}
@@ -94,9 +82,9 @@ export function DoneClient({
       */}
       <section className="space-y-3 border-t pt-6">
         <div>
-          <h3 className="text-sm font-medium">{t("O que mais tem aqui")}</h3>
+          <h3 className="text-sm font-medium">{t("What else is here")}</h3>
           <p className="text-xs text-muted-foreground">
-            {t("Você não precisa mexer em nada disso agora. É só para saber que existe.")}
+            {t("You don't need to touch any of this now. It's just so you know it exists.")}
           </p>
         </div>
         {/*
@@ -122,7 +110,7 @@ export function DoneClient({
 
               <details className="group mt-2">
                 <summary className="cursor-pointer list-none text-xs text-muted-foreground underline underline-offset-2">
-                  {t("Como funciona")}
+                  {t("How it works")}
                 </summary>
                 <ol className="mt-2 space-y-1.5">
                   {p.comoFunciona.map((passo, i) => (
@@ -150,11 +138,11 @@ export function DoneClient({
           onClick={() =>
             startTransition(async () => {
               const res = await finishOnboarding();
-              if (res && !res.ok) toast.error(`${t("Falha:")} ${res.error}`);
+              if (res && !res.ok) toast.error(`${t("Failure:")} ${res.error}`);
             })
           }
         >
-          {pending ? t("Finalizando...") : t("Começar a usar")}
+          {pending ? t("Finishing...") : t("Start using")}
         </Button>
       </div>
     </div>

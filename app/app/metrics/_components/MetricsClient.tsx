@@ -6,16 +6,16 @@ import { useState } from "react";
 import { useAttendantMetrics, type AttendantMetric } from "@/hooks/metrics/useAttendantMetrics";
 import { EmptyState } from "@/components/empty/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatarDuracao } from "@/lib/metrics/canais";
+import { formatDuration } from "@/lib/metrics/channels";
 import { WarningOctagon } from "@/lib/ui/icons";
-import { AtritoPanel } from "./AtritoPanel";
-import { CanaisPanel } from "./CanaisPanel";
-import { MetaDoMesPanel, type EstadoDaMeta } from "./MetaDoMesPanel";
-import { PerdasPanel } from "./PerdasPanel";
-import { PrevisaoPanel } from "./PrevisaoPanel";
-import { SeriePanel } from "./SeriePanel";
-import { useMetasDoMes } from "@/hooks/metrics/useMetasDoMes";
-import { janelaDoMes, mesLocal } from "@/lib/metas/periodo";
+import { FrictionPanel } from "./AtritoPanel";
+import { ChannelsPanel } from "./ChannelsPanel";
+import { MonthlyGoalPanel, type GoalState } from "./MonthlyGoalPanel";
+import { LossesPanel } from "./LossesPanel";
+import { ForecastPanel } from "./ForecastPanel";
+import { TimeSeriesPanel } from "./SeriesPanel";
+import { useMonthlyGoals } from "@/hooks/metrics/useMonthlyGoals";
+import { monthWindow, localMonth } from "@/lib/goals/period";
 import { useTeamMembers } from "@/hooks/team/useTeamMembers";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -33,19 +33,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { rotuloDoMembro } from "@/lib/users/rotulo-do-atendente";
+import { memberLabel } from "@/lib/users/attendant-label";
 
 const ALL = "__all__";
 
-/**
- * Célula de número que, no celular, vira "Rótulo valor" dentro do cartão: o
- * cabeçalho some abaixo de `md` e o rótulo vem do `data-rotulo` da própria
- * célula. Só classes `max-md:` — no computador é a tabela de sempre.
- */
+/** Célula de número que, no celular, vira "Rótulo valor" dentro do cartão: */
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
 function attendantLabel(a: AttendantMetric, t: (texto: string) => string): string {
-  return rotuloDoMembro({ full_name: a.name, email: a.email, user_id: a.user_id }, t);
+  return memberLabel({ full_name: a.name, email: a.email, user_id: a.user_id }, t);
 }
 
 interface Props {
@@ -62,12 +58,10 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
   const team = useTeamMembers({ enabled: canCompare });
 
   // A meta é MENSAL e a janela é o mês corrente de quem está olhando a tela
-  // (o mês é o dele, não um instante UTC — ver `lib/metas/periodo.ts`). Fixada
-  // uma vez por montagem: remontar a cada render refaria o pedido sem mudança
-  // nenhuma de dado.
-  const [janelaDaMeta] = useState(() => janelaDoMes(mesLocal()));
-  const metasDoMes = useMetasDoMes(janelaDaMeta);
-  const estadoDaMeta: EstadoDaMeta = metasDoMes.isLoading
+  // (o mês é o dele, não um instante UTC — ver `lib/goals/period.ts`).
+  const [janelaDaMeta] = useState(() => monthWindow(localMonth()));
+  const metasDoMes = useMonthlyGoals(janelaDaMeta);
+  const estadoDaMeta: GoalState = metasDoMes.isLoading
     ? "carregando"
     : metasDoMes.isError || !metasDoMes.data
       ? "erro"
@@ -75,22 +69,14 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
         ? "vazio"
         : "ok";
 
-  // ─── CARREGANDO: a SILHUETA da tela, não a palavra "Carregando…" ──────────
-  //
   // Era `<p>Carregando…</p>`: uma linha de texto cinza no alto de uma tela
-  // vazia. Esqueleto com a forma certa faz a espera parecer continuação;
-  // retângulo genérico — ou uma frase — faz parecer que a página trocou. É o
-  // que o resto do produto já faz (`app/app/kanban/loading.tsx` desenha 5
-  // colunas × 3 cards, `components/agenda/estados.tsx` desenha a grade).
-  //
-  // As três faixas abaixo são as três seções reais: o filtro de atendente, os
-  // painéis de atrito/perdas/previsão, e a tabela por atendente.
+  // vazia.
   if (isLoading) {
     return (
       <div
         className="flex flex-col gap-6"
         aria-busy="true"
-        aria-label={t("Carregando o desempenho")}
+        aria-label={t("Loading performance")}
       >
         {canCompare ? <Skeleton className="h-10 w-64" /> : null}
         <Skeleton className="h-32 w-full" />
@@ -105,23 +91,15 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
     );
   }
 
-  // ─── ERRO: diz o que houve e oferece saída ────────────────────────────────
-  //
   // Era `<p class="text-destructive">Erro ao carregar métricas.</p>` — uma frase
-  // vermelha solta no alto de uma tela em branco, sem ícone, sem explicação e
-  // sem nada para clicar. Visto na captura de 360px: a tela inteira era o
-  // título, a descrição e aquela linha.
-  //
-  // O `EmptyState` da casa é o mesmo componente que as telas vazias usam, então
-  // a tela de erro passa a ter a mesma forma das outras — e um "Tentar de novo"
-  // que de fato refaz a consulta, em vez de pedir F5.
+  // vermelha solta no alto de uma tela em branco, sem ícone, sem explicação e …
   if (isError || !data) {
     return (
       <EmptyState
         icon={WarningOctagon}
-        headline="Não consegui carregar o desempenho"
-        subcopy="Pode ser uma falha de rede, ou este painel pode não estar incluído no plano da sua empresa."
-        primary={{ label: t("Tentar de novo"), onClick: () => void refetch() }}
+        headline="Couldn't load the performance"
+        subcopy="It may be a network failure, or this dashboard may not be included in your company's plan."
+        primary={{ label: t("Try again"), onClick: () => void refetch() }}
       />
     );
   }
@@ -134,19 +112,19 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
     <div className="flex flex-col gap-6">
       {canCompare ? (
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm text-muted-foreground">{t("Atendente")}</span>
+          <span className="text-sm text-muted-foreground">{t("Agent")}</span>
           <Select value={owner} onValueChange={setOwner}>
             <SelectTrigger className="w-full max-w-64">
-              <SelectValue placeholder={t("Todos os atendentes")} />
+              <SelectValue placeholder={t("All agents")} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL}>{t("Todos os atendentes")}</SelectItem>
+              <SelectItem value={ALL}>{t("All agents")}</SelectItem>
               {(team.data?.data ?? [])
                 .filter((m) => m.role !== "viewer")
                 .map((m) => (
                   <SelectItem key={m.user_id} value={m.user_id}>
-                    {rotuloDoMembro(m, t)}
-                    {m.user_id === currentUserId ? ` ${t("(você)")}` : ""}
+                    {memberLabel(m, t)}
+                    {m.user_id === currentUserId ? ` ${t("(you)")}` : ""}
                   </SelectItem>
                 ))}
             </SelectContent>
@@ -158,17 +136,17 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
           inteiro, ao qual as métricas de área se subordinam (doutrina §3.6).
           Não filtra por atendente — atrito é propriedade do sistema, e quebrá-lo
           por pessoa convida a otimização local que degrada o todo. */}
-      <AtritoPanel podeEditarRegua={canCompare} />
+      <FrictionPanel podeEditarRegua={canCompare} />
 
       {/* Relatório "Perdas" (#1537): manager+, porque é o funil inteiro — o
           mesmo critério do /metrics para quem compara. */}
-      {canCompare ? <PerdasPanel /> : null}
+      {canCompare ? <LossesPanel /> : null}
 
       {/* Previsão ponderada do funil (issue #1535): por mês × moeda, com os
           baldes "sem data" e "sem probabilidade" à parte. Depois do atrito de
           propósito — é o número da EQUIPE comercial, que se subordina ao do
           sistema inteiro acima. */}
-      <PrevisaoPanel />
+      <ForecastPanel />
 
       {/* A meta do mês (issue #3025, fatia 1) logo acima do funil: é o ALVO, e
           as barras do funil abaixo são o caminho até ele. O denominador é da
@@ -176,7 +154,7 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
           `Select` — o alvo é um só, e o realizado é o que a empresa fechou.
           `canCompare` (manager+) abre a porta do cadastro, a mesma régua da
           action. */}
-      <MetaDoMesPanel
+      <MonthlyGoalPanel
         estado={estadoDaMeta}
         periodo={metasDoMes.data?.data.periodo ?? null}
         metas={metasDoMes.data?.data.metas ?? []}
@@ -187,13 +165,13 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {t("Funil")} {selectedOwner ? t("do atendente") : ""} · {funnelTotal}{" "}
-            {funnelTotal === 1 ? t("aberto") : t("abertos")}
+            {t("Pipeline")} {selectedOwner ? t("of the agent") : ""} · {funnelTotal}{" "}
+            {funnelTotal === 1 ? t("open") : t("open")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
           {metrics.funnel.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t("Nenhuma etapa configurada.")}</p>
+            <p className="text-sm text-muted-foreground">{t("No stage configured.")}</p>
           ) : (
             metrics.funnel.map((s) => (
               <div key={s.stage_id} className="flex items-center gap-3">
@@ -214,23 +192,23 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
       <Card>
         <CardHeader>
           <CardTitle className="text-base">
-            {canCompare ? t("Performance por atendente") : t("Sua performance")}
+            {canCompare ? t("Performance by agent") : t("Your performance")}
           </CardTitle>
         </CardHeader>
         <CardContent>
           {metrics.attendants.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {t("Sem atividade no período (ganhos/perdidos, conversas ou respostas).")}
+              {t("No activity in the period (won/lost, conversations, or replies).")}
             </p>
           ) : (
             <Table className="max-md:block">
               <TableHeader className="max-md:hidden">
                 <TableRow>
-                  <TableHead>{t("Atendente")}</TableHead>
-                  <TableHead className="text-right">{t("Ganhos")}</TableHead>
-                  <TableHead className="text-right">{t("Perdidos")}</TableHead>
-                  <TableHead className="text-right">{t("Conversas")}</TableHead>
-                  <TableHead className="text-right">{t("1ª resposta (média / mediana)")}</TableHead>
+                  <TableHead>{t("Agent")}</TableHead>
+                  <TableHead className="text-right">{t("Won")}</TableHead>
+                  <TableHead className="text-right">{t("Lost")}</TableHead>
+                  <TableHead className="text-right">{t("Conversations")}</TableHead>
+                  <TableHead className="text-right">{t("1st reply (average / median)")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody className="max-md:block">
@@ -242,24 +220,24 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
                     <TableCell className="font-medium max-md:col-span-2 max-md:p-0">
                       {attendantLabel(a, t)}
                       {a.user_id === currentUserId ? (
-                        <span className="text-muted-foreground"> {t("(você)")}</span>
+                        <span className="text-muted-foreground"> {t("(you)")}</span>
                       ) : null}
                     </TableCell>
-                    <TableCell data-rotulo={t("Ganhos")} className={CELULA_DE_NUMERO}>
+                    <TableCell data-rotulo={t("Won")} className={CELULA_DE_NUMERO}>
                       {a.won}
                     </TableCell>
-                    <TableCell data-rotulo={t("Perdidos")} className={CELULA_DE_NUMERO}>
+                    <TableCell data-rotulo={t("Lost")} className={CELULA_DE_NUMERO}>
                       {a.lost}
                     </TableCell>
-                    <TableCell data-rotulo={t("Conversas")} className={CELULA_DE_NUMERO}>
+                    <TableCell data-rotulo={t("Conversations")} className={CELULA_DE_NUMERO}>
                       {a.conversations_handled}
                     </TableCell>
                     <TableCell
-                      data-rotulo={t("1ª resposta (média / mediana)")}
+                      data-rotulo={t("1st reply (average / median)")}
                       className={`${CELULA_DE_NUMERO} max-md:col-span-2`}
                     >
-                      {formatarDuracao(a.avg_first_response_seconds)} ·{" "}
-                      {formatarDuracao(a.median_first_response_seconds)}
+                      {formatDuration(a.avg_first_response_seconds)} ·{" "}
+                      {formatDuration(a.median_first_response_seconds)}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -273,8 +251,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
           atendente da página, agora pelo NÚMERO — a unidade de trabalho da
           operação (rodízio #1330). Fora do filtro de atendente a RLS é quem
           escopa: agent vê as próprias conversas, manager+ a organização. */}
-      <CanaisPanel owner={selectedOwner} />
-      <SeriePanel />
+      <ChannelsPanel owner={selectedOwner} />
+      <TimeSeriesPanel />
     </div>
   );
 }

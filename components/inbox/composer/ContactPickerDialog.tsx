@@ -1,7 +1,7 @@
 "use client";
 
 import { useT } from "@/hooks/i18n/useT";
-import { useTelefoneExemplo } from "@/hooks/contacts/useTelefoneExemplo";
+import { useExamplePhone } from "@/hooks/contacts/usePhoneExample";
 
 import { useEffect, useState } from "react";
 
@@ -19,12 +19,11 @@ import { Label } from "@/components/ui/label";
 import { useContactList } from "@/hooks/contacts/useContactList";
 import { parseDialablePhone, phoneToWhatsappId } from "@/lib/messaging/contact-card";
 import { phoneForDisplay } from "@/lib/channels/phone-variants";
-import { rotuloDoContato } from "@/lib/contacts/rotulo-do-contato";
+import { contactLabel } from "@/lib/contacts/contact-label";
 import { MagnifyingGlass, UserCircle } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import type { Contact } from "@/lib/types/contacts";
 
-/** Contato da base ou informado na hora — o que vai no cartão WhatsApp. */
 export interface ContactPickPayload {
   contactId?: string;
   name: string;
@@ -34,14 +33,13 @@ export interface ContactPickPayload {
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Contato da conversa atual — não aparece na lista (não faz sentido compartilhar consigo). */
   excludeContactId?: string | null;
   sending?: boolean;
   onPick: (payload: ContactPickPayload) => void;
 }
 
-function displayName(c: Contact, t: (texto: string) => string = (texto) => texto): string {
-  return rotuloDoContato(c, t);
+function displayName(c: Contact, t: (text: string) => string = (textLocal) => textLocal): string {
+  return contactLabel(c, t);
 }
 
 export function ContactPickerDialog({
@@ -52,7 +50,7 @@ export function ContactPickerDialog({
   onPick,
 }: Props) {
   const t = useT();
-  const telefoneExemplo = useTelefoneExemplo();
+  const phoneExample = useExamplePhone();
   const [search, setSearch] = useState("");
   const [debounced, setDebounced] = useState("");
   const [manualName, setManualName] = useState("");
@@ -125,9 +123,9 @@ export function ContactPickerDialog({
     <Dialog open={open} onOpenChange={close}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("Enviar contato")}</DialogTitle>
+          <DialogTitle>{t("Send contact")}</DialogTitle>
           <DialogDescription>
-            {t("Escolha alguém da base ou informe nome e telefone — como no WhatsApp.")}
+            {t("Choose someone from your contacts or enter a name and phone number — just like in WhatsApp.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -140,7 +138,7 @@ export function ContactPickerDialog({
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nome ou telefone…"
+            placeholder="Search by name or phone…"
             className="pl-8"
             autoFocus
           />
@@ -151,7 +149,7 @@ export function ContactPickerDialog({
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">Carregando…</p>
           ) : contacts.length === 0 ? (
             <p className="px-3 py-4 text-center text-sm text-muted-foreground">
-              {debounced ? t("Nenhum contato encontrado na base.") : t("Nenhum contato com telefone na base.")}
+              {debounced ? t("No contact found.") : t("No contact with a phone number found.")}
             </p>
           ) : (
             <ul className="divide-y divide-border">
@@ -191,7 +189,7 @@ export function ContactPickerDialog({
             disabled={list.isFetchingNextPage}
             onClick={() => list.fetchNextPage()}
           >
-            {list.isFetchingNextPage ? t("Carregando…") : t("Carregar mais")}
+            {list.isFetchingNextPage ? t("Loading…") : t("Load more")}
           </Button>
         )}
 
@@ -199,8 +197,8 @@ export function ContactPickerDialog({
           <div className="space-y-3 border-t border-border pt-3">
             <p className="text-xs font-medium text-muted-foreground">
               {searchPhone && !phoneAlreadyInList
-                ? t("Enviar número informado")
-                : "Ou informe um contato"}
+                ? t("Send the entered number")
+                : "Or enter a contact"}
             </p>
             {searchPhone && !phoneAlreadyInList && (
               <button
@@ -229,17 +227,17 @@ export function ContactPickerDialog({
                 id="manual-contact-name"
                 value={manualName}
                 onChange={(e) => setManualName(e.target.value)}
-                placeholder={t("Como aparece no cartão")}
+                placeholder={t("How it appears on the card")}
                 disabled={sending}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="manual-contact-phone">{t("Telefone")}</Label>
+              <Label htmlFor="manual-contact-phone">{t("Phone")}</Label>
               <Input
                 id="manual-contact-phone"
                 value={manualPhone}
                 onChange={(e) => setManualPhone(e.target.value)}
-                placeholder={telefoneExemplo}
+                placeholder={phoneExample}
                 disabled={sending}
               />
             </div>

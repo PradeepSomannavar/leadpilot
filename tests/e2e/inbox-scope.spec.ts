@@ -1,11 +1,3 @@
-/**
- * G4-02 — Inbox com escopo (acceptance 1, 3, 4). Smoke com 2 papéis reais do seed:
- *  - agent (org em modo default own_and_unassigned): NÃO vê a visão 'Todas';
- *  - manager: vê 'Todas' (org-wide read).
- * + deep-link para conversa fora do escopo → estado vazio claro, sem stack trace.
- *
- * Pré-requisito: `.e2e-creds.json` (o rbac-roles.spec já roda o seed; aqui só lê).
- */
 import { randomInt, randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
@@ -14,7 +6,7 @@ import * as path from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { test, expect, type Page, type Response as BrowserResponse } from "./helpers/test";
 
-import { credenciaisSupabaseDeTeste, destinoEhLocal } from "../../scripts/lib/env-de-teste";
+import { testSupabaseCredentials, isLocalTarget } from "../../scripts/lib/test-env";
 
 interface E2ECreds {
   org_id: string;
@@ -30,209 +22,200 @@ async function login(page: Page, email: string): Promise<void> {
   await page.goto("/login");
   await page.locator("#email").fill(email);
   await page.locator("#password").fill(creds.password);
-  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await page.getByRole("button", { name: "Log in", exact: true }).click();
   await page.waitForURL(/\/app\//);
 }
 
-/**
- * A SEGUNDA ORGANIZAÇÃO, criada aqui e apagada no fim.
- *
- * Não se pega emprestada a sobra de outra spec: `signup-journey` cria uma org
- * sem limpeza, e depender dela faria este caso medir uma coisa diferente a cada
- * rodada — ou passar por acidente numa ordem e falhar noutra.
- */
-const credenciais = credenciaisSupabaseDeTeste();
-const db = createClient(credenciais.url, credenciais.serviceRole, {
+const credentials = testSupabaseCredentials();
+const db = createClient(credentials.url, credentials.serviceRole, {
   auth: { persistSession: false },
 });
 
-const SUFIXO = randomUUID().slice(0, 8);
-const NOME_DO_CONTATO_ALHEIO = `Contato de outra empresa ${SUFIXO}`;
+const SUFFIX = randomUUID().slice(0, 8);
+const NAME_OF_CONTACT_ALHEIO = `Contato de outra empresa ${SUFFIX}`;
 let orgAlheia = "";
-let conversaDeOutraOrg = "";
+let conversationOfOtherOrg = "";
 
-async function insere(tabela: string, valores: Record<string, unknown>): Promise<string> {
-  const { data, error } = await db.from(tabela).insert(valores).select("id").single();
-  if (error) throw new Error(`${tabela}: ${error.message}`);
-  return (data as { id: string }).id;
+async function insert(table: string, values: Record<string, unknown>): Promise<string> {
+  const { data: date, error } = await db.from(table).insert(values).select("id").single();
+  if (error) throw new Error(`${table}: ${error.message}`);
+  return (date as { id: string }).id;
 }
 
 test.beforeAll(async () => {
-  orgAlheia = await insere("organizations", {
-    slug: `outra-empresa-${SUFIXO}`,
-    legal_name: `Outra Empresa ${SUFIXO} LTDA`,
-    display_name: `Outra Empresa ${SUFIXO}`,
+  orgAlheia = await insert("organizations", {
+    slug: `outra-empresa-${SUFFIX}`,
+    legal_name: `Outra Empresa ${SUFFIX} LTDA`,
+    display_name: `Outra Empresa ${SUFFIX}`,
   });
-  const canal = await insere("channel_sessions", {
+  const channel = await insert("channel_sessions", {
     organization_id: orgAlheia,
-    waha_session_name: `escopo-${SUFIXO}`,
-    display_name: `Canal alheio ${SUFIXO}`,
+    waha_session_name: `escopo-${SUFFIX}`,
+    display_name: `Canal alheio ${SUFFIX}`,
     status: "WORKING",
     webhook_secret_encrypted: "\\x00",
   });
-  const contato = await insere("contacts", {
+  const contact = await insert("contacts", {
     organization_id: orgAlheia,
-    name: NOME_DO_CONTATO_ALHEIO,
+    name: NAME_OF_CONTACT_ALHEIO,
     phone_number: `+5511${randomInt(100000000, 1000000000)}`,
   });
-  conversaDeOutraOrg = await insere("conversations", {
+  conversationOfOtherOrg = await insert("conversations", {
     organization_id: orgAlheia,
-    contact_id: contato,
-    channel_session_id: canal,
+    contact_id: contact,
+    channel_session_id: channel,
     status: "open",
     last_message_at: new Date().toISOString(),
   });
 });
 
 test.afterAll(async () => {
-  // A organização cascateia o resto; apagá-la é o que impede esta spec de
-  // deixar inquilino solto para as partes seguintes do job.
   if (orgAlheia) {
     const { error } = await db.from("organizations").delete().eq("id", orgAlheia);
     if (error) throw new Error("Não foi possível limpar a organização da prova de escopo.");
   }
 });
 
-test.describe("G4-02 — inbox com escopo", () => {
-  test("mídia mantém o escopo da organização, inclusive na reprodução AAC", async ({ page }) => {
+test.describe("G4-02 — inbox with scope", () => {
+  test("media maintains the scope of the organization, including in AAC reproduction", async ({ page }) => {
     test.setTimeout(60_000);
     const agent = creds.users.agent!;
-    const sessao = createClient(credenciais.url, credenciais.anonKey, {
+    const session = createClient(credentials.url, credentials.anonKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const marcador = randomUUID();
-    const bytesA = Buffer.from(`midia-sintetica-a-${marcador}`);
+    const bytesLocal = Buffer.from(`midia-sintetica-a-${marcador}`);
     const bytesB = Buffer.from(`midia-sintetica-b-${marcador}`);
-    const caminhos: string[] = [];
-    let canal = "";
-    let contato = "";
-    let conversa = "";
-    let mensagem = "";
+    const paths: string[] = [];
+    let channel = "";
+    let contact = "";
+    let conversation = "";
+    let message = "";
 
     try {
-      const acesso = await sessao.auth.signInWithPassword({ email: agent.email, password: creds.password });
-      expect(acesso.error).toBeNull();
-      expect(acesso.data.user?.id).toBe(agent.id);
-      const outraConversa = await sessao.from("conversations").select("id").eq("id", conversaDeOutraOrg);
-      expect(outraConversa.error).toBeNull();
-      expect(outraConversa.data).toEqual([]);
+      const access = await session.auth.signInWithPassword({ email: agent.email, password: creds.password });
+      expect(access.error).toBeNull();
+      expect(access.data.user?.id).toBe(agent.id);
+      const otherConversation = await session.from("conversations").select("id").eq("id", conversationOfOtherOrg);
+      expect(otherConversation.error).toBeNull();
+      expect(otherConversation.data).toEqual([]);
 
-      canal = await insere("channel_sessions", {
+      channel = await insert("channel_sessions", {
         organization_id: creds.org_id,
         waha_session_name: `midia-escopo-${marcador}`,
         display_name: "Canal da prova de mídia",
         status: "WORKING",
         webhook_secret_encrypted: "\\x00",
       });
-      contato = await insere("contacts", {
+      contact = await insert("contacts", {
         organization_id: creds.org_id,
         display_name: "Contato da prova de mídia",
       });
-      conversa = await insere("conversations", {
+      conversation = await insert("conversations", {
         organization_id: creds.org_id,
-        contact_id: contato,
-        channel_session_id: canal,
+        contact_id: contact,
+        channel_session_id: channel,
         assigned_to_user_id: agent.id,
         status: "open",
       });
-      const caminhoA = `${creds.org_id}/${conversa}/${marcador}.ogg`;
-      const caminhoB = `${orgAlheia}/${conversaDeOutraOrg}/${marcador}.ogg`;
-      caminhos.push(caminhoA, caminhoB);
-      for (const [caminho, bytes] of [[caminhoA, bytesA], [caminhoB, bytesB]] as const) {
-        const { error } = await db.storage.from("whatsapp-media").upload(caminho, bytes, {
+      const pathLocal = `${creds.org_id}/${conversation}/${marcador}.ogg`;
+      const pathB = `${orgAlheia}/${conversationOfOtherOrg}/${marcador}.ogg`;
+      paths.push(pathLocal, pathB);
+      for (const [pathLocal1, bytes] of [[pathLocal, bytesLocal], [pathB, bytesB]] as const) {
+        const { error } = await db.storage.from("whatsapp-media").upload(pathLocal1, bytes, {
           contentType: "audio/ogg",
           upsert: false,
         });
         expect(error, "os objetos sintéticos precisam existir").toBeNull();
       }
-      const controleB = await db.storage.from("whatsapp-media").download(caminhoB);
-      expect(controleB.error).toBeNull();
-      expect(Buffer.from(await controleB.data!.arrayBuffer())).toEqual(bytesB);
+      const controlB = await db.storage.from("whatsapp-media").download(pathB);
+      expect(controlB.error).toBeNull();
+      expect(Buffer.from(await controlB.data!.arrayBuffer())).toEqual(bytesB);
 
-      mensagem = await insere("messages", {
+      message = await insert("messages", {
         organization_id: creds.org_id,
-        contact_id: contato,
-        conversation_id: conversa,
-        channel_session_id: canal,
+        contact_id: contact,
+        conversation_id: conversation,
+        channel_session_id: channel,
         direction: "outbound",
         type: "audio",
         status: "sent",
         sent_via: "user",
         sent_by_user_id: agent.id,
         media_mime: "audio/ogg",
-        media_size_bytes: bytesA.length,
-        media_storage_path: caminhoA,
+        media_size_bytes: bytesLocal.length,
+        media_storage_path: pathLocal,
       });
-      const leitura = await sessao.from("messages")
+      const reading = await session.from("messages")
         .select("id, organization_id, media_storage_path")
-        .eq("id", mensagem)
+        .eq("id", message)
         .eq("organization_id", creds.org_id)
         .single();
-      expect(leitura.error).toBeNull();
-      expect(leitura.data).toEqual({
-        id: mensagem,
+      expect(reading.error).toBeNull();
+      expect(reading.data).toEqual({
+        id: message,
         organization_id: creds.org_id,
-        media_storage_path: caminhoA,
+        media_storage_path: pathLocal,
       });
 
       await login(page, agent.email);
-      const endpoint = `/api/v1/messages/${mensagem}/media`;
-      const conferirA = async () => {
-        const resposta = await page.request.get(endpoint, { maxRedirects: 0 });
-        expect(resposta.status()).toBe(302);
-        const location = resposta.headers().location;
+      const endpoint = `/api/v1/messages/${message}/media`;
+      const check = async () => {
+        const response = await page.request.get(endpoint, { maxRedirects: 0 });
+        expect(response.status()).toBe(302);
+        const location = response.headers().location;
         expect(location).toBeTruthy();
-        const arquivo = await page.request.get(location!);
-        expect(arquivo.status()).toBe(200);
-        expect(await arquivo.body()).toEqual(bytesA);
+        const file = await page.request.get(location!);
+        expect(file.status()).toBe(200);
+        expect(await file.body()).toEqual(bytesLocal);
       };
-      await conferirA();
+      await check();
 
-      const trocarCaminho = async (caminho: string) => {
-        const alteracao = await sessao.from("messages")
-          .update({ media_storage_path: caminho })
-          .eq("id", mensagem)
+      const switchPath = async (pathLocal1: string) => {
+        const change = await session.from("messages")
+          .update({ media_storage_path: pathLocal1 })
+          .eq("id", message)
           .eq("organization_id", creds.org_id)
           .select("media_storage_path")
           .single();
-        expect(alteracao.error).toBeNull();
-        expect(alteracao.data?.media_storage_path).toBe(caminho);
+        expect(change.error).toBeNull();
+        expect(change.data?.media_storage_path).toBe(pathLocal1);
       };
-      await trocarCaminho(caminhoB);
+      await switchPath(pathB);
       for (const url of [endpoint, `${endpoint}?formato=aac`]) {
-        const resposta = await page.request.get(url, { maxRedirects: 0 });
-        expect(resposta.status()).toBe(404);
-        expect(resposta.headers().location).toBeUndefined();
-        expect(await resposta.json()).toMatchObject({
-          error: { code: "not_found", message: "Mensagem sem mídia." },
+        const response = await page.request.get(url, { maxRedirects: 0 });
+        expect(response.status()).toBe(404);
+        expect(response.headers().location).toBeUndefined();
+        expect(await response.json()).toMatchObject({
+          error: { code: "not_found", message: "Message has no media." },
         });
-        expect((await resposta.body()).includes(bytesB)).toBe(false);
+        expect((await response.body()).includes(bytesB)).toBe(false);
       }
-      await trocarCaminho(caminhoA);
-      await conferirA();
+      await switchPath(pathLocal);
+      await check();
     } finally {
-      const falhas: string[] = [];
-      for (const [tabela, id] of [
-        ["messages", mensagem],
-        ["conversations", conversa],
-        ["contacts", contato],
-        ["channel_sessions", canal],
+      const failures: string[] = [];
+      for (const [table, id] of [
+        ["messages", message],
+        ["conversations", conversation],
+        ["contacts", contact],
+        ["channel_sessions", channel],
       ] as const) {
         if (!id) continue;
-        const { error } = await db.from(tabela).delete().eq("id", id).eq("organization_id", creds.org_id);
-        if (error) falhas.push(tabela);
+        const { error } = await db.from(table).delete().eq("id", id).eq("organization_id", creds.org_id);
+        if (error) failures.push(table);
       }
-      if (caminhos.length > 0) {
-        const { error } = await db.storage.from("whatsapp-media").remove(caminhos);
-        if (error) falhas.push("objetos sintéticos");
+      if (paths.length > 0) {
+        const { error } = await db.storage.from("whatsapp-media").remove(paths);
+        if (error) failures.push("objetos sintéticos");
       }
-      const { error } = await sessao.auth.signOut();
-      if (error) falhas.push("sessão de teste");
-      expect(falhas, "a prova de mídia precisa limpar seus próprios recursos").toEqual([]);
+      const { error } = await session.auth.signOut();
+      if (error) failures.push("sessão de teste");
+      expect(failures, "a prova de mídia precisa limpar seus próprios recursos").toEqual([]);
     }
   });
 
-  test("agent em modo own*: vê Minhas e Fila, NÃO vê Todas", async ({ page }) => {
+  test("agent in own* mode: sees My and Queue, DOES NOT see All", async ({ page }) => {
     await login(page, creds.users.agent!.email);
     await page.goto("/app/inbox");
     await expect(page.getByRole("tab", { name: /Minhas/ })).toBeVisible();
@@ -241,150 +224,121 @@ test.describe("G4-02 — inbox com escopo", () => {
     await page.screenshot({ path: path.join(EVIDENCE, "G4-02-inbox-scope-agent.png"), fullPage: true });
   });
 
-  test("manager: vê a visão Todas", async ({ page }) => {
+  test("manager: see the All view", async ({ page }) => {
     await login(page, creds.users.manager!.email);
     await page.goto("/app/inbox");
     await expect(page.getByRole("tab", { name: /Todas/ })).toBeVisible();
     await page.screenshot({ path: path.join(EVIDENCE, "G4-02-inbox-scope-manager.png"), fullPage: true });
   });
 
-  test("deep-link para conversa fora do escopo → estado vazio claro (sem stack trace)", async ({
+  test("deep-link for out-of-scope conversation → clear empty state (no stack trace)", async ({
     page,
   }) => {
     await login(page, creds.users.agent!.email);
-    // Aquece a rota API autenticada (compile a frio em dev pode passar de 5s).
     await page.request.get("/api/v1/conversations/00000000-0000-4000-8000-0000000000ff");
-    // UUID inexistente → RLS/404 → estado vazio claro (GAP D).
     await page.goto("/app/inbox/00000000-0000-4000-8000-0000000000ff");
     await expect(page.getByText(/fora do seu acesso/i)).toBeVisible({ timeout: 15_000 });
   });
 
-  /**
-   * ─── OS DOIS CASOS DO #1367 ────────────────────────────────────────────────
-   *
-   * O caso acima usa um UUID que NÃO EXISTE. Isso deixa duas metades de fora, e
-   * as duas foram medidas na issue por LEITURA, não por execução:
-   *
-   *  1. conversa que EXISTE e é de OUTRA organização. O caminho de código é o
-   *     mesmo (mesma consulta, mesmo `null`, mesmo 404) — mas "mesmo caminho" é
-   *     inferência, e é esta a propriedade que separa "confunde o usuário" de
-   *     "vaza entre empresas". Aqui ela vira execução.
-   *  2. id MALFORMADO. `undefined` não é UUID: o `.eq("id", …)` numa coluna
-   *     `uuid` fazia o Postgres devolver `22P02`, o handler traduzia QUALQUER
-   *     erro de banco para 500, e a tela só sabe reagir a 404 (`isNotFound` é
-   *     `status === 404`). Resultado: mensagem nenhuma e uma conversa vazia, que
-   *     é indistinguível de "conversa sem mensagens".
-   */
-  test("deep-link para conversa de OUTRA organização → a mesma mensagem, nunca a conversa", async ({
+  test("deep-link to conversation from ANOTHER organization → same message, never the conversation", async ({
     page,
   }) => {
     await login(page, creds.users.agent!.email);
-    await page.request.get(`/api/v1/conversations/${conversaDeOutraOrg}`);
-    await page.goto(`/app/inbox/${conversaDeOutraOrg}`);
+    await page.request.get(`/api/v1/conversations/${conversationOfOtherOrg}`);
+    await page.goto(`/app/inbox/${conversationOfOtherOrg}`);
     await expect(page.getByText(/fora do seu acesso/i)).toBeVisible({ timeout: 15_000 });
-    // E nada do outro inquilino pode aparecer: o nome do contato é dado pessoal
-    // de uma empresa que não é a desta sessão.
-    await expect(page.getByText(NOME_DO_CONTATO_ALHEIO)).toHaveCount(0);
+    await expect(page.getByText(NAME_OF_CONTACT_ALHEIO)).toHaveCount(0);
   });
 
-  test("deep-link com id MALFORMADO → a mesma mensagem, não uma conversa vazia", async ({
+  test("deep-link with MALFORMED id → the same message, not an empty conversation", async ({
     page,
   }) => {
     await login(page, creds.users.agent!.email);
 
-    // O contrato da rota, preso aqui de propósito: id que não pode identificar
-    // conversa nenhuma responde 404 — nunca 500. Sem esta asserção, um conserto
-    // que trocasse 500 por 400 deixaria a tela muda do mesmo jeito.
-    const resposta = await page.request.get("/api/v1/conversations/undefined");
-    expect(resposta.status()).toBe(404);
+    const response = await page.request.get("/api/v1/conversations/undefined");
+    expect(response.status()).toBe(404);
 
     await page.goto("/app/inbox/undefined");
     await expect(page.getByText(/fora do seu acesso/i)).toBeVisible({ timeout: 15_000 });
   });
 });
 
-/**
- * #3483: os dois cadastros chegam ao Inbox pelo seu pai real. Cada caso usa
- * uma organização própria em `own`: não muda o modo de leitura do seed comum.
- * Os canais são linhas sintéticas, mas formulário, HTTP, atribuição e RLS são
- * reais. Não há envio de mensagem nem dependência de pareamento de telefone.
- */
 for (const origem of ["contato", "negocio"] as const) {
-  for (const quantidadeDeCanais of [1, 2] as const) {
-    test(`cadastro de ${origem}, ${quantidadeDeCanais} canal(is): salva, assume e abre em own`, async ({
+  for (const quantityOfChannels of [1, 2] as const) {
+    test(`registration of ${origem}, ${quantityOfChannels} channel(s): saves, assumes and opens in own`, async ({
       page,
     }) => {
-      expect(destinoEhLocal(credenciais.url), "esta semeadura só pode usar Supabase local").toBe(
+      expect(isLocalTarget(credentials.url), "esta semeadura só pode usar Supabase local").toBe(
         true,
       );
       const marcador = randomUUID().replaceAll("-", "");
-      const usuarios: string[] = [];
-      let organizacao = "";
-      const nome = `Contato cadastro ${marcador.slice(0, 8)}`;
+      const users: string[] = [];
+      let organization = "";
+      const name = `Contato cadastro ${marcador.slice(0, 8)}`;
       const titulo = `Negócio em edição ${marcador.slice(0, 8)}`;
-      const descricao = "Condição combinada antes do subcadastro";
-      const telefone = `+55119${randomInt(10000000, 100000000)}`;
+      const description = "Condição combinada antes do subcadastro";
+      const phone = `+55119${randomInt(10000000, 100000000)}`;
       const posts: Array<{ caminho: string; corpo: Record<string, unknown> }> = [];
-      page.on("request", (pedido) => {
-        if (pedido.method() !== "POST") return;
-        const caminho = new URL(pedido.url()).pathname;
-        if (caminho === "/api/v1/conversations/open-with-contact" || caminho.endsWith("/claim")) {
-          posts.push({ caminho, corpo: pedido.postDataJSON() as Record<string, unknown> });
+      page.on("request", (order) => {
+        if (order.method() !== "POST") return;
+        const pathLocal1 = new URL(order.url()).pathname;
+        if (pathLocal1 === "/api/v1/conversations/open-with-contact" || pathLocal1.endsWith("/claim")) {
+          posts.push({ caminho: pathLocal1, corpo: order.postDataJSON() as Record<string, unknown> });
         }
       });
-      const esperarPost = (caminho: string): Promise<BrowserResponse> =>
+      const waitPost = (pathLocal1: string): Promise<BrowserResponse> =>
         page.waitForResponse(
-          (resposta) =>
-            resposta.request().method() === "POST" && new URL(resposta.url()).pathname === caminho,
+          (response) =>
+            response.request().method() === "POST" && new URL(response.url()).pathname === pathLocal1,
         );
 
       try {
-        for (const papel of ["atendente", "colega"]) {
-          const { data, error } = await db.auth.admin.createUser({
-            email: `cadastro-${papel}-${marcador}@invariant.test`,
+        for (const role of ["atendente", "colega"]) {
+          const { data: date, error } = await db.auth.admin.createUser({
+            email: `cadastro-${role}-${marcador}@invariant.test`,
             password: creds.password,
             email_confirm: true,
-            user_metadata: { full_name: `Pessoa ${papel} da prova` },
+            user_metadata: { full_name: `Pessoa ${role} da prova` },
           });
           expect(error, "os usuários sintéticos precisam existir").toBeNull();
-          expect(data.user).not.toBeNull();
-          usuarios.push(data.user!.id);
+          expect(date.user).not.toBeNull();
+          users.push(date.user!.id);
         }
-        const atendente = usuarios[0]!;
-        const colega = usuarios[1]!;
-        organizacao = await insere("organizations", {
+        const attendant = users[0]!;
+        const colleague = users[1]!;
+        organization = await insert("organizations", {
           slug: `cad-${marcador}`,
           legal_name: `Cadastro ${marcador} LTDA`,
           display_name: "Organização da prova de cadastro",
           onboarded_at: new Date().toISOString(),
           settings: { visibility_mode: "own" },
         });
-        const { error: vinculosErro } = await db.from("user_organizations").insert(
-          usuarios.map((user_id) => ({
+        const { error: linksError } = await db.from("user_organizations").insert(
+          users.map((user_id) => ({
             user_id,
-            organization_id: organizacao,
+            organization_id: organization,
             role: "agent",
             accepted_at: new Date().toISOString(),
           })),
         );
-        expect(vinculosErro).toBeNull();
-        const funil = await insere("crm_pipelines", {
-          organization_id: organizacao,
+        expect(linksError).toBeNull();
+        const pipeline = await insert("crm_pipelines", {
+          organization_id: organization,
           name: "Funil da prova de cadastro",
           slug: "cadastro-prova",
         });
-        await insere("crm_stages", {
-          organization_id: organizacao,
-          pipeline_id: funil,
+        await insert("crm_stages", {
+          organization_id: organization,
+          pipeline_id: pipeline,
           name: "Entrada da prova",
           slug: "entrada",
           position: 1000,
         });
-        const canais: string[] = [];
-        for (let i = 1; i <= quantidadeDeCanais; i++) {
-          canais.push(
-            await insere("channel_sessions", {
-              organization_id: organizacao,
+        const channels: string[] = [];
+        for (let i = 1; i <= quantityOfChannels; i++) {
+          channels.push(
+            await insert("channel_sessions", {
+              organization_id: organization,
               waha_session_name: `cadastro-${marcador}-${i}`,
               display_name: `Canal ${i} da prova`,
               phone_number: `+551198765430${i}`,
@@ -393,198 +347,195 @@ for (const origem of ["contato", "negocio"] as const) {
             }),
           );
         }
-        const contatoDoColega = await insere("contacts", {
-          organization_id: organizacao,
+        const contactOfColleague = await insert("contacts", {
+          organization_id: organization,
           name: "Contato já atendido pelo colega",
-          phone_number: `${telefone.slice(0, -1)}${(Number(telefone.at(-1)) + 1) % 10}`,
+          phone_number: `${phone.slice(0, -1)}${(Number(phone.at(-1)) + 1) % 10}`,
         });
-        const conversaDoColega = await insere("conversations", {
-          organization_id: organizacao,
-          contact_id: contatoDoColega,
-          channel_session_id: canais[0],
-          assigned_to_user_id: colega,
+        const conversationOfColleague = await insert("conversations", {
+          organization_id: organization,
+          contact_id: contactOfColleague,
+          channel_session_id: channels[0],
+          assigned_to_user_id: colleague,
           assignee_kind: "user",
           bot_silenced_until: "infinity",
           status: "open",
         });
-        const controleAntes = await db
+        const controlBefore = await db
           .from("conversations")
           .select("*")
-          .eq("organization_id", organizacao)
-          .eq("id", conversaDoColega)
+          .eq("organization_id", organization)
+          .eq("id", conversationOfColleague)
           .single();
-        expect(controleAntes.error).toBeNull();
+        expect(controlBefore.error).toBeNull();
 
         await login(page, `cadastro-atendente-${marcador}@invariant.test`);
-        await page.goto(origem === "contato" ? "/app/contacts" : `/app/pipelines/${funil}`);
+        await page.goto(origem === "contato" ? "/app/contacts" : `/app/pipelines/${pipeline}`);
         if (origem === "negocio") {
-          await page.getByRole("button", { name: "Novo negócio", exact: true }).click();
-          const negocio = page.getByRole("dialog", { name: "Novo negócio", exact: true });
-          await negocio.getByLabel("Título", { exact: true }).fill(titulo);
-          await negocio.getByLabel("Descrição", { exact: true }).fill(descricao);
-          await negocio.getByLabel(/^Valor \(/).fill("123,45");
-          await negocio.getByRole("button", { name: "Criar contato", exact: true }).click();
+          await page.getByRole("button", { name: "New deal", exact: true }).click();
+          const deal = page.getByRole("dialog", { name: "New deal", exact: true });
+          await deal.getByLabel("Title", { exact: true }).fill(titulo);
+          await deal.getByLabel("Description", { exact: true }).fill(description);
+          await deal.getByLabel(/^Valor \(/).fill("123,45");
+          await deal.getByRole("button", { name: "Create contact", exact: true }).click();
         } else {
-          await page.getByRole("button", { name: "Novo contato", exact: true }).click();
+          await page.getByRole("button", { name: "New contact", exact: true }).click();
         }
-        const cadastro = page.getByRole("dialog", { name: "Novo contato", exact: true });
-        await cadastro.getByLabel("Nome", { exact: true }).fill(nome);
-        await cadastro.getByLabel(/^Telefone/).fill(telefone);
-        const contatoSalvo = esperarPost("/api/v1/contacts");
-        // Com um canal, o contato avulso já abre assim que o POST termina.
-        // Os observadores precisam existir antes desse primeiro clique.
-        const abertura = esperarPost("/api/v1/conversations/open-with-contact");
+        const registration = page.getByRole("dialog", { name: "New contact", exact: true });
+        await registration.getByLabel("Name", { exact: true }).fill(name);
+        await registration.getByLabel(/^Telefone/).fill(phone);
+        const contactSaved = waitPost("/api/v1/contacts");
+        const opening = waitPost("/api/v1/conversations/open-with-contact");
         const claim = page.waitForResponse(
-          (resposta) =>
-            resposta.request().method() === "POST" &&
-            new URL(resposta.url()).pathname.endsWith("/claim"),
+          (response) =>
+            response.request().method() === "POST" &&
+            new URL(response.url()).pathname.endsWith("/claim"),
         );
         if (origem === "negocio") {
           await expect(
-            cadastro.getByRole("button", { name: "Salvar e iniciar conversa", exact: true }),
+            registration.getByRole("button", { name: "Save and start conversation", exact: true }),
           ).toHaveCount(0);
-          await cadastro.getByRole("button", { name: "Criar contato", exact: true }).click();
+          await registration.getByRole("button", { name: "Create contact", exact: true }).click();
         } else {
-          await cadastro
-            .getByRole("button", { name: "Salvar e iniciar conversa", exact: true })
+          await registration
+            .getByRole("button", { name: "Save and start conversation", exact: true })
             .click();
         }
-        const respostaContato = await contatoSalvo;
-        expect(respostaContato.status()).toBe(201);
-        const contatoId = ((await respostaContato.json()) as { data: { contact: { id: string } } })
+        const responseContact = await contactSaved;
+        expect(responseContact.status()).toBe(201);
+        const contactId = ((await responseContact.json()) as { data: { contact: { id: string } } })
           .data.contact.id;
-        expect(contatoId).toBeTruthy();
+        expect(contactId).toBeTruthy();
 
-        let negocioId: string | null = null;
+        let dealId: string | null = null;
         if (origem === "negocio") {
-          const negocio = page.getByRole("dialog", { name: "Novo negócio", exact: true });
-          await expect(negocio.getByLabel("Título", { exact: true })).toHaveValue(titulo);
-          await expect(negocio.getByLabel("Descrição", { exact: true })).toHaveValue(descricao);
-          await expect(negocio.getByLabel(/^Valor \(/)).toHaveValue("123,45");
-          const antes = await db
+          const deal = page.getByRole("dialog", { name: "New deal", exact: true });
+          await expect(deal.getByLabel("Title", { exact: true })).toHaveValue(titulo);
+          await expect(deal.getByLabel("Description", { exact: true })).toHaveValue(description);
+          await expect(deal.getByLabel(/^Valor \(/)).toHaveValue("123,45");
+          const before = await db
             .from("crm_leads")
             .select("id", { count: "exact", head: true })
-            .eq("organization_id", organizacao)
+            .eq("organization_id", organization)
             .eq("title", titulo);
-          expect(antes.error).toBeNull();
-          expect(antes.count).toBe(0);
+          expect(before.error).toBeNull();
+          expect(before.count).toBe(0);
           expect(posts).toEqual([]);
-          const leadSalvo = esperarPost("/api/v1/leads");
-          await negocio
-            .getByRole("button", { name: "Salvar e iniciar conversa", exact: true })
+          const leadSaved = waitPost("/api/v1/leads");
+          await deal
+            .getByRole("button", { name: "Save and start conversation", exact: true })
             .click();
-          const respostaLead = await leadSalvo;
-          expect(respostaLead.status()).toBe(201);
-          negocioId = ((await respostaLead.json()) as { data: { id: string } }).data.id;
+          const responseLead = await leadSaved;
+          expect(responseLead.status()).toBe(201);
+          dealId = ((await responseLead.json()) as { data: { id: string } }).data.id;
           const persistido = await db
             .from("crm_leads")
             .select("contact_id, title, description, value_cents, owner_user_id, owner_kind")
-            .eq("organization_id", organizacao)
-            .eq("id", negocioId)
+            .eq("organization_id", organization)
+            .eq("id", dealId)
             .single();
           expect(persistido.error).toBeNull();
           expect(persistido.data).toEqual({
-            contact_id: contatoId,
+            contact_id: contactId,
             title: titulo,
-            description: descricao,
+            description: description,
             value_cents: 12345,
-            owner_user_id: atendente,
+            owner_user_id: attendant,
             owner_kind: "user",
           });
         }
-        const canalEscolhido = canais[quantidadeDeCanais - 1]!;
-        if (quantidadeDeCanais === 2) {
-          const escolha = page.getByRole("dialog", {
-            name: "Escolha o canal para iniciar a conversa",
+        const channelChosen = channels[quantityOfChannels - 1]!;
+        if (quantityOfChannels === 2) {
+          const choice = page.getByRole("dialog", {
+            name: "Choose the channel to start the conversation",
             exact: true,
           });
-          await expect(escolha).toBeVisible();
+          await expect(choice).toBeVisible();
           expect(posts).toEqual([]);
-          await escolha.getByRole("radio", { name: /Canal 2 da prova/ }).check();
-          await escolha.getByRole("button", { name: "Iniciar conversa", exact: true }).click();
+          await choice.getByRole("radio", { name: /Canal 2 da prova/ }).check();
+          await choice.getByRole("button", { name: "Start conversation", exact: true }).click();
         }
-        const respostaAbertura = await abertura;
-        expect(respostaAbertura.status()).toBe(200);
-        const conversaId = (
-          (await respostaAbertura.json()) as { data: { conversation_id: string } }
+        const responseOpening = await opening;
+        expect(responseOpening.status()).toBe(200);
+        const conversationId = (
+          (await responseOpening.json()) as { data: { conversation_id: string } }
         ).data.conversation_id;
-        // O claim do cliente preserva o CAS: o servidor já atribuiu ao abrir.
         expect((await claim).status()).toBe(409);
         expect(posts).toEqual([
           {
             caminho: "/api/v1/conversations/open-with-contact",
             corpo: {
-              contact_id: contatoId,
-              ...(origem === "contato" ? { phone_number: telefone } : {}),
-              channel_session_id: canalEscolhido,
+              contact_id: contactId,
+              ...(origem === "contato" ? { phone_number: phone } : {}),
+              channel_session_id: channelChosen,
             },
           },
           {
-            caminho: `/api/v1/conversations/${conversaId}/claim`,
+            caminho: `/api/v1/conversations/${conversationId}/claim`,
             corpo: { expected_assignee: null },
           },
         ]);
         await page.waitForURL(
-          (url) => url.pathname === "/app/inbox" && url.searchParams.get("id") === conversaId,
+          (url) => url.pathname === "/app/inbox" && url.searchParams.get("id") === conversationId,
         );
-        await expect(page.getByRole("heading", { name: nome, exact: true })).toBeVisible();
+        await expect(page.getByRole("heading", { name: name, exact: true })).toBeVisible();
         await expect(page.getByTestId("canal-da-conversa")).toHaveText(
-          `Canal ${quantidadeDeCanais} da prova`,
+          `Canal ${quantityOfChannels} da prova`,
         );
         await expect(page.getByTestId("comando-da-conversa")).toContainText(
           "Pessoa atendente da prova",
         );
-        const leitura = await page.request.get(`/api/v1/conversations/${conversaId}`);
-        expect(leitura.status()).toBe(200);
-        const conversa = ((await leitura.json()) as { data: Record<string, unknown> }).data;
-        expect(conversa).toMatchObject({
-          contact_id: contatoId,
-          channel_session_id: canalEscolhido,
-          assigned_to_user_id: atendente,
+        const reading = await page.request.get(`/api/v1/conversations/${conversationId}`);
+        expect(reading.status()).toBe(200);
+        const conversation = ((await reading.json()) as { data: Record<string, unknown> }).data;
+        expect(conversation).toMatchObject({
+          contact_id: contactId,
+          channel_session_id: channelChosen,
+          assigned_to_user_id: attendant,
           assignee_kind: "user",
           bot_silenced_until: "infinity",
         });
-        const foraDoEscopo = await page.request.get(`/api/v1/conversations/${conversaDoColega}`);
-        expect(foraDoEscopo.status()).toBe(404);
+        const outOfEscopo = await page.request.get(`/api/v1/conversations/${conversationOfColleague}`);
+        expect(outOfEscopo.status()).toBe(404);
         await expect
           .poll(async () => {
-            const auditoria = await db
+            const audit = await db
               .from("api_audit_log")
               .select("id", { count: "exact", head: true })
-              .eq("organization_id", organizacao)
-              .eq("resource_id", conversaId)
+              .eq("organization_id", organization)
+              .eq("resource_id", conversationId)
               .eq("action", "conversation.claimed");
-            expect(auditoria.error).toBeNull();
-            return auditoria.count;
+            expect(audit.error).toBeNull();
+            return audit.count;
           })
           .toBe(1);
-        const controleDepois = await db
+        const controlAfter = await db
           .from("conversations")
           .select("*")
-          .eq("organization_id", organizacao)
-          .eq("id", conversaDoColega)
+          .eq("organization_id", organization)
+          .eq("id", conversationOfColleague)
           .single();
-        expect(controleDepois.error).toBeNull();
-        expect(controleDepois.data).toEqual(controleAntes.data);
+        expect(controlAfter.error).toBeNull();
+        expect(controlAfter.data).toEqual(controlBefore.data);
         const evidencias = path.join(process.cwd(), "evidence/cadastro-conversa");
         fs.mkdirSync(evidencias, { recursive: true });
-        const arquivo = `${origem}-${quantidadeDeCanais}-canais`;
-        await page.screenshot({ path: path.join(evidencias, `${arquivo}.png`), fullPage: true });
+        const file = `${origem}-${quantityOfChannels}-canais`;
+        await page.screenshot({ path: path.join(evidencias, `${file}.png`), fullPage: true });
         fs.writeFileSync(
-          path.join(evidencias, `${arquivo}.json`),
+          path.join(evidencias, `${file}.json`),
           JSON.stringify(
             {
               head: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
               run_id: process.env.GITHUB_RUN_ID ?? null,
               origem,
-              quantidadeDeCanais,
-              organizacao,
-              atendente,
-              contatoId,
-              negocioId,
-              conversaId,
-              canalEscolhido,
-              atribuicao: conversa.assigned_to_user_id,
+              quantidadeDeCanais: quantityOfChannels,
+              organizacao: organization,
+              atendente: attendant,
+              contatoId: contactId,
+              negocioId: dealId,
+              conversaId: conversationId,
+              canalEscolhido: channelChosen,
+              atribuicao: conversation.assigned_to_user_id,
               claim_cliente: 409,
               auditoria_claim: 1,
               conversa_do_colega: 404,
@@ -595,16 +546,16 @@ for (const origem of ["contato", "negocio"] as const) {
           ),
         );
       } finally {
-        const falhas: string[] = [];
-        if (organizacao) {
-          const { error } = await db.from("organizations").delete().eq("id", organizacao);
-          if (error) falhas.push("organização da prova de cadastro");
+        const failures: string[] = [];
+        if (organization) {
+          const { error } = await db.from("organizations").delete().eq("id", organization);
+          if (error) failures.push("organização da prova de cadastro");
         }
-        for (const id of usuarios) {
+        for (const id of users) {
           const { error } = await db.auth.admin.deleteUser(id);
-          if (error) falhas.push("usuário da prova de cadastro");
+          if (error) failures.push("usuário da prova de cadastro");
         }
-        expect(falhas, "a prova deve limpar apenas seus próprios recursos").toEqual([]);
+        expect(failures, "a prova deve limpar apenas seus próprios recursos").toEqual([]);
       }
     });
   }

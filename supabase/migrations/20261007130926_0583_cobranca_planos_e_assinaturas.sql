@@ -1,5 +1,5 @@
 -- 0583 — COBRANÇA DO REVENDEDOR, PR 2: planos e limites
---        (spec docs/superpowers/specs/2026-09-29-cobranca-do-revendedor-design.md §1.2, §2.1-§2.7, §3.1, §5)
+--        (spec docs/superpowers/specs/2026-09-29-billing-of-reseller-design.md §1.2, §2.1-§2.7, §3.1, §5)
 --
 -- ── A causa ───────────────────────────────────────────────────────────────────
 -- O dono de uma instalação passa a poder cobrar as empresas dela. É capacidade
@@ -24,7 +24,7 @@
 -- replace`, `drop trigger if exists` + create, `drop column if exists`. Sem
 -- BEGIN/COMMIT. Toda função perde EXECUTE de public, anon e authenticated.
 -- PT402 = limite do plano: MENSAGEM `limite_do_plano:<recurso>:<teto>` (é o que
--- lib/cobranca/limites.ts lê; duas camadas de canal só repassam a mensagem) e
+-- lib/billing/limits.ts lê; duas camadas de canal só repassam a mensagem) e
 -- DETAIL {recurso, limite, em_uso}; a rota devolve 409 plan_limit_reached.
 -- Gates: tests/invariants/cobranca-*.test.ts.
 
@@ -121,7 +121,7 @@ alter table public.organizations
 
 -- ── B. a chave e o limite ────────────────────────────────────────────────────
 -- A régua SQL de "a cobrança está ligada": só `ligado` liga, como em
--- lib/instalacao/modulos.ts (linha ausente ou outro valor = desligada).
+-- lib/installation/modules.ts (linha ausente ou outro valor = desligada).
 create or replace function public.fn_cobranca_ligada()
 returns boolean
 language sql
@@ -141,7 +141,7 @@ grant execute on function public.fn_cobranca_ligada() to service_role;
 -- O limite do plano para um recurso. NULL = sem limite: chave desligada, org sem
 -- assinatura (isenta) ou plano sem teto. O recurso é conferido ANTES da chave,
 -- para um literal errado estourar em qualquer instalação. Vale o plano_id, nunca
--- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/cobranca/vocabulario.ts).
+-- o agendado (D-3). Os literais são RECURSOS_DO_PLANO (lib/billing/vocabulary.ts).
 create or replace function public.fn_limite_do_plano(p_org uuid, p_recurso text)
 returns integer
 language plpgsql
@@ -232,7 +232,7 @@ create trigger trg_membro_provisorio_so_pelo_servidor
 -- revoked_at que volta a nulo, provisório que vira definitivo, troca de org de um
 -- ativo. A trava consultiva faz duas entradas simultâneas não verem o mesmo
 -- "cabe mais um". PT402; a MENSAGEM `limite_do_plano:assentos:<teto>` é o
--- contrato com lib/cobranca/limites.ts; DETAIL {recurso, limite, em_uso}.
+-- contrato com lib/billing/limits.ts; DETAIL {recurso, limite, em_uso}.
 create or replace function public.fn_trava_assentos_do_plano()
 returns trigger
 language plpgsql
@@ -657,7 +657,7 @@ begin
               else 'A conta foi reativada — há agendamentos e follow-ups para revisar'
             end,
             -- Só o fato: o que fazer é a orientação do aviso na tela
-            -- (lib/ai/inbox-destino.ts, org_reativada), que sabe das abas.
+            -- (lib/ai/inbox-destination.ts, org_reativada), que sabe das abas.
             -- 0583: concat_ws pula o nulo; só conversas = o texto da 0501, byte a byte.
             concat_ws(' ',
               case when v_conversas = 1
@@ -732,7 +732,7 @@ grant execute on function public.fn_cobranca_liberar_suspensoes(uuid) to service
 -- ── G. o aviso do teto do plano não é calado pelo do orçamento ────────────────
 -- A 0540 pôs um índice único parcial em (organization_id, kind) para os dois
 -- kinds de orçamento. O teto do PLANO abre o MESMO kind `budget_exceeded`, com
--- `ref_kind = 'plano'` (lib/agent-engine/edge/llm/orcamento.ts): com aquele
+-- `ref_kind = 'plano'` (lib/agent-engine/edge/llm/budget.ts): com aquele
 -- índice, o aviso do plano e o do orçamento da org se excluíam — quem chegasse
 -- primeiro calava o outro (o insert do engine é `on conflict do nothing`), e a
 -- Central explicava a parada da IA pela causa errada, com o remédio errado.

@@ -1,26 +1,19 @@
-/**
- * Mapeamento de colunas do import B2B (empresas e pessoas).
- *
- * A leitura do arquivo (CSV e XLSX) mora em `lib/planilha/ler-arquivo.ts`; os nomes
- * são reexportados aqui para a API pública deste módulo continuar a mesma.
- */
 export {
   IMPORT_MAX_BYTES,
   IMPORT_MAX_DATA_ROWS,
   isCsvFilename,
   isXlsxFilename,
   parseImportFile,
-} from "@/lib/planilha/ler-arquivo";
-export type { SheetMatrix } from "@/lib/planilha/ler-arquivo";
+} from "@/lib/spreadsheet/read-file";
+export type { SheetMatrix } from "@/lib/spreadsheet/read-file";
 
-/** Sugere mapeamento por apelidos comuns de coluna. */
 const ALIASES: Record<string, string[]> = {
-  company_name: ["empresa", "company", "company_name", "nome da empresa", "razao", "razão social"],
-  legal_name: ["razao social", "razão social", "legal_name", "razao_social"],
+  company_name: ["empresa", "business", "company", "company_name", "nome da empresa", "company name", "razao", "razão social"],
+  legal_name: ["razao social", "razão social", "legal name", "legal_name", "razao_social"],
   trade_name: ["nome fantasia", "fantasia", "trade_name", "nome_fantasia"],
   cnpj: ["cnpj"],
-  person_name: ["pessoa", "decisor", "contato", "nome", "person", "person_name", "nome do contato"],
-  job_title: ["cargo", "job_title", "função", "funcao", "titulo"],
+  person_name: ["pessoa", "decisor", "contato", "nome", "person", "person_name", "nome do contato", "contact name"],
+  job_title: ["cargo", "job_title", "job title", "function", "função", "funcao", "titulo", "title"],
   phone: ["telefone", "phone", "celular", "whatsapp", "fone"],
   email: ["email", "e-mail", "mail"],
 };

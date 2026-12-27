@@ -1,65 +1,34 @@
-/**
- * Capacidades de COMÉRCIO — o que o cliente já comprou e o que existe à venda.
- *
- * Ficou de fora do épico até ser cobrado, e era a lacuna mais direta do pilar 1:
- * um agente de vendas que não enxerga o catálogo nem o histórico de pedidos
- * negocia no escuro — promete o que não existe, ou repete uma oferta que o
- * cliente já comprou.
- *
- * Service role bypassa RLS: TODA query filtra `organization_id` manualmente, e a
- * fonte é sempre `ctx.organizationId` (token/cookie), NUNCA o input.
- */
+
 import { z } from "zod";
 
 import type { McpToolDefinition } from "../types";
-import { buscarComRelaxamento } from "@/lib/catalogo/busca";
-import { capacidadesDaOrganizacao } from "@/lib/organizacao/capacidades";
+import { searchWithRelaxation } from "@/lib/catalog/search";
+import { organizationCapabilities } from "@/lib/organization/capabilities";
 import { formatCents } from "@/lib/money";
 
-// ---------------------------------------------------------------------------
-// pedidos de um cliente
-// ---------------------------------------------------------------------------
 
-const pedidosInputShape = {
-  contact_id: z.string().uuid().describe("O cliente cujos pedidos se quer ver."),
+
+const requestedInputShape = {
+  contact_id: z.string().uuid().describe("The customer whose orders you want to see."),
   limite: z.number().int().min(1).max(20).optional().default(10),
 };
 
-export const crmListContactOrders: McpToolDefinition<typeof pedidosInputShape> = {
+export const crmListContactOrders: McpToolDefinition<typeof requestedInputShape> = {
   name: "crm_list_contact_orders",
   description:
-    "Lista os pedidos de um contato, do mais recente para o mais antigo, com status, valor, " +
-    "forma de pagamento, situação de entrega e código de rastreio. Use antes de prometer prazo " +
-    "ou repetir oferta: o cliente pode já ter comprado." +
-    " Em conversa de atendimento, devolve apenas os pedidos do contato desta conversa.",
-  inputSchema: pedidosInputShape,
+    "Lists a contact's orders, from most recent to oldest, with status, amount, payment method, delivery status and tracking code. Use it before promising a time frame or repeating an offer: the customer may have already bought. In a support conversation, it returns only the orders of this conversation's contact.",
+  inputSchema: requestedInputShape,
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    // ── OS PEDIDOS DE QUEM NÃO É DESTA CONVERSA NÃO SÃO DESTA LEITURA (#2178) ─
-    //
-    // A mesma recusa de `crm_get_contact` (#2158), e ANTES da consulta: a
-    // chamada é por `contact_id`, então o pedido de OUTRO cliente da mesma
-    // organização é recusado com motivo em texto e a linha nunca sai do
-    // banco. Pedidos são valor, entrega e rastreio — dado que, uma vez lido,
-    // vai para o WhatsApp do cliente A encaminhável, sem volta.
-    //
-    // RECUSA, e não tradução: trocar o `contact_id` pelo do turno faria o
-    // modelo perguntar pelo pedido de um cliente e receber o de outro.
-    //
-    // `ctx.contatoDoTurno` é contexto de CONFIANÇA (injetado por
-    // `lib/ai/runtime/tools.ts`, nunca escrito pelo modelo); sem ele — rota
-    // HTTP, MCP externo, agente sem conversa — os pedidos de qualquer
-    // contato da organização seguem vindo como antes. O Operador recebe o
-    // contato do turno e também fica escopado.
+
     if (ctx.contatoDoTurno && input.contact_id !== ctx.contatoDoTurno) {
       return {
         permitido: false,
         motivo: "fora_da_conversa",
         mensagem:
-          "esta conversa é com outra pessoa — os pedidos de um cliente que não é o desta " +
-          "conversa não são seus para ver; siga a conversa com quem está falando.",
+          "this conversation is with another person — the orders of a customer who isn't this conversation's aren't yours to see; carry on the conversation with whoever is talking.",
       };
     }
     const { data, error } = await ctx.supabase
@@ -78,177 +47,84 @@ export const crmListContactOrders: McpToolDefinition<typeof pedidosInputShape> =
       pedidos: (data ?? []).map((p) => ({
         ...p,
         // Pedido anonimizado por LGPD continua contando para histórico, mas o
-        // conteúdo não volta: dizer isso é melhor que devolver campos vazios e
-        // deixar o modelo concluir que o cliente nunca comprou.
-        ...(p.is_anonymized ? { aviso: "pedido anonimizado a pedido do titular" } : {}),
+
+        ...(p.is_anonymized ? { aviso: "order anonymized at the data subject's request" } : {}),
       })),
     };
   },
 };
 
-// ---------------------------------------------------------------------------
-// buscar no catálogo
-// ---------------------------------------------------------------------------
 
-const produtosInputShape = {
+
+const productsInputShape = {
   termo: z
     .string()
     .trim()
     .min(2)
-    .describe("o que a pessoa disse — pode ser o nome, a marca, o código ou tudo junto"),
+    .describe("what the person said — it can be the name, the brand, the code or all of them together"),
   limite: z.number().int().min(1).max(20).optional().default(8),
   somente_disponiveis: z.boolean().optional().default(true),
 };
 
-/**
- * O aviso que a busca manda junto com o resultado.
- *
- * ⚠️ OS DOIS SOMAM, NÃO SE EXCLUEM — e a ordem importa. Eram `if/else` com o
- * empate ganhando, e a precedência reabria justamente o buraco que o
- * relaxamento veio fechar. Medido: "iphone 15 pro 512" numa loja sem nenhum 512
- * relaxa, acha o 128 e o 256, os dois empatam em 1.000 — e o agente recebia
- * "pergunte qual é" em vez de "não há 512 aqui". Ele perguntaria "128 ou 256?"
- * a quem pediu 512.
- *
- * E não é coincidência rara: os dois coincidem SEMPRE que a variante ausente
- * empata os candidatos restantes, que é o formato do caso.
- *
- * O relaxamento vem primeiro porque é a restrição mais forte: saber que a loja
- * não tem o que foi pedido muda a resposta inteira; saber qual dos dois é
- * apenas a próxima pergunta.
- */
-/**
- * Tamanho da página da varredura do catálogo.
- *
- * 1000 é o `max_rows` declarado em `supabase/config.toml:12` — pedir mais numa
- * página não traz mais nada, o servidor corta de qualquer jeito.
- */
-const TAMANHO_DA_PAGINA = 1000;
 
-/**
- * Teto DECLARADO da varredura: 10 páginas = 10 000 produtos.
- *
- * O teto existe porque a pontuação roda em memória e um catálogo sem limite
- * puxaria a loja inteira a cada pergunta de preço. O que muda em relação ao
- * `.limit(2000)` anterior não é só o número: é que estourar este teto agora
- * PRODUZ UM SINAL (`varreduraParcial`) em vez de virar silêncio.
- */
-const PAGINAS_MAXIMAS = 10;
 
-export function avisosDaBusca(input: { empate: boolean; ignorados: readonly string[] }): string {
-  const avisos: string[] = [];
+const SIZE_OF_PAGE = 1000;
+
+
+const PAGES_MAXIMUM = 10;
+
+export function searchNotices(input: { empate: boolean; ignorados: readonly string[] }): string {
+  const notices: string[] = [];
   if (input.ignorados.length > 0) {
-    avisos.push(
-      `não há produto com ${input.ignorados.join(" nem ")} no catálogo desta loja. ` +
-        "O que está aqui foi encontrado IGNORANDO esse número. Se ele era a capacidade, o " +
-        "tamanho ou o modelo que a pessoa pediu, diga que a loja não tem essa opção — " +
-        "NÃO responda o preço destes como se fossem o que ela pediu. Se era quantidade ou " +
-        "orçamento, siga normalmente.",
+    notices.push(
+      `there's no product with ${input.ignorados.join(" nem ")} in this store's catalog. What's here was found IGNORING that number. If it was the capacity, size or model the person asked for, say the store doesn't have that option — DON'T reply with these prices as if they were what they asked for. If it was a quantity or budget, carry on normally.`,
     );
   }
   if (input.empate) {
-    avisos.push(
-      "mais de um produto casa igualmente o que a pessoa disse, e o preço deles é diferente. " +
-        "Pergunte qual é antes de responder valor.",
+    notices.push(
+      "more than one product equally matches what the person said, and their prices are different. Ask which one before giving a price.",
     );
   }
-  return avisos.join(" ");
+  return notices.join(" ");
 }
 
 /**
  * O vocabulário fechado do vazio desta busca. Quem contar "não achei" depois —
  * por loja, por termo — conta por estes valores, não por texto de mensagem.
  */
-export type MotivoDeVazio = "sem_estoque" | "varredura_parcial" | "nao_encontrado";
+export type EmptyReason = "sem_estoque" | "varredura_parcial" | "nao_encontrado";
 
-/**
- * "Não achei" NÃO é sucesso.
- *
- * A busca já sabe distinguir "não achei" de "falhei" — é o que as três respostas
- * vazias dizem ao modelo. O que faltava era DIZER ISSO À AUDITORIA: a chamada
- * terminava bem, `metadata.success` virava `true`, e o painel de capacidades
- * (`fn_agent_tool_usage`) contava `falhas: 0` enquanto o agente nunca achava um
- * produto e o dono lia "nenhuma falha" (issue #484). A busca que não acha nada é
- * exatamente a que o dono precisa ver.
- *
- * Quem lê este predicado é a auditoria em `lib/ai/runtime/tools.ts`. Vazio
- * declarado = o vazio que carrega `motivo`; resposta com item = sucesso, como
- * sempre foi.
- */
-export function motivoDoVazioDaBusca(resultado: unknown): string | null {
-  if (resultado === null || typeof resultado !== "object") return null;
-  const r = resultado as { produtos?: unknown; motivo?: unknown };
+
+export function emptySearchReason(result: unknown): string | null {
+  if (result === null || typeof result !== "object") return null;
+  const r = result as { produtos?: unknown; motivo?: unknown };
   if (!Array.isArray(r.produtos) || r.produtos.length > 0) return null;
   return typeof r.motivo === "string" && r.motivo.length > 0 ? r.motivo : null;
 }
 
-export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
+export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
   name: "crm_search_products",
   description:
-    "Busca no catálogo da loja e devolve o PREÇO EXATO, o que está disponível e o código de cada " +
-    "produto. Use SEMPRE que a pessoa perguntar preço, e responda com o valor que voltar aqui — " +
-    "nunca com um valor que você lembra ou estima: preço errado dito a um cliente é promessa que a " +
-    "loja terá de cumprir ou desfazer. " +
-    "Passe o que a pessoa escreveu, do jeito que ela escreveu: a busca entende erro de digitação " +
-    "('ifone') e acha por marca, categoria ou código. " +
-    "⚠️ SE VOLTAR MAIS DE UM produto com `empate: true`, NÃO escolha por conta própria — os dois " +
-    "casam igualmente o que ela disse, e a diferença entre eles é de preço. Pergunte qual é. " +
-    "Lista vazia só significa que a loja não tem esse item quando a busca conseguiu varrer o " +
-    "catálogo INTEIRO: se a resposta disser que a varredura foi parcial, não afirme que a loja não " +
-    "tem — diga que vai confirmar com a equipe. Em qualquer caso, não invente preço e nunca " +
-    "invente um valor que você lembra. " +
-    "Produto com `fotos` tem foto cadastrada: ao apresentá-lo, passe o `codigo` dele em " +
-    "`produto_codigo` no send_message, e a foto vai junto com o texto.",
-  inputSchema: produtosInputShape,
+    "Searches the store's catalog and returns the EXACT PRICE, what's available and each product's code. Use it ALWAYS when the person asks for a price, and reply with the value that comes back here — never with a value you remember or estimate: a wrong price told to a customer is a promise the store will have to keep or undo. Pass what the person wrote, the way they wrote it: the search understands typos ('ifone') and finds by brand, category or code. ⚠️ IF MORE THAN ONE product comes back with `empate: true`, DON'T choose on your own — both equally match what they said, and the difference between them is the price. Ask which one. An empty list only means the store doesn't have the item when the search managed to scan the WHOLE catalog: if the response says the scan was partial, don't claim the store doesn't have it — say you'll confirm with the team. In any case, don't make up a price and never make up a value you remember. A product with `fotos` has a photo saved: when presenting it, pass its `codigo` in `produto_codigo` in send_message, and the photo goes along with the text.",
+  inputSchema: productsInputShape,
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
   // Vazio aqui não é sucesso: `produtos: []` com motivo é "não achei" e passa a
-  // ser auditado como falha, para o painel parar de dizer "nenhuma falha"
-  // enquanto ninguém acha nada (#484). Tool sem este campo segue tratando vazio
-  // como sucesso — agenda vazia numa janela é resposta, não falha.
-  motivoDoVazio: motivoDoVazioDaBusca,
-  // O que a pessoa escreveu vai junto do registro: é o que deixa o painel
-  // contar "não achei POR TERMO" — a lista de compras do dono da loja (issue
-  // #484, caminho 2). O termo já viaja em `args`, mas declarado aqui sobe para
-  // `metadata.termo`, chave única que a leitura no banco lê sem conhecer tool.
+
+  motivoDoVazio: emptySearchReason,
+
+
   termoBuscado: (input) => (input.termo.trim().length > 0 ? input.termo.trim() : null),
   handler: async (input, ctx) => {
     // Traz os ativos da org e pontua em memória. A busca por token (palavra
-    // difusa, número exato) não é exprimível num `ilike` — e é ela que impede o
-    // 128GB de aparecer para quem pediu 256GB. O corte por org acontece no
-    // banco, que é o que importa para o isolamento.
-    //
-    // ⚠️ O TETO PEDIDO NÃO ERA O TETO APLICADO. `supabase/config.toml:12`
-    // declara `max_rows = 1000`: o PostgREST corta a resposta nesse número, e o
-    // `.limit(2000)` que estava aqui nunca trouxe 2000 — trouxe no máximo 1000.
-    // Por isso a truncagem NÃO pode ser deduzida de `linhas.length === limite`:
-    // o corte é do servidor e o cliente não sabe qual é. Quem sabe é o `count`,
-    // que a consulta passa a pedir — varredura parcial vira DADO, não palpite.
-    //
-    // E sem `ORDER BY` o Postgres devolve linhas ARBITRÁRIAS: a ordem é a que o
-    // plano der, e muda com o tempo e com o vacuum. Numa loja acima do teto, o
-    // produto pedido podia não estar no lote que veio, e a busca respondia "não
-    // há nada com esse nome" para um produto que a loja TEM. (issue #480)
-    // ⚠️ `count` é `number | null`, e o `null` NÃO significa zero: significa que
-    // o servidor não disse quantos há (cabeçalho `Content-Range` ausente ou não
-    // parseável — proxy, gateway, versão). A versão anterior fazia
-    // `total = count ?? total` com `total` iniciado em 0, e a parada
-    // `linhas.length >= total` virava `>= 0` — verdadeira já na primeira página.
-    // Resultado: varria 1 página de uma loja de 3000, não achava, e ainda dizia
-    // "não há nada com esse nome" com `varreduraParcial` FALSO, porque
-    // `0 > 1000` é falso. O defeito da issue #480 voltava inteiro e em silêncio.
-    //
-    // Agora quem prova o fim é uma PÁGINA VAZIA, que é fato independente do
-    // count: não há linha depois de `de`. O count, quando vem, só antecipa a
-    // parada. E `varreduraParcial` passa a ser "não cheguei ao fim", em vez de
-    // uma comparação com um total que pode nunca ter existido.
-    const linhas: unknown[] = [];
+
+    const rows: unknown[] = [];
     let total: number | null = null;
-    let alcancouOFim = false;
-    for (let pagina = 0; pagina < PAGINAS_MAXIMAS; pagina++) {
-      const de = pagina * TAMANHO_DA_PAGINA;
-      const { data: lote, error, count } = await ctx.supabase
+    let reachedOEnd = false;
+    for (let page = 0; page < PAGES_MAXIMUM; page++) {
+      const from = page * SIZE_OF_PAGE;
+      const { data: batch, error, count } = await ctx.supabase
         .from("catalog_products")
         .select(
           "id, codigo, nome, descricao, marca, categoria, capacidade, preco_cents, moeda, controla_estoque, quantidade, ativo, fotos",
@@ -256,34 +132,34 @@ export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
         )
         .eq("organization_id", ctx.organizationId)
         .eq("ativo", true)
-        // Ordem estável e única: o corte, quando houver, é reproduzível — e a
-        // paginação por `range` só é correta sobre uma ordem determinística.
+
+
         .order("codigo", { ascending: true })
-        .range(de, de + TAMANHO_DA_PAGINA - 1);
+        .range(from, from + SIZE_OF_PAGE - 1);
 
       if (error) throw new Error(`buscar_produtos_falhou: ${error.message}`);
       if (count !== null) total = count;
-      const recebidas = lote ?? [];
-      linhas.push(...recebidas);
+      const received = batch ?? [];
+      rows.push(...received);
       // Página vazia = não há mais nada. Vale mesmo sem count.
-      if (recebidas.length === 0) {
-        alcancouOFim = true;
+      if (received.length === 0) {
+        reachedOEnd = true;
         break;
       }
       // Com count, dá para parar sem gastar a ida que confirmaria o vazio —
-      // que é o caso da esmagadora maioria das lojas, pequenas e numa página só.
-      if (total !== null && linhas.length >= total) {
-        alcancouOFim = true;
+
+      if (total !== null && rows.length >= total) {
+        reachedOEnd = true;
         break;
       }
     }
 
-    const data = linhas;
-    // A varredura foi parcial? Isso é o que separa "não achei no que varri" de
-    // "a loja não tem" — e só a segunda pode ser dita ao cliente.
-    const varreduraParcial = !alcancouOFim;
+    const data = rows;
 
-    type Linha = {
+
+    const scanPartial = !reachedOEnd;
+
+    type Row = {
       id: string;
       codigo: string;
       nome: string;
@@ -298,92 +174,75 @@ export const crmSearchProducts: McpToolDefinition<typeof produtosInputShape> = {
       fotos: string[] | null;
     };
 
-    // Desligada na empresa, a capacidade guardada não pontua nem sai na resposta.
-    const capacidadeLigada = (await capacidadesDaOrganizacao(ctx.supabase, ctx.organizationId)).includes(
+
+    const capacityEnabled = (await organizationCapabilities(ctx.supabase, ctx.organizationId)).includes(
       "capacidade_do_produto",
     );
-    const produtos: Linha[] = capacidadeLigada
-      ? (data as Linha[])
-      : (data as Linha[]).map((linha) => ({ ...linha, capacidade: null }));
+    const products: Row[] = capacityEnabled
+      ? (data as Row[])
+      : (data as Row[]).map((row) => ({ ...row, capacidade: null }));
 
-    const { achados, ignorados } = buscarComRelaxamento(produtos, input.termo);
+    const { achados: found, ignorados: ignored } = searchWithRelaxation(products, input.termo);
 
-    // `controla_estoque` é o conserto de uma armadilha da versão anterior, que
-    // filtrava por quantidade sempre: numa loja que não conta estoque (decant de
-    // perfume, item sob encomenda) o catálogo INTEIRO ficava invisível.
-    const disponiveis = input.somente_disponiveis
-      ? achados.filter((a) => !a.produto.controla_estoque || a.produto.quantidade > 0)
-      : achados;
 
-    const topo = disponiveis.slice(0, input.limite);
 
-    if (topo.length === 0) {
-      if (achados.length > 0) {
+    const available = input.somente_disponiveis
+      ? found.filter((a) => !a.produto.controla_estoque || a.produto.quantidade > 0)
+      : found;
+
+    const top = available.slice(0, input.limite);
+
+    if (top.length === 0) {
+      if (found.length > 0) {
         return {
           produtos: [],
           // Existe, mas ninguém pode comprar. Para a auditoria isto é vazio
-          // declarado — "não achei um produto que dê para vender" —, não sucesso.
-          motivo: "sem_estoque" satisfies MotivoDeVazio,
+
+          motivo: "sem_estoque" satisfies EmptyReason,
           mensagem:
-            "esse produto existe no catálogo, mas está sem estoque. Não prometa: ofereça avisar quando chegar.",
+            "that product exists in the catalog, but it's out of stock. Don't promise: offer to let them know when it arrives.",
         };
       }
-      // Afirmar ausência exige ter varrido o catálogo inteiro. Sobre uma
-      // amostra, a frase honesta é outra — e ela leva o agente a uma conduta
-      // diferente com o cliente, que é o ponto.
-      //
-      // ⚠️ E O TAMANHO ENTRA NA MESMA REGRA: `total` é `number | null` e o
-      // `null` é "o servidor não disse os quantos", não "zero". Interpolar
-      // `${total}` sem olhar entregava ao agente a frase "o catálogo desta
-      // loja tem null" — uma afirmação sobre o tamanho que ninguém mediu, no
-      // lugar exato onde a regra é declarar a dúvida. Quando o count não veio,
-      // o tamanho desconhecido é DITO como desconhecido: medido, o agente
-      // repetia "tem null" (tests/unit/catalogo-nao-corta-cego.test.ts).
+
+
       return {
         produtos: [],
         // Os dois vazios NÃO são o mesmo vazio, e a auditoria agora os separa:
-        // varredura parcial é "não sei", ausência é "não tem" (#484).
-        motivo: (varreduraParcial ? "varredura_parcial" : "nao_encontrado") satisfies MotivoDeVazio,
-        mensagem: varreduraParcial
-          ? `não encontrei entre os ${linhas.length} produtos que consegui consultar, e ` +
-            (total === null
-              ? "o servidor não informou quantos produtos o catálogo desta loja tem ao todo: " +
-                "eu não sei. "
-              : `o catálogo desta loja tem ${total}. `) +
-            "NÃO diga que a loja não tem — diga que vai confirmar com a equipe. Se a pessoa souber " +
-            "o código ou o nome exato, peça: com ele a busca acha."
-          : "não há nada com esse nome no catálogo da loja. Não invente preço — diga que vai confirmar com a equipe.",
+
+        motivo: (scanPartial ? "varredura_parcial" : "nao_encontrado") satisfies EmptyReason,
+        mensagem: scanPartial
+          ? `I didn't find it among the ${rows.length} products I was able to look up, and ${(total === null
+              ? "the server didn't report how many products this store's catalog has in total: I don't know. "
+              : `this store's catalog has ${total}. `)}DON'T say the store doesn't have it — say you'll confirm with the team. If the person knows the exact code or name, ask for it: with it the search finds it.`
+          : "there's nothing with that name in the store's catalog. Don't make up a price — say you'll confirm with the team.",
       };
     }
 
-    // Empate é o sinal de que a pessoa precisa escolher. Ex.: "iphone 15 pro 256"
-    // casa o Pro e o Pro Max igualmente, e a diferença entre eles é o preço.
-    const empate = topo.length > 1 && topo[0]!.nota === topo[1]!.nota;
 
-    const mensagem = avisosDaBusca({ empate, ignorados });
+
+    const tie = top.length > 1 && top[0]!.nota === top[1]!.nota;
+
+    const message = searchNotices({ empate: tie, ignorados: ignored });
 
     return {
-      produtos: topo.map(({ produto }) => ({
-        codigo: produto.codigo,
-        nome: produto.nome,
-        preco: formatCents(produto.preco_cents, produto.moeda),
-        preco_cents: produto.preco_cents,
-        ...(produto.marca ? { marca: produto.marca } : {}),
-        ...(produto.descricao ? { descricao: produto.descricao } : {}),
-        ...(produto.capacidade ? { capacidade: produto.capacidade } : {}),
-        disponivel: !produto.controla_estoque || produto.quantidade > 0,
-        // Quantas fotos, e não quais: o caminho é vocabulário interno e a URL
-        // assinada expira. Quem manda a foto é o `send_message` do agente, com
-        // `produto_codigo` — ele acha as fotos pelo código (migration 0390).
-        ...(produto.fotos && produto.fotos.length > 0 ? { fotos: produto.fotos.length } : {}),
+      produtos: top.map(({ produto: product }) => ({
+        codigo: product.codigo,
+        nome: product.nome,
+        preco: formatCents(product.preco_cents, product.moeda),
+        preco_cents: product.preco_cents,
+        ...(product.marca ? { marca: product.marca } : {}),
+        ...(product.descricao ? { descricao: product.descricao } : {}),
+        ...(product.capacidade ? { capacidade: product.capacidade } : {}),
+        disponivel: !product.controla_estoque || product.quantidade > 0,
+
+
+        ...(product.fotos && product.fotos.length > 0 ? { fotos: product.fotos.length } : {}),
       })),
-      empate,
-      // Relaxamento é o irmão do empate: nos dois a busca sabe que a resposta
-      // NÃO é exatamente o que foi pedido, e nos dois quem decide é a pessoa.
-      // A diferença é o que falta — no empate, qual das opções; aqui, se o
-      // número que sumiu importava.
-      ...(ignorados.length > 0 ? { numeros_ignorados: ignorados } : {}),
-      ...(mensagem ? { mensagem } : {}),
+      empate: tie,
+
+
+      ...(ignored.length > 0 ? { numeros_ignorados: ignored } : {}),
+      ...(message ? { mensagem: message } : {}),
     };
   },
 };

@@ -1,28 +1,4 @@
-/**
- * GET /api/v1/reports/activities — o que aconteceu na operação num período.
- *
- * Lê `crm_lead_activities` no eixo do PERÍODO, coisa que até aqui não existia:
- * o barramento só era legível por negócio (`/leads/[id]/timeline`) e por contato
- * (`/contacts/[id]/timeline`), então "o que a equipe fez esta semana" obrigava a
- * abrir negócio por negócio.
- *
- * ## Escopo — a própria RLS, e por isso o client é o do USUÁRIO
- *
- * `fn_activity_report` é SECURITY INVOKER (migration 0215). Chamada com o client
- * de sessão (cookie validado), a policy `crm_lead_activities_select` (0042) faz
- * o recorte: `agent` em modo 'own' recebe só as atividades dos negócios dele,
- * viewer/manager/admin recebem a organização. Trocar isto pelo admin client
- * "porque é só leitura" derrubaria o recorte por atendente sem erro nenhum na
- * tela — o relatório simplesmente passaria a mostrar demais.
- *
- * O admin client aparece uma vez só, e para o que a RLS não resolve: `auth.users`
- * não é legível por `authenticated`, e sem ele o ranking de quem trabalhou seria
- * uma lista de UUIDs. Mesmo padrão de `/api/v1/metrics/attendants`.
- *
- * ## Read-only ⇒ sem audit
- *
- * Não há mutação; a doutrina de audit cobre POST/PATCH/DELETE.
- */
+/** GET /api/v1/reports/activities — what happened in the operation during a period. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -31,49 +7,45 @@ import { fail, ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { PipelineVocabulary } from "@/lib/kanban/types";
 import {
-  fusoValido,
-  janelaDoPeriodo,
-  montarRelatorio,
-  type NomesConhecidos,
-  type RelatorioBruto,
-} from "@/lib/reports/atividades";
-import { nomesDosAtendentes } from "@/lib/users/nome-do-atendente";
+  validTimeZone,
+  periodWindow,
+  buildReport,
+  type KnownNames,
+  type RawReport,
+} from "@/lib/reports/activities";
+import { agentNames } from "@/lib/users/attendant-name";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
 /**
- * O teto de 90 dias não é timidez: `fn_activity_report` monta uma série com uma
- * linha por dia e varre a janela inteira para contar. Numa VPS de 2 GB — a
- * máquina que a doutrina de packaging assume — um "desde sempre" é o pedido que
- * derruba o banco, e ele chegaria pela query string de qualquer um.
+ * The 90-day limit is intentional: `fn_activity_report` builds a daily series
+ * and scans the entire window to calculate counts.
  */
-const DIAS_MAXIMOS = 90;
+const MAX_DAYS = 90;
 
 /**
- * O corte da lista. O relatório NÃO é a timeline: quem quer o histórico inteiro
- * de um negócio abre o negócio, e cada linha aponta para lá. O que o corte não
- * pode é mentir — daí `truncado` chegar à tela.
+ * The list limit. This report is NOT the timeline: to see a deal's full history,
+ * open the deal; each row links to it.
  */
-const LIMITE_DE_LINHAS = 200;
+const ROW_LIMIT = 200;
 
 const querySchema = z.object({
-  days: z.coerce.number().int().min(1).max(DIAS_MAXIMOS).default(7),
+  days: z.coerce.number().int().min(1).max(MAX_DAYS).default(7),
   /**
-   * Fuso IANA do navegador de quem lê. Agrupar o dia em UTC joga a atividade
-   * das 21h de Brasília no dia seguinte — o relatório afirmaria trabalho num
-   * dia em que ninguém trabalhou.
+   * IANA time zone from the reader's browser. Grouping by UTC would move 9 p.m.
+   * activity in Brasília to the next day, making the report attribute work to the wrong date.
    */
-  tz: z.string().min(1).max(64).default("UTC").refine(fusoValido, {
-    message: "Fuso horário desconhecido.",
+  tz: z.string().min(1).max(64).default("UTC").refine(validTimeZone, {
+    message: "Unknown time zone.",
   }),
 });
 
 export async function GET(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
-  // Piso `viewer`: é leitura, e quem restringe por atendente é a RLS, não o
-  // papel. Um piso mais alto esconderia da pessoa as atividades dela mesma.
+  // Minimum role `viewer`: this is read-only, and RLS—not the role—limits
+  // results by agent. A higher minimum would hide a user's own activities.
   const authz = await requireRole("viewer", { requestId, resource: "reports" });
   if (!authz.ok) return authz.response;
   const { org: activeOrg } = authz;
@@ -84,21 +56,21 @@ export async function GET(req: NextRequest): Promise<Response> {
     tz: url.searchParams.get("tz") ?? undefined,
   });
   if (!parsed.success) {
-    return fail("validation_failed", "Query inválida.", 422, {
+    return fail("validation_failed", "Invalid query.", 422, {
       details: parsed.error.flatten().fieldErrors as Record<string, unknown>,
       requestId,
     });
   }
 
-  const { de, ate } = janelaDoPeriodo(parsed.data.days, new Date());
+  const { de, ate: until } = periodWindow(parsed.data.days, new Date());
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_activity_report", {
     p_org: activeOrg.orgId,
     p_from: de.toISOString(),
-    p_to: ate.toISOString(),
+    p_to: until.toISOString(),
     p_tz: parsed.data.tz,
-    p_limit: LIMITE_DE_LINHAS,
+    p_limit: ROW_LIMIT,
   });
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
@@ -109,66 +81,57 @@ export async function GET(req: NextRequest): Promise<Response> {
     daily: [],
     items: [],
     items_truncated: false,
-  }) as unknown as RelatorioBruto;
+  }) as unknown as RawReport;
 
-  const nomes = await resolveNomes(supabase, activeOrg.orgId, bruto);
+  const names = await resolveNames(supabase, activeOrg.orgId, bruto);
 
-  // O vocabulário do funil PADRÃO da organização. O relatório é org-wide, então
-  // não há um funil a que ele pertença — e o padrão é o que a organização
-  // escolheu como a sua palavra. Sem isto, a tela cairia num literal ("Negócio")
-  // e o produto deixaria de servir cinco nichos com o mesmo código.
-  const { data: funil } = await supabase
+  // Use the organization's DEFAULT pipeline vocabulary. This report is
+  // organization-wide, so it does not belong to a specific pipeline.
+  const { data: pipeline } = await supabase
     .from("crm_pipelines")
     .select("vocabulary")
     .eq("organization_id", activeOrg.orgId)
     .eq("is_default", true)
     .maybeSingle();
 
-  const relatorio = montarRelatorio(bruto, {
-    nomes,
-    vocabulary: (funil?.vocabulary ?? null) as PipelineVocabulary | null,
+  const report = buildReport(bruto, {
+    nomes: names,
+    vocabulary: (pipeline?.vocabulary ?? null) as PipelineVocabulary | null,
   });
 
   return ok(
-    { window: { from: de.toISOString(), to: ate.toISOString() }, ...relatorio },
+    { window: { from: de.toISOString(), to: until.toISOString() }, ...report },
     { requestId },
   );
 }
 
-/**
- * Id → nome, para pessoas e agentes. Degrada com `null` em vez de falhar: sem
- * o service role (dev), sem a pessoa (conta apagada) ou sem o agente, o
- * `actorName` cai no rótulo genérico e a linha continua honesta.
- */
-async function resolveNomes(
+/** ID → name for people and agents. Falls back to `null` instead of failing. */
+async function resolveNames(
   supabase: Awaited<ReturnType<typeof createClient>>,
   orgId: string,
-  bruto: RelatorioBruto,
-): Promise<NomesConhecidos> {
-  const usuarios: Record<string, string | null> = {};
-  const agentes: Record<string, string | null> = {};
+  bruto: RawReport,
+): Promise<KnownNames> {
+  const users: Record<string, string | null> = {};
+  const agents: Record<string, string | null> = {};
 
-  const idsDeUsuario = [...new Set(bruto.by_actor.map((a) => a.user_id).filter(ehId))];
-  const idsDeAgente = [...new Set(bruto.by_actor.map((a) => a.agent_id).filter(ehId))];
+  const userIds = [...new Set(bruto.by_actor.map((a) => a.user_id).filter(ehId))];
+  const agentIds = [...new Set(bruto.by_actor.map((a) => a.agent_id).filter(ehId))];
 
-  // Só membros da organização ganham nome — e só o nome: sem e-mail de reserva.
-  const nomesDeUsuario = await nomesDosAtendentes(orgId, idsDeUsuario);
-  for (const id of idsDeUsuario) usuarios[id] = nomesDeUsuario.get(id) ?? null;
+  // Only organization members get a name, and only the name: no fallback email.
+  const userNames = await agentNames(orgId, userIds);
+  for (const id of userIds) users[id] = userNames.get(id) ?? null;
 
-  if (idsDeAgente.length > 0) {
-    // Client do usuário de novo — e AINDA ASSIM com `organization_id` escrito:
-    // quem pertence a duas organizações passa na RLS das duas, e a doutrina
-    // manda toda query que cruza tabela tenant-aware dizer o inquilino em voz
-    // alta em vez de terceirizar o recorte.
+  if (agentIds.length > 0) {
+    // Use the user client again, and STILL explicitly filter by `organization_id`.
     const { data } = await supabase
       .from("ai_agents")
       .select("id, name")
       .eq("organization_id", orgId)
-      .in("id", idsDeAgente);
-    for (const a of data ?? []) agentes[a.id] = a.name;
+      .in("id", agentIds);
+    for (const a of data ?? []) agents[a.id] = a.name;
   }
 
-  return { usuarios, agentes };
+  return { usuarios: users, agentes: agents };
 }
 
 function ehId(v: string | null): v is string {

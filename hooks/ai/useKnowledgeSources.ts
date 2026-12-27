@@ -4,20 +4,15 @@ import { toast } from "sonner";
 import { apiClient } from "@/lib/api/client";
 import { showApiError } from "@/components/feedback/ApiErrorToast";
 import { useT } from "@/hooks/i18n/useT";
-import type { EstadoDaChave } from "@/components/ai/ChaveDeConhecimento";
+import type { KeyState } from "@/components/ai/KnowledgeKey";
 
 export interface SourceRow {
   id: string;
-  /** HISTÓRICO desde a 0181: de qual assistente o material nasceu. Não é dono. */
   agent_id: string | null;
   organization_id: string;
   source_type: string;
   name: string;
   status: "ready" | "archived" | "failed" | "building" | string | null;
-  /**
-   * `indexando` e `sem_credencial` entraram na 0181: são os dois estados que o
-   * produto já produzia e a tela mostrava como "Não indexado", neutro.
-   */
   last_index_status:
     | "success"
     | "failed"
@@ -40,15 +35,8 @@ interface ListResponse {
 }
 
 export const sourcesQueryKey = () => ["ai", "knowledge", "sources"] as const;
-export const chaveQueryKey = () => ["ai", "knowledge", "chave"] as const;
+export const credentialQueryKey = () => ["ai", "knowledge", "chave"] as const;
 
-/**
- * Os materiais da ORGANIZAÇÃO.
- *
- * Era por agente e filtrava a lista em memória (`.filter(s => s.agent_id ===
- * agentId)`) — o que, somado à tela resolver o agente por `is_default`, fazia
- * todo material de assistente não-padrão ser invisível.
- */
 export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   return useQuery({
     queryKey: sourcesQueryKey(),
@@ -65,33 +53,18 @@ export function useKnowledgeSources(opts?: { initialData?: SourceRow[] }) {
   });
 }
 
-/**
- * Dá para indexar? Com qual chave? É o que a tela precisa dizer ANTES do cadastro.
- *
- * ## Por que isto tem `refetchInterval`
- *
- * A validação da chave com o provedor acontece EM SEGUNDO PLANO — `guardarCredencial`
- * responde assim que cifra e grava, e só depois confirma com o provedor. Entre os
- * dois momentos a chave existe e ainda não é utilizável, então a tela continua
- * dizendo "falta uma chave" para quem acabou de colá-la. Medido na prova de
- * tela: a credencial estava no banco e validada, e a tela seguia mostrando o
- * aviso — só um F5 mudava.
- *
- * O intervalo é ligado APENAS nesse estado transitório: existe credencial de embedding
- * e ela ainda não serve. Fora dele o polling seria custo sem informação.
- */
-export function useEstadoDaChave(initial?: EstadoDaChave) {
+export function useKeyState(initial?: KeyState) {
   return useQuery({
-    queryKey: chaveQueryKey(),
+    queryKey: credentialQueryKey(),
     queryFn: async () => {
-      const res = await apiClient.get<{ data: EstadoDaChave }>("/api/v1/ai/knowledge/chave");
+      const res = await apiClient.get<{ data: KeyState }>("/api/v1/ai/knowledge/chave");
       return res.data;
     },
     refetchInterval: (query) => {
       const d = query.state.data;
       if (!d) return false;
-      const esperandoValidacao = !d.pode_indexar && d.credenciais_embedding.length > 0;
-      return esperandoValidacao ? 2_000 : false;
+      const awaitingValidation = !d.pode_indexar && d.credenciais_embedding.length > 0;
+      return awaitingValidation ? 2_000 : false;
     },
     ...(initial ? { initialData: initial } : {}),
   });
@@ -110,7 +83,7 @@ export function useReindexSource() {
       return res.data;
     },
     onSuccess: () => {
-      toast.success(t("Vou preparar este material de novo — leva alguns instantes."));
+      toast.success(t("I'll prepare this material again — it takes a few moments."));
     },
     onError: (err) => showApiError(err),
     onSettled: () => {
@@ -133,8 +106,8 @@ export function useReindexAll() {
     onSuccess: (r) => {
       toast.success(
         r.total === 0
-          ? t("Não há material para reindexar.")
-          : t("Vou preparar o que falta e o que mudou; o material sem alteração é pulado."),
+          ? t("There's no material to reindex.")
+          : t("I'll prepare what's missing and what changed; material with no changes is skipped."),
       );
     },
     onError: (err) => showApiError(err),
@@ -144,7 +117,7 @@ export function useReindexAll() {
   });
 }
 
-export function useArquivarSource() {
+export function useArchiveSource() {
   const t = useT();
   const qc = useQueryClient();
   return useMutation({
@@ -154,7 +127,7 @@ export function useArquivarSource() {
       return id;
     },
     onSuccess: () => {
-      toast.success(t("Material arquivado. O agente para de consultá-lo."));
+      toast.success(t("Material archived. The agent stops consulting it."));
     },
     onError: (err) => showApiError(err),
     onSettled: () => {

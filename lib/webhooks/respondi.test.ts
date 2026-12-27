@@ -9,53 +9,48 @@ import {
   respondiLeadTitle,
   type RespondiPayload,
 } from "@/lib/webhooks/respondi";
-import { extrairAtribuicaoDoInbound, mapInboundPayload } from "@/lib/webhooks/inbound";
+import { extractInboundAttribution, mapInboundPayload } from "@/lib/webhooks/inbound";
 
-/**
- * Fixture sanitizada, mesma FORMA do payload real capturado de
- * `webhook_events_log` em produção (2026-08-25) — nome/telefone/e-mail/
- * empresa trocados por dado fictício. Ver PROMPT_AUDITORIA_ORQUESTRACAO.md.
- */
 const FIXTURE = JSON.parse(
-  readFileSync("tests/fixtures/webhooks/respondi-imobiliario.json", "utf8"),
+  readFileSync("tests/fixtures/webhooks/respondi-real-estate.json", "utf8"),
 ) as RespondiPayload;
 
 describe("isRespondiPayload", () => {
-  it("reconhece a forma real do Respondi", () => {
+  it("Recognizes actual Respondi shape", () => {
     expect(isRespondiPayload(FIXTURE)).toBe(true);
   });
-  it("payload genérico (form HTML/Zapier) não é confundido com Respondi", () => {
+  it("Generic HTML/Zapier forms are not confused with Respondi", () => {
     expect(isRespondiPayload({ nome: "Ana", telefone: "11998765432" })).toBe(false);
   });
-  it("respondent sem answers não é Respondi (evita falso positivo)", () => {
+  it("respondent without answers is not Respondi, avoiding false positives", () => {
     expect(isRespondiPayload({ form: {}, respondent: { status: "completed" } })).toBe(false);
   });
-  it("form ou respondent como string não é Respondi", () => {
+  it("String form/respondent values are not Respondi", () => {
     expect(isRespondiPayload({ form: "x", respondent: { answers: {} } })).toBe(false);
   });
-  it("payload vazio/nulo não quebra", () => {
+  it("Empty/null payloads do not crash", () => {
     expect(isRespondiPayload({})).toBe(false);
     expect(isRespondiPayload(null)).toBe(false);
     expect(isRespondiPayload("string")).toBe(false);
   });
 });
 
-describe("mapRespondiPayload — o bug real (payload aninhado)", () => {
-  it("nome/telefone/e-mail saem de dentro de respondent.answers, não do topo", () => {
+describe("mapRespondiPayload — actual nested-payload bug", () => {
+  it("Name/phone/email come from respondent.answers, not top level", () => {
     const m = mapRespondiPayload(FIXTURE);
     expect(m.name).toBe("Maria Exemplo");
     expect(m.phone).toBe("+5515988887777"); // "55 15988887777" normalizado
     expect(m.email).toBe("maria.exemplo@example.com");
   });
 
-  it("o mapeador GENÉRICO, no mesmo payload, não acha nada (é o bug medido em produção)", () => {
-    const generico = mapInboundPayload(FIXTURE as unknown as Record<string, unknown>);
-    expect(generico.name).toBeNull();
-    expect(generico.phone).toBeNull();
-    expect(generico.email).toBeNull();
+  it("The GENERIC mapper finds nothing in the same production-bug payload", () => {
+    const generic = mapInboundPayload(FIXTURE as unknown as Record<string, unknown>);
+    expect(generic.name).toBeNull();
+    expect(generic.phone).toBeNull();
+    expect(generic.email).toBeNull();
   });
 
-  it("mapeia os campos de negócio pedidos pro custom_fields", () => {
+  it("Maps requested business fields into custom_fields", () => {
     const m = mapRespondiPayload(FIXTURE);
     expect(m.custom_fields).toMatchObject({
       company_name: "Exemplo Incorporadora",
@@ -77,25 +72,45 @@ describe("mapRespondiPayload — o bug real (payload aninhado)", () => {
     });
   });
 
-  it("identificador do envio vira external_id prefixado (idempotência)", () => {
+  it("Submission ID becomes prefixed external_id for idempotency", () => {
     const m = mapRespondiPayload(FIXTURE);
     expect(m.externalId).toBe("respondi:00000000-0000-4000-8000-000000000001");
   });
 
-  it("consentimento concedido: detecta via legaltext estrutural, não via texto em PT", () => {
+  it("Granted consent uses structural legaltext, not Portuguese wording", () => {
     const m = mapRespondiPayload(FIXTURE);
     expect(m.consent).toMatchObject({ granted: true, detectedVia: "legaltext" });
     expect(m.custom_fields.consent_marketing_status).toBe("granted");
   });
 
-  it("título do card prioriza empresa + contato", () => {
+  it("Card title prefers company plus contact", () => {
     const m = mapRespondiPayload(FIXTURE);
     expect(respondiLeadTitle(m)).toBe("Exemplo Incorporadora — Maria Exemplo");
   });
+
+  it("Recognizes English aliases without losing fields or consent", () => {
+    const m = mapRespondiPayload({
+      form: { form_id: "english-form" },
+      respondent: {
+        answers: {
+          "What's your name?": "Ana Example",
+          "What's your best email?": "ana@example.test",
+          "What's your company's name?": "Example Co",
+          "Contact authorization": "Yes",
+        },
+      },
+    });
+    expect(m).toMatchObject({
+      name: "Ana Example",
+      email: "ana@example.test",
+      companyName: "Example Co",
+      consent: { granted: true, detectedVia: "text_label" },
+    });
+  });
 });
 
-describe("mapRespondiPayload — campos ausentes (Respondi não manda tudo sempre)", () => {
-  const semEmpresaNemUtm: RespondiPayload = {
+describe("mapRespondiPayload — missing fields are allowed", () => {
+  const withoutCompanyNeitherUtm: RespondiPayload = {
     form: { form_id: "abc123", form_name: "Form sem empresa" },
     respondent: {
       status: "completed",
@@ -109,18 +124,18 @@ describe("mapRespondiPayload — campos ausentes (Respondi não manda tudo sempr
     },
   };
 
-  it("sem nome de empresa: título cai pro nome da pessoa, nunca um rótulo genérico fixo", () => {
-    const m = mapRespondiPayload(semEmpresaNemUtm);
+  it("Without company name, title uses the person's name, never a fixed generic label", () => {
+    const m = mapRespondiPayload(withoutCompanyNeitherUtm);
     expect(m.companyName).toBeNull();
     expect(respondiLeadTitle(m)).toBe("João Sozinho");
   });
 
-  it("sem sinal de consentimento nenhum: recusa por padrão, nunca concessão por omissão", () => {
-    const m = mapRespondiPayload(semEmpresaNemUtm);
+  it("No consent signal means default denial, never consent by omission", () => {
+    const m = mapRespondiPayload(withoutCompanyNeitherUtm);
     expect(m.consent).toMatchObject({ granted: false, detectedVia: "not_found", rawAnswer: null });
   });
 
-  it("pergunta nova, sem alias conhecido, não é descartada — vira custom_field derivado", () => {
+  it("Unknown new questions become derived custom_fields instead of disappearing", () => {
     const payload: RespondiPayload = {
       form: { form_id: "novo", form_name: "Form com pergunta nova" },
       respondent: {
@@ -139,18 +154,18 @@ describe("mapRespondiPayload — campos ausentes (Respondi não manda tudo sempr
     expect(m.custom_fields[derivedKey!]).toBe("resposta X");
   });
 
-  it("respondent_id ausente: external_id null (não idempotente, mas não quebra)", () => {
+  it("Missing respondent_id returns null external_id without breaking", () => {
     const payload: RespondiPayload = {
       form: { form_id: "x" },
-      respondent: { answers: { "Qual é o seu nome?": "Sem ID" } },
+      respondent: { answers: { "Qual é o seu nome?": "No id" } },
     };
     const m = mapRespondiPayload(payload);
     expect(m.externalId).toBeNull();
   });
 });
 
-describe("mapRespondiPayload — consentimento recusado (decisão 10: nunca vira concessão)", () => {
-  it("legaltext com resposta negativa: granted=false, mas a resposta crua fica registrada", () => {
+describe("mapRespondiPayload — refused consent never becomes granted (decision 10)", () => {
+  it("Negative legaltext answers set granted=false while retaining raw response", () => {
     const payload: RespondiPayload = {
       form: { form_id: "f1" },
       respondent: {
@@ -158,7 +173,7 @@ describe("mapRespondiPayload — consentimento recusado (decisão 10: nunca vira
         raw_answers: [
           {
             answer: "no",
-            question: { question_id: "x1", question_type: "legaltext", question_title: "Autorização de contato" },
+            question: { question_id: "x1", question_type: "legaltext", question_title: "Contact authorization" },
           },
         ],
         respondent_id: "resp-recusa-1",
@@ -169,7 +184,7 @@ describe("mapRespondiPayload — consentimento recusado (decisão 10: nunca vira
     expect(m.custom_fields.consent_marketing_status).toBe("declined");
   });
 
-  it("fallback por texto em PT quando não há raw_answers (form antigo/sem essa coluna)", () => {
+  it("Legacy forms without raw_answers fall back to Portuguese text detection", () => {
     const payload: RespondiPayload = {
       form: { form_id: "f1" },
       respondent: {
@@ -185,7 +200,7 @@ describe("mapRespondiPayload — consentimento recusado (decisão 10: nunca vira
 });
 
 describe("buildContactConsentGrant", () => {
-  it("preenche marketing e deixa transactional/profiling explicitamente nulos", () => {
+  it("Fills marketing and leaves transactional/profiling explicitly null", () => {
     const grant = buildContactConsentGrant("form-123");
     expect(grant.marketing.source).toBe("webhook:respondi");
     expect(grant.marketing.version).toBe("form-123");
@@ -196,67 +211,53 @@ describe("buildContactConsentGrant", () => {
 });
 
 describe("buildContactConsentDenial", () => {
-  it("carimba declined_at e mantém granted_at null", () => {
-    const recusa = buildContactConsentDenial("form-123");
-    expect(recusa.marketing.declined_at).toBeTruthy();
-    expect(recusa.marketing.granted_at).toBeNull();
-    expect(recusa.marketing.source).toBe("webhook:respondi");
-    expect(recusa.marketing.version).toBe("form-123");
-    expect(recusa.transactional).toEqual({ granted_at: null, source: null, version: null });
-    expect(recusa.profiling).toEqual({ granted_at: null, source: null, version: null });
+  it("Stamps declined_at while retaining null granted_at", () => {
+    const rejection = buildContactConsentDenial("form-123");
+    expect(rejection.marketing.declined_at).toBeTruthy();
+    expect(rejection.marketing.granted_at).toBeNull();
+    expect(rejection.marketing.source).toBe("webhook:respondi");
+    expect(rejection.marketing.version).toBe("form-123");
+    expect(rejection.transactional).toEqual({ granted_at: null, source: null, version: null });
+    expect(rejection.profiling).toEqual({ granted_at: null, source: null, version: null });
   });
 
-  /**
-   * A razão de a chave existir, escrita como asserção e não como comentário: o
-   * DEFAULT de `contacts.consent` no baseline é `{marketing: {granted_at: null,
-   * source: null, version: null}, …}`. Sem `declined_at`, a recusa fica com a
-   * MESMA forma do contato que nunca respondeu nada — e a guarda de automação
-   * não teria como separar os dois.
-   */
-  it("difere do DEFAULT da coluna — que é onde mora o contato que nunca respondeu", () => {
-    const defaultDaColuna = {
+  it("Differs from column DEFAULT used for contacts who never answered", () => {
+    const defaultOfColumn = {
       marketing: { granted_at: null, source: null, version: null },
       transactional: { granted_at: null, source: null, version: null },
       profiling: { granted_at: null, source: null, version: null },
     };
-    const recusa = buildContactConsentDenial(null);
-    expect(recusa).not.toEqual(defaultDaColuna);
-    // e a diferença é EXATAMENTE a chave nova, não um efeito colateral
-    const { declined_at, ...marketingSemCarimbo } = recusa.marketing;
+    const rejectionLocal = buildContactConsentDenial(null);
+    expect(rejectionLocal).not.toEqual(defaultOfColumn);
+    const { declined_at, ...marketingWithoutTimestamp } = rejectionLocal.marketing;
     expect(declined_at).toBeTruthy();
-    expect({ ...recusa, marketing: { ...marketingSemCarimbo, source: null, version: null } }).toEqual(
-      defaultDaColuna,
+    expect({ ...rejectionLocal, marketing: { ...marketingWithoutTimestamp, source: null, version: null } }).toEqual(
+      defaultOfColumn,
     );
   });
 });
 
-/**
- * Issue #3149, ponta 1: o Respondi não tem campo nativo para o clique, então o
- * formulário de um anúncio pergunta `fbclid`/`gclid` como qualquer outra pergunta
- * — e a resposta era gravada como campo do card (`respondi_q_fbclid`), sem
- * chegar nunca à atribuição do contato.
- */
-describe("chaves de anúncio do Respondi", () => {
-  const comPergunta = (titulo: string, valor: string): RespondiPayload => ({
+describe("Respondi ad keys", () => {
+  const withQuestion = (title: string, value: string): RespondiPayload => ({
     ...FIXTURE,
     respondent: {
       ...FIXTURE.respondent,
-      answers: { ...FIXTURE.respondent.answers, [titulo]: valor },
+      answers: { ...FIXTURE.respondent.answers, [title]: value },
     },
   });
 
-  it("a pergunta `fbclid` vira atribuição, não campo do card", () => {
-    const m = mapRespondiPayload(comPergunta("fbclid", "IwAR1abc"));
+  it("fbclid questions become attribution, not card fields", () => {
+    const m = mapRespondiPayload(withQuestion("fbclid", "IwAR1abc"));
     expect(m.source_metadata.fbclid).toBe("IwAR1abc");
     expect(m.custom_fields.respondi_q_fbclid).toBeUndefined();
 
-    const atribuicao = extrairAtribuicaoDoInbound(m.source_metadata);
-    expect(atribuicao?.plataforma).toBe("meta_ads");
-    expect(atribuicao?.sourceId).toBe("IwAR1abc");
+    const assignment = extractInboundAttribution(m.source_metadata);
+    expect(assignment?.plataforma).toBe("meta_ads");
+    expect(assignment?.sourceId).toBe("IwAR1abc");
   });
 
-  it("CONTROLE: formulário sem pergunta de anúncio não inventa atribuição", () => {
+  it("CONTROL: forms without ad questions invent no attribution", () => {
     const m = mapRespondiPayload(FIXTURE);
-    expect(extrairAtribuicaoDoInbound(m.source_metadata)).toBeNull();
+    expect(extractInboundAttribution(m.source_metadata)).toBeNull();
   });
 });

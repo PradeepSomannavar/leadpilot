@@ -1,178 +1,171 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { nomeDoOperador, resolverOperador } from "@/lib/legal/operador";
+import { operatorName, resolverOperador } from "@/lib/legal/operator";
 import { createClient } from "@/lib/supabase/server";
-import { idiomaDoVisitante } from "@/lib/i18n/idiomaAnonimo";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Política de Privacidade" };
+export const metadata: Metadata = { title: "Privacy Policy" };
 
 export default async function PrivacyPage() {
   const op = await resolverOperador();
 
   // O operador publicou a política dele: é a dele que vale. Sem isto, o campo
-  // `privacy_policy_url` da tela de Organização continuaria sendo um controle
-  // que o produto oferece e o código ignora. A URL já vem checada — valor cru
-  // do banco nunca chega a um redirect.
+  // `privacy_policy_url` da tela de Organização continuaria sendo um controle …
   if (op.politicaPropria) redirect(op.politicaPropria);
 
-  const operador = nomeDoOperador(op);
+  const operador = operatorName(op);
 
   // Rota fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider`, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`. Página legal
-  // pública: pode ser lida sem sessão, por isso `user` é opcional.
+  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const idioma = await idiomaDoVisitante(
+  const idioma = await visitorLanguage(
     (user?.user_metadata?.locale as string | undefined) ?? null,
   );
-  const t = (texto: string) => traduzir(texto, idioma);
+  const t = (texto: string) => translate(texto, idioma);
 
   // O vocabulário legal desta política é o do PAÍS da organização ativa
-  // (issue #2344): no Brasil "controlador", "CNPJ" e "LGPD"; em Portugal
-  // "responsável pelo tratamento" (RGPD art. 4.º, n.º 7), "NIPC" e "RGPD".
-  // Sem sessão ou com a coluna vazia vale o Brasil — o mesmo "vazio" da
-  // coluna `organizations.country`. Cada ramo é um literal em `t()`: chave de
-  // dicionário nas duas direções, nunca frase montada em runtime.
+  // (issue #2344): no Brasil "controlador", "CNPJ" e "LGPD";
   const ePortugal = (op.pais ?? "").trim().toUpperCase() === "PT";
 
   return (
     <>
       <header className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("Política de Privacidade")}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{t("Privacy Policy")}</h1>
         <p className="text-muted-foreground">
-          {t("Como esta instalação do")} {op.sistema} {t("trata dados pessoais.")}
+          {t("How this installation of")} {op.sistema} {t("handles personal data.")}
         </p>
       </header>
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold">
-          {ePortugal ? t("1. Quem é o responsável pelo tratamento") : t("1. Quem é o controlador")}
+          {ePortugal ? t("1. Who is the data controller") : t("1. Who is the data controller")}
         </h2>
         <p>
           {ePortugal
-            ? t("O responsável pelo tratamento dos dados tratados aqui é")
-            : t("O controlador dos dados tratados aqui é")}{" "}
+            ? t("The controller of the data processed here is")
+            : t("The controller of the data processed here is")}{" "}
           <strong>{operador}</strong>
           {op.cnpj ? ` (${ePortugal ? "NIPC" : "CNPJ"} ${op.cnpj})` : ""} —{" "}
           {ePortugal
             ? t(
-                "quem instalou e opera este sistema. Os autores do software não têm acesso a este servidor nem aos dados guardados nele, e não são responsáveis pelo tratamento nem operadores desses dados.",
+                "whoever installed and operates this system. The authors of the software don't have access to this server or the data stored on it, and are not controllers or processors of that data.",
               )
             : t(
-                "quem instalou e opera este sistema. Os autores do software não têm acesso a este servidor nem aos dados guardados nele, e não são controladores nem operadores desses dados.",
+                "whoever installed and operates this system. The authors of the software don't have access to this server or the data stored on it, and are not controllers or processors of that data.",
               )}
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">{t("2. Que dados são tratados")}</h2>
+        <h2 className="text-base font-semibold">{t("2. What data is processed")}</h2>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>{t("De quem é atendido:")}</strong>{" "}
+            <strong>{t("From the person being served:")}</strong>{" "}
             {t(
-              "nome, telefone, e-mail quando informado, conteúdo das conversas, arquivos enviados (imagens, áudios, documentos) e o histórico de negócios.",
+              "name, phone, email when provided, conversation content, files sent (images, audio, documents), and deal history.",
             )}
           </li>
           <li>
-            <strong>{t("De quem usa o sistema:")}</strong>{" "}
-            {t("nome, e-mail, papel de acesso e registro das ações realizadas.")}
+            <strong>{t("From the person using the system:")}</strong>{" "}
+            {t("name, email, access role, and a record of actions taken.")}
           </li>
         </ul>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">{t("3. Para que são usados")}</h2>
+        <h2 className="text-base font-semibold">{t("3. What they're used for")}</h2>
         <p>
           {t(
-            "Para atender, responder, registrar o andamento do atendimento e organizar a relação comercial — inclusive por agentes de inteligência artificial que atuam sob as regras configuradas pelo operador. Registros de ação são mantidos para auditoria e segurança.",
+            "To assist, respond, record the progress of support, and organize the business relationship — including by artificial intelligence agents that act under the rules configured by the operator. Action records are kept for audit and security purposes.",
           )}
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">{t("4. Com quem são compartilhados")}</h2>
+        <h2 className="text-base font-semibold">{t("4. Who they're shared with")}</h2>
         <p>
           {t(
-            "Os dados ficam no servidor do operador. Para funcionar, o sistema se comunica com terceiros escolhidos e contratados pelo operador:",
+            "The data stays on the operator's server. To function, the system communicates with third parties chosen and contracted by the operator:",
           )}
         </p>
         <ul className="list-disc space-y-1 pl-5">
-          <li>{t("a plataforma de mensagens usada para conversar com o cliente;")}</li>
+          <li>{t("the messaging platform used to talk with the client;")}</li>
           <li>
             {t(
-              "o provedor de inteligência artificial contratado pelo operador, que recebe o trecho da conversa necessário para gerar a resposta ou avaliar a conversa;",
+              "the artificial intelligence provider contracted by the operator, which receives the portion of the conversation needed to generate the response or evaluate the conversation;",
             )}
           </li>
           <li>
             {t(
-              "quando o operador liga o Jev (desligado por padrão), a TypeSafe AI, nos Estados Unidos, que recebe cada mensagem do cliente, sozinha e já sem CPF, telefone e e-mail, para avaliar se ele está irritado, se a mensagem tenta manipular o atendimento automático, a qual área da empresa ela se destina, se ela pede para falar com uma pessoa ou para parar de receber mensagens e, quando ela responde a um follow-up, em qual das saídas do fluxo ela se encaixa;",
+              "when the operator turns on Jev (off by default), TypeSafe AI, in the United States, which receives each client message on its own and already stripped of CPF, phone, and email, to assess whether the client is upset, whether the message tries to manipulate automated support, which area of the company it's meant for, whether it asks to talk to a person or to stop receiving messages and, when it replies to a follow-up, which of the flow's outputs it fits;",
             )}
           </li>
           <li>
             {t(
-              "quando o operador cadastra uma chave de Mapas (desligado por padrão), o Google, que recebe as coordenadas da localização que o cliente compartilhou, para devolver a rua e a cidade aproximadas;",
+              "when the operator registers a Maps key (off by default), Google, which receives the coordinates of the location the client shared, to return the approximate street and city;",
             )}
           </li>
-          <li>{t("o provedor de infraestrutura onde o servidor está hospedado.")}</li>
+          <li>{t("the infrastructure provider hosting the server.")}</li>
         </ul>
-        <p>{t("Os dados não são vendidos nem cedidos para publicidade de terceiros.")}</p>
+        <p>{t("Data is not sold or shared for third-party advertising.")}</p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">{t("5. Por quanto tempo")}</h2>
+        <h2 className="text-base font-semibold">{t("5. For how long")}</h2>
         <p>
           {t(
-            "Conversas e registros de negócio são mantidos enquanto houver relação com o cliente ou obrigação legal de guarda. Arquivos de mídia têm prazo próprio, configurado pelo operador. Registros de auditoria são mantidos por período mais longo, por serem prova de quem fez o quê.",
+            "Conversations and deal records are kept for as long as the client relationship lasts or a legal retention obligation applies. Media files have their own retention period, set by the operator. Audit records are kept for a longer period, since they're proof of who did what.",
           )}
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">{t("6. Seus direitos")}</h2>
+        <h2 className="text-base font-semibold">{t("6. Your rights")}</h2>
         <p>
           {ePortugal
             ? t(
-                "O RGPD garante-lhe confirmar se há tratamento, aceder aos seus dados, corrigir dados incompletos ou desatualizados, pedir anonimização ou eliminação, saber com quem foram partilhados e retirar o consentimento.",
+                "The GDPR guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.",
               )
             : t(
-                "A LGPD garante a você confirmar se há tratamento, acessar seus dados, corrigir dados incompletos ou desatualizados, pedir anonimização ou eliminação, saber com quem foram compartilhados e revogar consentimento.",
+                "The LGPD guarantees your right to confirm whether your data is processed, access your data, correct incomplete or outdated data, request anonymization or deletion, know who it was shared with, and revoke consent.",
               )}
         </p>
         <p>
           {t(
-            "O sistema atende esses pedidos por um fluxo próprio: a exportação reúne o que existe sobre a pessoa, e a anonimização remove a identificação preservando o histórico de atendimento — por isso ela",
+            "The system handles these requests through its own workflow: the export gathers everything that exists about the person, and anonymization removes their identification while preserving the support history — which is why it",
           )}{" "}
-          <strong>{t("não pode ser desfeita")}</strong>.
+          <strong>{t("cannot be undone")}</strong>.
         </p>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-base font-semibold">{t("7. Segurança")}</h2>
+        <h2 className="text-base font-semibold">{t("7. Security")}</h2>
         <p>
           {t(
-            "O acesso é controlado por conta, senha e papel. A verificação em duas etapas é opcional para todos e só pode ser exigida de quem administra. Cada organização hospedada só enxerga os próprios dados, e as chaves de integração são guardadas cifradas.",
+            "Access is controlled by account, password, and role. Two-step verification is optional for everyone and can only be required for administrators. Each hosted organization only sees its own data, and integration keys are stored encrypted.",
           )}
         </p>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-base font-semibold">
-          {ePortugal ? t("8. Encarregado da proteção de dados e contato") : t("8. Encarregado e contato")}
+          {ePortugal ? t("8. Data protection officer and contact") : t("8. Data protection officer and contact")}
         </h2>
         <p>
           {op.dpoEmail ? (
             <>
               {ePortugal
                 ? t(
-                    "Para exercer seus direitos ou tirar dúvidas sobre privacidade, fale com o encarregado da proteção de dados:",
+                    "To exercise your rights or ask questions about privacy, contact the data protection officer:",
                   )
-                : t("Para exercer seus direitos ou tirar dúvidas sobre privacidade, fale com o encarregado de dados:")}{" "}
+                : t("To exercise your rights or ask questions about privacy, contact the data protection officer:")}{" "}
               <a className="underline underline-offset-2" href={`mailto:${op.dpoEmail}`}>
                 {op.dpoEmail}
               </a>
@@ -182,10 +175,10 @@ export default async function PrivacyPage() {
             <>
               {ePortugal
                 ? t(
-                    "O operador ainda não publicou um endereço de contato do encarregado da proteção de dados nesta instalação. Os pedidos devem ser feitos pelos canais de atendimento da própria organização.",
+                    "The operator hasn't published a contact address for the data protection officer on this installation yet. Requests should be made through the organization's own support channels.",
                   )
                 : t(
-                    "O operador ainda não publicou um endereço de contato do encarregado de dados nesta instalação. Os pedidos devem ser feitos pelos canais de atendimento da própria organização.",
+                    "The operator hasn't published a contact address for the data protection officer on this installation yet. Requests should be made through the organization's own support channels.",
                   )}
             </>
           )}
@@ -195,45 +188,45 @@ export default async function PrivacyPage() {
       {/* A seção que o Google exige de todo app que pede acesso a dados de conta
           Google: o que é lido, para quê, que não se vende nem treina modelo, o
           selo de Uso Limitado e como desfazer. Cada frase aqui descreve o que o
-          código faz (escopos em `lib/agenda/google/oauth.ts` e
-          `lib/plataformas-de-anuncio/google/oauth.ts`) — acrescentar acesso novo
+          código faz (escopos em `lib/calendar/google/oauth.ts` e
+          `lib/ad-platforms/google/oauth.ts`) — acrescentar acesso novo
           ao Google sem acrescentar a frase correspondente é descumprir a política
           de dados de usuário do Google. */}
       <section className="space-y-2" id="dados-do-google">
-        <h2 className="text-base font-semibold">{t("9. Dados do Google (Agenda, Meet e Google Ads)")}</h2>
+        <h2 className="text-base font-semibold">{t("9. Google data (Calendar, Meet and Google Ads)")}</h2>
         <p>
           {t(
-            "Quando uma pessoa autorizada da organização conecta uma conta Google a este sistema, os dados recebidos do Google são usados somente para a função que ela pediu:",
+            "When an authorized person in the organization connects a Google account to this system, the data received from Google is used only for the function they requested:",
           )}
         </p>
         <ul className="list-disc space-y-1 pl-5">
           <li>
-            <strong>{t("Google Agenda:")}</strong>{" "}
+            <strong>{t("Google Calendar:")}</strong>{" "}
             {t(
-              "mostrar a ocupação da agenda, criar, alterar e cancelar os agendamentos feitos pelo próprio usuário e evitar choque de horários. O sistema guarda no servidor do operador o título e o horário dos eventos para calcular a ocupação, e o cálculo de horários livres usa apenas o início, o fim e a situação deles. O sistema não lê e-mails.",
+              "show calendar availability, create, change and cancel appointments made by the user themselves, and avoid double bookings. The system stores the title and time of events on the operator's server to calculate availability, and the free-time calculation uses only their start, end and status. The system doesn't read emails.",
             )}
           </li>
           <li>
             <strong>{t("Google Meet:")}</strong>{" "}
             {t(
-              "criar espaços de reunião do Google Meet quando a organização liga o Meet com acesso aberto; só o link gerado é devolvido pelo Google e guardado no servidor do operador para o convite.",
+              "create Google Meet meeting spaces when the organization turns on Meet with open access; only the generated link is returned by Google and stored on the operator's server for the invitation.",
             )}
           </li>
           <li>
             <strong>{t("Google Ads:")}</strong>{" "}
             {t(
-              "enviar ao Google Ads as vendas que um anúncio trouxe, para que ele aprenda com elas, criar e listar ações de conversão e ler as métricas das campanhas da própria conta de anúncios.",
+              "send Google Ads the sales an ad brought in, so it can learn from them, create and list conversion actions, and read campaign metrics from the user's own ad account.",
             )}
           </li>
         </ul>
         <p>
           {t(
-            "Os dados do Google ficam no servidor do operador, não são vendidos, não são usados para publicidade e não são usados para treinar modelos de inteligência artificial. O uso e a transferência das informações recebidas das APIs do Google seguem a Política de Dados de Usuário dos Serviços de API do Google, incluindo os requisitos de Uso Limitado.",
+            "Google data stays on the operator's server, isn't sold, isn't used for advertising and isn't used to train artificial intelligence models. The use and transfer of information received from Google APIs follow the Google API Services User Data Policy, including the Limited Use requirements.",
           )}
         </p>
         <p>
           {t(
-            "A conexão com a Agenda pode ser desfeita a qualquer momento em Agenda → Desconectar, e a do Google Ads é retirada pelo operador, a pedido. Em qualquer caso, a pessoa também pode revogar o acesso diretamente em",
+            "The Calendar connection can be undone at any time in Calendar → Disconnect, and the Google Ads connection is removed by the operator on request. In any case, the person can also revoke access directly at",
           )}{" "}
           <a
             className="underline underline-offset-2"

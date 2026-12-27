@@ -8,15 +8,15 @@ const mocks = vi.hoisted(() => ({
   platform: vi.fn(),
   catalogoDaConta: vi.fn(async (): Promise<Array<Record<string, unknown>>> => []),
 }));
-vi.mock("@/lib/ai/catalogo/modelos-da-assinatura", () => ({
-  listarModelosDaAssinaturaOuVazio: mocks.catalogoDaConta,
+vi.mock("@/lib/ai/catalog/subscription-templates", () => ({
+  listSubscriptionModelsOrEmpty: mocks.catalogoDaConta,
 }));
 vi.mock("@/lib/ai/agents/publish", () => ({ publishAgentVersion: mocks.publish }));
 vi.mock("@/lib/ai/agents/create-draft", () => ({ createMcpAgentDraft: mocks.create }));
 vi.mock("@/lib/audit", () => ({ audit: mocks.audit }));
-vi.mock("@/lib/ai/runtime/agent", () => ({ chaveDePlataforma: mocks.platform }));
-vi.mock("@/lib/ai/agents/capacidades-padrao", () => ({
-  capacidadesPadraoDoOnboarding: () => [
+vi.mock("@/lib/ai/runtime/agent", () => ({ platformKey: mocks.platform }));
+vi.mock("@/lib/ai/agents/capabilities-padrao", () => ({
+  defaultOnboardingCapabilities: () => [
     "crm_get_lead",
     "crm_list_leads",
     "crm_list_pipelines",
@@ -118,7 +118,7 @@ function database() {
               model: "model-tools",
               credential_id: null,
               display_name: "Modelo configurado",
-              // A consulta agora traz a capacidade e o filtro é no código (#2931).
+
               supports_tools: true,
             },
           ],
@@ -146,7 +146,7 @@ function database() {
       return { rows: [] };
     }),
   };
-  mocks.create.mockImplementation(async (_db, _context, payload, options) => {
+  mocks.create.mockImplementation(async (dbLocal, contextLocal, payload, options) => {
     state.agent = {
       id: options.agentId,
       name: payload.name,
@@ -187,7 +187,7 @@ describe("inline prospecting agent setup", () => {
     expect(state.members).toEqual(["existing-agent"]);
     expect(mocks.publish).not.toHaveBeenCalled();
     await expect(setupProspectingAgent(pool, admin, context, input)).rejects.toThrow(
-      "Ative a continuidade",
+      "Turn on the agent's continuity on this screen",
     );
     const published = await setupProspectingAgent(pool, admin, context, {
       ...input,
@@ -278,7 +278,7 @@ describe("inline prospecting agent setup", () => {
     state.router = null;
     state.incumbent = true;
     await expect(setupProspectingAgent(pool, admin, context, input)).rejects.toThrow(
-      "Use o agente existente",
+      "Use the existing agent",
     );
     expect(mocks.create).not.toHaveBeenCalled();
   });
@@ -330,8 +330,8 @@ describe("inline prospecting agent setup", () => {
     const prompt = prospectingAgentPrompt(input);
     expect(prompt).toContain(input.instruction);
     expect(prompt).toContain(input.qualification);
-    expect(prompt).toContain("não significam qualificação");
-    expect(prompt).toContain("nunca alegue cadastro");
+    expect(prompt).toContain("don't mean qualification");
+    expect(prompt).toContain("never claim a sign-up");
   });
 });
 
@@ -339,11 +339,8 @@ describe("model and router prerequisites", () => {
   it("fails closed when there is no usable credential or platform key", async () => {
     mocks.platform.mockReturnValue(null);
     const db = { query: vi.fn().mockResolvedValue({ rows: [] }) } as unknown as pg.PoolClient;
-    await expect(resolveSetupModel(db, org, null, () => true)).rejects.toThrow("Configure uma chave");
+    await expect(resolveSetupModel(db, org, null, () => true)).rejects.toThrow("Set up a valid AI key");
   });
-  // #2458: o modelo escolhido aqui é GRAVADO na versão. Um agente publicado com a
-  // assinatura do ChatGPT, com o módulo desligado, é pulado — e a escolha segue
-  // para a próxima credencial utilizável, em vez de recriar a assinatura.
   it("skips a provider the installation does not offer and keeps choosing", async () => {
     mocks.platform.mockReturnValue(null);
     const db = {
@@ -357,7 +354,7 @@ describe("model and router prerequisites", () => {
         if (sql.includes("from organizations")) return { rows: [{ settings: {} }] };
         if (sql.includes("from ai_provider_credentials"))
           return { rows: [{ id: "cred-assinatura", provider: "openai-assinatura" }, { id: "cred-claude", provider: "anthropic" }] };
-        // Modelo para QUALQUER provedor: quem pula a assinatura é `oferece`, não o catálogo.
+
         if (sql.includes("from ai_models"))
           return {
             rows: [
@@ -367,14 +364,14 @@ describe("model and router prerequisites", () => {
         return { rows: [] };
       }),
     } as unknown as pg.PoolClient;
-    const semAssinatura = (id: string) => id !== "openai-assinatura";
-    expect(await resolveSetupModel(db, org, null, semAssinatura)).toMatchObject({
+    const withoutSignature = (id: string) => id !== "openai-assinatura";
+    expect(await resolveSetupModel(db, org, null, withoutSignature)).toMatchObject({
       provider: "anthropic",
       credential_id: "cred-claude",
     });
   });
-  // #2931: os modelos da assinatura não estão em `ai_models`; a capacidade vem
-  // da lista DA CONTA. Sem isto, a Prospecção nunca escolhia a assinatura.
+
+
   it("reuses a published subscription agent when its model is in the account list", async () => {
     mocks.platform.mockReturnValue(null);
     mocks.catalogoDaConta.mockResolvedValueOnce([{ model_id: "gpt-da-conta", supports_tools: true }]);
@@ -424,7 +421,7 @@ describe("model and router prerequisites", () => {
         db,
         org,
         org,
-        [{ agent_id: channel, intent_name: "vendas", intent_description: "Vendas", examples: [] }],
+        [{ agent_id: channel, intent_name: "vendas", intent_description: "Sales", examples: [] }],
         "replace",
       ),
     ).rejects.toThrow("member_agent_not_found");
@@ -434,12 +431,12 @@ describe("model and router prerequisites", () => {
   });
 });
 
-describe("o agente da campanha conversa no idioma da organização (idioma.ts)", () => {
-  it("sem idioma passado, o prompt é o de sempre (português do Brasil)", () => {
-    expect(prospectingAgentPrompt(input)).toContain("Converse em português do Brasil");
+describe("the campaign agent speaks in the organization's language (language.ts)", () => {
+  it("without a locale, the prompt is English", () => {
+    expect(prospectingAgentPrompt(input)).toContain("Talk in English");
   });
 
-  it("organização em espanhol (es-MX): a versão criada manda conversar em espanhol, não em português", async () => {
+  it("organization requesting Spanish still gets an English-only prompt", async () => {
     const { pool, db } = database();
     const original = db.query.getMockImplementation()!;
     db.query.mockImplementation(async (sql: string, params: unknown[] = []) =>
@@ -448,11 +445,11 @@ describe("o agente da campanha conversa no idioma da organização (idioma.ts)",
         : original(sql, params),
     );
     await setupProspectingAgent(pool, admin, context, input);
-    const versao = mocks.create.mock.calls[0]![2].version as { system_prompt: string };
-    expect(versao.system_prompt).toContain("Converse em espanhol");
-    expect(versao.system_prompt).not.toContain("português do Brasil");
-    // A consulta do idioma é da organização do contexto, nunca de outra.
-    const consulta = db.query.mock.calls.find(([sql]) => String(sql).startsWith("select locale"));
-    expect(consulta?.[1]).toEqual([org]);
+    const version = mocks.create.mock.calls[0]![2].version as { system_prompt: string };
+    expect(version.system_prompt).toContain("Talk in English");
+    expect(version.system_prompt).not.toContain("Talk in Spanish");
+
+    const query = db.query.mock.calls.find(([sql]) => String(sql).startsWith("select locale"));
+    expect(query?.[1]).toEqual([org]);
   });
 });

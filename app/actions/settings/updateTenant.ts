@@ -1,17 +1,17 @@
 "use server";
 
-import { ipDoCliente } from "@/lib/http/ip-do-cliente";
+import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 import { supportWriteError } from "@/lib/impersonate/support";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { invalidarOrg } from "@/lib/auth/cache-curto";
+import { invalidateOrganization } from "@/lib/auth/short-lived-cache";
 import { audit } from "@/lib/audit";
 import { tenantSchema, type TenantInput } from "@/lib/schemas/settings";
-import { loadAuthUser, mfaEmDivida, resolveActiveOrg } from "@/lib/auth/server";
-import { podeAdministrarEmpresa } from "@/lib/auth/pode-administrar-empresa";
-import { gravarDadosCadastrais } from "@/lib/tenants/dados-cadastrais";
+import { loadAuthUser, isMfaOutstanding, resolveActiveOrg } from "@/lib/auth/server";
+import { canManageCompany } from "@/lib/auth/can-administer-company";
+import { saveRegistrationData } from "@/lib/tenants/registration-data";
 
 export type UpdateTenantResult =
   | { ok: true }
@@ -28,52 +28,29 @@ export async function updateTenant(input: TenantInput): Promise<UpdateTenantResu
   if (supportWriteError(authUser.support)) return { ok: false, error: "forbidden" };
   const activeOrg = await resolveActiveOrg(authUser);
   if (!activeOrg) return { ok: false, error: "forbidden_tenant" };
-  if (!podeAdministrarEmpresa(authUser, activeOrg)) {
+  if (!canManageCompany(authUser, activeOrg)) {
     return { ok: false, error: "forbidden_role" };
   }
-  if (await mfaEmDivida()) return { ok: false, error: "mfa_required" };
+  if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
 
-/**
- * A ESCRITA EM `organizations` VAI PELO ADMIN CLIENT — e não é preguiça.
- *
- * A única policy de escrita da tabela é `orgs_write_platform_admin`, com
- * `USING (fn_is_platform_admin())`. Pelo client de sessão, o UPDATE de quem não
- * é super-admin de plataforma casa ZERO linhas — e o PostgREST devolve sucesso,
- * porque "nenhuma linha casou o filtro" não é erro. Resultado: a tela dizia
- * "salvo", nada era gravado, e recarregar mostrava o estado antigo.
- *
- * Medido em Postgres com o baseline aplicado (issue #144): sob `authenticated`
- * com o JWT de um manager, `update organizations` devolve 0 linhas; sob
- * postgres, 1. Ninguém tinha notado porque o dono do repo e o owner criado pelo
- * `bootstrap-owner.ts` SÃO platform_admin — quem tropeça é o segundo admin
- * convidado e qualquer manager.
- *
- * O gate continua sendo o de cima (papel resolvido de fonte confiável), e o
- * filtro por `organization_id` é explícito, como a doutrina exige de todo
- * handler que usa service role.
- */
+/** WRITES to `organizations` use the ADMIN CLIENT — not out of laziness. */
   const supabase = createAdminClient();
   const hdrs = await headers();
   const requestId = hdrs.get("x-request-id");
-  const ip = ipDoCliente(hdrs);
+  const ip = clientIpFromHeaders(hdrs);
   const userAgent = hdrs.get("user-agent") ?? null;
 
-  // País revisado, CNPJ único e a lista de colunas: a gravação mora em
-  // `lib/tenants/dados-cadastrais.ts`, compartilhada com a gestão de tenants do
-  // admin da plataforma.
-  // #3696: nome, idioma, fuso, moeda e país da empresa viajam no snapshot de
-  // permissões de cada membro — e o idioma decide a tela inteira. A escrita aqui
-  // derruba o snapshot de todos os membros da organização (antes e depois: uma
-  // requisição concorrente pode regravar o valor velho no meio do UPDATE).
-  invalidarOrg(activeOrg.orgId);
-  const gravado = await gravarDadosCadastrais(supabase, activeOrg.orgId, parsed.data);
-  if (!gravado.ok) {
-    if (gravado.erro === "cnpj_em_uso") {
-      return { ok: false, error: "Este CNPJ já pertence a outra organização." };
+  // Country validation, unique CNPJ, and the column list: the write lives in
+  // `lib/tenants/registration-data.ts`, shared with platform tenant management …
+  invalidateOrganization(activeOrg.orgId);
+  const saved = await saveRegistrationData(supabase, activeOrg.orgId, parsed.data);
+  if (!saved.ok) {
+    if (saved.erro === "cnpj_em_uso") {
+      return { ok: false, error: "This company registration number already belongs to another organization." };
     }
-    return { ok: false, error: gravado.erro };
+    return { ok: false, error: saved.erro };
   }
-  invalidarOrg(activeOrg.orgId);
+  invalidateOrganization(activeOrg.orgId);
 
   await audit({
     action: "org.updated",

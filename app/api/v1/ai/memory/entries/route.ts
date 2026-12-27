@@ -1,8 +1,7 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
 /**
- * Épico Operação Visível (F1) — POST: cria entrada manual de memória da org
- * (migration 0067). source='manual', status='active' direto (sem gate de
- * proposta — quem cria é já manager+).
+ * Visible Operation Epic (F1) — POST: creates a manual org memory entry
+ * (migration 0067).
  */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
@@ -12,7 +11,7 @@ import { ok, fail } from "@/lib/api/wrappers";
 import { audit } from "@/lib/audit";
 import { requireRole } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { traduzir } from "@/lib/i18n/dicionario";
+import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
@@ -20,9 +19,8 @@ const postSchema = z.object({
   title: z.string().min(1).max(200),
   body: z.string().min(1).max(10_000),
   /**
-   * #2369 — último dia em que o aprendizado vale (YYYY-MM-DD), no fuso da
-   * organização. Ausente ou `null` = sem prazo, que é o caso de toda entrada
-   * criada antes desta coluna: nenhum cliente antigo muda de comportamento.
+   * #2369 — last day the lesson is valid (YYYY-MM-DD), in the organization's
+   * timezone.
    */
   valid_until: z.string().date().nullable().optional(),
 });
@@ -34,13 +32,13 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "org_memory" });
   if (!authz.ok) return authz.response;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { user: authUser, org } = authz;
 
   const body = await req.json().catch(() => null);
   const parsed = postSchema.safeParse(body);
   if (!parsed.success) {
-    return fail("validation_failed", t("title e body são obrigatórios."), 422, {
+    return fail("validation_failed", t("title and body are required."), 422, {
       requestId,
       details: parsed.error.flatten(),
     });
@@ -61,7 +59,7 @@ export async function POST(req: NextRequest): Promise<Response> {
     .select("id")
     .single();
   if (error || !data) {
-    return fail("internal_error", t("Erro ao criar entrada de memória."), 500, { requestId });
+    return fail("internal_error", t("Error creating memory entry."), 500, { requestId });
   }
 
   await audit({

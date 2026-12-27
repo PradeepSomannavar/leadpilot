@@ -1,25 +1,3 @@
-/**
- * O QUE O CARD DO FUNIL PRECISA SABER — e chega no payload do quadro (fatia 1 do
- * #3945).
- *
- * A issue relata o card com "título, um traço e 'Sem responsável'": não dava para
- * saber quanto o negócio vale, o que o cliente disse por último nem quem está
- * tocando. Estes casos medem a ROTA (dublê de banco aplicando os filtros), porque
- * é ela que monta o payload — um teste só das funções puras ficaria verde com a
- * rota devolvendo outra coisa.
- *
- * As quatro perguntas do card, uma asserção cada:
- *
- *   1. QUANTO VALE  → `value_cents` / `recurring_value_cents` + `currency`;
- *   2. O QUE DISSE  → `conversa.preview` + `conversa.last_message_at` (o "quando");
- *   3. QUEM TOCA    → `owner_kind` + `owner_user_id` (humano) e `owner_agent`
- *                     (agente de IA, resolvido pela própria rota);
- *   4. HÁ QUANTO TEMPO NA ETAPA → `stage_changed_at`.
- *
- * E o custo: o número de consultas NÃO cresce com o número de cards. É o que
- * separa "uma leitura por coluna" de "uma por card" — a diferença entre um quadro
- * que abre em 300 ms e um que abre em 12 s num funil de 400 negócios.
- */
 import { describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -31,17 +9,17 @@ vi.mock("@/lib/auth/server", () => ({
   })),
 }));
 
-import { ORG_ID, PIPE, funilRow, makeDb, negocio } from "@/tests/helpers/stages-db-double";
+import { ORG_ID, PIPE, pipelineRow, makeDb, deal } from "@/tests/helpers/stages-db-double";
 
-const ETAPA = "e2";
-const OUTRA_ORG = "99999999-9999-4999-8999-999999999999";
-const CONTATO = "c-ana";
-const DENTRO_DA_ETAPA = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
+const STAGE = "e2";
+const OTHER_ORG = "99999999-9999-4999-8999-999999999999";
+const CONTACT = "c-ana";
+const IN_THE_STAGE = new Date(Date.now() - 30 * 60 * 60 * 1000).toISOString();
 
-const CONVERSA = {
+const CONVERSATION = {
   id: "conv-1",
   organization_id: ORG_ID,
-  contact_id: CONTATO,
+  contact_id: CONTACT,
   last_message_preview: "Quero saber o preço do plano anual",
   last_message_at: "2026-11-07T09:41:00Z",
   unread_count_for_assignee: 2,
@@ -50,17 +28,17 @@ const CONVERSA = {
   assigned_to_user_id: null,
 };
 
-/** A conversa do MESMO contato, mas de outra empresa: não pode vazar para cá. */
-const CONVERSA_DE_FORA = {
-  ...CONVERSA,
+/** The conversation of the SAME contact, but from another company: it cannot leak here. */
+const OUTSIDE_CONVERSATION = {
+  ...CONVERSATION,
   id: "conv-de-fora",
-  organization_id: OUTRA_ORG,
+  organization_id: OTHER_ORG,
   last_message_preview: "SEGREDO DE OUTRA EMPRESA",
   last_message_at: "2026-11-07T23:59:00Z",
 };
 
-const CONTATO_ANA = {
-  id: CONTATO,
+const ANA_CONTACT = {
+  id: CONTACT,
   organization_id: ORG_ID,
   is_personal: false,
   phone_number: "+5511988887777",
@@ -69,8 +47,8 @@ const CONTATO_ANA = {
   tags: [],
 };
 
-const NEGOCIO = negocio("l-1", ETAPA, {
-  contact_id: CONTATO,
+const DEAL = deal("l-1", STAGE, {
+  contact_id: CONTACT,
   title: "ACME — renovação anual",
   status: "open",
   value_cents: 250_000,
@@ -80,22 +58,22 @@ const NEGOCIO = negocio("l-1", ETAPA, {
   owner_kind: "user",
   owner_user_id: "u-marcos",
   owner_agent_id: null,
-  stage_changed_at: DENTRO_DA_ETAPA,
-  created_at: DENTRO_DA_ETAPA,
+  stage_changed_at: IN_THE_STAGE,
+  created_at: IN_THE_STAGE,
   position_in_stage: 1000,
 });
 
-function montar(leads = [NEGOCIO], conversas = [CONVERSA, CONVERSA_DE_FORA]) {
+function build(leads = [DEAL], conversations = [CONVERSATION, OUTSIDE_CONVERSATION]) {
   return makeDb({
-    pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: {} })],
+    pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: {} })],
     stages: [],
     leads,
-    contacts: [CONTATO_ANA],
-    conversations: conversas,
+    contacts: [ANA_CONTACT],
+    conversations: conversations,
   });
 }
 
-async function lerQuadro() {
+async function readBoard() {
   const { GET } = await import("./route");
   const res = await GET(
     new NextRequest(`http://localhost/api/v1/pipelines/${PIPE}/board`),
@@ -109,59 +87,49 @@ async function lerQuadro() {
   return body.data?.leads ?? [];
 }
 
-describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
-  /**
-   * UM campo por caso, de propósito: a sabotagem do PR remove um campo do
-   * payload de cada vez, e o vermelho tem de nomear QUAL pergunta ficou sem
-   * resposta. Um caso só, com quatro asserções, pararia na primeira e esconderia
-   * as outras três.
-   */
-  it("⭐ QUANTO VALE — o valor único, a mensalidade e a moeda chegam ao card", async () => {
-    montar();
+describe("GET /board — card payload (part 1 of #3945)", () => {
+  it("⭐ DEAL VALUE — includes the one-time amount, monthly fee, and currency", async () => {
+    build();
 
-    const [lead] = await lerQuadro();
-    // Sem os três, o card escreve "—" no negócio que tem valor: é o defeito do
-    // print da issue.
+    const [lead] = await readBoard();
+    // Without the three, the card writes "—" on the deal that has a value: it is the defect of the
+    // issue screenshot.
     expect(lead!.value_cents).toBe(250_000);
     expect(lead!.recurring_value_cents).toBe(50_000);
     expect(lead!.currency).toBe("BRL");
   });
 
-  it("⭐ O QUE ELE DISSE — a prévia E o quando da última mensagem", async () => {
-    montar();
+  it("⭐ LAST MESSAGE — includes both a preview and the timestamp", async () => {
+    build();
 
-    const [lead] = await lerQuadro();
-    const conversa = lead!.conversa as { id: string; preview: string; last_message_at: string };
-    // A prévia sozinha é a mesma frase hoje e há três semanas: o card precisa
-    // dos dois para dizer "o que" e "quando".
-    expect(conversa.preview).toBe("Quero saber o preço do plano anual");
-    expect(conversa.last_message_at).toBe(CONVERSA.last_message_at);
+    const [lead] = await readBoard();
+    const conversation = lead!.conversa as { id: string; preview: string; last_message_at: string };
+    // The preview alone is the same sentence today and three weeks ago: the card needs
+    // both to say "what" and "when".
+    expect(conversation.preview).toBe("Quero saber o preço do plano anual");
+    expect(conversation.last_message_at).toBe(CONVERSATION.last_message_at);
   });
 
-  it("⭐ QUEM TOCA — o dono humano chega com tipo e id (o nome é resolvido pela tela)", async () => {
-    montar();
+  it("⭐ OWNER — includes the human owner's type and ID so the UI can resolve the name", async () => {
+    build();
 
-    const [lead] = await lerQuadro();
+    const [lead] = await readBoard();
     expect(lead!.owner_kind).toBe("user");
     expect(lead!.owner_user_id).toBe("u-marcos");
   });
 
-  it("⭐ HÁ QUANTO TEMPO NA ETAPA — o carimbo de ENTRADA, não a última atividade", async () => {
-    montar();
+  it("⭐ TIME IN STAGE — includes the stage entry timestamp, not the last activity", async () => {
+    build();
 
-    const [lead] = await lerQuadro();
-    // `stage_changed_at` é o que o `buildCardInput` converte em "30h em …".
-    // `last_activity_at` zeraria o número a cada nota escrita na conversa.
-    expect(lead!.stage_changed_at).toBe(DENTRO_DA_ETAPA);
+    const [lead] = await readBoard();
+    // `stage_changed_at` is what `buildCardInput` converts to "30h em …".
+    // `last_activity_at` would reset the number on every note written in the conversation.
+    expect(lead!.stage_changed_at).toBe(IN_THE_STAGE);
   });
 
-  it("⭐ o responsável que é AGENTE chega com nome e versão — o humano chega com o id e a tela resolve o nome", async () => {
-    // `ai_agents`/`ai_agent_versions` não estão na lista de tabelas do dublê: a
-    // rota as lê pelo client e o dublê devolve vazio — o que se mede aqui é que a
-    // ausência do cadastro NÃO apaga o dono do payload (o card continua dizendo
-    // que o negócio é do agente, mesmo que o agente tenha sido apagado).
-    montar([
-      negocio("l-ia", ETAPA, {
+  it("⭐ includes an AI agent's name and version, but only the human owner's ID for the UI to resolve", async () => {
+    build([
+      deal("l-ia", STAGE, {
         contact_id: null,
         status: "open",
         owner_kind: "ai",
@@ -171,27 +139,27 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
       }),
     ]);
 
-    const [lead] = await lerQuadro();
+    const [lead] = await readBoard();
     expect(lead!.owner_kind).toBe("ai");
     expect(lead!.owner_agent_id).toBe("a-1");
   });
 
-  it("⭐ NÃO VAZA conversa de outra empresa: a do mesmo contato na outra org fica fora", async () => {
-    montar();
+  it("⭐ excludes another organization's conversation with the same contact", async () => {
+    build();
 
-    const [lead] = await lerQuadro();
-    const conversa = lead!.conversa as { id: string; preview: string };
+    const [lead] = await readBoard();
+    const conversation = lead!.conversa as { id: string; preview: string };
 
-    expect(conversa.id).toBe("conv-1");
-    expect(conversa.preview).not.toContain("SEGREDO");
-    // A prova de que a linha de fora EXISTE na fonte e foi o filtro que a tirou:
-    // se o `.eq("organization_id", ...)` sumisse, este caso veria "SEGREDO".
-    expect(CONVERSA_DE_FORA.last_message_preview).toContain("SEGREDO");
+    expect(conversation.id).toBe("conv-1");
+    expect(conversation.preview).not.toContain("SEGREDO");
+    // The proof that the outside row EXISTS in the source and the filter removed it:
+    // if the `.eq("organization_id", ...)` vanished, this case would see "SEGREDO".
+    expect(OUTSIDE_CONVERSATION.last_message_preview).toContain("SEGREDO");
   });
 
-  it("⭐ o custo NÃO cresce com o número de cards: 2 e 12 negócios fazem as MESMAS consultas", async () => {
-    const dois = Array.from({ length: 2 }, (_, i) =>
-      negocio(`l-${i}`, ETAPA, {
+  it("⭐ keeps the query count constant: 2 and 12 deals issue the same queries", async () => {
+    const two = Array.from({ length: 2 }, (_, i) =>
+      deal(`l-${i}`, STAGE, {
         contact_id: `c-${i}`,
         status: "open",
         value_cents: 1000 * i,
@@ -199,7 +167,7 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
       }),
     );
     const doze = Array.from({ length: 12 }, (_, i) =>
-      negocio(`l-${i}`, ETAPA, {
+      deal(`l-${i}`, STAGE, {
         contact_id: `c-${i}`,
         status: "open",
         value_cents: 1000 * i,
@@ -207,37 +175,34 @@ describe("GET /board — o payload do card (fatia 1 do #3945)", () => {
       }),
     );
 
-    const dbPequeno = makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: {} })],
-      leads: dois,
+    const smallDb = makeDb({
+      pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: {} })],
+      leads: two,
       contacts: [],
       conversations: [],
     });
-    await lerQuadro();
-    const consultasPequeno = [...dbPequeno.leituras];
+    await readBoard();
+    const smallQueries = [...smallDb.leituras];
 
-    const dbGrande = makeDb({
-      pipelines: [funilRow({ id: PIPE, name: "Pedidos", settings: {} })],
+    const bigDb = makeDb({
+      pipelines: [pipelineRow({ id: PIPE, name: "Orders", settings: {} })],
       leads: doze,
       contacts: [],
       conversations: [],
     });
-    await lerQuadro();
-    const consultasGrande = [...dbGrande.leituras];
+    await readBoard();
+    const bigQueries = [...bigDb.leituras];
 
-    // A asserção é o NÚMERO, não o formato: 6× mais cards, o mesmo punhado de
-    // consultas. Um `find` por card apareceria aqui como 12 × 2 leituras.
-    expect(consultasGrande.length).toBe(consultasPequeno.length);
-    // E cada coluna é lida UMA vez, mesmo com 12 contatos distintos: as leituras
-    // por contato vão em lote (`buscaEmLotes`), não em laço.
-    const porTabela = (t: string) => consultasGrande.filter((x) => x === t).length;
-    // Duas leituras de `crm_leads`, e nenhuma é por card: o quadro em si e os
-    // candidatos da próxima ação (que precisam ver os negócios abertos do
-    // contato para saber se a proposta é ambígua).
-    expect(porTabela("crm_leads")).toBe(2);
-    expect(porTabela("conversations")).toBe(1);
-    // Duas leituras de `contacts`, e as duas são UMA por quadro: a dos contatos
-    // pessoais (que o card não lista) e a dos marcadores/telefone do card.
-    expect(porTabela("contacts")).toBe(2);
+    // The assertion checks the COUNT, not the shape: 6× more cards, the same handful of
+    // queries. A `find` per card would show up here as 12 × 2 reads.
+    expect(bigQueries.length).toBe(smallQueries.length);
+    // And each column is read ONCE, even with 12 distinct contacts: the reads
+    // per contact go in batches (`buscaEmLotes`), not in a loop.
+    const byTable = (t: string) => bigQueries.filter((x) => x === t).length;
+    expect(byTable("crm_leads")).toBe(2);
+    expect(byTable("conversations")).toBe(1);
+    // Two reads of `contacts`, and both are ONE per board: the personal contacts'
+    // (which the card does not list) and the card's markers/phone.
+    expect(byTable("contacts")).toBe(2);
   });
 });

@@ -1,60 +1,60 @@
 # 07 — Motion Language
 
-> **Source of truth:** `app/globals.css` (tokens em `:root`, keyframes `ds-*` no
-> fim do arquivo). O showcase (`app/design/lib/tokens.ts` → `MOTION`,
-> `app/design/showcase.css`) foi a fonte até 05/10/2026, quando o movimento foi
-> promovido para o produto — ele segue sendo a vitrine, não o que o cliente roda.
+> **Source of truth:** `app/globals.css` (tokens in `:root`, keyframes `ds-*` in
+> end of file). The showcase (`app/design/lib/tokens.ts` → `MOTION`,
+> `app/design/showcase.css`) was the source until 10/05/2026, when the movement was
+> promoted for the product — it remains the showcase, not what the customer runs.
 
-## O que deste documento está EM CÓDIGO
+## What of this document is IN CODE
 
-Em 05/10/2026 o produto tinha **uma** animação (`deskcomm-card-pulse`), **uma**
-transição (`.agenda-coluna-horarios`) e **~24 classes de animação que não geravam
-CSS nenhum** — `animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-*` vêm do
-plugin `tailwindcss-animate`, que nunca foi instalado aqui, e classe que o
-Tailwind não conhece falha em silêncio. Todo sobreposto do produto abria seco,
-com o build verde.
+On 10/05/2026 the product had **one** animation (`deskcomm-card-pulse`), **one**
+transition (`.agenda-coluna-horarios`) and **~24 animation classes that did not generate
+CSS none** — `animate-in`, `fade-in-0`, `zoom-in-95`, `slide-in-from-*` come from
+plugin `tailwindcss-animate`, which was never installed here, and class that
+Tailwind knows no failure in silence. The entire overlap of the product opened dry,
+with the green build.
 
-| tipo canônico           | estado                                                                                           | onde                       |
+| canonical type | status | where |
 | ----------------------- | ------------------------------------------------------------------------------------------------ | -------------------------- |
-| 1. Page transition      | **Não construído, por decisão** — ver abaixo                                                     | —                          |
-| 2. Component enter/exit | Construído: `.ds-cortina`, `.ds-gaveta`, `.ds-modal`, `.ds-painel`                               | `app/globals.css`          |
-| 3. Hover state          | Parcial: botão tem o recuo de `:active`; o realce de card interativo não foi construído          | `components/ui/button.tsx` |
-| 4. Skeleton shimmer     | Construído, com a cor que a casa mediu como legível (a do documento vinha da paleta do showcase) | `.ds-esqueleto`            |
+| 1. Page transition | **Not built, by decision** — see below | — |
+| 2. Component enter/exit | Built: `.ds-cortina`, `.ds-gaveta`, `.ds-modal`, `.ds-painel` | `app/globals.css` |
+| 3. Hover state | Partial: button has the indentation of `:active`; interactive card highlighting was not built | `components/ui/button.tsx` |
+| 4. Skeleton shimmer | Built, with the color that the house measured as readable (the one in the document came from the showcase palette) | `.ds-esqueleto` |
 
-Para reconferir sem acreditar nesta tabela:
+To reconfirm without believing this table:
 
 ```bash
 grep -n '^@keyframes' app/globals.css          # o que existe
 grep -rn 'animate-in\|slide-in-from' components/ui   # deve voltar vazio
 ```
 
-**Por que a transição de página não existe.** O gancho idiomático é um
-`app/app/template.tsx`, que o Next remonta a cada navegação. Ele acrescenta um
-`<div>` entre o `<main>` da casca e a página — e **55 páginas de `app/app/**`
-usam `h-full`, `flex-1` ou `min-h-0` na raiz**, contando com o `<main>` como pai
-direto. Com o wrapper no meio, `h-full` resolve contra um div de altura
-automática: colapso de layout silencioso em toda a área do tenant. Aplicar por
-página foi recusado por outro motivo — em `/app/inbox/[id]` a página remonta a
-cada CONVERSA aberta, e a "transição de tela" viraria uma piscada por clique.
-O caminho para construí-la é tirar o `h-full` da raiz das páginas; é refatoração
-de layout, não de movimento.
+**Why page transition doesn't exist.** The idiomatic hook is a
+`app/app/template.tsx`, which Next retraces with each navigation. He adds a
+`<div>` between the shell `<main>` and the page — and **55 pages of `app/app/**`
+use `h-full`, `flex-1` or `min-h-0` in the root**, counting `<main>` as the parent
+direct. With the wrapper in the middle, `h-full` resolves against a tall div
+automatic: silent layout collapse across the entire tenant area. Apply by
+page was rejected for another reason — at `/app/inbox/[id]` the page goes back to
+each CONVERSATION opened, and the "screen transition" would turn into a blink per click.
+The way to build it is to remove the `h-full` from the root of the pages; It's refactoring
+of layout, not of movement.
 
 ## Filosofia
 
-Motion no DeskcommCRM **comunica continuidade espacial** — a interface não "aparece", ela "se desloca" da posição anterior pra atual. Não é decoração, não é celebração, não é "modernidade". Cada animação tem propósito; o que não tem, sai.
+Motion in DeskcommCRM **communicates spatial continuity** — the interface does not "appear", it "moves" from the previous to the current position. It's not decoration, it's not celebration, it's not "modernity". Every animation has a purpose; what you don't have, leaves.
 
-Quatro testes pra cada animação:
+Four tests for each animation:
 
-1. **Posso explicar o que essa animação comunica em uma frase?** Se a resposta é "fica bonito", remove.
-2. **A duração é proporcional à distância visual?** 8px de translate → 200ms; 100% de slide → 320ms+.
-3. **A curva combina com o tipo de movimento?** Entrada suave (`ease-out` sharp), saída firme (`ease-in`), playfulness pontual (`spring`).
-4. **Funciona com `prefers-reduced-motion: reduce`?** Sim ou cai pra fade simples.
+1. **Can I explain what this animation communicates in one sentence?** If the answer is "it looks beautiful", remove it.
+2. **Is the duration proportional to the visual distance?** 8px translate → 200ms; 100% slide → 320ms+.
+3. **Does the curve match the type of movement?** Smooth entry (`ease-out` sharp), firm exit (`ease-in`), punctual playfulness (`spring`).
+4. **Does it work with `prefers-reduced-motion: reduce`?** Yes, or it falls back to a simple fade.
 
-## 4 tipos canônicos
+## 4 canonical types
 
 ### 1. Page transition
 
-Quando navegação muda a view inteira (`/inbox` → `/kanban`).
+When navigation changes the entire view (`/inbox` → `/kanban`).
 
 ```css
 @keyframes ds-page-enter {
@@ -72,20 +72,20 @@ Quando navegação muda a view inteira (`/inbox` → `/kanban`).
 }
 ```
 
-Curva: `cubic-bezier(0.16, 1, 0.3, 1)` (`motion-slow`). 320ms. Sempre fade + 8px rise (nunca só fade).
+Curva: `cubic-bezier(0.16, 1, 0.3, 1)` (`motion-slow`). 320ms. Always fade + 8px rise (never just fade).
 
 ### 2. Component enter/exit (modal/sheet)
 
 Modal: scale 0.985 → 1 + translateY(8px) → 0 + fade. 320ms **`ease-out-slow`**.
 Sheet: translateX(100%) → 0 + fade backdrop. 320ms **`ease-out-slow`**.
 
-> **Estas duas linhas diziam `ease-spring`, e contradiziam a tabela de curvas
-> deste mesmo documento**, que manda `ease-out-slow` em "page enter, modal,
-> sheet". A tabela está certa: `ease-spring` é `cubic-bezier(0.34, 1.56, 0.64, 1)`
-> e passa de 1 no caminho. Numa gaveta ancorada na borda, essa passagem desenha a
-> gaveta ULTRAPASSANDO a borda e voltando — abre uma faixa vazia de alguns pixels
-> entre ela e o lado da tela, no meio da entrada. Corrigido em 05/10/2026, junto
-> da implementação.
+> **These two lines said `ease-spring`, and contradicted the curve table
+> of this same document**, which sends `ease-out-slow` in "page enter, modal,
+> sheet". The table is right: `ease-spring` is `cubic-bezier(0.34, 1.56, 0.64, 1)`
+> e passes 1 along the way. In a drawer anchored to the edge, this passage draws the
+> drawer GOING OVER the edge and back — opens an empty strip of a few pixels
+> between it and the side of the screen, in the middle of the entrance. Corrected on 10/05/2026, together
+> of implementation.
 
 ```css
 @keyframes ds-modal-in {
@@ -100,7 +100,7 @@ Sheet: translateX(100%) → 0 + fade backdrop. 320ms **`ease-out-slow`**.
 }
 ```
 
-Backdrop entra com fade 200ms ease-base **antes** do conteúdo (5–10ms de offset).
+Backdrop enters with a 200ms ease-base fade **before** the content (5–10ms offset).
 
 ### 3. Hover state
 
@@ -118,7 +118,7 @@ Cards interativos: `translateY(-1px)` + `border-color: accent` + `shadow-sm`. 15
 }
 ```
 
-Botões: `transform: translateY(1px)` no `:active` (pressed feel), 80ms (instantâneo).
+Buttons: `transform: translateY(1px)` on `:active` (pressed feel), 80ms (instantaneous).
 
 ### 4. Skeleton shimmer
 
@@ -145,44 +145,44 @@ Loader visual: linear-gradient atravessa o elemento da direita pra esquerda, inf
 }
 ```
 
-Duração 1.6s (não 1s — fica frenético; não 2s — fica lento).
+Duration 1.6s (not 1s — becomes frantic; not 2s — becomes slow).
 
 ---
 
-## Curvas canônicas
+## Canonical curves
 
-| Token           | cubic-bezier            | Onde usar                            |
+| Token | cubic-bezier | Where to use |
 | --------------- | ----------------------- | ------------------------------------ |
-| `ease-out-fast` | `(0.2, 0, 0, 1)`        | Hover, micro-feedback (cor, border)  |
-| `ease-base`     | `(0.25, 0.1, 0.25, 1)`  | Default UI (fade, color shift)       |
-| `ease-out-slow` | `(0.16, 1, 0.3, 1)`     | Page enter, modal, sheet             |
-| `ease-spring`   | `(0.34, 1.56, 0.64, 1)` | Pop, drag confirm, badge celebration |
+| `ease-out-fast` | `(0.2, 0, 0, 1)` | Hover, micro-feedback (color, border) |
+| `ease-base` | `(0.25, 0.1, 0.25, 1)` | Default UI (fade, color shift) |
+| `ease-out-slow` | `(0.16, 1, 0.3, 1)` | Page enter, modal, sheet |
+| `ease-spring` | `(0.34, 1.56, 0.64, 1)` | Pop, drag confirm, badge celebration |
 
 ## Durations
 
-| Token           | Valor | Quando                             |
+| Token | Value | When |
 | --------------- | ----- | ---------------------------------- |
 | `motion-fast`   | 120ms | Hover state, color, border         |
 | `motion-base`   | 200ms | Fade simples, color shift composto |
 | `motion-slow`   | 320ms | Page transition, modal, sheet      |
 | `motion-spring` | 420ms | Spring pop (raro)                  |
 
-**Regra:** durações fora dessa tabela são proibidas. Se precisa de 250ms, use 200; de 280, use 320.
+**Rule:** durations outside this table are prohibited. If you need 250ms, use 200; of 280, use 320.
 
 ---
 
-## Princípios
+## Principles
 
-- **Nunca animar mais de 2 propriedades simultâneas** (excetuando shadow + border, que andam junto). Mais que isso vira ruído.
+- **Never animate more than 2 properties simultaneously** (except shadow + border, which go together). More than that becomes noise.
 - **Sempre incluir transform companheiro do fade.** Fade puro (`opacity 0 → 1`) parece flicker; fade + translate(Y/X) parece movimento.
-- **Curva combina com origem.** Hover (de fora pra dentro) usa `ease-out`; click (de dentro pra fora) usa `ease-in` — mas raramente animamos saída de click.
-- **Stagger é especial.** Lista que entra com cada item atrasado em 50ms é aceitável **uma vez por sessão** (primeiro carregamento). Após scroll/refetch, sem stagger.
+- **Curve matches origin.** Hover (from outside to inside) uses `ease-out`; click (from the inside out) uses `ease-in` — but we rarely animate click output.
+- **Stagger is special.** List input with each item delayed by 50ms is acceptable **once per session** (first load). After scroll/refetch, no stagger.
 
 ---
 
 ## `prefers-reduced-motion`
 
-Sempre respeitar. Em vez de remover toda animação, **simplificar pra fade-only com duração reduzida**:
+Always respect. Instead of removing all animation, **simplify to fade-only with reduced duration**:
 
 ```css
 @media (prefers-reduced-motion: reduce) {
@@ -197,22 +197,22 @@ Sempre respeitar. Em vez de remover toda animação, **simplificar pra fade-only
 }
 ```
 
-Skeleton shimmer pode manter (não causa motion sickness).
+Skeleton shimmer can maintain (does not cause motion sickness).
 
 ---
 
 ## Anti-patterns
 
-❌ **Spring com bounce alto.** `cubic-bezier(0.68, -0.55, 0.27, 1.55)` ou similar. Faz o elemento "pular". Reservar bounce sutil (`1.56`) pra raros casos.
+❌ **Spring with strong bounce.** `cubic-bezier(0.68, -0.55, 0.27, 1.55)` or similar. Makes the element "jump". Reserve subtle bounce (`1.56`) for rare cases.
 
-❌ **Parallax decorativo.** Hero scroll com 3 layers se movendo em velocidades diferentes. Não combina com soft-tech.
+❌ **Decorative parallax.** Hero scroll with 3 layers moving at different speeds. It doesn't fit with soft-tech.
 
-❌ **Fade-in sem transform companheiro.** Vira flicker em monitor de baixa taxa.
+❌ **Fade-in without transform companion.** Turns flicker on low rate monitor.
 
-❌ **Animação em scroll de lista.** Scroll é fluido por natureza; adicionar animação a items que entram no viewport custa CPU e gera ruído visual.
+❌ **List scroll animation.** Scroll is fluid by nature; Adding animation to items entering the viewport costs CPU and generates visual noise.
 
-❌ **Loading com mais de 1 elemento animado.** Spinner + skeleton + texto pulsando = caos. Escolha **um**: skeleton, ou spinner, ou texto.
+❌ **Loading with more than 1 animated element.** Spinner + skeleton + pulsing text = chaos. Choose **one**: skeleton, or spinner, or text.
 
-❌ **Transition em `all`.** `transition: all 200ms` pega `width`, `height`, propriedades caras. Sempre liste o que muda: `transition: background 120ms, border-color 120ms`.
+❌ **Transition on `all`.** `transition: all 200ms` includes `width`, `height` and other expensive properties. Always list what changes: `transition: background 120ms, border-color 120ms`.
 
-❌ **Duração > 500ms em UI funcional.** Modal entrando em 600ms parece travado. Spring/celebration pode ir até 600ms; UI normal nunca.
+❌ **Duration > 500ms in functional UI.** Modal entering 600ms seems stuck. Spring/celebration can go up to 600ms; Normal UI never.

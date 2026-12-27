@@ -57,7 +57,7 @@ describe("durable agent setup input", () => {
   });
   it("requires a full proposal to match the saved attempt and its campaign", () => {
     const draft = {
-      name: "Assistente",
+      name: "Assistant",
       tone: "cordial",
       instruction: "Oferecer diagnóstico",
       qualification: "Confirmar interesse e necessidade",

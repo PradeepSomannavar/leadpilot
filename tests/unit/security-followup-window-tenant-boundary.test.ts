@@ -1,18 +1,9 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { followupPublicadoDoEnrollment } from "@/lib/agent-engine/agent/janela-de-followup";
+import { enrollmentPublishedFollowUp } from "@/lib/agent-engine/agent/followup-window";
 import { versionCreateSchema } from "@/lib/ai/agents/validation";
 
-/**
- * Evidência de segurança da #490.
- *
- * A configuração é lida pelo worker com acesso de servidor. Por isso o filtro
- * de tenant não pode depender de RLS: enrollment, agente e versão publicada são
- * unidos com `organization_id` explícito. E o fuso NÃO é input da janela: ele
- * vem de `organizations.timezone`, evitando que uma versão injete outro relógio
- * para contornar a faixa escolhida pela organização.
- */
 describe("security: janela de follow-up respeita a fronteira da organização", () => {
   it("a consulta prende enrollment, agente e versão publicada ao mesmo tenant", async () => {
     let capturedSql = "";
@@ -25,7 +16,7 @@ describe("security: janela de follow-up respeita a fronteira da organização", 
       },
     };
 
-    await followupPublicadoDoEnrollment(db as never, "org-a", "enrollment-a");
+    await enrollmentPublishedFollowUp(db as never, "org-a", "enrollment-a");
 
     expect(capturedParams).toEqual(["org-a", "enrollment-a"]);
     expect(capturedSql).toContain("e.organization_id = $1");

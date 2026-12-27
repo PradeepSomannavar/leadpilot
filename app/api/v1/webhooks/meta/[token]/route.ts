@@ -1,42 +1,15 @@
-/**
- * GET|POST /api/v1/webhooks/meta/[token] — webhook da WhatsApp Cloud API.
- *
- * `GET` é o handshake de verificação: a Meta só começa a entregar eventos depois
- * que o endpoint devolve `hub.challenge` **em texto puro**. Envelopar em
- * `{data:...}` (o wrapper padrão da nossa API) faz a verificação falhar com uma
- * mensagem inútil no dashboard — por isso esta é a única rota do repo que
- * responde texto cru, e está aqui escrito o motivo.
- *
- * `POST` verifica HMAC **SHA-256** com o App Secret, e só então age. O outro canal
- * do repo usa SHA-512 com segredo por sessão — não reaproveite a verificação dele;
- * o detalhe está em `lib/channels/meta/webhook.ts`.
- *
- * Por que ainda existe token no path se o App Secret é global: o segredo é do APP,
- * e um app serve N WABAs de N organizações. O token amarra o payload a UMA org
- * antes de qualquer escrita — sem ele, quem conhecesse o App Secret escreveria em
- * qualquer tenant.
- *
- * ─── De onde vêm as duas credenciais (issue #850, migration 0257) ─────────────
- *
- * Do BANCO (`platform_meta_app`), não do ambiente: as duas são da INSTALAÇÃO
- * inteira, não da organização — é isto que faz o 2º número conectar sem ninguém
- * voltar na VPS para editar `.env` e reiniciar. O `.env` continua sendo o PISO
- * (rollback, e clone que ainda não aplicou a migration) e as duas fontes NÃO se
- * misturam: segredo de um lado com verify token do outro é um app que não existe,
- * e a falha é um 401 calado que ninguém liga a configuração. A precedência, o TTL
- * e esse motivo estão escritos em `lib/channels/meta/app.ts`.
- */
+/** GET|POST /api/v1/webhooks/meta/[token] — webhook da WhatsApp Cloud API. */
 import { randomUUID } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { comIdDaRequisicao, fail } from "@/lib/api/wrappers";
-import { appDaMeta } from "@/lib/channels/meta/app";
-import { avisarStatusDoModelo, desfechoDoAviso } from "@/lib/channels/meta/aviso-do-modelo";
-import { lerEnvelopeMeta } from "@/lib/channels/meta/envelope";
+import { withRequestId, fail } from "@/lib/api/wrappers";
+import { metaApp } from "@/lib/channels/meta/app";
+import { notifyTemplateStatus, noticeOutcome } from "@/lib/channels/meta/template-notice";
+import { readMetaEnvelope } from "@/lib/channels/meta/envelope";
 import {
-  MOTIVO_DO_CONTRATO_VIOLADO,
-  registrarRecusaDoWebhookMeta,
-} from "@/lib/channels/meta/recusa-do-webhook";
+  CONTRACT_VIOLATION_REASON,
+  recordMetaWebhookRejection,
+} from "@/lib/channels/meta/webhook-rejection";
 import { parseMetaWebhook, verificationChallenge, verifyMetaSignature } from "@/lib/channels/meta/webhook";
 import { statusUpdate } from "@/lib/channels/meta/status-update";
 import {
@@ -47,17 +20,17 @@ import {
 } from "@/lib/channels/meta/ingest";
 import { metaSessionByWebhookToken } from "@/lib/channels/meta/session";
 import {
-  MOTIVO_CONTATO_ANONIMIZADO,
-  MOTIVO_TITULAR_APAGADO,
-  perguntarTitularesApagadosNoLote,
-  type ApagadosNoLote,
-} from "@/lib/channels/meta/titular-apagado";
+  ANONYMIZED_CONTACT_REASON,
+  DELETED_DATA_SUBJECT_REASON,
+  askDeletedBatchDataSubjects,
+  type BatchDeleted,
+} from "@/lib/channels/meta/titular-deleted";
 import { logger } from "@/lib/logger";
 import {
-  emitirFalhaDeEntrega,
-  telefoneDoEmbed,
-  type EmbedDoContato,
-} from "@/lib/messaging/falha-de-entrega";
+  emitDeliveryFailure,
+  embedPhone,
+  type ContactEmbed,
+} from "@/lib/messaging/delivery-failure";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -70,18 +43,15 @@ interface RouteCtx {
 export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse> {
   const { token } = await ctx.params;
   const session = await metaSessionByWebhookToken(token);
-  if (!session) return comIdDaRequisicao(new NextResponse("not found", { status: 404 }), req);
+  if (!session) return withRequestId(new NextResponse("not found", { status: 404 }), req);
 
-  // Do BANCO (platform_meta_app, migration 0257), com o `.env` como piso: é a
-  // credencial da INSTALAÇÃO inteira, não da organização — e um clone que ainda
-  // não aplicou a migration continua verificado pelo ambiente. Não lança nunca;
-  // a precedência e o porquê estão em `lib/channels/meta/app.ts`.
-  const { verifyToken } = await appDaMeta();
+  // From the DATABASE (platform_meta_app, migration 0257), with `.env` as the floor:
+  const { verifyToken } = await metaApp();
   const challenge = verificationChallenge(req.nextUrl.searchParams, verifyToken ?? "");
-  if (challenge === null) return comIdDaRequisicao(new NextResponse("forbidden", { status: 403 }), req);
+  if (challenge === null) return withRequestId(new NextResponse("forbidden", { status: 403 }), req);
 
-  // Texto puro, sem wrapper — ver o cabeçalho.
-  return comIdDaRequisicao(new NextResponse(challenge, {
+  // Plain text, no wrapper — see the header.
+  return withRequestId(new NextResponse(challenge, {
     status: 200,
     headers: { "content-type": "text/plain" },
   }), req);
@@ -95,47 +65,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   if (!session) return fail("not_found", "unknown webhook token", 404, { requestId });
 
   const rawBody = await req.text();
-  // Do mesmo lugar que o handshake: BANCO primeiro, `.env` como piso (0257). Sem
-  // segredo nenhum configurado a verificação devolve `false` e a entrega morre em
-  // 401 — que é o desfecho de hoje, e não um 500.
-  const { appSecret } = await appDaMeta();
+  // From the same place as the handshake: DATABASE first, `.env` as the floor (0257).
+  const { appSecret } = await metaApp();
   if (!verifyMetaSignature(rawBody, req.headers.get("x-hub-signature-256"), appSecret ?? "")) {
     return fail("unauthorized", "invalid_signature", 401, { requestId });
   }
 
-  // O admin nasce ANTES da leitura do contrato porque a recusa também grava:
-  // ela arquiva o corpo cru em `webhook_events_log` (ver
-  // `lib/channels/meta/recusa-do-webhook.ts`).
+  // The admin is born BEFORE reading the contract because the refusal also writes:
   const admin = createAdminClient();
 
-  // ─── O contrato do fio, ANTES do parser ───────────────────────────────────
-  //
-  // Isto era `JSON.parse(rawBody)` seguido de um `as`: cast, que não confere
-  // nada em execução. `parseMetaWebhook` então faz `for (const entry of
-  // envelope.entry ?? [])` — e `for...of` sobre um número LANÇA. Não há
-  // try/catch em volta: a exceção subia sem ninguém tratá-la (o framework
-  // responde 5xx) e a Meta reentregava em backoff um corpo que nunca melhora.
-  //
-  // 200 e NÃO 400 (issue #290, item 3): o 4xx faz a Meta reentregar o MESMO
-  // corpo em backoff por horas — e reentrega em excesso é caminho para a WABA
-  // ser suspensa. Um corpo fora do contrato não melhora com reentrega: ele é o
-  // fio que mudou, e quem precisa saber disso é quem opera. Por isso o
-  // desfecho é o do canal por QR (que já está na main): 200, corpo cru
-  // arquivado com `status = 'error'` e o motivo, log estruturado e um aviso na
-  // Central. O corpo do 200 diz que houve recusa (`accepted: false`) — não
-  // finge que processou.
-  //
-  // O JSON quebrado continua 400 e é OUTRO caso: com HMAC válido ele só pode
-  // vir de quem assinou um corpo que nunca foi o protocolo (a Meta assina o
-  // que envia, e um proxy que mutile o corpo derruba a assinatura antes, em
-  // 401). Não é o fio mudando de forma — é um corpo que nunca chegou a ser
-  // payload.
-  const leitura = lerEnvelopeMeta(rawBody);
+  // This used to be `JSON.parse(rawBody)` followed by an `as`: a cast, which checks
+  // nothing at runtime.
+  const leitura = readMetaEnvelope(rawBody);
   if (!leitura.ok) {
     if (leitura.motivo === "json_invalido") {
       return fail("invalid_request", "invalid_json", 400, { requestId });
     }
-    const recusa = await registrarRecusaDoWebhookMeta(admin, {
+    const recusa = await recordMetaWebhookRejection(admin, {
       sessao: session,
       token,
       rawBody,
@@ -155,16 +101,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       {
         received: 0,
         accepted: false,
-        outcomes: [`recusado:${MOTIVO_DO_CONTRATO_VIOLADO}`],
+        outcomes: [`recusado:${CONTRACT_VIOLATION_REASON}`],
         reason: "payload_fora_do_contrato",
-        // Mesma frase do dicionário: nada novo para traduzir, e o detalhe
-        // operacional vai nos campos de máquina abaixo.
-        detail: "payload fora do contrato do canal",
+        // Same sentence as the dictionary: nothing new to translate, and the operational
+        // detail goes in the machine fields below.
+        detail: "payload outside the channel contract",
         campos: leitura.campos,
-        // `error` = esta entrega acabou de ser arquivada; `ja_arquivado` = a
-        // Meta reentregou a mesma entrega; `nao_arquivado` = o banco recusou a
-        // escrita (e a resposta NÃO finge que existe linha). Nenhum dos três é
-        // "processado".
+        // `error` = this delivery was just archived; `ja_arquivado` = Meta
+        // redelivered the same delivery;
         arquivo:
           recusa.arquivo === "novo"
             ? "error"
@@ -176,45 +120,35 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     );
   }
 
-  const eventos = parseMetaWebhook(leitura.envelope);
+  const events = parseMetaWebhook(leitura.envelope);
   const now = new Date().toISOString();
   /**
-   * Desfecho de cada ingestão. Existe porque a versão anterior fazia
-   * `await ingestMetaInbound(...)` e DESCARTAVA o retorno: um insert que falhava
-   * virava `{"received": 1}` com nada gravado, e "chegou e falhou" ficava
-   * indistinguível de "não chegou". Custou uma hora de diagnóstico no lugar errado.
+   * The outcome of each ingestion. It exists because the previous version did
+   * `await ingestMetaInbound(...)` and DISCARDED the return value:
    */
-  const desfechos: string[] = [];
+  const outcomes: string[] = [];
   /**
-   * A pergunta do apagado a pedido é feita UMA vez por lote, não por contato
-   * (`perguntarTitularesApagadosNoLote`, migration 9321). Estados:
-   * `undefined` = ainda não perguntou; `null` = perguntou e FALHOU (cada evento
-   * cai na pergunta individual da ingestão, que falha fechada sem parar o lote).
+   * The question about erased data subjects is asked ONCE per batch, not per contact
+   * (`perguntarTitularesApagadosNoLote`, migration 9321).
    */
-  let apagadosDaAgenda: ApagadosNoLote | null | undefined;
-  /** Quantos contatos da agenda ficaram de fora por LGPD — vai ao log no fim. */
-  let puladosPorTitularApagado = 0;
-  let puladosPorContatoAnonimizado = 0;
+  let erasedInBatch: BatchDeleted | null | undefined;
+  /** How many agenda contacts were left out for LGPD — it goes to the log at the end. */
+  let skippedForErasedSubject = 0;
+  let skippedForAnonymizedContact = 0;
 
-  for (const e of eventos) {
-    // O evento chega carimbado com a WABA; se não for a desta sessão, ignoramos.
-    // Confiar no `entry.id` para escolher a org seria aceitar o corpo como fonte.
+  for (const e of events) {
+    // The event arrives stamped with the WABA; if it is not this session's, we ignore it.
+    // Trusting `entry.id` to choose the org would be accepting the body as a source.
     if (session.wabaId && e.wabaId && e.wabaId !== session.wabaId) continue;
 
     if (e.kind === "inbound_message") {
-      // A metade que faltava: mensagem do contato vira linha no inbox, move lead,
-      // acorda o agente — e carimba `last_inbound_at`, que é o que ABRE a janela
-      // de 24h que o gate da Fase 4 calcula.
-      // A organização vem do TOKEN DO PATH, nunca do corpo: é a mesma fonte que
-      // decide onde os dois updates abaixo escrevem. Sem ela a ingestão
-      // resolvia a sessão só pelo `phone_number_id` do payload — e duas
-      // organizações com o mesmo número faziam a mensagem ser descartada para
-      // as duas, com 200 na resposta (issue #236).
+      // The missing half: a contact message becomes an inbox row, moves the lead,
+      // wakes the agent — and stamps `last_inbound_at`, which is what OPENS the window …
       const r = await ingestMetaInbound(admin, e, { organizationId: session.organizationId });
-      desfechos.push(r.status);
+      outcomes.push(r.status);
       if (r.status === "failed" || r.status === "no_session") {
-        // 2xx continua (a Meta re-entregaria em loop), mas a falha NÃO fica muda:
-        // vai ao log estruturado e ao corpo da resposta.
+        // The 2xx stays (Meta would redeliver in a loop), but the failure does NOT stay silent:
+        // it goes to the structured log and to the response body.
         console.error("[meta.ingest] inbound não ingerido", {
           status: r.status,
           reason: r.status === "failed" ? r.reason : undefined,
@@ -226,13 +160,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
 
     if (e.kind === "reaction") {
-      // Reação (#2797): linha LIGADA à mensagem alvo, e sem carimbo nenhum —
-      // o carimbo abriria a janela de 24h, moveria a ordenação da Inbox e
-      // geraria prévia/contador por um gesto que não é mensagem. Quem grava é
-      // `ingestMetaReaction`, que também trata a remoção (emoji vazio) e o
-      // descarte de reação sem alvo.
+      // Reaction (#2797): a row LINKED to the target message, and with no stamp at all —
+      // the stamp would open the 24h window, move the Inbox ordering and …
       const r = await ingestMetaReaction(admin, e, { organizationId: session.organizationId });
-      desfechos.push(`reacao:${r.status}`);
+      outcomes.push(`reacao:${r.status}`);
       if (r.status === "failed" || r.status === "no_session") {
         logger.error("[meta.ingest] reação não ingerida", {
           request_id: requestId,
@@ -245,11 +176,10 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
 
     if (e.kind === "outbound_echo") {
-      // Coexistência: resposta dada pelo app WhatsApp Business. Entra na conversa
-      // como saída de humano e pausa a IA — ver `ingestMetaEcho`. Mesma política
-      // de falha da recebida: 2xx sempre, falha no log e no corpo.
+      // Coexistence: a reply given by the WhatsApp Business app. It enters the conversation
+      // as human output and pauses the AI — see `ingestMetaEcho`.
       const r = await ingestMetaEcho(admin, e, { organizationId: session.organizationId });
-      desfechos.push(`eco:${r.status}`);
+      outcomes.push(`eco:${r.status}`);
       if (r.status === "failed" || r.status === "no_session") {
         logger.error("[meta.ingest] eco do app não ingerido", {
           request_id: requestId,
@@ -263,26 +193,20 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
 
     if (e.kind === "app_contact_sync") {
-      // Coexistência: contato criado/editado no ENDEREÇO do app. Entra no CRM com
-      // o nome do celular — sem conversa, sem mensagem e sem tocar na IA, porque
-      // nada foi trocado (ver `ingestMetaAppContactSync`). Mesma política de
-      // falha das outras duas: 2xx sempre, falha no log e no corpo.
-      // A pergunta do titular apagado a pedido é do LOTE: uma consulta para
-      // todos os contatos desta entrega, feita na primeira vez que um deles
-      // aparece. Se ela falhar (`null`), cada evento cai na pergunta individual
-      // da ingestão — falha fechada, e o lote continua.
-      if (apagadosDaAgenda === undefined) {
-        const lote = await perguntarTitularesApagadosNoLote(
+      // Coexistence: contact created/edited at the app's ADDRESS. It enters the CRM with
+      // the mobile's name — no conversation, no message and without touching the AI, because …
+      if (erasedInBatch === undefined) {
+        const batch = await askDeletedBatchDataSubjects(
           admin,
           session.organizationId,
-          eventos.filter((x) => x.kind === "app_contact_sync").map((x) => x.phone),
+          events.filter((x) => x.kind === "app_contact_sync").map((x) => x.phone),
         );
-        apagadosDaAgenda = lote.erro ? null : lote.apagados;
-        if (lote.erro) {
+        erasedInBatch = batch.erro ? null : batch.apagados;
+        if (batch.erro) {
           logger.error("[meta.ingest] a pergunta do titular apagado no lote falhou", {
             request_id: requestId,
-            erro: lote.erro,
-            contatos_no_lote: eventos.filter((x) => x.kind === "app_contact_sync").length,
+            erro: batch.erro,
+            contatos_no_lote: events.filter((x) => x.kind === "app_contact_sync").length,
           });
         }
       }
@@ -290,14 +214,14 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         admin,
         e,
         { organizationId: session.organizationId },
-        apagadosDaAgenda ?? undefined,
+        erasedInBatch ?? undefined,
       );
-      desfechos.push(`contato:${r.status}`);
-      if (r.status === "ignored" && r.reason === MOTIVO_TITULAR_APAGADO) {
-        puladosPorTitularApagado += 1;
+      outcomes.push(`contato:${r.status}`);
+      if (r.status === "ignored" && r.reason === DELETED_DATA_SUBJECT_REASON) {
+        skippedForErasedSubject += 1;
       }
-      if (r.status === "ignored" && r.reason === MOTIVO_CONTATO_ANONIMIZADO) {
-        puladosPorContatoAnonimizado += 1;
+      if (r.status === "ignored" && r.reason === ANONYMIZED_CONTACT_REASON) {
+        skippedForAnonymizedContact += 1;
       }
       if (r.status === "failed" || r.status === "no_session") {
         logger.error("[meta.ingest] contato do app não sincronizado", {
@@ -311,9 +235,9 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
 
     if (e.kind === "template_status") {
-      // A revisão da plataforma decide DEPOIS da criação: sem este update o
-      // espelho ficava em PENDING até alguém clicar em Sincronizar.
-      const { data: espelhados, error: erroDoEspelho } = await admin
+      // The platform's review decides AFTER creation: without this update the
+      // mirror stayed in PENDING until someone clicked Sync.
+      const { data: espelhados, error: mirrorError } = await admin
         .from("meta_templates")
         .update({ status: e.event, rejected_reason: e.reason, updated_at: now })
         .eq("organization_id", session.organizationId)
@@ -322,43 +246,23 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
         .eq("language", e.templateLanguage)
         .select("id");
 
-      // ── O empurrão para olhar (#3635, fatia 3) ─────────────────────────
-      //
-      // O espelho atualizado é o que a tela mostra; ninguém abre a tela de
-      // modelos por acaso. O aviso é o que faz o operador saber que a Meta
-      // mexeu no modelo ANTES de a campanha falhar.
-      //
-      // DEPOIS do update, nunca antes: aviso que chega com o espelho velho
-      // contradiz a tela que ele manda abrir. E `avisarStatusDoModelo` não
-      // lança — falha dela não pode virar 5xx (a Meta re-entregaria o mesmo
-      // evento para sempre) nem desfazer o espelho já gravado.
-      //
-      // E só quando o update CASOU linha: update de zero linhas volta sem erro,
-      // e o aviso de um modelo que este CRM não espelha mandaria abrir uma
-      // lista onde ele não aparece.
-      let desfecho = "modelo_nao_atualizado";
-      if (!erroDoEspelho && (espelhados?.length ?? 0) > 0) {
-        desfecho = desfechoDoAviso(
-          await avisarStatusDoModelo(
+      // The updated mirror is what the screen shows; nobody opens the templates
+      // screen by chance.
+      let outcome = "modelo_nao_atualizado";
+      if (!mirrorError && (espelhados?.length ?? 0) > 0) {
+        outcome = noticeOutcome(
+          await notifyTemplateStatus(
             admin,
             { organizationId: session.organizationId, channelSessionId: session.id },
             e,
           ),
         );
       }
-      desfechos.push(desfecho);
+      outcomes.push(outcome);
     } else if (e.status === "failed") {
-      // A recusa da plataforma chega DEPOIS do 200 (131047 fora da janela,
-      // 131026 número não registrado, 132015 template pausado). O evento inteiro
-      // vira colunas como no ramo de baixo — e a falha emite `message.failed`
-      // para quem integra (#1614), que até aqui não tinha gatilho nenhum.
-      //
-      // `.neq("status", "failed")` é o "uma vez": a Meta reentrega o mesmo
-      // status enquanto não recebe 2xx, e cada reentegra seria mais um aviso
-      // para o sistema do integrador sobre a MESMA falha. Só a primeira
-      // atualiza uma linha, e só a primeira devolve linha — `linha` é o gatilho
-      // da emissão, então 0 linhas = 0 eventos.
-      const { data: linha } = await admin
+      // The platform's refusal arrives AFTER the 200 (131047 outside the window,
+      // 131026 unregistered number, 132015 paused template).
+      const { data: row } = await admin
         .from("messages")
         .update(statusUpdate(e, now))
         .eq("organization_id", session.organizationId)
@@ -368,41 +272,35 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
           "id, conversation_id, contact_id, sent_via, error_code, error_message, contacts:contact_id(phone_number)",
         )
         .maybeSingle();
-      if (linha) {
-        const falha = linha as {
+      if (row) {
+        const failure = row as {
           id: string;
           conversation_id: string | null;
           contact_id: string | null;
           sent_via: string | null;
           error_code: string | null;
           error_message: string | null;
-          // FK de N para 1: o PostgREST devolve OBJETO em tempo de execução,
-          // embora a tipagem gerada diga lista. `telefoneDoEmbed` aceita os dois.
-          contacts: EmbedDoContato;
+          // FK of N to 1: PostgREST returns an OBJECT at runtime,
+          // although the generated typing says list. `telefoneDoEmbed` accepts both.
+          contacts: ContactEmbed;
         };
-        await emitirFalhaDeEntrega(admin, {
+        await emitDeliveryFailure(admin, {
           organizationId: session.organizationId,
           source: "meta-status-webhook",
           requestId,
           falha: {
-            message_id: falha.id,
-            conversation_id: falha.conversation_id,
-            contact_id: falha.contact_id,
-            contact: telefoneDoEmbed(falha.contacts),
-            sent_via: falha.sent_via,
-            erro: { codigo: falha.error_code ?? "", titulo: falha.error_message },
+            message_id: failure.id,
+            conversation_id: failure.conversation_id,
+            contact_id: failure.contact_id,
+            contact: embedPhone(failure.contacts),
+            sent_via: failure.sent_via,
+            erro: { codigo: failure.error_code ?? "", titulo: failure.error_message },
           },
         });
       }
     } else {
-      // O evento inteiro vira colunas, não só `status`: quando a Meta ACEITA o
-      // template e reprova a entrega depois, o motivo só existe aqui. Ver
-      // `lib/channels/meta/status-update.ts`.
-      //
-      // O `delivered_at` como está no banco é lido ANTES: a hora da entrega é
-      // de uma vez só e o `read` chega depois do `delivered` — sem olhar a
-      // linha, ele reescrevia o instante em que a mensagem tocou o aparelho
-      // (#4316). Mesma guarda do `carimbarUmaVez` do canal não-oficial.
+      // The whole event becomes columns, not only `status`: when Meta ACCEPTS the
+      // template and rejects the delivery later, the reason only exists here.
       const { data: carimbos } = await admin
         .from("messages")
         .select("delivered_at")
@@ -417,25 +315,21 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
     }
   }
 
-  // O que ficou de fora por LGPD NÃO pode sumir em silêncio: a rota responde 200
-  // e `outcomes` só diz `contato:ignored`. O contador diz QUANTOS (nunca o
-  // telefone: PII não vai para o log), e só aparece quando houve pulo.
-  if (puladosPorTitularApagado > 0 || puladosPorContatoAnonimizado > 0) {
+  // What was left out for LGPD must NOT vanish silently: the route replies 200
+  // and `outcomes` only says `contato:ignored`.
+  if (skippedForErasedSubject > 0 || skippedForAnonymizedContact > 0) {
     logger.info("[meta.ingest] contatos da agenda não sincronizados por LGPD", {
       request_id: requestId,
       organization_id: session.organizationId,
-      pulados_por_titular_apagado: puladosPorTitularApagado,
-      pulados_por_contato_anonimizado: puladosPorContatoAnonimizado,
+      pulados_por_titular_apagado: skippedForErasedSubject,
+      pulados_por_contato_anonimizado: skippedForAnonymizedContact,
     });
   }
 
-  // 200 SEMPRE que a assinatura confere, inclusive para evento que não nos
-  // interessa: a Meta re-entrega tudo que não recebe 2xx, e recusar o que
-  // ignoramos vira re-tentativa em backoff por horas.
-  // `outcomes` no corpo: quem depura vê o que aconteceu com cada evento em vez de
-  // ler um contador que não distingue sucesso de falha.
-  return comIdDaRequisicao(NextResponse.json(
-    { received: eventos.length, outcomes: desfechos },
+  // 200 ALWAYS when the signature checks out, including for an event that does not
+  // interest us:
+  return withRequestId(NextResponse.json(
+    { received: events.length, outcomes: outcomes },
     { status: 200 },
   ), requestId);
 }

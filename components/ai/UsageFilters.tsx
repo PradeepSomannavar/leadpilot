@@ -11,7 +11,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
-import { PONTO_POR_ID } from "@/lib/ai/pontos/registro";
+import { POINT_BY_ID } from "@/lib/ai/points/record";
 
 export interface UsageFiltersAgent {
   id: string;
@@ -20,7 +20,6 @@ export interface UsageFiltersAgent {
 
 interface Props {
   agents: UsageFiltersAgent[];
-  /** Os `llm_calls.purpose` que aparecem no período — a lista vem do banco, nunca fixa. */
   kinds: string[];
   initial: {
     agent_id?: string;
@@ -43,13 +42,10 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
   const [from, setFrom] = useState<string>(initial.from ?? "");
   const [to, setTo] = useState<string>(initial.to ?? "");
 
-  // A lista era fixa e quase toda de nomes que `llm_calls.purpose` não tem
-  // (`sentiment_check`, `embed_chunk`...): escolher um desses devolvia zero. O escolhido entra
-  // mesmo fora do período, senão o gatilho fica em branco e esconde o filtro ativo.
   const kindOptions = [...new Set(kind === "all" ? kinds : [...kinds, kind])]
     .map((value) => {
-      const ponto = PONTO_POR_ID.get(value);
-      return { value, label: ponto ? t(ponto.rotulo) : value };
+      const point = POINT_BY_ID.get(value);
+      return { value, label: point ? t(point.rotulo) : value };
     })
     .sort((a, b) => a.label.localeCompare(b.label, "pt"));
 
@@ -84,13 +80,13 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{t("Agente")}</Label>
+        <Label className="text-xs text-muted-foreground">{t("Agent")}</Label>
         <Select value={agentId} onValueChange={setAgentId}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={ALL_AGENTS}>{t("Todos")}</SelectItem>
+            <SelectItem value={ALL_AGENTS}>{t("All")}</SelectItem>
             {agents.map((a) => (
               <SelectItem key={a.id} value={a.id}>
                 {a.name}
@@ -101,13 +97,13 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
       </div>
 
       <div className="space-y-1">
-        <Label className="text-xs text-muted-foreground">{t("Tipo de uso")}</Label>
+        <Label className="text-xs text-muted-foreground">{t("Usage type")}</Label>
         <Select value={kind} onValueChange={setKind}>
           <SelectTrigger>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">{t("Todas")}</SelectItem>
+            <SelectItem value="all">{t("All")}</SelectItem>
             {kindOptions.map((o) => (
               <SelectItem key={o.value} value={o.value}>
                 {o.label}
@@ -119,7 +115,7 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
 
       <div className="space-y-1">
         <Label htmlFor="usage-from" className="text-xs text-muted-foreground">
-          {t("De")}
+          {t("Of")}
         </Label>
         <Input
           id="usage-from"
@@ -131,7 +127,7 @@ export function UsageFilters({ agents, kinds, initial }: Props) {
 
       <div className="space-y-1">
         <Label htmlFor="usage-to" className="text-xs text-muted-foreground">
-          {t("Até")}
+          {t("Until")}
         </Label>
         <Input
           id="usage-to"

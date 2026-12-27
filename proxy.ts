@@ -2,11 +2,11 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookieSecure } from "@/lib/supabase/cookie-secure";
 import { NextResponse, type NextRequest } from "next/server";
 import { env } from "@/lib/env";
-import { fetchDoServidor } from "@/lib/supabase/fetch-do-servidor";
-import { urlDoSupabaseNoServidor } from "@/lib/supabase/url-do-servidor";
+import { serverFetch } from "@/lib/supabase/server-fetch";
+import { serverSupabaseUrl } from "@/lib/supabase/server-url";
 import { isPublicPath } from "@/lib/auth/public-paths";
-import { validarIdentidade } from "@/lib/supabase/identidade-validada";
-import { CABECALHO_SEM_CSS, PARAMETRO_SEM_CSS } from "@/lib/branding/sem-css-personalizado";
+import { validateIdentity } from "@/lib/supabase/identity-validated";
+import { NO_CSS_HEADER, NO_CSS_PARAM } from "@/lib/branding/without-custom-css";
 import {
   verifyImpersonateCookieEdge,
   IMPERSONATE_COOKIE_NAME_EDGE,
@@ -16,36 +16,29 @@ const COOKIE_NAME = "sb-deskcomm-auth";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function proxy(request: NextRequest) {
-  // Saída de emergência do CSS personalizado. ANTES do `NextResponse.next`: ele
-  // copia os cabeçalhos da requisição no momento em que é criado, e o que for
-  // posto depois não chega aos Server Components. Sempre gravado, para um
-  // cabeçalho forjado pelo cliente não valer.
+
   request.headers.set(
-    CABECALHO_SEM_CSS,
-    request.nextUrl.searchParams.has(PARAMETRO_SEM_CSS) ? "1" : "0",
+    NO_CSS_HEADER,
+    request.nextUrl.searchParams.has(NO_CSS_PARAM) ? "1" : "0",
   );
-  // O caminho atual, para os Server Components (o `next` do desafio de MFA em
-  // `exigirProvaDeMfa`). Mesma regra: antes do `next`, e sempre gravado.
+
+
   request.headers.set("x-pathname", request.nextUrl.pathname);
-  // O id da requisição (#3971): o que veio do navegador, se for um UUID, ou um
-  // novo. Mesma regra: antes do `next`, para chegar a quem lê `x-request-id`
-  // (Server Actions, `requestIdOf(req)`) e daí ao audit log.
-  const recebido = request.headers.get("x-request-id");
-  const requestId = recebido && UUID.test(recebido) ? recebido : crypto.randomUUID();
+
+
+  const received = request.headers.get("x-request-id");
+  const requestId = received && UUID.test(received) ? received : crypto.randomUUID();
   request.headers.set("x-request-id", requestId);
   const response = NextResponse.next({ request: { headers: request.headers } });
 
   const { pathname, search } = request.nextUrl;
-  // Sob `/api/`, o `X-Request-Id` da RESPOSTA é de `ok()`/`fail()`: é o id que a
-  // rota grava no log e no audit. Cabeçalho posto aqui VENCE o da rota — o Next
-  // só acrescenta o da rota quando o do middleware não existe — e o `ID:` que a
-  // tela mostra deixava de existir no log. Fora de `/api/`, ninguém mais o põe.
+
+
   if (!pathname.startsWith("/api/")) {
     response.headers.set("x-request-id", requestId);
   }
-  // Recupera retornos de OAuth social já emitidos antes da landing pública existir.
-  // Apenas a navegação é tratada: o vínculo de conta segue protegido pelos guards canônicos.
-  // Passa adiante só o SINAL `connected=1` — nunca o `connect_token` nem o valor recebido.
+
+
   if (
     request.method === "GET" &&
     pathname === "/app/connections" &&
@@ -58,10 +51,8 @@ export async function proxy(request: NextRequest) {
     return landing;
   }
 
-  // EPIC-11: the admin surface is reached by PATH (`/admin/*`) — the self-host kit
-  // points `NEXT_PUBLIC_ADMIN_URL` at the same host as the app and maps no `admin.`
-  // sub-domain. The host-based branch below stays a NOOP today and only exists as
-  // documentation of the intended deploy topology.
+
+
   const host = request.headers.get("host") ?? "";
   const isAdminSurface = host.startsWith("admin.") || pathname.startsWith("/admin");
 
@@ -70,15 +61,14 @@ export async function proxy(request: NextRequest) {
   }
 
   const supabase = createServerClient(
-    // #1082: base na URL pública, endereço interno só no transporte (ver
-    // `lib/supabase/fetch-do-servidor.ts`). O middleware não gera link, mas
-    // segue a mesma regra dos outros dois clients — um desenho só.
+
+
     env.NEXT_PUBLIC_SUPABASE_URL,
     env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
     {
       global: {
-        fetch: fetchDoServidor(
-          urlDoSupabaseNoServidor(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
+        fetch: serverFetch(
+          serverSupabaseUrl(env.SUPABASE_SERVER_URL, env.NEXT_PUBLIC_SUPABASE_URL),
           env.NEXT_PUBLIC_SUPABASE_URL,
         ),
       },
@@ -103,25 +93,14 @@ export async function proxy(request: NextRequest) {
     },
   );
 
-  // Validate JWT server-side (NEVER use getSession on backend per CLAUDE.md).
-  //
-  // #4326 item 1: esta chamada era uma ida ao GoTrue por aba, por fetch e por
-  // navegação — o proxy roda ANTES do handler, que desde o #3696 já lê a mesma
-  // validação de um cache curto. `validarIdentidade` usa a MESMA chave
-  // (`sessao:<hash dos cookies>`), então proxy e handler dividem a entrada:
-  // dentro da janela, uma ida ao `/auth/v1/user` serve as duas pontas. O teto
-  // do proxy para antes da margem de renovação do auth-js: é este `getUser()`
-  // que renova e devolve o cookie novo. Sem sessão reconhecível o caminho é o
-  // de antes.
-  // A autorização segue por requisição — o RPC de platform admin abaixo não
-  // entra nesse cache.
+
   const {
     data: { user },
-  } = await validarIdentidade(() => supabase.auth.getUser(), request.cookies.getAll());
+  } = await validateIdentity(() => supabase.auth.getUser(), request.cookies.getAll());
 
   if (!user) {
-    // API routes must respond with JSON envelope (contract: {error:{code,message}})
-    // — never redirect HTML to JSON consumers. UI routes redirect to /login as before.
+
+
     if (pathname.startsWith("/api/")) {
       return new NextResponse(
         JSON.stringify({
@@ -144,10 +123,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  // EPIC-11 S-11.07: validate impersonate cookie on /app/* paths. Middleware
-  // runs in Edge — no DB access, only HMAC + expiry. On any failure we delete
-  // the presentation cookie. The database support session remains authoritative:
-  // expired/revoked support still blocks the app until explicit exit.
+
+
   if (pathname.startsWith("/app")) {
     const impCookie = request.cookies.get(IMPERSONATE_COOKIE_NAME_EDGE)?.value;
     if (impCookie) {
@@ -164,9 +141,8 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  // /admin/* additionally requires platform_admin (early gate — authoritative
-  // check is server-side in `requirePlatformAdmin`). Skip the RPC for
-  // `/admin/forbidden` (rendered to non-admins, would otherwise loop).
+
+
   if (isAdminSurface && pathname.startsWith("/admin") && pathname !== "/admin/forbidden") {
     const { data: isAdmin, error } = await supabase.rpc("fn_is_platform_admin");
     if (error || !isAdmin) {
@@ -179,7 +155,7 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Run on all paths except static assets / Next internals.
+
     "/((?!_next/static|_next/image|favicon.ico|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)",
   ],
 };

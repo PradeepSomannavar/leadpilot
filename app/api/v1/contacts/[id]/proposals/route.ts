@@ -1,13 +1,4 @@
-/**
- * GET /api/v1/contacts/[id]/proposals — o que a IA ouviu e ainda espera decisão.
- *
- * Só `pending`. Proposta decidida ou vencida é histórico, e oferecer botão para
- * algo que acabou é simulação de atenção — o mesmo raciocínio da rota de
- * reativação, que este arquivo segue de perto.
- *
- * Devolve o `trecho` junto: sem ele, confirmar é um ato de fé. Quem decide
- * precisa ver o que a pessoa escreveu, não só o valor que a IA extraiu.
- */
+/** GET /api/v1/contacts/[id]/proposals — what the AI heard and is still awaiting a decision. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 
@@ -21,7 +12,7 @@ interface RouteCtx {
   params: Promise<{ id: string }>;
 }
 
-export interface PropostaViva {
+export interface LiveProposal {
   id: string;
   campo: string;
   valor_proposto: string;
@@ -36,8 +27,8 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const requestId = randomUUID();
   const { id: contactId } = await ctx.params;
 
-  // `viewer` porque LER o que está pendente é informação, não poder. Quem
-  // decide precisa de `agent` — está na rota de decisão, ao lado do efeito.
+  // `viewer` because READING what is pending is information, not authority. The person
+  // who decides needs `agent` — assigned in the decision route beside the effect.
   const guard = await requireRole("viewer", { requestId });
   if (!guard.ok) return guard.response;
 
@@ -52,5 +43,5 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (error) return fail("internal_error", error.message, 500, { requestId });
 
-  return ok({ items: (data ?? []) as PropostaViva[] }, { requestId });
+  return ok({ items: (data ?? []) as LiveProposal[] }, { requestId });
 }

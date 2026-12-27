@@ -1,38 +1,3 @@
-/**
- * A PRIMEIRA RENDERIZAÇÃO DO CLIENTE MOSTRA AS MESMAS PREFERÊNCIAS QUE O SERVIDOR MANDOU.
- *
- * ═══ O DEFEITO QUE ESTE ARQUIVO EXISTE PARA IMPEDIR (issue #690) ═══
- *
- * `NotificationPrefsClient` inicializava com
- * `useState<NotifyPrefs>(() => lerPrefs())`. O inicializador de `useState` roda
- * de novo na hidratação — que É a primeira renderização do cliente, a mesma que
- * o React compara contra o HTML que o servidor mandou. `lerPrefs()` decide a
- * fonte por `typeof window === "undefined"`: sem `window` devolve o padrão (tudo
- * ligado); com `window`, lê `localStorage` de verdade.
- *
- * Quem desligou o push de mensagem produzia, nesse instante, um cliente dizendo
- * `push: false` contra um servidor dizendo `push: true` — em dez `Switch` e no
- * `data-testid` que `canalLigado("message", "push")` alimentava durante o
- * render. É a mesma classe que o PR #666 consertou no seletor de tema
- * (`lib/theme.tsx`), e esta é a segunda instância viva dela.
- *
- * ═══ POR QUE A RECEITA ABAIXO É FIEL, E NÃO UM TRUQUE DE jsdom ═══
- *
- * `renderToStaticMarkup` nunca roda `useEffect` — é o mesmo motivo que
- * `lib/theme.test.tsx` e `tests/unit/marca-sem-divergencia-de-hidratacao.test.tsx`
- * usam. Isso o torna um substituto fiel tanto do HTML do servidor quanto da
- * saída da PRIMEIRA renderização do cliente (a que a hidratação compara),
- * porque nos dois casos nenhum efeito rodou ainda. Em jsdom `window` sempre
- * existe, então "renderizar como servidor" exige apagá-lo de propósito durante
- * a chamada — `renderToStaticMarkup` não toca em nenhuma API de DOM.
- *
- * ═══ SABOTAGEM QUE ESTE ARQUIVO JÁ REPROVOU ═══
- *
- * Voltar `useState<NotifyPrefs>(() => lerPrefs())` (o defeito de volta, com o
- * conserto no lugar): as duas asserções de igualdade ficam vermelhas — a
- * primeira passada do cliente passa a dizer `alerts-enable` enquanto o servidor
- * continua dizendo `alerts-toggle`.
- */
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -53,19 +18,9 @@ vi.mock("@/hooks/notifications/useNotificationPermission", () => ({
 }));
 
 const pushClient = vi.hoisted(() => ({
-  encerrarPushDesteAparelho: vi.fn(async () => {}),
+  endPushOnThisDevice: vi.fn(async () => {}),
   syncPushSubscription: vi.fn(async () => ({ situacao: "ativo", motivo: "" })),
 }));
-/**
- * ⚠️ `importOriginal`, E NÃO UM OBJETO SÓ COM OS DOIS DUBLÊS.
- *
- * `_client.tsx` chama `pushNaoEntrega` (a tabela causa × interruptor) e
- * `ehMotivoDoAparelho`, além do `syncPushSubscription`. Um dublê que só traz os
- * dois de sempre deixa as outras DUAS `undefined`, a tela lança ao clicar e o
- * teste morre com "expected null not to be null" — que parece defeito do
- * componente e não é. Aqui só a ida à rede é dublada; a decisão é a de produção,
- * que é justamente o que este arquivo mede.
- */
 vi.mock("@/lib/notifications/push_client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/notifications/push_client")>()),
   ...pushClient,
@@ -78,11 +33,6 @@ let prefs: typeof Prefs;
 
 beforeEach(async () => {
   window.localStorage.clear();
-  // O cache do external store (`prefsEmCache`) mora no MÓDULO, não no
-  // componente — é o que faz `getSnapshot` devolver sempre a mesma referência
-  // sem reler o storage a cada render. Mas isso faria um teste vazar cache para
-  // o de depois; `resetModules` + reimportar dá a cada `it` um módulo (e um
-  // cache) genuinamente zerado, igual a uma aba nova.
   vi.resetModules();
   ({ NotificationPrefsClient } = await import("./_client"));
   prefs = await import("@/lib/notifications/prefs");
@@ -91,7 +41,7 @@ beforeEach(async () => {
 afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
-  pushClient.encerrarPushDesteAparelho.mockClear();
+  pushClient.endPushOnThisDevice.mockClear();
   pushClient.syncPushSubscription.mockClear();
 });
 
@@ -121,16 +71,13 @@ function montar(): HTMLDivElement {
   return container;
 }
 
-describe("as preferências de notificação não divergem entre o SSR e a primeira renderização do cliente", () => {
-  it("com o push de mensagem desligado, a primeira passada do cliente bate com o servidor", () => {
+describe("notification preferences do not diverge between SSR and the client's first render", () => {
+  it("with message push disabled, the client's first pass matches the server", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
 
     const doServidor = renderizarComoServidor();
     const doCliente = renderizarComoPrimeiraPassadaDoCliente();
 
-    // Os dois precisam dizer "alerts-toggle" — é o que `getServerSnapshot`
-    // devolve, e é o que a hidratação tem de bater ANTES de o React trocar
-    // para `getSnapshot`, o valor real.
     expect(doServidor).toContain('data-testid="alerts-toggle"');
     expect(
       doCliente,
@@ -141,10 +88,7 @@ describe("as preferências de notificação não divergem entre o SSR e a primei
     expect(doCliente).toBe(doServidor);
   });
 
-  it("com o interruptor legado `alerts.enabled=0`, a primeira passada do cliente também bate", () => {
-    // `prefsPadrao()` consulta esta chave antes de qualquer outra: é um
-    // SEGUNDO caminho para o mesmo `localStorage`, e o que passasse por um não
-    // passaria necessariamente pelo outro.
+  it("with the legacy `alerts.enabled=0` switch, the client's first pass also matches", () => {
     window.localStorage.setItem("alerts.enabled", "0");
 
     const doServidor = renderizarComoServidor();
@@ -154,29 +98,25 @@ describe("as preferências de notificação não divergem entre o SSR e a primei
     expect(doCliente).toBe(doServidor);
   });
 
-  it("GUARDA DE VACUIDADE: depois do commit, a preferência real aparece", () => {
-    // Sem este caso, os dois de cima passariam num componente que nunca lê o
-    // localStorage — "sempre ligado" bateria com "sempre ligado" para sempre, e
-    // o defeito oposto (a preferência do usuário nunca é aplicada) ficaria
-    // invisível.
+  it("VACUITY GUARD: after commit, the actual preference appears", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
 
     expect(montar().innerHTML).toContain('data-testid="alerts-enable"');
   });
 
-  it("gravarCanal avisa os ouvintes: o interruptor reflete a troca sem recarregar", () => {
+  it("gravarCanal notifies listeners: the switch reflects the change without reloading", () => {
     const container = montar();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
 
     act(() => {
-      prefs.gravarCanal("message", "push", false);
+      prefs.saveChannel("message", "push", false);
     });
 
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
   });
 });
 
-describe("o interruptor de Push de mensagem liga e desliga a inscrição do aparelho", () => {
+describe("the message Push switch enables and disables the device subscription", () => {
   async function clicar(container: HTMLElement, rotulo: string) {
     const botao = container.querySelector(`[aria-label="${rotulo}"]`) as HTMLElement;
     await act(async () => {
@@ -184,15 +124,15 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     });
   }
 
-  it("desligar só o de mensagem NÃO encerra o aparelho: regrava a inscrição com o tipo calado", async () => {
+  it("disabling only messages does NOT unsubscribe the device: saves the subscription with that type muted", async () => {
     const container = montar();
-    await clicar(container, "Nova mensagem via push");
-    expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
+    await clicar(container, "New message via push");
+    expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
-    expect(prefs.tiposCalados(prefs.lerPrefs())).toEqual(["message"]);
+    expect(prefs.mutedTypes(prefs.readPrefs())).toEqual(["message"]);
   });
 
-  it("desligar o ÚLTIMO push ligado encerra o push deste aparelho", async () => {
+  it("disabling the LAST enabled push type unsubscribes this device from push", async () => {
     window.localStorage.setItem(
       CHAVE,
       JSON.stringify(
@@ -200,72 +140,56 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
       ),
     );
     const container = montar();
-    await clicar(container, "Lead atribuído a você via push");
-    expect(pushClient.encerrarPushDesteAparelho).toHaveBeenCalledTimes(1);
+    await clicar(container, "Lead assigned to you via push");
+    expect(pushClient.endPushOnThisDevice).toHaveBeenCalledTimes(1);
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
   });
 
-  it("religar com a permissão concedida reinscreve o aparelho", async () => {
+  it("reenabling with permission granted resubscribes the device", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
-    expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
+    expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
   });
 
-  /**
-   * ISSUE #3116 — a recusa tem de CHEGAR À TELA, e o interruptor não mente.
-   *
-   * O servidor recusou (422) a inscrição; `syncPushSubscription` reporta
-   * `recusado`. A tela mostra a frase e o interruptor volta a desligar, porque
-   * nenhum aviso chegaria com o site fechado. No código antigo nada disso
-   * acontecia: o interruptor ficava ligado em silêncio.
-   */
-  it("inscrição recusada pelo servidor: a mensagem aparece e o interruptor NÃO fica ligado", async () => {
+  it("subscription rejected by the server: the message appears and the switch does NOT stay enabled", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({
       situacao: "recusado",
-      motivo: "Campos inválidos.",
+      motivo: "Invalid fields.",
     });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).not.toBeNull();
     expect(container.textContent).toContain(
-      "O servidor recusou a inscrição deste aparelho, então os avisos não vão chegar: o interruptor de Push voltou a ficar desligado.",
+      "The server rejected this device's subscription, so alerts won't arrive: the Push switch went back to off.",
     );
     // A frase do servidor também chega — é o que a rota já devolve.
-    expect(container.textContent).toContain("Campos inválidos.");
+    expect(container.textContent).toContain("Invalid fields.");
     // E o interruptor voltou a desligar: `alerts-enable`, nunca `alerts-toggle`.
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-toggle"');
   });
 
   // Sem rede, a causa dita é a rede — nunca "o servidor recusou".
-  it("sem rede: diz que não falou com o servidor, não que ele recusou, e o interruptor desliga", async () => {
+  it("no network: says it could not reach the server, not that the server rejected it, and disables the switch", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "sem_rede", motivo: "" });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).not.toBeNull();
-    expect(container.textContent).toContain("Não consegui falar com o servidor");
-    expect(container.textContent).not.toContain("O servidor recusou");
+    expect(container.textContent).toContain("I couldn't reach the server");
+    expect(container.textContent).not.toContain("The server rejected");
     expect(container.innerHTML).toContain('data-testid="alerts-enable"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-toggle"');
   });
 
-  /**
-   * ISSUE #3164 — OS CAMINHOS QUE NÃO INSCREVEM NADA E NÃO ERAM TRATADOS.
-   *
-   * O navegador que não registra o service worker e a instalação sem o par VAPID
-   * devolvem `ignorado`; a tela só olhava `recusado`/`sem_rede`, então o
-   * interruptor ficava LIGADO e nenhum aviso chegava, sem uma palavra. Cada
-   * causa tem a sua frase — a pessoa precisa saber de quem é o problema.
-   */
-  it("navegador sem service worker (`ignorado`): frase própria e o interruptor continua ligado (#3157)", async () => {
+  it("browser without a service worker (`ignorado`): dedicated sentence and the switch stays enabled (#3157)", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({
       situacao: "ignorado",
@@ -273,13 +197,13 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     const aviso = container.querySelector('[data-testid="push-recusado"]');
     expect(aviso, "o interruptor ficou ligado em silêncio — o defeito da #3164").not.toBeNull();
     expect(aviso?.getAttribute("data-motivo")).toBe("sem_service_worker");
     expect(container.textContent).toContain(
-      "Este navegador não registrou o service worker dos avisos: com o site fechado, este aparelho não recebe aviso.",
+      "This browser didn't register the alerts service worker: with the site closed, this device doesn't receive alerts.",
     );
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-enable"');
@@ -287,24 +211,19 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
 
   // Sem VAPID quem fala é o cartão de `page.tsx`; o interruptor fica ligado
   // porque o aviso com a aba aberta funciona sem as chaves (#3157).
-  it("instalação sem o par VAPID (`ignorado`): o interruptor continua ligado e nada é repetido aqui", async () => {
+  it("installation without the VAPID pair (`ignorado`): the switch stays enabled and nothing is repeated here", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "ignorado", motivo: "sem_vapid" });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).toBeNull();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
     expect(container.innerHTML).not.toContain('data-testid="alerts-enable"');
   });
 
-  /**
-   * ESTA É A PROPRIEDADE QUE IMPEDE O CONSERTO PREGUIÇOSO: um texto só para as
-   * causas. Duas causas com a mesma frase significam que uma delas está
-   * dizendo a causa errada — e é o defeito de novo, com outra roupa.
-   */
-  it("as causas com frase: uma frase DIFERENTE para cada, e só as do navegador desligam o interruptor", async () => {
+  it("causes with a sentence: a DIFFERENT sentence for each, and only browser causes disable the switch", async () => {
     // `sem_vapid` não está aqui: a frase dele é o cartão da página (caso acima).
     const desliga = { sem_service_worker: false, inscricao_incompleta: true, navegador_recusou: true } as const;
     const motivos = Object.keys(desliga) as (keyof typeof desliga)[];
@@ -313,11 +232,11 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     for (const motivo of motivos) {
       // Pela store, e não só pelo storage: `sem_service_worker` deixa o
       // interruptor LIGADO, e o cache da store sobreviveria à volta seguinte.
-      prefs.gravarCanal("message", "push", false);
+      prefs.saveChannel("message", "push", false);
       pushClient.syncPushSubscription.mockResolvedValueOnce({ situacao: "ignorado", motivo });
       const container = montar();
 
-      await clicar(container, "Nova mensagem via push");
+      await clicar(container, "New message via push");
 
       const aviso = container.querySelector('[data-testid="push-recusado"]');
       expect(aviso?.getAttribute("data-motivo"), motivo).toBe(motivo);
@@ -332,10 +251,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     for (const [motivo, frase] of frases) expect(frase.length, motivo).toBeGreaterThan(40);
   });
 
-  // CONTROLE: `ignorado` que é só preferência da pessoa NÃO desliga o
-  // interruptor. Ali ele diz uma escolha dela; desfazê-la sozinho seria tirar a
-  // escolha da mão de quem clicou — e o remédio seria pior que a doença.
-  it("`ignorado` que é só preferência da pessoa: NÃO desliga o interruptor nem avisa (controle)", async () => {
+  it("`ignorado` due only to personal preference: does NOT disable the switch or warn (control)", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     pushClient.syncPushSubscription.mockResolvedValueOnce({
       situacao: "ignorado",
@@ -343,7 +259,7 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
     });
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).toBeNull();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
@@ -351,49 +267,49 @@ describe("o interruptor de Push de mensagem liga e desliga a inscrição do apar
   });
 
   // CONTROLE: aceita (ativo), o interruptor segue ligado e nada é dito.
-  it("inscrição aceita: o interruptor fica ligado e nenhuma recusa aparece (controle)", async () => {
+  it("subscription accepted: the switch stays enabled and no rejection appears (control)", async () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
 
-    await clicar(container, "Nova mensagem via push");
+    await clicar(container, "New message via push");
 
     expect(container.querySelector('[data-testid="push-recusado"]')).toBeNull();
     expect(container.innerHTML).toContain('data-testid="alerts-toggle"');
   });
 
-  it("o in-app não mexe na inscrição; o push de outro tipo regrava os tipos calados", async () => {
+  it("in-app does not change the subscription; another push type saves the muted types again", async () => {
     const container = montar();
-    await clicar(container, "Nova mensagem via in_app");
+    await clicar(container, "New message via in_app");
     expect(pushClient.syncPushSubscription).not.toHaveBeenCalled();
-    await clicar(container, "Lead ganho via push");
-    expect(pushClient.encerrarPushDesteAparelho).not.toHaveBeenCalled();
+    await clicar(container, "Lead won via push");
+    expect(pushClient.endPushOnThisDevice).not.toHaveBeenCalled();
     expect(pushClient.syncPushSubscription).toHaveBeenCalledTimes(1);
   });
 
   // Até 09/11/2026 o push de mensagem era o interruptor do aparelho, e quem só
   // queria "Lead atribuído a você" não conseguia: desligar mensagem travava os outros.
-  it("com o push de mensagem desligado, os outros pushes seguem ligados e mexíveis, com o porquê", () => {
+  it("with message push disabled, other pushes stay enabled and editable with an explanation", () => {
     window.localStorage.setItem(CHAVE, JSON.stringify({ message: { in_app: true, push: false } }));
     const container = montar();
-    const lead = container.querySelector('[aria-label="Lead atribuído a você via push"]') as HTMLButtonElement;
+    const lead = container.querySelector('[aria-label="Lead assigned to you via push"]') as HTMLButtonElement;
     expect(lead.getAttribute("aria-checked")).toBe("true");
     expect(lead.disabled).toBe(false);
     expect(container.textContent).toContain(
-      "Cada aviso liga e desliga sozinho no Push. Desligar todos encerra os avisos deste aparelho fora do app.",
+      "Each alert turns on and off on its own in Push. Turning them all off ends this device's alerts outside the app.",
     );
   });
 
-  it("passagem e etapa que avisa têm Push próprio e nenhum interruptor In-app", () => {
+  it("handoff and notifying stages have dedicated Push and no In-app switch", () => {
     const container = montar();
-    for (const rotulo of ["A IA passou uma conversa para a equipe", "Negócio entrou numa etapa que avisa"]) {
+    for (const rotulo of ["The AI handed a conversation to the team", "Deal entered a stage that alerts"]) {
       expect(container.querySelector(`[aria-label="${rotulo} via push"]`)).not.toBeNull();
       expect(container.querySelector(`[aria-label="${rotulo} via in_app"]`)).toBeNull();
     }
   });
 
-  it("com o push de mensagem ligado, os outros pushes seguem a própria preferência (controle)", () => {
+  it("with message push enabled, other pushes follow their own preferences (control)", () => {
     const container = montar();
-    const lead = container.querySelector('[aria-label="Lead ganho via push"]') as HTMLButtonElement;
+    const lead = container.querySelector('[aria-label="Lead won via push"]') as HTMLButtonElement;
     expect(lead.getAttribute("aria-checked")).toBe("true");
     expect(lead.disabled).toBe(false);
   });

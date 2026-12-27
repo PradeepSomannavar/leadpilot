@@ -1,13 +1,3 @@
-/**
- * POST /api/v1/honorarios/parcelas/[id]/pagar — DIRC "integrar": cria um `financial_entries`
- * do caixa núcleo e liga por `financial_entry_id`, nunca uma tabela de "pagamento" própria.
- *
- * Tudo passa por `fn_honorarios_parcela_pagar` (migration 0480, RPC) — uma função com
- * `for update`, não três chamadas separadas do PostgREST. É essa função que garante que
- * pagar a mesma parcela duas vezes (dois cliques, um retry) nunca lança duas vezes no caixa;
- * aqui o fake só prova que a ROTA lê a resposta da RPC certo, incluindo o "já paga" que vem
- * de quem perde a corrida dentro da função.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
@@ -15,7 +5,7 @@ import { fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
 import type { AuthUser } from "@/lib/auth/types";
 import { createClient } from "@/lib/supabase/server";
-import { comIdempotencia } from "@/lib/api/idempotency";
+import { withIdempotency } from "@/lib/api/idempotency";
 import type * as Idempotencia from "@/lib/api/idempotency";
 
 vi.mock("@/lib/auth/require-role", () => ({ requireRole: vi.fn() }));
@@ -24,23 +14,23 @@ vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async (
 vi.mock("@/lib/audit", () => ({ audit: vi.fn() }));
 vi.mock("@/lib/api/idempotency", async (importOriginal) => {
   const real = await importOriginal<typeof Idempotencia>();
-  return { ...real, comIdempotencia: vi.fn(real.comIdempotencia) };
+  return { ...real, withIdempotency: vi.fn(real.withIdempotency) };
 });
 
 const ORG_ID = "22222222-2222-4222-8222-222222222222";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
-const PARCELA_ID = "66666666-6666-4666-8666-666666666666";
+const INSTALLMENT_ID = "66666666-6666-4666-8666-666666666666";
 const ACCOUNT_ID = "77777777-7777-4777-8777-777777777777";
-const params = { params: Promise.resolve({ id: PARCELA_ID }) };
+const params = { params: Promise.resolve({ id: INSTALLMENT_ID }) };
 
-function autorizadoComoManager(): void {
+function authorizeAsManager(): void {
   const user = {
     id: USER_ID,
     email: "a@example.com",
     full_name: null,
     avatar_url: null,
     is_platform_admin: false,
-    idioma: "pt-BR",
+    idioma: "en",
     organizations: [{ organization_id: ORG_ID, organization_name: "Org", role: "manager" }],
   } as AuthUser;
   vi.mocked(requireRole).mockResolvedValue({
@@ -50,29 +40,29 @@ function autorizadoComoManager(): void {
   } as never);
 }
 
-function negado(): void {
+function denied(): void {
   vi.mocked(requireRole).mockResolvedValue({
     ok: false,
     response: fail("forbidden_role", "Papel insuficiente.", 403, {}),
   } as never);
 }
 
-function postReq(body: unknown, chave?: string): NextRequest {
-  return new NextRequest(`http://localhost/api/v1/honorarios/parcelas/${PARCELA_ID}/pagar`, {
+function postReq(body: unknown, idempotencyKey?: string): NextRequest {
+  return new NextRequest(`http://localhost/api/v1/honorarios/parcelas/${INSTALLMENT_ID}/pagar`, {
     method: "POST",
     body: JSON.stringify(body),
     headers: {
       "content-type": "application/json",
-      ...(chave ? { "Idempotency-Key": chave } : {}),
+      ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
     },
   });
 }
 
-const CHAVE = "88888888-8888-4888-8888-888888888888";
+const IDEMPOTENCY_KEY = "88888888-8888-4888-8888-888888888888";
 
-/** Um único ponto de entrada agora: `.rpc("fn_honorarios_parcela_pagar", ...)`. */
-function fakeSupabase(resultado: { data?: unknown; error?: { message?: string; code?: string } | null }) {
-  const rpc = vi.fn(() => Promise.resolve({ data: resultado.data ?? null, error: resultado.error ?? null }));
+/** Now there is a single entry point: `.rpc("fn_honorarios_parcela_pagar", ...)`. */
+function fakeSupabase(result: { data?: unknown; error?: { message?: string; code?: string } | null }) {
+  const rpc = vi.fn(() => Promise.resolve({ data: result.data ?? null, error: result.error ?? null }));
   return { rpc };
 }
 
@@ -81,11 +71,11 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
-  it("manager paga uma parcela pendente — chama a RPC atômica e devolve o recibo dela", async () => {
-    autorizadoComoManager();
+  it("lets a manager pay a pending installment through the atomic RPC and returns its receipt", async () => {
+    authorizeAsManager();
     const supabase = fakeSupabase({
       data: {
-        id: PARCELA_ID,
+        id: INSTALLMENT_ID,
         contrato_id: "c1",
         numero: 1,
         valor_cents: 50000,
@@ -103,21 +93,21 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(body.data).toMatchObject({ status: "pago", financial_entry_id: "fe-1" });
     expect(supabase.rpc).toHaveBeenCalledWith("fn_honorarios_parcela_pagar", {
       p_org: ORG_ID,
-      p_parcela: PARCELA_ID,
+      p_parcela: INSTALLMENT_ID,
       p_account_id: ACCOUNT_ID,
       p_account_plan_id: null,
     });
   });
 
-  it("viewer/agent não paga — write exige manager+", async () => {
-    negado();
+  it("does not let viewers or agents pay — writes require manager+", async () => {
+    denied();
     const { POST } = await import("./route");
     const res = await POST(postReq({ account_id: ACCOUNT_ID }), params);
     expect(res.status).toBe(403);
   });
 
-  it("a RPC recusa por papel (honorarios_forbidden) → 403, mesmo se requireRole deixasse passar", async () => {
-    autorizadoComoManager();
+  it("RPC role denial (honorarios_forbidden) → 403 even if requireRole allowed it", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "honorarios_forbidden", code: "42501" } }) as never,
     );
@@ -126,8 +116,8 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(res.status).toBe(403);
   });
 
-  it("parcela já paga (quem perde a corrida do for update) → 422, não duplica lançamento", async () => {
-    autorizadoComoManager();
+  it("installment already paid (loser of the for update race) → 422 without duplicating the entry", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "parcela_ja_paga", code: "22023" } }) as never,
     );
@@ -138,8 +128,8 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(res.status).toBe(422);
   });
 
-  it("parcela inexistente → 404", async () => {
-    autorizadoComoManager();
+  it("installment not found → 404", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "parcela_nao_encontrada", code: "P0002" } }) as never,
     );
@@ -150,8 +140,8 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(res.status).toBe(404);
   });
 
-  it("conta inválida (23503 dentro da RPC) → 422 legível", async () => {
-    autorizadoComoManager();
+  it("invalid account (23503 in the RPC) → readable 422", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "insert or update on table...", code: "23503" } }) as never,
     );
@@ -162,8 +152,8 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(res.status).toBe(422);
   });
 
-  it("módulo não instalado (42P01 dentro da RPC) → 409 com mensagem clara", async () => {
-    autorizadoComoManager();
+  it("module not installed (42P01 in the RPC) → 409 with a clear message", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "relation does not exist", code: "42P01" } }) as never,
     );
@@ -175,8 +165,8 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     const body = await res.json();
     expect(body.error.code).toBe("module_not_installed");
   });
-  it("conta de outra organização (a função recusa com conta_invalida) → 422", async () => {
-    autorizadoComoManager();
+  it("account from another organization (function rejects with conta_invalida) → 422", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "conta_invalida", code: "22023" } }) as never,
     );
@@ -187,8 +177,8 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(res.status).toBe(422);
   });
 
-  it("Idempotency-Key que não é UUID → 400, e a função nem é chamada", async () => {
-    autorizadoComoManager();
+  it("non-UUID Idempotency-Key → 400 without calling the function", async () => {
+    authorizeAsManager();
     const supabase = fakeSupabase({ data: null });
     vi.mocked(createClient).mockResolvedValue(supabase as never);
 
@@ -199,57 +189,57 @@ describe("POST /api/v1/honorarios/parcelas/[id]/pagar", () => {
     expect(supabase.rpc).not.toHaveBeenCalled();
   });
 
-  it("o segundo clique com a MESMA chave recebe o recibo do primeiro e não paga de novo", async () => {
-    autorizadoComoManager();
+  it("a second click with the SAME key returns the original receipt without paying again", async () => {
+    authorizeAsManager();
     const supabase = fakeSupabase({ data: null });
     vi.mocked(createClient).mockResolvedValue(supabase as never);
-    const recibo = { id: PARCELA_ID, status: "pago", financial_entry_id: "fe-1" };
-    vi.mocked(comIdempotencia).mockResolvedValueOnce({
+    const receipt = { id: INSTALLMENT_ID, status: "pago", financial_entry_id: "fe-1" };
+    vi.mocked(withIdempotency).mockResolvedValueOnce({
       tipo: "replay",
-      resposta: recibo,
+      resposta: receipt,
       status: 200,
     } as never);
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ account_id: ACCOUNT_ID }, CHAVE), params);
+    const res = await POST(postReq({ account_id: ACCOUNT_ID }, IDEMPOTENCY_KEY), params);
 
     expect(res.status).toBe(200);
-    expect((await res.json()).data).toEqual(recibo);
+    expect((await res.json()).data).toEqual(receipt);
     expect(supabase.rpc).not.toHaveBeenCalled();
-    // A parcela entra no hash: a mesma chave numa parcela diferente é conflito, não replay.
-    expect(comIdempotencia).toHaveBeenCalledWith(
+    // The hash includes the installment: reusing the key for a different installment conflicts instead of replaying.
+    expect(withIdempotency).toHaveBeenCalledWith(
       expect.objectContaining({
-        chave: CHAVE,
+        chave: IDEMPOTENCY_KEY,
         organizationId: ORG_ID,
-        corpo: { parcela_id: PARCELA_ID, account_id: ACCOUNT_ID },
+        corpo: { parcela_id: INSTALLMENT_ID, account_id: ACCOUNT_ID },
       }),
     );
   });
 
-  it("a mesma chave com outro corpo → 409 idempotency_conflict", async () => {
-    autorizadoComoManager();
+  it("the same key with a different body → 409 idempotency_conflict", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(fakeSupabase({ data: null }) as never);
-    vi.mocked(comIdempotencia).mockResolvedValueOnce({ tipo: "conflito" } as never);
+    vi.mocked(withIdempotency).mockResolvedValueOnce({ tipo: "conflito" } as never);
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ account_id: ACCOUNT_ID }, CHAVE), params);
+    const res = await POST(postReq({ account_id: ACCOUNT_ID }, IDEMPOTENCY_KEY), params);
 
     expect(res.status).toBe(409);
     expect((await res.json()).error.code).toBe("idempotency_conflict");
   });
 
-  it("a função recusa dentro da idempotência → a recusa chega ao cliente, não um 500", async () => {
-    autorizadoComoManager();
+  it("a denial inside the idempotency helper reaches the client instead of a 500", async () => {
+    authorizeAsManager();
     vi.mocked(createClient).mockResolvedValue(
       fakeSupabase({ error: { message: "parcela_ja_paga", code: "22023" } }) as never,
     );
-    vi.mocked(comIdempotencia).mockImplementationOnce(async (entrada) => ({
+    vi.mocked(withIdempotency).mockImplementationOnce(async (entry) => ({
       tipo: "executou",
-      ...(await entrada.executar()),
+      ...(await entry.executar()),
     }) as never);
 
     const { POST } = await import("./route");
-    const res = await POST(postReq({ account_id: ACCOUNT_ID }, CHAVE), params);
+    const res = await POST(postReq({ account_id: ACCOUNT_ID }, IDEMPOTENCY_KEY), params);
 
     expect(res.status).toBe(422);
   });

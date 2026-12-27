@@ -1,19 +1,14 @@
-/**
- * POST /api/v1/modulos/instalar — só o administrador da instalação (ADR-0002, D3), nunca por
- * organização. Reaproveita o gate e o formato de erro das extensões: "gerenciar os pacotes
- * disponíveis" é a mesma frase para os dois mecanismos.
- */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fail } from "@/lib/api/wrappers";
 import { requireExtensionPlatform } from "@/lib/extensions/http";
-import { instalarModulo } from "@/lib/modulos/service";
+import { installModule } from "@/lib/modules/service";
 
 vi.mock("@/lib/extensions/http", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/extensions/http")>()),
   requireExtensionPlatform: vi.fn(),
 }));
-vi.mock("@/lib/modulos/service", () => ({ instalarModulo: vi.fn() }));
+vi.mock("@/lib/modules/service", () => ({ installModule: vi.fn() }));
 vi.mock("@/lib/impersonate/support", () => ({ requireSupportWrite: vi.fn(async () => null) }));
 
 const ACTOR = "11111111-1111-4111-8111-111111111111";
@@ -37,13 +32,13 @@ describe("POST /api/v1/modulos/instalar", () => {
       ok: true,
       user: { id: ACTOR } as never,
     });
-    vi.mocked(instalarModulo).mockResolvedValue({ operationId: OPERATION, appliedNow: true });
+    vi.mocked(installModule).mockResolvedValue({ operationId: OPERATION, appliedNow: true });
 
     const { POST } = await import("./route");
     const res = await POST(req({ modulo: "honorarios" }));
 
     expect(res.status).toBe(200);
-    expect(instalarModulo).toHaveBeenCalledWith(ACTOR, OPERATION, "honorarios");
+    expect(installModule).toHaveBeenCalledWith(ACTOR, OPERATION, "honorarios");
   });
 
   it("quem não é administrador da instalação recebe o 403 do gate, sem chamar o serviço", async () => {
@@ -56,7 +51,7 @@ describe("POST /api/v1/modulos/instalar", () => {
     const res = await POST(req({ modulo: "honorarios" }));
 
     expect(res.status).toBe(403);
-    expect(instalarModulo).not.toHaveBeenCalled();
+    expect(installModule).not.toHaveBeenCalled();
   });
 
   it("sem Idempotency-Key → 422, nunca chega a instalar", async () => {
@@ -69,6 +64,6 @@ describe("POST /api/v1/modulos/instalar", () => {
     const res = await POST(req({ modulo: "honorarios" }, {}));
 
     expect(res.status).toBe(422);
-    expect(instalarModulo).not.toHaveBeenCalled();
+    expect(installModule).not.toHaveBeenCalled();
   });
 });

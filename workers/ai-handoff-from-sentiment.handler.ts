@@ -1,16 +1,8 @@
-import { serviceFromMessage } from "@/lib/atendimento/origem-mensagem";
-/**
- * Handler: ai-handoff-from-sentiment.v1
- *
- * Consume `ai.sentiment_alert` (emitido por `ai-sentiment-worker` quando
- * sentiment_score < threshold) e dispara handoff via orquestrador central
- * com reason='low_sentiment' (gate G2 do EPIC-06).
- *
- * Service-role bypassa RLS → toda query filtra `organization_id` programático.
- */
+import { serviceFromMessage } from "@/lib/customer-service/message-source";
+/** Handler: ai-handoff-from-sentiment.v1 */
 
 import type { EventHandler, HandlerResult } from "@/lib/event-log/dispatcher";
-import { CHAVES_DO_CLIMA } from "@/lib/ai/decisao/metadados-do-clima";
+import { MOOD_KEYS } from "@/lib/ai/decision/mood-metadata";
 import { triggerHandoff } from "@/lib/ai/handoff/orchestrator";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
@@ -28,9 +20,9 @@ export const aiHandoffFromSentimentHandler: EventHandler = {
       (row.payload?.["conversation_id"] as string | undefined) ?? null;
     const sentimentScore =
       (row.payload?.["sentiment_score"] as number | undefined) ?? null;
-    /** Qual motor mediu — a passagem marca "(percebido pelo Jev)" quando foi ele. */
+
     const sentimentEngine =
-      (row.payload?.[CHAVES_DO_CLIMA.motor] as string | undefined) ?? null;
+      (row.payload?.[MOOD_KEYS.motor] as string | undefined) ?? null;
 
     if (!messageId && !conversationIdHint) {
       return {
@@ -49,9 +41,8 @@ export const aiHandoffFromSentimentHandler: EventHandler = {
     const conversationId = boundary.conversation_id;
     const contactId = boundary.contact_id;
 
-    // Best-effort: resolve the most recent open lead for this contact so the
-    // orchestrator can write a timeline activity. If unavailable we still
-    // proceed — handoff itself doesn't depend on having a lead.
+
+
     let leadId: string | null = null;
     if (contactId) {
       const { data: lead } = await admin
@@ -74,7 +65,7 @@ export const aiHandoffFromSentimentHandler: EventHandler = {
       leadId,
       metadata: {
         sentiment_score: sentimentScore,
-        [CHAVES_DO_CLIMA.motor]: sentimentEngine,
+        [MOOD_KEYS.motor]: sentimentEngine,
         message_id: messageId,
         source: "ai.sentiment_alert",
       },

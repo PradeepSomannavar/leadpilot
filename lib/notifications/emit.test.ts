@@ -22,7 +22,7 @@ describe("emitNotification", () => {
 
     emitNotification({
       kind: "message_inbound",
-      title: "Nova mensagem",
+      title: "New message",
       body: "oi",
     });
 
@@ -73,11 +73,6 @@ describe("emitNotification", () => {
     expect(opts).not.toHaveProperty("badge");
   });
 
-  /**
-   * Com o SW controlando a página, o aviso local sai pelo MESMO registro que
-   * mostra o push. Só assim a mesma tag substitui de um lado para o outro: no
-   * Chrome do computador, `new Notification` e o aviso do SW não se substituem.
-   */
   it("com o SW no controle, mostra pelo registro dele e não pelo construtor", async () => {
     const ctor = vi.fn();
     vi.stubGlobal("Notification", Object.assign(ctor, { permission: "granted" }));

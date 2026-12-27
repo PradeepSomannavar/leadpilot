@@ -9,10 +9,10 @@ import { env } from "@/lib/env";
 import { llmEdgeConfigFromEnv } from "@/lib/agent-engine/edge/llm/credentials";
 import { LlmBudgetExceededError, LlmProviderUnknownError, LlmModelNotEnabledError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import { getSkillsPool } from "@/lib/ai/skills/db";
-import { gerarMudancas, type EstadoDaProposta } from "@/lib/propostas/assistente";
+import { generateChanges, type ProposalState } from "@/lib/proposals/assistant";
 import { createClient } from "@/lib/supabase/server";
-import { traduzir } from "@/lib/i18n/dicionario";
-import { sePropostasDesligadas } from "@/lib/propostas/porta";
+import { translate } from "@/lib/i18n/dicionario";
+import { ifProposalsDisabled } from "@/lib/proposals/entry-point";
 
 export const dynamic = "force-dynamic";
 const bodySchema = z.object({ instrucao: z.string().trim().min(1).max(500) });
@@ -25,27 +25,27 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("agent", { requestId, resource: "crm_proposals" });
   if (!authz.ok) return authz.response;
-  const desligada = await sePropostasDesligadas(authz.org.orgId, requestId);
-  if (desligada) return desligada;
-  const t = (texto: string) => traduzir(texto, authz.user.idioma);
+  const disabledResponse = await ifProposalsDisabled(authz.org.orgId, requestId);
+  if (disabledResponse) return disabledResponse;
+  const t = (text: string) => translate(text, authz.user.idioma);
   const { id } = await ctx.params;
 
   const parsed = bodySchema.safeParse(await req.json().catch(() => null));
-  if (!parsed.success) return fail("validation_failed", t("Campos inválidos."), 422, { requestId });
+  if (!parsed.success) return fail("validation_failed", t("Invalid fields."), 422, { requestId });
 
   const supabase = await createClient();
-  const { data: proposta } = await supabase
+  const { data: proposal } = await supabase
     .from("crm_proposals")
     .select("titulo, condicoes, valid_until, briefing_json, status, revision")
     .eq("organization_id", authz.org.orgId)
     .eq("id", id)
     .maybeSingle();
-  if (!proposta) return fail("not_found", t("Proposta não encontrada."), 404, { requestId });
-  if (proposta.status !== "rascunho") {
-    return fail("proposal_context_stale", t("Só é possível ajustar um rascunho."), 409, { requestId });
+  if (!proposal) return fail("not_found", t("Proposal not found."), 404, { requestId });
+  if (proposal.status !== "rascunho") {
+    return fail("proposal_context_stale", t("Only a draft can be adjusted."), 409, { requestId });
   }
 
-  const { data: itens } = await supabase
+  const { data: items } = await supabase
     .from("crm_proposal_items")
     .select("id, product_id, descricao, quantidade, preco_unitario_cents, desconto_cents, position")
     .eq("organization_id", authz.org.orgId)
@@ -53,27 +53,27 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     .order("position");
 
   const briefing =
-    proposta.briefing_json && typeof proposta.briefing_json === "object" && !Array.isArray(proposta.briefing_json)
-      ? (proposta.briefing_json as Record<string, unknown>)
+    proposal.briefing_json && typeof proposal.briefing_json === "object" && !Array.isArray(proposal.briefing_json)
+      ? (proposal.briefing_json as Record<string, unknown>)
       : {};
 
-  const estado: EstadoDaProposta = {
-    titulo: proposta.titulo,
-    condicoes: proposta.condicoes,
-    valid_until: proposta.valid_until,
+  const state: ProposalState = {
+    titulo: proposal.titulo,
+    condicoes: proposal.condicoes,
+    valid_until: proposal.valid_until,
     briefing,
-    itens: itens ?? [],
+    itens: items ?? [],
   };
 
   try {
-    const resultado = await gerarMudancas({
+    const result = await generateChanges({
       instrucao: parsed.data.instrucao,
-      estado,
+      estado: state,
       pool: getSkillsPool(),
       cfg: llmEdgeConfigFromEnv(env),
       tenantId: authz.org.orgId,
     });
-    return ok({ disponivel: true, motivo: null, ...resultado, revision: proposta.revision }, { requestId });
+    return ok({ disponivel: true, motivo: null, ...result, revision: proposal.revision }, { requestId });
   } catch (err) {
     if (
       err instanceof LlmBudgetExceededError ||
@@ -86,7 +86,7 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
           motivo: err.message,
           mudancas: [],
           nao_entendido: null,
-          revision: proposta.revision,
+          revision: proposal.revision,
         },
         { requestId },
       );

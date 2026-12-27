@@ -4,15 +4,6 @@ import { NextRequest } from "next/server";
 import { requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * GET /api/v1/admin/incidents/[id] — detalhe do incidente.
- *
- * `ok()` já embrulha em `{ data }`. A rota passava `{ data: shaped }`, o corpo
- * saía `{ data: { data: shaped } }`, e a tela lia `body.data` como o incidente:
- * `created_at` vinha undefined e `formatDistanceToNow(new Date(undefined))`
- * derrubava a página no error boundary em 100% dos casos.
- */
-
 vi.mock("@/lib/auth/requirePlatformAdmin", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/auth/requirePlatformAdmin")>()),
   requirePlatformAdmin: vi.fn(),
@@ -27,9 +18,6 @@ const INCIDENT_ID = "44444444-4444-4444-8444-444444444444";
 const INCIDENT = {
   id: INCIDENT_ID,
   organization_id: ORG_ID,
-  // Tipo genérico de propósito: nenhum caso aqui inspeciona `type`, e nomear o
-  // provider num arquivo fora de lib/channels/ reprova o `lint:channels`
-  // (doutrina restrição-de-canal, invariante 1) — gate obrigatório do CI.
   type: "channel.session_failed",
   severity: "critical",
   status: "open",
@@ -80,7 +68,7 @@ beforeEach(() => {
 });
 
 describe("GET /api/v1/admin/incidents/[id]", () => {
-  it("o incidente está direto em body.data, não em body.data.data", async () => {
+  it("returns the incident directly in body.data, not body.data.data", async () => {
     const { GET } = await import("./route");
     const res = await GET(
       new NextRequest(`http://localhost/api/v1/admin/incidents/${INCIDENT_ID}`),
@@ -93,8 +81,8 @@ describe("GET /api/v1/admin/incidents/[id]", () => {
     };
     expect(body.data).not.toHaveProperty("data");
     expect(body.data.id).toBe(INCIDENT_ID);
-    // `created_at` definido é o que separa a tela renderizada do error boundary:
-    // é o que `formatDistanceToNow(new Date(...))` recebe.
+    // A defined `created_at` lets the screen render rather than hit the error
+    // boundary: `formatDistanceToNow(new Date(...))` uses it.
     expect(body.data.created_at).toBe(INCIDENT.created_at);
     expect(Number.isNaN(new Date(body.data.created_at).getTime())).toBe(false);
     expect(body.data.tenant?.slug).toBe("org");

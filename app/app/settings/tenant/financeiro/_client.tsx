@@ -1,11 +1,5 @@
 "use client";
-/**
- * O catálogo financeiro na tela.
- *
- * Três listas na mesma página, e não três telas: elas se leem juntas. A forma de
- * pagamento aponta para uma conta, e conferir isso pulando entre abas é como o
- * erro passa — "Pix cai no Caixa" só se percebe vendo os dois lado a lado.
- */
+/** O catálogo financeiro na tela. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -14,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-import { RegrasDeComissao, type Pessoa, type Regra, type Servico } from "./_comissao";
-import { Recorrencias, type Recorrencia } from "./_recorrencias";
+import { CommissionRules, type Person, type Rule, type Service } from "./_commission";
+import { Recurrences, type Recurrence } from "./_recurrences";
 
 type Conta = {
   id: string;
@@ -28,9 +22,9 @@ type Forma = { id: string; name: string; account_id: string | null };
 type Plano = { id: string; name: string; direction: "in" | "out" };
 
 const TIPO_DE_CONTA: Record<string, string> = {
-  cash: "Caixa",
-  bank: "Banco",
-  other: "Outra",
+  cash: "Cash",
+  bank: "Bank",
+  other: "Other",
 };
 
 function useCatalogo<T>(tipo: string, enabled = true) {
@@ -42,7 +36,7 @@ function useCatalogo<T>(tipo: string, enabled = true) {
   });
 }
 
-export function CatalogoFinanceiro({
+export function FinanceCatalog({
   podeEditar,
   comissaoDisponivel = false,
 }: {
@@ -55,18 +49,18 @@ export function CatalogoFinanceiro({
   const contas = useCatalogo<Conta>("contas");
   const formas = useCatalogo<Forma>("formas_de_pagamento");
   const planos = useCatalogo<Plano>("planos_de_conta");
-  const regras = useCatalogo<Regra>("regras_de_comissao", comissaoDisponivel);
-  const recorrencias = useCatalogo<Recorrencia>("recorrencias");
+  const regras = useCatalogo<Rule>("regras_de_comissao", comissaoDisponivel);
+  const recorrencias = useCatalogo<Recurrence>("recorrencias");
 
   // A regra guarda IDs; a lista precisa de nomes. Buscar aqui evita que o
   // catálogo genérico no servidor tenha de conhecer equipe e agenda.
   const pessoas = useQuery({
     queryKey: ["team", "assignable"],
-    queryFn: async () => (await apiClient.get<{ data: Pessoa[] }>("/api/v1/team/assignable")).data,
+    queryFn: async () => (await apiClient.get<{ data: Person[] }>("/api/v1/team/assignable")).data,
   });
   const servicos = useQuery({
     queryKey: ["agenda", "tipos"],
-    queryFn: async () => (await apiClient.get<{ data: Servico[] }>("/api/v1/agenda/tipos")).data,
+    queryFn: async () => (await apiClient.get<{ data: Service[] }>("/api/v1/agenda/tipos")).data,
   });
 
   const invalidar = (tipo: string) =>
@@ -86,9 +80,7 @@ export function CatalogoFinanceiro({
   });
   /*
    * EDITAR (#2641): a rota PATCH já existia e validava sozinha — quem não a
-   * chamava era a tela, e o item só tinha "Desativar". O corpo é o MESMO da
-   * criação + o id, então a edição herda a validação e a régua `manager` da
-   * criação sem repetir nenhuma das duas aqui.
+   * chamava era a tela, e o item só tinha "Desativar".
    */
   const editar = useMutation({
     mutationFn: ({
@@ -134,29 +126,29 @@ export function CatalogoFinanceiro({
   };
 
   const nomeDaConta = (id: string | null) =>
-    id ? (contas.data?.find((c) => c.id === id)?.name ?? t("conta removida")) : null;
+    id ? (contas.data?.find((c) => c.id === id)?.name ?? t("account removed")) : null;
 
   return (
     <div className="space-y-4" data-testid="catalogo-financeiro">
       {/* ─── contas ─────────────────────────────────────────────────── */}
       <section className="space-y-3 rounded-xl border p-4">
-        <h2 className="font-semibold">{t("Contas")}</h2>
+        <h2 className="font-semibold">{t("Accounts")}</h2>
         <p className="text-sm text-text-muted">
           {t(
-            "Onde o dinheiro fica. O saldo que aparece nos relatórios é sempre somado dos lançamentos — o valor aqui é só o ponto de partida.",
+            "Where the money is kept. The balance shown in reports is always calculated by adding up the entries — the value here is just the starting point.",
           )}
         </p>
         {podeEditar ? (
           <div className="flex flex-wrap items-end gap-2">
             <input
-              aria-label={t("Nome da conta")}
+              aria-label={t("Account name")}
               className="min-h-11 rounded-md border p-2"
-              placeholder={t("Ex.: Caixa")}
+              placeholder={t("E.g.: Cash")}
               value={nomeConta}
               onChange={(e) => setNomeConta(e.target.value)}
             />
             <select
-              aria-label={t("Tipo da conta")}
+              aria-label={t("Account type")}
               className="min-h-11 rounded-md border p-2"
               value={tipoConta}
               onChange={(e) => setTipoConta(e.target.value)}
@@ -182,18 +174,18 @@ export function CatalogoFinanceiro({
                 }
               }}
             >
-              {editandoConta ? t("Salvar") : t("Adicionar conta")}
+              {editandoConta ? t("Save") : t("Add account")}
             </Button>
             {editandoConta ? (
               <Button variant="ghost" className="min-h-11" onClick={limparConta}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
             ) : null}
           </div>
         ) : null}
         <Lista
           carregando={contas.isLoading}
-          vazio={t("Nenhuma conta cadastrada.")}
+          vazio={t("No accounts registered.")}
           itens={contas.data ?? []}
           rotulo={(c) => `${c.name} · ${t(TIPO_DE_CONTA[c.kind] ?? c.kind)}`}
           podeEditar={podeEditar}
@@ -208,28 +200,28 @@ export function CatalogoFinanceiro({
 
       {/* ─── formas de pagamento ────────────────────────────────────── */}
       <section className="space-y-3 rounded-xl border p-4">
-        <h2 className="font-semibold">{t("Formas de pagamento")}</h2>
+        <h2 className="font-semibold">{t("Payment methods")}</h2>
         <p className="text-sm text-text-muted">
           {t(
-            "Como o cliente paga. A conta escolhida aqui é onde esse dinheiro entra quando a comanda é fechada.",
+            "How the client pays. The account chosen here is where that money goes when the order is closed.",
           )}
         </p>
         {podeEditar ? (
           <div className="flex flex-wrap items-end gap-2">
             <input
-              aria-label={t("Nome da forma de pagamento")}
+              aria-label={t("Payment method name")}
               className="min-h-11 rounded-md border p-2"
-              placeholder={t("Ex.: Pix")}
+              placeholder={t("E.g.: Pix")}
               value={nomeForma}
               onChange={(e) => setNomeForma(e.target.value)}
             />
             <select
-              aria-label={t("Conta de destino")}
+              aria-label={t("Destination account")}
               className="min-h-11 rounded-md border p-2"
               value={contaDaForma}
               onChange={(e) => setContaDaForma(e.target.value)}
             >
-              <option value="">{t("Decidir depois")}</option>
+              <option value="">{t("Decide later")}</option>
               {(contas.data ?? []).map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}
@@ -263,23 +255,23 @@ export function CatalogoFinanceiro({
                 }
               }}
             >
-              {editandoForma ? t("Salvar") : t("Adicionar forma")}
+              {editandoForma ? t("Save") : t("Add method")}
             </Button>
             {editandoForma ? (
               <Button variant="ghost" className="min-h-11" onClick={limparForma}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
             ) : null}
           </div>
         ) : null}
         <Lista
           carregando={formas.isLoading}
-          vazio={t("Nenhuma forma de pagamento cadastrada.")}
+          vazio={t("No payment methods registered.")}
           itens={formas.data ?? []}
           rotulo={(f) =>
             // Sem conta é AVISO, não detalhe: essa forma não consegue fechar
             // comanda, e quem cadastrou precisa ver isso sem abrir nada.
-            `${f.name} → ${nomeDaConta(f.account_id) ?? `⚠️ ${t("sem conta definida")}`}`
+            `${f.name} → ${nomeDaConta(f.account_id) ?? `⚠️ ${t("no account set")}`}`
           }
           podeEditar={podeEditar}
           aoRemover={(id) => inativar.mutate({ tipo: "formas_de_pagamento", id })}
@@ -293,16 +285,16 @@ export function CatalogoFinanceiro({
 
       {/* ─── plano de contas ────────────────────────────────────────── */}
       <section className="space-y-3 rounded-xl border p-4">
-        <h2 className="font-semibold">{t("Plano de contas")}</h2>
+        <h2 className="font-semibold">{t("Chart of accounts")}</h2>
         <p className="text-sm text-text-muted">
-          {t("Como cada lançamento é classificado. Entrada e saída são coisas diferentes.")}
+          {t("How each entry is classified. Income and expense are different things.")}
         </p>
         {podeEditar ? (
           <div className="flex flex-wrap items-end gap-2">
             <input
-              aria-label={t("Nome do plano de contas")}
+              aria-label={t("Category name")}
               className="min-h-11 rounded-md border p-2"
-              placeholder={t("Ex.: Serviços")}
+              placeholder={t("E.g.: Services")}
               value={nomePlano}
               onChange={(e) => setNomePlano(e.target.value)}
             />
@@ -313,14 +305,14 @@ export function CatalogoFinanceiro({
               aceita o que já vem preenchido.
             */}
             <select
-              aria-label={t("Entrada ou saída")}
+              aria-label={t("Income or expense")}
               className="min-h-11 rounded-md border p-2"
               value={direcaoPlano}
               onChange={(e) => setDirecaoPlano(e.target.value as "in" | "out" | "")}
             >
-              <option value="">{t("Entrada ou saída?")}</option>
-              <option value="in">{t("Entrada")}</option>
-              <option value="out">{t("Saída")}</option>
+              <option value="">{t("Income or expense?")}</option>
+              <option value="in">{t("Income")}</option>
+              <option value="out">{t("Expense")}</option>
             </select>
             <Button
               className="min-h-11"
@@ -347,20 +339,20 @@ export function CatalogoFinanceiro({
                 }
               }}
             >
-              {editandoPlano ? t("Salvar") : t("Adicionar plano")}
+              {editandoPlano ? t("Save") : t("Add category")}
             </Button>
             {editandoPlano ? (
               <Button variant="ghost" className="min-h-11" onClick={limparPlano}>
-                {t("Cancelar")}
+                {t("Cancel")}
               </Button>
             ) : null}
           </div>
         ) : null}
         <Lista
           carregando={planos.isLoading}
-          vazio={t("Nenhum plano de contas cadastrado.")}
+          vazio={t("No categories registered.")}
           itens={planos.data ?? []}
-          rotulo={(p) => `${p.name} · ${p.direction === "in" ? t("Entrada") : t("Saída")}`}
+          rotulo={(p) => `${p.name} · ${p.direction === "in" ? t("Income") : t("Expense")}`}
           podeEditar={podeEditar}
           aoRemover={(id) => inativar.mutate({ tipo: "planos_de_conta", id })}
           aoEditar={(p) => {
@@ -372,7 +364,7 @@ export function CatalogoFinanceiro({
       </section>
 
       {comissaoDisponivel && (
-        <RegrasDeComissao
+        <CommissionRules
           regras={regras.data ?? []}
           pessoas={pessoas.data ?? []}
           servicos={servicos.data ?? []}
@@ -386,7 +378,7 @@ export function CatalogoFinanceiro({
         />
       )}
 
-      <Recorrencias
+      <Recurrences
         recorrencias={recorrencias.data ?? []}
         contas={(contas.data ?? []).map((c) => ({ id: c.id, name: c.name }))}
         podeEditar={podeEditar}
@@ -401,14 +393,7 @@ export function CatalogoFinanceiro({
   );
 }
 
-/**
- * A LISTA DE ITENS — e o botão que faltava (#2641).
- *
- * Antes só havia "Desativar": corrigir um nome era desativar e cadastrar de
- * novo, e o catálogo acumulava duplicata inativa. "Editar" preenche o
- * formulário DA SEÇÃO com o item, e o Salvar vai pelo PATCH — mesma
- * validação, mesma régua `manager`, nenhum DELETE no caminho.
- */
+/** A LISTA DE ITENS — e o botão que faltava (#2641). */
 function Lista<T extends { id: string }>({
   carregando,
   vazio,
@@ -428,7 +413,7 @@ function Lista<T extends { id: string }>({
   aoEditar?: (item: T) => void;
 }) {
   const t = useT();
-  if (carregando) return <p>{t("Carregando…")}</p>;
+  if (carregando) return <p>{t("Loading…")}</p>;
   if (itens.length === 0) return <p className="text-sm text-text-muted">{vazio}</p>;
   return (
     <ul className="space-y-1">
@@ -439,13 +424,13 @@ function Lista<T extends { id: string }>({
             <span className="flex items-center gap-1">
               {aoEditar ? (
                 <Button variant="ghost" className="min-h-11" onClick={() => aoEditar(i)}>
-                  {t("Editar")}
+                  {t("Edit")}
                 </Button>
               ) : null}
               {/* "Remover" seria mentira: a linha continua, inativa, porque
                   lançamento antigo aponta para ela. */}
               <Button variant="ghost" className="min-h-11" onClick={() => aoRemover(i.id)}>
-                {t("Desativar")}
+                {t("Disable")}
               </Button>
             </span>
           ) : null}

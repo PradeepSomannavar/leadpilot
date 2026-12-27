@@ -1,18 +1,4 @@
-/**
- * O relatório do faturamento.
- *
- * ⚠️ A ROTA NÃO SOMA NADA. Quem agrega é `fn_relatorio_financeiro`, no banco, e a
- * razão está escrita no cabeçalho da migration 0244: o PostgREST corta em 1000
- * linhas sem avisar, e somar aqui devolveria um número menor que o verdadeiro,
- * com cara de certo. Nesta mesma base a primeira medição do saldo deu
- * R$ 141.436,00 em vez de R$ 641.103,60.
- *
- * Se um dia alguém quiser "só mais um total", ele entra na função — não num
- * `reduce` deste arquivo.
- *
- * A função é INVOKER, então a RLS continua decidindo o que cada pessoa vê; esta
- * rota resolve a organização do lado confiável (a sessão) e nunca do corpo.
- */
+/** The revenue report. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";
@@ -20,14 +6,14 @@ import { z } from "zod";
 
 import { ok, fail } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { periodoPassaDoTeto } from "@/lib/relatorios/janela";
+import { periodExceedsCap } from "@/lib/reports/builder/window";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-const periodoSchema = z.object({
-  de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inicial inválida."),
-  ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data final inválida."),
+const periodSchema = z.object({
+  de: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid start date."),
+  ate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Invalid end date."),
 });
 
 export async function GET(req: NextRequest): Promise<Response> {
@@ -36,36 +22,34 @@ export async function GET(req: NextRequest): Promise<Response> {
   if (!authz.ok) return authz.response;
 
   const url = new URL(req.url);
-  const hoje = new Date().toISOString().slice(0, 10);
-  const primeiroDoMes = `${hoje.slice(0, 7)}-01`;
+  const today = new Date().toISOString().slice(0, 10);
+  const firstOfMonth = `${today.slice(0, 7)}-01`;
 
-  const lido = periodoSchema.safeParse({
-    de: url.searchParams.get("de") ?? primeiroDoMes,
-    ate: url.searchParams.get("ate") ?? hoje,
+  const parsed = periodSchema.safeParse({
+    de: url.searchParams.get("de") ?? firstOfMonth,
+    ate: url.searchParams.get("ate") ?? today,
   });
-  if (!lido.success) {
-    return fail("validation_failed", lido.error.issues[0]?.message ?? "período inválido", 422, {
+  if (!parsed.success) {
+    return fail("validation_failed", parsed.error.issues[0]?.message ?? "invalid period", 422, {
       requestId,
     });
   }
-  if (lido.data.de > lido.data.ate) {
-    // Invertido devolveria zero em tudo, e zero lê como "não faturamos nada" —
-    // a resposta errada mais convincente que este relatório pode dar.
-    return fail("validation_failed", "A data inicial é depois da final.", 422, { requestId });
+  if (parsed.data.de > parsed.data.ate) {
+    // An inverted range would return zero for everything, which reads as
+    // "we had no revenue" — the most convincing wrong answer this report could give.
+    return fail("validation_failed", "The start date is after the end date.", 422, { requestId });
   }
 
-  // O teto e a conta são compartilhados com `/reports/comercial`: a tela de
-  // Faturamento chama as duas com o mesmo período, e uma não pode recusar o que a
-  // outra aceita (`JANELA_MAXIMA_DIAS`, em lib/relatorios/janela.ts).
-  if (periodoPassaDoTeto(lido.data.de, lido.data.ate)) {
-    return fail("validation_failed", "O período não pode passar de 400 dias.", 422, { requestId });
+  // The limit and calculation are shared with `/reports/comercial`.
+  if (periodExceedsCap(parsed.data.de, parsed.data.ate)) {
+    return fail("validation_failed", "The period can't be longer than 400 days.", 422, { requestId });
   }
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("fn_relatorio_financeiro", {
     p_org: authz.org.orgId,
-    p_de: lido.data.de,
-    p_ate: lido.data.ate,
+    p_de: parsed.data.de,
+    p_ate: parsed.data.ate,
   });
 
   if (error) return fail("internal_error", error.message, 500, { requestId });

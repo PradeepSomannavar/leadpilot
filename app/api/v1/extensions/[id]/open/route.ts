@@ -1,6 +1,6 @@
 import { ok } from "@/lib/api/wrappers";
 import { requireRole } from "@/lib/auth/require-role";
-import { destinoDaCapacidade } from "@/lib/extensions/capacidades";
+import { capabilityDestination } from "@/lib/extensions/capabilities";
 import {
   ExtensionServiceError,
   extensionFailure,
@@ -28,31 +28,25 @@ export async function POST(
     if (guide.revision !== input.expected_revision) {
       throw new ExtensionServiceError(
         "extension_revision_conflict",
-        "A configuração mudou em outra sessão. Recarregue antes de continuar.",
+        "The configuration changed in another session. Reload before continuing.",
       );
     }
-    // O card tem de existir na versão VIGENTE. Uma aba aberta antes de uma troca de versão
-    // pediria uma ação que a versão instalada talvez não tenha mais.
-    // `?? []`: um pacote de DADOS não contribui card nenhum (ADR-0005), então a lista pode faltar.
-    // Sem card, nada casa com o id pedido e o caminho cai na recusa logo abaixo — que é o certo:
-    // pedir para abrir um card num módulo que não tem cards é pedido inválido, não erro de tipo.
+    // The card must exist in the CURRENT version. A tab opened before a version switch
+    // might request an action that the installed version no longer provides. …
     const card = (guide.manifest.contributions.crm_cards ?? []).find((item) => item.id === input.card_id);
     if (card?.action.capability !== input.capability) {
       throw new ExtensionServiceError(
         "extension_card_unavailable",
-        "Este card não existe na versão instalada. Recarregamos o guia.",
+        "This card doesn't exist in the installed version. We reloaded the guide.",
       );
     }
-    // O destino vem do MAPA, nunca de literal. Este ponto ficou com `/app/tasks` fixo depois
-    // que a ADR-0003 abriu seis portas: o schema recusava as novas, e quando parou de recusar,
-    // todas as seis abriam Tarefas. Medido em tela: o clique em `inbox.open` navegava para
-    // `/app/tasks`. Nenhum dado do pacote entra aqui — ele nomeia a capacidade, o host traduz,
-    // e a tela de destino continua exigindo a autorização própria dela.
-    const href = destinoDaCapacidade(input.capability);
+    // The destination comes from the MAP, never a literal. This still hardcoded `/app/tasks`
+    // after ADR-0003 introduced six destinations:
+    const href = capabilityDestination(input.capability);
     if (!href) {
       throw new ExtensionServiceError(
         "extension_card_unavailable",
-        "Este card não existe na versão instalada. Recarregamos o guia.",
+        "This card doesn't exist in the installed version. We reloaded the guide.",
       );
     }
     return ok({ href });

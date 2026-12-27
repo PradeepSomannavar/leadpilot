@@ -6,7 +6,7 @@ import {
   handleRouteError,
   ok,
   requestIdOf,
-  seModuloB2bDesligado,
+  ifB2bModuleDisabled,
 } from "@/lib/crm-b2b/route-helpers";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,8 +16,8 @@ type Ctx = { params: Promise<{ id: string }> };
 
 export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> {
   const requestId = requestIdOf(req);
-  const desligado = await seModuloB2bDesligado(requestId);
-  if (desligado) return desligado;
+  const moduleDisabledResponse = await ifB2bModuleDisabled(requestId);
+  if (moduleDisabledResponse) return moduleDisabledResponse;
   const authz = await requireRole("viewer", { requestId, resource: "imports" });
   if (!authz.ok) return authz.response;
   const { id } = await params;
@@ -31,7 +31,7 @@ export async function GET(req: NextRequest, { params }: Ctx): Promise<Response> 
       .eq("id", id)
       .maybeSingle();
     if (error) return fail("internal_error", error.message, 500, { requestId });
-    if (!batch) return fail("not_found", "Importação não encontrada.", 404, { requestId });
+    if (!batch) return fail("not_found", "Import not found.", 404, { requestId });
 
     const statusFilter = req.nextUrl.searchParams.get("status");
     let rowsQ = supabase

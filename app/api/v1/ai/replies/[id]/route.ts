@@ -21,7 +21,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   const { id } = await ctx.params,
     parsed = input.safeParse(await req.json().catch(() => null));
   if (!z.uuid().safeParse(id).success || !parsed.success)
-    return fail("validation_failed", "Campos inválidos.", 422, { requestId });
+    return fail("validation_failed", "Invalid fields.", 422, { requestId });
   const db = await createClient(),
     p = parsed.data;
   const { data, error } = await db.rpc("fn_reply_action", {
@@ -37,8 +37,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     return fail(
       conflict ? "reply_context_stale" : "reply_not_authorized",
       conflict
-        ? "A conversa mudou. Sua edição foi preservada; gere e revise uma nova sugestão."
-        : "Não foi possível autorizar esta resposta.",
+        ? "The conversation changed. Your edit was kept; generate and review a new suggestion."
+        : "Couldn't authorize this reply.",
       conflict ? 409 : 403,
       { requestId },
     );
