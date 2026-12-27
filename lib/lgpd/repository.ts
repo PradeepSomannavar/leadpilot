@@ -1,8 +1,6 @@
 /** LGPD data-layer helpers. */
 
 import { createAdminClient } from "@/lib/supabase/admin";
-import { organizationProfile } from "@/lib/legal/country-profile";
-import { computeDueAt } from "./sla";
 import type { LgpdRequest, LgpdRequestType, LgpdScope } from "./types";
 
 // createLgpdRequest
@@ -30,8 +28,7 @@ export async function createLgpdRequest(
   const admin = createAdminClient();
 
 
-  const profile = await organizationProfile(admin, input.organizationId);
-  const dueAt = computeDueAt(input.receivedAt, input.slaDays, new Set(profile.calendario.feriados));
+  const dueAt = new Date(input.receivedAt.getTime() + input.slaDays * 86_400_000);
 
   const { data, error } = await admin
     .from("lgpd_requests")

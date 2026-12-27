@@ -2,8 +2,6 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import { signOut } from "@/app/actions/auth/signOut";
-import { LgpdRequestDetail } from "@/app/app/lgpd/requests/[id]/_client";
-import { RequestsTable } from "@/app/app/lgpd/requests/RequestsTable";
 import { OtherOrganizations } from "@/app/onboarding/_components/OtherOrganizations";
 import { SubscriptionActions } from "@/components/billing/SubscriptionActions";
 import { SubscriptionPanel } from "@/components/billing/SubscriptionDashboard";
@@ -58,10 +56,9 @@ export default async function AccountSuspendedPage({
   );
   // Return to `/app` only when BOTH checks used by the `/app` layout say
   // the organization is operational:
-  const { pedido: requestId, voltou: returned, ajuda: help } = await searchParams;
-  const validRequestId = REQUEST_ID.safeParse(requestId).success ? requestId : undefined;
+  const { voltou: returned, ajuda: help } = await searchParams;
   if (isOperating(activeOrg.org_status) && isOperating(statusById.get(activeOrg.orgId))) {
-    redirect(validRequestId ? `/app/lgpd/requests/${validRequestId}` : "/app");
+    redirect("/app");
   }
 
   const locale = user.idioma;
@@ -85,7 +82,7 @@ export default async function AccountSuspendedPage({
   }
   const isFirstPaymentPending = initialPayment?.error ? false : firstPaymentPending(initialPayment?.data ? mapSubValuesFromDb(initialPayment.data) : null);
   const canContinueSignup = canContinueSubscriptionSignup(user, activeOrg.role);
-  if (isFirstPaymentPending && canContinueSignup && !validRequestId && help !== "1") {
+  if (isFirstPaymentPending && canContinueSignup && help !== "1") {
     redirect(`${SUBSCRIPTION_SIGNUP_PATH}${returned === "1" ? "?voltou=1&retomar=1" : ""}`);
   }
   const hubView = hubDisplayContent({ administra: canAdminister, tipo: activeOrgSuspensionKind, cobrancaLigada: isBillingEnabled, temAssinatura: dashboard?.assinatura != null });
@@ -96,7 +93,6 @@ export default async function AccountSuspendedPage({
   const otherOrganizations = user.organizations
     .filter((o) => o.organization_id !== activeOrg.orgId && isOperating(statusById.get(o.organization_id)))
     .map((o) => ({ id: o.organization_id, nome: o.organization_name }));
-  const openRequestId = canAdminister ? validRequestId : undefined;
 
   return (
     <IdiomaProvider locale={locale}>
@@ -177,23 +173,6 @@ export default async function AccountSuspendedPage({
               voltouDoCheckout={returned === "1"}
               noHub
             />
-          </section>
-        )}
-        {canAdminister && (
-          <section aria-labelledby="lgpd-no-hub" className="w-full max-w-5xl space-y-4">
-            <header className="space-y-1">
-              <h2 id="lgpd-no-hub" className="text-lg font-semibold">
-                {t("LGPD requests")}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {t("Your clients' LGPD requests keep their deadlines during the suspension.")}
-              </p>
-            </header>
-            {openRequestId ? (
-              <LgpdRequestDetail id={openRequestId} hrefDaLista="/account-suspended" />
-            ) : (
-              <RequestsTable baseDoPedido="/account-suspended?pedido=" />
-            )}
           </section>
         )}
       </main>

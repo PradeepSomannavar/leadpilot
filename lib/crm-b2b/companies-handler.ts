@@ -3,18 +3,11 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { ApiError } from "@/lib/api/types";
 import type { HandlerCtx } from "@/lib/api/handlers/types";
 import { audit } from "@/lib/audit";
-import {
-  createBrasilApiClient,
-  mapBrasilApiToCompanyFields,
-  type BrasilApiResult,
-} from "@/lib/brasil-api/client";
 import { enrichCompanyFromBrasilApi } from "@/lib/crm-b2b/enrich";
 import { formatCnpj, INVALID_CNPJ_MESSAGE, normalizeCnpj } from "@/lib/crm-b2b/normalize";
 import { companyCreateSchema, companyPatchSchema, type CompanyCreate } from "@/lib/crm-b2b/schemas";
 
 type SB = SupabaseClient;
-
-type LookupClient = { lookupCnpj(normalizedCnpj: string): Promise<BrasilApiResult> };
 
 const SELECT =
   "id, organization_id, legal_name, trade_name, cnpj, normalized_cnpj, registration_status, legal_nature, company_size, share_capital, opened_at, main_cnae_code, main_cnae_description, secondary_cnaes, street, number, complement, district, city, state, zip_code, email, phone, enrichment_status, enriched_at, enrichment_error, created_by, created_at, updated_at";
@@ -230,38 +223,11 @@ export async function enrichCompanyHandler(
 }
 
 export async function lookupCompanyCnpjHandler(
-  supabase: SB,
+  _supabase: SB,
   ctx: HandlerCtx,
-  raw: { cnpj?: unknown },
-  client: LookupClient = createBrasilApiClient(),
+  _raw: { cnpj?: unknown },
 ) {
-  const cnpj = typeof raw?.cnpj === "string" ? raw.cnpj.trim() : "";
-  const normalized = normalizeCnpj(cnpj);
-  if (!normalized) err(ctx, 422, "validation_failed", INVALID_CNPJ_MESSAGE);
-
-  const { data: dup } = await supabase
-    .from("companies")
-    .select("id")
-    .eq("organization_id", ctx.organization_id)
-    .eq("normalized_cnpj", normalized)
-    .maybeSingle();
-
-  const result = await client.lookupCnpj(normalized);
-  if (!result.ok) {
-    const status = result.code === "not_found" ? 404 : 502;
-    const hint =
-      result.status === 403 || result.status === 429
-        ? `BrasilAPI refused the lookup (HTTP ${result.status}). Try again in a few minutes; if it persists, tell support.`
-        : undefined;
-    err(ctx, status, result.code, result.message, hint ? { dica: hint } : undefined);
-  }
-
-  return {
-    cnpj: formatCnpj(normalized),
-    normalized_cnpj: normalized,
-    already_registered: Boolean(dup),
-    fields: mapBrasilApiToCompanyFields(result.data),
-  };
+  err(ctx, 501, "not_implemented", "CNPJ lookup is disabled.");
 }
 
 export async function deleteCompanyHandler(

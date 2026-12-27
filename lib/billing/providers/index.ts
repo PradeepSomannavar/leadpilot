@@ -1,9 +1,8 @@
 import { providerKey } from "@/lib/billing/settings";
 import { env } from "@/lib/env";
 
-import { createAsaasAdapter, asaasKeyMode } from "./asaas";
 import { billingTestBase } from "./test-base";
-import type { BillingAdapter, Mode, BillingProvider } from "./contract";
+import { ProviderError, type BillingAdapter, type Mode, type BillingProvider } from "./contract";
 import { createStripeAdapter, installationBranding, stripeKeyMode } from "./stripe";
 
 export interface AdapterOptions {
@@ -18,16 +17,15 @@ export function adapter(id: BillingProvider, options: AdapterOptions = {}): Bill
     fetch: options.fetch,
     marca: installationBranding(env.NEXT_PUBLIC_APP_URL ?? ""),
   };
-  switch (id) {
-    case "stripe":
-      return createStripeAdapter({ ...common, baseUrl: test === null ? undefined : `${test}/v1` });
-    case "asaas":
-      return createAsaasAdapter({ ...common, baseUrl: test === null ? undefined : `${test}/v3` });
+  if (id === "stripe") {
+    return createStripeAdapter({ ...common, baseUrl: test === null ? undefined : `${test}/v1` });
   }
+  throw new ProviderError(400, "provider_unsupported", false);
 }
 
 export async function providerMode(id: BillingProvider): Promise<Mode | null> {
+  if (id !== "stripe") return null;
   const key = await providerKey(id);
   if (key === null) return null;
-  return id === "stripe" ? stripeKeyMode(key) : asaasKeyMode(key);
+  return stripeKeyMode(key);
 }

@@ -744,15 +744,6 @@ export const NAV_CATALOG = [
     minRole: "admin",
   },
   {
-    href: "/app/lgpd/requests",
-    label: "LGPD",
-    description: "Data export and deletion requests made by clients.",
-    icon: "ScalesSimple",
-    group: "organizacao",
-    section: "Data and access",
-    minRole: "admin",
-  },
-  {
     href: "/app/ombudsman",
     label: "Ombudsman",
     description: "Complaints, reports and compliments received by the company, with a protocol number.",

@@ -251,7 +251,7 @@ function ContactLinked({
       ) : (
         <Tabs defaultValue="dados" data-testid="contato-do-negocio">
           <TabsList>
-            <TabsTrigger value="dados">{t("Data")}</TabsTrigger>
+            <TabsTrigger value="dados">{t("Date")}</TabsTrigger>
             <TabsTrigger value="links">{t("Links")}</TabsTrigger>
           </TabsList>
           <TabsContent value="dados">

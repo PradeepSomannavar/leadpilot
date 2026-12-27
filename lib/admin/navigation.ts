@@ -77,13 +77,6 @@ export const ADMIN_DESTINATIONS: readonly AdminDestination[] = [
     group: "operacao",
     icon: ClipboardText,
   },
-  {
-    href: "/admin/lgpd",
-    label: "LGPD",
-    description: "Data subject requests: export, anonymize and deadlines",
-    group: "operacao",
-    icon: Scales,
-  },
 
   {
     href: "/admin/tenants",

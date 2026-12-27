@@ -3,7 +3,6 @@ import { normalizeBudgetMode } from "@/lib/agent-engine/edge/llm/budget";
 import { platformAdminWriteFailure, requirePlatformAdmin } from "@/lib/auth/requirePlatformAdmin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ok } from "@/lib/api/wrappers";
-import { windowCutoff, daysOverdue, deadlineInBrazil } from "@/lib/lgpd/sla";
 
 export type AlertSeverity = "critical" | "warning" | "info";
 export type AlertKind =
@@ -53,14 +52,11 @@ export async function GET(_req: NextRequest) {
 
   const admin = createAdminClient();
 
-  // "LGPD at risk": the KPI and the alerts filter `due_at` by THIS cutoff alone.
-  const corteDeRisco = windowCutoff(new Date(Date.now()), RISK_WINDOW_DAYS).toISOString();
   // ── KPI counts in parallel ────────────────────────────────────────────────
   const [
     tenantsRes,
     convPendingRes,
     wahaBanRes,
-    lgpdRiskRes,
   ] = await Promise.all([
     admin
       .from("organizations")
@@ -79,12 +75,6 @@ export async function GET(_req: NextRequest) {
       .or(
         `status.in.(ban_suspected,disconnected_unexpected),and(status.eq.disconnected,updated_at.gt.${new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()})`,
       ),
-
-    admin
-      .from("lgpd_requests")
-      .select("*", { count: "exact", head: true })
-      .not("status", "in", "(completed,failed)")
-      .lte("due_at", corteDeRisco), // expires within 5 days: see `corteDaJanela`
   ]);
 
   // The budget KPI now counts the SAME rows that feed the alerts below.
@@ -102,7 +92,6 @@ export async function GET(_req: NextRequest) {
 
   const [
     wahaAlertsRes,
-    lgpdAlertsRes,
     aiBudgetAlertsRes,
     overflowAlertsRes,
   ] = await Promise.all([
@@ -121,22 +110,6 @@ export async function GET(_req: NextRequest) {
         `status.in.(ban_suspected,disconnected_unexpected),and(status.eq.disconnected,updated_at.gt.${cutoff24h})`,
       )
       .order("updated_at", { ascending: false })
-      .limit(20),
-
-    // LGPD at risk with org name
-    admin
-      .from("lgpd_requests")
-      .select(`
-        id,
-        status,
-        due_at,
-        organization_id,
-        created_at,
-        organizations!inner(display_name)
-      `)
-      .not("status", "in", "(completed,failed)")
-      .lte("due_at", corteDeRisco) // the SAME cutoff and operator as the KPI
-      .order("due_at", { ascending: true })
       .limit(20),
 
     // AI budgets — ONE read serves both the KPI and the alerts.
@@ -188,30 +161,6 @@ export async function GET(_req: NextRequest) {
           : `Session disconnected unexpectedly${row.status_reason ? `: ${row.status_reason}` : ""}`,
       link: `/admin/tenants/${row.organization_id}/health`,
       created_at: row.updated_at,
-    });
-  }
-
-  // LGPD alerts
-  for (const row of lgpdAlertsRes.data ?? []) {
-    const org = (row as { organizations?: { display_name?: string } }).organizations;
-    // Same threshold as the badge and bucket: `diasDeAtraso > 0`. Comparing
-    // `new Date(due_at) < now` marked an item overdue from 21:00 the DAY BEFORE,
-    // at 04/10 22:00, a 05/10 deadline already showed as overdue.
-    const isOverdue = daysOverdue(row.due_at, new Date(now)) > 0;
-    // Use the stored DAY, not the instant in the PROCESS timezone: without
-    // different dates for the same `due_at` (observed: 05/10 vs. 04/10).
-    const dueDate = deadlineInBrazil(row.due_at) ?? row.due_at;
-    alerts.push({
-      id: `lgpd-${row.id}`,
-      severity: isOverdue ? "critical" : "warning",
-      kind: "lgpd_at_risk",
-      tenant_id: row.organization_id,
-      tenant_name: (org as { display_name?: string })?.display_name ?? row.organization_id,
-      message: isOverdue
-        ? `LGPD request overdue on ${dueDate}`
-        : `LGPD deadline expires on ${dueDate}`,
-      link: "/admin/lgpd",
-      created_at: row.created_at,
     });
   }
 
@@ -326,7 +275,7 @@ export async function GET(_req: NextRequest) {
     tenants_active: tenantsRes.count ?? 0,
     conv_pending_10min: convPendingRes.count ?? 0,
     waha_ban_alerts: wahaBanRes.count ?? 0,
-    lgpd_at_risk: lgpdRiskRes.count ?? 0,
+    lgpd_at_risk: 0,
     ai_budget_warnings: aiBudgetWarnings,
     alerts: alerts.slice(0, 20),
   };
