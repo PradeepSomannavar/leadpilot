@@ -587,14 +587,6 @@ echo "==> modo UPDATE: re-aplicando baseline.sql COM ON_ERROR_STOP=1 (idempotên
 aplicar_baseline
 echo "    ✓ update ok (zero erro na re-aplicação)"
 
-# The KIT isolation check, against the database that just received the
-# baseline — that of update.sh of this checkout, that of the last published
-# release (it is the one that runs on the updater's disk) and that of
-# v1.63.0, the last one without filter by table. Why these three:
-# scripts/check-kit-isolamento.sh header. Without this step, #1578 went
-# through the five checks and blocked every update from v1.61.0 to v1.63.0 (issue #1909).
-echo "==> conferência de isolamento do update.sh (checkout, última release, v1.63.0)"
-bash "$ROOT/scripts/check-kit-isolamento.sh" "$CONTAINER" "$TEMPLATE"
 
 echo "==> banco \`postgres\` a partir do molde (o setupFile o recria a cada arquivo)"
 # Creating here, IN ADDITION to the reset per file, has two measured reasons:

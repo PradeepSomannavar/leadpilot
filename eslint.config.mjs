@@ -46,9 +46,4 @@ export default defineConfig([
       "react-hooks/set-state-in-effect": "warn",
     },
   },
-  {
-    // Script CLI do gov-loop (roda via tsx, fora do bundle) — require() ok.
-    files: ["loop/**/*.ts"],
-    rules: { "@typescript-eslint/no-require-imports": "off" },
-  },
 ]);
