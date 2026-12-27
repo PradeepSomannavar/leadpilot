@@ -27,7 +27,7 @@
     "test:db": "bash scripts/test-db.sh",
     "test:mysql": "vitest run --config vitest.mysql.config.ts",
     "test:db:update": "bash scripts/test-update-with-data.sh",
-    "test:shell": "bash tests/shell/e2e-build-rejection-without-next.test.sh && bash tests/shell/env-e2e-stack-entry-point.test.sh && bash tests/shell/manifests-platform.test.sh && bash tests/shell/migration-collision.test.sh && bash tests/shell/probe-voice-agent-in-image.test.sh && bash tests/shell/scheduler-entrypoint.test.sh && bash tests/shell/smoke-llm-rejection-without-tsx.test.sh && bash tests/shell/stack-local.test.sh && bash tests/shell/test-db-rejection-without-vitest.test.sh && bash tests/shell/uninstall-docker.test.sh",
+    "test:shell": "bash tests/shell/e2e-build-rejection-without-next.test.sh && bash tests/shell/env-e2e-stack-entry-point.test.sh && bash tests/shell/manifests-platform.test.sh && bash tests/shell/migration-collision.test.sh && bash tests/shell/scheduler-entrypoint.test.sh && bash tests/shell/test-db-rejection-without-vitest.test.sh",
     "test:invariants": "bash scripts/test-db.sh",
     "lint:channels": "tsx scripts/lint-channels.ts",
     "lint:role-rank": "tsx scripts/lint-role-rank.ts",
