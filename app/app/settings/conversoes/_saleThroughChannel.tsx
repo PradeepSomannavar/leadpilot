@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * "Enviar vendas pelo canal da conversa" — desligada por padrão (doc 76, PR #1819).
- * Salva no clique: é uma chave só, sem formulário em volta.
- */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -29,10 +25,6 @@ export function SaleByChannel({
 }: {
   ligada: boolean;
   idioma: Idioma;
-  /**
-   * Alguma conexão da organização devolve a venda pela conversa? `false` só
-   * quando a lista de canais foi lida e nenhum serve (QR Code, API oficial …
-   */
   temCanalQueEnvia?: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);
@@ -54,8 +46,6 @@ export function SaleByChannel({
     });
   }
 
-  // Sem canal que envie e com a chave desligada, não há o que ligar: a tela
-  // aponta para o caminho que serve em vez de oferecer uma chave que não faz nada.
   if (!temCanalQueEnvia && !valor) {
     return (
       <Card className="p-6">

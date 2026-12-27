@@ -79,8 +79,6 @@ export async function recordMetaWebhookRejection(
         raw_body: entry.rawBody,
         payload_parsed: asObject(entry.rawBody),
         signature_header: entry.headers.get("x-hub-signature-256"),
-        // A assinatura CONFERIU (a rota só chega aqui depois do HMAC): `false`
-        // aqui mandaria quem investiga procurar um segredo errado que não existe.
         valid_signature: true,
         event_type: null,
         external_id: null,

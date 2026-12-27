@@ -194,8 +194,6 @@ export async function prepareCampaign(
     contact_id: l.candidato.contactId,
 
 
-    // Endereço só de quem vai receber: o excluído não precisa dele, e guardar
-    // telefone que ninguém vai usar é PII sem finalidade.
     recipient_address: l.elegivel
       ? entry.canal === "email"
         ? normalizeEmail(l.candidato.email)

@@ -55,7 +55,6 @@ export type RegistrationResult =
 
 export interface OmbudsmanDeps {
   supabase: SupabaseClient;
-  /** A organização do canal que recebeu o relato — NUNCA de argumento do pedido. */
   organizationId: string;
 }
 
@@ -79,10 +78,6 @@ function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-/**
- * A organização aceita manifestações agora? `false` também quando a leitura
- * falhou — falha fechada, como `capacidadesDaOrganizacao`:
- */
 async function moduleAcceptsRegistration(
   deps: OmbudsmanDeps,
 ): Promise<{ aceita: boolean; falhou: boolean }> {
@@ -103,7 +98,6 @@ async function moduleAcceptsRegistration(
   return { aceita: isOmbudsmanEnabled(object(data)?.settings), falhou: false };
 }
 
-/** O contato, se veio, tem de ser DESTA organização. */
 async function contactOfOrganization(
   deps: OmbudsmanDeps,
   contactId: string,
@@ -152,7 +146,6 @@ export async function registerReport(
   }
 
 
-  // é por organização e a chance de repetir 4 bytes é 1 em 4 bilhões, mas um …
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const protocol = generateTrackingCode();
     const { data, error } = await deps.supabase

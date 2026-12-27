@@ -21,10 +21,6 @@ export function firstPaymentPending(a: {
   return a !== null && a.pagamento_inicial_pendente && a.periodo_pago_desde === null && a.estado !== "ativa";
 }
 
-/**
- * Prova ASSINADA emitida pela action de signup em auditoria append-only.
- * Query, user_metadata ou INSERT de audit sem HMAC não autorizam
- */
 export async function readSubscriptionSignupIntent(
   db: SupabaseClient, userId: string, orgId: string, nowLocal = Date.now(),
 ): Promise<{ id: string; planoId: string } | null> {

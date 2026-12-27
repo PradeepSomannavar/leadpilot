@@ -1,7 +1,3 @@
-/**
- * Template de disclosure "assistente virtual" versionado com carga por ponteiro (F4-05;
- * blueprint 5.7 — disclosure by design; CLAUDE.md regra dura nº 10).
- */
 import type pg from 'pg';
 import type { Queryable } from '../../queue/queue';
 
@@ -31,10 +27,6 @@ export async function insertDisclosureTemplateVersion(
   return row;
 }
 
-/**
- * Move o ponteiro da org para uma versão — é O deploy e O rollback (sem restart). A
- * org vem DA VERSÃO no próprio SQL (fonte confiável):
- */
 export async function setDisclosureTemplatePointer(
   db: pg.Pool,
   input: { tenantId: string; versionId: string },

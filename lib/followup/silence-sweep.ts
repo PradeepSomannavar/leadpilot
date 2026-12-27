@@ -46,7 +46,6 @@ export interface SilencePointer {
   handoff_policy?: "pause" | "cancel" | "allow";
 }
 
-/** DB surface o sweep precisa — narrow por consumidor (mesma doutrina de `AdminClient`/`ReactivityAdminClient`/`FollowupGateDb`). */
 export interface SilenceSweepDb {
 
   loadActiveSilencePointers(): Promise<SilencePointer[]>;
@@ -344,7 +343,6 @@ const STATUS_CLOSED = ["completed", "cancelled", "dead"] as const;
 
 const ENROLLMENTS_PAGE = 1000;
 
-/** Production adapter: `SilenceSweepDb` sobre o client service-role real. */
 export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSweepDb {
   const origins = new Map<string, ServiceBoundary>();
 

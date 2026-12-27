@@ -1,4 +1,3 @@
-/** GET /api/v1/agenda/pessoas — people with calendars, for the Calendar screen's people list. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

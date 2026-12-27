@@ -1,4 +1,3 @@
-/** Capacidades de PRIVACIDADE — LEITURA dos pedidos de titular, e só. */
 import { z } from "zod";
 
 import type { McpToolDefinition } from "../types";
@@ -20,11 +19,8 @@ export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
-  // LGPD nunca é bloqueada: o prazo do titular corre com a empresa suspensa.
   permiteOrgSuspensa: true,
   handler: async (input, ctx) => {
-    // Este é o dado mais sensível do pacote: um pedido de EXCLUSÃO aberto é o
-    // que diz ao modelo "não insista com esta pessoa".
     const ofShift = ctx.contatoDoTurno;
     if (ofShift && input.contact_id && input.contact_id !== ofShift) {
       return {
@@ -42,7 +38,6 @@ export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
       .order("received_at", { ascending: false })
       .limit(input.limite);
 
-    // O contato efetivo vai NO `WHERE`, e não num recorte depois dele:
     const contactEffective = ofShift ?? input.contact_id;
     if (contactEffective) q = q.eq("contact_id", contactEffective);
 
@@ -50,8 +45,6 @@ export const crmListPrivacyRequests: McpToolDefinition<typeof inputShape> = {
     if (error) throw new Error(`listar_pedidos_de_privacidade_falhou: ${error.message}`);
 
     const rows = data ?? [];
-    // O modelo precisa da CONSEQUÊNCIA, não só do estado: "existe pedido de
-    // exclusão aberto" tem que virar "não insista com esta pessoa".
     const deletionOpen = rows.some(
       (l) => l.request_type === "redact" && l.status !== "completed" && l.status !== "rejected",
     );

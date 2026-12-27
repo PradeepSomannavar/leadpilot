@@ -75,9 +75,7 @@ export function classifyMediaWithCaption(
     };
   }
   const kind = kindFromMime(effective);
-  // `kind` já cobre imagem, vídeo, áudio e os documentos da allowlist.
   if (kind) return { ok: true, type: kind, mime: effective };
-  // Tipo declarado que a allowlist do upload não nomeia: ainda é um arquivo, e
 
   return { ok: true, type: "document", mime: effective };
 }

@@ -85,7 +85,6 @@ export interface PublishedAgents {
   total: number;
 
   comCasos: number;
-  /** Com `operation_mode = 'assisted'`. */
   assistidos: number;
 }
 

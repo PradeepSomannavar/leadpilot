@@ -109,7 +109,6 @@ export async function GET(req: NextRequest): Promise<Response> {
       granularidade: granularity,
       baldes: buckets,
       // The total is the SUM of the buckets: the card title and the bucket table
-      // show both, so they can't diverge.
       total: totalWins(buckets),
       truncado: !finished,
     },

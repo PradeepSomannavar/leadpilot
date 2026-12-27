@@ -99,7 +99,6 @@ export function explainReachabilityFailure(failure: ReachabilityFailure, service
   }
 }
 
-/** O endereço que tentamos, sem nada que seja segredo: protocolo, host e porta. */
 export function targetOf(url: string): string {
   try {
     const u = new URL(url);

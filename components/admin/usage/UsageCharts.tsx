@@ -23,7 +23,6 @@ function formatDateTick(date: string, idioma: string): string {
   return d.toLocaleDateString(idioma, { day: "2-digit", month: "2-digit" });
 }
 
-// DÓLAR: o número é `llm_calls.cost_cents`, e `pricing.ts` cota o provedor em USD.
 const formatCurrency = formatCentsUSD;
 
 function formatNumber(n: number): string {

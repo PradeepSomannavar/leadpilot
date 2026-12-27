@@ -13,8 +13,6 @@ export default async function PipelinePage({ params }: { params: Promise<{ id: s
 
   const { id } = await params;
   const supabase = await createClient();
-  // Mesma razão da Agenda: a RLS é piso, não escopo. Sem este filtro o funil de
-  // OUTRA organização do mesmo usuário abre, e o quadro monta com as etapas de …
   const { data: pipeline } = await supabase
     .from("crm_pipelines")
     .select("*")
@@ -22,10 +20,6 @@ export default async function PipelinePage({ params }: { params: Promise<{ id: s
     .eq("id", id)
     .maybeSingle();
   if (!pipeline) notFound();
-  /**
-   * O FUNIL e as ETAPAS vivas, sem negócio nenhum. É o que a aba Lista precisa
-   * para abrir:
-   */
   const { data: etapas } = await supabase
     .from("crm_stages")
     .select("*")
@@ -33,8 +27,6 @@ export default async function PipelinePage({ params }: { params: Promise<{ id: s
     .eq("pipeline_id", id)
     .eq("is_archived", false)
     .order("position");
-  // A lista que alimenta o seletor de troca rápida: os mesmos vivos da tela de
-  // Funis (`app/app/kanban/page.tsx`), só `id` + `name`.
   const { data: funis } = await supabase
     .from("crm_pipelines")
     .select("id, name")

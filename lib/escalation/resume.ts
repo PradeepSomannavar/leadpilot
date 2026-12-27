@@ -11,7 +11,6 @@ import { authorizeContactForAi } from "@/lib/ai/eligibility/authorization";
 import { readHumanContinuity, type HumanContinuity } from "./continuity";
 
 export interface RetomadaDeps {
-  /** Admin client (service role) OU client do request — os dois filtram org aqui. */
   supabase: SupabaseClient;
   organizationId: string;
   actor: Actor;
@@ -47,7 +46,6 @@ export type ResumeResult =
   | {
       ok: true;
       conversationId: string;
-      /** true = já estava com o agente; a operação é idempotente. */
       jaEstavaComOAgente: boolean;
       continuidade: HumanContinuity;
     }
@@ -85,8 +83,6 @@ export async function returnCustomerServiceToAgent(
   if (convErr) return { ok: false, erro: "conversation_not_found", detalhe: convErr.message };
   if (!convData) return { ok: false, erro: "conversation_not_found" };
   const conv = convData as unknown as ConversationRow;
-  // A autorização da rota não se transfere para quem assumiu depois dela.
-  // Recusa antes da primeira escrita no contato, inclusive quando estava vaga.
   if (input.expectedAssignee !== undefined && conv.assigned_to_user_id !== input.expectedAssignee) {
     return { ok: false, erro: "assignment_conflict" };
   }
@@ -189,8 +185,6 @@ export async function returnCustomerServiceToAgent(
       : { ok: false, erro: "assignment_conflict" };
   }
 
-  // (3b) ELEGIBILIDADE: devolver o atendimento à IA é uma decisão humana
-  // explícita — no gate `allowlist`, é ela que RE-AUTORIZA o contato.
   if (conv.contact_id !== null) {
     await authorizeContactForAi(supabase, {
       organizationId,

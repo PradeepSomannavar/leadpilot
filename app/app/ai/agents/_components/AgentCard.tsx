@@ -15,7 +15,6 @@ interface Props {
 }
 
 /** The model row, indicating what is CURRENTLY ACTIVE. */
-/** WHERE the row above came from — so the screen can explain it to the viewer. */
 export function templateSource(agent: AgentRow): "versao_publicada" | "cadastro" {
   return agent.versao_publicada?.model ? "versao_publicada" : "cadastro";
 }

@@ -13,10 +13,6 @@ export interface AvailableAiBudget {
   motivo: string | null;
 }
 
-/**
- * N5 — checagem SÓ DE LEITURA do orçamento de IA (nunca abre aviso na
- * Central;
- */
 export async function availableAiBudget(
   db: SupabaseClient,
   organizationId: string,

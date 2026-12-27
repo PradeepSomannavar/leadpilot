@@ -153,7 +153,6 @@ export async function listConversationsHandler(
   // `.in` and not `.eq`: the filter now arrives as a LIST (one value becomes a list of one,
   // and the resulting SQL is equivalent).
   if (q.status && q.status.length > 0) query = query.in("status", q.status);
-  // The WHO IS IN CHARGE filter (migration 0203). It goes in the database, not in memory, so
   // the pagination cursor keeps working:
   if (q.comando && q.comando.length > 0) {
     // The PRE-FILTER (#4325): when the requested command is a subset of

@@ -3,16 +3,10 @@
 import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * "IA COPIADA DO MOLDE" — o efeito do gatilho `fn_molde_de_ia_na_org_nova`
- * (migration 9096), lido da auditoria DESTA empresa (`ai.molde_de_ia_aplicado`).
- */
 export interface TemplateAi {
-  /** `null` = o molde já foi excluído; a linha da auditoria continua dizendo que houve cópia. */
   readonly nomeDoMolde: string | null;
   readonly funcoes: number;
   readonly padrao: string | null;
-  /** Já formatado pelo servidor, com fuso fixo — mesmo motivo de `/admin/sistema`. */
   readonly quando: string;
 }
 

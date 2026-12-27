@@ -1,4 +1,3 @@
-/** ESCREVER a autorização de IA de um contato — num lugar só. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -67,10 +66,6 @@ export async function authorizeContactForAi(
   }
 }
 
-/**
- * Limpa a autorização — a IA volta a NÃO responder (no gate 'allowlist') até
- * alguém re-autorizar. Best-effort pela mesma razão.
- */
 export async function revokeAiAuthorization(
   supabase: SupabaseClient,
   input: { organizationId: string; contactId: string },

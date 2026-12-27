@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/cobranca/assinatura/plano — the company changes plans (spec §7e):
- * the SAME path as the owner's card (`lib/billing/switch.ts`).
- */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

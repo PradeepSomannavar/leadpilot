@@ -13,7 +13,6 @@ export interface ContextCoverage {
   encontrados: number; selecionados: number; omitidos: number;
 }
 export interface CustomerServiceSource {
-  /** Endereço privado, usado só na fotografia. Nunca serializar para modelos. */
   id: string;
   origem: string;
   sujeito: string;
@@ -32,7 +31,6 @@ export interface CustomerServiceContext {
   continuidade: CustomerServiceSource[];
   cobertura: ContextCoverage[];
   pedido?: ReviewRequest;
-  /** Releitura privada; referências reais não entram na projeção. */
   validacaoComercial?: {
     fontes: Array<{ id: string; revisao: string; ativa: boolean }>;
     produtos: Array<{ codigo: string; nome: string; descricao: string; preco: string; disponivel: boolean }>;
@@ -139,7 +137,6 @@ export function normalizeCustomerServiceSources(f: CustomerServiceSources, tenan
     const fields = object(n.custom_fields);
     for (const [field, value] of Object.entries(fields)) {
 
-      // IDs/credenciais e objetos opacos não são fatos de perfil. Só valores de campos cadastrados.
       const defs = array(n.field_definitions);
       const def = defs.find(d => d.key === field || d.id === field);
       if (!def || !['string', 'number', 'boolean'].includes(typeof value) && !Array.isArray(value)) continue;
@@ -197,7 +194,6 @@ export function normalizeCustomerServiceSources(f: CustomerServiceSources, tenan
 }
 
 
-/** Um read agrupado, sem rede/LLM; não consulta contas, credenciais, tokens ou conteúdo de outra pessoa. */
 export async function loadCustomerServiceContext(db: Queryable, ids: { tenantId: string; leadId: string; conversationId: string; jobId?: string; knowledgeSourceIds?: readonly string[]; skillVersionIds?: readonly string[]; productCodes?: readonly string[] }): Promise<CustomerServiceContext> {
   const { rows } = await db.query<CustomerServiceSources>(`with escopo as (
     select c.id,c.contact_id,c.organization_id,c.service_revision,c.current_request_id,ct.force_human from conversations c

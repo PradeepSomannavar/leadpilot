@@ -51,8 +51,6 @@ export function templateHorizonMs(graphLocal: FlowGraph): number {
   const path = (id: string): number => {
     const alreadySeen = memo.get(id);
     if (alreadySeen !== undefined) return alreadySeen;
-    // Cinto de segurança: um ciclo faria esta recursão não terminar, e quem paga
-    // seria a aba do navegador de quem só queria ver o catálogo.
     if (inProgress.has(id)) return 0;
     inProgress.add(id);
     const no = byId.get(id);

@@ -82,10 +82,6 @@ export const createConnectionSchema = z
   .refine(keyOfCustomerComplete, KEY_INCOMPLETE)
   .transform((v) => ({ ...v, port: v.port ?? engineDefaultPort(v.db_type) }));
 
-/**
- * Atualização parcial. `password` é opcional: ausente = não mexer na senha
- * guardada; presente = recifrar. Nunca aceitamos as colunas cifradas cruas.
- */
 export const updateConnectionSchema = z
   .object({
     label: fieldsOfConnection.label.optional(),
@@ -105,10 +101,6 @@ export const updateConnectionSchema = z
   .strict()
   .refine(keyOfCustomerComplete, KEY_INCOMPLETE);
 
-/**
- * Leitura paginada. Sem FILTRO de propósito: filtro carrega VALOR, valor carrega
- * PII, e querystring vai para log de proxy.
- */
 export const leituraQuerySchema = z
   .object({
 

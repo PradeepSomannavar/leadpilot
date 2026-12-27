@@ -174,7 +174,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     };
   });
 
-  // The summary exists so the screen opens answering "is everything fine?" before
   // forcing you to read a hundred rows.
   const errors = executions.filter((e) => e.status === "error");
   const byCode = new Map<string, number>();

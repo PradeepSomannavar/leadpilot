@@ -117,10 +117,6 @@ export async function updatePassword(
   redirect("/login?reset=success");
 }
 
-/**
- * The user just chose their own password, so the temporary password
- * (#3876) is no longer valid:
- */
 async function clearTemporaryPassword(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,

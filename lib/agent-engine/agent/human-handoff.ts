@@ -164,23 +164,11 @@ export function isBotReply(
 }
 
 
-/**
- * True se a última mensagem do lead SUGERE opt-out. A regra mora em
- * `lib/opt-out/detection.ts` — a MESMA que a ingestão usa para gravar o bloqueio …
- */
 export function detectAmbiguousOptOut(message: string): boolean {
   return isLikelyOptOut(message);
 }
 
-/**
- * NO-OP de runs futuros (acceptance 2): o lead está em handoff quando force_human está
- * setado no contato OU alguma conversa dele ainda está silenciada (bot_silenced_until no …
- */
 
-/**
- * Lista de status terminais em SQL (`'closed', 'archived'`), derivada da fonte
- * única em `lib/schemas/messaging.ts`.
- */
 const STATUS_TERMINAL_IN_SQL = CONVERSATION_TERMINAL_STATUSES.map((s) => `'${s}'`).join(', ');
 
 
@@ -309,7 +297,6 @@ export async function performHumanHandoff(
   const episodeOfNotice = conversationMuted.rows[0]?.aviso_episodio ?? null;
 
   // (c) Cancela os crons PENDENTES do lead (follow-ups agendados — F3-01/02). Idempotente,
-  // via o cancel compartilhado (mesma garantia que o opt-out irrevogável usa — F4-07).
   await guardServiceEffect();
   await cancelPendingCronsForLead(db, ids.tenantId, ids.leadId);
 
@@ -419,8 +406,6 @@ export async function performHumanHandoff(
     ],
   );
 
-  // (e) A IDA na linha do tempo do NEGÓCIO. `triggerHandoff` (o caminho do CRM)
-  // já gravava `handoff_triggered`;
   try {
     const routedLocal = await emitAgentActivityForContact({
       pool: db,
@@ -441,8 +426,6 @@ export async function performHumanHandoff(
     });
   }
 
-  // PII fora do log — e agora de verdade. A linha anterior logava `opts.reason`,
-  // que no caminho do caso escalado É O TEXTO QUE O ATENDENTE ESCREVEU sobre o …
   opts.log.info('handoff humano aplicado (force_human + silêncio + crons cancelados + inbox)', {
     motivo_codigo: opts.passagem?.motivoCodigo ?? 'nao_declarado',
     origem: opts.passagem?.origem ?? 'nao_declarada',
@@ -501,7 +484,6 @@ async function bodyFromCentral(
   return shortNoticeBody({ motivoCodigo: opts.passagem.motivoCodigo, aviso }, t);
 }
 
-/** Whitelist EXATA do payload da tool (mesmo padrão .strict() da F2-10/F3-02). */
 export const requestHumanHandoffInputSchema = z.strictObject({
   motivo_codigo: z.enum(['requested_human', 'critical_stage']).optional(),
   reason: z.string().min(1).max(500).optional(),
@@ -558,7 +540,6 @@ export async function applyRequestHumanHandoff(
   }
 
 
-  // O que o MODELO declarou é dado NÃO CONFIÁVEL, e a montagem sabe disso:
   const declared = parsed.data;
   const byThat = declared.por_que ?? declared.reason ?? null;
 

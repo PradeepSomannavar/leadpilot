@@ -1,7 +1,3 @@
-/**
-  * GET/POST /api/v1/cron/media-leitura-adiada — the description goes back to the deferred
-  * photo when the company gains someone to read it.
- */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

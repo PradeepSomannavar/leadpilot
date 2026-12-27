@@ -16,7 +16,6 @@ function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-/** `organizations.settings` → validade e condições padrão. Pura; nunca lança. */
 export function resolveProposalDefaults(settings: unknown): ProposalDefaults {
   const proposals = object(object(settings)?.proposals);
   const days = proposals?.default_valid_days;
@@ -30,7 +29,6 @@ export function resolveProposalDefaults(settings: unknown): ProposalDefaults {
   };
 }
 
-/** Lê a linha da organização e aplica a regra pura. */
 export async function fetchOrganizationDefaults(
   db: SupabaseClient,
   organizationId: string,

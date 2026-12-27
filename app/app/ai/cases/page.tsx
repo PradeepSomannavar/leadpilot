@@ -13,13 +13,11 @@ export default async function CasesPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   // GET/POST /api/v1/ai/cases require the agent role or higher
-  // (`requireRole("agent")`). The route returns no data below that, so gate
   // the entire screen here.
   if (!activeOrg || ROLE_RANK[activeOrg.role] < ROLE_RANK.agent) redirect("/app");
   const idioma = user.idioma;
 
   // The queue belongs to the ORGANIZATION (the route lists `org.orgId`, not
-  // an agent), so the "why is it empty?" explanation must also be organization-wide:
   const release = await readCaseAvailability(createAdminClient(), activeOrg.orgId);
   const notice = emptyCasesNotice(release, {
     // `/app/ai/agents/[id]` returns 403 below manager; editing and publishing

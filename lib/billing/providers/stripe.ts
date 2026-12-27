@@ -192,10 +192,6 @@ const eventOfStripe = z.object({
   }),
 });
 
-/**
- * `Stripe-Signature: t=<unix>,v1=<hex>[,v1=<hex>]` = HMAC-SHA256(segredo,
- * `${t}.${corpoCru}`).
- */
 export function verifyStripeWebhook(
   bodyRaw: string,
   headers: Headers,

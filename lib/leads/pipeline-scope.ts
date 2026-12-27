@@ -117,8 +117,6 @@ export function canOperateInPipeline(
   const markedItems = scope ?? EMPTY_SCOPE;
   if (markedItems.length === 0) return { permitido: false, motivo: "escopo_vazio" };
   if (!pipelineId) {
-    // Sem saber o funil não há como autorizar — mas isto é falta de INFORMAÇÃO,
-    // não veredito sobre o card. Ver `indisponivel` abaixo.
     return { permitido: false, motivo: "indisponivel", detalhe: "target pipeline not resolved" };
   }
   return markedItems.includes(pipelineId)

@@ -1,7 +1,3 @@
-/**
- * GET /api/v1/conversations/[id]/aviso-de-mensagem — "should THIS person be
- * notified about the message that just arrived?" → `{ avisar, conteudo, canal }`.
- */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";
@@ -27,7 +23,6 @@ interface RouteParameters {
 
 export async function GET(_req: NextRequest, { params }: RouteParameters): Promise<Response> {
   const requestId = randomUUID();
-  // viewer+: every member receives real-time messages, so every member must
   // be able to check whether to notify them.
   const authz = await requireRole("viewer", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;

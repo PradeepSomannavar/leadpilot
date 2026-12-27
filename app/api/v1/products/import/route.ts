@@ -24,10 +24,6 @@ const BATCH_SIZE = 200;
 /** PostgREST row limit per response (`max_rows` in `supabase/config.toml`). */
 const PAGE_SIZE = 1000;
 
-/**
- * Keep the spreadsheet row number with the product until insert so we can
- * identify WHICH row the database rejected; it is not a table column.
- */
 function withoutRowNumber<T extends { linha: number }>({ linha: rowNumber, ...rest }: T): Omit<T, "linha"> {
   return rest;
 }
@@ -133,7 +129,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   // Product codes already registered in the organization serve two purposes.
   /** Stored fields: `id` and `fotos` in addition to the code. */
   const knownProducts: Array<{ id: string; code: string; photos: string[] | null }> = [];
-  // Advance by rows RETURNED, not requested, and stop on an empty page so
   // installations with `max_rows` below the page size still read the whole catalog.
   for (;;) {
     const { data, error } = await supabase
@@ -258,7 +253,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       }
 
       // The batch is all-or-nothing. One bad row must not block the other 199.
-      // The report must identify WHICH row failed, so retry the batch row by row.
       for (const product of batch) {
         const { error: individual } = await send([withoutRowNumber(product)]);
         if (individual) {
@@ -344,7 +338,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   );
 }
 
-/** GET returns the spreadsheet template so users do not have to guess the columns. */
 export async function GET(): Promise<Response> {
   const requestId = randomUUID();
   const authz = await requireRole("manager", { requestId, resource: "catalog_products" });

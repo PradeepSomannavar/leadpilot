@@ -184,7 +184,6 @@ export function RouterEditorClient({
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [testMessage, setTestMessage] = React.useState("");
   // #4340 — destination for the move action. If only one number is available,
-  // preselect it so the common case takes a single click.
   const [newNumber, setNewNumber] = React.useState(
     availableNumbers.length === 1 ? availableNumbers[0]!.id : "",
   );
@@ -194,7 +193,6 @@ export function RouterEditorClient({
   const deleteRouter = useDeleteRouter();
   const saveMembers = useSaveMembers(routerId);
   const testRouter = useTestRouter(routerId);
-  // Available support flows to link to an intent (surface=atendimento).
   // When the module is disabled, the selector is not rendered:
   const { activeOrg } = useAuth();
   const flowsEnabled = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
@@ -300,7 +298,6 @@ export function RouterEditorClient({
           // #4363 — an empty field DISABLES the message (the PATCH stores
           // `null`), preserving the product default and previous behavior.
           passagem_ao_cliente: customerHandoffCopy.trim() === "" ? null : customerHandoffCopy.trim(),
-          // PATCH merges `config` with the existing value, so sending only
           // these fields preserves sticky/min_confidence.
           config: {
             ...(classifier === AUTO
@@ -856,7 +853,6 @@ function IntentRow({
 }: {
   member: DraftMember;
   agents: AgentLite[];
-/** `null` means the flow module is off, so the selector is hidden. */
   flows: Array<{ id: string; name: string }> | null;
   disabled: boolean;
   error: string | null;

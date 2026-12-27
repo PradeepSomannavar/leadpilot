@@ -78,10 +78,6 @@ type BrandingContext =
 
 type Denial = { readonly codigo: string; readonly mensagem: string; readonly status: number };
 
-/**
- * The guard for each scope. Returns the context with the prefix ALREADY built
- * from a trusted source so no path below can build it from the request body.
- */
 async function resolveContext(scope: Scope): Promise<{ ctx: BrandingContext } | { recusa: Denial }> {
   const user = await loadAuthUser();
   if (!user) {
@@ -306,7 +302,6 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const requestId = randomUUID();
 
-  // Read before the session (scope selects the context), so cap it before
   // anything else: 64 KB of headroom for the envelope above the logo limit.
   const body = await readSizeLimitedBody(req, MAX_LOGO_SIZE + 64 * 1024, {
     requestId,
@@ -402,7 +397,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   );
 }
 
-/** Removes the logo at this layer so the product falls back to the layer below. */
 export async function DELETE(req: NextRequest): Promise<Response> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;

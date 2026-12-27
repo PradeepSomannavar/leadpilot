@@ -11,7 +11,6 @@ import { useT } from "@/hooks/i18n/useT";
 /** Read and display the result of connecting to Google Calendar. */
 
 type Outcome = {
-  /** `aviso` displays a persistent banner; `nota` displays a temporary toast. */
   formato: "aviso" | "nota";
   titulo: string;
   corpo: string;
@@ -142,16 +141,13 @@ export function GoogleConnectionNotice() {
       // The banner comes from the initial state; this effect only clears the URL.
     } else {
       // Use `import()` rather than a top-level import: only two of the ten outcomes
-      // need a toast, so do not load it every time the calendar opens.
       void import("sonner").then(({ toast }) => {
         // Call `t()` here, not in the catalog: the catalog is module-level data,
-        // so translate its fixed labels where they are displayed.
         if (code === "agenda_conectada") toast.success(t(outcome.titulo), { description: t(outcome.corpo) });
         else toast(t(outcome.titulo), { description: t(outcome.corpo) });
       });
     }
 
-    // Clear the query string so reloading does not repeat the notice, as in
     // the existing codebase pattern.
     router.replace("/app/agenda");
   }, [params, router, t]);
@@ -191,5 +187,4 @@ export function GoogleConnectionNotice() {
   );
 }
 
-/** Export the codes this screen recognizes so the test can enforce coverage. */
 export const KNOWN_CODES = Object.keys(OUTCOMES);

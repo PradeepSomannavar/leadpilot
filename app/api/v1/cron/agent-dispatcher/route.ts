@@ -14,8 +14,6 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("forbidden", "Cron secret missing or invalid.", 403, { requestId });
   }
 
-  // Fase 0 (convergência, spec 2026-07-23): o dispatch nativo foi aposentado —
-  // o agent-worker (drain) é o único consumidor de ai_agent.dispatch_requested. …
   return ok({ skipped: true, deprecated: true, reason: "native dispatcher retired (Fase 0)" }, { requestId });
 }
 

@@ -1,4 +1,3 @@
-/** A SUGESTÃO DO QUADRO — o que se pergunta à IA e o que se faz com a resposta. */
 import { extractJsonObjectFromText } from "@/lib/agent-engine/text/extract-text-json";
 import {
   normalizeProposal,
@@ -7,15 +6,12 @@ import {
 } from "@/lib/onboarding/pipeline-proposal";
 import { PACKAGES, DEFAULT_PACKAGE, type PipelinePackage } from "@/lib/onboarding/pipeline-packages";
 
-/** O que se sabe do negócio quando a sugestão é pedida. */
 export interface DealContext {
   /** O nome que o dono deu no primeiro passo. */
   nome: string;
-  /** O que ele respondeu quando perguntamos o que o negócio faz. */
   oQueFaz: string;
 }
 
-/** Palavras que o próprio dono usaria — não nomes de vertical de mercado. */
 const HINTS: Record<string, RegExp> = {
   clinica:
     /\b(cl[ií]nic|consult[óo]ri|dentist|odonto|m[ée]dic|terapeut|psic[óo]log|fisioterap|est[ée]tic|sal[ãa]o|barbear|petshop|veterin[áa]ri|nutricion)/i,
@@ -26,7 +22,6 @@ const HINTS: Record<string, RegExp> = {
   loja: /\b(loja|e-?commerce|revend|distribuidor|atacad|varej|vend[oa] produt|boutique|moda)/i,
 };
 
-/** O pacote cujo vocabulário mais se parece com o do negócio. */
 export function choosePackageFromText(text: string): PipelinePackage {
   for (const [id, hint] of Object.entries(HINTS)) {
     if (hint.test(text)) {
@@ -75,23 +70,16 @@ export function extractJson(text: string): unknown {
   return extractJsonObjectFromText(text);
 }
 
-/** De onde veio o quadro que a tela vai mostrar. A tela DIZ isto à pessoa. */
 export type Suggestion =
   | { origem: "ia"; proposta: PipelineProposal }
   | {
       origem: "pacote";
       pacote: PipelinePackage;
-      /**
-       * Por que não veio da IA. Vai para a tela em português — a pessoa acabou
-       * de configurar uma chave e precisa saber se ela está funcionando.
-       */
       porque: string;
     };
 
-/** A geração, injetável — é o único ponto que toca a rede. */
 export type Generate = (entry: { system: string; prompt: string }) => Promise<string>;
 
-/** Pede o quadro à IA e devolve algo aproveitável em TODOS os desfechos. */
 export async function suggestPipeline(ctx: DealContext, generate: Generate): Promise<Suggestion> {
   const example = choosePackageFromText(`${ctx.nome} ${ctx.oQueFaz}`);
 

@@ -23,17 +23,13 @@ interface ChannelKnobsRow {
 
   prospecting_days: number[] | null;
   timezone: string | null;
-  warmup_daily_caps: unknown; // jsonb — shape validado em parseWarmupCaps (nunca confiado)
+  warmup_daily_caps: unknown; 
 
   number_activated_at: Date | null;
 
   org_timezone?: string | null;
 }
 
-/**
- * O fuso em que a janela de envio é avaliada: o do NÚMERO, se alguém o escolheu
- * em Conexões › Proteção de envio; senão o da ORGANIZAÇÃO; senão o padrão.
- */
 export function windowTimeZone(
   fromChannel: string | null | undefined,
   fromOrganization: string | null | undefined,
@@ -107,8 +103,6 @@ export async function loadChannelKnobs(
     if (parsed) {
       warmupDailyCaps = parsed;
     } else {
-      // Falha FECHADO sem derrubar o worker: knob inválido é descartado em favor
-      // dos defaults conservadores; o alerta é log (ids não são PII).
       logger?.warn('warmup_daily_caps inválido em channel_knobs — usando defaults conservadores', {
         tenantId,
         channelSessionId,

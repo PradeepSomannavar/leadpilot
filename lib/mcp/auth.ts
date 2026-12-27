@@ -1,4 +1,3 @@
-/** Bearer-token auth para o MCP server. */
 import { createHash } from "node:crypto";
 
 import type { Actor } from "@/lib/api/handlers/types";
@@ -14,14 +13,9 @@ export interface McpAuthResult {
   actor: Actor;
   apiTokenId: string;
   scopes: string[];
-  /**
-   * Token vivo de empresa que NÃO opera, aceito porque o chamador pediu
-   * `permiteOrgSuspensa` (só o `/api/mcp`).
-   */
   orgSuspensa?: true;
 }
 
-/** Opção de quem valida o token: aceitar o da empresa suspensa, marcado. */
 export interface TokenOptions {
   permiteOrgSuspensa?: boolean;
 }
@@ -46,10 +40,6 @@ function parseScopes(raw: unknown): string[] {
   return raw.filter((s): s is string => typeof s === "string");
 }
 
-/**
- * O MAIOR papel entre os `role:*` do token. A tela de tokens oferece "gerente"
- * e "administrador" como caixas independentes, e grava os escopos na ordem dos …
- */
 function scopesRole(scopes: string[]): Role {
   let roleLocal: Role | null = null;
   for (const s of scopes) {
@@ -69,8 +59,6 @@ export function deriveActor(scopes: string[], tokenId: string): Actor {
     const runId = runScope ? runScope.slice("agent_run:".length) : tokenId;
     return { type: "ai_agent", id: runId, role, api_token_id: tokenId };
   }
-  // NÃO é `"user"`: um token de servidor é uma integração, e `actor.id` aqui é o
-  // id do TOKEN, não de alguém em `auth.users`.
   return { type: "api_token", id: tokenId, role };
 }
 
@@ -96,16 +84,10 @@ export interface ResolvedApiToken {
   id: string;
   organizationId: string;
   scopes: string[];
-  /** `api_tokens.created_by` — quem provisionou o token. `uuid not null` no schema. */
   createdBy: string;
-  /** Ver `McpAuthResult.orgSuspensa`. Só aparece com `permiteOrgSuspensa`. */
   orgSuspensa?: true;
 }
 
-/**
- * Núcleo de validação de um bearer `dsk_...`: hash SHA256 → lookup em
- * `api_tokens` → checagem de `revoked_at`/`expires_at`.
- */
 export async function resolveApiToken(
   plaintext: string,
   options: TokenOptions = {},
@@ -136,7 +118,6 @@ export async function resolveApiToken(
   if (data.expires_at && new Date(data.expires_at) < new Date()) {
     throw new ApiTokenError("expired", "Token expired.");
   }
-  // Token vivo de empresa parada: a integração não opera enquanto a conta está
 
   const orgOfToken = Array.isArray(data.organizations) ? data.organizations[0] : data.organizations;
   const orgSuspended = !isOperating(orgOfToken?.status);
@@ -177,8 +158,6 @@ export async function validateBearerToken(
     throw new McpAuthError(-32001, 401, "Missing or malformed Authorization header.");
   }
 
-  // O teto vem ANTES de resolver o token: é esta linha que tira o custo zero da
-  // tentativa — sem ela cada `dsk_` chutado custa um SELECT em `api_tokens` que …
   if (await tokenFailureLimited(plaintext)) {
     throw new McpAuthError(-32004, 429, LIMIT_OF_TOKEN_MSG);
   }
@@ -189,7 +168,6 @@ export async function validateBearerToken(
   } catch (err) {
     if (err instanceof ApiTokenError) {
       if (err.reason === "org_suspended") {
-        // Token VÁLIDO: nem chute nem token morto. Debitar o balde trancaria a
 
         throw new McpAuthError(-32002, 403, err.message, "org_suspended");
       }

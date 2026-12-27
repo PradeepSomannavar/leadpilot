@@ -80,7 +80,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
 
   // Above the ceiling the import would refuse the file itself. Exporting this way would be
-  // delivering a file no installation accepts — so the refusal happens here …
   if (rows.length > BLUEPRINT_ITEM_CAP) {
     return fail(
       "state_conflict",

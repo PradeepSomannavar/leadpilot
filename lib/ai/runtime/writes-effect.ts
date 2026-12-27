@@ -1,6 +1,5 @@
 
 
-/** O que aconteceu com UMA escrita. Só `produziu_efeito` autoriza a fala a afirmar sucesso. */
 import { extractSchedulingReceipts, type SchedulingReceipt } from "./appointment-receipts";
 
 export type WriteOutcome = "produziu_efeito" | "falhou" | "incerto";
@@ -8,10 +7,6 @@ export type WriteOutcome = "produziu_efeito" | "falhou" | "incerto";
 
 export type EffectRead = WriteOutcome | "nao_tentada";
 
-/**
- * O coletor do turno. Uma instância por turno/run — nunca compartilhada entre eles: o efeito
- * é do TURNO (a fala que sai agora), e um coletor de processo juntaria turnos diferentes.
- */
 export interface WriteEffect {
 
   registrar(tool: string, outcome: WriteOutcome): void;
@@ -21,13 +16,11 @@ export interface WriteEffect {
   produziuEfeito(tool: string): boolean;
 
   iniciarAgendamento(): number;
-  /** A ponte publica somente o resultado real; uma chamada antiga não repõe o recibo. */
   registrarRecibosDeAgendamento(generation: number, result: unknown): void;
   recibosDeAgendamento(): SchedulingReceipt[];
   geracaoDeAgendamento(): number;
 }
 
-/** Coletor vazio — o turno cria um; quem não tem nada a registrar pode usar este. */
 export function createWriteEffect(): WriteEffect {
   const outcomes = new Map<string, WriteOutcome>();
   let calendarGeneration = 0;

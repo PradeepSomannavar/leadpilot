@@ -33,10 +33,6 @@ interface RouteCtx {
   params: Promise<{ token: string }>;
 }
 
-/**
- * Body ceiling. Meta's form is small (three to twenty answers), so
- * 1 MB is wide slack — and it is the same ceiling as billing, so there aren't two …
- */
 const BODY_LIMIT = 1_048_576;
 
 /**
@@ -117,7 +113,6 @@ type IgnoredReason =
 interface IgnoredLead {
   leadgen_id: string | null;
   motivo: IgnoredReason;
-  /** Short diagnostic with no PII. It only goes in when it exists, so the body does not lie. */
   detalhe?: string;
 }
 
@@ -136,7 +131,6 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<NextResponse
   const { verifyToken } = await metaApp();
   const challenge = verificationChallenge(req.nextUrl.searchParams, verifyToken ?? "");
   // The refusal goes out through `fail()` (X-Request-Id in the log, #3971): the platform only
-  // checks the body of the 200 response, so the JSON envelope changes nothing for it.
   if (challenge === null) return fail("forbidden", "verify_token doesn't match.", 403);
 
   // Plain text, without our API's `{data:…}` wrapper: the platform compares the
@@ -343,7 +337,6 @@ export async function POST(req: NextRequest, { params }: RouteCtx) {
       });
     } catch (error) {
       // The refusal is already in `webhook_lead_captures` (with the human reason) and in the
-      // log; the status is the error's so that whoever debugs the source sees which one it is.
       if (error instanceof ApiError) {
         return fail(error.code, error.message ?? "recusado", error.status, { requestId });
       }

@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * AS DUAS LISTAS DE ETIQUETAS DE CONTATO NA TELA DE TAGS — interna (#2353) e da
- * EQUIPE (#3534).
- */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -54,7 +50,6 @@ export function InternalTagsForm({
 }: {
   tags: string[];
   idioma: Idioma;
-  /** `interna` (padrão, #2353) ou `equipe` (#3534). */
   variante?: Variante;
 }) {
   const t = (texto: string) => translate(texto, idioma);
@@ -65,7 +60,6 @@ export function InternalTagsForm({
 
   function salvar(evento: React.FormEvent) {
     evento.preventDefault();
-    // Uma etiqueta por linha; vírgula também separa, para quem cola uma lista.
     const lista = texto
       .split(/[\n,]/)
       .map((tag) => tag.trim())
@@ -76,7 +70,6 @@ export function InternalTagsForm({
           ? await setTeamTags({ tags: lista })
           : await setInternalContactTags({ tags: lista });
       if (r.ok) {
-        // Espelha o que o servidor normalizou (minúscula, sem repetição).
         setTexto(r.tags.join("\n"));
         toast.success(t("List saved."));
         router.refresh();

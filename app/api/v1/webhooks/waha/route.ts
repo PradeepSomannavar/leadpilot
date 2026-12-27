@@ -39,7 +39,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return fail("invalid_request", "invalid_json", 400, { requestId });
     }
     // `error`, and here that is right: a request coming from the public edge already
-    // left with 404 at the top of this function, so whoever gets here is WAHA through …
     logger.error("[waha.webhook] payload fora do contrato do canal", {
       request_id: requestId,
       estagio: "roteamento",
@@ -136,7 +135,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     if (key.toLowerCase() === "cookie") return;
     headersJson[key] = value;
   });
-  // Stage 2: the rest of the contract. Checked BEFORE the INSERT so the row is
   // born with the outcome — the raw body is archived in both cases.
   const contrato = checkWahaContract(roteado);
 

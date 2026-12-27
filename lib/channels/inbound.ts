@@ -185,7 +185,6 @@ async function zernioInbound(
   admin: SupabaseClient,
   input: InboundWebhookInput,
 ): Promise<InboundWebhookOutcome> {
-  // Fail-closed, sem a exceção que virou regra no canal por QR:
   if (!input.secret || input.secret.length < MIN_SECRET_LEN) {
     return { ok: false, code: "unauthorized", message: "webhook_secret_unavailable" };
   }

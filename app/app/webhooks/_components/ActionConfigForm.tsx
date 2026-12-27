@@ -50,18 +50,10 @@ import {
   type GoogleAdsLabelField,
 } from "@/lib/automation/tags-google-ads";
 
-/**
- * #2041 — uma pessoa fixa (a forma de sempre, sem `modo`) ou um rodízio, em que
- * a posição na `fila` é a ordem. Mesma forma do `configDoAtribuirSchema` da API.
- */
 export type AssignmentConfig =
   | {
       modo?: "fixo";
       user_id: string;
-      /**
-       * #3514 — a passagem SDR → Closer. O negócio muda de dono sempre; estas
-       * duas caixas decidem se o CLIENTE vai junto.
-       */
       contato?: boolean;
       conversas?: boolean;
     }
@@ -81,19 +73,12 @@ export type AssignmentConfig =
       conversas?: boolean;
     };
 
-/** Uma pessoa da fila do rodízio — a posição no array é a ordem da vez. */
 export type AssignmentQueue = Array<{ user_id: string; pausado: boolean }>;
 
-/** O `config` quando o modo é o destino dinâmico (#3804). */
 export type DestinationConfig = Extract<AssignmentConfig, { modo: "destino" }>;
 
-/** Os três jeitos de a ação escolher quem recebe. */
 export type AssignmentMode = "fixo" | "rodizio" | "destino";
 
-/**
- * Os destinos do #3804, na ordem em que são tentados — o MESMO vocabulário de
- * `DESTINOS_DO_ATRIBUTO` no schema da API (`lib/schemas/webhooks`).
- */
 export const ASSIGNMENT_DESTINATIONS = ["responsavel_do_negocio", "dono_da_carteira"] as const;
 export type AssignmentDestination = (typeof ASSIGNMENT_DESTINATIONS)[number];
 
@@ -103,10 +88,6 @@ export type ActionItem =
       config: {
         pipeline_id: string;
         stage_id: string;
-        /**
-         * #4297 — o motivo da perda, exigido quando a etapa de destino é de
-         * perda (`is_lost`). O valor é o mesmo que o arrasto grava:
-         */
         lost_reason?: string;
       };
     }
@@ -116,7 +97,6 @@ export type ActionItem =
         channel_session_id: string;
         template: string;
         media_url?: string | null;
-        /** #3813 — o que o passo faz com quem tem horário marcado. Ausente = `adiar`. */
         quando_ha_compromisso?: SendChoice;
       };
     }
@@ -141,7 +121,6 @@ export type ActionItem =
         agent_id: string;
         channel_session_id: string;
         instruction: string;
-        /** #3813 — mesma escolha da irmã de WhatsApp. Ausente = `adiar`. */
         quando_ha_compromisso?: SendChoice;
       };
     }
@@ -193,8 +172,6 @@ export function defaultActionConfig(type: ActionItem["type"]): ActionItem {
       return { type, config: { pipeline_id: "", stage_id: "" } };
     case "send_whatsapp_message":
       return { type, config: { channel_session_id: "", template: "" } };
-    // #2726 — o e-mail de saída: a MESMA forma que o schema da API exige
-    // (`formato` sempre presente, porque a tela desenha a escolha).
     case "send_email":
       return {
         type,
@@ -217,10 +194,7 @@ export function defaultActionConfig(type: ActionItem["type"]): ActionItem {
     case "call_webhook":
       return { type, config: { url: "" } };
     case "start_message_flow":
-      // #2647 — o padrão é follow-up, o comportamento de sempre; `atendimento`
-      // é a opção que quem monta a regra escolhe, e só ela muda o caminho.
       return { type, config: { flow_pointer_id: "", surface: "followup" } };
-    // #1540 — o lembrete interno: mesma forma que o schema da API exige.
     case "create_task":
       return {
         type,
@@ -228,16 +202,11 @@ export function defaultActionConfig(type: ActionItem["type"]): ActionItem {
       };
     case "apply_task_plan":
       return { type, config: { plano_id: "" } };
-    // #3727 — o funil dono do campo e a chave dele. `campo` nasce vazio e só é
-    // preenchido depois de escolher o funil: a lista de campos é DELE.
     case "set_lead_date_field":
       return { type, config: { pipeline_id: "", campo: "" } };
-    // #2642 — o destino é o WhatsApp que o ADMIN cadastrou em Avisos, e só
     // ele:
     case "notify_team":
       return { type, config: { canal: "whatsapp" } };
-    // #3881 — o setor nasce vazio: a lista é da INSTALAÇÃO (módulo `setores`) e
-    // quem escolhe é quem monta a regra.
     case "define_sector":
       return { type, config: { sector_id: "" } };
   }
@@ -248,7 +217,6 @@ interface FormProps<T> {
   onChange: (config: T) => void;
 }
 
-/** O CONFIG DO PASSO com a escolha nova — preservando o resto. */
 function configComEscolha<T extends object>(config: T, escolha: SendChoice): T {
   const { [CHAVE_DA_ESCOLHA]: _anterior, ...resto } = config as Record<string, unknown>;
   return (
@@ -269,7 +237,6 @@ function CreateOrMoveLeadForm({
   const pipelines = pipelinesRes?.data ?? [];
   const stages = boardRes?.data?.stages ?? [];
   const funil = pipelines.find((p) => p.id === config.pipeline_id) ?? null;
-  /** #4297 — A ETAPA DE DESTINO FECHA O NEGÓCIO COMO PERDA? */
   const etapaDePerda = stages.find((s) => s.id === config.stage_id)?.is_lost === true;
   const motivos = lossReasonOptions(pipelineReasons(funil?.settings ?? null));
 
@@ -300,8 +267,6 @@ function CreateOrMoveLeadForm({
           value={config.stage_id}
           onValueChange={(v) => {
             if (stages.find((s) => s.id === v)?.is_lost !== true) {
-              // Sair da etapa de perda tira o motivo junto: guardar um motivo
-              // numa ação que não perde nada é dado morto, e ele voltaria a …
               onChange({ pipeline_id: config.pipeline_id, stage_id: v });
               return;
             }
@@ -354,10 +319,6 @@ function CreateOrMoveLeadForm({
   );
 }
 
-/**
- * O que a automação oferece além do catálogo (#3687): o título do card e os
- * campos que a organização criou no funil. Os campos NÃO entram no
- */
 function atalhosDaAutomacao(settings: unknown, t: ReturnType<typeof useT>): VariableShortcut[] {
   return [
     { chave: "lead.title", rotulo: t("Lead title"), grupo: "campo-do-negocio" },
@@ -380,10 +341,7 @@ function SendWhatsappForm({
   const t = useT();
   const { data: sessions } = useChannelSessions();
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
-  // Uma regra pode ter mais de uma ação de WhatsApp: id fixo repetiria na página.
   const midiaId = React.useId();
-  // Os campos cadastrados no funil (Configurações › Funis) viram botões: quem
-  // monta a mensagem clica em "Serviço" em vez de adivinhar o nome interno.
   const pipeline = useDefaultPipeline(true);
   const atalhos = atalhosDaAutomacao(pipeline.data?.pipeline.settings ?? null, t);
 
@@ -467,7 +425,6 @@ function SendWhatsappForm({
   );
 }
 
-/** "Enviar e-mail" (#2726) — quem recebe, o assunto e o corpo. */
 function SendEmailForm({
   config,
   onChange,
@@ -485,8 +442,6 @@ function SendEmailForm({
   const pipeline = useDefaultPipeline(true);
   const atalhos: VariableShortcut[] = [
     ...atalhosDaAutomacao(pipeline.data?.pipeline.settings ?? null, t),
-    // #2642 — a variável desta ação: o resumo do negócio montado no disparo
-    // (só dado de forma fixa + atalho para a ficha; doc 176 A).
     { chave: "resumo", rotulo: t("Deal summary"), grupo: "acao" },
   ];
 
@@ -627,7 +582,6 @@ function SendEmailForm({
   );
 }
 
-/** "Mensagem escrita pela IA" — o agente publicado lê o formulário e escreve. */
 function SendAiMessageForm({
   config,
   onChange,
@@ -714,13 +668,11 @@ function SendAiMessageForm({
   );
 }
 
-/** `add_tag` (#2498) — as tags, e AGORA o DESTINO delas. */
 function AddTagForm({
   config,
   onChange,
   tirar = false,
 }: FormProps<{ tags: string[]; destino?: "card" | "contato"; google_ads_fields?: GoogleAdsLabelField[] }> & {
-  /** `remove_tag`: a mesma tela, com as frases de quem TIRA a etiqueta. */
   tirar?: boolean;
 }) {
   const t = useT();
@@ -740,8 +692,6 @@ function AddTagForm({
               .split(",")
               .map((t) => t.trim())
               .filter(Boolean);
-            // `...config` preserva o destino escolhido: escrever `{ tags }`
-            // aqui apagaria a metade da tela que o operador acabou de preencher.
             onChange({ ...config, tags });
           }}
           placeholder={t("welcome, new-lead")}
@@ -806,10 +756,6 @@ function AddTagForm({
   );
 }
 
-/**
- * A fila do rodízio (#2041) — o editor de quem entra, em que ordem, e quem está
- * pausado. Ele mora em UM lugar porque a fila mora em dois:
- */
 function FilaDoRodizio({
   fila,
   members,
@@ -821,12 +767,9 @@ function FilaDoRodizio({
   members: AssignableMember[] | undefined;
   carregandoMembros: boolean;
   onChange: (fila: AssignmentQueue) => void;
-  /** No fallback do destino dinâmico (#3804) o título diz de qual fila se trata. */
   doFallback?: boolean;
 }) {
   const t = useT();
-  // Enquanto a lista de membros não chega, o nome é `null` (a tela mostra um
-  // esqueleto): o começo do user_id que aparecia ali não diz nada a ninguém.
   const nomeDe = (userId: string) => {
     if (carregandoMembros) return null;
     const membro = members?.find((m) => m.user_id === userId);
@@ -855,7 +798,6 @@ function FilaDoRodizio({
         {fila.map((pessoa, i) => {
           const nomeCarregado = nomeDe(pessoa.user_id);
           const nome = nomeCarregado ?? String(i + 1);
-          // Duas partes que QUEBRAM de linha quando a largura não cabe as
           // duas (celular):
           return (
             <li
@@ -944,10 +886,6 @@ function FilaDoRodizio({
   );
 }
 
-/**
- * As caixas da #3514 — a passagem SDR → Closer. OPT-IN, e o texto diz o que NÃO
- * muda quando a caixa está desligada:
- */
 function OpcoesDePassagem({
   config,
   onChange,
@@ -995,7 +933,6 @@ function OpcoesDePassagem({
   );
 }
 
-/** De qual pessoa a regra parte ao trocar de modo — a que já estava escolhida. */
 function pessoaDaConfig(config: AssignmentConfig): string {
   if (config.modo === "rodizio") return config.fila[0]?.user_id ?? "";
   if (config.modo === "destino") {
@@ -1004,13 +941,8 @@ function pessoaDaConfig(config: AssignmentConfig): string {
   return config.user_id;
 }
 
-/**
- * Troca o modo levando junto quem já estava escolhido: mudar de "pessoa fixa"
- * para "rodízio" (ou para o fallback do destino) não pode obrigar o operador a …
- */
 function trocarModo(modo: AssignmentMode, config: AssignmentConfig, onChange: (c: AssignmentConfig) => void) {
   const pessoa = pessoaDaConfig(config);
-  // Nem toda forma do union tem as caixas da #3514 (o rodízio puro não tem).
   const caixas = config as { contato?: boolean; conversas?: boolean };
   const passagem = {
     ...(caixas.contato === true ? { contato: true } : {}),
@@ -1023,8 +955,6 @@ function trocarModo(modo: AssignmentMode, config: AssignmentConfig, onChange: (c
   if (modo === "destino") {
     onChange({
       modo: "destino",
-      // A ordem é a da tentativa, não a do clique: o responsável do negócio
-      // primeiro, a carteira do contato depois.
       destinos: [...ASSIGNMENT_DESTINATIONS],
       fallback: { modo: "fixo", user_id: pessoa },
       ...passagem,
@@ -1034,16 +964,10 @@ function trocarModo(modo: AssignmentMode, config: AssignmentConfig, onChange: (c
   onChange({ user_id: pessoa, ...passagem });
 }
 
-/**
- * O destino dinâmico (#3804): "responsável do negócio" e "dono da carteira do
- * contato", na ordem em que são tentados, e um fallback OBRIGATÓRIO.
- */
 function DestinoForm({ config, onChange }: { config: DestinationConfig; onChange: (c: AssignmentConfig) => void }) {
   const t = useT();
   const { data: members, isLoading: carregandoMembros } = useAssignableMembers(true);
 
-  // Objetos do fallback sempre com o TIPO do fallback: `{ ...config, fallback }`
-  // com o literal solto alargava `modo` para `string` e o onChange recusava.
   const trocarFallback = (modoDoFallback: "fixo" | "rodizio") => {
     const pessoa = pessoaDaConfig(config);
     const fallback: DestinationConfig["fallback"] =
@@ -1055,7 +979,6 @@ function DestinoForm({ config, onChange }: { config: DestinationConfig; onChange
 
   const alternar = (destino: (typeof ASSIGNMENT_DESTINATIONS)[number]) => {
     const ligado = config.destinos.includes(destino);
-    // Pelo menos um destino: desligar o último deixaria a regra sem o que tentar,
     // e o schema da API recusa `destinos` vazio.
     if (ligado && config.destinos.length === 1) return;
     const proximos = ligado ? config.destinos.filter((d) => d !== destino) : [...config.destinos, destino];
@@ -1206,7 +1129,6 @@ function AssignOwnerForm({ config, onChange }: FormProps<AssignmentConfig>) {
   );
 }
 
-/** A escolha entre pessoa fixa, rodízio e destino dinâmico. Trocar leva junto quem já estava escolhido. */
 function ModoDoAtribuir({ modo, onChange }: { modo: AssignmentMode; onChange: (novo: AssignmentMode) => void }) {
   const t = useT();
   return (
@@ -1226,7 +1148,6 @@ function ModoDoAtribuir({ modo, onChange }: { modo: AssignmentMode; onChange: (n
   );
 }
 
-/** `create_task` (#1540) — o formulário do lembrete que NÃO vira mensagem. */
 function CreateTaskForm({
   config,
   onChange,
@@ -1304,8 +1225,6 @@ function CallWebhookForm({
   onChange,
 }: FormProps<{ url: string; secret?: string; secret_enc?: string; include_owner?: boolean }>) {
   const t = useT();
-  // O segredo é write-only: o servidor guarda cifrado (secret_enc) e nunca
-  // devolve o valor. Digitar aqui envia `secret` novo;
   const hasStoredSecret = Boolean(config.secret_enc) && !config.secret;
   return (
     <div className="space-y-2">
@@ -1325,7 +1244,6 @@ function CallWebhookForm({
           value={config.secret ?? ""}
           onChange={(e) => {
             const next = e.target.value;
-            // Digitou algo novo → substitui; limpou → remove o guardado também.
             const { secret_enc: _enc, ...rest } = config;
             onChange(next ? { ...rest, secret: next } : { ...rest, secret: undefined });
           }}
@@ -1366,7 +1284,6 @@ function CallWebhookForm({
   );
 }
 
-/** `start_message_flow` (#2647) — o seletor ganhou a SUPERFÍCIE do fluxo. */
 function StartMessageFlowForm({
   config,
   onChange,
@@ -1375,13 +1292,9 @@ function StartMessageFlowForm({
   const superficie: "followup" | "atendimento" =
     config.surface === "atendimento" ? "atendimento" : "followup";
   const ehRoteiro = superficie === "atendimento";
-  // O módulo é opcional por instalação (mesmo padrão do QueueTab): desligado, a
-  // opção some — salvo numa regra que já a grava, para não esconder o que está salvo.
   const { activeOrg } = useAuth();
   const roteirosLigados = activeOrg?.modulos_ligados?.includes("fluxos_atendimento") === true;
   const { data, isLoading } = useQuery({
-    // Mesma chave do hook de Follow-ups (com o recorte no fim, como ele faz):
-    // a lista de follow-up continua a de sempre, e a dos roteiros fica separada.
     queryKey: ehRoteiro
       ? [...followupFlowsListQueryKey, "atendimento"]
       : followupFlowsListQueryKey,
@@ -1487,7 +1400,6 @@ function StartMessageFlowForm({
   );
 }
 
-/** `apply_task_plan` (#1752) — o seletor dos planos CADASTRADOS. */
 function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>) {
   const t = useT();
   const { data, isLoading } = useQuery({
@@ -1538,10 +1450,6 @@ function ApplyTaskPlanForm({ config, onChange }: FormProps<{ plano_id: string }>
   );
 }
 
-/**
- * `set_lead_date_field` (#3727) — a data do comparecimento vai para um campo de
- * DATA do negócio, e quem conta os dias é o gatilho de data do funil (#989).
- */
 function SetLeadDateFieldForm({
   config,
   onChange,
@@ -1608,7 +1516,6 @@ function SetLeadDateFieldForm({
   );
 }
 
-/** `notify_team` (#2642) — o formulário do aviso que NUNCA vai para o lead. */
 function NotifyTeamForm() {
   const t = useT();
   return (
@@ -1624,7 +1531,6 @@ function NotifyTeamForm() {
   );
 }
 
-/** `define_sector` (#3881) — a regra classifica a conversa num SETOR. */
 function DefineSectorForm({
   config,
   onChange,

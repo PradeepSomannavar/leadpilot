@@ -22,7 +22,6 @@ export async function POST() {
   if (error) return fail("upstream_unavailable", "Couldn't end the support session. Try again.", 503, { requestId });
   const store = await cookies();
   // #3696: ending support is a REVOCATION — invalidate the cached support
-  // context for this identity/session immediately, so the next request no longer uses it.
   invalidateUser(user.id);
   const currentSession = cookieSession(store.getAll());
   if (currentSession) invalidateSession(currentSession.chave);

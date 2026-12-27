@@ -26,8 +26,6 @@ export async function authRateLimited(
 ): Promise<boolean> {
   const ip = clientIpFromHeaders(await headers());
 
-  // SEM IP identificável, o limite por IP não entra — e isto é decisão de
-  // segurança, não relaxamento.
   if (ip !== null) {
     const byIp = await checkRateLimit(`auth:${action}:ip:${opaque(ip)}`, limits.ip, limits.windowSec);
     if (!byIp.allowed) return true;
@@ -83,10 +81,6 @@ export async function recordLoginFailure(email: string, limits: AuthRateLimits):
   await checkRateLimit(`auth:login_fail:id:${opaque(email)}`, limits.id, limits.windowSec);
 }
 
-/**
- * Bloqueio por falha de TOKEN DE API (`dsk_...`) — o MCP não tinha nenhum
- * (issue #1447).
- */
 export interface TokenFailureLimits {
 
   ip: number;
@@ -164,10 +158,6 @@ export async function recordTokenFailure(
 
 const DAILY_MFA = { id: 15, windowSec: 86400 } as const;
 
-/**
- * Bloqueio por FALHA no segundo fator (MFA/TOTP), contado no servidor e não
- * no navegador — a mesma dupla proteção do `login` …
- */
 export async function isMfaLockedByFailures(
   userId: string,
   limits: AuthRateLimits = AUTH_LIMITS.mfa,
@@ -186,7 +176,6 @@ export async function isMfaLockedByFailures(
   return currentDay >= daily.id;
 }
 
-/** Registra uma tentativa de MFA/TOTP que falhou no contador do servidor. */
 export async function recordMfaFailure(
   userId: string,
   limits: AuthRateLimits = AUTH_LIMITS.mfa,

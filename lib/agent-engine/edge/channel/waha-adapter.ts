@@ -65,8 +65,6 @@ export class WahaChannelAdapter implements ChannelAdapter {
   }
 
   async sessionHealth(channelSessionId: string): Promise<ChannelSessionHealth> {
-    // Regra dura nº 4: message-plane NUNCA fala com WAHA — lê o espelho durável
-    // que o watchdog (F2-14) mantém a partir do CRM.
     const { rows } = await this.db.query<{ status: string; changed_at: string | null }>(
       `select status, status_changed_at::text as changed_at
        from channel_session_health where channel_session_id = $1`,

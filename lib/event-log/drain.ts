@@ -70,7 +70,6 @@ export async function notifyDeadEvent(
       body,
     });
     if (error) {
-      // `23505` é o outro dreno chegando primeiro: o índice único parcial
       // `agent_inbox_event_dead_aberto_unico` (migration 0491) recusou a segunda …
       if (error.code === "23505") return;
       logger.error("[event-log.drain] aviso de evento morto recusado", {
@@ -142,8 +141,6 @@ export async function drainEventLog(
   for (const stuckLocal of stuck ?? []) {
     const attempts = stuckLocal.attempts + 1;
     const dead = attempts >= MAX_ATTEMPTS;
-    // `preso.attempts === 0` é a PRIMEIRA volta deste evento — ninguém o
-    // reclamou antes. Ele volta pronto para o mesmo tique (ver acima).
     const firstReturn = stuckLocal.attempts === 0;
     const motivo = `attempt didn't come back within ${PROCESSING_STALE_MS / 60_000} min (process killed?)`;
     const { data: touched } = await admin
@@ -255,8 +252,6 @@ export async function drainEventLog(
       Pick<EventRow, "consumed_by" | "attempts" | "payload" | "metadata" | "created_at">
     > | undefined;
     if (!claimedLocal2) continue;
-    // ponytail: as colunas são NOT NULL e o `select` as pede, então no banco
-    // sempre voltam; o `??` só cobre dublês de teste que devolvem `{ id }`.
     row.consumed_by = claimedLocal2.consumed_by ?? row.consumed_by;
     row.attempts = claimedLocal2.attempts ?? row.attempts;
     row.payload = (claimedLocal2.payload ?? row.payload) as Record<string, unknown>;
@@ -310,8 +305,6 @@ export async function drainEventLog(
     const errors = results.filter((r) => r.status === "error");
 
     if (retry) {
-      // Reagendamento benigno (ex. janela anti-ban): NÃO conta attempt — mesmo
-      // que outro handler do mesmo tick tenha retornado erro (esse handler …
       const retryAt = retry.retry_at ?? backoffAt(row.attempts + 1);
       await admin
         .from("event_log")

@@ -2,7 +2,6 @@
 export interface HealthKnobs {
 
   windowMs: number;
-  /** block rate (fração de outbound vetado por is_blocked) >= isto → hold. */
   blockRateThreshold: number;
 
   blockRateMinSends: number;

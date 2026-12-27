@@ -1,7 +1,3 @@
-/**
- * Pedidos de autorização e credenciais OAuth POR CONTATO — o armazenamento
- * (`mcp_oauth_pedidos`, `contato_mcp_credenciais`, migration 9095).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -28,10 +24,6 @@ export const REFRESH_MARGIN_MS = 60 * 1000;
 
 
 
-/**
- * Os escopos de um pedido: os do cadastro, ou o step-up pedido pelo servidor —
- * sempre LIMITADOS aos `escopos_pedidos` (o terceiro não amplia o que o admin …
- */
 export function requestScopes(registration: readonly string[], requests?: readonly string[]): string[] {
   if (!requests || requests.length === 0) return [...registration];
   if (registration.length === 0) return [];
@@ -40,10 +32,6 @@ export function requestScopes(registration: readonly string[], requests?: readon
   return inside.length > 0 ? [...new Set(inside)] : [...registration];
 }
 
-/**
- * Cria o pedido de uso único e devolve o LINK CURTO. O contato e a conversa
- * vêm do turno (quem chama é o runtime, nunca o modelo).
- */
 export async function createAuthorizationRequest(
   supabase: SupabaseClient,
   entry: {
@@ -135,7 +123,6 @@ export async function consumeRequest(supabase: SupabaseClient, state: string): P
   return readRequest(data as Record<string, unknown>);
 }
 
-/** URL do authorization server para o pedido — o destino do 302 do link curto. */
 export function requestAuthorizationUrl(server: AgentServerWithSecret, request: ReadRequest): string | null {
   if (!server.oauth || !server.oauthClientId) return null;
   return buildAuthorizationUrl({
@@ -149,13 +136,11 @@ export function requestAuthorizationUrl(server: AgentServerWithSecret, request: 
   });
 }
 
-/** O cliente OAuth do servidor, para troca, renovação e revogação. */
 export function serverClient(server: AgentServerWithSecret): OauthClient | null {
   if (!server.oauth || !server.oauthClientId) return null;
   return {
     tokenEndpoint: server.oauth.token_endpoint,
     clientId: server.oauthClientId,
-    // Cliente do registro dinâmico é PÚBLICO (`token_endpoint_auth_method: none`):
     clientSecret: server.oauth.cliente_dinamico ? null : server.oauthClientSecret,
     ...(server.oauth.metodos_no_token ? { metodos: server.oauth.metodos_no_token } : {}),
     recurso: server.oauth.recurso,
@@ -185,10 +170,6 @@ function columnsOfTokens(tokens: ContactTokens) {
   };
 }
 
-/**
- * A credencial VIVA do contato para o servidor, ou `null`. Revogada, com
- * revogação vencida ou com cifra que não abre = sem credencial.
- */
 export async function contactCredential(
   supabase: SupabaseClient,
   organizationId: string,
@@ -220,10 +201,6 @@ export async function contactCredential(
   };
 }
 
-/**
- * Grava a credencial nova do (servidor, contato). Se havia uma viva, ela é
- * REVOGADA no terceiro antes (uma autorização nova substitui a anterior). …
- */
 export async function saveCredential(
   supabase: SupabaseClient,
   server: AgentServerWithSecret,
@@ -258,7 +235,6 @@ export async function saveCredential(
   return true;
 }
 
-/** Apaga a credencial (sem revogar no terceiro) — `invalid_grant`, LGPD. */
 export async function deleteCredential(
   supabase: SupabaseClient,
   organizationId: string,
@@ -267,7 +243,6 @@ export async function deleteCredential(
   await supabase.from("contact_mcp_credentials").delete().eq("organization_id", organizationId).eq("id", credentialId);
 }
 
-/** Espera antes de reler quando outro turno está renovando a mesma credencial. */
 const WAIT_OF_RENEWAL_OTHER_MS = 400;
 
 
@@ -343,10 +318,6 @@ export function expiresSoon(c: ContactCredential, now: number = Date.now()): boo
   return c.expiraEm !== null && c.expiraEm.getTime() - now < REFRESH_MARGIN_MS;
 }
 
-/**
- * O token pronto para o turno: lido do banco PELO CONTATO DO TURNO e renovado
- * se está para expirar. `null` = sem acesso (monta `solicitar_acesso_*`).
- */
 export async function turnReadyCredential(
   supabase: SupabaseClient,
   server: AgentServerWithSecret,
@@ -385,10 +356,6 @@ export async function revokeAtProvider(
   return ok;
 }
 
-/**
- * Revoga (terceiro + banco) uma credencial VIVA lida pelo id, dentro da
- * organização. `apagar` remove a linha inteira (LGPD, servidor
- */
 export async function revokeCredentialById(
   supabase: SupabaseClient,
   server: AgentServerWithSecret,
@@ -432,7 +399,6 @@ export async function revokeCredentialById(
   return { revogadaNoTerceiro: revokedInThirdParty };
 }
 
-/** O que a ficha do contato mostra: nunca o token. */
 export interface ContactAccess {
   id: string;
   servidorId: string;

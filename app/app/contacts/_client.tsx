@@ -123,7 +123,6 @@ export function ContactsListClient() {
   const tagOptions = useMemo(() => {
     const set = new Set<string>();
     for (const c of allContacts) for (const tag of c.tags) set.add(tag);
-    // Include `cliente` even if no contact on the loaded page has it —
     // WITH THE RULE ENABLED.
     if (customerRuleEnabled) set.add(CUSTOMER_TAG);
     return Array.from(set).sort();
@@ -451,7 +450,6 @@ export function ContactsListClient() {
               orderBy={orderBy}
               orderDir={orderDir}
               onSort={handleSort}
-              // Without `contact.update` there is no bar, so checkboxes would be a
               // control that selects without leading to anything:
               selecionados={canBulkAct ? selection.selecionados : undefined}
               onAlternarSelecao={canBulkAct ? selection.alternar : undefined}

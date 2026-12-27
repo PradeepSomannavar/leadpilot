@@ -12,10 +12,6 @@ export const dynamic = "force-dynamic";
 
 const FLOW_COLUMNS = "id, name, status, active_version_id, handoff_policy, updated_at";
 
-/**
- * CUSTOMER SERVICE flows page (`atendimento` surface). Unlike Follow-ups
- * (re-engagement triggered by a timer), these flows guide questions …
- */
 export default async function CustomerServiceFlowsPage() {
   const user = await requireAuth();
   const t = (text: string) => translate(text, user.idioma);

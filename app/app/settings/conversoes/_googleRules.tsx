@@ -1,6 +1,5 @@
 "use client";
 
-/** O que cada etapa do funil informa ao Google Ads (migration 0436). */
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -27,7 +26,6 @@ export interface OpenStage {
   id: string;
   nome: string;
   funil: string;
-  /** Primeira etapa aberta do funil — onde o lead nasce. */
   primeira: boolean;
 }
 
@@ -50,7 +48,6 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
   erro_ao_gravar: "Couldn't save right now. Try again in a moment.",
 };
 
-/** A sugestão para uma etapa, pelo lugar e pelo nome. Só preenche; não liga ação nenhuma. */
 function recomendado(etapa: OpenStage): Pick<Rascunho, "label" | "category"> | null {
   const nome = etapa.nome.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
   if (etapa.primeira) return { label: "New lead", category: "CONTACT" };
@@ -72,7 +69,6 @@ export function GoogleConversionRules({
   etapas: OpenStage[];
   regras: GoogleConversionRule[];
   idioma: Idioma;
-  /** A instalação tem developer token e a conta autorizou o escopo do Google Ads. */
   podeCriarAcao: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);

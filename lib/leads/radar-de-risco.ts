@@ -94,7 +94,6 @@ export interface RadarOptions {
   limit?: number;
   minHours?: number;
   now?: Date;
-  /** Apenas a rota humana passa o papel efetivo; as consultas usam seu client RLS. */
   humanRole?: Role;
 
   contactId?: string;
@@ -312,8 +311,6 @@ export async function loadRiskRadar(
     requestsVisibleItems = requestsVisibleItems.filter((d) => !d.lead_id || !outside.has(d.lead_id as string));
   }
   if (opts.humanRole === "agent" && requestsVisibleItems.length) {
-    // Demandas são org-flat. A visibilidade dos candidatos vem das relações sob
-    // RLS, em lote separado do pool de leads frios (que não define autorização).
     const leadIds = [...new Set(requestsVisibleItems.flatMap(d => d.lead_id ? [d.lead_id] : []))];
     const leadlessIds = requestsVisibleItems.filter(d => !d.lead_id).map(d => d.id);
     const visibleLeads = new Set<string>();

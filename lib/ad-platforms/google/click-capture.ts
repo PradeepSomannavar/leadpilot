@@ -1,7 +1,3 @@
-/**
- * O par token↔gclid: criado no clique da landing page, consumido quando a
- * mensagem do WhatsApp chega com o token no texto.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -30,14 +26,9 @@ export async function createClickRef(
 }
 
 export type MatchedClickRef = GoogleIdentifiers & {
-  /** Só a projeção permitida do recibo; dados arbitrários antigos não atravessam. */
   queryRaw?: GoogleCampaignMetadata;
 };
 
-/**
- * Casa um token com um contato — a UPDATE condicional que garante que um
- * clique só é consumido UMA vez.
- */
 export async function matchClickRef(
   admin: SupabaseClient,
   organizationId: string,

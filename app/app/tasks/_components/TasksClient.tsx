@@ -27,10 +27,8 @@ import { TaskList } from "./TaskList";
 import { TaskBoard } from "./TaskBoard";
 import { memberLabel } from "@/lib/users/attendant-label";
 
-/** "aberto" não é uma situação do banco: é o filtro que a tela abre por padrão. */
 type FiltroDeSituacao = "aberto" | TaskStatus;
 
-/** Um funil do seletor. A lista vem da página (servidor): `GET /api/v1/pipelines` exige manager. */
 export interface FilterPipeline {
   id: string;
   name: string;
@@ -45,7 +43,6 @@ export function TasksClient({
   podeEditar: boolean;
   minhasDeInicio?: boolean;
   funis?: FilterPipeline[];
-  /** Módulo opcional de setores (doc 213), lido no servidor pela página. Ausente = desligado. */
   setoresLigados?: boolean;
 }) {
   const t = useT();
@@ -53,16 +50,11 @@ export function TasksClient({
   const [modo, setModo] = useState<"lista" | "calendario" | "quadro">("lista");
   const [situacao, setSituacao] = useState<FiltroDeSituacao>("aberto");
   const [responsavel, setResponsavel] = useState<AssigneeFilter>(minhasDeInicio ? "eu" : "todos");
-  // Setor de atendimento (Fiscal, Contábil, DP, TI, etc.). "todos" = sem filtro.
   const [setor, setSetor] = useState<string>("todos");
-  // Setores é módulo opcional (doc 213): desligado, as rotas respondem 404 e o
-  // pedido nem sai — sem setores, o seletor não aparece.
   const { data: setoresResp } = useSectors(setoresLigados);
   const setores = useMemo(() => setoresResp?.data ?? [], [setoresResp]);
   const { data: atendentesResp } = useAttendants(setoresLigados && podeEditar);
   const atendentes = useMemo(() => atendentesResp?.data ?? [], [atendentesResp]);
-  // O chip da tarefa mostra o PRIMEIRO setor de quem a tem. Montado aqui, uma
-  // vez, para a lista e o quadro — eles não pedem setores por conta própria.
   const setorDoResponsavel = useMemo(() => {
     const porId = new Map(setores.map((s) => [s.id, s]));
     const mapa = new Map<string, Sector>();
@@ -74,10 +66,8 @@ export function TasksClient({
   }, [atendentes, setores]);
 
   // `/team/assignable` exige agent: o viewer tomaria 403 (e um authz.denied no
-  // audit) a cada visita. Ele fica com Todos, Minhas e Sem responsável.
   const { data: membros } = useAssignableMembers(podeEditar);
 
-  // Se um setor foi filtrado, estreita a lista de responsáveis apenas aos membros daquele setor
   const membrosDoSetor = useMemo(() => {
     if (setor === "todos") return membros ?? [];
     const idsNoSetor = new Set(
@@ -88,13 +78,10 @@ export function TasksClient({
     return (membros ?? []).filter((m) => idsNoSetor.has(m.user_id));
   }, [membros, atendentes, setor]);
 
-  // "todos" = sem filtro (a tela abre assim). Qualquer outro valor é o id de um funil.
   const [funil, setFunil] = useState<string>("todos");
   const [emEdicao, setEmEdicao] = useState<Task | null>(null);
   const [formAberto, setFormAberto] = useState(false);
   const [prazoSugerido, setPrazoSugerido] = useState<string | undefined>();
-  // A CHAVE DE REMONTAGEM do formulário. Ele lê o estado inicial das props
-  // (nada de `useEffect` sincronizando), então abrir duas vezes seguidas o …
   const [aberturas, setAberturas] = useState(0);
 
   const {
@@ -113,10 +100,6 @@ export function TasksClient({
       pipeline_id: funil === "todos" ? undefined : funil,
       sector_id: setor === "todos" ? undefined : setor,
     },
-    /*
-     * No QUADRO esta busca fica parada. A visão em quadro faz a SUA própria
-     * consulta, com teto menor (`LIMITE_DO_QUADRO`), e as colunas são as …
-     */
     { enabled: modo !== "quadro" },
   );
 
@@ -344,7 +327,6 @@ export function TasksClient({
             <div data-testid="tarefas-quadro-wrap" className="hidden md:block">
               <TaskBoard
                 podeEditar={podeEditar}
-                // A situação NÃO vai: no quadro as colunas são as situações.
                 filtros={{
                   assigned_to: assigneeFromFilter(responsavel),
                   pipeline_id: funil === "todos" ? undefined : funil,
@@ -384,8 +366,6 @@ export function TasksClient({
         aoMudarAbertura={setFormAberto}
         tarefa={emEdicao}
         prazoSugerido={prazoSugerido}
-        // Filtrando por alguém, a tarefa nova nasce DESSA pessoa: a lista que
-        // está na tela filtra por ela, e uma tarefa sem responsável sumiria logo …
         responsavelPadrao={
           responsavel === "eu"
             ? usuario.id

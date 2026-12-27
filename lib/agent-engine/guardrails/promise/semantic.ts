@@ -22,10 +22,6 @@ export interface PromiseClassification {
   retornoSoDoAssistente: boolean;
 }
 
-/**
- * Instrução FIXA do classificador — marcador estável (como STAGE_CLASSIFIER_INSTRUCTION)
- * para os testes reconhecerem a chamada do auxiliar.
- */
 const HEADER =
   `You're an auxiliary sales compliance classifier (you DON'T reply to the lead). Analyze the MESSAGE the salesperson wants to send and answer TWO INDEPENDENT questions.
 
@@ -115,8 +111,6 @@ export function parsePromiseClassification(
   const obj = raw as Record<string, unknown>;
   const isPromise = obj.isPromise === true || obj.isPromise === "true";
   const rawPhrase = typeof obj.suspectPhrase === "string" ? obj.suspectPhrase.trim() : "";
-  // Campo novo ausente ou com tipo trocado cai no MESMO degrade do léxico. Um sinal
-  // de segurança que sai `undefined` é pior que um que sai errado:
   const promisedHumanReturn =
     typeof obj.prometeuRetornoHumano === "boolean" ? obj.prometeuRetornoHumano : lexicalFallback;
 
@@ -140,11 +134,9 @@ export async function classifyPromise(
     llmOverride?: LlmResolveOverride;
 
     commercialEvidence?: readonly CommercialOfferEvidence[];
-    /** Conversa curada pelo servidor, nunca autorização comercial. */
     conversationContext?: ReviewContext;
 
     bookingEvidence?: readonly SchedulingEvidence[];
-    /** A lista acima parou no teto. Vale como aviso, nunca como autorização. */
     bookingEvidencePartial?: boolean;
   },
   deps: { registry?: ProviderRegistry; log: Logger },

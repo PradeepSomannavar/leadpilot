@@ -40,7 +40,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   const { id: conversationId } = await ctx.params;
 
   // Administrative support is READ-ONLY by design: recording a payment on the
-  // customer's behalf during support is a write, so the write guard applies …
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;
 
@@ -48,7 +47,6 @@ export async function POST(req: NextRequest, ctx: RouteContext) {
   if (!authz.ok) return authz.response;
   const t = (text: string) => translate(text, authz.user.idioma);
 
-  // Validate the ID after authorization so users without permission receive
   // the role denial, not the ID validation result.
   if (!z.string().uuid().safeParse(conversationId).success) {
     return fail("validation_failed", t("Invalid conversation."), 400, { requestId });

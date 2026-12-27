@@ -87,8 +87,6 @@ export async function prepareProductPhotos(
         `there's no active product with code ${JSON.stringify(input.codigo)} in the catalog. Use the \`codigo\` that crm_search_products returned, or send without produto_codigo.`,
     };
   }
-  // Só caminho que é DESTE produto: a linha é gravável pelo PostgREST e a cópia
-  // é por service role — sem o filtro, sairia foto de outra organização.
   const thisValue = (product.photos ?? []).filter((c) =>
     photoBelongsToProduct(c, input.tenantId, product.id),
   );

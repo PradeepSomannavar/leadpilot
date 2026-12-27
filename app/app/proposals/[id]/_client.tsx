@@ -21,7 +21,6 @@ interface ProposalItem {
   preco_unitario_cents: number | null;
   desconto_cents: number;
   position: number;
-  /** N4 — preço ATUAL do catálogo (só quando product_id não é nulo). */
   preco_catalogo_atual_cents?: number | null;
 }
 
@@ -38,7 +37,6 @@ interface Proposta {
   itens: ProposalItem[];
   moeda: string;
   ultima_falha_envio: string | null;
-  /** C1 — modelo CONFIRMADO. Nulo/vazio: a rota de envio recusa com 422. */
   template_slug: string | null;
 }
 
@@ -53,7 +51,6 @@ interface Produto {
   moeda: string;
 }
 
-/** O que a pessoa EDITA — a impressão digital do rascunho na tela. */
 function assinaturaDoRascunho(p: Proposta): string {
   return JSON.stringify({
     titulo: p.titulo,
@@ -71,12 +68,10 @@ function assinaturaDoRascunho(p: Proposta): string {
   });
 }
 
-/** A LINHA EM BRANCO QUE A PESSOA NÃO PREENCHEU. */
 function linhasParaGravar(itens: ProposalItem[]): ProposalItem[] {
   return itens.filter((it) => it.descricao.trim().length > 0 || it.preco_unitario_cents !== null);
 }
 
-/** O caminho do campo que a rota recusou (`itens.2.descricao`), legível. */
 function campoRecusado(caminho: string): string {
   const item = /^itens\.(\d+)\.(\w+)$/.exec(caminho);
   if (!item || item[1] === undefined) return caminho;
@@ -90,8 +85,7 @@ function camposRecusados(details: Record<string, unknown> | undefined): string[]
   const mapa =
     porCampo && typeof porCampo === "object"
       ? (porCampo as Record<string, unknown>)
-      : // `lib/schemas/_validate.ts` e várias rotas gravam o mapa direto, sem
-      // a casca do Zod: os dois formatos chegam aqui.
+      : 
         Object.fromEntries(
           Object.entries(details).filter(
             ([chave, v]) => chave !== "formErrors" && Array.isArray(v) && v.every((m) => typeof m === "string"),
@@ -108,16 +102,11 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
   const [buscaProdutos, setBuscaProdutos] = useState<string>("");
   const [resultadosProdutos, setResultadosProdutos] = useState<Produto[]>([]);
   const [mostraBuscaProdutos, setMostraBuscaProdutos] = useState(false);
-  // N4 — "Manter" esconde a faixa só nesta sessão de edição (não persiste).
   const [driftIgnorado, setDriftIgnorado] = useState(false);
   // Salvar prazo/itens muda o documento (prazo e investimento): o canvas recarrega.
   const [versaoDoDocumento, setVersaoDoDocumento] = useState(0);
   const [gerandoPrevia, setGerandoPrevia] = useState(false);
   const abortController = useRef<AbortController | null>(null);
-  /**
-   * O que estava GRAVADO na última gravação. `null` = ainda não carregou, e aí
-   * não há "alteração não salva" para falar: o que está na tela veio do servidor.
-   */
   const ultimaGravacao = useRef<string | null>(null);
 
   useEffect(() => {
@@ -172,8 +161,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     return acc + Math.max(0, subtotal - it.desconto_cents);
   }, 0);
 
-  // N4 — itens de catálogo cujo preço mudou desde que entraram na proposta.
-  // Item manual (sem product_id) nunca participa;
   const itensComDrift = proposta.itens.filter(
     (it) => it.product_id !== null && it.preco_catalogo_atual_cents !== null && it.preco_catalogo_atual_cents !== undefined && it.preco_catalogo_atual_cents !== it.preco_unitario_cents,
   );
@@ -227,10 +214,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     setBuscaProdutos("");
   }
 
-  /**
-   * Grava o rascunho. Devolve `boolean` porque `enviar()` depende da RESPOSTA:
-   * salvar para depois enviar só faz sentido se o salvar deu certo.
-   */
   async function salvar(): Promise<boolean> {
     if (!proposta) return false;
     setErro(null);
@@ -254,8 +237,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
           itens,
         },
       );
-      // A tabela passa a refletir EXATAMENTE o que foi gravado — a linha
-      // descartada some de vez, e `sujo` (que compara com isto) volta a falso.
       ultimaGravacao.current = assinaturaDoRascunho({ ...proposta, itens });
       setProposta((p) =>
         p && {
@@ -276,7 +257,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     }
   }
 
-  /** O que a tela diz quando a gravação não deu certo. */
   function mensagemDaEdicaoRecusada(e: unknown): string {
     if (e instanceof ApiError) {
       const campos = camposRecusados(e.details);
@@ -302,11 +282,8 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     }
   }
 
-  /** "Enviar ao cliente" envia o que a pessoa acabou de DIGITAR. */
   async function enviar() {
     if (!proposta) return;
-    // A mesma pergunta do render, respondida NO CLIQUE: o que está na tela é
-    // diferente do que está gravado? Ler o `ref` aqui (evento) é permitido …
     const sujo = ultimaGravacao.current !== null && ultimaGravacao.current !== assinaturaDoRascunho(proposta);
     if (sujo) {
       const salvou = await salvar();
@@ -330,10 +307,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
     }
   }
 
-  /**
-   * "Ver como o cliente recebe" — abre o PDF que o envio faria AGORA, numa
-   * aba nova. `fetch` cru (e não `apiClient`) porque a resposta não é
-   */
   async function verPrevia() {
     setGerandoPrevia(true);
     setErro(null);
@@ -345,8 +318,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
         return;
       }
-      // O corpo da recusa é o mesmo envelope de erro das outras rotas; quando
-      // não é JSON (proxy no meio, 502), a frase genérica é o que a tela mostra.
       const corpo = (await res.json().catch(() => null)) as { error?: { message?: string } } | null;
       setErro(corpo?.error?.message ?? t("Could not generate the preview right now."));
     } catch {
@@ -476,7 +447,6 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
               size="sm"
               variant="outline"
               onClick={() => {
-                // Só estado LOCAL — ainda precisa de "Salvar" para persistir.
                 setProposta((p) =>
                   p && {
                     ...p,
@@ -582,10 +552,7 @@ export function ProposalEditorClient({ id, podeEditar, podeRevisar = false }: { 
           revision={proposta.revision}
           onAplicado={(r) => {
             setProposta((p) => p && { ...p, revision: r.revision, total_cents: r.total_cents });
-            // recarrega a proposta inteira para refletir os itens que o assistente mudou
             apiClient.get<ApiSuccess<Proposta>>(`/api/v1/proposals/${id}`).then((res) => {
-              // O assistente grava no servidor: o que voltou É o que está
-              // gravado, e `sujo` precisa saber disso.
               ultimaGravacao.current = assinaturaDoRascunho(res.data);
               setProposta(res.data);
             });

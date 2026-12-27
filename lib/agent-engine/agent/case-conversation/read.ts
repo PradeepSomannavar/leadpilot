@@ -9,7 +9,6 @@ import { databaseInstant } from "@/lib/time/now";
 import { messageBody, type MessageBodyRow } from "../../edge/crm/get-lead-context";
 import type { ConversationUtterance, CaseEvent, CustomerServiceMemory } from "./context";
 
-/** O caso, com o contato resolvido pela conversa (ids NUNCA vêm do body). */
 export interface CaseForConversation {
   id: string;
   title: string;

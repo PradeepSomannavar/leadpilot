@@ -75,7 +75,6 @@ export async function POST(req: NextRequest) {
     const requestedAt = new Date(publishAt).getTime();
     if (requestedAt > now.getTime() + CLOCK_SKEW_TOLERANCE_MS) {
       // Reject BEFORE insert: no process publishes a scheduled announcement,
-      // so storing it would create a notice that never arrives. The response explains what to do.
       return fail(
         "aviso_agendado_nao_suportado",
         t("Scheduling an announcement is not available yet. Publish it now or send it without a publication date."),

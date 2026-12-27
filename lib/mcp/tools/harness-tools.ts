@@ -1,4 +1,3 @@
-/** As capacidades do catálogo que o MOTOR do agente nunca monta num turno. */
 
 export interface HarnessTool {
 

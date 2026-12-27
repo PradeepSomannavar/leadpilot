@@ -32,7 +32,6 @@ export interface PreviousVersionView {
   version: string;
   compatible: boolean;
   compatibility_reason: string | null;
-  /** A revisão admitida do catálogo ainda lista estes bytes. Informação, não recusa. */
   in_catalog: boolean;
 }
 

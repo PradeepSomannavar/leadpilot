@@ -7,7 +7,6 @@ export type MotivoDaSoneca = 'prazo' | 'trabalho' | 'abortado';
 export interface EventLogWorkSignal {
 
   inicioDoTick(): void;
-  /** Pede um tick agora. Idempotente; nunca acumula. */
   acordar(): void;
 
   dormir(ms: number, signal: AbortSignal): Promise<MotivoDaSoneca>;
@@ -72,8 +71,6 @@ export function createWorkSignal(): EventLogWorkSignal {
           finish('prazo');
         }, wait);
         sleeping = wakesLocal;
-        // `once` + `removeEventListener` explícito: um laço de dias acumularia
-        // um listener por soneca no mesmo AbortSignal — vazamento que só …
         signal.addEventListener('abort', toAbort, { once: true });
       });
     },

@@ -1,4 +1,3 @@
-/** As duas chamadas de rede do OAuth do Google Ads: trocar o código e renovar. */
 
 import { TOKEN_URL, readTokenResponse, type TokenRead } from "./oauth";
 import type { ConfiguredGoogleAdsApp } from "./config";
@@ -34,7 +33,6 @@ async function requestToken(body: URLSearchParams, now: Date): Promise<TokenRead
   return readTokenResponse(raw, { agora: now });
 }
 
-/** Troca o `code` do consentimento pelo primeiro par de tokens. */
 export async function exchangeCodeForToken(
   app: ConfiguredGoogleAdsApp,
   code: string,
@@ -52,7 +50,6 @@ export async function exchangeCodeForToken(
   );
 }
 
-/** Renova o `access_token` com o `refresh_token`. */
 export async function refreshToken(
   app: ConfiguredGoogleAdsApp,
   refreshToken: string,

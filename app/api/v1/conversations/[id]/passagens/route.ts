@@ -1,4 +1,3 @@
-/** GET /api/v1/conversations/[id]/passagens — what the AI left for the next agent. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

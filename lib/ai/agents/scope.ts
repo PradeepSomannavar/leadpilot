@@ -32,14 +32,11 @@ export type ScopeResult =
       ausentes: string[];
     };
 
-/** Confere que todo id do escopo existe NESTA organização. */
 export async function validateVersionScope(
   supabase: SupabaseClient,
   organizationId: string,
   scope: VersionScope,
 ): Promise<ScopeResult> {
-  // O `supabase` aqui é o cliente de serviço em todo chamador; com o de sessão,
-  // a leitura do módulo falha e a assinatura é recusada (falha fechada).
   if (await isProviderDisabledForInstallation(supabase, scope.provider)) {
     return { ok: false, campo: "provider", ausentes: [scope.provider ?? ""] };
   }
@@ -73,8 +70,6 @@ export async function validateVersionScope(
 
   const skills = scope.skill_names ?? [];
   if (skills.length > 0) {
-    // Uma skill da organização ou de plataforma (`organization_id is null`): a de
-    // plataforma vale sem instalar, e marcá-la é escolha legítima.
     const { data } = await supabase
       .from("skill_pointers")
       .select("name")
@@ -85,8 +80,6 @@ export async function validateVersionScope(
     if (missing.length > 0) return { ok: false, campo: "skill_names", ausentes: missing };
   }
 
-  // Credencial e canal são referências únicas, e a FK do banco só confere que
-  // a linha EXISTE — não que é desta organização.
   const references = [
     ["credential_id", "ai_provider_credentials", scope.credential_id],
     ["channel_session_id", "channel_sessions", scope.channel_session_id],

@@ -582,7 +582,6 @@ function PacingField({
   );
 }
 
-/** `null` becomes an empty field — and an empty field becomes `null`, meaning "herda o número". */
 function text(value: number | null): string {
   return value === null || value === undefined ? "" : String(value);
 }

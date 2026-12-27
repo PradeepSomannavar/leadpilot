@@ -30,7 +30,6 @@ import { FeedSource } from "./_feed-source";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Products" };
 
-/** O CATÁLOGO DA LOJA — onde o preço que a IA responde é cadastrado. */
 export default async function ProductsPage({
   searchParams,
 }: {
@@ -43,8 +42,6 @@ export default async function ProductsPage({
 
   const podeEditar = (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
 
-  // Busca e página moram na URL: o servidor traz só a página pedida, de TODO o
-  // catálogo.
   const parametros = await searchParams;
   const busca = (parametros.busca ?? "").trim();
   const pagina = pageFromUrl(parametros.pagina);
@@ -61,8 +58,6 @@ export default async function ProductsPage({
 
   let produtos: Product[] = [];
   let total = 0;
-  // Termo abaixo do piso (uma letra, só pontuação) NÃO vai ao banco e não lista
-  // nada — o mesmo desfecho da rota e da busca de contatos.
   if (busca === "" || filtro !== null) {
     const { data, count, error } = await consultaDoCatalogo(false)
       .order("ativo", { ascending: false })
@@ -70,21 +65,16 @@ export default async function ProductsPage({
       .order("id")
       .range(...pageRange(pagina));
 
-    // Página além da última (apagaram o último produto dela, ou o link é antigo):
-    // vai para a última que existe, com a mesma busca.
     const alemDoFim = error?.code === RANGE_PAST_END || (!error && pagina > 1 && (data ?? []).length === 0);
     if (alemDoFim) {
       const agora = error ? (await consultaDoCatalogo(true)).count : count;
       redirect(`/app/products${viewQuery(busca, lastPage(agora ?? 0))}`);
     }
-    // Erro do banco não vira "nenhum produto cadastrado": a tela de erro do app
-    // diz que algo falhou, em vez de afirmar que o catálogo está vazio.
     if (error) throw new Error(`Couldn't read the catalog: ${error.message}`);
     produtos = (data ?? []) as unknown as Product[];
     total = count ?? produtos.length;
   }
 
-  // O bucket é privado: a tela recebe URL assinada de 1 h, montada aqui.
   const caminhos = produtos.flatMap((p) =>
     (p.fotos ?? []).filter((c) => photoBelongsToProduct(c, activeOrg.orgId, p.id)),
   );
@@ -102,8 +92,6 @@ export default async function ProductsPage({
     "capacidade_do_produto",
   );
 
-  // O módulo `catalogo_por_feed` (doc 322, A): desligado, a seção nem existe e a
-  // fonte nem é lida. A leitura é pelo cliente da sessão (RLS da organização).
   let fonteDoFeed: ReactNode = null;
   if (await isModuleEnabled(createAdminClient(), "catalogo_por_feed")) {
     const { data: linha, error: erroDaFonte } = await supabase
@@ -112,7 +100,6 @@ export default async function ProductsPage({
       .eq("organization_id", activeOrg.orgId)
       .maybeSingle();
     if (erroDaFonte) throw new Error(`Couldn't read the catalog's source: ${erroDaFonte.message}`);
-    // A URL inteira (que pode levar token) só para quem pode editar (`manager`+).
     const fonte = linha
       ? feedSourceView(linha, {
           podeVerUrl: podeEditar,

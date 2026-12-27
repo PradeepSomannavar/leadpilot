@@ -14,9 +14,7 @@ import type { OptionalModule } from "@/lib/installation/modules";
 
 interface AdminShellProps {
   userEmail: string;
-  /** Repassado ao menu: entradas de módulo só aparecem com ele ligado. */
   modulosLigados?: readonly OptionalModule[];
-  /** A instalação está SEM SMTP (lido uma vez em `app/admin/(protected)/layout.tsx`). */
   semSmtp?: boolean;
   children: ReactNode;
 }
@@ -33,8 +31,6 @@ export function AdminShell({
 }: AdminShellProps) {
   const t = useT();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
-  // Mesmo padrão de `app/app/_components/AppShell.tsx`: ajuste de estado
-  // durante o render, não em `useEffect` (ver comentário lá).
   const pathname = usePathname();
   const [ultimoPathname, setUltimoPathname] = useState(pathname);
   if (pathname !== ultimoPathname) {

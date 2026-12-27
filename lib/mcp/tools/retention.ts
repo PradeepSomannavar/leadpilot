@@ -43,7 +43,6 @@ const GUIDANCE_OF_TARGET: Record<string, string> = {
 
 
 const scheduleShape = {
-  /** Preferido: o alvo é exato e a timeline nunca cai no negócio errado. */
   lead_id: z.string().uuid().optional(),
   contact_id: z.string().uuid().optional(),
 
@@ -337,7 +336,6 @@ export const crmListAtRiskLeads: McpToolDefinition<typeof radarShape> = {
 const closeShape = {
   lead_id: z.string().uuid(),
   outcome: z.enum(["won", "lost"]),
-  /** Obrigatório em `lost`: perder sem motivo não ensina nada a ninguém. */
   reason: z.string().min(1).max(500).optional(),
 };
 

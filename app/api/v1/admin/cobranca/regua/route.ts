@@ -1,7 +1,3 @@
-/**
- * PATCH /api/v1/admin/cobranca/regua — the only writer of
- * `BILLING_GRACE_PERIOD_DAYS` (reseller billing spec §7g, §10, D-5). …
- */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

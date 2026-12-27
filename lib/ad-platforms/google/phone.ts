@@ -1,7 +1,3 @@
-/**
- * O telefone do contato no formato que o Google casa: E.164 (`+` e só dígitos,
- * com o código do país) e SHA-256 em hexadecimal minúsculo.
- */
 import { createHash } from "node:crypto";
 
 export function phoneE164(phone: string | null | undefined): string | null {

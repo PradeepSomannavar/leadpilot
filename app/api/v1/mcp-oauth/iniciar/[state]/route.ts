@@ -1,7 +1,3 @@
-/**
- * GET /api/v1/mcp-oauth/iniciar/<state> — SHORT LINK the agent sends so the
- * contact can authorize access to their account on an external MCP server …
- */
 import { NextResponse, type NextRequest } from "next/server";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";

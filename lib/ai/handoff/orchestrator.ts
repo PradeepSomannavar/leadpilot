@@ -300,7 +300,6 @@ export async function triggerHandoff(
       });
     }
 
-    // Step 4 — Realtime broadcast so the agent UI lights up immediately.
     try {
       const channel = admin.channel(`org:${input.organizationId}:queue`);
       await channel.send({

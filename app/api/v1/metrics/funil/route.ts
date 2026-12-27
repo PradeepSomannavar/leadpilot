@@ -1,4 +1,3 @@
-/** GET /api/v1/metrics/funil — funnel analysis (issue #1750). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

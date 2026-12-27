@@ -15,7 +15,6 @@ interface Props {
   versaoId: string | null;
 }
 
-/** O que o ensaio devolveu — ou por que ele não aconteceu. */
 type Desfecho =
   | { tipo: "resposta"; texto: string }
   | { tipo: "erro"; mensagem: string };
@@ -31,7 +30,6 @@ export function TestClient({ nome, agenteId, versaoId }: Props) {
 
   const funcionario = nome ?? t("your employee");
 
-  // Três estados possíveis, e nenhum deles pode virar uma tela vazia:
   const semAgente = !agenteId;
   const rascunho = Boolean(agenteId) && !versaoId;
 
@@ -50,15 +48,12 @@ export function TestClient({ nome, agenteId, versaoId }: Props) {
         error?: { message?: string };
       };
       if (!res.ok) {
-        // A causa crua importa: quem instalou numa VPS é quem vai consertar, e
-        // "não foi possível testar" não diz se falta chave, saldo ou modelo.
         setDesfecho({
           tipo: "erro",
           mensagem: json.error?.message ?? `${t("The rehearsal failed")} (HTTP ${res.status}).`,
         });
         return;
       }
-      // O ensaio responde 200 mesmo quando o turno FALHA — o resultado traz o
       // status.
       const d = json.data;
       if (d?.status && !["completed", "ok"].includes(d.status)) {
@@ -181,8 +176,6 @@ export function TestClient({ nome, agenteId, versaoId }: Props) {
           disabled={pending}
           onClick={() =>
             startTransition(async () => {
-              // `respondeu` guarda a diferença entre "vi funcionando" e "passei
-              // por aqui" — é o que o resumo final usa para não dizer que está …
               try {
                 await markTestDone(desfecho?.tipo === "resposta");
               } catch (err) {

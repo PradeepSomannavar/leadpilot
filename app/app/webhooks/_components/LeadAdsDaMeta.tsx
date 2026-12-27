@@ -12,7 +12,6 @@ import { useUpdateWebhookSource, type WebhookSourceRow } from "@/hooks/webhooks/
 import { copyToClipboard } from "@/lib/clipboard";
 import { Copy } from "@/lib/ui/icons";
 
-/** O que a tela sabe da fonte depois do último PATCH; o id evita pintar outra fonte. */
 interface EstadoDaMeta {
   id: string;
   paginaId: string | null;
@@ -20,7 +19,6 @@ interface EstadoDaMeta {
   buscaLigada: boolean;
 }
 
-/** A porta dos formulários de anúncio da Meta, dentro da fonte (issue #3768, doc 300). */
 export function MetaLeadAds({ source }: { source: WebhookSourceRow }) {
   const t = useT();
   const update = useUpdateWebhookSource();

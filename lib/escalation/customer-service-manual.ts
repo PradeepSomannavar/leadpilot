@@ -1,7 +1,3 @@
-/**
- * ATENDIMENTO MANUAL PELO CANAL — o dono pegou o celular e respondeu o cliente
- * direto no WhatsApp (ou por outra plataforma ligada à mesma conta).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -24,10 +20,6 @@ export function readManualSilenceMinutes(settings: unknown): number {
   return Math.floor(value);
 }
 
-/**
- * O prazo da empresa, em ms. Falha ao ler (rede, RLS, organização sumida) é o
- * padrão:
- */
 async function deadlineOfSilenceFromCompanyMs(
   admin: SupabaseClient,
   organizationId: string,

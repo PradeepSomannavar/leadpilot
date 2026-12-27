@@ -58,7 +58,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   const rows = (data ?? []) as ListedRow[];
   if (rows.length === 0) return ok([], { requestId });
 
-  // `comeca`/`termina` are ADDITIVE, so the Calendar grid can paint the blocked
   // range without recalculating the engine's result (`lib/calendar/fechamentos-na-grade.ts`). …
   const timezones = await personTimezones(supabase, authz.org.orgId, [
     ...new Set(rows.map((l) => l.user_id)),

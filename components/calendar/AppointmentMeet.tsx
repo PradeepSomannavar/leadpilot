@@ -19,10 +19,6 @@ export interface MeetingDetail {
   delivery_conversation_id?: string | null;
   can_manage: boolean;
   destinations: Array<{ id: string; label: string }>;
-  /**
-   * Onde o compromisso acontece. Decide a PROMESSA da seção: onde o local é o
-   * Meet, o que vai ao cliente é o LINK;
-   */
   location_kind?: string;
 }
 export function AppointmentMeet({
@@ -43,9 +39,7 @@ export function AppointmentMeet({
   const sendTo = destination || meeting.destinations[0]?.id || "";
   const mesmaConversa =
     meeting.delivery_authorization_current === true && meeting.delivery_conversation_id === sendTo;
-  // "Já enviado" deixa de TRANCAR e passa a ser o rótulo da ação de reenviar.
   const jaEnviado = mesmaConversa && meeting.delivery_state === "sent";
-  // Aguardando continua trancando, e isso não é descuido: ali a entrega já está
   // a caminho, e repetir empilharia pedido.
   const aguardando =
     mesmaConversa && ["waiting_for_link", "queued"].includes(meeting.delivery_state);
@@ -83,8 +77,6 @@ export function AppointmentMeet({
         failed: "Sending failed. Check the channel and try again.",
       }
     : {
-        // Sem Meet o que sai são os DADOS do compromisso, e nenhuma frase fala
-        // de link — inclusive a da fila: não há link para esperar.
         none: "Data not sent yet.",
         waiting_for_link: "Send authorized: waiting for its turn in the queue.",
         queued: "Data waiting to be sent in this conversation.",
@@ -184,7 +176,6 @@ export function AppointmentMeet({
           </select>
           <Button
             size="sm"
-            // `state === "failed"` é falha de CRIAR LINK: só tranca onde há link.
             disabled={
               !sendTo || action.isPending || (ehMeet && meeting.state === "failed") || aguardando
             }
@@ -203,10 +194,6 @@ export function AppointmentMeet({
             )}
           </Button>
           {confirmando ? (
-            /*
-             * A confirmação é o que substitui, do lado da tela, a proteção que o
-             * banco dá ao `deliver`:
-             */
             <div
               role="dialog"
               aria-label={t("Confirm resend")}

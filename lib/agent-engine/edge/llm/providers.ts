@@ -186,10 +186,6 @@ export function createDefaultRegistry(opts?: {
       })(modelId),
     google: (apiKey, modelId) =>
       createGoogleGenerativeAI({ apiKey, fetch: contain(GOOGLE_ENDPOINT) })(modelId),
-    /**
-     * O `baseUrl` do painel é honrado aqui, e a allowlist do egress passa a ser
-     * a DELE — não a da OpenRouter mais um furo.
-     */
     openrouter: (apiKey, modelId, baseUrl, cache) => {
       const endpoint = baseUrl ?? OPENROUTER_ENDPOINT;
 
@@ -216,18 +212,10 @@ export function createDefaultRegistry(opts?: {
         opts?.deepseekThinking === 'disabled' ? withReasoningOff(contained) : contained;
       return createOpenAI({ apiKey, baseURL: endpoint, fetch: fetchFinal })(modelId);
     },
-    /**
-     * Requesty: roteador OpenAI-compatível, com `base_url` próprio pela mesma
-     * razão da OpenRouter (a allowlist do egress segue o endpoint escolhido). …
-     */
     requesty: (apiKey, modelId, baseUrl) => {
       const endpoint = baseUrl ?? REQUESTY_ENDPOINT;
       return createOpenAI({ apiKey, baseURL: endpoint, fetch: contain(endpoint) }).chat(modelId);
     },
-    /**
-     * Provedor personalizado (#1642): o endpoint É DO OPERADOR e vem na
-     * credencial (`ai_provider_credentials.base_url`), através de …
-     */
     custom: (apiKey, modelId, baseUrl) => {
       if (!baseUrl) {
         throw new Error(

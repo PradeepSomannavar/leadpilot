@@ -109,7 +109,6 @@ const tradeResultSchema = z.object({
   organizations_disabled: z.array(uuid).optional(),
   organizations_disabled_count: z.number().int().optional(),
 });
-/** Toda RPC que escreve diz se ESTA chamada fez a transição; a repetição idempotente diz `false`. */
 const appliedSchema = z.object({ applied_now: z.boolean() });
 
 function dbFailure(error: { code?: string; message?: string } | null): void {
@@ -272,7 +271,6 @@ export async function canManageInstallation(user: AuthUser): Promise<boolean> {
   return false;
 }
 
-/** Instância é lida pelo gestor autorizado; vínculos usam RLS e org explícita. */
 export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<ExtensionListView> {
   const canInstall = await canManageInstallation(user);
   const admin = createAdminClient();
@@ -312,8 +310,6 @@ export async function listExtensions(user: AuthUser, org: ActiveOrg): Promise<Ex
           .order("created_at", { ascending: false })
           .limit(128)
       : Promise.resolve(none),
-    // Exceção declarada na spec à regra "service role filtra organization_id": a contagem
-    // atravessa organizações, e por isso devolve só números, e só a quem administra a instalação.
     canInstall
       ? admin.rpc("fn_extensions_installation_counts", { p_actor: user.id })
       : Promise.resolve(none),

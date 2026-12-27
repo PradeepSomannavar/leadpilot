@@ -75,8 +75,6 @@ export function vetoReason(code: string | null | undefined): FailureReason | nul
           "The contact asked not to receive messages (opt-out): automatic sending is blocked. Nothing to send.",
       };
     case "atendimento_com_humano":
-      // #3310: NÃO é opt-out. A conversa foi passada para a equipe (ou alguém a
-      // pausou à mão) e o contato não pediu para sair — dizer "descadastrado" …
       return {
         codigo: code,
         causa: "the conversation was with the team, with automatic replies paused",

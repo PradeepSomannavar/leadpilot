@@ -142,7 +142,6 @@ export const crmUpdateStage: McpToolDefinition<typeof updateStageShape> = {
 const archiveStageShape = {
   pipeline_id: z.string().uuid(),
   stage_id: z.string().uuid(),
-  /** Para onde vão os leads que estão nela. Obrigatório se a etapa não estiver vazia. */
   move_leads_to_stage_id: z.string().uuid().nullable().default(null),
 };
 
@@ -239,7 +238,6 @@ export const crmRenderMessageTemplate: McpToolDefinition<typeof renderTemplateSh
   redigirParaAuditoria: writeValues,
   handler: async (input, ctx) => {
 
-    // contexto de CONFIANÇA (injetado pelo runtime, nunca escrito pelo …
     const ofShift = ctx.contatoDoTurno;
     const leadId = ofShift && input.lead_id === ofShift ? undefined : input.lead_id;
     if (ofShift) {
@@ -310,7 +308,6 @@ const createSourceShape = {
   name: z.string().min(1).max(120),
   default_pipeline_id: z.string().uuid(),
   default_stage_id: z.string().uuid(),
-  /** Segredo opcional de assinatura. Cifrado no servidor; nunca volta em leitura. */
   secret: z.string().min(16).max(200).optional(),
 };
 
@@ -323,7 +320,6 @@ export const crmCreateWebhookSource: McpToolDefinition<typeof createSourceShape>
   requiresRole: "manager",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    // Segredo nunca fica em claro no banco (migration 0041). Sem chave de cifra
 
     let secretEncrypted: string | null = null;
     if (input.secret) {

@@ -11,16 +11,11 @@ import { FinanceCatalog } from "./_client";
 
 export const dynamic = "force-dynamic";
 
-/** O CATÁLOGO FINANCEIRO — a camada que a comanda vai precisar. */
 export default async function Page() {
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);
-  // Sem organização ativa não há catálogo — mesmo caminho da tela irmã de
-  // Agenda, e não um 500 por `org.role` de null.
   if (!org) redirect("/app");
   const podeEditar = ROLE_RANK[org.role] >= ROLE_RANK.manager;
-  // Server Component não tem `useT`: a tradução vem do idioma do usuário, como
-  // na tela irmã de Agenda.
   const t = (texto: string) => translate(texto, user.idioma);
 
   return (

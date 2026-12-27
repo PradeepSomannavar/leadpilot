@@ -65,8 +65,6 @@ function StatusBadge({ status }: { status: IncidentStatus }) {
 }
 
 function relativeDate(iso: string, locale: Locale): string {
-  // date-fns lança RangeError em data inválida, e isso derrubava a página
-  // inteira no error boundary — o usuário via só um digest no lugar da tabela. …
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "—";
   return formatDistanceToNow(d, { addSuffix: true, locale: locale });

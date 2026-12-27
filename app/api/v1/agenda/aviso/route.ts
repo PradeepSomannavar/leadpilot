@@ -1,7 +1,3 @@
-/**
- * GET/PUT /api/v1/agenda/aviso — the owner's appointment notification
- * configuration on WhatsApp (migration 0753).
- */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";

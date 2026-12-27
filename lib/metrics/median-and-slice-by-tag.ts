@@ -1,9 +1,5 @@
 
 
-/**
- * A etiqueta como o recorte a entende: sem espaços nas pontas e sem a string
- * vazia. `null` = sem recorte (nenhuma conversa sai da conta).
- */
 export function normalizeTag(raw: string | null | undefined): string | null {
   if (typeof raw !== "string") return null;
   const clean = raw.trim();

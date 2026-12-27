@@ -66,10 +66,6 @@ export function clampWait(
   return { escolhido_ms: selected, clampado: selected !== base };
 }
 
-/**
- * Monta o plano a partir das propostas do modelo, clampando cada uma contra o
- * GRAFO PINADO (`esperas`) — nunca contra o que o payload do modelo afirma que …
- */
 export function buildTimingPlan(input: {
   esperas: AdaptiveWait[];
   propostas: WaitProposal[];

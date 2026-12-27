@@ -29,7 +29,6 @@ import { PublicEnvScript } from "./public-env-script";
 import { PlatformThemeStyle } from "./platform-theme";
 import "./globals.css";
 
-// Fontes versionadas em app/fonts/ (origem e licença no README de lá):
 const atkinson = localFont({
   src: [
     {
@@ -56,9 +55,7 @@ const plexMono = localFont({
   variable: "--font-mono",
 });
 
-/** A pilha de camadas da marca da instalação: BANCO acima, `.env` embaixo. */
 async function marcaResolvida(): Promise<{
-  /** A linha crua — só `EstiloDaMarca` precisa dela, para gravar o estado. */
   readonly linha: BrandingRow | null;
   readonly marca: ResolvedBranding;
 }> {
@@ -67,7 +64,6 @@ async function marcaResolvida(): Promise<{
   return { linha, marca };
 }
 
-/** Metadata dinâmica (não `export const metadata`) para a marca ser lida em RUNTIME. */
 export async function generateMetadata(): Promise<Metadata> {
   const { linha, marca } = await marcaResolvida();
   const { name } = marca;
@@ -82,7 +78,6 @@ export async function generateMetadata(): Promise<Metadata> {
     authors: [{ name }],
     keywords: ["CRM", "atendimento", "WhatsApp", "IA conversacional", "LGPD", "multi-tenant"],
     robots: { index: false, follow: false },
-    // Sem esta linha o navegador pede `/favicon.ico`, que não existe:
     icons: {
       icon: tabIcon(linha?.favicon_path),
       apple: `/app-icon/180${iconSuffix(linha?.favicon_path)}`,
@@ -91,7 +86,6 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-/** A cor da barra do navegador sai da RÉGUA, não de dois hexes redigitados aqui. */
 export const viewport: Viewport = {
   themeColor: browserBarColors(PRODUCT_SCALE),
   width: "device-width",
@@ -100,26 +94,16 @@ export const viewport: Viewport = {
   interactiveWidget: "resizes-content",
 };
 
-// Inline FOUC-prevention. Conteúdo é string literal estática (zero input do usuário),
-// portanto seguro. Lê localStorage + prefers-color-scheme antes do primeiro paint.
 const THEME_INIT_SCRIPT = `(function(){try{var s=localStorage.getItem('deskcomm-theme');var d=window.matchMedia('(prefers-color-scheme: dark)').matches;var r=(s==='dark'||s==='light')?s:((s==='system'||!s)&&d?'dark':'light');document.documentElement.setAttribute('data-theme',r);}catch(e){document.documentElement.setAttribute('data-theme','light');}})();`;
 
-/**
- * Motivos já registrados neste processo. `EstiloDaMarca` roda em TODA
- * requisição e os motivos são os mesmos até alguém mudar o `.env` — repetir o …
- */
 const motivosRegistrados = new Set<string>();
 
-/** A cor da instalação, injetada como CSS no `<head>`. */
 async function EstiloDaMarca() {
-  // `await headers()` força render dinâmico, pelo mesmo motivo do
   // `<PublicEnvScript/>`:
   await headers();
   const { linha, marca } = await marcaResolvida();
   const { css, motivos } = brandingCss(marca.cor);
 
-  // O ESTADO da recusa vai para o banco, não só para o log. Sem isto, o degrade
-  // ("o produto ficou com a cor dele") é indistinguível de "a feature nunca foi …
   void recordBrandingState(linha, fallbackReason([...marca.motivos, ...motivos]));
 
   const avisos = [
@@ -145,18 +129,11 @@ async function EstiloDaMarca() {
     logger.warn("marca da instalação: a cor configurada não foi aplicada como está", aviso);
   }
 
-  // `null` sem motivo é o caso de fábrica (nenhuma cor configurada): não há o
-  // que injetar, e o produto fica com a cor dele.
   if (!css) return null;
-  // Conteúdo derivado do `.env` do servidor e já passado pela allowlist de forma
   // de `lib/branding/css.ts`, que recusa `<` e devolve `null` em vez de string …
   return <style id="marca-instalacao" dangerouslySetInnerHTML={{ __html: css }} />;
 }
 
-/**
- * CSS visual, escopado e validado do administrador da instalação. `?sem_css=1`
- * desliga a folha para quem pediu (ver `lib/branding/without-custom-css.ts`).
- */
 async function EstiloCssPersonalizado() {
   const desligada = (await headers()).get(NO_CSS_HEADER) === "1";
   const css = await installationCustomStylesheet(desligada);
@@ -164,17 +141,13 @@ async function EstiloCssPersonalizado() {
   return <style id="marca-css-personalizado" dangerouslySetInnerHTML={{ __html: css }} />;
 }
 
-/** A marca que atravessa para o NAVEGADOR — a MESMA pilha da aba e do CSS. */
 async function MarcaNoNavegador() {
   const { marca } = await marcaResolvida();
   return <PublicEnvScript marca={{ name: marca.name, logoUrl: marca.logoUrl }} />;
 }
 
-/** A marca que os CLIENT COMPONENTS leem — a MESMA pilha, entregue por prop. */
 async function MarcaDosClientComponents({ children }: { children: React.ReactNode }) {
   const { marca } = await marcaResolvida();
-  // Só os três campos de `Branding`: `marca` carrega junto `cor`, `origens` e
-  // `motivos`, que são diagnóstico do servidor e não têm leitor no navegador …
   return (
     <InstallationBrandingProvider
       marca={{

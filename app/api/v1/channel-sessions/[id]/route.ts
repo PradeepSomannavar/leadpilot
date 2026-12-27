@@ -26,10 +26,6 @@ import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 
 export const dynamic = "force-dynamic";
 
-/**
- * What deleting this channel will do, and at what cost — so the dialog
- * can tell the truth BEFORE the click.
- */
 export interface ChannelDeletionImpact {
   /** `delete` removes the row; `archive` hides the channel and preserves everything below. */
   outcome: "delete" | "archive";
@@ -398,7 +394,6 @@ export async function DELETE(
       }
     }
 
-    // Official channel revocation: the credential disappears and the webhook URL changes, so
     // what the platform has configured on the other end is no longer valid.
     patch.meta_token_encrypted = null;
     patch.webhook_path_token = randomUUID().replace(/-/g, "");

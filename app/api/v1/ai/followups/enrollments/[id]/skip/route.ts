@@ -38,7 +38,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const t = (text: string) => translate(text, authz.user.idioma);
   const { user, org } = authz;
 
-  // A missing body is legitimate here (a single-exit node doesn't need a choice), so
   // unreadable JSON degrades to "no choice", not to 400.
   let raw: unknown = {};
   try {

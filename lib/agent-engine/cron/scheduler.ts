@@ -33,7 +33,6 @@ export interface CronJobRow {
   updated_at: Date;
 }
 
-/** Mesma disciplina do normalizeError da fila: 1ª linha truncada — PII fora do log. */
 function errMsg(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   return (message.split('\n', 1)[0] ?? '').slice(0, 300);
@@ -263,10 +262,6 @@ async function fireOneDue(
 }
 
 
-/**
- * Um tick: dispara até `batchSize` crons vencidos, um por transação (isolamento —
- * um cron podre não derruba os demais). Para quando esgota os vencidos claimáveis.
- */
 export async function tickCron(pool: pg.Pool, cfg: CronTickConfig, log: Logger): Promise<CronTickResult> {
   const result: CronTickResult = { fired: 0, retried: 0, disabled: 0, skipped: 0 };
   for (let i = 0; i < cfg.batchSize; i += 1) {

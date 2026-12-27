@@ -1,7 +1,3 @@
-/**
- * Reatividade do follow-up (Task 5.2, onda 5) — a peça que faz enrollments
- * REAGIREM a inbound, STOP/opt-out e handoff humano (abrir/fechar).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { EventRow } from "@/lib/event-log/dispatcher";
@@ -20,7 +16,6 @@ export const RESUME_GRACE_MS = 30 * 60_000;
 
 export const LIVE_STATUSES: readonly EnrollmentStatus[] = ["active", "waiting_reply", "paused_handoff"];
 
-/** O opt-out alcança o dormente também — e a pausa manual. */
 const STATUS_REACHED_BY_OPT_OUT: readonly EnrollmentStatus[] = [
   ...LIVE_STATUSES,
   "dormente",
@@ -45,12 +40,7 @@ export interface LiveEnrollmentRef {
 export interface ReactivityAdminClient {
   loadConversationContactId(orgId: string, conversationId: string): Promise<string | null>;
   loadContactBlocked(orgId: string, contactId: string): Promise<boolean>;
-  /** Spec 21 (caminho 4): o inbound de pessoal cancela tudo, como o STOP. */
   loadContactPersonal?(orgId: string, contactId: string): Promise<boolean>;
-  /**
-   * `statuses` existe só para o ramo de opt-out, que precisa alcançar o
-   * `dormente`.
-   */
   loadLiveEnrollmentsForContact(
     orgId: string,
     contactId: string,
@@ -173,10 +163,6 @@ async function moveCardToReply(
   return false;
 }
 
-/**
- * Grava o evento de auditoria (idempotente por `idempotencyKey`) e — só se
- * for a 1ª aplicação — o patch do enrollment.
- */
 async function applyStep(
   db: ReactivityAdminClient,
   orgId: string,
@@ -248,8 +234,6 @@ async function reactToInbound(
 
 
   const isPersonal = (await db.loadContactPersonal?.(row.organization_id, contactId)) ?? false;
-  // Carrega JÁ com o dormente: o ramo de opt-out abaixo precisa alcançá-lo, e
-  // uma segunda consulta só para o caso bloqueado pagaria uma ida ao banco em …
   const live = await db.loadLiveEnrollmentsForContact(
     row.organization_id,
     contactId,
@@ -262,8 +246,6 @@ async function reactToInbound(
   }
 
   if (isBlocked) {
-    // STOP/opt-out (a regex já rodou em lib/waha/ingest.ts e setou is_blocked
-    // ANTES de emitir este evento, na mesma request — ver header do arquivo). …
     const reacted = await cancelAll(db, row.organization_id, row.id, live, "opted_out", "stop_keyword", "reactivity_opted_out", clock);
     return { matched: true, reacted };
   }
@@ -466,7 +448,6 @@ export async function applyReactivityEvent(
   }
 }
 
-// Adapter de produção: `ReactivityAdminClient` sobre o `SupabaseClient` real
 // (service role) — usado por `reactivity.handler.ts` dentro da rota de cron …
 
 export function createSupabaseReactivityClient(admin: SupabaseClient): ReactivityAdminClient {

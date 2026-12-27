@@ -1,4 +1,3 @@
-/** Pool, consulta SOMENTE LEITURA e teste de conexão do MySQL. */
 import mysql from "mysql2/promise";
 import type { PoolOptions } from "mysql2/promise";
 
@@ -116,10 +115,6 @@ export interface MysqlResult<T> {
   fields: Array<{ name: string }>;
 }
 
-/**
- * Roda um SELECT dentro de `START TRANSACTION READ ONLY`, com as travas de tempo
- * refeitas neste empréstimo.
- */
 export async function queryMysql<T = Record<string, unknown>>(
   pool: PoolMysql,
   sql: string,
@@ -144,7 +139,6 @@ export async function queryMysql<T = Record<string, unknown>>(
 
 function messageHolds(err: unknown): string {
   if (err instanceof Error) {
-    // Primeira linha, truncada: o erro do driver pode citar host/porta, nunca a senha.
     return (err.message.split("\n", 1)[0] ?? "erro desconhecido").slice(0, 300);
   }
   return "erro desconhecido";

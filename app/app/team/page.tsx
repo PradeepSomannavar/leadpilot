@@ -18,7 +18,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Team" };
 
-/** As abas são endereçáveis, e isso não é conveniência. */
 const ABAS: Record<string, string> = { membros: "members", atendimento: "attendants" };
 
 export default async function TeamPage({
@@ -28,20 +27,13 @@ export default async function TeamPage({
 }) {
   const { aba } = await searchParams;
   const user = await requireAuth();
-  // Setores são módulo opcional da instalação (doc 213): desligado, a aba, o
-  // endereço `?aba=setores` e a coluna da aba Atendimento somem juntos.
   const setoresLigado = await isModuleEnabled(createAdminClient(), "setores");
   const abas = setoresLigado ? { ...ABAS, setores: "sectors" } : ABAS;
-  // Valor desconhecido cai na aba padrão em vez de deixar as duas fechadas —
-  // link velho ou digitado errado não pode devolver uma tela sem conteúdo.
   const abaInicial = abas[aba ?? ""] ?? "members";
-  // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const t = (texto: string) => translate(texto, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   const isAdmin = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   const isManager = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
-  // A porta de "criar com senha" só aparece onde a rota aceitaria (doc 310 A).
   const criaComSenha = isAdmin && (await canCreateUserWithPassword(user, createAdminClient()));
 
   return (
@@ -54,8 +46,6 @@ export default async function TeamPage({
           </p>
         </div>
         {isAdmin ? (
-          // DUAS portas para a mesma pergunta ("quem entra na equipe"), lado a
-          // lado e com peso diferente: convidar é o caminho de sempre;
           <div className="flex shrink-0 flex-wrap gap-2">
             {criaComSenha ? (
               <Button asChild variant="outline">

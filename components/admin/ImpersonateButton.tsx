@@ -57,7 +57,6 @@ export function ImpersonateButton({
         (json as { data?: { redirect_url?: string } })?.data?.redirect_url ??
         "/app/inbox";
       setOpen(false);
-      // Hard navigation so the new cookie is sent on the next request and the
       // server layout can read it to render the banner.
       notifySupportTransition();
       window.location.assign(redirectUrl);

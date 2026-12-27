@@ -120,10 +120,6 @@ export function CampaignsTable({ linhas: rows, moeda: accountCurrency, avisos: n
     [rows, criterion],
   );
 
-  /**
-   * "Only active" (#4412) filters the ALREADY SORTED list without changing the
-   * order, so checking the box keeps the selected sort order.
-   */
   const [onlyActive, setOnlyActive] = useState(false);
   const visibleRows = useMemo(
     () =>

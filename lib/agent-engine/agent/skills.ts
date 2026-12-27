@@ -287,10 +287,6 @@ export function recentInboundSignal(
   return inbounds.join(' \n ');
 }
 
-/**
- * Grava os near-misses como candidatos ao golden set (blueprint 3.3) — LINHA em
- * `golden_candidates` (migration 0428, issue #1695), não arquivo em disco:
- */
 export async function recordSkillMissCandidates(
   db: Queryable,
   trace: {

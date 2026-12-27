@@ -18,7 +18,6 @@ function DensityList({ id }: { id: DensityId }) {
     <div
       className="ds-list"
       style={{
-        // Override CSS vars locally so each panel shows its own density.
         ["--density-row-h" as string]: d.rowH,
         ["--density-gap" as string]: d.gap,
         ["--density-pad-x" as string]: d.padX,

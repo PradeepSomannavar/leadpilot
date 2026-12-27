@@ -161,7 +161,6 @@ export async function sendPendingFixedText(
               enrollmentId: payload.followup_enrollment_id,
             });
           } catch (err) {
-            // Fail-closed: não liberar sem conseguir ler o que a liberação exige.
             logger.warn("[followup] opção de envio com dono não pôde ser lida", {
               organization_id: job.organization_id,
               enrollment_id: enrollmentId,
@@ -232,7 +231,6 @@ export async function sendPendingFixedText(
         continue;
       }
 
-      // #2658-bis — O FREIO ANTI-BAN, TAMBÉM AQUI.
       const sessionOfPacing = await conversationChannel(
         admin,
         job.organization_id as string,

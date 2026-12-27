@@ -5,7 +5,6 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 
 import { LEAD_TEXT_CAPS, sanitizeLeadText } from "./sanitize-lead-text";
 
-/** O rótulo que a cascata de LGPD grava no nome do contato anonimizado. */
 export const ANONYMIZED_LABEL = "Cliente Anonimizado";
 
 export interface CaseNotice {
@@ -31,7 +30,6 @@ export interface CaseNotice {
   atualizacao?: { eventId: string; info: string; ask: string };
 }
 
-/** O primeiro token do nome — exceto no rótulo de anonimizado, que sai inteiro. */
 export function firstName(name: string | null | undefined): string | null {
   if (typeof name !== "string") return null;
   const clean = name.trim().replace(/\s+/g, " ");

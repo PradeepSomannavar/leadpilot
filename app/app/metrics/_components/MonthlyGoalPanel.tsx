@@ -1,6 +1,5 @@
 "use client";
 
-/** Meta do mês e progresso no Desempenho (issue #3025, fatia 1). */
 import { useT } from "@/hooks/i18n/useT";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,15 +24,9 @@ export type GoalState = "carregando" | "erro" | "vazio" | "ok";
 
 interface Props {
   estado: GoalState;
-  /** O 1º dia do mês da meta, como `YYYY-MM-01`; nulo quando não há meta. */
   periodo: string | null;
   metas: readonly CompanyGoal[];
-  /** manager+: mostra a porta do cadastro em Configurações. */
   podeConfigurar: boolean;
-  /**
-   * As duas parcelas do período (fatia 2, item 1, da #3602). Ausente ou
-   * `null` = nada a mostrar (resposta antiga ou leitura ainda sem o bloco).
-   */
   valores?: PeriodValues | null;
 }
 

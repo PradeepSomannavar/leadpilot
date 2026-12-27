@@ -7,7 +7,6 @@ import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** "Onde ele organiza" — o quadro de clientes. */
 export default async function PipelinePage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);

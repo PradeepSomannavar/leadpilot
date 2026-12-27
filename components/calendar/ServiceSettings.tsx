@@ -21,7 +21,6 @@ const hhmm = (m: number) => `${Math.floor(m / 60).toString().padStart(2, "0")}:$
 const minute = (s: string) => { const [h = Number.NaN, m = Number.NaN] = s.split(":").map(Number); return h * 60 + m; };
 const NEW_ROW: ServiceHours = { weekday: 1, on_date: null, timing_kind: "fixed", start_minute: 840, end_minute: null, duration_minutes: null, capacity_rule: "inherit", capacity_limit: null };
 
-/** Formulário real: salva no mesmo núcleo que serve ao operador e à IA. */
 export function ServiceConfig({ typeId, name, pessoas, onClose, onEditType }: {
   typeId: string; name: string; pessoas: Array<{ id: string; nome: string }>; onClose: () => void; onEditType?: () => void;
 }) {

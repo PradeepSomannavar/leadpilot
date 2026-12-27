@@ -14,7 +14,6 @@ export function isTeamContact(
   return normalizeTags(tagsOfContact ?? []).some((tag) => ofTeam.has(tag));
 }
 
-/** Lê a lista da equipe da organização (servidor, service role). */
 export async function readTeamTags(
   db: SupabaseClient,
   organizationId: string,

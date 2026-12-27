@@ -193,8 +193,6 @@ function wrapMcpTool(
           argsRecord.lead_id = translated;
         }
       }
-      // O que vai ao audit não é necessariamente o que vai ao handler: a tool
-      // pode declarar como tirar PII dos args (ex.: valores de filtro).
       const argsAudit = def.redigirParaAuditoria
         ? def.redigirParaAuditoria(argsRecord)
         : def.remotoExterno && def.category !== "read"
@@ -369,8 +367,6 @@ function wrapMcpTool(
         const result = await executeWrite(
           dealWriteKey(input.ctx.organizationId, def, argsRecord),
           async () => {
-            // O comando pode ter sido perdido enquanto esta escrita esperava na fila.
-            // A guarda anterior à chamada não autoriza começar um handler depois disso.
             if (def.category === "write") await guardServiceEffect();
             return def.handler(
               argsRecord as never,
@@ -379,7 +375,6 @@ function wrapMcpTool(
           },
         );
 
-        // Capture handoff signal so the runtime can short-circuit the loop.
         if (def.name === HANDOFF_TOOL_NAME) {
           input.handoffSignal.triggered = true;
           input.handoffSignal.reason = String(argsRecord.reason ?? "requested_human");
@@ -552,8 +547,6 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
         occupied,
         choices,
         {
-          // Junta de teste (ver `ServidorMcpExternoMontado.fetch`): em produção
-          // vem vazia e a saída usa o guard anti-SSRF.
           ...(input.servidorMcpExterno.fetch ? { fetch: input.servidorMcpExterno.fetch } : {}),
 
           ...(input.servidorMcpExterno.cabecalhos
@@ -587,8 +580,6 @@ export function pickToolsFromMcp(input: PickToolsInput): Record<string, Tool> {
     }
   }
 
-  // Mesma porta das remotas acima — `wrapMcpTool`, auditoria, papel, escopo —,
-  // com nomes namespaced (`<slug>__<nome>`).
   for (const assembled of input.servidoresDoAgente ?? []) {
     const occupied = new Set([...allTools.map((t) => t.name), ...Object.keys(result)]);
     const remoteInput = input.contatoDoTurno

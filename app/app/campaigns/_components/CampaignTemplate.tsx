@@ -56,10 +56,6 @@ function sourceSample(
   return `[${t(SOURCE_LABEL[source.kind])}]`;
 }
 
-/**
- * The template preview with what is known BEFORE each contact: fixed text as
- * it is, and the source name replacing the rest ("[Primeiro nome do contato]"). …
- */
 export function choicePreview(
   template: TemplateForCampaign,
   variables: Record<string, CampaignSource>,

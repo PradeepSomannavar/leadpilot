@@ -21,7 +21,6 @@ function unquote(part: string): string {
 }
 
 function privilegesOf(list: string): string[] {
-  // `SELECT (a, b)` (nível de coluna) traz vírgula dentro de parênteses.
   return list
     .replace(/\([^)]*\)/g, "")
     .split(",")
@@ -58,7 +57,6 @@ export function interpretGrants(rows: readonly string[], database: string): stri
     const databaseLocal = unquote(target[1]!).replace(/\\/g, "");
     const table = unquote(target[2]!);
     const includesSelect = all || privileges.includes("SELECT");
-    // `GRANT SELECT (colunas) ON banco.tabela` NÃO é o banco inteiro: só `*.*` e `banco.*`.
     if (includesSelect && table === "*" && (databaseLocal === "*" || databaseLocal === database)) readBroad = true;
   }
 

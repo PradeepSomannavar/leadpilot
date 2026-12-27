@@ -43,7 +43,6 @@ export interface RegistrationInput {
 }
 
 export type RegistrationResult =
-  /** `token` é o texto do segredo: vai na URL entregue AGORA e não é guardado. */
   | { ok: true; recebimento: Receipt; token: string }
   | {
       ok: false;

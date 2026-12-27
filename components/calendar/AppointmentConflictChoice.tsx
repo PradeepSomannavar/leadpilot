@@ -6,7 +6,6 @@ import { Label } from "@/components/ui/label";
 import { useT } from "@/hooks/i18n/useT";
 import { readSendChoice, type SendChoice } from "@/lib/calendar/choice-in-send";
 
-/** #3813 — AS TRÊS RESPOSTAS PARA "E SE O CONTATO TIVER HORÁRIO MARCADO?". */
 export const CALENDAR_CHOICES: Array<{
   valor: SendChoice;
   rotulo: string;
@@ -37,13 +36,8 @@ export function ExistingAppointmentChoice({
   onChange,
   disabled,
 }: {
-  /** O valor JÁ lido com `readSendChoice` — quem chama não reimplementa a leitura. */
   escolha: SendChoice;
   onChange: (escolha: SendChoice) => void;
-  /**
-   * Desligado quando o dono do envio está desligado (follow-up parado, por
-   * exemplo): oferecer a escolha ali prometeria um efeito que não acontece.
-   */
   disabled?: boolean;
 }) {
   const t = useT();
@@ -83,8 +77,4 @@ export function ExistingAppointmentChoice({
   );
 }
 
-/**
- * Reexporta a leitura para quem já importa o componente e precisa do valor
- * tolerante (a chave ausente vale `adiar`):
- */
 export { readSendChoice };

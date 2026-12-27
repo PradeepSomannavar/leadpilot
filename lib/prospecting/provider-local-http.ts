@@ -156,7 +156,6 @@ export const localHttpProvider: SearchProvider = {
   },
 };
 
-/** A régua de credencial deste provedor: o HEALTH CHECK do engine DA INSTALAÇÃO. */
 export async function validateLocalHttpCredential(_key: string): Promise<void> {
   const base = await installationEngineBase();
   const responseLocal3 = await request(base, "/api/v1/health");

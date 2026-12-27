@@ -80,7 +80,6 @@ export interface PreviewResult {
   materiais: PreviewPreparedMaterial[];
 }
 
-// ponytail: teto fixo, ~16x o maior caso medido (872 caracteres); vira knob se algum dono pedir
 export const PREVIEW_NOTES_INLINE_MAX_TOKENS = 4_000;
 
 export function previewNotesBlock(
@@ -285,10 +284,6 @@ export function applyPreviewPolicy(
   citations: () => Citation[],
   semanticClassifier?: (body: string) => Promise<NonNullable<GateContext['semanticPromise']>>,
   liveContext?: () => Partial<GateContext>,
-  /**
-   * #2490 — a `prepararFotosDoProduto` do caminho de produção, injetada pelo
-   * turno que tem banco e Storage. Sem ela o `produto_codigo` NÃO passa:
-   */
   prepareMedia?: (codeLocal3: string) => Promise<PreparedPhotos>,
 
   conferirAfirmacoes?: (candidata: string) => Promise<FactCheck>,
@@ -423,8 +418,6 @@ export function applyPreviewPolicy(
                   anexo: prepared.anexo,
                 });
               }
-              // Foto por URL (Spec 25 R4): na prévia NADA é buscado nem enviado, e a guarda de
-              // rede (C6) não roda aqui — só o formato e a procedência são conferidos, sem rede. …
               const imageUrl =
                 args && typeof args === 'object' && 'imagem_url' in args && typeof args.imagem_url === 'string'
                   ? args.imagem_url.trim()

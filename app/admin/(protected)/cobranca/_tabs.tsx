@@ -15,7 +15,6 @@ const LABEL: Record<BillingTab, string> = {
   clientes: "Clients",
 };
 
-/** Tabs for /admin/cobranca. `key` remounts when `?aba=` changes (checklist link). */
 export function BillingTabs({ inicial: initialTab, paineis: panels }: { inicial: BillingTab; paineis: Record<BillingTab, ReactNode> }) {
   const t = useT();
   return (

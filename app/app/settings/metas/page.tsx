@@ -1,4 +1,3 @@
-/** Configurações → Meta de vendas (issue #3025, fatia 1). */
 import { redirect } from "next/navigation";
 
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
@@ -17,7 +16,6 @@ export default async function SalesGoalPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  // O dono da instalação (sem modo suporte) passa; o resto precisa de manager.
   if (!(canWriteAsPlatformAdmin(user) && !user.support) && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
     redirect("/403");
   }

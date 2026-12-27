@@ -10,7 +10,6 @@ export interface GoogleConnectionState {
   customerId: string | null;
   loginCustomerId: string | null;
   conversionActionId: string | null;
-  /** Negócio ganho sem valor (0436). Ausente = `obrigatorio`. */
   modoDeValorDaVenda?: "obrigatorio" | "quando_houver" | "nunca";
   categoriaDaVenda?: string;
   enviarTelefone?: boolean;

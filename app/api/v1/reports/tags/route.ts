@@ -122,8 +122,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     );
   }
 
-  // Half-open [from, until): the end is the start of the NEXT day, so
-  // "ate=today" includes all of today's conversations.
   const window = {
     de: startOfDay(fromText, tz).toISOString(),
     ate: startOfDay(nextDay(untilText), tz).toISOString(),
@@ -215,7 +213,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   for (const row of rows) row.fatia = shareOf(row.conversas, totalAssignments);
   // The denominator is the SUM of tag assignments (a conversation with two
-  // tags counts twice), so shares total exactly 100 before rounding.
   const excedente = rows.reduce((sum, l) => sum + l.fatia, 0) - 100;
   if (excedente > 0) {
     const maior = rows.reduce((a, b) => (a.fatia >= b.fatia ? a : b));
@@ -300,7 +297,6 @@ function buildResponse(
 ) {
   return {
     // Include the measure with the number: period and time zone accompany the
-    // calculation because a number without a declared denominator cannot guide a decision (03-medida-do-proposito).
     janela: { ...window, tz },
     linhas: rows,
     total_etiquetagens: rows.reduce((sum, l) => sum + l.conversas, 0),

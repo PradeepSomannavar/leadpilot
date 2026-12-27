@@ -99,8 +99,6 @@ export async function enrollFollowupFlow(
     return { ok: false, code: "internal_error", message: "Published graph without a trigger node.", status: 500 };
   }
 
-  // Task 8.6: fixa qual agente arma este enrollment. Se o caller passou agentId,
-  // valida que é um agente DA ORG (nunca confia no body pra tenancy).
   let agentId: string | null = null;
   if (input.agentId !== undefined) {
     const { data: agent, error: agentErr } = await supabase
@@ -146,8 +144,6 @@ export async function enrollFollowupFlow(
       contact_id: contactId,
       current_node_id: triggerNode.id,
       status: "active",
-      // next_eval_at omite: default now() do banco (migration 0147). new Date()
-      // do processo fica 17–34 ms à frente e o claim `<= now()` pula o tick.
       agent_id: agentId,
       service_boundary: boundary,
       conversation_id: boundary.conversation_id,

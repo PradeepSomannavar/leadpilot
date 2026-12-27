@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * AS CATEGORIAS DE PERDA DO FUNIL (#4437) — o cadastro que a tela de Funis
- * edita: acrescentar, renomear e esconder.
- */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -16,9 +12,7 @@ import {
 } from "@/lib/schemas/leads";
 
 export interface LossCategoriesProps {
-  /** As categorias declaradas, na ordem da tela. */
   categorias: string[];
-  /** Quantos motivos usam cada categoria — a consequência de esconder. */
   emUso: Record<string, number>;
   aoMudar: (proximas: string[]) => void;
   /** Renomear categoria carrega os motivos que a usavam. */
@@ -58,10 +52,6 @@ export function LossCategories({
     aoMudar([...categorias, nome]);
   };
 
-  /**
-   * Renomear confirma no blur/Enter, não a cada tecla: a cada tecla o nome
-   * antigo deixaria de existir no meio da edição e os motivos perderiam o …
-   */
   const confirmarRenome = (de: string) => {
     const para = nomeLimpo(rascunhos[de] ?? de);
     const limpar = () => setRascunhos((atual) => {

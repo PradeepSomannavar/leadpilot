@@ -58,10 +58,6 @@ export interface ReturnTriggerDb {
     contact_id: string;
     conversation_id: string;
     current_node_id: string;
-    /**
-     * `next_eval_at` OMITIDO de propósito: o `default now()` da 0147 decide. O
-     * "agora" do processo ainda é FUTURO para o claim (now() do Postgres).
-     */
     next_eval_at?: string;
     agent_id: string | null;
   }): Promise<{ inserted: boolean; id: string | null; reason?: "stale_origin" }>;

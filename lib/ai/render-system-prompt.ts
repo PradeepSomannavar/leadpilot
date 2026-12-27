@@ -61,11 +61,10 @@ export function renderSystemPrompt(template: string, ctx: BotContext): string {
 
   const rendered = template.replace(PLACEHOLDER_RX, (match, key: string) => {
     const value = lookup(key, scope);
-    if (value === undefined) return match; // leave the {{...}} marker so debug is obvious.
+    if (value === undefined) return match; 
     return asString(value);
   });
 
-  // Always append RAG block at the end so even un-templated prompts get context.
   if (!template.includes("{{retrieved_chunks}}") && ctx.retrieved_chunks.length) {
     return `${rendered}\n\n## Base de conhecimento\n${formatRetrievedChunks(ctx)}`;
   }

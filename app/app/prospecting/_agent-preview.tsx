@@ -14,7 +14,6 @@ type PreviewResult = {
   status: string;
   stub?: boolean;
   impediments?: { code: string; message: string }[];
-  /** Não bloqueiam o teste; dizem o que impediria o envio real agora. */
   warnings?: { code: string; message: string }[];
   restrictions?: string[];
   guardrails?: {

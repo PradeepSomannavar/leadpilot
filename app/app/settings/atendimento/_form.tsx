@@ -1,5 +1,4 @@
 "use client";
-/** O formulário da tela de distribuição de atendimento (issue #144). */
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -23,18 +22,11 @@ export interface CustomerServiceConfig {
   max_retries: number;
   backoff_seconds: number;
   visibility_mode: VisibilityMode;
-  /** `null` = nunca devolve sozinho (o padrão do produto). */
   handoff_return_after_minutes: number | null;
-  /** "A conversa fica com quem atendeu" — desligado é o padrão do produto. */
   conversation_stays_with_attendant: boolean;
-  /** Minutos de silêncio da IA após resposta pelo celular. `null` = o padrão de 60. */
   manual_reply_silence_minutes: number | null;
 }
 
-/**
- * A cópia dos modos de distribuição. Exportada porque a tela por número
- * (`_channels-form.tsx`, issue #2331) precisa dos MESMOS rótulos:
- */
 export const MODE_COPY: Record<RoutingMode, { titulo: string; corpo: string }> = {
   manual: {
     titulo: "Everyone picks what they want",
@@ -53,7 +45,6 @@ export const MODE_COPY: Record<RoutingMode, { titulo: string; corpo: string }> =
   },
 };
 
-/** O TEXTO DIZ O QUE O MODO ESCONDE **E** O QUE ELE NÃO ESCONDE (issue #4381). */
 const VISIBILIDADE_COPY: Record<VisibilityMode, { titulo: string; corpo: string }> = {
   all: {
     titulo: "Everyone sees everything",
@@ -126,7 +117,6 @@ export function CustomerServiceForm({
   setoresLigado = false,
 }: {
   initial: CustomerServiceConfig;
-  /** Módulo opcional `setores` (doc 213): desligado, o modo do setor não é oferecido. */
   setoresLigado?: boolean;
 }) {
   const t = useT();
@@ -136,10 +126,6 @@ export function CustomerServiceForm({
 
   const sujo = JSON.stringify(form) !== JSON.stringify(salvo);
 
-  /**
-   * O aviso que evita o pior par de escolhas. Não é decoração: "só os seus" com
-   * distribuição manual significa que ninguém enxerga a fila para pegar, então …
-   */
   const combinacaoMorta = form.visibility_mode === "own" && form.mode === "manual";
 
   const devolveSozinho = form.handoff_return_after_minutes !== null;
@@ -309,8 +295,6 @@ export function CustomerServiceForm({
               id="handoff_return_after_minutes"
               type="number"
               min={MIN_DEADLINE_MINUTES}
-              // Teto LARGO (#3313), e só deste campo: o silêncio do celular logo
-              // abaixo continua com o teto de 24 h.
               max={MAX_RETURN_DEADLINE_MINUTES}
               value={form.handoff_return_after_minutes ?? 60}
               disabled={isPending}

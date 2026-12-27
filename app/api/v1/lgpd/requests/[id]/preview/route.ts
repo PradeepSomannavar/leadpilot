@@ -52,7 +52,6 @@ export async function GET(
   // collectExportData — read-only, never writes
   const payload = await collectExportData({
       // Resolve the data protection officer fallback HERE and inject it: the LGPD
-      // collector does not look up settings, so collection without an identifier still …
       dpoDaInstalacao: (await installationValue("LGPD_DPO_EMAIL")).valor?.trim() || null,
     organizationId: orgId,
     requestId: id,

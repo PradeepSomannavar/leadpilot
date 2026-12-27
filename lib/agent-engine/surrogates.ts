@@ -36,11 +36,9 @@ export const stageAdvancedSchema = surrogateBaseSchema.extend({
 });
 export type StageAdvanced = z.infer<typeof stageAdvancedSchema>;
 
-/** Lead pediu STOP: transição de `contacts.is_blocked` para true (irrevogável). */
 export const stopRequestedSchema = surrogateBaseSchema.extend({
   metric: z.literal('stop_requested'),
   source: z.object({
-    /** `contacts.id` do CRM cuja coluna `is_blocked` virou true. */
     crm_contact_id: z.string().uuid(),
   }),
 });

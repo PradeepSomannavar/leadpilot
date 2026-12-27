@@ -148,7 +148,6 @@ export async function createDefaultAgent(formData: FormData): Promise<CreateAgen
     agent = data;
   }
 
-  // The house rules apply to EVERY agent in the organization, so they go into
   // organization memory — the same place the Memory screen later edits — not …
   let unsavedRules: string | null = null;
   if (input.regras_da_casa) {

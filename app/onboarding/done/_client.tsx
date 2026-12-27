@@ -16,22 +16,13 @@ export function DoneClient({
 }: {
   itens: SummaryItem[];
   pecas: SystemFeature[];
-  /**
-   * Existe ao menos um agente PUBLICADO nesta organização (não-arquivado, com
-   * `published_version_id`)? É a página que lê o banco e passa — este componente …
-   */
   noAr: boolean;
 }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
   const pendentes = itens.filter((i) => !i.feito);
-  /**
-   * O passo da IA ficou de fora (pulado ou nunca feito)? Sem ele não há
-   * atendente treinado, e a frase antiga dizia "já está de pé" do mesmo jeito.
-   */
   const semIa = itens.some((i) => i.segmento === "setup-ai" && !i.feito);
 
-  /** A CONCORDÂNCIA COM A REALIDADE. */
   const titulo = noAr ? t("All set!") : t("Almost there!");
   const resumo = !noAr
     ? semIa

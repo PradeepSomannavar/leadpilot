@@ -14,10 +14,6 @@ function limitOrDefault(value: number | null, defaultValue: number): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : defaultValue;
 }
 
-/**
- * Cifra a senha para gravação. As três colunas seguem `ai_provider_credentials`
- * (AES-256-GCM).
- */
 export function encryptPassword(senha: string): {
   password_encrypted: string;
   password_iv: string;
@@ -113,7 +109,6 @@ export async function loadConnection(
       tag: byteaToBuffer(data.password_tag),
     });
   } catch {
-    // Não loga o erro do decrypt com detalhe que possa conter material da chave.
     return { ok: false, motivo: "cifra_indisponivel" };
   }
 

@@ -99,8 +99,6 @@ export async function listGroupsForNumber(
       enabled: l?.enabled ?? false,
       enabledAt: l?.enabled_at ?? null,
       presente: true,
-      // #2729: `l?.ia_responde ?? false` — grupo sem linha não tem como ter
-      // a chave ligada, e `false` é o default da coluna (0653).
       iaResponde: l?.ia_responde === true,
     };
   });
@@ -260,7 +258,6 @@ export async function setGroupAi(
   return { ia_responde: e.iaResponde };
 }
 
-/** Dependências reais. `admin` é service role: TODA consulta filtra `organization_id`. */
 export function createGroupDeps(admin: SupabaseClient): GroupDeps {
   return {
     db: {

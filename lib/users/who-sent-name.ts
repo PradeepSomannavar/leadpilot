@@ -20,11 +20,9 @@ export function shouldShowSenderName(
 }
 
 export type MessageWithSenderName = Message & {
-  /** `null` = não resolvido (sem service role, usuário removido, linha sem id). */
   sent_by_user_name: string | null;
 };
 
-/** O nome por ID DE MENSAGEM, para quem já tem o admin client na mão (#4077). */
 export async function senderNamesWith<
   T extends Pick<Message, "id" | "sent_via" | "sent_by_user_id" | "direction">,
 >(

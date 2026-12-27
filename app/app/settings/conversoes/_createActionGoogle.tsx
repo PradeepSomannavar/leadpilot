@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Botão "Criar no Google": cria a ação de conversão (tipo importação de
- * cliques) na conta da organização e devolve o ID para o campo ao lado.
- */
 import { useTransition } from "react";
 import { toast } from "sonner";
 

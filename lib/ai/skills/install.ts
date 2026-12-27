@@ -54,10 +54,6 @@ interface PlatformSkillRow {
   manifest: unknown[];
 }
 
-/**
- * Fork-on-install: copia a `skill_version` de PLATAFORMA (organization_id null,
- * resolvida pelo ponteiro de catálogo) pra uma versão nova da org, com …
- */
 export async function installPlatformSkill(
   deps: { db: pg.Pool },
   input: { organizationId: string; name: string; createdBy: string | null },

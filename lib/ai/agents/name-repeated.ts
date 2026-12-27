@@ -34,8 +34,6 @@ export function isDuplicateAgentName(error: unknown): boolean {
   const texts = errorTexts(error);
   if (texts.some((text) => text.includes(AGENT_NAME_INDEX))) return true;
 
-  // Caminho de reserva: o `details` nomeia as COLUNAS do índice vencedor —
-  // `Key (organization_id, name)=(…) already exists.`. Só casa o par
   return texts.some((text) =>
     /^Key \((organization_id, name|name, organization_id)\)=/.test(text.trim()),
   );

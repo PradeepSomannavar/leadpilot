@@ -17,10 +17,6 @@ export type ControlActivity =
   | "conversation_ai_paused";
 
 interface Entry {
-  /**
-   * Client do REQUEST — usado para ESCREVER a atividade, herdando a RLS de quem
-   * clicou.
-   */
   supabase: SupabaseClient;
   organizationId: string;
   conversationId: string;

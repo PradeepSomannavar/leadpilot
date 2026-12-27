@@ -1,7 +1,3 @@
-/**
- * PATCH /api/v1/admin/cobranca/planos/[id] — edit, mark as the sign-up plan,
- * archive, or unarchive (reseller billing spec §2.2, §7g).
- */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";

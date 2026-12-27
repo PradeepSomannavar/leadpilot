@@ -94,7 +94,6 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
 
 
 
-  // Source-inspected names are declared in motivo-de-parada-tem-frase.test.ts.
   const guarda = checkContactGuards(ctx);
   if (!guarda.ok) return { type: TYPE, status: "skipped", detail: { reason: guarda.reason } };
   const contact = guarda.contact;

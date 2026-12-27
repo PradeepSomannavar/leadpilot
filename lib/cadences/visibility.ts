@@ -1,8 +1,4 @@
 
-/**
- * A sessão enxerga este negócio? Lido pelo client da SESSÃO: a RLS de
- * `crm_leads` (`fn_can_view_lead`) decide, como nas rotas de negócio.
- */
 import { createClient } from "@/lib/supabase/server";
 
 export async function visibleDeal(orgId: string, leadId: string): Promise<boolean | "erro"> {

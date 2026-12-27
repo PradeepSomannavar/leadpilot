@@ -12,10 +12,6 @@ export interface CredentialRow {
   created_at: string;
 }
 
-/**
- * A credencial do provedor da ORIGEM do Jev, ativa e validada, mais recente.
- * Chave colada e ainda não conferida não conta: ela não sai para a rede.
- */
 export function credentialInUseByJev<T extends CredentialRow>(
   rows: readonly T[],
   origin: JevSource = DEFAULT_SOURCE,

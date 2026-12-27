@@ -108,7 +108,6 @@ export function otherSystemFeatures(): SystemFeature[] {
   const byHref = new Map(NAV_DESTINATIONS.map((d) => [d.href as string, d]));
   return CURATION.flatMap((c) => {
     const d = byHref.get(c.href);
-    // Destino que saiu do registro não vira card órfão apontando para o vazio.
     if (!d) return [];
     return [
       {

@@ -24,7 +24,6 @@ export async function aiAgentName(
     if (error) {
       logger.warn("[assinatura] nome do agente não lido — assinatura cai no nome da IA", {
         organization_id: organizationId,
-        // Só o código/erro do banco: nome de agente é da organização, mas o
 
         error: error.message.slice(0, 200),
       });

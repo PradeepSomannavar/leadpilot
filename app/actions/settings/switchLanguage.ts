@@ -48,7 +48,6 @@ export async function changeLanguage(
     metadata: { locale: idioma, origem: "seletor_do_topo" },
   });
 
-  // The whole layout reads `user.idioma`; without revalidation, the next navigation
   // would still render in the previous language.
   revalidatePath("/app", "layout");
   return { ok: true };

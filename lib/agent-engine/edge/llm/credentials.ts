@@ -1,7 +1,3 @@
-/**
- * Config LLM por org, pós-fusão (PORT-NOTES): a credencial BYOK vive em
- * `ai_provider_credentials` do CRM (AES-256-GCM via lib/crypto/aes_gcm — colunas …
- */
 import type pg from 'pg';
 
 import { readCodexLoginRenewingIfDue } from '@/lib/ai/credentials/login-codex';
@@ -75,7 +71,6 @@ export function llmEdgeConfigFromEnv(env: {
   };
 }
 
-/** Org sem credencial LLM utilizável — erro tipado, mensagem sem valores (credencial fora). */
 export class LlmNotConfiguredError extends Error {
   override readonly name = 'llm_not_configured';
   constructor() {
@@ -166,10 +161,6 @@ function databaseCause(err: unknown): string {
   return `${typeof code === 'string' ? code : 'sem_sqlstate'}: ${text}`.slice(0, 300);
 }
 
-/**
- * Resolve a config LLM da org: knobs de organizations.settings->'llm' + credencial
- * BYOK mais recente ativa/validada de ai_provider_credentials (decifrada com …
- */
 
 export interface LlmResolveOverride {
   provider?: string;
@@ -244,8 +235,6 @@ export async function resolveOrgLlmConfig(
     });
   }
 
-  // Credencial: a ESCOLHIDA na versão publicada quando houver (ainda exigindo
-  // ativa+validada — publish valida, mas a credencial pode ser revogada depois) …
   const { rows: credRows } = override?.credentialId
     ? await db.query<{
         id: string;

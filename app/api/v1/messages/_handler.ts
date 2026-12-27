@@ -152,8 +152,6 @@ export function messageSource(actor: Actor): "user" | "ai" | "automation" | "sys
   // The rule fires, but doesn't always WRITE. The "Message written by AI" action
   // sends text from a published agent with this same actor, and the #652 decision …
   if (actor.type === "webhook_source") {
-    // Both return values are LITERALS on purpose: `rotulo-de-origem-tem-emissor`
-    // reads this function's body and counts every returned literal as a sender, so …
     if (actor.textoEscritoPelaIA) return "ai";
     return "automation";
   }
@@ -797,7 +795,6 @@ export async function sendMessageHandler(
   // The BUTTONS the model sends to the customer, stored on the row itself:
   const { [TEMPLATE_BUTTONS_KEY]: _customerButtons, ...metadataDeEntrada } = input.metadata ?? {};
   // The name the PERSON gave the file (#4457). The bucket path is born as
-  // `out-<uuid>.<ext>`, so it has no readable name;
   const originalAttachmentName = input.media_storage_path
     ? cleanFilename(input.media_filename)
     : safeFilename(input.media_filename);
@@ -828,7 +825,6 @@ export async function sendMessageHandler(
     media_mime: input.media_mime ?? null,
     media_storage_path: input.media_storage_path ?? null,
     media_size_bytes: input.media_size_bytes ?? null,
-    // Phase 6a of the voice plan: the ORIGINAL text of a voice note, so the
     // thread stays readable after `body` stopped being what the …
     ...(ctx.aiVoiceDerivedText
       ? { media_derived_text: ctx.aiVoiceDerivedText, media_derived_status: "ready" }
@@ -1359,7 +1355,6 @@ export async function sendMessageHandler(
   await supabase.from("conversations").update(conversationUpdate).eq("id", c.id);
 
   // CRM sending doesn't call `fn_mark_conversation_message` — stamp the
-  // contact here so /app/contacts reflects the reply (migration 0162).
   void supabase
     .from("contacts")
     .update({ last_activity_at: now })

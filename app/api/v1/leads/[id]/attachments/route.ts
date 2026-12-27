@@ -239,7 +239,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
 
   if (insertError || !inserted) {
     logger.error("[leads/attachments] insert falhou", { detalhe: insertError?.message, requestId });
-        // Tries to clean up the uploaded file so it doesn't leave Storage junk.
     await admin.storage.from(BUCKET).remove([storagePath]).catch(() => null);
     return fail("internal_error", t("Failed to record the attachment in the database."), 500, { requestId });
   }

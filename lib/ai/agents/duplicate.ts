@@ -111,10 +111,6 @@ export async function pickSourceVersion(
 
 const AGENT_NAME_CAP = 120;
 
-/**
- * Nome da cópia, LIVRE na organização. `ai_agents` tem `unique
- * (organization_id, name)`:
- */
 export function availableAgentName(original: string, occupied: Iterable<string>): string {
   return copyName(original, occupied, { teto: AGENT_NAME_CAP, raizVazia: "Agent" });
 }
@@ -166,8 +162,6 @@ export async function duplicateAgentWithVersion(
     return { ok: false, error: "no_version_to_duplicate" };
   }
 
-  // Nomes já usados NESTA organização: o índice é `unique (organization_id,
-  // name)`, então outra organização com o mesmo nome não concorre.
   const availableName = async (alsoOccupied: string[] = []): Promise<string> => {
     const { data: occupiedNames } = await admin
       .from("ai_agents")

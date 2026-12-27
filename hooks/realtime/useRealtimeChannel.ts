@@ -29,7 +29,6 @@ export function useRealtimeChannel(opts: UseRealtimeChannelOpts): {
 } {
   const { name, postgresChanges, broadcast, onChange, enabled = true } = opts;
 
-  // ref makes onChange identity-stable so changing handler doesn't re-subscribe
   const onChangeRef = useRef(onChange);
   useEffect(() => {
     onChangeRef.current = onChange;

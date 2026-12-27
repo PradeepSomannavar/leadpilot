@@ -1,6 +1,5 @@
 "use client";
 
-/** O formulário da conexão com o Google Ads. */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -47,12 +46,9 @@ export function GoogleConversionsForm({
   podeCriarAcao = false,
 }: {
   estado: GoogleConnectionState;
-  /** Developer token na instalação — libera "Criar no Google". */
   podeCriarAcao?: boolean;
   idioma: Idioma;
-  /** A instalação tem as três variáveis do Google Ads? Ver `config.ts`. */
   configurado: boolean;
-  /** O que falta, PELO NOME — para a tela dizer em vez de só esconder o botão. */
   falta: string[];
   dataManagerConfigurado?: boolean;
 }) {
@@ -101,10 +97,6 @@ export function GoogleConversionsForm({
     });
   }
 
-  /*
-   * Sem as credenciais da INSTALAÇÃO, o botão não existe — mesmo quando a
-   * organização já conectou antes:
-   */
   if (!configurado) {
     return (
       <Card className="p-6" data-testid="google-ads-nao-configurado">

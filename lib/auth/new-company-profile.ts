@@ -4,7 +4,6 @@ import { normalizeLanguage, parseAcceptLanguage, type Idioma } from "@/lib/i18n/
 import { SUPPORTED_CURRENCIES, type SupportedCurrency } from "@/lib/money";
 import { OFFERED_TIME_ZONES, validTimeZone } from "@/lib/time/time-zones";
 
-/** As pistas que o cadastro tem de quem está chegando. Todas não confiáveis. */
 export interface SignupHints {
 
   idioma?: string | null;

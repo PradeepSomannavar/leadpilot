@@ -29,15 +29,7 @@ interface Props {
   aoAlternarConcluida: (tarefa: Task) => Promise<unknown>;
   aoEditar: (tarefa: Task) => void;
   aoApagar: (tarefa: Task) => Promise<unknown>;
-  /**
-   * Mostrar de qual negócio é cada tarefa, com o atalho para ele. A tela de
-   * Tarefas mostra;
-   */
   mostrarNegocio?: boolean;
-  /**
-   * O setor de cada responsável, para o chip da tarefa. Quem monta é a tela de
-   * Tarefas, que já busca setores e equipe — e só com o módulo opcional ligado …
-   */
   setorDoResponsavel?: ReadonlyMap<string, Sector>;
 }
 
@@ -57,7 +49,6 @@ function Linha({
   aoEditar: (t: Task) => void;
   aoApagar: (t: Task) => Promise<unknown>;
   mostrarNegocio: boolean;
-  /** Já resolvido por quem monta a lista; `null` = sem responsável conhecido. */
   nomeDoResponsavel: string | null;
   setor?: Sector | null;
 }) {
@@ -101,7 +92,6 @@ function Linha({
         disabled={ocupada || !podeEditar}
         onClick={() => comBloqueio(() => aoAlternarConcluida(tarefa))}
         className={cn(
-          // O `before` estende a área de toque a 44px sem crescer o desenho de 16px.
           "relative mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-md border transition-colors pointer-coarse:before:absolute pointer-coarse:before:-inset-3.5 pointer-coarse:before:content-['']",
           encerrada
             ? "border-primary bg-primary text-primary-foreground"
@@ -183,8 +173,6 @@ function Linha({
       </div>
 
       {podeEditar ? (
-        // Escondidas até o hover SÓ onde existe hover: no toque elas ficavam
-        // invisíveis. Mesma regra de `components/kanban/KanbanCardActions.tsx`.
         <div className="flex shrink-0 items-center gap-1 transition-opacity focus-within:opacity-100 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100">
           <Button
             variant="ghost"
@@ -241,8 +229,6 @@ export function TaskList({
   const t = useT();
   const usuario = useUser();
   const grupos = groupByDueDate(tarefas);
-  // Os nomes vêm da lista de responsáveis, que é `agent`+ na rota: para quem só
-  // lê, a consulta nem sai e a linha fica sem o nome — nunca com um id cru.
   const membros = useAssignableMembers(podeEditar);
   const nomes = new Map((membros.data ?? []).map((m) => [m.user_id, m.full_name]));
 

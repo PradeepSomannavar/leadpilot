@@ -1,7 +1,3 @@
-/**
- * Capacidades do pacote "Aprender e evoluir" — o acervo da empresa e a memoria
- * da organizacao.
- */
 import { z } from "zod";
 
 import {
@@ -17,10 +13,6 @@ import type { McpToolDefinition } from "../types";
 const searchInputShape = {
   pergunta: z.string().trim().min(1).describe("What you want to know, in natural language."),
   quantidade: z.number().int().min(1).max(10).optional().default(5),
-  /**
-   * So e necessario quando quem chama NAO e um agente (ex: cliente MCP externo
-   * operado por uma pessoa). Agente nenhum precisa informar: ele e o proprio.
-   */
   assistente_id: z.string().uuid().optional(),
 };
 
@@ -46,7 +38,6 @@ export const crmSearchKnowledge: McpToolDefinition<typeof searchInputShape> = {
 
     const sources = await resolveAgentKnowledgeCollection(ctx.supabase, ctx.organizationId, agentId);
     if (sources.length === 0) {
-      // Nao e erro: e um estado legitimo e acionavel — o assistente ainda nao
       // tem material publicado.
       return {
         trechos: [],
@@ -104,7 +95,6 @@ export const crmListKnowledgeSources: McpToolDefinition<typeof listMaterialsInpu
   },
 };
 
-// propostas de melhoria (flywheel) — LEITURA. A IA não aprova a si mesma.
 
 const proposalsInputShape = {
   limite: z.number().int().min(1).max(20).optional().default(10),
@@ -131,7 +121,6 @@ export const crmListImprovementProposals: McpToolDefinition<typeof proposalsInpu
   },
 };
 
-// memória da organização
 
 const readMemoryInputShape = {
   limite: z.number().int().min(1).max(50).optional().default(20),
@@ -146,8 +135,6 @@ export const crmGetOrgMemory: McpToolDefinition<typeof readMemoryInputShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (input, ctx) => {
-    // #2369 — o prazo é decidido no fuso da ORGANIZAÇÃO (`dataIsoNoFuso`, a régua
-    // de D8), e não em `new Date().toISOString()`:
     const today = isoDateInTimeZone(new Date(), await organizationTimeZone(ctx.supabase, ctx.organizationId));
     const { data, error } = await ctx.supabase
       .from("org_memory_entries")
@@ -166,10 +153,6 @@ export const crmGetOrgMemory: McpToolDefinition<typeof readMemoryInputShape> = {
 const storeMemoryInputShape = {
   titulo: z.string().trim().min(3).max(200),
   corpo: z.string().trim().min(10).max(4000),
-  /**
-   * #2369 — último dia em que a anotação vale (`YYYY-MM-DD` no fuso da
-   * organização).
-   */
   valido_ate: z.string().date().optional(),
 };
 
@@ -180,7 +163,6 @@ export const crmSaveOrgMemory: McpToolDefinition<typeof storeMemoryInputShape> =
   inputSchema: storeMemoryInputShape,
   category: "write",
   // `ai_operator`: a rota equivalente (`ai/memory/entries` POST) exige `manager`
-  // — um atendente humano não escreve política da empresa pela tela, e a IA não …
   requiresRole: "ai_operator",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {

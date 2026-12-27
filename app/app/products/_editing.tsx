@@ -18,7 +18,6 @@ import type { Product } from "@/lib/schemas/products";
 
 import { CatalogProductAiPresentation } from "./_presentation-ai";
 
-/** O FORMULÁRIO DE EDIÇÃO — o que a tela nunca teve. */
 export function ProductEditor({
   produto,
   urlsDasFotos,

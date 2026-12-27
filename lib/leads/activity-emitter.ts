@@ -24,7 +24,6 @@ export interface EmitLeadActivityInput {
   sourceModule: string;
   sourceId?: string | null;
   actor: Actor;
-  /** O PORQUÊ, legível por humano. Sem PII: aparece na tela e no export LGPD. */
   reason: string;
 
   evidence?: ActivityEvidence | null;
@@ -96,8 +95,6 @@ export function actorForActivity(actor: Actor): {
     return { kind: "user", userId: actor.id, agentId: null };
   }
   if (actor.type === "ai_agent") {
-    // ⚠️ `agent_id`, NUNCA `id`. `id` carrega o run (ou o token, ou a string
-    // 'agent-engine') dependendo de quem chamou, e `actor_agent_id` tem FK para …
     return { kind: "ai", userId: null, agentId: actor.agent_id ?? null };
   }
 

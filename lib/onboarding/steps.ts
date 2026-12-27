@@ -38,7 +38,6 @@ export const STEPS: readonly OnboardingStep[] = [
   },
   {
     segmento: "connect-whatsapp",
-    // O telefone é a primeira peça concreta do funcionário, e é o passo que
 
     rotulo: "Its phone number",
     existe: () => true,

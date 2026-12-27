@@ -2,7 +2,6 @@
 import { TOOL_CATALOG, catalogEntry } from '@/lib/mcp/tools/catalog';
 import { CHANNEL_CAPABILITIES } from '@/lib/channels/capabilities';
 
-/** Categoria da regra que pegou o termo — vai ao trace (rótulo nosso, nunca o corpo). */
 export type LeakCategory = 'snake_case' | 'tool' | 'papel' | 'arquitetura' | 'erro_cru';
 
 export interface InternalLeak {
@@ -40,10 +39,6 @@ const CHANNEL_PROVIDERS = Object.keys(CHANNEL_CAPABILITIES);
 
 const ROLE_WORDS = ['manager', 'insufficient', 'requiresrole', 'scope'] as const;
 
-/**
- * `admin` saiu da alternação simples acima porque as regras de texto rodam sobre o CORPO
- * INTEIRO — sem a proteção por token que a regra (A) tem. Resultado medido:
- */
 const RE_ADMIN = /(?<![\w@.])admins?\b(?!@|\.[a-z])/g;
 
 

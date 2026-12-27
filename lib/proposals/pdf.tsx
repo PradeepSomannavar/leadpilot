@@ -20,17 +20,12 @@ interface ItemPdf {
   quantidade: number;
   precoUnitarioCents: number;
   descontoCents: number;
-  /** D6 — imagem do produto de catálogo (já é URL resolvida). Ausente/null: sem foto, layout fecha sem buraco. */
   imagemUrl?: string | null;
 }
 export interface ProposalPdfInput {
   titulo: string; numero: number | null; ano: number | null; versao: number;
   condicoes: string | null; validUntil: string | null;
   itens: ItemPdf[]; totalCents: number; moeda: string;
-  /**
-   * D6 — SÓ a organização (nunca instalação/revendedor). `logoUrl` já é uma
-   * URL pronta para <Image> (data:
-   */
   marca: { app_name: string | null; accent_hex: string | null; logoUrl: string | null };
   destinatario: { nome: string; email: string | null; telefone: string | null };
 }

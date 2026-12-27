@@ -25,17 +25,10 @@ import { OFFERED_TIME_ZONES } from "@/lib/time/time-zones";
 
 interface Props {
   initial: TenantInput;
-  /**
-   * Quem grava. Padrão: a server action do próprio tenant (Configurações ›
-   * Empresa). A gestão de tenants do admin da plataforma passa a rota dela —
-   * mesmos campos, mesma validação, outra autoridade.
-   */
   onSave?: (dados: TenantInput) => Promise<{ ok: true } | { ok: false; error: string }>;
-  /** Chamado depois de gravar com sucesso (ex.: fechar o diálogo do admin). */
   onSaved?: () => void;
 }
 
-// A mesma lista de toda tela de fuso — ver `lib/time/time-zones.ts`.
 const TIMEZONES = OFFERED_TIME_ZONES.map((f) => f.codigo);
 
 export function TenantForm({ initial, onSave, onSaved }: Props) {
@@ -43,10 +36,6 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
   const [form, setForm] = useState<TenantInput>(initial);
   const [isPending, startTransition] = useTransition();
 
-  // O rótulo do nome legal e do número da empresa vem do PERFIL DO PAÍS
-  // (issue #1946, item 4): a mesma troca de país que muda o documento do
-  // contato muda estes dois rótulos. Escrevê-los aqui em duro mostrava
-  // "Razão social"/"CNPJ" para uma organização em Portugal.
   const perfil = countryProfile(form.country);
 
   function set<K extends keyof TenantInput>(key: K, value: TenantInput[K]) {
@@ -170,11 +159,6 @@ export function TenantForm({ initial, onSave, onSaved }: Props) {
             <Select
               value={form.country ?? "BR"}
               onValueChange={(v) => {
-                // Escolher o país SUGERE o fuso dele (issue #2347, item 4): uma
-                // organização de Portugal que nunca trocou o fuso ficava com o
-                // `America/Sao_Paulo` do padrão e mandava ao titular datas em
-                // GMT-3. A sugestão entra no campo logo acima — e quem quiser
-                // outro fuso ainda pode recusá-la, que é só trocar ali.
                 const sugerido = countryProfile(v).fusoDoSugerido;
                 setForm((f) => ({ ...f, country: v, timezone: sugerido }));
               }}

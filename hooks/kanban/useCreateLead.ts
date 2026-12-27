@@ -5,7 +5,6 @@ import { showApiError } from "@/components/feedback/ApiErrorToast";
 import type { Lead } from "@/lib/types/leads";
 import type { CreateLeadInput } from "@/lib/schemas/leads";
 
-/** O envelope da criação (issue #1751). */
 export interface CreateLeadResponse {
   data: Lead;
   meta?: {

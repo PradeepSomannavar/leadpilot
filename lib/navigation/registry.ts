@@ -107,10 +107,8 @@ export const NAV_DESTINATIONS: NavDestination[] = NAV_CATALOG.map((d) => ({
   ...d,
   icon: ICONS[d.icon],
 }));
-/** Único ponto de decisão de permissão da navegação. */
 export { canSee } from "./interface";
 
-/** Projeção do sidebar: só o uso diário, agrupado, sem grupo vazio. */
 export function sidebarGroups(
   isPlatformAdmin: boolean,
   role: Role | null,

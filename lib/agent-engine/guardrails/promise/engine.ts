@@ -17,7 +17,6 @@ export interface PromiseDecision {
   code?: string;
 
   reason?: string;
-  /** detectado vs permitido para o trace de auditoria (números, nunca o corpo — sem PII). */
   detail?: Record<string, string | number>;
 }
 

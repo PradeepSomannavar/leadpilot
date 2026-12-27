@@ -18,8 +18,6 @@ export default async function ConnectWhatsappPage() {
 
   const wahaConfigured = getWahaClient() !== null;
 
-  // Receber pelo canal oficial exige DOIS segredos, não um — a regra e o porquê
-  // moram em `lib/channels/meta/webhook.ts`, ao lado de quem os consome.
   const oficialPodeReceber = metaCanReceive(await metaAppSources());
   // We don't try to start the session at SSR — client kicks off the call
   // (and shows graceful banner if WAHA is not reachable).

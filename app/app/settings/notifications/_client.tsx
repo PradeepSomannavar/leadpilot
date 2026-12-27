@@ -44,9 +44,7 @@ export function NotificationPrefsClient() {
   const prefs = useSyncExternalStore(subscribeToPrefs, getPrefsSnapshot, getServerPrefsSnapshot);
   const denied = permission === "denied";
   const unsupported = permission === "unsupported";
-  // A inscrição que não pegou (issues #3116 e #3164). `null` = nada a dizer.
   const [recusaDoPush, setRecusaDoPush] = useState<PushSubscriptionResult | null>(null);
-  // A linha cujo interruptor produziu a recusa: a frase aparece embaixo dela.
   const [linhaDaRecusa, setLinhaDaRecusa] = useState<NotifyCategory>("message");
 
   /** A FRASE, POR CAUSA (issue #3164). */
@@ -87,8 +85,6 @@ export function NotificationPrefsClient() {
     }
     const prefsNovas = saveChannel(category, channel, on);
     if (channel !== "push") return;
-    // Cada tipo é um interruptor próprio. O aparelho só sai do push quando
-    // todos estão desligados;
     if (!isAnyPushEnabled(prefsNovas)) {
       setRecusaDoPush(null);
       await endPushOnThisDevice();
@@ -96,8 +92,6 @@ export function NotificationPrefsClient() {
     }
     const resultado = await syncPushSubscription();
     setLinhaDaRecusa(category);
-    // ⚠️ DIZER e DESLIGAR são decisões separadas (#3157). Quem decide se o
-    // interruptor volta a desligar é `pushNaoEntrega`, pela CAUSA:
     if (on && pushDoesNotDeliver(resultado)) saveChannel(category, "push", false);
     setRecusaDoPush(resultado && textoDaInscricao(resultado) ? resultado : null);
   }
@@ -153,7 +147,6 @@ export function NotificationPrefsClient() {
               </td>
               <td className="px-4 py-3 text-center">
                 {MOBILE_ONLY.has(cat) ? (
-                  // Dentro do app este aviso é o da Central, com som próprio.
                   <span className="text-muted-foreground" title={t("Inside the app, this alert shows up in the Alerts center.")}>
                     —
                   </span>

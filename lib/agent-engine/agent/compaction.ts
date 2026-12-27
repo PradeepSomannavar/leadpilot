@@ -142,8 +142,6 @@ async function runFlush(
   try {
     notes = flushOutputSchema.parse(extractJson(call.result.text)).notes;
   } catch {
-    // Aux batch malformado NÃO é incidente do turno: loga sem PII e segue (a compaction
-    // ainda roda; a memória durável simplesmente não ganha notas neste turno).
     deps.log.warn(
       'flush pré-compaction: saída do modelo auxiliar sem JSON de notas — nenhuma nota gravada',
     );
@@ -163,7 +161,6 @@ async function runFlush(
       note,
     );
     if (!res.ok) {
-      // ponytail: hard cap do índice (F3-05) no flush automático — loga LOUD e segue
       // (best-effort).
       deps.log.warn('flush pré-compaction: nota durável recusada pelo cap do índice de notas', {
         code: res.error.code,

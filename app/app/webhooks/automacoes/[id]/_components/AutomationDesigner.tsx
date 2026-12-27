@@ -10,10 +10,6 @@ import { useAutomationRules } from "@/hooks/webhooks/useAutomationRules";
 
 import { AutomationCanvas } from "./AutomationCanvas";
 
-/**
- * O designer de automações (fase 1): abre uma automação gravada — ou uma nova,
- * com `id = "nova"` — no canvas.
- */
 export function AutomationDesigner({ id }: { id: string }) {
   const t = useT();
   const nova = id === "nova";
@@ -29,8 +25,6 @@ export function AutomationDesigner({ id }: { id: string }) {
   }
 
   const regra = nova ? null : (data?.data.find((r) => r.id === id) ?? null);
-  // A lista pode estar sendo recarregada (logo depois de criar, por exemplo):
-  // "não existe" só depois de a resposta chegar.
   if (!nova && !regra && isFetching) {
     return (
       <div className="flex h-full flex-col gap-3 p-4">

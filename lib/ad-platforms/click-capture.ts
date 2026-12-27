@@ -1,13 +1,8 @@
-/**
- * O token curto do clique — o pedaço que é IGUAL em toda captura, e por isso
- * mora um degrau acima de `google/` e de `meta/`.
- */
 import { randomInt } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
 
-// Sem 0/O/1/I/L: são os pares que mais se confundem ao reler — o token nunca é
 
 const ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
 const SIZE_OF_TOKEN = 6;
@@ -19,10 +14,6 @@ export type ClickRefTable = "google_ads_click_refs" | "meta_ads_click_refs";
 
 export const REF_PATTERN = /\[ref:([2-9A-HJ-NP-Z]{6})\]/;
 
-/**
- * O mesmo `[ref:XXXXXX]` pode, em tese, existir nas duas tabelas da mesma
- * organização. Cada lado procura na PRÓPRIA tabela, e é isso:
- */
 
 function generateToken(): string {
   let token = "";
@@ -36,10 +27,6 @@ export interface CreatedClickRef {
   token: string;
 }
 
-/**
- * Grava uma linha de clique com token único. Colisão é praticamente impossível
- * (32^6 ≈ 1 bilhão de combinações por organização), mas as tabelas têm índice …
- */
 export async function createClickRef(
   admin: SupabaseClient,
   table: ClickRefTable,
@@ -55,7 +42,6 @@ export async function createClickRef(
     });
     if (!error) return { token };
 
-    // de novo com outro token — é falha de rede/schema, não de sorte.
     if (error.code !== "23505") {
       logger.error("[plataformas-de-anuncio.captura-de-clique] insert falhou", {
         tabela: table,

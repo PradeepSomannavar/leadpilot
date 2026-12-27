@@ -13,7 +13,6 @@ export function CalendarEntry({
   const router = useRouter();
   const contact = params.get("contato");
   const conversation = params.get("conversa");
-  // ⚠️ SEMPRE avisa, inclusive quando a rota NÃO traz contexto.
   useEffect(() => {
     onContext(contact ?? "", conversation ?? "");
   }, [contact, conversation, onContext]);

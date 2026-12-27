@@ -22,10 +22,6 @@ type Enrollment = PushSubRow & { user_id: string };
 
 const NOTHING = { sent: 0, gone: 0 } as const;
 
-/**
- * Quem tem vínculo ativo na organização — e, com `papelMinimo`, o papel que o
- * alcança. `null` quando a leitura falha: ninguém recebe.
- */
 async function activeMembers(
   admin: Admin,
   organizationId: string,
@@ -46,10 +42,6 @@ async function activeMembers(
   );
 }
 
-/**
- * As inscrições da organização que calaram este tipo de aviso
- * (`push_subscriptions.tipos_calados`).
- */
 async function enrollmentsThatSilenced(
   admin: Admin,
   organizationId: string,
@@ -67,10 +59,6 @@ async function enrollmentsThatSilenced(
   return new Set(((data ?? []) as Array<{ id: string }>).map((l) => l.id));
 }
 
-/**
- * O FUNIL: todo push do produto sai daqui, e só daqui (vigiado por
- * `tests/unit/push-exits-only-through-pipeline.test.ts`).
- */
 async function sendAtEnrollments(
   admin: Admin,
   organizationId: string,
@@ -128,7 +116,6 @@ export type PushDestination = {
   excetoUsuario?: string;
 };
 
-/** Push às inscrições da organização — ou só às de `soUsuario`/`soUsuarios` (sem as de `excetoUsuario`), e só a quem alcança `papelMinimo`. */
 export async function sendOrgPush(
   organizationId: string,
   payload: PushPayload,
@@ -148,8 +135,6 @@ export async function sendOrgPush(
     logger.warn("push_subscriptions_list_failed", { detail: error.message });
     return NOTHING;
   }
-  // `excetoUsuario` existe para não repetir o aviso a quem já recebeu um texto
-  // PRÓPRIO no mesmo evento (o dono do negócio ganho, que tem a soma dele).
   const rowsLocal = who.excetoUsuario
     ? ((data ?? []) as Enrollment[]).filter((l) => l.user_id !== who.excetoUsuario)
     : ((data ?? []) as Enrollment[]);
@@ -164,7 +149,6 @@ export async function sendPushToUser(
   return sendOrgPush(organizationId, payload, { soUsuario: userId });
 }
 
-/** Push de mensagem recebida: só às inscrições de quem PODE VER a conversa. */
 export async function sendPushToConversationViewers(
   organizationId: string,
   conversationId: string,
@@ -181,29 +165,19 @@ export async function sendPushToConversationViewers(
     logger.warn("push_subscriptions_visible_list_failed", { detail: error.message });
     return NOTHING;
   }
-  // O admin client não é tipado pelo schema: a forma vem de `lib/database.types.ts`.
   const visible: Enrollment[] = data ?? [];
   const rowsLocal = visible.filter((l) => !onlyUsers || onlyUsers.includes(l.user_id));
   return sendAtEnrollments(admin, organizationId, rowsLocal, payload);
 }
 
-/** A inscrição de quem vê o negócio, com a LARGURA do que a pessoa vê. */
 type broadEnrollment = Enrollment & { ampla: boolean };
 
-/**
- * Os textos do push da etapa que avisa, um por régua de visibilidade — o mesmo
- * aviso, com o número que cada pessoa veria na tela.
- */
 export type StageTexts = {
-  /** Quem vê a organização inteira (gestão): o valor e a soma do dia. */
   ampla: PushPayload;
-  /** Quem vê só a própria carteira: o valor, sem a soma do dia — ela é da organização. */
   daCarteira: PushPayload;
-  /** Quem NÃO vê o negócio: a frase de antes, sem valor nenhum. */
   semValor: PushPayload;
 };
 
-/** Push da etapa que avisa, decidido por DESTINATÁRIO (#3981). */
 export async function sendStagePushToDealViewers(
   organizationId: string,
   leadId: string,
@@ -236,15 +210,11 @@ export async function sendStagePushToDealViewers(
     roleMinimum,
   );
 
-  // O resto da audiência: quem não vê o negócio. A lista sai da MESMA tabela de
-  // inscrições e é só o complemento de quem viu — nunca uma segunda régua.
   const { data: all, error: errorOfList } = await admin
     .from("push_subscriptions")
     .select("id, user_id, endpoint, p256dh, auth")
     .eq("organization_id", organizationId);
   if (errorOfList) {
-    // Sem saber quem sobrou, o aviso não sai para eles — a direção segura é a
-    // que não manda valor a ninguém; os de cima já receberam o texto certo.
     logger.warn("push_subscriptions_list_failed", { detail: errorOfList.message });
     return { sent: ofManagement.sent + ofPortfolio.sent, gone: ofManagement.gone + ofPortfolio.gone };
   }

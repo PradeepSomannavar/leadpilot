@@ -44,11 +44,9 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   // not counted anywhere — same limit used by sibling routes …
   const writeLimit = await tokenWriteLimit(authz, "conversation_media", requestId);
   if (writeLimit) return writeLimit;
-  // The token branch has no user language, so use the product default.
   const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // Get the client from `authz`, not `createClient()`: the token branch has NO
-  // session cookie, so a session client would be anonymous and RLS would return …
   const supabase = authz.supabase;
 
   // RLS (in the session branch) plus an explicit filter: the conversation must belong to the active organization.
@@ -61,7 +59,6 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (conversationError) return fail("internal_error", t("Error validating conversation."), 500, { requestId });
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  // DoS guard: the body never exceeds the limit, even without Content-Length.
   // Allow 1 MB for multipart overhead; file.size remains the authoritative check.
   const boundedBody = await readSizeLimitedBody(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,

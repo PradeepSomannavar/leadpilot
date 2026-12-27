@@ -9,7 +9,6 @@ export interface OrganizationBrandForPdf {
   logoUrl: string | null;
 }
 
-/** SÓ a organização — nunca a instalação/revendedor nem o `.env` do produto. */
 export async function organizationBrandForPdf(
   db: SupabaseClient,
   organizationId: string,

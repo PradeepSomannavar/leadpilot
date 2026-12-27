@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/admin/cobranca/conexao — the ONLY writer for the billing provider
- * and credentials (reseller billing spec §7a, §10).
- */
 import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -320,10 +316,6 @@ async function countProviderSubscriptions(
   return { contagem: count, umCliente: sampleCustomer };
 }
 
-/**
- * D-7: test subscribers return to the free trial for the plan's duration; the dunning schedule reactivates suspended companies.
- * Increment `completed` on each conversion so a partial failure still reports how many changed.
- */
 async function publish(admin: SupabaseClient, provider: BillingProvider, completed: { convertidas: number }): Promise<void> {
   const { data, error } = await admin
     .from("billing_subscriptions")

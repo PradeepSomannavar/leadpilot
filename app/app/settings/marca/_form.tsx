@@ -1,6 +1,5 @@
 "use client";
 
-/** O formulário da marca por organização. */
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -38,59 +37,38 @@ import { reportTip, type VocabularioDaEmpresa } from "@/lib/legal/tip-of-data-re
 import { useT } from "@/hooks/i18n/useT";
 
 interface Props {
-  /** O que está gravado em `settings.branding` desta organização. */
   readonly gravada: {
     readonly app_name: string | null;
     readonly accent_hex: string | null;
-    /** A cor do TEMA ESCURO (#2482) — o par; `null` = só a cor acima pinta. */
     readonly accent_dark_hex: string | null;
     readonly logo_path: string | null;
     readonly logo_dark_path: string | null;
-    /**
-     * O remetente do e-mail de AUTOMAÇÃO (#3287, fatia 1) — nome de exibição e
-     * "responder para".
-     */
     readonly email_from_name: string | null;
     readonly email_reply_to: string | null;
   };
-  /**
-   * A conta Resend conectada (#3287, fatia da conta própria) — só o que a tela
-   * PODE ver: o endereço de remetente e os 4 últimos da chave.
-   */
   readonly contaResend: {
     readonly from_email: string | null;
     readonly last4: string | null;
     readonly indisponivel?: boolean;
   };
-  /** A linha da marca da INSTALAÇÃO — a camada logo abaixo desta. */
   readonly instalacao: InstallationRow;
-  /** O arquivo de instalação do servidor — o fundo da pilha. */
   readonly ambiente: {
     readonly APP_NAME?: string;
     readonly APP_LOGO_URL?: string;
     readonly APP_ACCENT_HEX?: string;
   };
-  /**
-   * O vocabulário da EMPRESA no país da organização (#2503): o rótulo do nome
-   * legal e o nome da lei, resolvidos do perfil (`lib/legal/country-profile`).
-   */
   readonly vocabulario: VocabularioDaEmpresa;
 }
 
-/** Mensagem por código de recusa da server action. */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Some field is not in the expected format.",
   unauthenticated: "Your session expired. Sign in again to save.",
   forbidden_tenant: "Couldn't identify your company. Reload the page.",
   forbidden_role: "Only someone who administers this company can change the brand.",
-  // A sessão está com um fator cadastrado mas não confirmado AGORA.
   mfa_required: "Confirm the code from your two-step verification app and try again.",
-  // NUNCA "salvo com uma ressalva": este código existe justamente porque a
-  // gravação não casou nenhuma linha, e a tela dizer "salvo" quando nada foi …
   nao_gravou: "The change didn't reach the database — nothing was changed. Try again.",
 };
 
-/** Mensagem por código de recusa ao CONECTAR a conta Resend (#3287). */
 const ERRO_DA_CONTA_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the key and the email address.",
   unauthenticated: "Your session expired. Sign in again to connect.",
@@ -113,10 +91,8 @@ const CLASSE_DO_TOM: Record<Tone, string> = {
   problema: "text-error-fg",
 };
 
-/** Cinza médio para o seletor visual quando o campo ainda não tem cor válida. */
 const COR_NEUTRA_DO_SELETOR = "#808080";
 
-/** De onde veio o campo, na língua de quem administra UMA empresa. */
 function origemEmPortugues(
   origem: string,
   t: (texto: string) => string = (texto) => texto,
@@ -141,12 +117,8 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
   const [nome, setNome] = useState(gravada.app_name ?? "");
   const [hex, setHex] = useState(gravada.accent_hex ?? "");
   const [hexEscuro, setHexEscuro] = useState(gravada.accent_dark_hex ?? "");
-  // O remetente do e-mail de AUTOMAÇÃO (#3287, fatia 1). Fora da pilha de marca
-  // de propósito:
   const [remetenteNome, setRemetenteNome] = useState(gravada.email_from_name ?? "");
   const [responderPara, setResponderPara] = useState(gravada.email_reply_to ?? "");
-  // A conta Resend da organização (#3287, fatia da conta própria). Estado
-  // SEPARADO do `Salvar` da marca:
   const [contaConectada, setContaConectada] = useState(contaResend.from_email);
   const [chaveResend, setChaveResend] = useState("");
   const [emailRemetenteResend, setEmailRemetenteResend] = useState(contaResend.from_email ?? "");
@@ -162,19 +134,14 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
   const hexEscuroValido = hexEscuroLimpo.length === 0 || isValidHex(hexEscuroLimpo);
   const remetenteNomeLimpo = remetenteNome.trim();
   const responderParaLimpo = responderPara.trim();
-  // Mesmo piso do schema (`marcaDaOrganizacaoSchema`) — a tela avisa antes de
-  // salvar em vez de deixar a ação devolver `validation_failed` genérico.
   const responderParaValido =
     responderParaLimpo.length === 0 || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(responderParaLimpo);
 
-  // As duas camadas de baixo, montadas uma vez. `abaixo` sozinho responde "o que
-  // aparece se eu não definir nada";
   const abaixo = useMemo(
     () => [installationLayer(instalacao), environmentLayer(ambiente)],
     [instalacao, ambiente],
   );
 
-  /** O que a empresa mostraria com os campos vazios — vira placeholder, nunca texto fixo. */
   const semAOrganizacao = useMemo(() => resolveLayeredBranding(abaixo, PRODUCT_SCALE), [abaixo]);
 
   const resolvida = useMemo(
@@ -184,11 +151,7 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
           organizationLayer({
             app_name: nomeLimpo.length > 0 ? nomeLimpo : null,
             accent_hex: hexLimpo.length > 0 ? hexLimpo : null,
-            // O par (#2482): mesma camada, mesma precedência por campo —
-            // organização sem cor do escuro não herda a do revendedor, assim …
             accent_dark_hex: hexEscuroLimpo.length > 0 ? hexEscuroLimpo : null,
-            // GRAVADO, não digitado: o logo não é campo deste formulário — ele
-            // já está no banco quando esta tela renderiza.
             logo_path: gravada.logo_path,
             logo_dark_path: gravada.logo_dark_path,
           }),
@@ -199,7 +162,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
     [nomeLimpo, hexLimpo, hexEscuroLimpo, gravada.logo_path, gravada.logo_dark_path, abaixo],
   );
 
-  // A MESMA serialização, com o MESMO escopo, que o layout de `/app` roda no
   // servidor — inclusive o seletor.
   const serializacao = useMemo(
     () => brandingCss(resolvida.cor, ORGANIZATION_SCOPE),
@@ -207,16 +169,9 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
   );
 
   const derivada = resolvida.cor?.derivada ?? null;
-  /**
-   * A derivação do TEMA ESCURO (#2482): com a segunda cor, é OUTRA — e a
-   * prévia tem de marcar o tom que o escuro vai usar, não o da primeira.
-   */
   const derivadaEscura = resolvida.cor?.corEscura?.derivada ?? derivada;
 
-  /** Em que degrau da escada cada papel pousou. O clamp não é zelo: */
   const degraus = useMemo(() => {
-    // Os DOIS têm de ser não-nulos: `derivadaEscura` é `?? derivada`, então a
-    // guarda de cima estreita a variável errada e o TS não infere o par.
     if (!derivada || !derivadaEscura) return null;
     const preso = (indice: number) => Math.max(0, Math.min(10, indice));
     return {
@@ -226,8 +181,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
     };
   }, [derivada, derivadaEscura]);
 
-  // A distância é medida a partir da COR DA PESSOA, que é a referência de quem
-  // lê. Ver `DistanciaAteSuaCor` em `lib/branding/language.ts`.
   const distancia = useMemo<DistanceToRequestedColor>(() => {
     if (!degraus || degraus.suaCor === null) return { claro: null, escuro: null };
     const suaCor = degraus.suaCor;
@@ -251,7 +204,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
       { rotulo: t("Buttons in light mode"), hex: derivada.claro.accent, indice: degraus.claro },
       {
         rotulo: t("Buttons in dark mode"),
-        // #2482: o escuro deriva da SEGUNDA semente quando ela existe.
         hex: derivadaEscura.escuro.accent,
         indice: degraus.escuro,
       },
@@ -262,14 +214,10 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
     evento.preventDefault();
     setErroTecnico(null);
 
-    // Os campos vazios = "volte ao que vem do sistema". A action traduz esse
-    // par de `null` em apagar a chave inteira, e não em gravar um envelope vazio.
     const lido = organizationBrandingSchema.safeParse({
       app_name: nomeLimpo.length > 0 ? nomeLimpo : null,
       accent_hex: hexLimpo.length > 0 ? hexLimpo : null,
       accent_dark_hex: hexEscuroLimpo.length > 0 ? hexEscuroLimpo : null,
-      // O remetente da automação (#3287, fatia 1). Vão SEMPRE, mesmo quando a
-      // pessoa só mexeu na cor:
       email_from_name: remetenteNomeLimpo.length > 0 ? remetenteNomeLimpo : null,
       email_reply_to: responderParaLimpo.length > 0 ? responderParaLimpo : null,
     });
@@ -282,21 +230,14 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
       const resultado = await updateOrganizationBranding(lido.data);
       if (resultado.ok) {
         toast.success(t("Brand saved."));
-        // O bloco de cor e o nome no menu são emitidos pelo LAYOUT de `/app`, e a
-        // action já revalidou `/app` como layout.
         router.refresh();
         return;
       }
       toast.error(t(ERRO_EM_PORTUGUES[resultado.error] ?? "Couldn't save the brand right now."));
-      // Recusa que esta tela não sabe nomear não pode virar só um toast genérico:
       if (!ERRO_EM_PORTUGUES[resultado.error]) setErroTecnico(resultado.error);
     });
   }
 
-  /**
-   * Conecta a conta Resend (#3287). A action confere o DOMÍNIO pela API da
-   * Resend e CIFRA a chave antes de gravar; aqui só se traduz o desfecho.
-   */
   async function handleConectarResend() {
     setErroConta(null);
     setSalvandoConta(true);
@@ -314,8 +255,7 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
       }
       setErroConta(
         resultado.error === "dominio_nao_verificado" && typeof resultado.details === "string"
-          ? // Literal com PLACEHOLDER: `t()` tem de receber a frase escrita, não
-          // a montada em runtime — quem escolhe espanhol senão recebe português …
+          ? 
             t(
               "The domain {dominio} isn't verified in your Resend account yet. Check its records in the Resend dashboard and try again.",
             ).replace("{dominio}", resultado.details)
@@ -326,7 +266,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
     }
   }
 
-  /** Desconecta: apaga a linha, e o envio volta para o remetente da plataforma. */
   async function handleDesconectarResend() {
     setErroConta(null);
     setSalvandoConta(true);
@@ -358,8 +297,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
             id="org_app_name"
             value={nome}
             onChange={(e) => setNome(e.target.value)}
-            // O placeholder é o nome EM VIGOR sem esta camada, e não um texto
-            // fixo: é assim que o campo vazio responde "e se eu não preencher?".
             placeholder={semAOrganizacao.name}
             maxLength={120}
             autoComplete="off"
@@ -492,8 +429,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
         */}
         <LogoField
           escopo="organizacao"
-          // Literal, nunca memoizado: a identidade deste objeto é o que diz ao
-          // campo que houve render NOVO do servidor. Ver os Props de CampoDeLogo.
           logoDaCamada={{
             url: resolvida.origens.logoUrl === "organizacao" ? resolvida.logoUrl : null,
             escuraUrl:
@@ -501,8 +436,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
           }}
           logoHerdado={semAOrganizacao.logoUrl}
           logoEscuroHerdado={semAOrganizacao.logoDarkUrl}
-          // Texto-fonte cru, não traduzido aqui: CampoDeLogo já chama t()
-          // internamente sobre esta prop (ver componente compartilhado).
           origemDoHerdado="de quem instalou o sistema"
           nomeEmVigor={resolvida.name}
         />
@@ -532,8 +465,6 @@ export function OrganizationBrandingForm({ gravada, contaResend, instalacao, amb
             id="org_email_from_name"
             value={remetenteNome}
             onChange={(e) => setRemetenteNome(e.target.value)}
-            // O placeholder é o nome EM VIGOR sem esta camada, igual ao campo de
-            // cima: é assim que o campo vazio responde "e se eu não preencher?".
             placeholder={semAOrganizacao.name}
             maxLength={120}
             autoComplete="off"

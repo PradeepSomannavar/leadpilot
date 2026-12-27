@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/admin/tenants/[id]/assinatura/checkout — "Generate payment link"
- * (reseller billing spec §7g, D-15).
- */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

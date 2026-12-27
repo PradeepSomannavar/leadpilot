@@ -17,7 +17,6 @@ import { useT } from "@/hooks/i18n/useT";
 
 // Formatters
 
-// DÓLAR: o número é `llm_calls.cost_cents`, e `pricing.ts` cota o provedor em USD.
 const fmtUSD = formatCentsUSD;
 
 function fmtNum(n: number): string {

@@ -71,7 +71,6 @@ export const crmListAvailableAttendants: McpToolDefinition<typeof attendantsInpu
       attendants: input.only_available ? eligible : rows,
 
       available_count: eligible.length,
-      // Quantos dos elegíveis têm sinal de presença agora. `present` nunca
       // reduz `available_count`;
       present_count: present,
       total_count: rows.length,

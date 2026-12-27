@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/admin/cobranca/planos — the installation owner creates a billing
- * plan (reseller billing spec §2.2, §7g).
- */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 

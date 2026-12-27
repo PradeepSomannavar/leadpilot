@@ -395,7 +395,6 @@ async function vetoByCeilingOfGasto(target: {
       status.enforcement_effective_at === null ? null : new Date(status.enforcement_effective_at),
     agora: new Date(),
 
-    // diagnosis and guardrail) — named so that the exemption is a decision …
     purpose: "agent_turn",
     chave: status.enforcement_env,
     limiarPct: status.alarm_threshold_pct,

@@ -8,7 +8,6 @@ export type CallbackStatus = "agendado" | "disparado" | "nao_disparado" | "cance
 
 
 export interface PayloadDoRetorno {
-  /** Por que voltar a falar — vai ao turno futuro e à timeline. Sem PII nova. */
   reason: string;
 
   promise: string | null;
@@ -55,7 +54,6 @@ export interface RetornoDb {
   lista(orgId: string, contactId: string, limit: number): Promise<RetornoAgendado[]>;
 }
 
-// A regra, pura
 
 export type SchedulingRejection =
   | "instante_invalido"
@@ -72,7 +70,6 @@ export interface RejectedInstant {
   codigo: Exclude<SchedulingRejection, "ja_existe_retorno">;
 }
 
-/** Duração em português — só ordem de grandeza, nunca PII. */
 export function readableDuration(ms: number): string {
   const minutos = Math.round(ms / 60_000);
   if (minutos < 60) return `${minutos} min`;
@@ -103,7 +100,6 @@ export function validateCallbackInstant(
 export interface AgendaRetornoInput {
 
   motivo: string;
-  /** Instante ABSOLUTO, ISO 8601. Relativo ("amanhã") é lido dias depois e não significa nada. */
   prometidoPara: string;
 
   promessa: string;

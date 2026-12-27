@@ -31,10 +31,6 @@ async function contactOfProposal(
   return (data as ContactForDocument | null) ?? null;
 }
 
-/**
- * Abre o aviso "proposta pronta para revisão" na Central quando a IA
- * rascunha — e, SÓ quando abre um item novo, emite o evento que o aviso no …
- */
 export async function notifyProposalNeedsReview(
   supabase: SupabaseClient,
   organizationId: string,

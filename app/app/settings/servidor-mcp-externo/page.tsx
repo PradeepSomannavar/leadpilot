@@ -14,14 +14,11 @@ import { ExternalMcpServerRegistration } from "./_components/ServerMcpExternalRe
 export const dynamic = "force-dynamic";
 export const metadata = { title: "External MCP server" };
 
-/** A tela do servidor MCP externo da empresa (#2948). */
 export default async function ExternalMcpServerPage() {
   const user = await requireAuth();
   if (!user.is_platform_admin || user.support) redirect("/403");
-  // A action que grava exige o código provado nesta sessão: vai a ele antes.
   await requireMfaProof(isMfaOutstandingStrict);
 
-  // A organização sai da SESSÃO, como na action que grava — nunca da URL.
   const org = await resolveActiveOrg(user);
   if (!org) redirect("/app");
   const { data } = await createAdminClient()

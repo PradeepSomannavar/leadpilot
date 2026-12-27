@@ -1,5 +1,4 @@
 // DB values are English since W3-03; internal code keeps its existing vocabulary
-// until the later caller migration, so every direct PostgREST/SQL boundary in
 // lib/ai translates here. (The shared repository helper handles its own writer.)
 
 export const INBOX_KIND_TO_DB = {

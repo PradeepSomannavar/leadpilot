@@ -32,7 +32,6 @@ export function decideSignupInvitation(
   if (!payload) return { tipo: "recusar", motivo: "token_invalido" };
 
   // A autoridade: o e-mail do convite tem de ser o e-mail que o provedor de auth
-  // confirmou. Sem isto, o token de outra pessoa vira porta de entrada.
   if (normalize(payload.email) !== normalize(user.email)) {
     return { tipo: "recusar", motivo: "email_divergente" };
   }

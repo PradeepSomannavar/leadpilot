@@ -33,8 +33,6 @@ export default async function NewProposalPage({
 
   const supabase = await createClient();
 
-  // Busca os negócios da organização ativa que possuem contato vinculado
-  // (crm_proposals.contact_id é NOT NULL na criação da proposta).
   const { data: leadsData } = await supabase
     .from("crm_leads")
     .select(`

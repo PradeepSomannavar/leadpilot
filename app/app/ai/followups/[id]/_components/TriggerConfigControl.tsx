@@ -335,7 +335,6 @@ export function TriggerConfigControl({ flowId, triggerConfig }: Props) {
   const { etapas: stages, carregando: stagesLoading } = useTriggerStages();
   const savedInWire = parseTriggerConfig(triggerConfig);
   const savedStage = stages.find((e) => e.stageId === savedInWire.stageId);
-  // #4587 — the filter's pipeline name, so the closed button says WHICH pipeline.
   const filterPipeline = savedInWire.pipelineId
     ? (stages.find((e) => e.pipelineId === savedInWire.pipelineId)?.pipelineName ?? null)
     : null;

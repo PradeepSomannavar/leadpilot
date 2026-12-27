@@ -1,77 +1,3 @@
-/**
- * DE ONDE VEM QUEM OUVE O ÁUDIO DO CLIENTE (#2171).
- *
- * O worker de derivação resolvia a transcrição por uma árvore de `if` que só
- * conhecia a OpenAI: sem chave OpenAI em lugar nenhum, o áudio não era
- * transcrito — mesmo para uma organização cujo MODELO DE CONVERSA já entende
- * áudio (Gemini com a chave do Google validada no painel). E o desfecho era
- * mudo: `media_derived_status` ficava nulo, o drain esperava o teto de 8
- * minutos e o turno rodava com a mensagem vazia.
- *
- * Este módulo é a ESCADA, no formato de `lib/ai/embeddings/key.ts`: degraus
- * do mais específico ao mais genérico, cada um com a razão escrita, e um
- * `null` legítimo no fim que o chamador grava como `failed` + motivo — nunca
- * silêncio, nunca nulo.
- *
- *  0. **ElevenLabs Scribe escolhido pela organização** — a única escolha que o
- *     painel oferece neste ponto (menu de `transcricao_de_audio` em
- *     `lib/ai/points/record.ts`; o outro item é "Automático", a escada daqui
- *     para baixo). Vem antes de tudo porque é escolha EXPLÍCITA de quem
- *     administra a organização, para ESTE ponto. Sem chave do ElevenLabs
- *     utilizável o degrau não existe e a escada segue — nunca um áudio mudo
- *     por causa de uma escolha que não pode ser cumprida.
- *  1. **Serviço de transcrição da instalação** (`TRANSCRIPTION_API_KEY`) — a
- *     escolha EXPLÍCITA de transcrição do `.env`. Ignorá-la em silêncio para
- *     falar com o modelo de conversa seria trocar o fornecedor de quem já
- *     transcreve por outro, sem avisar (a mesma cautela do degrau 5 da escada
- *     de embedding, que protege quem já pagava por um provedor).
- *  2. **Padrão OpenAI-compatível** — a chave OpenAI resolvida como sempre
- *     (credencial da organização, senão a da instalação), com `whisper-1` ou
- *     `TRANSCRIPTION_MODEL`. Vem ANTES do modelo da organização pelo motivo
- *     escrito em `lib/ai/embeddings/key.ts` (degraus 5 e 7): quem já
- *     transcrevia pela OpenAI não troca de fornecedor — nem de conta que paga —
- *     numa atualização. Vale para nota de voz e para a trilha de áudio do
- *     vídeo, que usa o mesmo transcriber.
- *  3. **Provedor de conversa OpenRouter** (#3382) — a própria OpenRouter
- *     transcreve, em `/audio/transcriptions` da MESMA chave e do MESMO
- *     endpoint da conversa. Existe porque o degrau 4 nunca funcionou para
- *     ela: o caminho de chat do `@ai-sdk/openai` recusa a parte `audio/ogg`
- *     ANTES de a chamada sair (`audio content parts with media type audio/ogg
- *     functionality not supported`), então numa instalação só-OpenRouter
- *     TODA nota de voz terminava `failed`. O OpenRouter tem serviço de
- *     transcrição próprio — o mantenedor provou `openai/whisper-large-v3`
- *     funcionando —, e ele é OpenAI-compatível, então não precisa de SDK
- *     novo. Vem ANTES do modelo de conversa: depois dele, o degrau 4 só
- *     responde para quem conversa com um provedor que de fato aceita áudio na
- *     entrada (Gemini, modelo OpenAI de áudio).
- *  4. **Modelo de conversa da organização, quando declarar `audio`** — paga
- *     com a mesma credencial BYOK da conversa, que a organização já validou.
- *     É o degrau da #2171: a organização SEM chave OpenAI passa a ouvir o
- *     áudio. `transcreveAudio` é o registro de capacidades (`capabilities.ts`).
- *  5. **Nada** — resposta legítima, com o motivo. É o que o item 2 da issue
- *     pede: hoje "ninguém tentou" e "tentou e não deu" são o mesmo nulo.
- *
- * ── Quem ANUNCIA esta escada (#2190) ────────────────────────────────────────
- *
- * A tela de Provedores precisa dizer o MESMO que aqui se decide — e não
- * dizia: o registro fixava `provider: "openai"` / `modelId: "whisper-1"` no
- * ponto, então a organização da #2190 (Gemini, sem conta OpenAI, transcrevendo
- * pelo próprio modelo de conversa) via `whisper-1` na tela, ao lado de um texto
- * dizendo que "exige uma chave desse serviço". Dois caminhos anunciados para um
- * mesmo áudio.
- *
- * Por isso cada degrau devolve, junto do transcriber, o `anuncio` — provider e
- * modelo daquele degrau. A rota do painel roda esta escada e entrega a decisão
- * ao resolvedor (`lib/ai/points/resolver.ts`), que é quem fala com o operador:
- * UM lugar decide, os dois lados leem o mesmo lugar, e a régua em
- * `tests/unit/screen-and-engine-agree-on-image.test.ts` compara os dois.
- *
- * Os knobs TRANSCRIPTION_* são lidos pela régua `env` de `lib/env.ts`, nunca
- * pelo `process.env` cru (#855/#964): a guarda de destino do worker
- * (`workers/media-derive-worker.ts`) lê `env.TRANSCRIPTION_BASE_URL`, e duas
- * réguas para o mesmo knob divergem caladas. Teste que precisa variar esses
- * knobs mocka `@/lib/env` (ver `tests/unit/media-base-binding-url.test.ts`).
- */
 import { generateText } from "ai";
 
 import { canTranscribeAudio } from "@/lib/agent-engine/edge/llm/capabilities";
@@ -97,28 +23,11 @@ export type TranscriptionOrigin =
   | "modelo_da_organizacao"
   | "nada";
 
-/** O que o degrau escolhido RODA — e o que a tela pode anunciar. */
 export interface TranscriptionAnnouncement {
-  /**
-   * Provedor/protocolo do degrau. `"openai"` nos degraus 1 e 2 é PROTOCOLO
-   * (`/v1/audio/transcriptions`), não a empresa: o degrau 1 aceita outro
-   * serviço compatível via `TRANSCRIPTION_BASE_URL`.
-   */
   provider: string;
-  /**
-   * `null` SÓ no degrau `nada`: não há o que anunciar, e a tela diz "—" em vez
-   * de prometer um caminho que ninguém vai usar.
-   */
   modelId: string | null;
 }
 
-/**
- * O porquê de cada desfecho da escada, em frase FIXA. A tela de Provedores
- * mostra este motivo traduzido por `t()`, que casa a frase inteira e não
- * interpola — por isso o modelo não entra no texto (#2205): na tela ele já
- * aparece ao lado, e no worker o log carrega a organização. Toda frase daqui
- * precisa de tradução: `tests/unit/i18n-provedores-e-pontos.test.ts` cobra.
- */
 export const TRANSCRIPTION_REASONS = {
   elevenlabsEscolhido:
     "the organization chose ElevenLabs (Scribe) to listen to audio, with its own ElevenLabs key",
@@ -136,22 +45,10 @@ export const TRANSCRIPTION_REASONS = {
   ninguem: "there is no OpenAI key nor a conversation model with the audio capability in this organization",
 } as const;
 
-/**
- * O modelo que a OpenRouter transcreve no degrau 3 (#3382), no formato
- * `familia/modelo` que o catálogo dela exige — `whisper-1`, o default dos
- * degraus OpenAI-compatíveis, não existe lá. `openai/whisper-large-v3` é o id
- * que o mantenedor mediu funcionando em `/audio/transcriptions` da própria
- * OpenRouter.
- *
- * Fixo de propósito: `TRANSCRIPTION_MODEL` é o knob do SERVIÇO da instalação
- * (degrau 1), escrito para outro serviço — mandá-lo para a OpenRouter
- * trocaria um modelo que funciona por um id que o catálogo dela não tem.
- */
 export const OPENROUTER_TRANSCRIPTION_MODEL = "openai/whisper-large-v3";
 /** Multipart oficial: 25 MB. O teto global do Storage continua 50 MiB. */
 export const OPENROUTER_MULTIPART_LIMIT_BYTES = 25_000_000;
 
-/** O modelo de CONVERSA da organização, já resolvido pelo worker. */
 export interface OrganizationConversation {
   provider: string;
   apiKey: string | null;
@@ -161,27 +58,12 @@ export interface OrganizationConversation {
 
 export interface TranscriptionDecision {
   origem: TranscriptionOrigin;
-  /** `null` SÓ no degrau "nada" — e aí `motivo` diz por quê. */
   transcriber: TranscriptionProvider | null;
-  /**
-   * Razoamento em PT-BR, pronto para `metadata.media_derived_motivo`. Sem ele
-   * o operador vê `failed` e não sabe o que fazer a seguir.
-   */
   motivo: string;
-  /** O anúncio fiel do degrau escolhido — a tela repassa ao resolvedor. */
   anuncio: TranscriptionAnnouncement;
 }
 
 
-/**
- * O pedido ao modelo de conversa. Um PROVEDOR DE TRANSCRIÇÃO como os outros:
- * mesma interface `TranscriptionProvider`, só que o backend é o modelo da
- * organização em vez de `/v1/audio/transcriptions`.
- *
- * O texto pede SÓ a transcrição porque a derivação é camada universal: o
- * derivado vira `media_derived_text` e qualquer modelo de chat lê depois. Um
- * resumo ou uma resposta aqui contaminaria o turno.
- */
 function promptOfTranscription(languages: readonly string[]): string {
   const language =
     languages.length > 0
@@ -190,13 +72,6 @@ function promptOfTranscription(languages: readonly string[]): string {
   return `Transcribe the attached audio. Return only what was said, without comments, labels or quotes.${language}`;
 }
 
-/**
- * Teto de saída da transcrição pelo modelo da organização. Sem teto, a
- * OpenRouter reserva o máximo do modelo contra o saldo da chave e recusa com
- * crédito baixo. 8192, não 4096: o texto guardado vai a 8000 caracteres
- * (~2,7k tokens, `derive.ts`) e, em modelo de raciocínio, o raciocínio conta no
- * teto — 4096 poderia cortar um áudio longo antes disso.
- */
 export const TRANSCRIPTION_OUTPUT_CAP = 8192;
 
 export function transcribeWithModel(template: {
@@ -207,13 +82,9 @@ export function transcribeWithModel(template: {
   languages?: readonly string[];
 }): TranscriptionProvider {
   const registry = createDefaultRegistry();
-  // É uma chamada de LLM cobrada por token, não um serviço de transcrição: o
-  // uso volta junto do texto para o worker gravar tokens e custo.
   const transcribeMeasured: NonNullable<TranscriptionProvider["transcribeMedindo"]> = async (audio, mime) => {
     const factory = registry[template.provider];
     if (!factory) {
-      // Mesma recusa do resto da cadeia: provedor sem fábrica não transcreve,
-      // e a exceção vira `failed` + motivo no worker em vez de texto vazio.
       throw new Error(`transcription_provider_unavailable: ${template.provider}`);
     }
     const res = await generateText({
@@ -245,24 +116,14 @@ export function transcribeWithModel(template: {
   };
 }
 
-/**
- * A escada. `chaveOpenai` é um DEGRAU com thunk: só é consultado quando o
- * serviço de transcrição da instalação não vale.
- */
 export async function decideTranscription(entry: {
   conversa?: OrganizationConversation | null;
   idiomas?: readonly string[];
   chaveOpenai?: () => Promise<string | null>;
-  /**
-   * Degrau 0. Thunk como `chaveOpenai`: só quem tem o binding do ponto sabe se a
-   * organização escolheu o Scribe, e a credencial só é LIDA nesse caso. `null` =
-   * não escolheu, ou escolheu sem chave utilizável.
-   */
   elevenlabsEscolhido?: () => Promise<{ apiKey: string; modelId: string } | null>;
 }): Promise<TranscriptionDecision> {
   const languagesLocal = entry.idiomas ?? transcriptionLanguages(env.TRANSCRIPTION_LANGUAGES);
 
-  // 0 · ElevenLabs Scribe escolhido no painel — escolha explícita para o ponto.
   const scribe = entry.elevenlabsEscolhido ? await entry.elevenlabsEscolhido() : null;
   if (scribe) {
     return {
@@ -273,12 +134,9 @@ export async function decideTranscription(entry: {
     };
   }
 
-  // 1 · Serviço de transcrição da instalação — escolha explícita.
   const service = env.TRANSCRIPTION_API_KEY;
   if (service) {
-    // Com a chave do serviço na mão, `modeloDeTranscricaoEmVigor` devolve
     // exatamente o modelo que o transcriber abaixo vai mandar: o de
-    // `TRANSCRIPTION_MODEL`, ou `whisper-1` quando vazio.
     const template = activeTranscriptionModel({
       model: env.TRANSCRIPTION_MODEL,
       apiKey: service,
@@ -297,8 +155,6 @@ export async function decideTranscription(entry: {
     };
   }
 
-  // 2 · Padrão OpenAI-compatível — o degrau de sempre, antes do modelo da
-  //     organização para ninguém trocar de fornecedor numa atualização.
   const keyOpenai = entry.chaveOpenai ? await entry.chaveOpenai() : null;
   if (keyOpenai) {
     const template = activeTranscriptionModel({
@@ -318,14 +174,6 @@ export async function decideTranscription(entry: {
     };
   }
 
-  // 3 · Provedor de conversa OpenRouter — a própria OpenRouter transcreve, na
-  //     MESMA conta e no MESMO endpoint da conversa (#3382). ANTES do degrau 4
-  //     de propósito: o caminho de chat do `@ai-sdk/openai` recusa a parte
-  //     `audio/ogg` antes de a chamada sair, então quem conversa pela
-  //     OpenRouter nunca chegou a usar o modelo de conversa para áudio — era
-  //     `failed` em toda nota de voz. O serviço de transcrição deles é
-  //     OpenAI-compatível (`/audio/transcriptions`), então é o MESMO
-  //     transcriber dos degraus 1 e 2, só que com a chave da conversa.
   const conversation = entry.conversa;
   if (conversation?.apiKey && (conversation.provider ?? "").toLowerCase() === "openrouter") {
     const endpoint = conversation.baseUrl || OPENROUTER_ENDPOINT;
@@ -336,21 +184,15 @@ export async function decideTranscription(entry: {
         baseUrl: endpoint,
         model: OPENROUTER_TRANSCRIPTION_MODEL,
         languages: languagesLocal,
-        // Opcional na OpenRouter e só de atribuição (ranking/estatística de
-        // les): os valores saem da INSTALAÇÃO, nunca literais aqui
-        // (`providers.ts` é quem os lê).
         headers: openRouterAttributionHeaders(),
         maxAudioBytes: OPENROUTER_MULTIPART_LIMIT_BYTES,
         medirCustoEmUsd: true,
       }, providerFetch(endpoint)),
       motivo: TRANSCRIPTION_REASONS.openrouterDaConversa,
-      // É ESTE anúncio — e não `whisper-1` — que a tela mostra: o provedor é
-      // o da conversa, e o modelo é o do serviço de transcrição deles.
       anuncio: { provider: "openrouter", modelId: OPENROUTER_TRANSCRIPTION_MODEL },
     };
   }
 
-  // 4 · Modelo de conversa da organização que declara a capacidade `audio`.
   if (
     conversation?.apiKey &&
     conversation.modelId &&
@@ -366,13 +208,10 @@ export async function decideTranscription(entry: {
         languages: languagesLocal,
       }),
       motivo: TRANSCRIPTION_REASONS.modeloDaOrganizacao,
-      // É ESTE anúncio — e não `whisper-1` — que a tela precisa mostrar quando
-      // a organização não tem chave OpenAI (#2190).
       anuncio: { provider: conversation.provider, modelId: conversation.modelId },
     };
   }
 
-  // 5 · Nada — e o motivo é do caso, não um "deu erro" genérico.
   const reason = !conversation
     ? TRANSCRIPTION_REASONS.semModeloDeConversa
     : conversation.modelId && !canTranscribeAudio(conversation.provider, conversation.modelId)
@@ -382,12 +221,6 @@ export async function decideTranscription(entry: {
     origem: "nada",
     transcriber: null,
     motivo: reason,
-    // Sem quem transcreva não há modelo a anunciar: `modelId: null` é o que a
-    // tela desenha como "—", ao lado do motivo. O `provider` repete o da
-    // conversa (vazio quando ela não veio) só como etiqueta: o cartão de um
-    // ponto fixo não o mostra nem o deixa editar, e ninguém chama esse
-    // provedor para transcrever — anunciar um MODELO aqui é que recriaria, na
-    // tela, a mentira que a #2190 veio matar.
     anuncio: { provider: conversation?.provider ?? "", modelId: null },
   };
 }

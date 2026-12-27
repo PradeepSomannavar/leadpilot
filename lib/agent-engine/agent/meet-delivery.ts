@@ -167,8 +167,6 @@ export function createMeetDeliveryHandler(deps: {
 
 export function deliveryBlockReason(code: string): string {
   if (code === "contato_bloqueado") return "opt_out";
-  // #3310: a pausa por handoff não é opt-out. "opt_out" mandava quem opera a
-  // entrega procurar um descadastro que não existe;
   if (code === "atendimento_com_humano") return "force_human";
   if (code.startsWith("lgpd_")) return "lgpd";
   if (code === "messaging_window_closed") return "limits";

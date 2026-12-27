@@ -1,7 +1,3 @@
-/**
- * GET/PUT/DELETE /api/v1/ai/cases/alerta — the case-alert configuration for the
- * team's WhatsApp (migration 0292).
- */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -247,7 +243,6 @@ export async function PUT(req: NextRequest): Promise<Response> {
   };
 
   // ⚠️ The number is stored MASKED. `api_audit_log` is append-only — no UPDATE or
-  // DELETE for any role, including `service_role` — so anything written there …
   void audit({
     action: "ai.case_alert_settings_changed",
     organizationId: authz.org.orgId,
@@ -351,7 +346,6 @@ export async function DELETE(_req: NextRequest): Promise<Response> {
         // LGPD cascade does not reach it.
         destino_mascarado: mask(removed.destination_phone ?? ""),
         // The pause decision AS IT WAS, and nothing more: this handler does not
-        // write `enabled` anywhere, so this field records …
         antes_ligado: Boolean(removed.enabled),
         resposta_whatsapp_habilitada: Boolean(removed.whatsapp_reply_enabled),
       },

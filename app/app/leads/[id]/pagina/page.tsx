@@ -30,7 +30,6 @@ export default async function LeadPage({
   const back = (await searchParams)?.voltar;
 
   const supabase = await createClient();
-  // RLS sees ALL of the user's organizations (`fn_user_org_ids()`), so
   // without this filter, a link to another org's lead would open its record …
   const { data: lead } = await supabase
     .from("crm_leads")
@@ -110,7 +109,6 @@ export default async function LeadPage({
         }
       : {}),
     // `null`, never absent, for a contact without a conversation: this tells the block
-    // to show "Abrir conversa" instead of disappearing (#1993).
     ...(row.contact_id
       ? {
           conversa: conversation

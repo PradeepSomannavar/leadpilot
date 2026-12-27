@@ -15,10 +15,6 @@ interface CommonInput {
   tetoMs?: number;
 }
 
-/**
- * A chamada declara de quais TAREFAS são as perguntas dela — é sobre elas que a
- * guarda de `chaveDasTarefas` vale:
- */
 export type PointInput = CommonInput &
   (
     | { ponto: string; perguntas: Record<string, Question> }
@@ -26,14 +22,11 @@ export type PointInput = CommonInput &
   );
 
 export interface PointDependencies {
-  /** Resolve a chave do fornecedor PARA AQUELA organização. `null` = não configurado. */
   buscarChave?: (organizationId: string) => Promise<string | null>;
 
   buscarDestino?: (organizationId: string) => Promise<KeyDestination | null>;
   fetchImpl?: typeof fetch;
-  /** Base da API. Default: `baseDaApiDoJev(origem)`. A allowlist deriva dela. */
   baseUrl?: string;
-  /** Allowlist de egress. O default é o host da base. */
   hostsPermitidos?: readonly string[];
 }
 
@@ -50,8 +43,6 @@ export async function taskDestination(
 ): Promise<KeyDestination | null> {
   if (tasks.length === 0) return null;
   try {
-    // Admin client passa por cima da RLS: o filtro por organização é
-    // PROGRAMÁTICO e obrigatório (CLAUDE.md, anti-pattern 10).
     const admin = createAdminClient();
     const { data: org, error: orgErr } = await admin
       .from("organizations")

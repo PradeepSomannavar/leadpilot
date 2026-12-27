@@ -29,8 +29,6 @@ export function isMetaSignatureValid(
   const expected = createHmac("sha256", secret).update(body, "utf8").digest("hex");
   const a = Buffer.from(expected, "utf8");
   const b = Buffer.from(received, "utf8");
-  // `timingSafeEqual` lança em tamanhos diferentes; o regex acima já garante 64
-  // caracteres dos dois lados, mas a guarda fica escrita porque um dia o formato …
   if (a.length !== b.length) return "assinatura_invalida";
   return timingSafeEqual(a, b) ? null : "assinatura_invalida";
 }

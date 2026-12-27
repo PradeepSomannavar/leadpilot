@@ -16,7 +16,6 @@ import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** The ten values allowed by the table CHECK. Postgres rejects anything else, so reject it earlier. */
 const CATEGORIES = [
   "consulta",
   "procedimento",
@@ -59,10 +58,6 @@ const camposDoTipo = {
   buffer_after_minutes: z.number().int().min(0).max(720).optional(),
   minimum_notice_minutes: z.number().int().min(0).max(43_200).optional(),
   booking_window_days: z.number().int().min(1).max(365).optional(),
-  /**
-    * THE REMINDER — the two fields read by the `agenda-reminder` cron that
-    * could not previously be written.
-   */
   reminder_enabled: z.boolean().optional(),
   /** The DEAL BLOCK in the Google event description (#4006, doc 272 = B). */
   levar_dados_do_negocio: z.boolean().optional(),
@@ -360,7 +355,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
 
   const readResult = updateSchema.safeParse(await req.json().catch(() => ({})));
   if (!readResult.success) {
-    // As with POST: translate at the boundary so reminder rejections are
     // readable to Spanish-speaking operators.
     return fail("validation_failed", t(readResult.error.issues[0]?.message ?? "invalid body"), 422, {
       requestId,

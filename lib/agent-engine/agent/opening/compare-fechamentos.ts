@@ -15,8 +15,6 @@ const STOPS = new Set(["que", "por", "para", "com", "uma", "uns", "dos", "das", 
 
 const withoutAccent = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-// ponytail: tokenização ingênua; o viés é igual nos dois braços e cancela na diferença
-// sombra − controle. Teto: paráfrase sem palavra em comum conta como perda nos dois.
 export function tokens(s: string): Set<string> {
   return new Set(withoutAccent(s).split(/[^\p{L}\p{N}]+/u).filter((t) => t.length >= 3 && !STOPS.has(t)));
 }
@@ -176,10 +174,6 @@ export const corpusSchema = z.array(
 );
 export type CorpusConversation = z.infer<typeof corpusSchema>[number];
 
-/**
- * O teto de saída de cada chamada da avaliação: o `TETO_DE_SAIDA_PADRAO` do seam
- * (organização sem `maxOutputTokens`).
- */
 export const EVALUATION_OUTPUT_CAP = 4096;
 
 export type ClosingFormat = "ok" | "corrigido" | "recusado" | "falhou";

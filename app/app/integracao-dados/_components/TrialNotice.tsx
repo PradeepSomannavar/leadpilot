@@ -8,10 +8,6 @@ import {
   UNCHECKED_NOTICE,
 } from "@/lib/external-db/dialects/mysql/grants";
 
-/**
- * O aviso do último teste, em amarelo e SEPARADO do erro: o teste passou, mas há
- * algo que a pessoa deveria saber (por exemplo, que o usuário do banco pode …
- */
 export function TestNotice({ aviso }: { aviso: string | null }) {
   const t = useT();
   if (!aviso) return null;

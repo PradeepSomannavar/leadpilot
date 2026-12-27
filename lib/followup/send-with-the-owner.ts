@@ -8,7 +8,6 @@ import { databaseInstant } from "@/lib/time/now";
 
 
 export interface ControlStatus {
-  /** `force_human`, `ai_opt_out`, `is_blocked` ou etiqueta de contato interno. A opção NÃO vence. */
   contatoVetado: boolean;
 
   conversaComDono: boolean;
@@ -177,10 +176,6 @@ export async function readControlStatusViaSupabase(
   };
 }
 
-/**
- * A decisão completa pelo `supabase-js` do atalho inline. Falha de leitura SOBE
- * — quem chama trata como "não libera" (fail-closed), a mesma disciplina do …
- */
 export async function allowSendWithOwnerViaSupabase(
   admin: Pick<SupabaseClient, "from">,
   p: { organizationId: string; contactId: string; enrollmentId: string | null | undefined },

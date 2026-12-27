@@ -4,8 +4,6 @@ const DEFAULT_VARIABLE = /\{\{([a-zA-Z0-9_.]+)\}\}/g;
 export function extractVariables(text: string): string[] {
   const found = new Set<string>();
   for (const m of text.matchAll(DEFAULT_VARIABLE)) {
-    // O padrão tem exatamente 1 grupo de captura — se `m` existe, `m[1]`
-    // existe. O TS não sabe disso e tipa `m[1]` como `string | undefined`.
     found.add(m[1]!);
   }
   return [...found];
@@ -30,10 +28,6 @@ function formatValue(value: unknown): string {
   return String(value);
 }
 
-/**
- * Substitui `{{caminho}}` pelo valor resolvido em `dados` (spec §7 item 1).
- * Valor ausente vira "[a definir]" e entra em `faltantes` (item 2);
- */
 export function replaceVariables(
   text: string,
   data: Record<string, unknown>,

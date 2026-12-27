@@ -101,16 +101,11 @@ export interface FollowupJobRequest {
     prompt_hint?: string;
 
     fallback_template_id?: string;
-    /** action (mode 'text') — corpo pronto; o turno envia sem chamar o modelo. */
     fixed_body?: string;
 
     fixed_variacoes?: string[];
 
     fixed_media_url?: string;
-    /**
-     * action (mode 'template') — id em `message_templates` (texto pronto) OU em
-     * `meta_templates` (modelo aprovado do canal, o único que sai com a janela de 24 h …
-     */
     template_id?: string;
 
     template_values?: TemplateVariables;
@@ -183,10 +178,6 @@ export interface AdminClient {
     enrollment_id: string;
     config: Extract<FlowNode, { type: "move_lead" }>["config"];
   }): Promise<void>;
-  /**
-   * Nó `edit_lead_tag` (#2065): merge idempotente de tags no lead — a MESMA
-   * `add_tag` do motor de automação. Opcional pelas mesmas razões acima.
-   */
   editarTagDoLead?(item: {
     organization_id: string;
     contact_id: string;
@@ -246,8 +237,6 @@ export const SLOT_OCCUPIED_TOO_LONG_REASON = "Another follow-up held the contact
 
 function errorMessage(err: unknown): string {
   const raw = err instanceof Error ? err.message : String(err);
-  // last_error nunca carrega PII — mensagens são strings de código controladas
-  // pelo próprio engine;
   return raw.slice(0, MAX_ERROR_LEN);
 }
 
@@ -303,10 +292,6 @@ function eventPayload(result: NodeResult): Record<string, unknown> {
   }
 }
 
-/**
- * O texto do passo com `{{volta}}`/`{{voltas}}` — e, quando o chamador manda o
- * contexto do contato e do negócio (#2528), com `{{nome}}`, `{{primeiro_nome}}` …
- */
 function interpolateReturn(
   texto: string,
   events: EnrollmentEventRef[],
@@ -545,8 +530,6 @@ async function applyResult(
   });
   const isReplay = !inserted;
 
-  // Nó `internal_task` (#1540): a tarefa nasce AQUI, depois do evento do passo
-  // ter sido gravado — o idempotency_key é a trava.
   if (result.kind === "advance" && !isReplay && node.type === "internal_task") {
     try {
       await db.criarTarefaInterna?.({
@@ -567,8 +550,6 @@ async function applyResult(
     }
   }
 
-  // Mesma forma e MESMO motivo do `internal_task` acima: a escrita nasce DEPOIS
-  // do evento do passo, porque o `idempotency_key` (`${nó}:${passo}`) é a trava …
   if (result.kind === "advance" && !isReplay && node.type === "move_lead") {
     try {
       await db.moverLeadNoFunil?.({
@@ -626,14 +607,10 @@ async function applyResult(
     }
   }
 
-  // Corrida clássica: completeTurn grava `action_sent` com a chave N:steps e
-  // avança;
   if (isReplay) {
     const fresh = await db.loadEnrollmentEvents(enrollment.id);
     const prior = fresh.find((e) => e.idempotency_key === idemKey);
     if (prior?.event_type && prior.event_type !== wantedType) {
-      // Evento do passo gravado; o update da inscrição pode ter se perdido.
-      // `wait_started` é o irmão do `action_sent`:
       if (
         result.kind === "advance" &&
         (prior.event_type === "action_sent" || prior.event_type === "wait_started")
@@ -750,10 +727,6 @@ async function applyResult(
   if (!isReplay) tallyOutcome(result, summary);
 }
 
-/**
- * Resposta do WhatsApp neste request — não espera claim/cron.
- * `inboundBody` é o texto desta mensagem (substitui nome já gravado na captação).
- */
 export async function applyInboundResponse(
   deps: TickDeps,
   enrollment: EnrollmentRow,
@@ -763,8 +736,6 @@ export async function applyInboundResponse(
   await processEnrollment(deps, enrollment, summary, inboundBody);
 }
 
-/** Um passo do grafo sem claim global — captação arranca o fluxo novo sem
- *  tratar `waiting_reply` de outro lead como timeout. */
 export async function advanceActiveEnrollment(
   deps: TickDeps,
   enrollment: EnrollmentRow,
@@ -923,8 +894,6 @@ async function processEnrollment(
     node.type === "match_reply" ||
     node.type === "action" ||
     node.type === "repeat" ||
-    // O `condition` só entra aqui por causa de `last_outcome`: o desfecho do
-    // passo anterior mora nos eventos (evento `ai_classified`), e sem lê-los o …
     node.type === "condition";
 
   if (needsEvents) {
@@ -976,8 +945,6 @@ async function processEnrollment(
     (node.type === "match_reply" && (wokeEarly || waitElapsed || matchReplyOccupied)) ||
     (node.type === "repeat" && repeatTotal == null)
   ) {
-    // Sempre no contato inteiro: a captação e o WhatsApp podem ser conversas
-    // diferentes, e filtrar pela conversation_id do enrollment esconde o SIM.
     lastInboundBody =
       (await db.loadLastInboundBody(
         enrollment.organization_id,
@@ -1376,10 +1343,6 @@ export function createSupabaseAdminClient(admin: SupabaseClient): AdminClient {
         motivo ? { to_stage_id: item.config.stage_id, lost_reason: motivo } : { to_stage_id: item.config.stage_id },
       );
     },
-    /**
-     * #2065 — nó `edit_lead_tag`: a MESMA ação `add_tag` do motor de automação,
-     * pelo MESMO registro (`getAction`) — merge idempotente, evento …
-     */
     async editarTagDoLead(item) {
       const { data: lead, error } = await admin
         .from("crm_leads")

@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/webhooks/cobranca/[provedor] — the payment provider's notification
- * (reseller billing spec §7c, §2.4).
- */
 import { randomUUID } from "node:crypto";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -146,10 +142,6 @@ export async function POST(req: NextRequest, { params }: Route) {
   return ok({ recebido: true }, { requestId });
 }
 
-/**
- * The reason the refusal row may state, from a closed vocabulary: the refused body
- * is not stored (§2.4), so this is all that is left of it for diagnosis.
- */
 function motivoDaRecusa(body: string): "corpo_vazio" | "corpo_malformado" | "assinatura_invalida" {
   if (body.trim() === "") return "corpo_vazio";
   try {

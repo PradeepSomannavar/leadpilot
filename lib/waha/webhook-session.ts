@@ -1,7 +1,3 @@
-/**
- * A conexão (e o segredo do HMAC) que um webhook do WAHA precisa — com memória
- * curta no processo.
- */
 
 export const TTL_MS = 30_000;
 export const MAX_ENTRIES = 500;
@@ -18,7 +14,6 @@ export interface SessionRow {
 
 export interface SessionWithSecret<T extends SessionRow = SessionRow> {
   session: T;
-  /** Segredo decifrado; `null` quando não há credencial ou a decifragem falhou. */
   segredo: string | null;
 }
 
@@ -28,10 +23,6 @@ type Result<T extends SessionRow> =
 
 const memory = new Map<string, { valor: SessionWithSecret; expiraEm: number }>();
 
-/**
- * Devolve a conexão + segredo da chave (`nome:<sessão>` ou `token:<token>`),
- * da memória quando ainda vale, do banco quando não.
- */
 export async function webhookSession<T extends SessionRow>(
   key: string,
   load: () => Promise<{ data: T | null; error: { message: string } | null }>,
@@ -63,7 +54,6 @@ export async function webhookSession<T extends SessionRow>(
   return { ok: true, valor: valueLocal };
 }
 
-/** Tira a chave da memória — chamado quando o HMAC falha com o segredo guardado. */
 export function forgetWebhookSession(keyLocal: string): void {
   memory.delete(keyLocal);
 }

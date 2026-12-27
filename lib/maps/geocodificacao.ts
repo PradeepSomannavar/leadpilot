@@ -29,7 +29,6 @@ export type GeocodingResult =
   | { ok: true; endereco: ApproximateAddress }
   | { ok: false; motivo: FailureReason; detalhe?: string };
 
-/** Host fixo — nunca vem de input, então não há destino a validar contra SSRF. */
 export const GEOCODING_URL = "https://maps.googleapis.com/maps/api/geocode/json";
 
 

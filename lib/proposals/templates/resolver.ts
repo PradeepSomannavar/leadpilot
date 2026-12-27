@@ -32,10 +32,6 @@ function mapSections(rows: RowOfTemplate["sections"]): TemplateSection[] {
   }));
 }
 
-/**
- * A cópia da organização SEMPRE vence quando existe (decisão #15 da spec de
- * modelos: cópia nunca auto-atualiza a partir da base).
- */
 export async function resolveTemplate(
   db: SupabaseClient,
   organizationId: string,

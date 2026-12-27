@@ -15,7 +15,6 @@ export const dynamic = "force-dynamic";
 export default async function KnowledgeCollectionPage() {
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component, where the
-  // language is resolved in `user.idioma` (the person → organization → …
   const t = (text: string) => translate(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");

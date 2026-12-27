@@ -28,7 +28,6 @@ function summarizeResult(result: unknown): string | undefined {
   return undefined;
 }
 
-/** `modulosLigados`: os módulos opcionais ligados na instalação. */
 export function createMcpServer(
   auth: McpAuthResult,
   requestId: string,
@@ -54,8 +53,6 @@ export function createMcpServer(
       },
       async (rawArgs) => {
         const startedAt = Date.now();
-        // A MESMA higiene do outro ingresso (`lib/ai/runtime/tools.ts`), pela
-        // mesma razão:
         const sanitization = sanitizePlaceholderUuids(
           tool.inputSchema as Record<string, z.ZodTypeAny>,
           (rawArgs ?? {}) as Record<string, unknown>,
@@ -74,10 +71,7 @@ export function createMcpServer(
         };
 
         try {
-          // ANTES de escopo e papel: quem está em laço estourando o teto não
-          // deve pagar o custo de mais nada.
           await checkMcpCap(auth, tool.category);
-          // Empresa suspensa: só a privacidade responde (LGPD nunca é
           // bloqueada).
           if (auth.orgSuspensa && !tool.permiteOrgSuspensa) {
             throw new McpAuthError(
@@ -92,12 +86,8 @@ export function createMcpServer(
 
           const result = await tool.handler(args as never, ctx);
           const durationMs = Date.now() - startedAt;
-          // Mesma regra do ingresso do agente (`lib/ai/runtime/tools.ts`, #484):
-          // o vazio que a tool declara não é sucesso.
           const reasonOfEmpty = tool.motivoDoVazio?.(result) ?? null;
 
-          // RECUSA TAMBÉM NÃO É SUCESSO (#4343). Medido na prova do #3328:
-          // `crm_create_lead` recusou com `{ erro:
           const refusal = callRejection(result);
 
           await auditMcpToolCall({
@@ -108,7 +98,6 @@ export function createMcpServer(
             success: reasonOfEmpty === null && refusal === null,
             resultSummary: summarizeResult(result),
             // Mede o texto de `content` (o que a ferramenta devolve ao modelo). O `structuredContent`,
-            // mais abaixo, leva o mesmo objeto para o cliente que prefere dado estruturado e NÃO entra …
             resultBytes: resultSizeBytes(result),
             ...(refusal !== null
               ? {

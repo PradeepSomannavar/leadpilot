@@ -629,10 +629,6 @@ export interface ExportPayload {
     tool_calls: unknown;
     created_at: string | null;
   }>;
-  /**
-   * Estado da lead (#1957): `lead_state.next_action` (texto) e `qualification`
-   * (jsonb) descrevem o titular por máquina. Redigidos na cascata;
-   */
   lead_state?: Array<{
     id: string;
     next_action: string | null;

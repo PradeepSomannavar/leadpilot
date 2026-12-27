@@ -1,4 +1,3 @@
-/** Lê o corpo de um upload sem nunca guardar mais que `teto` bytes na memória. */
 import { fail } from "@/lib/api/wrappers";
 import { translate } from "@/lib/i18n/dicionario";
 import { IDIOMA_PADRAO, type Idioma } from "@/lib/i18n/idiomas";

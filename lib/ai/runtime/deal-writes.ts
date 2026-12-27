@@ -66,7 +66,6 @@ export function createDealWriteQueue() {
     const state = queue;
     if (state.bloqueada) throw new UnresolvedDealWriteError();
     const result = state.fim.then(() => {
-      // A espera não é permissão para agir após o prazo ou uma pendência de outro turno.
       if (state.bloqueada || withoutOutcome.has(key)) {
         throw new UnresolvedDealWriteError();
       }

@@ -102,7 +102,6 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // A pipeline from another organization is rejected HERE, before any write:
-  // `lerFunis` filters by `organization_id`, so it never appears in this list.
   const target = pipelines.find((f) => f.id === pipelineId);
   if (!target) return fail("not_found", t("Pipeline not found."), 404, { requestId });
 
@@ -152,13 +151,11 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
   }
 
   // Unarchiving is a SIMPLE update: no index entry to claim (neither the slug
-  // nor the default index is partial on `is_archived`, so the pipeline already holds its place).
   const unarchives = requestedChanges.is_archived === false && target.is_archived;
   if (unarchives) {
     targetPatch.is_archived = false;
 
     // #2559 — UNARCHIVING ALSO CHECKS THE NAME. A combined request
-    // (unarchive + rename) is intentionally rejected above, so check it here.
     const existingName = nameTakenByActivePipeline(pipelines, pipelineId);
     if (existingName) {
       return fail(

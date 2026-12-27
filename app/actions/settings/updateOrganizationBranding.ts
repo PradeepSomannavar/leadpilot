@@ -79,7 +79,6 @@ export async function updateOrganizationBranding(
             ? null
             : normalizeHex(parsed.data.accent_dark_hex),
         // The automation sender (#3287, slice 1). Free text: the SQL function
-        // does not validate these (only `accent_hex`), so shape validation came from …
         email_from_name: parsed.data.email_from_name,
         email_reply_to: parsed.data.email_reply_to,
         updated_by: authUser.id,

@@ -75,7 +75,6 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
   );
 
   // The list exposes organization email addresses (personal data) to someone
-  // outside it, so log the read as for the tenant detail.
   void audit({
     action: "platform_admin.tenant_members_viewed",
     actorUserId: actorId,

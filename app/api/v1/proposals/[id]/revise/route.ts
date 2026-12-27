@@ -131,7 +131,6 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       })),
     );
     if (itemsError) {
-      // v2 was created without its items, so discard it; v1 remains `enviada`
       // (D3: do not replace a version chain with an empty v2).
       await admin.from("crm_proposals").delete().eq("organization_id", authz.org.orgId).eq("id", newProposal.id);
       return fail("internal_error", t("Failed to copy the revision's items."), 500, { requestId });

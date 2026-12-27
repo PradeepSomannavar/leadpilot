@@ -30,15 +30,7 @@ interface Props {
   value: string[];
   onChange: (ids: string[]) => void;
   disabled?: boolean;
-  /**
-   * `ai_agents.config.knowledge_mode` as stored in the database (#4358) — the SAME
-   * engine read (`lerModoDeConhecimento`), so the screen does not invent a …
-   */
   modoInicial?: unknown;
-  /**
-   * Agent ID. The mode lives in the AGENT's `config`, not the version, so it is
-   * saved with an immediate PATCH (like the sentiment threshold and external server) …
-   */
   agentId?: string;
 }
 

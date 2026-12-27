@@ -230,10 +230,6 @@ async function buildContext(
   return context;
 }
 
-/**
- * O contato dono de um negócio desta organização, ou `null` — negócio que não
- * existe aqui e negócio sem contato dão o MESMO `null`, de propósito:
- */
 export async function dealContact(
   deps: OperationsDeps,
   leadId: string,
@@ -258,7 +254,6 @@ function gapsOf(template: string, context: Record<string, unknown>): string[] {
   const empty = new Set<string>();
   for (const m of template.matchAll(MARKER)) {
     const booking = m[1]!;
-    // Com texto de reserva (`{{x|"aluno"}}`) o render nunca deixa a frase vazia: não é lacuna.
     if (m[2] !== undefined) continue;
 
 

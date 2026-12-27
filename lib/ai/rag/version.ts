@@ -118,8 +118,6 @@ export async function activateVersion(params: {
 }): Promise<void> {
   const admin = createAdminClient();
 
-  // Pré-checagem de tenant: o admin client bypassa RLS, então conferir aqui é
-  // obrigatório e não paranoia.
   const { data: versionRow, error: checkErr } = await admin
     .from("ai_knowledge_versions")
     .select("id")

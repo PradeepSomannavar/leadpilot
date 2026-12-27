@@ -16,8 +16,6 @@ export default function GlobalError({
 }) {
   const [eventId, setEventId] = useState<string | undefined>(undefined);
   const [copied, setCopied] = useState(false);
-  // Parte do padrão (igual ao do servidor) e ajusta depois de montar, para não
-  // quebrar a hidratação do único componente que não pode falhar.
   const [idioma, setIdioma] = useState<Idioma>(IDIOMA_PADRAO);
 
   useEffect(() => {

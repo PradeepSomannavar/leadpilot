@@ -75,7 +75,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   const sp = req.nextUrl.searchParams;
   const auxiliares = auxiliaryCountFilters(sp);
   const soNaoLidas = unreadOnlyCount(sp);
-  // ⚠️ The badge counts the SAME thing the list shows, so the marker is read
   // with `getAll` and `modo` travels along (#1274).
   const markers = sp.getAll("tag");
   const mode = labelMode(sp.get("modo")) ?? "e";
@@ -83,7 +82,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   // ⚠️ EVERY count is born here, and leaves here already with `organization_id`
   // AND the auxiliary filters. Inheriting removes the option to forget:
   const personalIds = await personalContactIds(supabase, org);
-  // A disabled channel never enters the inbox: the same cut as the list, so badge
   // and tab never diverge.
   const disabledIds = await disabledChannelIds(supabase, org);
   const countExact = (tabFilters: readonly CountFilter[] = auxiliares) => {
@@ -145,7 +143,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     // The "Closed" tab existed with NO number at all. In an old inbox, the number
     // is what tells the archive size — and its absence made the tab look like a …
     countExact().eq("status", "closed"),
-    // The "Archived" tab (#923): the history folder, kept apart from "Closed" so
     // that archiving stays reversible and auditable without being confused with …
     countExact().eq("status", "archived"),
   ]);

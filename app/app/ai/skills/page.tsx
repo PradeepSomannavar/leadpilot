@@ -43,7 +43,6 @@ export default async function SkillsPage() {
   const versionById = new Map((versionsRaw ?? []).map((v) => [v.id, v]));
 
   // Same rule as GET /api/v1/ai/skills (temVersaoNovaNoCatalogo), by name,
-  // so the new-version notice is ready at first paint (SSR), not just …
   const platformVersionByName = new Map(platformRows.map((p) => [p.name, p.version_id]));
 
   const installed: SkillsState["installed"] = orgRows.map((p) => {

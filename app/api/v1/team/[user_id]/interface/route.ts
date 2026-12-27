@@ -58,7 +58,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ user_id: 
     return fail("conflict", "The membership changed. Refresh and try again.", 409, { requestId });
 
   // #3696: `interface_settings` travels INSIDE the permissions snapshot (the whole
-  // screen depends on it), so the write here also drops the cache.
   invalidateUser(user_id);
   void audit({
     action: "team.interface_changed",

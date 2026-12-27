@@ -62,7 +62,6 @@ export async function lastReceivedChatId(
     if (errorRecord) throw errorRecord;
     return doesChatStillBelongToRecord(chat, [record?.phone_number]) ? chat : null;
   } catch (errorLocal) {
-    // Só a organização no log: o chat e o contato carregam telefone.
     logger.warn("waha: endereço da última mensagem recebida indisponível; segue pela regra de hoje", {
       organization_id: args.organizationId,
       detail: errorLocal instanceof Error ? errorLocal.message : "erro_desconhecido",

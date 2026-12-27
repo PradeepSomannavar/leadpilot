@@ -67,7 +67,6 @@ export async function listExternalMcpTools(): Promise<ListResult> {
   const tools = assembled.ferramentas.map((tool) => {
     const declarada = tool.somenteLeitura === true;
     // Only a tool DECLARED as read-only can start checked as read; one that did
-    // not declare it accepts only the `escrita` mark.
     const marks: RemoteMark[] = declarada ? ["leitura", "escrita"] : ["escrita"];
     return {
       nome: tool.name,

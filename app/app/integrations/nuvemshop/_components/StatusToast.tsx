@@ -35,7 +35,6 @@ export function StatusToast() {
       toast.error(t(ERROR_MESSAGES[error] ?? `Erro: ${error}`));
     }
 
-    // Strip the query params so reload doesn't replay the toast.
     router.replace("/app/integrations/nuvemshop");
   }, [params, router, t]);
 

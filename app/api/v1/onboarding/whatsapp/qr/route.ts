@@ -5,10 +5,6 @@ import { loadAuthUser } from "@/lib/auth/server";
 import { apiActiveOrganization } from "@/lib/auth/require-role";
 import { withRequestId } from "@/lib/api/wrappers";
 
-/**
- * Proxy WAHA's QR endpoint so the browser can <img src="..." /> without
- * exposing the API key.
- */
 export async function GET(req: Request) {
   const user = await loadAuthUser();
   if (!user) return withRequestId(new NextResponse(null, { status: 401 }), req);

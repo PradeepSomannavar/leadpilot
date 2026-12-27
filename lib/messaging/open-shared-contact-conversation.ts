@@ -1,7 +1,3 @@
-/**
- * Abre (ou reabre) a conversa 1:1 com um contato compartilhado no cartão do inbox.
- * Usa a mesma sessão de canal da mensagem onde o cartão apareceu.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { ensureConversation, chooseSessionForSend } from "@/lib/automation/start-conversation";
@@ -25,10 +21,6 @@ export interface OpenSharedContactResult {
   contact_id: string;
 }
 
-/**
- * Delega para `encontrarContatoPorTelefone` — ver o cabeçalho de
- * `escolherContatoCanonico`. Era cópia local com `.limit(1)` e sem `order by`.
- */
 async function findContactByPhoneVariants(
   admin: Admin,
   orgId: string,
@@ -79,25 +71,19 @@ async function resolveContactId(
   return contactId as string;
 }
 
-/** Garante contato + conversa na sessão indicada; reabre conversa fechada se existir. */
 export async function openSharedContactConversation(
   admin: Admin,
   organizationId: string,
   input: OpenSharedContactInput,
 ): Promise<OpenSharedContactResult> {
-  /** QUEM ESCOLHEU O CANAL RESPONDE POR ELE (#3483). */
   const chosenByCaller = Boolean(input.channel_session_id);
   const withoutChannelChosen = chosenByCaller
     ? null
     : await chooseSessionForSend(admin, organizationId, {
-        // O pedido traz TELEFONE: a abertura é por telefone, e a sessão mais
-        // antiga da organização pode ser a social (Instagram/Facebook), que não …
         preferirTelefone: Boolean(input.phone_number),
       });
   const sessionId = input.channel_session_id ?? withoutChannelChosen?.id ?? null;
   if (!sessionId) {
-    // Nenhum canal pode enviar. "Todos desligados" é a recusa de antes —
-    // `session_unavailable`, 409 —, e não "sessão não encontrada":
     throw new Error(
       withoutChannelChosen?.todosDesligados ? "session_unavailable" : "session_not_found",
     );
@@ -123,7 +109,6 @@ export async function openSharedContactConversation(
   }
 
   const contactId = await resolveContactId(admin, organizationId, input);
-  // Abrir conversa com pessoal é escrita para fora da operação (spec 21, etapa
   // 12):
   const { data: target, error: targetErr } = await admin
     .from("contacts")

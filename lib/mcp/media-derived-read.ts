@@ -1,5 +1,4 @@
 import type { McpContext } from "./types";
-/** Opt-in na credencial autenticada, nunca nos argumentos do modelo. */
 export function projectDerivedMediaInHistory(
   message: {
     media_derived_text?: string | null;

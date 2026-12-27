@@ -51,11 +51,6 @@ const INBOX_TABS: { value: InboxTab; label: string }[] = [
   { value: "archived", label: "Archived" },
 ];
 
-/**
- * Visões visíveis por papel + escopo (G4-02, acceptance 1). 'Todas' fica oculta
- * para `agent` quando visibility_mode ≠ 'all'; viewer/manager/admin sempre veem.
- * É apenas cosmético — a RLS (G4-01) é quem garante o escopo mesmo via ?filter=all.
- */
 export function visibleInboxTabs(role: Role, mode: VisibilityMode | undefined): InboxTab[] {
   const hideAll = role === "agent" && mode !== "all" && mode !== "own_and_sector";
   return INBOX_TABS.filter((t) => !(t.value === "all" && hideAll)).map((t) => t.value);
@@ -145,25 +140,6 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
     list.querySelectorAll<HTMLElement>('[role="tab"]').forEach((tab) => observer.observe(tab));
     return () => observer.disconnect();
   }, [value.tab, updateMoreTabs]);
-  /**
-   * O campo escuta o valor de FORA — e só ele.
-   *
-   * O estado do campo é próprio porque o debounce mora nele. O preço era não
-   * saber quando o filtro morria por outro caminho: "Limpar filtros" zerava a
-   * busca aplicada e deixava o termo escrito na tela, mostrando uma busca que
-   * não valia mais — a mesma mentira de tela que esta entrega existe para matar.
-   *
-   * A ref guarda o que ESTE campo propagou. Valor de fora diferente dela = a
-   * mudança veio de outro lugar, e o campo adota. Igual = foi o próprio campo, e
-   * adotar atropelaria quem continuou digitando.
-   *
-   * ⚠️ O QUE O TESTE ALCANÇA, E O QUE NÃO. Tirar este efeito reprova o primeiro
-   * caso de `tests/unit/clear-filters-clears-the-field.test.tsx` — medido. Já a
-   * marca lá embaixo, no timer, NÃO é alcançada por teste determinístico: ela
-   * defende a corrida entre o timer disparar e este efeito rodar, e nessa fresta
-   * o teste nunca consegue digitar. Medido também: sabotá-la deixa os dois casos
-   * verdes. Está escrito aqui em vez de fingir cobertura que não existe.
-   */
   const propagated = useRef(value.search);
   useEffect(() => {
     if (value.search !== propagated.current) {
@@ -204,8 +180,6 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
     value.sector_id != null && queues.length > 0 && !queues.some((f) => f.id === value.sector_id);
   const showSelectorOfQueue = queues.length > 0 || queueOutsideOfList;
 
-  // Filtro por ATENDENTE: só para gerente ou acima (a lista de quem atende é da
-  // gestão; o atendente comum continua vendo só o escopo dele, que a RLS impõe).
   const canFilterByAttendant = roleAtLeast(activeOrg?.role, "manager");
   const showSelectorOfAttendant = canFilterByAttendant && value.tab !== "mine";
 
@@ -228,47 +202,7 @@ export function InboxFilters({ value, onChange, filas: queuesOfOrganization }: P
     value.channel_session_id != null &&
     channels != null &&
     !channels.some((c) => c.id === value.channel_session_id);
-  // Alternador só aparece com 2+ números — com um só não há o que alternar.
   const showChannelSwitch = (channels?.length ?? 0) >= 2 || filterOutsideOfList;
-  /**
-   * O SELETOR NÃO PODE SUMIR DEBAIXO DO MENU ABERTO — NEM COM O FILTRO
-   * APLICADO (#1336).
-   *
-   * A condicional abaixo decide a EXISTÊNCIA do controle, e ela lia duas
-   * queries em voo como um booleano só: "tenho vocabulário?". `undefined`
-   * (ainda não sei) e `[]` (sei: esta organização não tem etiqueta) caíam no
-   * mesmo lado, e os dois lados estavam errados:
-   *
-   *   - um render em que o vocabulário voltasse a indefinido DESMONTAVA o
-   *     controle, e o menu recém-aberto fechava sozinho;
-   *   - na PRIMEIRA renderização com filtro vindo da URL (`?tag=`, o deep-link
-   *     do relatório Por etiqueta, `components/inbox/InboxLayout.tsx:311`) não
-   *     havia vocabulário lembrado nenhum: o seletor não nascia, e a lista
-   *     ficava num subconjunto — às vezes vazio — sem nada na tela para desfazer.
-   *
-   * Por isso o vocabulário passa a ter TRÊS estados, e é `estadoDoVocabulario`
-   * quem decide a visibilidade do gatilho:
-   *
-   *   (a) `carregando` — org nula ou consultas em voo. O gatilho FICA e o menu
-   *       diz que está carregando. Nascer desde o primeiro render é o que
-   *       impede a piscada: o controle não aparece quando o dado chega, ele já
-   *       estava lá.
-   *   (b) `vazio` — sei que a organização não tem etiqueta. Sem filtro,
-   *       continua sem seletor (nada de controle morto); COM filtro, o gatilho
-   *       fica, porque é a única válvula para desfazer.
-   *   (c) `com-itens` — o seletor de sempre.
-   *
-   * O último vocabulário NÃO-VAZIO conhecido continua segurando o controle
-   * quando o de agora oscila — o quadro faz o mesmo por outro caminho, mantendo
-   * o gatilho montado e só o desligando (`components/kanban/FilterBar.tsx`).
-   * Com o menu ABERTO a condição também não pode virar falsa: destruir o
-   * popover debaixo do dedo é o defeito original, e `menuDeEtiquetaAberto`
-   * impede a desmontagem. Ele não força abertura nenhuma — só não destrói o que
-   * já está aberto.
-   *
-   * Medido em `tests/unit/inbox-filter-of-tag-three-states.test.tsx` e
-   * `tests/unit/inbox-filter-of-tag-not-desmonta.test.tsx`.
-   */
   const [lastVocabulary, setLastVocabulary] = useState<string[]>([]);
   if (tagVocabulary != null && tagVocabulary.length > 0 && tagVocabulary !== lastVocabulary) {
     setLastVocabulary(tagVocabulary);

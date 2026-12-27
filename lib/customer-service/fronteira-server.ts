@@ -64,10 +64,6 @@ export function setExecutionAgentOperation(context: AgentOperationContext): void
   const scope = execution.getStore();
   if (scope) scope.agentOperation = context;
 }
-/**
- * O lease original não volta a autorizar o turno depois de Assumir → Devolver.
- * A atribuição invalida apenas trabalhos autônomos;
- */
 export async function requireCurrentAutonomousTurn(
   db: Queryable,
   job: Pick<
@@ -167,7 +163,6 @@ export async function withServiceJob<T>(
       : action(),
   );
 }
-/** Guarda no execute real. Tools desconhecidas são mutáveis por default. */
 export function guardServiceTools(tools: ToolSet | undefined): ToolSet | undefined {
   if (!tools || !execution.getStore()) return tools;
   const reads = new Set([
@@ -180,8 +175,6 @@ export function guardServiceTools(tools: ToolSet | undefined): ToolSet | undefin
     "crm_describe_external_data",
     "crm_query_external_data",
   ]);
-  // As guardas das chamadas paralelas de um passo correm em fila: cada `execute`
-  // começa na ordem em que o modelo escreveu as chamadas, não na ordem em que a …
   let previousGuard: Promise<unknown> = Promise.resolve();
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => {

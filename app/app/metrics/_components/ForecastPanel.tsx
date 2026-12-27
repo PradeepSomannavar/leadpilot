@@ -5,7 +5,6 @@ import { usePipelineForecast } from "@/hooks/metrics/useForecastPipeline";
 import { formatDealValue } from "@/lib/money";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
-/** Painel "Previsão" de `/app/metrics` (issue #1535) — mês × moeda. */
 export function ForecastPanel() {
   const t = useT();
   const { data, isLoading, isError } = usePipelineForecast();
@@ -55,8 +54,6 @@ export function ForecastPanel() {
       </CardHeader>
       <CardContent className="space-y-4">
         {data.truncado ? (
-          // O corte é DITO. Sem esta frase, a soma de um recorte da carteira
-          // pareceria a previsão inteira (#4322).
           <p className="text-xs text-warning-fg" data-testid="previsao-truncada">
             {t(
               "This pipeline has more open deals than the forecast can read. The values below are partial.",

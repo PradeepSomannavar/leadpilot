@@ -6,8 +6,6 @@ import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 
 export default async function NotFound() {
-  // Rota fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider`, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },

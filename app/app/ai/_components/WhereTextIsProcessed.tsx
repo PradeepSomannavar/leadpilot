@@ -45,10 +45,6 @@ export function textStatus(
 
 interface Props {
   provedor: ProviderWithCountry;
-  /**
-   * Custom address saved or selected here. When present, the operator controls the
-   * destination: the row says so instead of repeating the country from the catalog.
-   */
   enderecoProprio?: string | null;
   className?: string;
 }

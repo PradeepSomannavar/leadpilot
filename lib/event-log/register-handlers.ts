@@ -43,8 +43,6 @@ export function ensureHandlersRegistered(): void {
 
 
   registerHandler(followupReactivityHandler);
-  // Atribuição de resposta da campanha: logo depois da reatividade e ANTES do
-  // LLM, pelo mesmo motivo dela — é escrita curta no banco, sem rede de …
   registerHandler(campaignReplyHandler);
 
 
@@ -56,8 +54,6 @@ export function ensureHandlersRegistered(): void {
   registerHandler(lgpdExportHandler);
   registerHandler(lgpdRedactHandler);
   registerHandler(automationRulesHandler);
-  // A outra metade do mesmo evento: saiu da etapa, o toque que ela armou morre
-  // (escrita curta no banco, idempotente pela linha do event_log).
   registerHandler(followupStageExitHandler);
   registerHandler(followupStageTriggerHandler);
 
@@ -71,8 +67,6 @@ export function ensureHandlersRegistered(): void {
 
 
   registerHandler(caseInCentralHandler);
-  // Escrita curta no banco, idempotente pelo vínculo do lead: abre a comanda
-  // do negócio ganho (#1477).
   registerHandler(wonDealOrderTicketHandler);
   registerHandler(followupPresenceTriggerHandler);
   registerHandler(mediaPersistHandler);

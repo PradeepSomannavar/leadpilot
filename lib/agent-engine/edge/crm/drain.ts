@@ -56,10 +56,6 @@ export interface DrainKnobs {
   debounceMs: number;
 
   reapTimeoutMs: number;
-  /**
-   * Janela de validade da autorização de IA de um contato (gate 'allowlist').
-   * Só consultada em canal com `metadata.ai_gate = 'allowlist'`.
-   */
   allowlistTtlMs?: number;
 
   clock?: () => Date;
@@ -205,8 +201,6 @@ async function processEvent(
   }
   const p = parsed.data;
 
-  // Organização parada (suspensa, redigida, arquivada) não gera turno: o evento
-  // é consumido sem job.
   const { rows: modeRows } = await pool.query<{ mode: string | null; status: string | null }>(
     `select settings->>'ai_dispatch_mode' as mode, status from organizations where id = $1`,
     [event.organization_id],
@@ -236,8 +230,6 @@ async function processEvent(
     }
   }
 
-  // Grupos: skip, com UMA exceção estreita (regra dura nº 12 + #2729) — o
-  // evento marcado done sem job continua sendo o padrão de 100% das …
   const { rows: convRows } = await pool.query<{ is_group: boolean; ai_replies: boolean | null }>(
     `select c.is_group, g.ai_replies
        from conversations c

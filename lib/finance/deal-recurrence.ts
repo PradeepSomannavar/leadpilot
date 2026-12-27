@@ -79,10 +79,6 @@ export function recurrenceEnd(
   return `${year}-${String(month).padStart(2, "0")}-${String(dayLocal).padStart(2, "0")}`;
 }
 
-/**
- * Cria o molde recorrente do negócio ganho. Idempotente; nunca lança exceção
- * para quem chamou.
- */
 export async function dealRecurrence(
   supabase: SupabaseClient,
   input: DealRecurrenceInput,

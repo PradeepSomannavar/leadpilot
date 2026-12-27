@@ -24,12 +24,9 @@ export function WelcomeForm({ defaultOrgName, orgId }: { defaultOrgName: string;
   const [oQueFaz, setOQueFaz] = useState("");
   const [timezone, setTimezone] = useState(DEFAULT_TIME_ZONE);
 
-  // O fuso do NAVEGADOR (se for um oferecido) vem marcado no lugar de São
   // Paulo:
   useEffect(() => {
     const doNavegador = browserTimeZone();
-    // Uma leitura só, depois da hidratação, de um valor que só o navegador
-    // tem: não há prop nem estado anterior de onde derivar no render.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (doNavegador && ONBOARDING_TIME_ZONES.some((f) => f.id === doNavegador))
       setTimezone(doNavegador);

@@ -11,7 +11,6 @@ import { createClient } from "@/lib/supabase/server";
 import { OmbudsmanInput } from "./_entry";
 import { OmbudsmanReportsTable } from "./_table";
 
-/** A TELA DA OUVIDORIA (#3611, fatia 3) — a lista de manifestações. */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ombudsman" };
 
@@ -22,7 +21,6 @@ export default async function OmbudsmanPage({
 }) {
   const acesso = await ombudsmanAccess();
   if (!acesso.ok) {
-    // Módulo não instalado: a tela não existe nesta instalação (ADR-0002).
     if (acesso.error === "not_found") notFound();
     redirect(acesso.error === "unauthenticated" ? "/login" : "/app");
   }

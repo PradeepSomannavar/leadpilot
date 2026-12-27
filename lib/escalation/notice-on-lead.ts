@@ -205,8 +205,6 @@ export function noticeText(
   phraseConfigured: string | null = null,
 ): string {
   const configured = phraseConfigured === null ? null : normalizeNoticePhrase(phraseConfigured);
-  // A frase do tenant fala de passagem ("já chamei o time"); quem pediu para
-  // PARAR precisa ler a confirmação de saída, então o opt-out nunca a usa.
   if (configured !== null && reasonLocal !== "suspeita_de_opt_out") return configured;
   const texts = textsOfLanguage(languageLocal);
   const opening = variant(leadId, texts.aberturas[reasonLocal]);

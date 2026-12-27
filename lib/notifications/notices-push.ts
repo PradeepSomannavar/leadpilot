@@ -22,10 +22,6 @@ import type { PushDestination } from "./web_push";
 
 const CENTRAL = "/app/ai/inbox";
 
-/**
- * Idioma, fuso e visibilidade da organização: o push sai sem ninguém logado, o
- * fuso diz onde começa o "hoje" da soma do dia, e o `visibility_mode` decide …
- */
 export async function pushOrganization(
   admin: SupabaseClient,
   orgId: string,
@@ -80,7 +76,6 @@ export async function centralNoticePush(
   orgId: string,
   itemId: string,
 ): Promise<NoticePush | null> {
-  // ⚠️ Organização junto do id: o client é service-role e ignora RLS.
   const { data, error } = await admin
     .from("agent_inbox_items")
     .select("id, kind, ref_kind, ref_id, title, body, para_user_id")
@@ -114,10 +109,8 @@ export async function centralNoticePush(
   return { ...assembly, para: ofTime };
 }
 
-/** Quem responde pela conversa da passagem. Vazio = o aviso é do time: */
 async function assigneesOfHandoff(admin: SupabaseClient, orgId: string, item: Notice): Promise<string[]> {
   if (item.kind !== "handoff" || item.ref_kind !== "conversation" || !item.ref_id) return [];
-  // ⚠️ Organização junto do id: o client é service-role e ignora RLS.
   const { data, error } = await admin
     .from("conversations")
     .select("assigned_to_user_id, contact_id, is_group")
@@ -153,7 +146,6 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
   const { idioma: language, fuso: timezone, visibilidade: visibility } = await pushOrganization(admin, orgId);
   const tag = `aviso:${item.id}`;
 
-  // Sem saldo no provedor: o título já nasceu no idioma da organização
 
   if (item.kind === "other" && item.ref_kind === "ai_provider_credential") {
     const body = translate("Top up the balance in the provider's account: replies will go out on their own once it's back.", language);
@@ -197,7 +189,6 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
     };
   }
 
-  // Etapa que avisa: título e corpo já nasceram no idioma da organização, só
 
   let href = CENTRAL;
   let value: ReturnType<typeof dealValue> = null;
@@ -228,7 +219,6 @@ async function buildPush(admin: SupabaseClient, orgId: string, item: Notice): Pr
     href,
     tipo: "stage_alert",
   };
-  // Em 'all' o dono vê a organização inteira: o texto dele é o mesmo da gestão.
   const ofPortfolio: PushPayload = visibility === "all" ? broad : { ...broad, body: fixed };
   return { payload: broad, etapa: { leadId: item.ref_id, daCarteira: ofPortfolio, semValor: withoutValue } };
 }

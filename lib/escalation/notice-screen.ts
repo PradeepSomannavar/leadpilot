@@ -400,8 +400,6 @@ async function readLoop(admin: SupabaseClient, orgId: string, nowLocal2: Date): 
   const empty = measureNoticeLoop([]);
   const since = new Date(nowLocal2.getTime() - DAYS_OF_LOOP * 86_400_000).toISOString();
 
-  // ⚠️ `organization_id` filtrado À MÃO nas três: o client BYPASSA a RLS, e a
-  // organização vem da sessão resolvida pela rota.
   const cases = await admin
     .from("agent_cases")
     .select("id, opened_at")

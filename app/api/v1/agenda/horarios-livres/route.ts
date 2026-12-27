@@ -1,4 +1,3 @@
-/** GET /api/v1/agenda/horarios-livres — times that can be offered. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -82,7 +81,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   });
 
   if (!availabilityResult.ok) {
-    // This route is consumed by the OPERATOR SCREEN, so include the reason
     // with the field name.
     const status: Record<AvailabilityRejectionCode, { codigo: string; http: number }> = {
       tipo_desconhecido: { codigo: "not_found", http: 404 },

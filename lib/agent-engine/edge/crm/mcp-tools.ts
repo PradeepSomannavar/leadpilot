@@ -182,8 +182,6 @@ export async function buildMcpTurnTools(
     handoffToolEnabled: false,
     proposalAiDraftEnabled: agentConfig.proposalAiDraftEnabled,
     handoffSignal,
-    // "Em que negócios ele pode mexer" — o campo é OPCIONAL na interface, e
-    // omiti-lo não é neutro: `escopo ?? []` e vazio significa NENHUM.
     pipelineIds: agentConfig.pipelineIds,
     modulosLigados: await enabledModules(cfg.supabase),
     capacidadesLigadas: await organizationCapabilities(cfg.supabase, ids.organizationId),

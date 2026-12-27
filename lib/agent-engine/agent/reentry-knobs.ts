@@ -41,10 +41,6 @@ export async function insertReentryKnobVersion(
 }
 
 
-/**
- * Move o ponteiro do tenant para uma versão — é O deploy e O rollback (segundos, sem
- * restart). O tenant vem DA VERSÃO no próprio SQL (fonte confiável):
- */
 export async function setReentryKnobPointer(
   db: pg.Pool,
   input: { tenantId: string; versionId: string },

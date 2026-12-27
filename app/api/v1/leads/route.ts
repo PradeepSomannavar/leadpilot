@@ -55,7 +55,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     input.owner_agent_id === undefined
   ) {
     // One client for both mode/portfolio reads (service role: RLS
-    // doesn't protect this path, so every `.eq` also includes `organization_id`).
     const admin = createAdminClient();
     const { data: orgRow, error: orgErr } = await admin
       .from("organizations")

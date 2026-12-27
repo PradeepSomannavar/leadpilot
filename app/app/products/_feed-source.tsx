@@ -16,14 +16,9 @@ interface PlanoConferido {
   desativar: number;
   inalterados: number;
   erros: number;
-  /** A trava da desativação recusou a rodada: "Sincronizar" fica desligado. */
   recusa: string | null;
 }
 
-/**
- * CATÁLOGO POR FEED — a seção que o módulo `catalogo_por_feed` acende na tela de
- * Produtos (#3587, PR #4179 de @webtecnica; doc 322, A).
- */
 export function FeedSource({ fonte, podeEditar }: { fonte: FeedSourceView | null; podeEditar: boolean }) {
   const t = useT();
   const router = useRouter();

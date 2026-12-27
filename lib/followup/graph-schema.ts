@@ -119,10 +119,6 @@ export const matchReplyBranchSchema = z.strictObject({
 
 export type MatchReplyBranch = z.infer<typeof matchReplyBranchSchema>;
 
-/**
- * Where to write the contact's reply. `{{volta}}` in a custom key is replaced
- * with the current `repeat` index when the node sits inside a loop.
- */
 export const replySaveToSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('contact_name') }),
   z.strictObject({
@@ -236,20 +232,12 @@ export const moveLeadConfigSchema = z.strictObject({
   lost_reason: z.string().max(500).optional(),
 });
 
-/**
- * Nó `edit_lead_tag` (#2065) — grava tag no lead, o merge idempotente da ação
- * `add_tag` do motor de automação (`lib/automation/actions/add-tag.ts`), com os …
- */
 export const editLeadTagConfigSchema = z.strictObject({
   tags: z
     .array(z.string().max(60, "Tag too long: at most 60 characters."))
     .max(10, "At most 10 tags per box."),
 });
 
-/**
- * One rule of a `condition` node. In `branching: 'per_check'` it IS a branch,
- * so it carries the stable id an edge references and the label the handle shows …
- */
 export const conditionCheckSchema = z
   .strictObject({
     id: declaredBranchIdSchema.optional(),
@@ -637,7 +625,6 @@ export type FlowBranch = {
    * class name) or a fixed term of the contract.
    */
   label: string | null;
-  /** The rule behind a `per_check` branch, so the vocabulary can phrase it. `null` on every other branch. */
   check: ConditionCheck | null;
   kind: FlowBranchKind;
   /** The condition an edge leaving through this branch must carry — canonical for THIS node's dialect. */

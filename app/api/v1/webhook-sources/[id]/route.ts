@@ -115,7 +115,6 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     );
   }
 
-  // Leads are routed by page (the `webhooks/meta-lead-ads` route), so declaring a
   // page without proof would send the owner's notifications to this source …
   const tokenChanges = patchedPageToken !== undefined;
   const pageChanges = restPatch.meta_page_id !== undefined;

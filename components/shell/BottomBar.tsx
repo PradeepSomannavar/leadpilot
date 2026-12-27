@@ -58,8 +58,6 @@ export function BottomBar() {
     <nav
       ref={anchor}
       aria-label={t("Quick navigation")}
-      // Âncora de medição para `tests/e2e/mobile-fits-in-screen.spec.ts`, no
-      // padrão `data-*` que o quadro do funil já usa (`data-quadro-do-funil` …
       data-barra-inferior
       style={{ bottom: BOTTOM_BAR.distancia }}
       className="ds-surge fixed inset-x-0 z-40 border-t border-border bg-background/95 pb-[env(safe-area-inset-bottom,0px)] backdrop-blur md:hidden"

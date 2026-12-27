@@ -39,10 +39,6 @@ export type TurnResult =
   /** Plano de tempo do fluxo inteiro, proposto no acionamento — cru, antes do clamp. */
   | { kind: "planned"; propostas: WaitProposal[]; modelo: string };
 
-/**
- * Traduz o resultado de um turno concluído em progressão do enrollment —
- * idempotente por `${node_id}:${steps_taken}` (mesma doutrina de …
- */
 export async function completeTurnForEnrollment(
   db: TurnBridgeAdminClient,
   orgId: string,
@@ -140,8 +136,6 @@ export async function completeTurnForEnrollment(
   }
 
   if (result.kind === "awaiting_reply") {
-    // Só o RASTRO da espera: `steps_taken` não sobe, `next_eval_at` não muda (a
-    // carência já corre desde que o nó enfileirou o turno) e a chave não é a do …
     if (node.type !== "ai_classify") {
       throw new Error(`completeTurnForEnrollment: result 'awaiting_reply' but node "${node.id}" isn't 'ai_classify'`);
     }
@@ -192,8 +186,6 @@ export async function completeTurnForEnrollment(
   if (node.type !== "trigger") {
     throw new Error(`completeTurnForEnrollment: result 'planned' but node "${node.id}" isn't 'trigger'`);
   }
-  // Clampa contra o GRAFO PINADO, nunca contra o que o payload do modelo afirma
-  // que o intervalo era: quem propõe é a IA, quem decide o intervalo é o nó.
   const plan = buildTimingPlan({
     esperas: collectAdaptiveWaits(graph.nodes),
     propostas: result.propostas,

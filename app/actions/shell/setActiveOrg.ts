@@ -12,7 +12,6 @@ export async function setActiveOrg(orgId: string): Promise<{ ok: boolean; error?
   if (!user) return { ok: false, error: "auth_required" };
   if (user.support) return { ok: false, error: "End the support session before switching organizations." };
   if (await isMfaOutstanding()) return { ok: false, error: "mfa_required" };
-  // Consulta fresca: não usa status de membership serializado no browser.
   const db = await createClient();
   const { data: membership, error } = await db.from("user_organizations")
     .select("organization_id, organizations!user_organizations_organization_id_fkey!inner(status)")

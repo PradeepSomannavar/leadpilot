@@ -20,7 +20,6 @@ export default async function DonePage() {
   const itens = onboardingSummary(state, { lojaLigada: env.NUVEMSHOP_ENABLED });
 
   const supabase = await createClient();
-  // SE O ATENDENTE ESTÁ NO AR vem do banco, não das pendências:
   const { data: publicados } = await supabase
     .from("ai_agents")
     .select("id")

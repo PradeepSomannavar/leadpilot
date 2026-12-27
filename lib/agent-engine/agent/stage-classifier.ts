@@ -119,7 +119,6 @@ export async function classifyStage(
 
 
     if (err instanceof LlmBudgetExceededError) throw err;
-    // Sem PII: a mensagem do erro é do fornecedor/config, nunca o texto do lead.
     deps.log.warn('stage-classifier falhou — turno segue sem sugestão de estágio', {
       error: (err instanceof Error ? err.message : String(err)).slice(0, 200),
     });
@@ -127,7 +126,6 @@ export async function classifyStage(
   }
   const suggestion = parseStageSuggestion(call.result.text);
   if (suggestion === null) {
-    // aux batch sem estágio reconhecível NÃO é incidente do turno: sem PII, só o aviso.
     deps.log.warn(
       'stage-classifier: saída do modelo auxiliar sem estágio reconhecível — turno segue sem hint',
     );
@@ -150,10 +148,6 @@ export interface StageDivergence {
   confirmed: LeadStage;
 }
 
-/**
- * Grava a divergência classificador×modelo como candidato ao golden set
- * (SalesGPT/blueprint 7.6) — LINHA em `golden_candidates` (migration 0428, issue …
- */
 export async function recordStageDivergenceCandidate(
   db: Queryable,
   trace: {
@@ -181,7 +175,6 @@ export async function recordStageDivergenceCandidate(
     });
     return;
   }
-  // PII fora do log: só os nomes dos estágios (nunca o sinal).
   log.info('candidato ao golden set registrado (divergência de estágio classificador×modelo)', {
     suggested,
     confirmed,

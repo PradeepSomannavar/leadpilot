@@ -30,7 +30,6 @@ export type CaseEventKind =
 
 const TYPES_OF_CASE_KEYS = Object.keys(CASE_TYPES) as [CaseType, ...CaseType[]];
 
-/** Whitelist EXATA do payload de open_human_case — mesmo padrão .strict() da F2-10/F3-02. */
 export const openHumanCaseInputSchema = z.strictObject({
   title: z.string().min(1).max(200),
   summary: z.string().min(1).max(4_000),

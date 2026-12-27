@@ -2,10 +2,6 @@ import { commercialRequiresHuman, containsCommercialSubjectInOutput, blocksDueTo
 import { assertAgentOperationPg, type AgentOperationContext } from '@/lib/ai/agents/operation';
 import { assertApprovedReplyPg, type ApprovedReplyContext } from '@/lib/ai/replies/delivery';
 import { assertMeetingDeliveryPg, type MeetingDeliveryContext } from '@/lib/calendar/meet-delivery';
-/**
- * Cadeia de guardrails `before_send` (F2-13; edge-contract §2, blueprint 5.2) — o
- * seam determinístico entre a decisão do modelo (tool `send_message`) e o canal. …
- */
 import type pg from 'pg';
 import type { ChannelSendResult } from '../channel-adapter';
 
@@ -67,10 +63,6 @@ export interface GateContext {
   now: Date;
 
   body: string;
-  /**
-   * STOP irrevogável: `contacts.is_blocked` OR `contacts.force_human`, lidos DIRETO da
-   * fonte (mesmo banco pós-fusão — não existe mais cache) SOB o lock desta tentativa …
-   */
   optedOut: boolean;
 
   motivoDoStop?: StopReason;
@@ -113,10 +105,6 @@ export interface GateContext {
   };
 
   lgpd: (LgpdInput & { isFirstOutbound: boolean }) | null;
-  /**
-   * Guardrail anti-alucinação de casos humanos (spec 15 §10.2, Wave 4) — a invariante
-   * sagrada é: o lead NUNCA recebe promessa-de-humano sem um caso aberto.
-   */
   casesEnabled: boolean;
   hasOpenCase: boolean;
   openedCaseThisTurn: boolean;
@@ -169,10 +157,6 @@ export interface Gate {
 
 export type StopReason = 'contato_bloqueado' | 'contato_interno' | 'atendimento_com_humano';
 
-/**
- * Os códigos de veto que mandam PARAR, não reescrever: o gate `stop` (regra dura nº 2), o
- * `lgpd` e o `teto_de_respostas` (#4590).
- */
 export const IRREVOCABLE_VETOES: ReadonlySet<string> = new Set<
   StopReason | 'lgpd_anonymized' | 'lgpd_missing_legal_basis' | typeof CODIGO_DO_TETO_DE_RESPOSTAS
 >([
@@ -184,7 +168,6 @@ export const IRREVOCABLE_VETOES: ReadonlySet<string> = new Set<
   CODIGO_DO_TETO_DE_RESPOSTAS,
 ]);
 
-/** Gate 1 — STOP/opt-out/força-humano: veto IRREVOGÁVEL (regra dura nº 2), 1ª linha. */
 const stopGate: Gate = {
   name: 'stop',
   evaluate: (ctx) =>
@@ -269,7 +252,6 @@ export const unsupportedConcessionGate: Gate = {
           pass: false,
           code: 'concessao_sem_lastro',
           reason: renderUnsupportedConcessionVeto(foundItems),
-          // Só os átomos (tipo, moeda, número, nome do termo), nunca o corpo — sem PII.
           detail: { sem_lastro: foundItems.join(',') },
         };
   },
@@ -284,7 +266,6 @@ export const semanticPromiseGate: Gate = {
       pass: false,
       code: 'promise_semantic',
       reason: renderSemanticPromiseVeto(ctx.semanticPromise.suspectPhrase),
-      // detail é LOGADO: só o rótulo da camada, nunca a frase (trecho da candidata — sem PII).
       detail: { promise_layer: 'semantic' },
     };
   },
@@ -518,7 +499,6 @@ export const ineffectiveWriteGate: Gate = {
       pass: false,
       code: 'registro_afirmado_sem_efeito',
       reason: renderNoEffectRecordVeto(outcome, toolNames(registro.ferramentas)),
-      // Rótulo, nunca o corpo (sem PII) — o trace e o log leem daqui.
       detail: { desfecho: outcome },
     };
   },
@@ -690,7 +670,6 @@ export interface GateTraceEntry {
   gate: string;
   verdict: 'pass' | 'veto' | 'skipped';
   code?: string;
-  /** só em veto com valores estruturados (promise): detectado vs permitido — sem PII. */
   detail?: Record<string, string | number>;
 }
 
@@ -722,7 +701,6 @@ export interface RunBeforeSendArgs {
 
   channelSessionId: string;
   body: string;
-  /** `contacts.is_blocked` lido no get_lead_context deste turno; OR com a leitura direta da fonte no gate stop. */
   optedOutThisTurn: boolean;
 
   agentId?: string | null;
@@ -744,12 +722,7 @@ export interface RunBeforeSendArgs {
   conferirAfirmacoes?: (body: string) => Promise<FactCheck | null>;
 
   disclosureMode?: DisclosureMode;
-  /**
-   * Conformidade LGPD (F4-09) montada de fonte confiável (CRM lido no turno via
-   * get_lead_context — regra dura nº 1).
-   */
   lgpd?: LgpdInput;
-  /** Guardrail anti-alucinação de casos humanos (spec 15 §10.2, Wave 4) — ver `GateContext`. */
   casesEnabled?: boolean;
   hasOpenCase?: boolean;
   openedCaseThisTurn?: boolean;
@@ -909,8 +882,6 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
 
     await client.query('select pg_advisory_xact_lock(hashtext($1))', [args.channelSessionId]);
 
-    // Estado confiável carregado SOB o lock (os contadores de cap/janela de copies
-    // são racy — precisam ver o que o worker anterior já efetivou).
     const provider = await loadChannelProvider(client, args.tenantId, args.channelSessionId);
     if (
       args.meetingDelivery &&
@@ -984,7 +955,6 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
             log: args.log,
           })
         : undefined;
-    // org de fonte confiável (RunBeforeSendArgs.tenantId = organization_id do row do job) — regra dura nº 1.
     const promise = await loadPromiseTable(client, args.tenantId);
 
 
@@ -1100,7 +1070,6 @@ export async function runBeforeSend(args: RunBeforeSendArgs): Promise<BeforeSend
           });
         }
       }
-      // Veto de LGPD (F4-09): escala à inbox do runtime (regra dura nº 13) para o DPO/comercial
       // regularizar.
       if (veto.code.startsWith('lgpd_')) {
         await escalateLgpdVeto(
@@ -1168,10 +1137,6 @@ export async function loadChannelProvider(
   return provider === undefined ? DEFAULT_CHANNEL_PROVIDER : (provider as ChannelProvider);
 }
 
-/**
- * STOP direto da fonte (pós-fusão, mesmo banco): `contacts.is_blocked` OR
- * `contacts.force_human` OR `contacts.is_personal` OR `contacts.ai_opt_out` OR a …
- */
 export async function readStopFlags(
   db: Queryable,
   organizationId: string,
@@ -1229,7 +1194,6 @@ async function readLastInboundAt(
   return rows[0]?.last_inbound_at ?? null;
 }
 
-/** Trace estruturado: uma linha por gate avaliado (ids não são PII; corpo nunca é logado). */
 function emitTrace(log: Logger, channelSessionId: string, trace: GateTraceEntry[]): void {
   for (const entry of trace) {
     log.info('before_send gate avaliado', {
@@ -1237,7 +1201,6 @@ function emitTrace(log: Logger, channelSessionId: string, trace: GateTraceEntry[
       gate: entry.gate,
       verdict: entry.verdict,
       ...(entry.code !== undefined ? { code: entry.code } : {}),
-      // detected vs allowed (só promise): números/rótulos, nunca o corpo (sem PII).
       ...(entry.detail ?? {}),
     });
   }

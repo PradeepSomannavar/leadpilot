@@ -20,9 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-/** CLIENTES PELA AGENDA — o interruptor da regra da migration 0262. */
 
-/** A frase de cada recusa. Textos que o produto já usa em outras telas. */
 const TEXTO_DO_ERRO: Record<CustomerFromAppointmentError, string> = {
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
@@ -33,7 +31,6 @@ const TEXTO_DO_ERRO: Record<CustomerFromAppointmentError, string> = {
   falha: "I couldn't save that change right now.",
 };
 
-/** A frase do resultado, escolhida pelos QUATRO números que o banco devolve. */
 function frasesDoResultado(
   r: CustomerFromAppointmentResult,
   t: (texto: string) => string,
@@ -79,7 +76,6 @@ export function CustomerFromAppointment({
   podeLigar,
 }: {
   ligadoInicial: boolean;
-  /** Espelha o papel `admin` que `fn_definir_cliente_pela_agenda` cobra. Cortesia, não autorização. */
   podeLigar: boolean;
 }) {
   const t = useT();
@@ -100,7 +96,6 @@ export function CustomerFromAppointment({
         return;
       }
       setLigado(r.ligado);
-      // Só a LIGAÇÃO tem o que contar; ao desligar, nenhum contato mudou.
       if (r.ligado && r.mudou) {
         setResultado({
           ligado: r.ligado,

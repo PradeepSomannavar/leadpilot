@@ -73,7 +73,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // The old format stays at the top (it's the one of the QR channel); the new half
-  // goes in a key of its own, so whoever reads the audit knows which queue it came from.
   const result = { ...porQr, entradas_aceitas: aceitas };
 
   // A run that neither reprocessed nor gave up on anything isn't a mutation and doesn't audit.

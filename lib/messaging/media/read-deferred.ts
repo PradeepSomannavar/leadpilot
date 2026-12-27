@@ -1,65 +1,36 @@
-/** FOTO SÓ PASSA PELA VISÃO QUANDO ALGUÉM DA EMPRESA VAI LER A DESCRIÇÃO. */
 import type pg from "pg";
 
 import { channelSalesEnabled } from "@/lib/conversions/sale-through-channel";
 import { aiDispatchModeSchema } from "@/lib/schemas/settings";
 
-/**
- * A chave em `messages.metadata`. ⚠️ O nome está no predicado do índice parcial
- * `idx_messages_derivacao_adiada` (migration 9106): renomear exige migration.
- */
 export const DEFERRED_KEY = "derivacao_adiada";
 
-/**
- * A âncora do pedido de leitura em `messages.metadata`: o dreno conta a espera
- * da mídia reaberta a partir dela.
- */
 export const REQUESTED_AT_KEY = "derivacao_pedida_em";
 
-/**
- * Chaves de `messages.metadata` que só o servidor escreve, e em que o dreno, o
- * cron e os workers confiam.
- */
 export const DERIVATION_KEYS = [DEFERRED_KEY, REQUESTED_AT_KEY, "media_derived_motivo"] as const;
 
-/** Cópia do `metadata` do cliente sem as chaves que o servidor decide. */
 export function withoutDerivationKeys(metadata: Record<string, unknown> | undefined): Record<string, unknown> {
   const clean = { ...(metadata ?? {}) };
   for (const key of DERIVATION_KEYS) delete clean[key];
   return clean;
 }
 
-/**
- * A âncora só vira data (`::timestamptz`) quando o texto casa este ISO-8601 — o
- * formato que `jsonb_build_object(…, now())` grava, em qualquer fuso — e a data …
- */
 export const ISO_8601_ANCHOR =
   "^(?:20[0-9]{2}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)" +
   "|02-(?:0[1-9]|1[0-9]|2[0-8]))|20(?:[02468][048]|[13579][26])-02-29)" +
   "T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](?:\\.[0-9]{1,6})?(?:Z|[+-](?:0[0-9]|1[0-4]):[0-5][0-9])$";
 
-/** Diagnóstico em `metadata.media_derived_motivo`; nenhum código lê este texto. */
 export const NO_READER_REASON =
   "photo stored without a description: no AI or integration of this company reads the description right now; it's made when someone appears who reads it";
 
-/** Fotos reabertas por empresa (cron) ou por conversa (dreno) numa rodada. */
 export const REOPEN_BATCH_SIZE = 100;
 
-/** Idade máxima da foto que o CRON reabre com o knob em `defer`. */
 export const CRON_WINDOW_DAYS = 7;
 
-/**
- * `MEDIA_VISION_WITHOUT_READER`: o padrão é `defer` (a trava ligada). Só
- * `always`, a válvula do operador, a desliga e descreve toda foto.
- */
 export function isDeferWithoutReaderEnabled(value: string): boolean {
   return value.trim().toLowerCase() !== "always";
 }
 
-/**
- * Cada arquivo que contém `media_derived_text`, e o componente do predicado de
- * `haLeitorDaDescricao` que cobre a leitura dele.
- */
 export const DESCRIPTION_READERS: Record<string, string> = {
   "lib/agent-engine/agent/customer-service-context.ts": "agent that sees images",
   "lib/agent-engine/agent/case-conversation/read.ts": "agent that sees images | case open with no agent live",
@@ -87,12 +58,10 @@ export const DESCRIPTION_READERS: Record<string, string> = {
   "lib/api/handlers/types.ts": "tipo",
   "lib/types/messaging.ts": "tipo",
   "lib/messaging/media/read-deferred.ts": "this map",
-  // A máscara do texto retido (#4500): lê a coluna só para saber se HÁ texto a
   // esconder e devolve `null` no lugar.
   "lib/messaging/withheld-text.ts": "only masks",
 };
 
-/** A empresa tem quem QUEIRA a descrição de uma foto? */
 export async function hasDescriptionReader(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
@@ -131,10 +100,6 @@ export async function hasDescriptionReader(
   );
 }
 
-/**
- * Reabre fotos adiadas (as mais novas primeiro) e pede a descrição pelo MESMO
- * evento do persist (`media.derive_requested`), num comando só.
- */
 export async function reopenDeferredRead(
   db: Pick<pg.Pool, "query">,
   organizationId: string,
@@ -166,10 +131,6 @@ export async function reopenDeferredRead(
   return rows.length;
 }
 
-/**
- * Empresas OPERANTES com foto adiada reabrível — a varredura do cron, servida
- * pelo índice parcial (vazio na maioria das instalações).
- */
 export async function organizationsWithDeferredReads(db: Pick<pg.Pool, "query">): Promise<string[]> {
   const { rows } = await db.query<{ id: string }>(
     `select d.id from (

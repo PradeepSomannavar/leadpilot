@@ -134,7 +134,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   }
 
   // A null `external_id` means the product did not come from a feed (manual or
-  // spreadsheet). Exclude it so the sync does not deactivate products it does not own.
   const existingProducts: CatalogProduct[] = ((readRows ?? []) as unknown as RawCatalogProductRow[])
     .filter((product) => product.external_id !== null)
     .map((product) => ({
@@ -254,7 +253,6 @@ export async function POST(req: NextRequest): Promise<Response> {
         is_active: true,
         last_read_at: new Date().toISOString(),
         last_summary: applySummary,
-        // The user just saw the sync succeed in the UI, so reset the failure count.
         consecutive_failures: 0,
         last_error: null,
       },

@@ -96,7 +96,6 @@ export interface TurnFacts {
   sessaoTemQuemAtenda: boolean;
 
   iaPodeResponder: boolean;
-  /** O contato já foi bloqueado — pelo STOP do próprio cliente, o único caminho do bloqueio no produto. */
   contatoBloqueado: boolean;
 
   contatoComUmaPessoa: boolean;

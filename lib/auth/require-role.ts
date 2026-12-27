@@ -1,4 +1,3 @@
-/** Helper ÚNICO de autorização por role nas rotas /api/v1 (spec 13 §4 — G2-01). */
 import { headers } from "next/headers";
 import type { NextResponse } from "next/server";
 
@@ -33,10 +32,6 @@ interface RequireRoleOpts {
    * - `true`:
    */
   allowPlatformAdmin?: boolean | "leitura";
-  /**
-   * Override da org onde o role é resolvido (default: org ativa do cookie).
-   * Use quando a autorização é sobre a org do RECURSO (ex.:
-   */
   organizationId?: string;
 
   permiteOrgSuspensa?: boolean;
@@ -64,8 +59,6 @@ export type ApiOrganization =
 
 export async function apiActiveOrganization(user: AuthUser | null, requestId?: string): Promise<ApiOrganization> {
   const org = user ? await activeOrganizationWithoutGate(user) : null;
-  // A rota fora do `requireRole` também não serve a quem ainda deve a troca de
-  // senha (#3876) — a mesma recusa, o mesmo código.
   if (user && org && hasPendingTemporaryPassword(user)) {
     return { ok: false, response: stillTemporaryPassword(user, org.orgId, requestId) };
   }
@@ -181,7 +174,6 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
   if (user.is_platform_admin && !user.support && allowPlatformAdmin !== false) {
     if (allowPlatformAdmin === "leitura") return { ok: true, user, org };
     if (user.platform_admin_scope === "full") {
-      // O alvo pode vir do path (`organizationId`), não do cookie:
       const byPlatformAuthority = ROLE_RANK[org.role] < ROLE_RANK.admin;
       if (byPlatformAuthority ? await isMfaOutstandingStrict() : await isMfaOutstanding()) {
         void audit({
@@ -199,7 +191,6 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
     // `support_readonly` com `true`: sem atalho — segue para o rank do tenant.
   }
 
-  // Role efetivo do banco (não do snapshot do cookie/membership em memória).
   const supabase = await createClient();
 
 
@@ -216,7 +207,6 @@ export async function requireRole(min: Role, opts: RequireRoleOpts = {}): Promis
 
   const rank = effectiveRole ? (ROLE_RANK[effectiveRole as Role] ?? 0) : 0;
 
-  // MFA como política de SESSÃO, não só de cadastro.
   let mfaRequired = false;
   if (rank >= ROLE_RANK[min]) {
     const mfa = await mfaPending;

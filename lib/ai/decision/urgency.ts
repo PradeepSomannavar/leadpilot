@@ -101,8 +101,6 @@ export async function askJevAboutUrgency(
   );
   if (!r.ok) {
     recordFailure(target, r.motivo, Date.now(), r.retryAfterMs);
-    // Sem chave é configuração, não falha. As outras ficam no log sem o texto
-    // da mensagem: a regra de hoje continuou decidindo, e ela não pede nada.
     if (r.motivo !== "sem_credencial") {
       logger.warn("Jev não respondeu sobre o risco da mensagem represada; vale só a regra de urgência", {
         organization_id: input.organizationId,

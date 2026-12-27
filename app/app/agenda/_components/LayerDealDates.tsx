@@ -49,7 +49,6 @@ interface Props {
 function localDate(key: string): Date {
   const [year, month, day] = key.split("-").map(Number);
   // Use noon rather than midnight: local midnight is within three hours of the
-  // previous day in UTC, so formatting via UTC could show the previous day.
   return new Date(year!, month! - 1, day!, 12, 0, 0);
 }
 
@@ -160,7 +159,6 @@ export function DealDatesLayer({ funis: pipelines, janela: dateRange, escolhaIni
     onSelectionChange({ ligada: enabled, funilId: persistedPipelineId, campo: dateField, campoFim: endDateField });
   }, [onSelectionChange, enabled, persistedPipelineId, dateField, endDateField]);
 
-  // Without a pipeline with date fields there is no layer to offer, so keep
   // the screen exactly as it was before, with no toggle.
   if (pipelines.length === 0) return null;
 

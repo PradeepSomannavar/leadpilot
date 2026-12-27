@@ -64,7 +64,6 @@ export async function updateAiTemplate(input: z.infer<typeof entradaSchema>): Pr
     resourceType: "platform_settings",
     metadata: {
       // `undefined` means the previous value could not be read; the entry says
-      // so rather than claiming "there was no template."
       de: previous === undefined ? "nao_lido" : previous,
       para: templateId,
       funcoes: summary?.funcoes ?? 0,

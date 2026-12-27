@@ -70,10 +70,6 @@ import {
 } from "@/lib/calendar/working-hours-editor";
 import { memberLabel } from "@/lib/users/attendant-label";
 
-/**
- * Os rótulos da semana vêm de `lib/calendar/working-hours-editor` — a MESMA fonte do
- * resumo do que foi publicado.
- */
 const DOW_LABELS: readonly string[] = DAY_LABELS;
 
 const MODE_LABELS: Record<(typeof ROUTING_MODES)[number], string> = {
@@ -87,18 +83,12 @@ interface Attendant {
   name: string;
   email: string | null;
   availability: AttendantAvailability;
-  /** FILAS da pessoa (migration 9062: N por atendente). Vazio = sem fila. */
   sectorIds: string[];
 }
 
-/** Valor do filtro de setor: todos, sem setor, ou o id de um setor. */
 const TODOS_OS_SETORES = "__todos__";
 const SEM_SETOR = "__sem_setor__";
 
-/**
- * O setor da pessoa, na mesma linha da jornada e da capacidade. Gerente escolhe
- * na hora; quem só lê vê o nome.
- */
 function SectorCell({
   attendant,
   sectors,
@@ -118,8 +108,6 @@ function SectorCell({
   if (sectors.length === 0) {
     return <span className="text-xs text-muted-foreground">{t("Register sectors in the Sectors tab")}</span>;
   }
-  // N setores por pessoa: um Select de valor único não consegue dizer "esta pessoa
-  // atende comercial E financeiro" — a célula virou lista de caixas.
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -160,11 +148,6 @@ function SectorCell({
   );
 }
 
-/**
- * ⚠️ JANELA VAZIA NÃO É "24/7" — a mesma coluna significa COISAS OPOSTAS nos dois
- * sistemas que a leem, e isto está medido em `lib/calendar/available-slots.ts:214`:
- */
-/** O fuso ao lado do resumo da jornada, só quando ele difere do da organização. */
 export function summaryTimeZone(
   windows: ScheduleWindow[],
   fusoDaPessoa: string | undefined,
@@ -179,7 +162,6 @@ function summarizeSchedule(windows: ScheduleWindow[], t: (texto: string) => stri
   return windows.map((w) => `${t(DOW_LABELS[w.dow] ?? "")} ${w.start}–${w.end}`).join(", ");
 }
 
-/** O selo diz DE PLANTÃO AGORA — não "o navegador está aberto". */
 function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   const t = useT();
   const a = attendant.availability;
@@ -201,7 +183,6 @@ function StatusBadge({ attendant, now }: { attendant: Attendant; now: Date }) {
   );
 }
 
-/** O SEGUNDO SELO DA MESMA CÉLULA: "tem alguém aí?" (issue #996). */
 function PresenceBadge({ attendant }: { attendant: Attendant }) {
   const t = useT();
   const tagDoIdioma = useLanguageTag();
@@ -238,7 +219,6 @@ function PresenceBadge({ attendant }: { attendant: Attendant }) {
   );
 }
 
-/** Editor de janela de horário (schedule tz-aware) de um atendente. */
 export function ScheduleDialog({
   attendant,
   open,
@@ -250,7 +230,6 @@ export function ScheduleDialog({
   attendant: Attendant;
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  /** Devolve as janelas que o SERVIDOR guardou — é daqui que o resumo lê. */
   onSave: (windows: ScheduleWindow[], timezone: string) => Promise<ScheduleWindow[]>;
   isPending: boolean;
   organizationTimezone?: string;
@@ -260,22 +239,15 @@ export function ScheduleDialog({
   const defaultTimezone = offeredTimeZoneOrDefault(organizationTimezone);
   const [timezone, setTimezone] = useState(initial?.timezone || defaultTimezone);
   const [windows, setWindows] = useState<ScheduleWindow[]>(initial?.windows ?? []);
-  /**
-   * O que o SERVIDOR guardou no último "Salvar", lido do RETORNO da gravação.
-   * `null` enquanto nada foi publicado nesta abertura do diálogo.
-   */
   const [gravacao, setGravacao] = useState<{
     rascunho: ScheduleWindow[];
     timezone: string;
     janelas: ScheduleWindow[];
   } | null>(null);
-  // O resumo vale para o rascunho que foi gravado. Mexeu depois (outra faixa,
-  // o botão de copiar, o fuso)? O resumo sai e o "Salvar" volta — senão a …
   const publicado =
     gravacao && gravacao.rascunho === windows && gravacao.timezone === timezone
       ? gravacao.janelas
       : null;
-  /** Desligado quando não há o que copiar ou quando a cópia estouraria a rota. */
   const podeCopiar = canCopyToWeekdays(windows);
 
   async function salvar() {
@@ -572,11 +544,9 @@ export function RoutingCard({ canManage }: { canManage: boolean }) {
 interface Props {
   canManage: boolean;
   organizationTimezone?: string;
-  /** Módulo opcional `setores` (doc 213). Desligado: sem coluna, sem filtro, sem leitura. */
   setoresLigado: boolean;
 }
 
-/** No celular o cabeçalho some: o rótulo da coluna vem do `data-rotulo` da célula. */
 const ROTULO_NO_CELULAR =
   "max-md:before:mr-1.5 max-md:before:text-xs max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
@@ -802,8 +772,6 @@ export function AttendantsClient({ canManage, organizationTimezone, setoresLigad
           isPending={patch.isPending}
           organizationTimezone={organizationTimezone}
           onSave={async (windows, timezone) => {
-            // `mutateAsync`, e não `mutate`: o resumo lê o RETORNO da gravação
-            // (issue #2312) — fechar o diálogo no `onSuccess` era exatamente o …
             const resposta = await patch.mutateAsync({
               userId: scheduleFor.userId,
               patch: { schedule: { timezone, windows } },

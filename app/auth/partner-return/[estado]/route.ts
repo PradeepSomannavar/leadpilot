@@ -2,7 +2,6 @@ import { bridgeResponse } from "@/lib/auth/return-bridge";
 import { outputBranding } from "@/lib/branding/exit";
 import { STATE_FORMAT } from "@/lib/channels/return-state";
 
-/** A VOLTA da página de cadastro do provedor parceiro (conexão por um clique). */
 const BASE = "/app/connections?aba=parceiro";
 const ID = /^[a-f0-9]{24}$/;
 const CODIGO = /^[a-z_]{1,60}$/;

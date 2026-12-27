@@ -1,4 +1,3 @@
-/** Guarda anti-SSRF do envio de mídia por `media_url`. */
 import { assertSafeOutboundUrl } from "@/lib/automation/outbound-url";
 import { assertSafeResolvedDestination } from "@/lib/automation/outbound-ip";
 import { env } from "@/lib/env";

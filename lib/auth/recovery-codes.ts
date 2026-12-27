@@ -1,14 +1,9 @@
-/**
- * Recovery code generator. Single-use 8-char codes from an ambiguity-free
- * alphabet (no 0/O, 1/I/L). Rejection sampling avoids modulo bias.
- */
 import { createHmac, randomBytes } from "node:crypto";
 
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 31 chars, ambiguity-free
 const CODE_LEN = 8;
 const CODE_COUNT = 10;
 
-// Reject bytes >= MAX_VALID to avoid modulo bias (256 % 31 != 0).
 const MAX_VALID = Math.floor(256 / ALPHABET.length) * ALPHABET.length;
 
 export function generateRecoveryCode(): string {
@@ -34,10 +29,6 @@ export function normalizeRecoveryCode(input: string): string {
   return input.replace(/[\s-]/g, "").toUpperCase();
 }
 
-/**
- * Literal `bytea` em hex (`\x` + 64 dígitos): uma string atravessa o corpo JSON
- * do insert e a URL do filtro sem mudar, e o Postgres a lê como os mesmos 32 …
- */
 export function hashRecoveryCode(code: string): string {
   const secret = process.env.INTERNAL_SECRET?.trim();
   if (!secret) throw new Error("INTERNAL_SECRET missing: recovery codes unavailable");

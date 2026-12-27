@@ -1,7 +1,3 @@
-/**
- * A porta das rotas de proposta: com a capacidade desligada na organização, a
- * rota não existe para ela — 404, o mesmo desfecho de `seModuloDesligado` …
- */
 import type { NextResponse } from "next/server";
 
 import { fail, type ApiError } from "@/lib/api/wrappers";

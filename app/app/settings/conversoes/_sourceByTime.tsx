@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * "Deduzir a origem do site pelo horário do clique" — desligada por padrão
- * (doc de decisão 259, PR #3906). Salva no clique: é uma chave só.
- */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

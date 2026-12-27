@@ -177,8 +177,6 @@ export function buildHandoffBriefing(e: EntradaDoBriefing): HandoffBriefing {
     const mark = e.motivo.percebidoPeloJev === true ? ` ${JEV_MARKER}` : "";
     blocks.push(`Why the AI handed it over: ${FRASE_DO_MOTIVO[e.motivo.codigo]}${mark}`);
     const written = clean(e.motivo.texto);
-    // Autoria variável (o modelo na ferramenta, uma pessoa no MCP), e não
-    // confiável em nenhum dos casos: sai entre aspas, como citação.
     if (written !== null) blocks.push(`Whoever handed it over wrote: "${written}"`);
   }
 

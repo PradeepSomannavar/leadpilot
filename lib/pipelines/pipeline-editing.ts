@@ -163,7 +163,6 @@ export function canDeletePermanently(
   return { ok: true };
 }
 
-/** As marcas exclusivas que um funil pode carregar — uma por organização, cada uma. */
 export type ExclusiveFlag = "is_default" | "is_client_pipeline";
 
 export interface DefaultUpdate {

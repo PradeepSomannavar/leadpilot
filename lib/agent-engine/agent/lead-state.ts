@@ -14,7 +14,6 @@ export const LEAD_STAGES = [
 ] as const;
 export type LeadStage = (typeof LEAD_STAGES)[number];
 
-/** Grafo de transições v0 — fonte única; o CHECK da 0008 é só backstop. */
 export const LEAD_STAGE_TRANSITIONS: Readonly<Record<LeadStage, readonly LeadStage[]>> = {
   new: ['contacted', 'lost'],
   contacted: ['qualifying', 'lost'],
@@ -162,7 +161,6 @@ function teachInvalidPayload(issues: string): LeadStateUpdateResult {
 }
 
 export function zodIssuesSummary(error: z.ZodError): string {
-  // Só NOMES de campos/códigos na mensagem — nunca valores (podem carregar PII).
   return error.issues
     .map((i) =>
       i.code === 'unrecognized_keys'

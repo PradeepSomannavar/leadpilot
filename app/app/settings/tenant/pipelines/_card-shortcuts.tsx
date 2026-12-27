@@ -23,7 +23,6 @@ import {
 } from "@/lib/leads/card-shortcuts";
 import { Plus, Trash } from "@/lib/ui/icons";
 
-/** O CADASTRO DOS ATALHOS DO CARD (issue #3487) — Configurações › Funis. */
 
 type Tradutor = (texto: string) => string;
 
@@ -46,8 +45,6 @@ function fraseDaRecusa(recusa: TemplateRejection, t: Tradutor): string {
     case "marcador_no_dominio":
       return t("The domain must be fixed: use markers only after the first /.");
   }
-  // Inalcançável: o switch cobre a união inteira. Existe para o dia em que um
-  // código novo entrar em `RecusaDoModelo` sem frase — aí o TypeScript acusa …
   return "";
 }
 
@@ -85,10 +82,6 @@ export function ShortcutsEditor({
   const t = useT();
   const cheio = valor.length >= MAX_SHORTCUTS;
 
-  /**
-   * Troca UM campo da linha. O `Patch` é tipado, e não um `keyof AtalhoDoCard`
-   * com valor `string`:
-   */
   function trocar(indice: number, patch: Partial<CardShortcut>) {
     const atual = valor[indice];
     if (!atual) return;

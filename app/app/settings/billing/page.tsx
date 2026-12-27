@@ -14,12 +14,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
 
-/**
- * A tela de dinheiro entregava o nosso contato ao cliente do revendedor, e ela
- * tem porta de 1ª classe no menu.
- */
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ voltou?: string }> }) {
-  // spec 13 §4: billing é admin-only (viewer/agent/manager = none).
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg || ROLE_RANK[activeOrg.role] < ROLE_RANK.admin) {

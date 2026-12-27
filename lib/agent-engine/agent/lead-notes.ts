@@ -75,7 +75,6 @@ export async function getLeadNoteBody(
   leadId: string,
   noteId: string,
 ): Promise<string | null> {
-  // id::text = $3 (não $3::uuid): um note_id forjado/não-uuid vira MISS limpo (null),
 
   const { rows } = await db.query<{ body: string }>(
     'select body from lead_notes where organization_id = $1 and contact_id = $2 and id::text = $3',

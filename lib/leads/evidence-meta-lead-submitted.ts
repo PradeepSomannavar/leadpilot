@@ -56,7 +56,6 @@ export function removeMetaLeadSubmittedProof(
   return rest;
 }
 
-/** Respostas genéricas mostram a origem comercial sem expor a prova interna. */
 export function hideMetaProofInResponse<T extends Record<string, unknown>>(lead: T): T {
   const metadata = lead.source_metadata;
   if (

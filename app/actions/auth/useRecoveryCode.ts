@@ -21,10 +21,6 @@ const inputSchema = z.object({
   code: z.string().regex(/^[A-Z0-9]{8}$/, "Invalid code"),
 });
 
-/**
- * Burns a recovery code: marks it used, deletes ALL TOTP factors of the user
- * (so they can re-enroll on next login), then redirects to /login.
- */
 export async function useRecoveryCode(
   rawInput: { email: string; code: string },
   next?: string,
@@ -93,7 +89,6 @@ export async function useRecoveryCode(
     return { ok: false, error: "invalid_or_used" };
   }
 
-  // 4) Delete ALL TOTP factors for the user so they re-enroll on next login.
   try {
     const { data: factors } = await admin.auth.admin.mfa.listFactors({
       userId: targetUser.id,

@@ -186,7 +186,6 @@ export async function readInternalNoticeNumber(
   return valueLocal;
 }
 
-/** O CINTO DE SEGURANÇA, pela FICHA do contato — nunca a defesa principal. */
 export async function isInternalNumberContact(
   db: SupabaseClient,
   organizationId: string,

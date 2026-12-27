@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Card da conta conectada: estado oficial da Resend e observação DNS separados.
- * O servidor resolve o From da organização ativa; a tela não escolhe domínio.
- */
 import { useState, useTransition } from "react";
 
 import {
@@ -21,14 +17,8 @@ import type {
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** As recusas usam códigos próprios; mensagem bruta do provedor não vira texto da tela. */
-/** O que o `t()` recebe quando o código não está no mapa — nunca uma chave vazia. */
 const ERRO_DESCONHECIDO = "We couldn't check right now. Try again in a moment.";
 
-/**
- * O marcador do carimbo de hora. Fica em constante de MÓDULO porque a frase é um
- * literal do dicionário com um buraco:
- */
 const MARCA_DE_QUANDO = "{quando}";
 
 const ERRO_EM_PORTUGUES: Record<string, string> = {
@@ -66,7 +56,6 @@ const ROTULO_DO_ESTADO: Record<RecordStatus, string> = {
   indisponivel: "Lookup unavailable",
 };
 
-/** A cor do selo por estado — `ausente` e `conflitante` são a mesma parede. */
 const CLASSE_DO_ESTADO: Record<RecordStatus, string> = {
   ok: "border-emerald-600/40 text-emerald-700 dark:text-emerald-400",
   atencao: "border-amber-600/40 text-amber-700 dark:text-amber-400",
@@ -80,13 +69,11 @@ export function SendingDomain({
   idioma,
   contaIndisponivel = false,
 }: {
-  /** Derivado do From da conta; Reply-To pode pertencer a outro domínio. */
   readonly dominioInicial: string | null;
   readonly idioma: Idioma;
   readonly contaIndisponivel?: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);
-  // Só as mensagens próprias conhecidas são traduzidas; DNS e dados livres ficam literais.
   const mensagensDoDiagnostico: Readonly<Record<string, string>> = {
     "Não foi possível consultar este registro. Tente de novo antes de alterar o DNS.": t(
       "We couldn't look up this record. Try again before changing DNS.",
@@ -119,7 +106,6 @@ export function SendingDomain({
     ),
   };
   const [diagnostico, setDiagnostico] = useState<SendingDomainDiagnosis | null>(null);
-  // Guarda só o código; a frase da interface vem do mesmo dicionário.
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, iniciar] = useTransition();
 

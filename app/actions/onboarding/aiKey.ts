@@ -17,10 +17,6 @@ export type KeyResult =
   | {
       ok: true;
       final: string;
-      /**
-       * The pair now in effect for the company. `null` if it could not be
-       * saved — the key is still saved, and `aviso` tells the screen what …
-       */
       padrao: { provider: string; modelo: string } | null;
       /** Why the company default did NOT change, if it stayed the same. */
       aviso?: "sem_modelo_no_catalogo" | "nao_gravou";

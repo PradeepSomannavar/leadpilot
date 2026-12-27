@@ -1,7 +1,6 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-/** O que a credencial da Meta carrega para o `user_data` de business_messaging. */
 export interface MetaConversionIdentity {
 
   pageId: string | null;
@@ -24,10 +23,6 @@ function idValid(value: unknown): string | null {
   return META_ID_PATTERN.test(clean) ? clean : null;
 }
 
-/**
- * Lê os dois ids do `settings` da organização. Puro, para o teste poder
- * julgar a regra sem banco: `settings` é o jsonb inteiro (ou `null`).
- */
 export function metaIdentity(settings: unknown): MetaConversionIdentity {
   if (!settings || typeof settings !== "object") return NO_IDENTITY;
   const conversions = (settings as Record<string, unknown>).conversions;
@@ -39,10 +34,6 @@ export function metaIdentity(settings: unknown): MetaConversionIdentity {
   };
 }
 
-/**
- * Lê a identidade pela credencial. LANÇA quando a leitura falha — mesmo
- * contrato de `lerVendaPeloCanal`:
- */
 export async function readMetaIdentity(
   admin: SupabaseClient,
   organizationId: string,

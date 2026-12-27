@@ -8,7 +8,6 @@ import { translate } from "@/lib/i18n/dicionario";
 
 /** `/500` — the previously missing sibling of `/403` and `/503`. */
 export default async function InternalErrorPage() {
-  // This route is outside the `app/app/layout.tsx` tree and does not use its `IdiomaProvider`, so
   // it resolves the locale directly, like `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {

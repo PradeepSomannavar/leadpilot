@@ -92,10 +92,6 @@ export const RISKS: ReadonlyArray<RiskMetadata> = [
   },
 ] as const;
 
-/**
- * Capacidade `critico` nunca entra ligada por pacote: exige marcacao explicita
- * do humano.
- */
 export function isIncludedByPackage(risk: ToolRisk): boolean {
   return risk !== "critico";
 }

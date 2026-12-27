@@ -64,7 +64,6 @@ export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Respon
   });
 
   // Releasing has returned control to automation since 0173 (the RPC clears
-  // `bot_silenced_until`), so the timeline entry is not decoration:
   await recordControlChange({
     supabase,
     organizationId: conversation.organization_id,

@@ -37,10 +37,6 @@ function getMilestones(
   ];
 }
 
-/**
- * O estado do último marco. `prazoPassou` chega calculado de `diasDeAtraso` —
- * ver `SlaTimeline`, abaixo —, e não de `isBefore(dueDate, now)`:
- */
 function milestoneStatus(
   milestoneDate: Date,
   now: Date,
@@ -77,8 +73,6 @@ export function SlaTimeline({ received_at, due_at, request_type }: SlaTimelinePr
       };
     });
 
-  // Medida até o FIM do dia guardado. Antes, até a meia-noite UTC do dia do
-  // prazo: a barra chegava a 100% às 21h da VÉSPERA (São Paulo).
   const progress = deadlineProgress(received_at, due_at, now);
   const progressPct = Math.round(progress * 100);
 

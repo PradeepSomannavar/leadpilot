@@ -1,7 +1,3 @@
-/**
- * A revogação AGENDADA das credenciais por contato — o lado HTTP do que os
- * gatilhos da migration 9095 só marcam (`revogar_apos`).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -86,10 +82,6 @@ export async function revokeExpired(
   return { revogadas: revoked, apagadas: deleted, pedidosPodados: prune.count ?? 0 };
 }
 
-/**
- * Revoga no terceiro e APAGA todos os acessos vivos de um servidor, com a
- * configuração que o emitiu (`servidor`, lido antes de qualquer mudança).
- */
 export async function revokeServerAccess(
   supabase: SupabaseClient,
   server: AgentServerWithSecret,

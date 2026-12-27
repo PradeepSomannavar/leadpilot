@@ -55,10 +55,6 @@ async function pipelineLabels(ctx: ActionCtx, pipelineId: string | undefined): P
 }
 
 
-/**
- * O contato, pela allowlist. Itera os campos PERMITIDOS, não os presentes —
- * é o que faz uma coluna nova em `contacts` (amanhã) não vazar sozinha para o …
- */
 function addContact(
   destination: Record<string, string>,
   contactLocal: Record<string, unknown> | null | undefined,

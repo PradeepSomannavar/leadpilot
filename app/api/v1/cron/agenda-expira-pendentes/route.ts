@@ -30,7 +30,6 @@ async function handle(req: NextRequest): Promise<Response> {
   // module off this call doesn't touch the table.
   const encaixes = await sweepExpiredOffers(admin, { agora: now });
 
-  // The deadline is PER ORGANIZATION, so the sweep can't use a single `created_at`
   // cut in SQL.
   const { data, error } = await admin
     .from("calendar_appointments")
@@ -117,7 +116,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // A run that expired nothing is NOT a mutation and doesn't audit — the law is in
-  // CLAUDE.md §Audit log, and `cron-audita-so-quando-ha-efeito.test.ts` sweeps the …
   if (howMany > 0) {
     await audit({
       action: "agenda.pendente_expirado",

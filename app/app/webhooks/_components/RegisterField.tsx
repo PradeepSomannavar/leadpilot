@@ -34,17 +34,11 @@ import {
 type Traduz = (texto: string) => string;
 
 export interface LeadCapturePipelineField {
-  /** Só é `true` quando há funil legível e a fonte ainda existe — sem isso não se oferece o botão. */
   pronto: boolean;
-  /** As definições do funil da fonte, para dar rótulo ao que já está cadastrado. */
   definicoes: CustomFieldDef[];
   cadastrar: (chave: string, rotulo: string, tipo: RegistrableType) => Promise<boolean>;
 }
 
-/**
- * O funil de destino da fonte que recebeu a captação, lido de `usePipelines`
- * (rota de `manager`: quem não tem o papel fica com `pronto:
- */
 export function useLeadCapturePipelineField(webhookSourceId: string | null): LeadCapturePipelineField {
   const t = useT();
   const fontes = useWebhookSources();
@@ -59,8 +53,6 @@ export function useLeadCapturePipelineField(webhookSourceId: string | null): Lea
   const cadastrar = React.useCallback(
     async (chave: string, rotulo: string, tipo: RegistrableType): Promise<boolean> => {
       if (!pipelineId) return false;
-      // `fields` é regravado INTEIRO pela server action: a base do acréscimo tem de ser a
-      // leitura de agora, não a do cache de 60 s, ou o campo que outro admin cadastrou há …
       const fresco = await refetchFunis();
       const atual = fresco.data?.data.find((p) => p.id === pipelineId);
       if (!atual) {
@@ -113,10 +105,6 @@ function mensagemDoMotivo(
   }
 }
 
-/**
- * "Cadastrar como campo do lead" — o botão e o formulário de duas perguntas (como
- * a pessoa chama o campo e de que tipo ele é), sugeridas a partir do que chegou.
- */
 export function RegisterField({
   chave,
   valor,
@@ -129,15 +117,12 @@ export function RegisterField({
   cadastrar: LeadCapturePipelineField["cadastrar"];
 }) {
   const t = useT();
-  // O tipo moeda diz a moeda da organização (« Moeda (EUR) »), não « (BRL) » em duro.
   const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [aberto, setAberto] = React.useState(false);
   const [rotulo, setRotulo] = React.useState(() => suggestedLabel(chave));
   const [tipo, setTipo] = React.useState<RegistrableType>(() => tipoInicial ?? suggestedType(valor));
   const [salvando, setSalvando] = React.useState(false);
 
-  // Nome de campo que a API recusaria (hífen, espaço, colchete…) não tem como virar
-  // definição: em vez de um botão que sempre falha, a tela diz o que fazer.
   if (!registrableKey(chave)) return null;
 
   if (!aberto) {

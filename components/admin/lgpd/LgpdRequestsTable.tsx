@@ -40,8 +40,6 @@ function relativeDate(iso: string, locale: Locale): string {
   }
 }
 
-// A frase da coluna "Vence em" é `contagemDoPrazo`, de `lib/lgpd/`: ela decide um
-// número de compliance e mora com a aritmética de `due_at`.
 
 const TYPE_LABELS: Record<AdminLgpdRequestType, string> = {
   redact: "Client anonymization",

@@ -111,8 +111,6 @@ export function WebhookFormFieldsEditor({ fields, onChange }: Props) {
                 value={(field.options ?? []).join("\n")}
                 onChange={(event) =>
                   atualizar(index, {
-                    // Preserva o texto cru durante a digitação: aparar cada
-                    // tecla apagava o espaço final e removia linhas vazias …
                     options: event.target.value.split("\n"),
                   })
                 }

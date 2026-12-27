@@ -27,7 +27,6 @@ import {
   type SourceTypeId,
 } from "@/lib/ai/rag/source-types";
 
-// Os DOIS exemplos ficam em português de propósito. O de FAQ é obrigação:
 const EXAMPLE_FAQ = `## Question: What's the delivery time?
 ## Answer: 2 to 3 business days after payment is confirmed.
 

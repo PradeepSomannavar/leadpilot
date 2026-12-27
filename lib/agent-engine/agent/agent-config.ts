@@ -492,10 +492,6 @@ export function agentLlmOverride(
   };
 }
 
-/**
- * `ai_agent_versions.handoff_keywords` como `matchesHandoffKeyword` as espera:
- * minúsculas, sem espaço de borda, sem vazias.
- */
 export function handoffKeywords(rawLocal: readonly string[] | null | undefined): string[] {
   return (rawLocal ?? []).map((k) => k.toLowerCase().trim()).filter((k) => k !== '');
 }

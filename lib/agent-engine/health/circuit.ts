@@ -15,7 +15,6 @@ export const HEALTH_HOLD_REF_KIND = 'number_health';
 
 type HoldReason = 'go_live' | 'block_rate' | 'response_rate';
 
-/** Mesma disciplina do normalizeError da fila: 1ª linha truncada — PII fora. */
 function errMsg(err: unknown): string {
   const message = err instanceof Error ? err.message : String(err);
   return (message.split('\n', 1)[0] ?? '').slice(0, 300);
@@ -142,7 +141,6 @@ export function goLiveText(language: Idioma): { title: string; body: string } {
   return { title: translate(GO_LIVE_TITLE, language), body: translate(GO_LIVE_BODY, language) };
 }
 
-/** Texto do diagnóstico do inbox_item de saúde degradada (pt-br; SÓ taxas/contagens — PII jamais). */
 function diagnosisBody(reason: Exclude<HoldReason, 'go_live'>, rates: SessionRates, k: HealthKnobs): string {
   if (reason === 'block_rate') {
     const rate = rates.totalSends > 0 ? rates.blockedSends / rates.totalSends : 0;

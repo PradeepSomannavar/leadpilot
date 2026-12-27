@@ -68,10 +68,6 @@ function labelOfReason(reason: string | null, t: (textLocal2: string) => string)
 const keyLocal = (conversationId: string) => ["mensagens-agendadas", conversationId] as const;
 const keyOfCompany = (page: number) => ["mensagens-agendadas-todos", page] as const;
 
-/**
- * "Exibir todos": uma página de envios da empresa inteira, mas só das conversas
- * que a sessão enxerga — a régua é a RLS da conversa, no servidor.
- */
 function useAppointmentsOfCompany(pageLocal: number, active: boolean) {
   return useQuery({
     queryKey: keyOfCompany(pageLocal),

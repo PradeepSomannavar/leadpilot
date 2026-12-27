@@ -44,7 +44,6 @@ function StatusBadge({
   onboardedAt: string | null;
 }) {
   const t = useT();
-  // 'onboarding' não existe no banco — é derivado: ativo sem onboarding concluído.
   const effective = status === "active" && !onboardedAt ? "onboarding" : status;
   return (
     <Badge variant={STATUS_VARIANTS[effective] ?? "neutral"}>

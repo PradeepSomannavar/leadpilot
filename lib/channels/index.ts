@@ -15,10 +15,6 @@ const ADAPTERS: Record<MessageProvider, ChannelAdapter | null> = {
   telegram: telegramAdapter,
 };
 
-/**
- * Fail-closed: provider sem adapter (ou fora da matriz) lança em vez de cair no
- * WAHA por default. Enviar pelo canal errado é pior que não enviar.
- */
 export function getAdapter(provider: ChannelProvider): ChannelAdapter {
   const adapter = ADAPTERS[provider as MessageProvider];
   if (!adapter) throw new Error(`unknown_channel_provider: ${provider}`);

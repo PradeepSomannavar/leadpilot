@@ -52,8 +52,6 @@ export async function buildNativeMediaParts(args: BuildNativeMediaPartsArgs): Pr
 
 
   const parts: NativeMediaPart[] = [];
-  // ponytail: esta camada é aprimoramento, não caminho crítico — o derivado textual
-  // (já embutido no contexto via LeadContextMessage) é o fallback universal.
   try {
     for (const m of candidates) {
       try {

@@ -152,7 +152,6 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) {
-    // The update failed after the upload, so no row references the new files.
     if (caminhos?.length) await deleteFromBucket(authz.org.orgId, id, caminhos, requestId);
     if (error.code === "23505") {
       return fail("conflict", t("A product with that code already exists."), 409, { requestId });
@@ -160,7 +159,6 @@ export async function PATCH(
     return fail("internal_error", "Error saving the product.", 500, { requestId });
   }
   // `maybeSingle` returns null if RLS blocked access or the ID belongs to
-  // another organization. Neither is visible to this user, so return 404.
   if (!data) {
     if (caminhos?.length) await deleteFromBucket(authz.org.orgId, id, caminhos, requestId);
     return fail("not_found", t("Product not found."), 404, { requestId });
@@ -200,7 +198,6 @@ export async function DELETE(
 
   const supabase = await createClient();
   // The foreign key deletes the settings, but Storage does not cascade:
-  // keep the path before DELETE so permanent audio is not orphaned.
   const { data: presentation } = await supabase
     .from("catalog_product_presentations")
     .select("audio_storage_path")

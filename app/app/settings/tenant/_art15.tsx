@@ -1,8 +1,4 @@
 "use client";
-/**
- * As ALÍNEAS do art. 15.º que o controlador preenche (#2356): o cartão de
- * `organizations.settings.art15` em Configurações › Empresa.
- */
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -15,7 +11,6 @@ import { apiClient } from "@/lib/api/client";
 import { art15SettingsSchema, notProvidedBy, type Art15Settings } from "@/lib/legal/art15";
 import { countryProfile } from "@/lib/legal/country-profile";
 
-/** O que a tela pede: string sempre, `null` virando "" na entrada. */
 export type CompletedClauses = {
   finalidades: string;
   destinatarios: string;
@@ -27,7 +22,6 @@ export function Art15Form({
   pais,
 }: {
   initial: CompletedClauses;
-  /** `organizations.country`: o aviso cita a frase que o PDF DESTE país imprime. */
   pais: string | null;
 }) {
   const t = useT();

@@ -12,10 +12,6 @@ export const REJECTION_REASONS = [
 
 export type RejectionReason = (typeof REJECTION_REASONS)[number];
 
-/**
- * O motivo em português — é a CHAVE do dicionário (`lib/i18n/tabela-de-valores`),
- * não um `catch` no meio do caminho: a tela traduz esta frase.
- */
 export const REASON_TEXT: Record<RejectionReason, string> = {
   sem_codigo: "Missing the procedure code.",
   sem_descricao: "Missing the procedure description.",

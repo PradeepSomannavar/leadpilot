@@ -23,25 +23,18 @@ import { CaretDown, CaretLeft, CaretRight, CaretUp, CircleNotch } from "@/lib/ui
 const TAMANHOS = [25, 50, 100, 200];
 const LIMITE_PADRAO = 50;
 
-/**
- * Tamanhos PADRÃO da grade. A visão inicial é compacta e uniforme — todas as
- * colunas com a mesma largura e todas as linhas com uma só linha de texto …
- */
 const LARGURA_MINIMA = 80;
 const LARGURA_MAXIMA = 1200;
 const LARGURA_PADRAO = 200;
 const ALTURA_MINIMA = 28;
 const ALTURA_MAXIMA = 600;
-/** Altura natural de uma linha compacta, usada quando não dá para medir o DOM. */
 const ALTURA_PADRAO = 32;
-/** Quanto o teclado move a alça de redimensionamento por seta (acessibilidade). */
 const PASSO_TECLADO = 24;
 
 type Medidas = Record<string, number>;
 
 interface Props {
   connectionId: string;
-  /** A conexão está em "só o que eu marcar": catálogo vazio quer dizer nada liberado, não banco vazio. */
   soLiberadas?: boolean;
 }
 
@@ -61,7 +54,6 @@ function limitar(valor: number, minimo: number, maximo: number): number {
   return Math.min(maximo, Math.max(minimo, valor));
 }
 
-/** Lê um mapa de medidas do `localStorage`, descartando entradas corrompidas. */
 function lerMedidas(chave: string | null): Medidas {
   if (!chave) return {};
   try {
@@ -89,8 +81,6 @@ export function DataExplorer({ connectionId, soLiberadas = false }: Props) {
   const [larguras, setLarguras] = useState<Medidas>({});
   const [alturas, setAlturas] = useState<Medidas>({});
 
-  // Os refs espelham o estado para que o fim do arraste (pointerup) persista o
-  // valor mais recente sem depender de um estado que ainda não re-renderizou.
   const largurasRef = useRef<Medidas>({});
   const alturasRef = useRef<Medidas>({});
   const baseTabela = selecionada ? chaveDaTabela(selecionada) : null;
@@ -127,8 +117,6 @@ export function DataExplorer({ connectionId, soLiberadas = false }: Props) {
     setSelecionada(tabela);
     setOffset(0);
     setOrdem(null);
-    // Retoma os ajustes salvos da tabela escolhida, se houver; sem ajuste, a
-    // grade nasce nos tamanhos padrão.
     const base = chaveDaTabela(tabela);
     const largurasSalvas = lerMedidas(`${base}:larguras`);
     const alturasSalvas = lerMedidas(`${base}:alturas`);
@@ -171,16 +159,11 @@ export function DataExplorer({ connectionId, soLiberadas = false }: Props) {
     return larguras[coluna] ?? LARGURA_PADRAO;
   }
 
-  /**
-   * PK como lista, sempre. A introspecção já garante `string[]`, mas o cliente
-   * não pode confiar no contrato de um dado externo — uma resposta antiga em …
-   */
   function colunasPk(): string[] {
     const pk = selecionada?.chavePrimaria;
     return Array.isArray(pk) ? pk : [];
   }
 
-  /** Chave estável da linha (pela PK quando existe; pelo índice quando não). */
   function chaveDaLinha(linha: Record<string, unknown>, indice: number): string {
     const pk = colunasPk();
     if (pk.length === 0) return `#${indice}`;

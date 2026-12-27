@@ -1,6 +1,5 @@
 import type { SpacingDecision } from "@/lib/agent-engine/pacing/ledger-supabase";
 
-/** O FREIO ANTI-BAN DO TEXTO FIXO DO FLUXO. */
 
 
 export interface PacingDeferral {

@@ -128,10 +128,6 @@ export function verifyImpersonateCookie(token: string): VerifyResult {
   return { valid: true, payload };
 }
 
-/**
- * Boot-safe check used by route handlers to decide whether to issue a 503.
- * Centralised so callers don't reimplement the threshold.
- */
 export function isImpersonateSecretReady(): boolean {
   return isSecretConfigured(env.IMPERSONATE_COOKIE_SECRET);
 }

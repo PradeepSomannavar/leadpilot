@@ -1,5 +1,4 @@
 
-/** Links públicos separados por finalidade; falta de segredo recusa, nunca usa piso conhecido. */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 

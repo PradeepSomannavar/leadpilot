@@ -1,4 +1,3 @@
-/** Configurações › Sua empresa › Recursos opcionais. */
 import { redirect } from "next/navigation";
 
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
@@ -33,7 +32,6 @@ export default async function OptionalFeaturesPage() {
   if (!dono && ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) redirect("/403");
 
   const idioma = user.idioma;
-  // Admin client: `platform_config` não tem policy. O id da organização vem da sessão.
   const fontes = await companySources(createAdminClient(), activeOrg.orgId);
   const podeAbrir = (r: OptionalFeature): boolean =>
     dono ||
@@ -43,7 +41,6 @@ export default async function OptionalFeaturesPage() {
   const daEmpresa = OPTIONAL_FEATURES.filter((r) => r.nivel === "organizacao");
   const deCadaAgente = OPTIONAL_FEATURES.filter((r) => r.nivel === "agente");
 
-  /** Recurso que depende de módulo desligado no servidor: a empresa sabe que existe e a quem pedir. */
   const semModulo = (r: OptionalFeature): boolean =>
     !!r.modulo && fontes.modulos !== null && !fontes.modulos.includes(r.modulo);
 

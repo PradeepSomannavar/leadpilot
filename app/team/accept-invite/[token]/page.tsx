@@ -19,8 +19,6 @@ interface PageProps {
 export default async function AcceptInvitePage({ params }: PageProps) {
   const { token } = await params;
 
-  // Rota pública, fora da árvore de `app/app/layout.tsx` — sem o `IdiomaProvider` de lá,
-  // então resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
@@ -30,7 +28,6 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   );
   const t = (texto: string) => translate(texto, idioma);
 
-  // O gargalo de enumeração é AQUI, não no aceite: a rota é pública e cada
   // GET testa um token.
   if (await authRateLimited("invite_accept", null, AUTH_LIMITS.invite_accept)) {
     return (
@@ -127,8 +124,6 @@ export default async function AcceptInvitePage({ params }: PageProps) {
   );
 }
 
-// Toda ramificação passa por aqui, então é aqui que o idioma chega ao
-// `IdiomaProvider` — o único que acerta o `lang` do documento (ver …
 function Shell({ idioma, children }: { idioma: Idioma; children: React.ReactNode }) {
   return (
     <IdiomaProvider locale={idioma}>

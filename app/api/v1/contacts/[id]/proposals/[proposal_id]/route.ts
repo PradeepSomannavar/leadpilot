@@ -106,7 +106,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       metadata: {
         proposal_id: proposal.id,
         campo: proposal.field,
-        // The rejected value is included in the audit so the AI's error pattern can be
         // understood later — and it was already in the database anyway …
         valor_recusado: proposal.proposed_value,
         motivo: motivo ?? null,
@@ -136,7 +135,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   } catch (err: unknown) {
     if (err instanceof ApiError) {
       // A 403 for an anonymized contact arrives here. The proposal was already marked
-      // `accepted` by the UPDATE above — intentionally so:
       return fail(err.code, err.message ?? t("Couldn't save."), err.status, { requestId });
     }
     return fail("internal_error", t("It wasn't possible to save the data."), 500, { requestId });
@@ -153,7 +151,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
       proposal_id: proposal.id,
       campo: proposal.field,
       // The pair required by L-06 comes from the PROPOSAL: `previous_value` was
-      // captured when it was created, so it exists even if the field has …
       old_value: proposal.previous_value,
       new_value: proposal.proposed_value,
       legal_basis: "L-05 transactional (data provided by the data subject in a conversation they started)",

@@ -18,7 +18,6 @@ export function ProposalsSettingsClient() {
   const t = useT();
   const router = useRouter();
   const [cfg, setCfg] = useState<Config | null>(null);
-  // O link "Modelos de proposta" segue o valor SALVO, não o do switch ainda não
   // salvo:
   const [enabledSalvo, setEnabledSalvo] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -36,8 +35,6 @@ export function ProposalsSettingsClient() {
     try {
       await apiClient.patch("/api/v1/settings/proposals", cfg);
       setEnabledSalvo(cfg.enabled);
-      // O menu (sidebar, ⌘K) vem do layout de `/app`, que não re-renderiza numa
-      // navegação comum:
       router.refresh();
     } catch (e) {
       showApiError(e);

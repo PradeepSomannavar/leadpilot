@@ -9,24 +9,6 @@ import { CalendarDeferredError } from '@/lib/calendar/protection-followup';
 import { StaleServiceBoundaryError } from '@/lib/customer-service/fronteira';
 import { requireCurrentAutonomousTurn, requireCurrentServiceBoundary } from '@/lib/customer-service/fronteira-server';
 import { parseServiceBoundary } from '@/lib/customer-service/fronteira';
-/**
- * Borda de saída pós-fusão: envio de mensagem SEMPRE via `sendMessageHandler` do
- * próprio app (app/api/v1/messages/_handler.ts) — o handler insere a linha
- * outbound, envia pelo WAHA, atualiza conversa, audita e emite evento; e dá de
- * graça o guard is_blocked (ApiError 403). A tool `send_message` do agente chama
- * ESTA função depois da cadeia de guardrails; nenhum output de modelo vira
- * mensagem sem passar por aqui.
- *
- * Idempotência (o handler NÃO tem idempotency key própria — o ledger cobre):
- *   1. transação lógica: insert em `send_ledger` (unique (job_id, seq)); o
- *      `send_ledger.id` É a idempotency_key, enviada em `metadata.idempotency_key`
- *      da mensagem;
- *   2. chamada ao handler; 'sent' → accepted; 'queued'/'failed' → registrados;
- *   3. retry pós-crash: 'accepted' pula; 'requested' PRIMEIRO procura em
- *      `messages` uma linha com essa idempotency_key (o crash pode ter sido
- *      DEPOIS do envio) — achou, reconcilia o ledger sem reenviar; 'failed'
- *      rotaciona o id (tentativa lógica nova).
- */
 import { sendWithLedger, pgSendLedger, type SendOutcome } from './send-ledger';
 import { recordVoiceCost, resolveVoicePath, VoiceLedgerTerminalError } from './send-voice';
 import type { VoiceFormat } from '@/lib/ai/voice/format';
@@ -63,20 +45,6 @@ export interface SendMessageInput {
   body: string;
 
   template?: { name: string; language: string; values: Record<string, string> };
-  /**
-   * Presente = esta mensagem sai como NOTA DE VOZ (Fase 6a do plano de voz,
-   * `docs/superpowers/plans/2026-10-29-voice-elevenlabs.md`), não texto.
-   *
-   * `body` SEGUE sendo o texto FALADO (não o original escrito pelo agente) —
-   * é ele que entra no hash de idempotência do ledger, pela mesma razão do
-   * `template` acima: o retry precisa achar a MESMA linha, e a linha é
-   * identificada pelo que de fato foi sintetizado. `textoOriginal` é só para
-   * a thread não ficar cega (`media_derived_text` — plano §4.4); não participa
-   * de hash nem de guardrail.
-   *
-   * ⚠️ Ausente = comportamento desta função IDÊNTICO a antes desta Fase —
-   * nada aqui muda um envio de texto existente.
-   */
   voz?: {
     textoOriginal: string;
     apiKey: string;
@@ -84,14 +52,6 @@ export interface SendMessageInput {
     modelId?: string;
 
     formato?: VoiceFormat;
-    /**
-     * Grava os bytes no Storage e devolve o path — ver `send-voice.ts`.
-     *
-     * ⚠️ O path PRECISA começar com `${organizationId}/${conversationId}/`:
-     * `isMediaPathOwnedBy` (`lib/messaging/media/upload-validation.ts`) recusa
-     * qualquer outro prefixo com `invalid_media_path`, e `sendMessageHandler`
-     * aplica essa checagem para TODO `media_storage_path`, agente incluso.
-     */
     upload: (audio: Buffer, mimeType: string) => Promise<string>;
   };
 
@@ -188,10 +148,6 @@ export async function sendTurnMessage(
     locked_by: input.jobClaim?.worker_id ?? null,
     claim_acquired_at: input.jobClaim?.acquired_at,
   });
-  // #3813 — a escolha do FLUXO ("Quando o contato tiver horário marcado") vale
-  // também aqui: este é o único ponto de envio do worker `pg`, e sem a escolha
-  // no contexto a guarda abaixo leria o padrão (`adiar`) e desfaria o que o
-  // fluxo publicou — um fluxo em `enviar` seguiria sendo segurado, e um em
   // `nao_enviar` seguiria adiando em vez de registrar o pulo.
   const jobEnrollment =
     typeof sourceJobs[0]?.payload.followup_enrollment_id === 'string'
@@ -314,8 +270,6 @@ export async function sendTurnMessage(
           approvedReply,
           agentOperation: input.agentOperation,
           internalMessageId: messageId,
-          // Nunca vem do corpo de uma requisição pública (ver o comentário de
-          // `aiVoiceDerivedText` em `HandlerCtx`) — só este seam a preenche.
           ...(input.voz && resolvedVoice ? { aiVoiceDerivedText: input.voz.textoOriginal } : {}),
         },
         sendBody(input, idempotencyKey, resolvedVoice),
@@ -362,22 +316,12 @@ async function touchLedgerError(
 }
 
 export type SendDisposition =
-  /** Job cancelado em definitivo (veto is_blocked) — não re-tenta. */
   | { action: 'canceled'; job: JobRow | null }
   /** Job devolvido a 'pending' com run_after adiado, sem consumir attempts. */
   | { action: 'requeued'; job: JobRow | null }
   /** Nada a fazer com o job aqui: 'sent'/'already_sent' seguem para complete; 'failed' segue para failJob. */
   | { action: 'none' };
 
-/**
- * Disposição do JOB conforme o outcome do envio:
- * - blocked → cancela o job (terminal — opt-out não é incidente) e cancela TODOS
- *   os follow-ups agendados do contato (irrevogável, regra dura nº 2). A fonte
- *   do bloqueio JÁ é contacts.is_blocked — não existe mais cache a atualizar;
- * - queued → reagenda com `delayMs` (knob SEND_QUEUED_RETRY_MS) SEM consumir
- *   attempts — sessão fora não pode matar mensagem de lead saudável;
- * - demais → responsabilidade do worker (complete/failJob pelos caminhos normais).
- */
 export async function applySendOutcome(
   db: Queryable,
   outcome: SendOutcome,

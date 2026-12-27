@@ -120,7 +120,6 @@ export function CustomerServiceDashboard() {
   const rotulo = (c: Conversa) => contactLabel(c.contacts, t);
   const rotuloIA = t("Automatic responding");
   const haTempo = (iso: string) => t("{tempo} ago").replace("{tempo}", howLongAgo(iso));
-  // Cada consulta devolve no máximo 100: se há mais, a coluna não é a lista inteira.
   const truncado = [abertas, fila, encerradas].some((lista) => lista.data?.meta?.has_more === true);
 
   return (

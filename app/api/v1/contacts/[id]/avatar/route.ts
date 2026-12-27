@@ -36,7 +36,6 @@ export async function GET(
       scope: "contacts:read",
     });
     if (!authz.ok) return authz.response;
-    // This route is in PUBLIC_PATHS, so there is no upstream rate limit:
     // anything not counted here is not counted anywhere.
     const rateLimitResponse = await tokenWriteLimit(authz, "contacts", requestId);
     if (rateLimitResponse) return rateLimitResponse;

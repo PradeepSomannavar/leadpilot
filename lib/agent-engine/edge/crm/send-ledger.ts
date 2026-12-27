@@ -38,7 +38,6 @@ export interface LedgerStore {
   setMediaPath(org: string, key: string, path: string): Promise<string>;
 }
 
-/** O hash que identifica o CORPO desta tentativa — nunca o corpo em si (PII) chega ao ledger. */
 export function bodyHash(body: string): string {
   return createHash("sha256").update(body).digest("hex");
 }

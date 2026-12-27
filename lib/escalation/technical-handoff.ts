@@ -210,8 +210,6 @@ export async function reactToReferralCompletion(
         await reenqueueTurn(admin, { organizationId, conversation: conversationLocal2, messageId, requestId });
         return { acao: "devolver" };
       }
-      // A devolução não saiu (conflito de atribuição, senha/booking, trava): o
-      // handoff fica, mas o motivo não pode continuar mentindo.
       const reason = motivoResolvido(nowLocal);
       await correctReason(admin, conversationId, organizationId, reason);
       await recordResolution(admin, conversationLocal2, markLocal2, nowLocal, false);

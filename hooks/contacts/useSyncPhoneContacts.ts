@@ -1,4 +1,3 @@
-/** useSyncPhoneContacts — POST /api/v1/contacts/import/agenda (#2736). */
 import { ApiError } from "@/lib/api/types";
 import type { ApiErrorBody } from "@/lib/api/types";
 import { randomId } from "@/lib/random-id";

@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * O painel da tela de Tags: a lista do vocabulário com o PESO de cada etiqueta e
- * as operações — renomear, juntar, excluir (issue #852, fatia S4) e a cor …
- */
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
@@ -21,18 +17,9 @@ import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { VocabularyAction, VocabularyRow } from "@/lib/schemas/tags";
 
-/** O TETO DA LISTA, e por que ele é declarado aqui. */
 const TETO_DA_LISTA = 500;
 
-/**
- * O NOME DE CADA TOM DA PALETA mora em `@/lib/tags/tag-color` desde a
- * #2718 — junto da paleta, que o seletor de criação também usa.
- */
 
-/**
- * ONDE O NOME DE UMA ETIQUETA ESTÁ EM CACHE no cliente — e por isso precisa ser
- * relido depois de renomear, juntar ou excluir. Prefixos:
- */
 export const KEYS_WITH_TAG_NAMES = [
   ["conversations"],
   ["conversation"],
@@ -46,7 +33,6 @@ export const KEYS_WITH_TAG_NAMES = [
 const DESTINO_INEXISTENTE =
   "That tag doesn't exist. Merge only moves into a tag that already exists; to give it a new name, use Rename.";
 
-/** Cada recusa do servidor vira uma frase que diz O QUE FAZER. */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the tag, the new name, and the color.",
   forbidden: "Only a manager or organization admin can change tags.",
@@ -71,10 +57,7 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
     [tags, alvo],
   );
 
-  /** O nome digitado já É uma etiqueta desta organização (issue #2801). */
   const nomeDigitado = destino.trim().toLowerCase();
-  // #2855 — com a lista paginada, o nome pode estar em OUTRA página: pergunta ao
-  // servidor pela mesma busca da tela (curado + em uso + regras).
   const { data: achadasNoServidor } = useQuery({
     queryKey: ["tags-vocabulario-busca", nomeDigitado],
     enabled: paginado && nomeDigitado.length > 0 && (acao === "renomear" || acao === "juntar"),
@@ -94,8 +77,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
     nomeDigitado.length > 0 &&
     (destinos.some(outraEtiqueta) || (achadasNoServidor ?? []).some(outraEtiqueta));
   const destinoJaExiste = acao === "renomear" && nomeJaExiste;
-  // Só acusa depois que o servidor respondeu: enquanto a busca corre, não há
-  // como saber, e o servidor recusa de novo no POST (`destino_inexistente`).
   const destinoDaJuncaoInexistente =
     paginado && acao === "juntar" && achadasNoServidor !== undefined && nomeDigitado.length > 0 && !nomeJaExiste;
 
@@ -103,7 +84,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
     setAlvo(linha);
     setAcao(qual);
     setDestino("");
-    // A cor já vem do servidor (`linha.cor`): a fileira abre com a escolha atual
     // marcada.
     setCor(qual === "definir_cor" ? normalizeTagColor(linha.cor) : null);
   }
@@ -115,8 +95,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
       const resposta = await fetch("/api/v1/tags/vocabulario", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        // `cor` só viaja na ação que fala dela: o servidor recusa o campo nas
-        // outras (`cor_invalida_para_acao`), e mandar sempre faria a tela …
         body: JSON.stringify({
           acao,
           tag: alvo.tag,
@@ -133,8 +111,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
         return;
       }
       const dados = corpo?.data ?? {};
-      // TODA ação mexe no verbete de cor, não só `definir_cor`. `renomear` move
-      // o nome na MESMA escrita em que o verbete de cor vai junto (a 0336 faz o …
       invalidateTagColors(queryClient);
       if (acao === "definir_cor") {
         toast.success(t("Tag color updated."));
@@ -148,8 +124,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
       const alterados =
         Number(dados.contatos ?? 0) + Number(dados.leads ?? 0) + Number(dados.conversas ?? 0);
       if (dados.juntou === true) {
-        // ⚠️ O AVISO DE JUNÇÃO (issue #2801). Renomear para um nome que já
-        // existia JUNTAVA as duas etiquetas e respondia como renome simples …
         toast.warning(
           `${t("Tag merged into")} ${destino} — ${t("the two tags became one.")}`,
         );
@@ -157,8 +131,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
         router.refresh();
         return;
       }
-      // ⚠️ O DADO ENTRA FORA DO `t()`. `traduzir()` casa a string EXATA, então
-      // uma frase montada em runtime nunca casa chave nenhuma …
       toast.success(
         acao === "excluir"
           ? `${t("Tag removed from")} ${alterados} ${t("record(s).")}`
@@ -167,7 +139,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
       setAlvo(null);
       router.refresh();
     } catch {
-      // Sem este ramo, uma falha de REDE (app reiniciando, conexão caída) não
       // dizia nada:
       toast.error(
         t("Couldn't reach the server. Reload the page and check before trying again."),
@@ -217,8 +188,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
                         segundos. */}
                     <TagChip tag={linha.tag} cor={linha.cor} />
                     {!linha.no_vocabulario && (
-                      // Em uso e fora do vocabulário curado: existe em algum
-                      // registro sem passar por nenhuma tela de cadastro.
                       <span className="ml-2 rounded-md bg-muted px-1.5 py-0.5 text-xs text-muted-foreground">
                         {t("in use, outside the vocabulary")}
                       </span>
@@ -339,7 +308,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
                     type="button"
                     onClick={() => setCor(tom)}
                     aria-pressed={cor === tom}
-                    // O nome do tom é o rótulo acessível; a cor é reforço.
                     aria-label={t(SHADE_NAME[tom] ?? tom)}
                     title={tom}
                     className={cn(
@@ -379,8 +347,6 @@ export function TagsPanel({ tags, idioma, paginado = false }: { tags: Vocabulary
                 placeholder={alvo.tag}
               />
               {destinoJaExiste && (
-                // O AVISO ANTES DO CLIQUE (issue #2801). Renomear para um nome
-                // que já existe não renomeia:
                 <p className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
                   {t(
                     "This name already exists in the vocabulary — confirming will merge the two tags into one.",

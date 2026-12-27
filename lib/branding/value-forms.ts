@@ -1,7 +1,6 @@
 
 
 
-/** `--nome-do-token`. Sem maiúscula, sem escape, sem espaço. */
 const TOKEN_NAME = /^--[a-z][a-z0-9-]*$/;
 
 

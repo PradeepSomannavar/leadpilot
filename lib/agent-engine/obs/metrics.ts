@@ -99,8 +99,6 @@ export async function recordRunMetrics(
     return calls;
   }
 
-  // labels SÓ ids/atribuição (job_id É o run id) — PII jamais.
-  // `$1::uuid` explícito:
   const labels = { job_id: job.id, contact_id: job.contact_id, kind: job.kind };
   await db.query(
     `insert into metrics (organization_id, name, labels, value)

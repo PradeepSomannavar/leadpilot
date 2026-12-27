@@ -22,9 +22,7 @@ export type MessageRecipients =
 export interface AssignmentFacts {
 
   atribuidoA: string | null;
-  /** `owner_user_id` de cada negócio ABERTO do contato (nulos permitidos). */
   donosDeNegocioAberto: ReadonlyArray<string | null>;
-  /** user_ids dos administradores da organização com vínculo ativo. */
   admins: ReadonlyArray<string>;
 
   iaConduz?: boolean;
@@ -32,7 +30,6 @@ export interface AssignmentFacts {
   filaDistribuida?: { dePlantao: ReadonlyArray<string>; gestores: ReadonlyArray<string> } | null;
 }
 
-/** Os responsáveis pela conversa, pela precedência do cabeçalho. Vazio = sem dono. */
 export function conversationAssignees(
   facts: Pick<AssignmentFacts, "atribuidoA" | "donosDeNegocioAberto">,
 ): string[] {
@@ -52,7 +49,6 @@ export function messageRecipients(facts: AssignmentFacts): MessageRecipients {
     return { tipo: "restrito", userIds: [...new Set([...assignees, ...facts.admins])] };
   }
   const queue = facts.filaDistribuida;
-  // Lista de gestores vazia não deveria acontecer; se acontecer, a fila avisa
 
   const target = queue ? (queue.dePlantao.length > 0 ? queue.dePlantao : queue.gestores) : [];
   if (target.length > 0) return { tipo: "restrito", userIds: [...new Set(target)] };
@@ -75,10 +71,6 @@ export interface AssignmentReader {
   from: (table: string) => any;
 }
 
-/**
- * Lê os fatos e decide. Quem chama passa um client que ENXERGA tudo da
- * organização (service role):
- */
 export async function loadMessageRecipients(
   db: AssignmentReader,
   organizationId: string,
@@ -94,7 +86,6 @@ export async function loadMessageRecipients(
     .maybeSingle() as Result<ConversationRead>));
   if (conv.error) throw new Error(conv.error.message);
   if (!conv.data) return null;
-  // Grupo nunca é restrito: o aviso de grupo é da organização inteira.
   if (conv.data.is_group) return { tipo: "todos" };
 
   let owners: Array<string | null> = [];
@@ -228,7 +219,6 @@ async function aiServesInNumber(
     const version = a.published_version_id ?? "";
     if (!numberOfVersion.has(version)) continue;
     const filter = filterOfVersion.get(version) ?? null;
-    // Sem filtro preenchido (regex torta ou campo vazio vira `null`), o
 
     if (filter === null || (typeof body === "string" && bodyHasText(body) && filter.test(body))) {
       execute.push(a);

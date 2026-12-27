@@ -22,7 +22,6 @@ import type { MessageTemplate, ReplyGroup } from "@/hooks/inbox/useMessageTempla
 import { readSavedQuickReply } from "@/lib/inbox/quick-reply";
 import { replySections } from "@/lib/templates/groups";
 
-/** A LISTA DE RESPOSTAS RÁPIDAS, em duas formas (#3244 + #3245). */
 export interface ListProps {
   templates: MessageTemplate[];
   podeMover: (template: MessageTemplate) => boolean;
@@ -31,10 +30,6 @@ export interface ListProps {
   aoSoltar: (resultado: DropResult) => void;
 }
 
-/**
- * O item — o `<li>` de sempre, extraído para as duas listas usarem o MESMO
- * markup.
- */
 function ItemDeResposta({
   template,
   podeMover,
@@ -55,7 +50,6 @@ function ItemDeResposta({
   draggableProps: Record<string, unknown>;
 }) {
   const t = useT();
-  /** A MESMA régua da barra e do envio (#3009). Aqui ela vira ETIQUETA: */
   const leitura = readSavedQuickReply(template);
   const descricao = !leitura.ok
     ? t("Quick reply without content")
@@ -145,10 +139,6 @@ function ItemDeResposta({
   );
 }
 
-/**
- * A LISTA PLANA — o que a tela renderiza quando não há grupo nenhum. É o
- * componente de antes dos grupos, inteiro:
- */
 export function FlatList({ templates, podeMover, onEditar, onExcluir, aoSoltar }: ListProps) {
   return (
     <DragDropContext onDragEnd={aoSoltar}>
@@ -156,7 +146,6 @@ export function FlatList({ templates, podeMover, onEditar, onExcluir, aoSoltar }
         {(provided) => (
           <ul ref={provided.innerRef} {...provided.droppableProps} className="space-y-2">
             {templates.map((template, indice) => {
-              // Só o que a RLS deixa escrever pode ser arrastado: mover uma
               // resposta COMPARTILHADA exige manager+, e o `agent` que arrastasse …
               const movel = podeMover(template);
               return (
@@ -189,24 +178,18 @@ export function FlatList({ templates, podeMover, onEditar, onExcluir, aoSoltar }
   );
 }
 
-/** O `droppableId` de uma seção — o mesmo vocabulário que o pai lê no `DropResult`. */
 export function sectionKey(grupo: ReplyGroup | null): string {
   return grupo ? `grupo:${grupo.id}` : "sem-grupo";
 }
 
 interface PropsAgrupada extends ListProps {
   grupos: ReplyGroup[];
-  /** Só `manager+` vê renomear/excluir/reordenar — a mesma régua da policy. */
   podeGerirGrupos: boolean;
   onRenomearGrupo: (grupo: ReplyGroup) => void;
   onExcluirGrupo: (grupo: ReplyGroup) => void;
   onMoverGrupo: (grupo: ReplyGroup, direcao: -1 | 1) => void;
 }
 
-/**
- * A LISTA EM SEÇÕES (#3245). Os cabeçalhos são os grupos, na ordem deles, com a
- * seção "Sem grupo" no fim — e ela só aparece quando existe resposta sem grupo …
- */
 export function GroupedList({
   templates,
   grupos,
@@ -221,7 +204,6 @@ export function GroupedList({
 }: PropsAgrupada) {
   const t = useT();
   const secoes = replySections(templates, grupos);
-  // Defesa: quem chama já conferiu que há grupo. Sem grupo, a lista de hoje.
   if (!secoes) return <FlatList {...{ templates, podeMover, onEditar, onExcluir, aoSoltar }} />;
 
   return (
@@ -320,7 +302,6 @@ export function GroupedList({
   );
 }
 
-/** A PORTA DA TELA: com grupo, seções; sem grupo, a lista plana de hoje. */
 export function RepliesList({
   grupos,
   ...props

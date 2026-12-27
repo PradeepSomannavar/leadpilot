@@ -45,10 +45,8 @@ import { dealPageHref } from "@/lib/leads/deal-page";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { cn } from "@/lib/utils";
 
-/** AS TRÊS VISÕES DO FUNIL (#2770, #3172). */
 type Visao = "quadro" | "calendario" | "lista";
 
-/** A VISÃO PEDIDA NA URL (#3172, item 4 do CR). */
 function visaoDoParam(bruto: string | null): Visao {
   return bruto === "lista" || bruto === "calendario" ? bruto : "quadro";
 }
@@ -64,49 +62,30 @@ export function PipelinePageClient({
   pipelineId: string;
   initialName: string;
   role: Role;
-  /**
-   * Os funis vivos da organização (`id` + `name`, na ordem da lista) — a MESMA
-   * partição da tela de Funis.
-   */
   funis: Array<{ id: string; name: string }>;
-  /**
-   * O FUNIL, da leitura leve — `crm_pipelines` menos os negócios (#3172, item 4
-   * do CR).
-   */
   funilInicial: Pipeline;
-  /** As etapas vivas, na mesma leitura leve — a lista mostra o nome de cada uma. */
   etapasIniciais: Stage[];
 }) {
   const t = useT();
-  /** A VISÃO DO FUNIL (#2770, #3172, item 4 do CR). */
   const searchParams = useSearchParams();
   const visaoDaUrl = visaoDoParam(searchParams.get("visao"));
   const [visao, setVisao] = useState<Visao>(visaoDaUrl);
-  /**
-   * O ajuste de estado no RENDER quando a URL muda — o mesmo padrão que o
-   * `NewLeadDialog` usa para o contato dele.
-   */
   const [visaoDaUrlAnterior, setVisaoDaUrlAnterior] = useState(visaoDaUrl);
   if (visaoDaUrl !== visaoDaUrlAnterior) {
     setVisaoDaUrlAnterior(visaoDaUrl);
     setVisao(visaoDaUrl);
   }
-  /** ⚠️ A LEITURA CARA SÓ QUANDO ELA É A RESPOSTA (#3172, item 4 do CR). */
   const { data, isLoading, error, pulses, realtimeStatus, seguranca } = useBoard(
     pipelineId,
     searchParams.get("lead"),
-    // Funil arquivado só tem o quadro (#1298): com `?visao=lista` na URL a lista
-    // não é desenhada, então a consulta do quadro não pode ficar desligada pela …
     { enabled: visao !== "lista" || funilInicial.is_archived === true },
   );
   const router = useRouter();
   const pathname = usePathname();
-  /** O ENDEREÇO DA PÁGINA INTEIRA DO NEGÓCIO (#4151). */
   const hrefDoNegocio = useCallback(
     (leadId: string) => dealPageHref(leadId, pathname, searchParams),
     [pathname, searchParams],
   );
-  /** ⚠️ O FILTRO PEDIDO VALE ANTES DE A URL CHEGAR NELE. */
   const [pedido, setPedido] = useState<LeadFilters | null>(null);
   const urlAtual = searchParams.toString();
   const [urlAnterior, setUrlAnterior] = useState(urlAtual);
@@ -121,10 +100,6 @@ export function PipelinePageClient({
   const setFilters = useCallback(
     (next: LeadFilters) => {
       const p = new URLSearchParams(filtersToParams(next));
-      /**
-       * A VISÃO ATRAVESSA A REESCRITA DO FILTRO: ela mora na mesma query string,
-       * e `filtersToParams` monta a string do zero.
-       */
       const visaoPedida = searchParams.get("visao");
       if (visaoPedida) p.set("visao", visaoPedida);
       const qs = p.toString();
@@ -133,10 +108,6 @@ export function PipelinePageClient({
     },
     [router, pathname, searchParams],
   );
-  /**
-   * Trocar de visão ESCREVE na URL (#3172, item 4 do CR): é o que faz o
-   * endereço da Lista ser compartilhável e sobreviver ao F5.
-   */
   const mudarVisao = useCallback(
     (proxima: Visao) => {
       setVisao(proxima);
@@ -150,46 +121,28 @@ export function PipelinePageClient({
   );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [newOpen, setNewOpen] = useState(false);
-  /**
-   * A densidade dos cards do quadro (issue #3461, item 2). Preferência de quem
-   * olha, gravada no navegador — ver `useDensidadeDoQuadro` para por que não é …
-   */
   const { compacta: cardsCompactos, alternar: alternarDensidade } = useBoardDensity();
 
-  /**
-   * Motivo e categoria da perda (#1537): a categoria NÃO vem no lead — ela é
-   * `settings.lost_reasons` do funil, que o payload do quadro já traz.
-   */
   const categoriaDo = useMemo(() => {
     const settings = data?.pipeline.settings;
     return (motivo: string) => reasonCategory(motivo, settings);
   }, [data?.pipeline.settings]);
   const filteredLeads = data ? applyFilters(data.leads, filters, { categoriaDo }) : [];
-  // NÃO é a conta do FilterBar: o seletor de filtro lista as três caixas
   // (`marcadoresDoCard`:
   const tagsDoQuadro = useMemo(
     () => [...new Set((data?.leads ?? []).flatMap((l) => l.tags))].sort(),
     [data?.leads],
   );
 
-  /** FUNIL ARQUIVADO ABRE PARA OLHAR (#1298, item 1). */
-  // O funil da leitura do servidor já diz se está arquivado: sem ele, o
-  // "Novo negócio" e a `?visao=lista` apareceriam até o quadro carregar.
   const arquivado = (data?.pipeline ?? funilInicial).is_archived === true;
-  /** Funil arquivado só tem o quadro em leitura: nem `?visao=lista` escapa. */
   const visaoEfetiva: Visao = arquivado ? "quadro" : visao;
   const nomeAtual = data?.pipeline.name ?? initialName;
-  // Um funil só = nada para trocar: o seletor seria ruído permanente.
   const podeTrocar = funis.length > 1;
 
   return (
     <div
-      // O QUADRO CABE NA TELA. A página rolava com a janela: o quadro media o
-      // que media a coluna mais comprida, e a barra de rolagem horizontal ficava …
       className="flex h-[calc(100dvh-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] min-h-[28rem] flex-col gap-4"
-      // OBSERVÁVEL de propósito, e é a razão de existir desta linha:
       data-realtime-status={realtimeStatus.toLowerCase()}
-      // A rede de segurança fica OBSERVÁVEL pelo mesmo motivo do status do
       // canal:
       data-refetch-divergencias={seguranca.divergencias}
       data-refetch-em={seguranca.ultimaVerificacao ?? ""}
@@ -350,11 +303,7 @@ export function PipelinePageClient({
           onOpenChange={setNewOpen}
           pipelineId={pipelineId}
           stages={data?.stages ?? etapasIniciais}
-          // #1751: o quadro é a lista que o diálogo confere ANTES de criar —
-          // é ela que faz o aviso de negócio duplicado existir sem rede.
           leads={data?.leads ?? []}
-          // #3038: os campos que a etapa exige são preenchidos no PRÓPRIO
-          // formulário — a lista sai do `settings` que o quadro já tem em mãos. …
           settings={data?.pipeline.settings ?? funilInicial.settings}
         />
       )}
@@ -365,10 +314,6 @@ export function PipelinePageClient({
         settings={data?.pipeline.settings}
       />
       {visaoEfetiva === "lista" ? (
-        /**
-         * ⭐ A LISTA NÃO ESPERA O QUADRO (#3172, item 4 do CR) — e é por isso
-         * que este ramo vem ANTES dos do quadro.
-         */
         <PipelineList
           pipelineId={pipelineId}
           pipeline={funilInicial}
@@ -384,8 +329,6 @@ export function PipelinePageClient({
           {t("Loading…")}
         </div>
       ) : visaoEfetiva === "calendario" ? (
-        // A MESMA lista filtrada do quadro: as duas abas olham o mesmo funil,
-        // e discordar sobre quem está nele seria pior do que não ter filtro.
         <PipelineCalendar
           pipelineId={pipelineId}
           pipeline={data.pipeline}

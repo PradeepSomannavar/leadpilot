@@ -23,21 +23,11 @@ import { STEP_LABEL } from "@/lib/leads/agent-mapping";
 import { ArrowRight, Warning } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * Onde o dono do negócio diz ao agente para onde levar o card em cada momento do
- * atendimento.
- */
 
-/** Sentinela do «não mover»: o Radix Select proíbe item com valor vazio. */
 const SEM_ETAPA = "__sem_etapa__";
 
-/** A âncora desta seção. A tela de etapas linka para cá quando o vínculo com o assistente trava a edição. */
 export const mappingAnchor = (pipelineId: string) => `mapeamento-${pipelineId}`;
 
-/**
- * Quando cada passo acontece, em linguagem de quem atende — não é uma segunda
- * tradução do nome (esse vem inteiro de `ROTULO_DO_PASSO`, fonte única), é a …
- */
 const QUANDO_ACONTECE: Readonly<Record<LeadStage, string>> = {
   new: "the person just reached out and no one has replied yet",
   contacted: "the agent has already replied for the first time",
@@ -48,7 +38,6 @@ const QUANDO_ACONTECE: Readonly<Record<LeadStage, string>> = {
   lost: "the person gave up or stopped responding",
 } as const;
 
-/** As etapas que este passo pode receber — a regra da API escrita como ausência. */
 function serveParaOPasso(passo: LeadStage, etapa: PipelineStage): boolean {
   if (passo === "won") return etapa.is_won;
   if (passo === "lost") return etapa.is_lost;
@@ -68,18 +57,12 @@ export function stepOptions(
   return etapas.filter((e) => !ocupadasPorOutros.has(e.id) && serveParaOPasso(passo, e));
 }
 
-/**
- * Por que a lista está vazia — lista vazia muda é o pior desfecho possível:
- * o usuário conclui que a tela está quebrada.
- */
 export function emptyListReason(
   passo: LeadStage,
   etapas: PipelineStage[],
   t: (texto: string) => string = (texto) => texto,
 ): string {
   if (etapas.some((e) => serveParaOPasso(passo, e))) {
-    // Sem direção ("acima"): o passo que segura a etapa pode estar em qualquer
-    // linha, inclusive abaixo desta.
     return t(
       "The stages that would work for this step are already being used by other steps. Free one of them up to be able to choose it here.",
     );
@@ -99,15 +82,10 @@ export function emptyListReason(
   );
 }
 
-/**
- * A lacuna se conserta na seção de ETAPAS, e não aqui — é quando vale mostrar o
- * link para lá.
- */
 export function needsStageConfiguration(passo: LeadStage, etapas: PipelineStage[]): boolean {
   return !etapas.some((e) => serveParaOPasso(passo, e));
 }
 
-/** ⚠️ NEM TODA MENSAGEM DO SERVIDOR É TEXTO DE TELA. */
 export function errorMessage(
   e: unknown,
   t: (texto: string) => string = (texto) => texto,
@@ -131,7 +109,6 @@ export function AgentMappingSection({
   ancoraEtapas,
 }: {
   pipelineId: string;
-  /** Onde o dono do funil cria a etapa que falta ou marca a de fechamento/perda. */
   ancoraEtapas: string;
 }) {
   const t = useT();
@@ -141,8 +118,6 @@ export function AgentMappingSection({
   const [erro, setErro] = useState<string | null>(null);
   const ultimaLeitura = useRef(0);
 
-  // ⚠️ TODA LEITURA NOVA DO SERVIDOR SUBSTITUI O RASCUNHO — inclusive a releitura
-  // que o erro dispara.
   const { data, dataUpdatedAt } = consulta;
   useEffect(() => {
     if (!data || dataUpdatedAt === ultimaLeitura.current) return;
@@ -179,11 +154,7 @@ export function AgentMappingSection({
   function enviar() {
     if (!rascunho) return;
     setErro(null);
-    // Os SETE passos, sempre — `null` explícito é "não mover", e a rota recusa
-    // corpo parcial com 422.
     salvar.mutate(rascunho, {
-      // Sucesso em toast, igual ao resto da tela (e do app). O ERRO fica inline
-      // e persistente de propósito:
       onSuccess: () => toast.success(t("Choices saved.")),
       onError: (e) => setErro(errorMessage(e, t)),
     });
@@ -211,8 +182,6 @@ export function AgentMappingSection({
       <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
         {LEAD_STAGES.map((passo) => {
           const opcoes = stepOptions(passo, etapas, rascunho);
-          // A etapa já escolhida some das opções DOS OUTROS passos, nunca das
-          // suas — por isso lista vazia implica escolha nenhuma, e o Select …
           const escolhida = rascunho[passo];
           return (
             <li

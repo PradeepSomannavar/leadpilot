@@ -50,7 +50,6 @@ export async function requireOnboardingCtx(tabOrgId?: string): Promise<Onboardin
     const member = user.organizations.find((o) => o.organization_id === tabOrgId);
     if (member) {
       // Same rule as `resolveActiveOrg`: no writes to a non-operational organization.
-      // This path does not call that function, so it repeats the check.
       if (!isOperating(member.org_status)) redirect("/account-suspended");
       return {
         userId: user.id,

@@ -1,6 +1,5 @@
 "use client";
 
-/** A CHAVE DA EMPRESA: receber manifestações ou não (#3611). */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 

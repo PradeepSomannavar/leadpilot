@@ -1,6 +1,5 @@
 "use client";
 
-/** A EVOLUÇÃO DOS GANHOS no Desempenho (issue #3024, fatia 1). */
 import { useState } from "react";
 import {
   CartesianGrid,
@@ -34,7 +33,6 @@ import { useT } from "@/hooks/i18n/useT";
 import { useTimeSeries } from "@/hooks/metrics/useSeriesTime";
 import { validGranularity, type Granularity } from "@/lib/metrics/series-time";
 
-/** O rótulo do balde na data: `AAAA-MM` vira mês/ano, `AAAA-MM-DD` vira dia/mês. */
 function rotuloDoBalde(balde: string, tagDoIdioma: string): string {
   const dia = balde.length === 7 ? `${balde}-01` : balde;
   const d = new Date(`${dia}T00:00:00`);
@@ -135,7 +133,6 @@ export function TimeSeriesPanel() {
                       borderRadius: "8px",
                       fontSize: "12px",
                       // Tokens de verdade do globals.css: `--border` resolve
-                      // para hex e `hsl()` não aceita hex — a borda sumia.
                       border: "1px solid var(--color-border)",
                       background: "var(--color-surface)",
                     }}
@@ -143,8 +140,6 @@ export function TimeSeriesPanel() {
                   <Line
                     type="monotone"
                     dataKey="ganhos"
-                    // `--accent` não existe no globals.css: o `hsl()` em volta dele
-                    // computava `none` e a linha não aparecia.
                     stroke="var(--color-accent)"
                     strokeWidth={2}
                     dot={false}

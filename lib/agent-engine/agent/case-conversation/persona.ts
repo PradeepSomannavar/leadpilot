@@ -58,7 +58,6 @@ export async function resolvePersona(
   return { fonte: "agente_do_caso", agente: agent, nome: agent.agentName };
 }
 
-/** O leitor de produção — `pg.Pool`, org explícita, ids nunca do body. */
 export function poolReader(db: pg.Pool, organizationId: string): PersonaReader {
   return {
     async fatosDoAgente(agentId) {

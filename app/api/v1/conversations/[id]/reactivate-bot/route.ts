@@ -79,7 +79,6 @@ export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Respon
       );
     }
     // #2379: the permanent marker rejected the request BEFORE any write —
-    // nothing was handed back, so the generic message below ("Support handed back…") …
     if (result.erro === "contato_sempre_humano") {
       return fail(
         "state_conflict",
@@ -109,7 +108,6 @@ export async function POST(_req: NextRequest, ctx: RouteContext): Promise<Respon
   return ok(
     {
       reactivated: true,
-      // Include what the person did so the caller can show that the agent did
       // not return without context.
       continuidade: {
         houve_atendimento_humano: result.continuidade.houveAtendimentoHumano,

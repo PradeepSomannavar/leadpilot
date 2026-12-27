@@ -88,7 +88,6 @@ export async function GET(req: NextRequest): Promise<Response> {
       // When the read actually happened. The screen displays this below the
       // button:
       lido_em: new Date().toISOString(),
-      /** Read caveats so the table can explain an empty column. */
       avisos: insights.aviso ? [insights.aviso] : [],
     },
     { requestId },

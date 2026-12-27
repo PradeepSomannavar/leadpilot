@@ -113,7 +113,6 @@ export const ENDPOINT_WITHOUT_COMPANY_KEY_TITLE =
 export const ENDPOINT_WITHOUT_KEY_DEADLINE_TITLE =
   `The AI will stop using this company's custom address without its key on ${readableDeadline()}`;
 
-/** O corpo do aviso — só o HOST do endereço, nunca a URL inteira. */
 export function endpointWithoutKeyNoticeBody(d: {
   purpose: string;
   provider: string;
@@ -122,8 +121,6 @@ export function endpointWithoutKeyNoticeBody(d: {
   degrau: 'avisa' | 'recusa';
 }): string {
   const point = POINT_BY_ID.get(d.purpose)?.rotulo ?? d.purpose;
-  // Só o host: uma URL pode carregar usuário e senha (`https://u:s@host`) ou um
-  // token na query, e este corpo é lido por qualquer pessoa da equipe.
   let destination = 'a custom address';
   try {
     destination = `a custom address (${new URL(d.baseUrl).host})`;
@@ -137,7 +134,6 @@ export function endpointWithoutKeyNoticeBody(d: {
   );
 }
 
-// Whitelist de params da org (jsonb livre no DB → só o que o seam entende passa).
 const paramsSchema = z
   .object({
     temperature: z.number().optional(),
@@ -931,8 +927,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     if (config.provider !== SUBSCRIPTION_PROVIDER) return null;
 
     if (input.abortSignal?.aborted) return null;
-    // `error_message` já vem redigida (chaves/Bearer fora) — e é só ela que a
-    // classificação usa, para separar "token expirado" de "sem autorização".
     const { http_status: status, error_message: detail } = normalizeError(failure);
     const hasFallback = await hasFallbackKey(db, cfg, input.tenantId);
     const failureDecision = decideProviderFailover({
@@ -1059,8 +1053,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
           provider: fallback.provider,
           model,
           origem_da_escolha: decision.origem,
-          // Os dois lados do aviso: QUEM caiu, com status e mensagem (redigida),
-          // e QUEM assumiu.
           ...failedSubscriptionFields(),
         });
         result = await callWith(fallback, fallbackFactory);
@@ -1252,7 +1244,6 @@ export async function runModelCall(db: pg.Pool, cfg: LlmEdgeConfig, input: RunMo
     ],
   );
 
-  // Só métricas — nunca conteúdo de mensagem (PII) nem chave.
   deps.log?.info('llm: chamada concluída', {
     organization_id: input.tenantId,
     provider: config.provider,
@@ -1358,17 +1349,11 @@ export function normalizeError(err: unknown): {
 
   return {
     error_code: code,
-    // Redigida E truncada. O comentário anterior dizia "sem
-    // prompt/resposta/chave" e o único tratamento era o `slice` — a garantia …
     error_message: redactProviderMessage(raw),
     http_status: typeof status === 'number' ? status : null,
   };
 }
 
-/**
- * Tira da mensagem do provedor o que não pode aparecer numa tela: segredo e
- * dado do titular.
- */
 export function redactProviderMessage(raw: string): string {
   const withoutSecret = raw
     // Chaves de API dos provedores que este produto fala: `sk-ant-…`,

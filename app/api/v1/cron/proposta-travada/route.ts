@@ -1,4 +1,3 @@
-/** GET/POST /api/v1/cron/proposta-travada — D3. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

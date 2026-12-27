@@ -41,10 +41,6 @@ export const replayEventWithoutRawUrl = {
 
 type OptionsOfReplay = { beforeAddRecordingEvent: typeof scrubRecordingEvent };
 
-/**
- * As integrações de Replay para a página carregada em `urlDaPagina`: nenhuma
- * quando a URL carrega credencial (ver item 3 do cabeçalho).
- */
 export function replayIntegrations<R>(
   urlOfPage: string,
   createReplay: (options: OptionsOfReplay) => R,
@@ -53,10 +49,6 @@ export function replayIntegrations<R>(
   return [createReplay({ beforeAddRecordingEvent: scrubRecordingEvent }), replayEventWithoutRawUrl];
 }
 
-/**
- * Na navegação do lado do cliente PARA uma página com credencial, o Replay para.
- * ponytail:
- */
 export function stopReplayOnCredentialRoute(
   href: string,
   replay: { stop(): Promise<void> } | undefined,

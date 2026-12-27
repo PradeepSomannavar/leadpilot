@@ -56,7 +56,6 @@ import {
 import { CONDITIONS_VISUAL, TRIGGER_VISUAL, actionVisual, type BoxVisual } from "./visual";
 
 const QUALQUER_FONTE = "__qualquer_fonte__";
-/** O formulário em gaveta vive na aba de automações — o "editar pelo formulário". */
 const VOLTAR = "/app/webhooks?aba=automacoes";
 
 function Cabecalho({ visual, titulo, etapa }: { visual: BoxVisual; titulo: string; etapa?: string }) {
@@ -297,7 +296,6 @@ export function TriggerPanel({
   );
 }
 
-/* ───────────────────────── condições ───────────────────────── */
 
 export function ConditionsPanel({
   dados,
@@ -315,8 +313,6 @@ export function ConditionsPanel({
   const padrao = funisRes?.data?.find((p) => p.is_default) ?? funisRes?.data?.[0] ?? null;
   const { data: quadro } = usePipelineStages(padrao?.id ?? null);
   const etapas = quadro?.data?.stages ?? [];
-  // As condições do contato (#3814) valem em qualquer gatilho: entram depois
-  // das do evento, e não na tabela de cada um.
   const campos: CuratedField[] = evento
     ? [...(CURATED_FIELDS[evento as TriggerEvent] ?? []), ...CONTACT_CONDITIONS]
     : [];
@@ -325,7 +321,6 @@ export function ConditionsPanel({
   const mudar = (i: number, patch: Partial<ConditionRow>) =>
     onLinhas(linhas.map((l, j) => (j === i ? { ...l, ...patch } : l)));
 
-  /** #2727 — o desenho NÃO edita a regra que não sabe representar. */
   if (grupoPreservado) {
     return (
       <div className="space-y-4" data-testid="condicoes-preservadas">
@@ -338,11 +333,8 @@ export function ConditionsPanel({
         </p>
         <ul className="space-y-1 text-sm">
           {linhas.map((linha, i) => {
-            // O mesmo rótulo do formulário e do cartão — nunca a chave técnica do campo.
             const curado = campos.find((c) => c.value === linha.field);
             const operador = t(curado?.lista && linha.op === "contains" ? "has the tag" : OP_LABELS[linha.op]);
-            // Condição do contato: o jsonb guarda `sim|7|Manutenção`, e o que a
-            // pessoa lê é `Sim · 7 dias · Manutenção`.
             const valor =
               curado?.kind === "sim_nao"
                 ? displayedConditionValue(linha.value, t)
@@ -380,8 +372,6 @@ export function ConditionsPanel({
         <p className="text-sm text-text-muted">{t("Choose the trigger first: each trigger has its own fields.")}</p>
       ) : null}
       {linhas.map((linha, i) => {
-        // Linha nova começa na lista; só cai no modo avançado sozinha quando o
-        // campo gravado não está na lista curada — a mesma regra do editor em lista.
         const avancado = linha.avancado ?? (linha.field !== "" && !campos.some((c) => c.value === linha.field));
         const curado = campos.find((c) => c.value === linha.field);
         return (
@@ -409,8 +399,6 @@ export function ConditionsPanel({
               <Select
                 value={linha.field}
                 onValueChange={(v) => {
-                  // A condição do contato nasce com um valor aceito pela porta
-                  // ("sim"); sem isso a linha nova já seria recusada ao salvar.
                   const padrao = fieldDefaultValue(v, linha.value);
                   mudar(i, {
                     field: v,
@@ -517,7 +505,6 @@ export function ConditionsPanel({
   );
 }
 
-/* ───────────────────────── ação ───────────────────────── */
 
 export function ActionPanel({
   acao,
@@ -597,7 +584,6 @@ export function ActionPanel({
   );
 }
 
-/* ───────────────────────── ligação e resumo ───────────────────────── */
 
 export function CallPanel({ origem, destino, onExcluir }: { origem: string; destino: string; onExcluir: () => void }) {
   const t = useT();
@@ -633,8 +619,6 @@ export function AutomationSummary({
 }) {
   const t = useT();
   const caixaDeCondicoes = percurso.condicoes?.data.kind === "condicoes" ? percurso.condicoes.data : null;
-  // A contagem tem de espelhar o que salva: `is_empty`/`is_not_empty` não pedem
-  // valor (contá-los por `value.trim()` devolvia 0 para uma regra que tem …
   const condicoes = caixaDeCondicoes
     ? caixaDeCondicoes.grupoPreservado
       ? countConditions(caixaDeCondicoes.grupoPreservado)

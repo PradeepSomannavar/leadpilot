@@ -1,4 +1,3 @@
-/** MCP tools de governança de atendimento (G6-01, spec 13 §6). */
 import { z } from "zod";
 
 import { observeServiceOrigin } from "@/lib/customer-service/source";
@@ -34,7 +33,6 @@ function actorAudit(ctx: McpContext): {
 
 const assignInputShape = {
   conversation_id: z.string().uuid(),
-  /** null = release (volta à fila). */
   to_user_id: z.string().uuid().nullable().default(null),
   reason: z.enum(["transfer", "release"]).default("transfer"),
 };
@@ -57,7 +55,6 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
   handler: async (input, ctx) => {
     const parsed = assignObject.parse(input);
 
-    // Defesa em profundidade — service role bypassa RLS: a conversa TEM que ser da org.
     const { data: conv, error: convErr } = await ctx.supabase
       .from("conversations")
       .select("id, organization_id, assigned_to_user_id")
@@ -69,8 +66,6 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
 
     const currentOwner = conv.assigned_to_user_id ?? null;
 
-    // Idempotência por (conversation_id, to, reason) — REPLAY (comando repetido
-    // após o 1º já ter aplicado):
     if (currentOwner === parsed.to_user_id) {
       return {
         assigned: true,
@@ -81,8 +76,6 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
       };
     }
 
-    // fn_conversation_assign: UPDATE + assignment event na MESMA transação; RAISE
-    // (guard INB-06a) se destino não é membro ativo da org.
     const { data: rows, error: assignErr } = await ctx.supabase.rpc("fn_conversation_assign", {
       p_organization_id: ctx.organizationId,
       p_conversation_id: parsed.conversation_id,
@@ -94,8 +87,6 @@ export const crmAssignConversation: McpToolDefinition<typeof assignInputShape> =
     });
     if (assignErr) throw new Error(assignErr.message);
     if (!Array.isArray(rows) || rows.length === 0) {
-      // 0 rows = perdeu o optimistic lock. Re-lê: se o dono já é o alvo, foi a
-      // corrida idêntica (sibling aplicou) ⇒ idempotente.
       const { data: recheck } = await ctx.supabase
         .from("conversations")
         .select("assigned_to_user_id")
@@ -150,10 +141,6 @@ const TAG_AUDIT_ACTION = {
   lead: "lead.tags_changed",
 } as const;
 
-/**
- * O evento "ganhou tag" de cada alvo — o MESMO que a tela emite (PATCH de
- * contato em `app/api/v1/contacts/_handler.ts`, PATCH de negócio em …
- */
 const TAG_ADDED_EVENT = {
   contact: { eventType: "contact.tag_added", entityKind: "contact" },
   lead: { eventType: "lead.tag_added", entityKind: "crm_lead" },
@@ -183,7 +170,6 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
 
     const table = TAG_TARGET_TABLE[input.target_kind];
 
-    // O contato do negócio entra na origem do atendimento do evento "ganhou tag".
     const columns: string = input.target_kind === "lead" ? "id, tags, contact_id" : "id, tags";
     const { data, error: fetchErr } = await ctx.supabase
       .from(table)
@@ -195,21 +181,16 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
     if (!data) throw new Error("target_not_found");
     const row = data as unknown as { tags: string[] | null; contact_id?: string | null };
 
-    // O que já está gravado pode vir em caixa mista (dado anterior à #1224):
-    // sem normalizar aqui, `remove:
     const current = normalizeTags(row.tags ?? []);
     const merged = [...current, ...addTags].filter((t) => !removeTags.has(t));
-    // Dedup + teto de 20 (rejeita se estourar) — mesma validação da G3-05.
     const nextTags = conversationTagsSchema.parse(merged);
 
-    // Só as tags que o alvo NÃO tinha: pôr de novo a que já estava não é "ganhar".
     const addedTags = nextTags.filter((t) => !current.includes(t));
     const eventOfTag = input.target_kind === "conversation" ? null : TAG_ADDED_EVENT[input.target_kind];
     const contactOfTarget =
       input.target_kind === "contact"
         ? input.target_id
         : (row.contact_id ?? null);
-    // Observada ANTES da escrita, como a tela faz: é o atendimento em que a tag entrou.
     const tagServiceOrigin =
       eventOfTag && addedTags.length > 0
         ? await observeServiceOrigin(ctx.supabase, ctx.organizationId, contactOfTarget)
@@ -235,8 +216,6 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
     });
 
     if (eventOfTag && addedTags.length > 0) {
-      // Mesmo envelope da tela. A tag já está gravada: falha ao emitir vira log,
-      // nunca desfaz a escrita nem derruba a ferramenta.
       const { error: emitErr } = await ctx.supabase.rpc("emit_event", {
         p_event_type: eventOfTag.eventType,
         p_entity_kind: eventOfTag.entityKind,
@@ -262,22 +241,10 @@ export const crmManageTags: McpToolDefinition<typeof tagsInputShape> = {
 
 const setSectorInputShape = {
   conversation_id: z.string().uuid(),
-  /**
-   * A fila de destino. UUID obrigatório de propósito: `null` limparia a
-   * classificação, e limpar é gesto de gente na tela (a rota humana).
-   */
   sector_id: z.string().uuid().describe("id of a support department of this organization"),
-  /**
-   * Opt-in explícito para reclassificar a conversa que uma PESSOA já classificou.
-   * Desligado por padrão:
-   */
   sobrescrever_setor_manual: z.boolean().optional(),
 };
 
-/**
- * O motivo da recusa vira CÓDIGO na borda da ferramenta: o modelo lê o código e
- * o runtime o registra.
- */
 const REFUSAL_OF_SECTOR_MCP: Record<DepartmentRejection, string> = {
   conversa_nao_encontrada: "conversation_not_found",
   setor_inexistente: "sector_not_found",
@@ -299,8 +266,6 @@ export const crmSetConversationSector: McpToolDefinition<typeof setSectorInputSh
   handler: async (input, ctx) => {
     const a = actorAudit(ctx);
     const result = await setConversationDepartment({
-      // Service role: a IA não tem sessão. As três cercas viraram explícitas na
-      // régua compartilhada (organização da fonte confiável, conversa conferida …
       db: ctx.supabase,
       organizationId: ctx.organizationId,
       conversationId: input.conversation_id,

@@ -7,10 +7,6 @@ import { Reports } from "./_components/Reports";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Activities" };
 
-/**
- * Both tabs are directly linkable, as in `/app/team`: following a link to the
- * By tag tab (`?aba=etiquetas`) opens that tab.
- */
 const TABS: Record<string, string> = { atividades: "atividades", etiquetas: "etiquetas" };
 
 export default async function ActivitiesReportPage({

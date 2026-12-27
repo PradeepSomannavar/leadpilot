@@ -25,8 +25,6 @@ export function OpenLeadConversation({ contactId, phone, variante: variant = "ca
   const [opening, setOpening] = useState(false);
 
   const phoneLocal = phone?.trim() ?? "";
-  // Rede de segurança: quem monta (ConversaSlot, ConversaNoDossie) já checou
-  // com `temAlvoParaAbrir`;
   const hasTarget = hasTargetToOpen(contactId, phone);
   const canOpen = phoneLocal.length > 0;
   const withoutPhone = t(

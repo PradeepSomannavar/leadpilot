@@ -367,10 +367,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 }
 
-/**
- * Saves a template's media link so the closed-window panel can prefill it
- * for the next send. An empty value forgets the link.
- */
 export async function PATCH(req: NextRequest): Promise<NextResponse> {
   const supportDenied = await requireSupportWrite();
   if (supportDenied) return supportDenied;

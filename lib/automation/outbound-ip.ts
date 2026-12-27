@@ -1,8 +1,4 @@
 
-/**
- * Faixas de IP que um webhook de saída nunca deve alcançar, e o guard que
- * RESOLVE o hostname antes de decidir.
- */
 import { lookup } from "node:dns/promises";
 import { isIPv4, isIPv6 } from "node:net";
 
@@ -20,14 +16,13 @@ function ipv4ToInt(ip: string): number | null {
 }
 
 
-/** [base, prefixo] das faixas IPv4 que não podem ser destino. */
 const RANGES_IPV4: ReadonlyArray<readonly [string, number]> = [
-  ["0.0.0.0", 8], // "este host"
+  ["0.0.0.0", 8], 
   ["10.0.0.0", 8], // privada
   ["100.64.0.0", 10], // CGNAT — ausente do guard textual
   ["127.0.0.0", 8], // loopback
   ["169.254.0.0", 16], // link-local — inclui o metadata de nuvem
-  ["172.16.0.0", 12], // privada (a rede default do Docker mora aqui)
+  ["172.16.0.0", 12], 
   ["192.0.0.0", 24], // IETF protocol assignments
   ["192.0.2.0", 24], // TEST-NET-1
   ["192.168.0.0", 16], // privada
@@ -41,7 +36,7 @@ const RANGES_IPV4: ReadonlyArray<readonly [string, number]> = [
 export function isSpecialIp(ip: string): boolean {
   if (isIPv4(ip)) {
     const target = ipv4ToInt(ip);
-    if (target === null) return true; // não parseou: trata como perigoso
+    if (target === null) return true; 
     for (const [base, prefix] of RANGES_IPV4) {
       const baseInt = ipv4ToInt(base);
       if (baseInt === null) continue;
@@ -54,15 +49,14 @@ export function isSpecialIp(ip: string): boolean {
   if (isIPv6(ip)) {
     const normal = ip.toLowerCase();
 
-    // IPv4-mapped (::ffff:127.0.0.1) esconde um IPv4 — decide pelo IPv4 embutido.
     const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(normal);
     if (mapped?.[1]) return isSpecialIp(mapped[1]);
     if (normal === "::" || normal === "::1") return true;
     if (normal.startsWith("fe80")) return true; // link-local
     if (/^f[cd]/.test(normal)) return true; // ULA fc00::/7
     if (normal.startsWith("ff")) return true; // multicast
-    if (normal.startsWith("2001:db8")) return true; // documentação
-    if (normal.startsWith("64:ff9b")) return true; // NAT64 — alcança IPv4 privado
+    if (normal.startsWith("2001:db8")) return true; 
+    if (normal.startsWith("64:ff9b")) return true; 
     return false;
   }
 
@@ -70,13 +64,8 @@ export function isSpecialIp(ip: string): boolean {
 }
 
 
-/**
- * Resolve o hostname e devolve os endereços, recusando se QUALQUER um cair em
- * faixa especial.
- */
 export async function assertSafeResolvedDestination(hostname: string): Promise<void> {
 
-  // Literal de IP não passa por DNS: julga direto.
   if (isIPv4(hostname) || isIPv6(hostname)) {
     if (isSpecialIp(hostname)) throw new Error("unsafe_url:private_ip");
     return;
@@ -88,7 +77,6 @@ export async function assertSafeResolvedDestination(hostname: string): Promise<v
   } catch {
 
 
-    // Não resolveu: recusa. Falhar fechado aqui custa uma entrega de webhook;
     // falhar aberto custa a rede interna.
     throw new Error("unsafe_url:dns_failed");
   }

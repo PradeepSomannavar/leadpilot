@@ -1,7 +1,3 @@
-/**
- * Canonical realtime channel factory helpers.
- * Centralizes channel-name strings so every consumer stays in sync.
- */
 
 import { createClient } from "@/lib/supabase/browser";
 

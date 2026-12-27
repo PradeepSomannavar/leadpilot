@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * MUDAR O STATUS DA MANIFESTAÇÃO (#3611, fatia 3) — o único controle de escrita
- * da tela de gestão.
- */
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -19,10 +15,6 @@ const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   concluida: "Completed",
 };
 
-/**
- * A recusa da action, em frase. Cada código tem a sua: "não foi possível
- * salvar" para tudo faria quem opera tentar de novo o que nunca vai passar …
- */
 function mensagemDoErro(codigo: string, t: (texto: string) => string): string {
   switch (codigo) {
     case "mesmo_status":
@@ -88,8 +80,6 @@ export function ChangeStatus({
     setSalvo(true);
     setEscolhido(null);
     setMotivo("");
-    // A página é Server Component: sem isto o selo de status continuaria com o
-    // valor antigo até um recarregamento completo.
     router.refresh();
   }
 

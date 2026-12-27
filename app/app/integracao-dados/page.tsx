@@ -1,4 +1,3 @@
-/** Integração de dados → lista de bancos externos conectados. */
 import { redirect } from "next/navigation";
 
 import { ConnectionsList } from "./_components/ConnectionList";

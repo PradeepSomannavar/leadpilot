@@ -281,7 +281,6 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
     .eq("organization_id", authz.org.orgId).eq("id", targetProposal.id)
     .select("*").single();
 
-  // N2 (review notice): a sent proposal is no longer a draft, so review no
   // longer applies. Fire-and-forget; never fail an already-confirmed send.
   void resolveReviewNoticeIfReadyOrClosed(admin, authz.org.orgId, targetProposal.id, { forcar: true });
 
@@ -342,7 +341,6 @@ export async function POST(_req: NextRequest, ctx: Ctx): Promise<Response> {
           await admin.from("crm_proposals").update({ retorno_id: followUpInheritedFromV1 }).eq("organization_id", authz.org.orgId).eq("id", targetProposal.id);
         } else if (result.codigo !== "ja_existe_retorno") {
           // `ja_existe_retorno`: the deal already has a follow-up (it is valid
-          // and has its own activity), so there is nothing to record.
           await emitLeadActivity(admin, {
             organizationId: authz.org.orgId, leadId: proposal.lead_id, contactId: proposal.contact_id,
             type: "proposal_followup_skipped", sourceModule: "proposals", sourceId: targetProposal.id,

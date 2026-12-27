@@ -49,7 +49,6 @@ export function ProposalTemplates() {
       .then((res) => !controller.signal.aborted && setModelos(res.data))
       .catch((e: unknown) => {
         if (controller.signal.aborted) return;
-        // Com as propostas desligadas na organização, a rota responde 404
         // `not_found` (lib/proposals/entry-point.ts):
         if (e instanceof ApiError && e.code === "not_found") {
           setPropostasDesligadas(true);
@@ -84,7 +83,6 @@ export function ProposalTemplates() {
       const form = new FormData();
       form.append("file", file);
       const res = await fetch("/api/v1/settings/proposal-templates/importar", { method: "POST", body: form, credentials: "same-origin" });
-      // O proxy pode cortar a resposta por tempo e devolver corpo que não é
       // JSON:
       const corpo = (await res.json().catch(() => null)) as {
         data?: { disponivel: boolean; motivo?: string; modelo?: unknown };

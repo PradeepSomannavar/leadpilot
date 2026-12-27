@@ -4,7 +4,6 @@ import type { Logger } from '../../obs/logger';
 
 
 export interface LegalBasis {
-  /** hipótese derivada do `contacts.consent`; null = nenhuma. */
   basis: 'consent' | 'legitimate_interest' | null;
 
   legalBasisRef: string | null;
@@ -14,7 +13,6 @@ export interface LegalBasis {
   dataOrigin: string | null;
 }
 
-/** O que o gate LGPD lê, montado de fonte confiável (CRM) fora da cadeia. */
 export interface LgpdInput {
   isAnonymized: boolean;
 
@@ -22,12 +20,10 @@ export interface LgpdInput {
   legalBasis: LegalBasis;
 }
 
-/** Há PROVA da base legal? (consent concedido OU LIA documentada). */
 function hasProof(lb: LegalBasis): boolean {
   return (lb.basis === 'consent' && lb.consentGranted) || (lb.legalBasisRef !== null && lb.legalBasisRef.trim() !== '');
 }
 
-/** Base legal VÁLIDA para prospecção? consent concedido, OU legitimate_interest com LIA. */
 export function isLegalBasisValid(lb: LegalBasis): boolean {
   if (lb.dataOrigin === 'import' && !hasProof(lb)) return false;
   if (lb.basis === 'consent') return lb.consentGranted;
@@ -42,7 +38,6 @@ export interface LgpdContactFields {
   is_anonymized: boolean;
 }
 
-/** Leitura segura de um sub-objeto do jsonb `consent` (chave ausente/tipo errado → null). */
 function asRecord(value: unknown): Record<string, unknown> | null {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -69,10 +64,6 @@ export function deriveLgpdFromContact(c: LgpdContactFields, isProspecting: boole
   };
 }
 
-/**
- * Escala um veto de LGPD à inbox do RUNTIME (regra dura nº 13; tabela `agent_inbox_items`).
- * Dedup por episódio aberto (mesmo padrão do escalateJailbreakPromise/handoff):
- */
 export async function escalateLgpdVeto(
   db: pg.Pool,
   input: { tenantId: string; leadId: string; code: string },

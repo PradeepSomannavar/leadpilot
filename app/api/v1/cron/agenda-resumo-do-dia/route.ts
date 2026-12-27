@@ -72,7 +72,6 @@ async function handle(req: NextRequest): Promise<Response> {
     try {
       const outcome = await applyDailySummary(deps, orgId);
       if (outcome.status === "ok") sent += 1;
-      // Only the detail prefix: `ja_resolvido:enviado` and `ja_resolvido:falhou`
       // are the same number in the run's count.
       count(`${outcome.status}:${(outcome.detail ?? "").split(":")[0]}`);
     } catch (err) {

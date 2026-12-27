@@ -193,7 +193,6 @@ export async function processLgpdRedact(event: EventRow): Promise<HandlerResult>
       const perfil = await organizationProfile(admin, orgId);
 
 
-      // These local names are inspected by atestado-no-worker and lgpd-aviso-apos-apagar.
       const avisaTitular = deletionOutsideBrazil(req.request_type, perfil.codigo);
 
       let emailTitular: string | null = null;

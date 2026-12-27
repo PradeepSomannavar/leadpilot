@@ -1,4 +1,3 @@
-/** Identidade capturada na origem do trabalho; nunca recompor com o estado atual. */
 export interface ServiceBoundary {
   organization_id: string;
   contact_id: string;

@@ -64,7 +64,6 @@ function valorLegivel(valor: unknown): string {
 export function LeadCaptureDetail({ captura, onOpenChange }: Props) {
   const tagDoIdioma = useLanguageTag();
   const t = useT();
-  // Antes do `return null`: hook não pode ficar depois de retorno condicional.
   const funil = useLeadCapturePipelineField(captura?.webhook_source_id ?? null);
   const { data: fontesRes } = useWebhookSources();
   if (!captura) return null;
@@ -120,8 +119,6 @@ export function LeadCaptureDetail({ captura, onOpenChange }: Props) {
               <Linha rotulo={t("Phone")}>{captura.captured_phone ?? "—"}</Linha>
               <Linha rotulo={t("Email")}>{captura.captured_email ?? "—"}</Linha>
               {campos.map(([chave, valor]) => {
-                // Cadastrado no funil: a tela mostra o rótulo que a equipe escolheu, não a
-                // chave crua do formulário. Não cadastrado: oferece cadastrar aqui mesmo.
                 const definicao = funil.definicoes.find((d) => d.key === chave);
                 const campoDaFonte = camposDaFonte.find((field) => field.key === chave);
                 return (

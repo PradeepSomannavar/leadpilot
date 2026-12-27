@@ -7,11 +7,8 @@ import type { Actor } from "@/lib/api/handlers/types";
 import type { Role } from "@/lib/auth/types";
 
 export interface McpContext {
-  /** Somente o runtime in-process fornece o job original, nunca o cliente MCP. */
   meetingBooking?: MeetingBookingContext;
-  /** Chave `Idempotency-Key` da requisição MCP externa, quando enviada. */
   idempotencyKey?: string;
-  /** Job estável do runtime in-process; nunca vem dos argumentos da tool. */
   sourceJobId?: string;
 
   contatoDoTurno?: string;
@@ -19,7 +16,6 @@ export interface McpContext {
   role: Role;
   actor: Actor;
   apiTokenId: string;
-  /** Escopos da linha autenticada; nunca argumentos da ferramenta. */
   tokenScopes?: readonly string[];
   requestId: string;
   /** Service-role admin client. Tools devem filtrar `organization_id` em toda query. */
@@ -35,15 +31,7 @@ export interface McpToolDefinition<TInput extends z.ZodRawShape = z.ZodRawShape>
   category: McpToolCategory;
 
   requiresRole: Role;
-  /**
-   * Scope obrigatório no `api_tokens.scopes` (ex: `mcp:read`, `mcp:write`).
-   * Ausência → -32002 forbidden.
-   */
   requiresScope: "mcp:read" | "mcp:write";
-  /**
-   * Atende token de empresa SUSPENSA (`McpAuthResult.orgSuspensa`). Só a
-   * privacidade (LGPD nunca é bloqueada — decisão do dono, 30/09);
-   */
   permiteOrgSuspensa?: true;
 
   redigirParaAuditoria?: (args: Record<string, unknown>) => Record<string, unknown>;
@@ -52,10 +40,8 @@ export interface McpToolDefinition<TInput extends z.ZodRawShape = z.ZodRawShape>
 
   remotoExterno?: {
     conexao: string;
-    /** `true` só quando a configuração da organização liberou ESTE nome nesta conexão. */
     escritaLiberada: boolean;
   };
-  /** O que a tool DECLARA quando a resposta é um vazio que NÃO é sucesso. */
   motivoDoVazio?: (result: unknown) => string | null;
 
   termoBuscado?: (input: z.infer<z.ZodObject<TInput>>) => string | null;

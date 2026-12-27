@@ -27,7 +27,6 @@ export type OfferedTheme = {
   readonly paleta: string;
 };
 
-/** The `/admin/marca` "Platform theme" card (#3790). */
 export function PlatformTheme({
   temas: themes,
   escolhido: chosen,

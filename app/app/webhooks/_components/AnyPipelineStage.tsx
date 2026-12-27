@@ -12,10 +12,6 @@ import {
 import { stagesByPipeline, stageName, useTriggerStages } from "@/hooks/followup/useTriggerStages";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * O valor da condição "Etapa de destino" com as etapas de TODOS os funis,
- * agrupadas por funil.
- */
 export function StageFromAnyPipeline({
   value,
   onChange,

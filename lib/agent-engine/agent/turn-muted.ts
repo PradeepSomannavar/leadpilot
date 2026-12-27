@@ -8,10 +8,6 @@ export const CORRECTION_STEPS = 6;
 export function silentTurnNeedsCorrection(t: {
 
   tentativasDeEnvio: number;
-  /**
-   * A cadeia vetou um envio com um código que manda PARAR (stop/LGPD —
-   * `VETOS_IRREVOGAVEIS`).
-   */
   vetoIrrevogavel: boolean;
   enviadas: number;
   turnoDescartado: boolean;

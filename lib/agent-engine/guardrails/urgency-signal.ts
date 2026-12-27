@@ -1,7 +1,3 @@
-/**
- * Detector determinístico de SINAL DE URGÊNCIA/SEGURANÇA na mensagem do lead — usado
- * SÓ para decidir prioridade de alerta humano quando o turno é adiado por cap de …
- */
 
 const URGENCY_PATTERN = new RegExp(
   '\\b(urgente|urgencia|emergencia|socorro|risco de vida|perigo|perigoso|' +
@@ -29,10 +25,6 @@ function normalize(body: string): string {
     .toLowerCase();
 }
 
-/**
- * True se o texto do lead bate um sinal de urgência/segurança. Vazio/whitespace =
- * false.
- */
 export function detectUrgencySignal(body: string): boolean {
   if (body.trim() === '') return false;
   return URGENCY_PATTERN.test(normalize(body));

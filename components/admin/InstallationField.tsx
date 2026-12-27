@@ -15,16 +15,11 @@ import type { Idioma } from "@/lib/i18n/idiomas";
 import type { InstallationKey } from "@/lib/installation/catalog";
 import type { ScreenState } from "@/lib/installation/config";
 
-/** UM CAMPO DE CONFIGURAÇÃO DA INSTALAÇÃO — e o mesmo em toda tela que o mostre. */
 export interface InstallationRow {
   readonly definicao: InstallationKey;
   readonly estado: ScreenState;
 }
 
-/**
- * De onde o valor em vigor veio. É a pergunta que o operador faz primeiro quando
- * algo não bate — "então de onde está saindo isso?" — e a tela responde sem que …
- */
 export function SourceBadge({
   fonte,
   idioma,
@@ -62,8 +57,6 @@ export function EditableField({ linha, idioma }: { linha: InstallationRow; idiom
   const [valor, setValor] = useState("");
   const [salvando, comecar] = useTransition();
   const { definicao } = linha;
-  // O estado mostrado é LOCAL, inicializado pelo servidor e atualizado pelo
-  // corpo da resposta de cada ação.
   const [estado, setEstado] = useState(linha.estado);
 
   function salvar() {

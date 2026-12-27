@@ -4,10 +4,6 @@ import { z } from "zod";
 
 import { isAllowedValueForm, isTokenName } from "@/lib/branding/value-forms";
 
-/**
- * As paletas que uma extensão pode oferecer como tema. São as MESMAS cinco do
- * laboratório `app/design/lib/tokens.ts` (PALETTES), vertidas para cá como a …
- */
 export const THEME_PALETTES = ["sage", "clay", "mist", "plum", "olive"] as const;
 export type ThemePalette = (typeof THEME_PALETTES)[number];
 
@@ -15,10 +11,6 @@ export function isThemePalette(valor: unknown): valor is ThemePalette {
   return (THEME_PALETTES as readonly unknown[]).includes(valor);
 }
 
-/**
- * A allowlist de CHAVE do tema de extensão: só estes tokens podem ser
- * sobrescritos.
- */
 export const THEME_TOKEN_KEYS = [
   "--color-bg",
   "--color-surface",
@@ -101,10 +93,6 @@ export function isExtensionTheme(valor: unknown): valor is ExtensionTheme {
   return themeContributionSchema.safeParse(valor).success;
 }
 
-/**
- * O escopo do tema da ORGANIZAÇÃO: o mesmo padrão de `ESCOPO_DA_ORGANIZACAO`
- * (`lib/branding/css.ts`), com o marcador próprio `[data-tema-extensao]` …
- */
 export const ORGANIZATION_THEME_SCOPE = [
   [":root:has([data-tema-extensao]), body:has([data-tema-extensao])", "claro"],
   [
@@ -119,10 +107,6 @@ export const INSTALLATION_SCOPE = [
   [':root:root[data-theme="dark"]', "escuro"],
 ] as const;
 
-/**
- * As chaves que o tema da INSTALAÇÃO não pode tocar: a família
- * `--color-accent*` (rampa e papéis `-fg`/`-soft`/`-hover`).
- */
 const ACTION_COLOR_PREFIX = "--color-accent";
 
 
@@ -274,10 +258,6 @@ export function applicableTheme(
   return candidates.length === 1 ? candidates[0]! : null;
 }
 
-/**
- * Normaliza UMA linha do select aninhado de `organization_extensions` para a
- * forma que `temaAplicavel` entende, sem confiar no formato exato que o …
- */
 export function rawThemeRow(rowLocal: unknown): OrganizationThemeRead | null {
   if (typeof rowLocal !== "object" || rowLocal === null) return null;
   const r = rowLocal as Record<string, unknown>;

@@ -23,10 +23,6 @@ export function sectionsToSave(sections: Array<{ id: string; title: string; body
   }));
 }
 
-/**
- * `max(version) + 1` do slug na organização — o índice único é
- * (organization_id, slug, version), e personalizar/desativar/personalizar …
- */
 export async function nextVersion(db: SupabaseClient, orgId: string, slug: string): Promise<number> {
   const { data } = await db
     .from("proposal_templates")

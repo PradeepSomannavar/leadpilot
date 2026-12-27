@@ -100,7 +100,6 @@ async function handle(req: NextRequest): Promise<Response> {
       proposals_expired: expired,
       inbox_items: inboxItems,
       // A name of its own, and not added into `proposals_expired`: a sweep that
-      // expires 0 contact proposals and 7 card ones has to be able to say so.
       lead_field_proposals_expired: expiredOnCard,
       orgs_with_error: withError.length,
     },

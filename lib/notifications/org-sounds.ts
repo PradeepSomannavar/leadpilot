@@ -1,4 +1,3 @@
-/** Os SONS dos avisos da Central, escolhidos pela organização. */
 import { isStageNotice } from "@/lib/leads/stage-notice";
 
 import type { SoundId } from "./sounds";
@@ -14,13 +13,8 @@ export const MAX_SOUND_SIZE = 1024 * 1024;
 export const ACCEPTED_AUDIO_TYPES = ["audio/mpeg", "audio/ogg", "audio/wav"] as const;
 export type AudioType = (typeof ACCEPTED_AUDIO_TYPES)[number];
 
-/** O bipe do produto quando a organização não escolheu um arquivo. */
 export const DEFAULT_SOUND: Record<SoundType, SoundId> = { venda: "success", pessoa: "attention" };
 
-/**
- * O tipo REAL do arquivo, pelos primeiros bytes — nunca pela extensão nem pelo
- * `Content-Type` que o navegador declarou (os dois são do cliente).
- */
 export function sniffAudio(bytes: Uint8Array): AudioType | null {
   const ascii = (start: number, end: number) => String.fromCharCode(...bytes.slice(start, end));
   if (bytes.length < 12) return null;

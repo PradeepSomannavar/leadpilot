@@ -70,7 +70,6 @@ export default async function AccountSuspendedPage({
   const canAdminister =
     (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.admin;
   // Billing spec §9: suspended FOR NON-PAYMENT + administrator →
-  // the payment dashboard. A failed dashboard read does NOT break the hub: it falls back to "contato".
   const isBillingEnabled = activeOrgSuspensionKind === "cobranca" && (await isModuleEnabled(admin, "cobranca"));
   const dashboard = isBillingEnabled && canAdminister ? await readHubDashboard(admin, activeOrg.orgId) : null;
   // The UI does not mistake a new purchase for overdue debt. Regular users

@@ -5,7 +5,6 @@ import { inboxKindFromDb, inboxRefKindFromDb } from "@/lib/ai/inbox-kind-db";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import { logger } from "@/lib/logger";
 
-/** DTO projetado no servidor. O browser nunca deriva URLs de referências livres. */
 export type NoticeDestination =
   | { estado: "disponivel"; rotulo: string; href: string; orientacao?: string }
   | { estado: "sem_permissao" | "indisponivel" | "sem_destino"; orientacao: string };
@@ -199,10 +198,6 @@ function withoutPermission(minimum: Role): NoticeDestination {
   return { estado: "sem_permissao", orientacao: minimum === "admin" ? "Ask the admin to review this context." : "Ask the manager to review this context." };
 }
 
-/**
- * Recebe EXCLUSIVAMENTE o client autenticado da request. A RLS é dona da regra
- * own/own_and_unassigned, inclusive em suporte;
- */
 export async function resolveNoticeDestinations<T extends NotificationReference>(
   reader: SupabaseClient, organizationId: string, role: Role, items: T[],
 ): Promise<Array<T & { destination: NoticeDestination }>> {
@@ -238,7 +233,6 @@ export async function resolveNoticeDestinations<T extends NotificationReference>
         visibleItems.set(ref, new Set(pipelineByLead.keys()));
       } else visibleItems.set(ref, new Set(((data ?? []) as unknown as Array<{ id: string }>).map(row => row.id)));
     } catch {
-      // Somente catálogo fechado e contagem. Nunca erro bruto, título, UUID ou payload.
       logger.warn("[inbox] contexto indisponível na projeção", { referencia: ref, quantidade: ids.size });
     }
   }));

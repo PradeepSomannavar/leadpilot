@@ -225,7 +225,6 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     }
   }
 
-  // The drain is a minute-by-minute cron, so this window is daily: whoever opens the
   // conversation before persistence lands here.
   if (msg.media_url) {
     try {

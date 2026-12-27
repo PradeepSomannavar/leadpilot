@@ -1,4 +1,3 @@
-/** A credencial de LEITURA da organização — lida e decifrada. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -44,7 +43,6 @@ export async function readReadCredential(
   if (!row.access_token_encrypted) return { ok: false, motivo: "sem_conexao" };
 
   const token = await decryptWebhookSecret(admin, row.access_token_encrypted);
-  // Decifrar falha quando a GUC da chave mestra não está no ambiente.
   if (!token) return { ok: false, motivo: "cifra_indisponivel" };
 
   return {
@@ -53,7 +51,6 @@ export async function readReadCredential(
   };
 }
 
-/** Existe conexão? — sem decifrar nada. */
 export async function hasReadConnection(
   admin: SupabaseClient,
   organizationId: string,

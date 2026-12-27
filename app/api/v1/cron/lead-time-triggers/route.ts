@@ -301,7 +301,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // A run that emitted nothing is NOT a mutation and doesn't audit — the law is in CLAUDE.md
-  // §Audit log (`cron-audita-so-quando-ha-efeito` sweeps the routes in this dir).
   if (emitidos > 0) {
     await audit({
       action: "lead.gatilho_de_tempo_emitido",

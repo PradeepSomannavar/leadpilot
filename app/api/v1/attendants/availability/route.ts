@@ -80,7 +80,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
         current_load: 0,
         sector_ids: sectorsByUser.get(r.user_id) ?? [],
         // Compatibility (maintainer review, 10/31): `sector_id` continues to be returned
-        // as the first sector, so existing readers of this field do not lose data.
         sector_id: (sectorsByUser.get(r.user_id) ?? [])[0] ?? null,
         // PRESENCE is derived here, not in the client: the signal timeout lives in
         // `lib/customer-service/presence.ts`, and a screen recalculating it …
@@ -135,7 +134,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
     sector_ids: sectorsByUser.get(m.userId) ?? [],
     sector_id: (sectorsByUser.get(m.userId) ?? [])[0] ?? null,
     // Presence: "has a recent signal" — never "is on shift". Both fields
-    // deliberately travel together, so the screen can communicate both without …
     last_heartbeat_at: m.ultimoSinalEm,
     present: m.presente,
   }));

@@ -49,7 +49,6 @@ export interface StageExitDb {
     contactId: string,
     pointerIds: readonly string[],
   ): Promise<ReachableEnrollment[]>;
-  /** `inserted:false` = a chave idempotente já existia (re-drain): não reaplicar. */
   insereEventoDoEnrollment(event: {
     organization_id: string;
     enrollment_id: string;
@@ -159,8 +158,6 @@ export async function applyStageExit(
       continue;
     }
 
-    // A inscrição PRIMEIRO, a guarda de status depois: um cancelamento
-    // concorrente (opt-out, handoff) que chegou antes não é sobrescrito aqui.
     if (!STATUS_QUE_MORREM.includes(enrollment.status)) continue;
 
     const { inserted } = await deps.db.insereEventoDoEnrollment({
@@ -188,7 +185,6 @@ export async function applyStageExit(
   return summary;
 }
 
-// Adapter de produção — `SaidaDaEtapaDb` sobre o client service-role real.
 
 export function createSupabaseStageExitDb(admin: SupabaseClient): StageExitDb {
   return {
@@ -251,7 +247,6 @@ export function createSupabaseStageExitDb(admin: SupabaseClient): StageExitDb {
 
     async insereEventoDoEnrollment(eventLocal) {
       const { error } = await admin.from("followup_enrollment_events").insert(eventLocal);
-      // 23505 é o índice de idempotência: re-drain do mesmo evento, caminho normal.
       if (error) {
         if (error.code === "23505") return { inserted: false };
         throw new Error(error.message);

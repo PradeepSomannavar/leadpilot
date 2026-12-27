@@ -187,7 +187,6 @@ export function ResultPicker({
   );
 }
 
-/** Contacts who cannot receive calls arrive without a phone (omitted by the route): show "Não ligar", not "Sem telefone". */
 function displayPhone(lead: Lead, t: (text: string) => string): string {
   return lead.nao_ligar ? t("Do not call") : (lead.telefone ?? t("No phone number"));
 }
@@ -726,7 +725,6 @@ function leadTemperature(lead: Lead): { rotulo: string; destaque: boolean } {
 
 const CARD = "rounded-2xl border border-border/60 bg-surface";
 
-/** Height of each waveform bar: fixed so the drawing does not change on every render. */
 const WAVES = Array.from({ length: 41 }, (_, i) => {
   const center = 1 - Math.abs(i - 20) / 21;
   return Math.round(12 + center * 62 * (0.45 + 0.55 * Math.abs(Math.sin(i * 1.7))));

@@ -1,13 +1,5 @@
-/**
- * Cliente de egress ÚNICO com ALLOWLIST (F4-03; blueprint 6.1/6.6 — ForcedLeak: o
- * fix é allowlist de REDE, não prompt). TODO HTTP do runtime sai por aqui:
- */
 import type { Logger } from '../obs/logger';
 
-/**
- * Destino fora da allowlist — FAIL CLOSED. NÃO é transiente: o chamador não deve
- * re-tentar como erro de transporte (é contenção de segurança, não flake de rede).
- */
 export class EgressBlockedError extends Error {
   override readonly name = 'egress_blocked';
   readonly host: string;
@@ -50,18 +42,12 @@ export function parseExtraHosts(csv: string | undefined): string[] {
 }
 
 export interface AllowlistedFetchDeps {
-  /** hosts permitidos — derivada de config; host fora dela falha closed. */
   allowlist: ReadonlySet<string>;
-  /** logger do evento de segurança (só o host, nunca token/PII). Opcional: o veto vale sem ele. */
   log?: Logger;
 
   fetchImpl?: typeof fetch;
 }
 
-/**
- * Fetch com contenção de rede: valida o host contra a allowlist ANTES de sair byte.
- * Host desconhecido (ou URL não parseável) → EgressBlockedError + evento de segurança.
- */
 export async function allowlistedFetch(
   input: string | URL,
   init: RequestInit | undefined,
@@ -69,16 +55,12 @@ export async function allowlistedFetch(
 ): Promise<Response> {
   const host = hostOf(input);
   if (host === null || !deps.allowlist.has(host)) {
-    // Evento de segurança: SÓ o host (a URL completa pode carregar querystring com
-    // dados exfiltrados / token — nunca logada). Regra dura 8.
     deps.log?.warn('egress bloqueado: tentativa de saída fora da allowlist', {
       event: 'egress_blocked',
       host: host ?? 'unparseable',
     });
     throw new EgressBlockedError(host ?? 'unparseable');
   }
-  // Contenção de REDIRECT (F4-08 ressalva 5): o fetch nativo seguiria um 3xx SEM re-checar
-  // a allowlist — um host allowlistado poderia redirecionar para fora (exfil por Location). …
   const res = await (deps.fetchImpl ?? fetch)(input, { ...init, redirect: 'manual' });
   if (res.status >= 300 && res.status < 400) {
     const location = res.headers.get('location');

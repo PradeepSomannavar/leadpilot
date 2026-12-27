@@ -13,7 +13,6 @@ export interface DrainPassLock {
   pega: boolean;
 
   motivo: "outro_dreno" | "sem_conexao" | null;
-  /** Idempotente: chamar duas vezes não estraga nada. */
   liberar(): Promise<void>;
 }
 

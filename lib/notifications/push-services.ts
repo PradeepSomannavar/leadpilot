@@ -1,4 +1,3 @@
-/** Os serviços de push dos navegadores aceitos como destino de uma inscrição. */
 
 /** Host exato. */
 const HOSTS = new Set([
@@ -6,7 +5,6 @@ const HOSTS = new Set([
   "updates.push.services.mozilla.com", // Firefox
 ]);
 
-/** Subdomínio do serviço (o ponto inicial impede `evilpush.apple.com`). */
 const SUFFIXES = [
   ".push.apple.com",
   ".notify.windows.com", // Edge no Windows (WNS)

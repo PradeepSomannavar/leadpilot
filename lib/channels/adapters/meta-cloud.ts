@@ -139,8 +139,6 @@ export const metaCloudAdapter: ChannelAdapter = {
       );
     }
 
-    // ⚠️ ALLOWLIST DE HOST, e ela é fail-closed de propósito: a `url` vem da
-    // resposta da Graph API, e seguir cegamente uma URL que chegou de fora é …
     const HOSTS_OF_MEDIA_OF_META = [".fbsbx.com", ".fbcdn.net"] as const;
     const mediaUrl = new URL(metadata.url);
     const hostAllowed = HOSTS_OF_MEDIA_OF_META.some(

@@ -43,7 +43,6 @@ export async function loadHistoryWithBudget(
     .filter((m) => m.id !== input.excludeMessageId)
     .filter((m) => (m.body ?? "").trim().length > 0);
 
-  // Sort oldest-first, then trim greedily from the back so newest messages stay.
   filtered.reverse();
 
   let totalTokens = 0;

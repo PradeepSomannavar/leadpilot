@@ -3,8 +3,6 @@ import type pg from "pg";
 
 import type { IntentVerdict } from "@/lib/agent-engine/agent/intent-classifier";
 import type { RouterMember } from "@/lib/agent-engine/agent/router-config";
-// Do módulo PURO, nunca de `lib/agent-engine/agent/**`: a cerca do Jev proíbe
-// que o caminho dele alcance quem envia mensagem (ver o cabeçalho daqui).
 import {
   PROMPT_FACTS_HEADER,
   formatCrmFacts,

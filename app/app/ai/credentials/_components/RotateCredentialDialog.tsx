@@ -72,7 +72,6 @@ export function RotateCredentialDialog({ open, onOpenChange, credential }: Props
 
     const keyValue = apiKey.trim();
     // Require at least 8 characters only if a new key is supplied. A blank
-    // keeps the current key, so renaming does not rotate it.
     if (keyValue !== "" && keyValue.length < 8) {
       setErrors({ api_key: t("Key too short") });
       return;

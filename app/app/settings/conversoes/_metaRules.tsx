@@ -1,6 +1,5 @@
 "use client";
 
-/** O que cada etapa do funil informa à Meta (migration 0524). */
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -48,10 +47,6 @@ export function MetaConversionRules({
   etapas: OpenStage[];
   regras: MetaConversionRule[];
   idioma: Idioma;
-  /**
-   * A organização tem linha de conexão direta com a Meta. Sem ela, o único
-   * caminho do evento é o canal da conversa — e é isso que decide o aviso de …
-   */
   conexaoDireta: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);

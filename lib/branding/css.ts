@@ -1,9 +1,5 @@
 
 
-/**
- * A serialização dos tokens da marca em CSS — a única parte deste sistema que
- * escreve texto que o navegador executa. Falha FECHADA: na dúvida, `null`.
- */
 import { GRADES, stop } from "./ramp";
 import { isAllowedValueForm, isTokenName } from "./value-forms";
 import type { ResolvedColor } from "./resolve";
@@ -22,7 +18,6 @@ export type CssReason = {
 
 export type BrandingCss = {
 
-  /** O texto pronto para o `<style>`, ou `null` — nunca uma string parcial. */
   readonly css: string | null;
   readonly motivos: readonly CssReason[];
 };
@@ -30,11 +25,9 @@ export type BrandingCss = {
 
 
 
-/** Sequências que não podem existir na saída, checadas no texto JÁ montado. */
 const SUSPICIOUS_SEQUENCES = ["<", ";}"] as const;
 
 
-/** Corta o valor para caber num log e tira hex de dentro (ver `resolve.ts`). */
 function toDiagnostic(value: string): string {
   const short = value.length > 32 ? `${value.slice(0, 32)}…` : value;
   return short.replace(/#[0-9a-fA-F]{3,8}/g, "#…");
@@ -138,8 +131,6 @@ export function brandingCss(
   if (suspicious !== undefined) {
 
 
-    // Rede de segurança: se ela disparar, a allowlist acima tem um furo. Devolver
-    // a saída "quase certa" seria injetar o furo na página.
     reasons.push({
       codigo: "saida_suspeita",
       alvo: null,

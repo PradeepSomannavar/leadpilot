@@ -100,8 +100,6 @@ export function buildProofRequest(
         },
       };
     default:
-      // Fail-closed: provedor que este módulo não sabe cobrar não recebe um
-      // "ok" por omissão — seria a frase tranquilizadora de novo.
       return null;
   }
 }

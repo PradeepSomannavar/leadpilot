@@ -1,7 +1,3 @@
-/**
- * Capacidades de COMÉRCIO e PRIVACIDADE — o que o cliente comprou, o que existe
- * à venda, e quem pediu para sair.
- */
 import { declareTools } from "./types";
 
 export const TOOLS_COMMERCE = declareTools([

@@ -4,7 +4,6 @@
 export interface CallRejection {
 
   codigo: string | null;
-  /** O texto devolvido ao modelo. Nunca vazio. */
   mensagem: string;
 
   origem: "permitido" | "incerto" | "erro" | "error" | "ok";
@@ -22,10 +21,6 @@ function codeOf(value: unknown): string | null {
   return t !== null && LOOKS_LIKE_CODE.test(t) ? t : null;
 }
 
-/**
- * `null` quando a chamada NÃO recusou. Qualquer outro retorno é recusa — e
- * recusa nunca é efeito:
- */
 export function callRejection(result: unknown): CallRejection | null {
   if (typeof result !== "object" || result === null || Array.isArray(result)) return null;
   const r = result as Record<string, unknown>;

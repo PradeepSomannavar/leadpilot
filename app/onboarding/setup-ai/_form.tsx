@@ -13,8 +13,6 @@ import type { PromptTemplate } from "@/lib/schemas/onboarding";
 import { cn } from "@/lib/utils";
 import { PROVIDER_BY_ID } from "@/lib/ai/points/providers";
 
-/** O jeito de falar, não o "estilo de prompt". */
-/** "openrouter" no meio de uma frase é identificador vazando para a tela. */
 function provedorLegivel(id: string | null, t: (texto: string) => string): string {
   if (!id) return t("from the AI chosen for the installation");
   return `${t("from")} ${PROVIDER_BY_ID.get(id)?.rotulo ?? id}`;
@@ -39,9 +37,7 @@ const JEITOS: { id: PromptTemplate; titulo: string; desc: string }[] = [
 ];
 
 interface Props {
-  /** O que ele já sabe fazer, em linguagem de dono de negócio. */
   capacidades: string[];
-  /** O que ele nunca faz — as conferências antes de cada mensagem sair. */
   conferencias: string[];
 }
 
@@ -53,7 +49,6 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
   const [naoPublicado, setNaoPublicado] = useState<string | null>(null);
   const [causa, setCausa] = useState<"canal" | "modelo" | "chave" | null>(null);
   const [provedor, setProvedor] = useState<string | null>(null);
-  // Provedor cuja chave a pessoa JÁ colou e que o provedor ainda não confirmou.
   const [chaveEmVerificacao, setChaveEmVerificacao] = useState<string | null>(null);
   const [motivoDoModelo, setMotivoDoModelo] = useState<
     "catalogo_vazio" | "nenhum_com_ferramentas" | null
@@ -78,13 +73,9 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
             return;
           }
           if (res?.regras_nao_salvas) setRegrasNaoSalvas(res.regras_nao_salvas);
-          // Sem chave utilizável não há o que publicar — e o conselho é outro:
-          // não é esperar o catálogo nem trocar de provedor, é cadastrar a chave.
           if (res?.publish_blocked_by === "chave") {
             setCausa("chave");
             setProvedor(res.provider ?? null);
-            // A chave colada (e ainda não confirmada) tem provedor PRÓPRIO: sem
-            // isto a tela pediria de novo uma chave que a pessoa já colou.
             setChaveEmVerificacao(res.chave_em_verificacao ?? null);
             toast.warning(t("Agent created, but it's not online yet."));
             return;
@@ -226,7 +217,6 @@ export function SetupAiForm({ capacidades, conferencias }: Props) {
             {t("— it still doesn't have anything to think with.")}
           </p>
           {chaveEmVerificacao ? (
-            // A chave EXISTE, está gravada, e o que falta é o provedor confirmar.
             <p className="text-sm">
               {t("The key you pasted hasn't been confirmed by the provider yet.")}{" "}
               {t("Once it's confirmed, publish again — no need to paste another one.")}

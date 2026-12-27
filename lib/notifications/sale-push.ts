@@ -12,10 +12,6 @@ export type DailySummary = { readonly quantidade: number; readonly totalCents: n
 
 type RowOfValue = { value_cents?: number | string | null; currency?: string | null };
 
-/**
- * Os negócios que alguém enxerga: `null` é a organização inteira; senão, os
- * dele e, com `semDono`, os sem dono.
- */
 export type DealScope = { readonly dono: string; readonly semDono: boolean } | null;
 
 
@@ -31,10 +27,6 @@ export function roleScope(role: string | null, mode: VisibilityMode, userId: str
   return { dono: userId, semDono: mode === "own_and_unassigned" };
 }
 
-/**
- * O escopo de `userId` na organização. Leitura do papel que falha restringe ao
- * próprio: na dúvida, o push diz menos, nunca mais.
- */
 export async function recipientScope(
   admin: SupabaseClient,
   orgId: string,
@@ -78,7 +70,6 @@ export function dayRow(sentence: string, today: DailySummary | null, currency: s
   return `${count} (${formatDealValue(today.totalCents, currency)})`;
 }
 
-/** Meia-noite de hoje, no fuso da organização (fuso inválido cai no padrão). */
 export function startOfDay(now: Date, timezone: string | null | undefined): Date {
   const tz = isUsableTimeZone(timezone);
   const p = partsInTimeZone(now, tz);
@@ -125,7 +116,6 @@ export async function todaysEntries(
   }
 }
 
-/** Os negócios GANHOS hoje, desde a meia-noite da organização, que `escopo` enxerga. */
 export async function todaysWins(
   admin: SupabaseClient,
   orgId: string,

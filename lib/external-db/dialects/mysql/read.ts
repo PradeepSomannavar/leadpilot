@@ -1,7 +1,3 @@
-/**
- * Leitura paginada do MySQL. A montagem do SELECT e o vocabulário de filtros são
- * os de `lib/external-db/montagem.ts` (comuns aos motores);
- */
 import { InvalidReadError, MYSQL_SYNTAX, buildQueryWith, serializeRow } from "../../montagem";
 import type { ReadResult } from "../../read";
 import type { ReadRequest } from "../../types";

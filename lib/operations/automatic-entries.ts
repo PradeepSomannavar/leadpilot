@@ -13,12 +13,10 @@ type SB = SupabaseClient;
 export interface OperationsDeps {
   supabase: SB;
   organizationId: string;
-  /** Resolvido de fonte confiável pelo chamador — nunca do body. */
   actor: Actor;
   requestId: string;
 }
 
-/** A fonte como ela sai para quem lê: sem o segredo, com o fato de haver um. */
 export interface VisibleSource {
   id: string;
   organization_id: string;
@@ -42,10 +40,6 @@ export interface VisibleSource {
   meta_page_id: string | null;
 
   meta_lead_retrieval: boolean;
-  /**
-   * O token de página EXISTE? O valor nunca sai daqui — é o mesmo contrato de
-   * `has_secret`, pelo mesmo motivo: é credencial que lê leads de uma página.
-   */
   has_meta_page_token: boolean;
   created_at: string;
   updated_at: string;
@@ -66,7 +60,6 @@ function withoutSecret(row: Record<string, unknown>): VisibleSource {
     ...(rest as unknown as Omit<VisibleSource, "has_secret" | "form_fields" | "has_meta_page_token">),
     form_fields: Array.isArray(rest.form_fields) ? (rest.form_fields as WebhookFormField[]) : [],
     has_secret: secret_encrypted !== null,
-    // Dois segredos, dois fatos: o da fonte (assinatura da captação pública) e o
 
     has_meta_page_token: goal_page_token_encrypted !== null && goal_page_token_encrypted !== undefined,
   };
@@ -88,7 +81,6 @@ export async function listAutomaticIntakes(
   return ((data ?? []) as unknown as Array<Record<string, unknown>>).map(withoutSecret);
 }
 
-/** A fonte desta organização, ou a recusa — `null` de outro tenant vira 404. */
 async function sourceOfOrg(
   deps: OperationsDeps,
   id: string,
@@ -112,7 +104,6 @@ async function sourceOfOrg(
   return data as unknown as { id: string; name: string; path_token: string; is_active: boolean };
 }
 
-/** Recusa o funil/etapa que não é desta organização — ver o aviso no topo. */
 async function destinationValid(
   deps: OperationsDeps,
   pipelineId: string,
@@ -175,7 +166,6 @@ export interface NewAutomaticIntake {
   redirect_to?: string | null;
   field_map?: Record<string, string[]>;
   form_fields?: WebhookFormField[];
-  /** Já CIFRADO pelo chamador. A operação nunca vê plaintext de segredo. */
   secret_encrypted?: string | null;
 }
 
@@ -185,8 +175,6 @@ export async function createAutomaticIntake(
 ): Promise<VisibleSource> {
   await destinationValid(deps, input.default_pipeline_id, input.default_stage_id);
 
-  // `path_token` é a identidade PÚBLICA da URL de captação — mesmo papel que o
-  // token de caminho que os adapters de canal já usam —, não um segredo forte. …
   const pathToken = randomBytes(24).toString("base64url");
 
   const { data: created, error } = await deps.supabase

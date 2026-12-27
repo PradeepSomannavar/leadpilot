@@ -10,7 +10,6 @@ import {
 import { renderPdfDocument } from "./document/document-pdf";
 import { organizationBrandForPdf } from "./organization-branding-for-pdf";
 
-/** A proposta como o PDF a lê — as colunas que `crm_proposals` precisa entregar. */
 export interface ProposalForPdf extends ProposalForDocument {
   id: string;
   contact_id: string | null;
@@ -20,17 +19,13 @@ export interface ProposalForPdf extends ProposalForDocument {
 }
 
 export interface ProposalPdfOptions {
-  /** `null` em rascunho: é a prévia que mostra "sem número" no lugar dele. */
   numero: number | null;
   ano: number | null;
   t: (text: string) => string;
-  /** Prévia de tela — o número ainda não existe e o PDF diz isso no lugar dele. */
   previa?: boolean;
-  /** Quando true, a recusa por campo do documento sem preencher NÃO acontece: */
   permitirPendencias?: boolean;
 }
 
-/** `ok: false` traz o motivo JÁ TRADUZIDO: quem chama só o escreve no 422. */
 export type ProposalPdf = { ok: true; buffer: Buffer } | { ok: false; motivo: string };
 
 interface proposalItemForPdf {
@@ -41,7 +36,6 @@ interface proposalItemForPdf {
   product_id: string | null;
 }
 
-/** Monta o PDF de uma proposta — o mesmo arquivo para o envio e para a prévia. */
 export async function buildProposalPdf(
   admin: SupabaseClient,
   orgId: string,
@@ -67,8 +61,6 @@ export async function buildProposalPdf(
         .maybeSingle()
     : { data: null };
   const document = await buildProposalDocument(admin, orgId, proposal, contactToDoc ?? null);
-  // Sem `template_slug` não há documento, e o que o cliente recebia nesse caso
-  // era o PDF legado — sem as seções do modelo.
   if (!document) {
     return { ok: false, motivo: t("Choose and confirm the proposal's template before sending.") };
   }
@@ -81,8 +73,6 @@ export async function buildProposalPdf(
     };
   }
 
-  // A imagem do item de catálogo (primeira foto/capa) viaja para o PDF.
-  // Só leitura, filtrada pela organização;
   const idsOfProduct = listOfItems.map((it) => it.product_id).filter((id): id is string => id !== null);
   const imagesByProduct = new Map<string, string | null>();
   if (idsOfProduct.length > 0) {
@@ -91,8 +81,6 @@ export async function buildProposalPdf(
       .select("id, imagem_url")
       .eq("organization_id", orgId)
       .in("id", idsOfProduct);
-    // Achado Importante da revisão C4: `imagem_url` é gravável por qualquer
-    // manager+ da organização (rota de produto) e o schema só exige "é uma …
     for (const p of (products ?? []) as Array<{ id: string; imagem_url: string | null }>) {
       if (p.imagem_url === null) {
         imagesByProduct.set(p.id, null);
@@ -118,8 +106,6 @@ export async function buildProposalPdf(
   const itemsOfPdf = listOfItems.map((it) => ({
     descricao: it.descricao,
     quantidade: it.quantidade,
-    // `?? 0` só fecha o tipo: no `@react-pdf` a conta é a mesma com `null`
-    // (a trava de `pricing_status` já recusou o item sem preço antes daqui).
     precoUnitarioCents: it.preco_unitario_cents ?? 0,
     descontoCents: it.desconto_cents,
     imagemUrl: it.product_id ? (imagesByProduct.get(it.product_id) ?? null) : null,

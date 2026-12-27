@@ -8,7 +8,6 @@ export interface ProposalForReadiness {
   prazo_dias_uteis: number | null;
   pagamento: string | null;
   valid_until: string | null;
-  /** Pode vir `null` (proposta anterior a este plano) ou `{}` (briefing vazio). */
   briefing_json: unknown;
 }
 

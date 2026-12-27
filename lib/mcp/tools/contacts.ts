@@ -15,10 +15,6 @@ import { recordAppliedNameOnTimeline } from "@/lib/contacts/phone-aplicado";
 import { currentExecutionJob, currentExecutionBoundary, guardServiceEffect } from "@/lib/customer-service/fronteira-server";
 import { getRequestPool } from "@/lib/agent-engine/db/request-pool";
 
-/**
- * Os telefones da ficha para a IA (Spec 31, B1): o tipo e o WhatsApp do
- * principal, e os extras com a MESMA forma da API (`GET /api/v1/contacts/{id}`). …
- */
 async function phonesOfRecordToAi(
   supabase: SupabaseClient,
   organizationId: string,
@@ -81,8 +77,6 @@ export const crmSearchContacts: McpToolDefinition<typeof searchInputShape> = {
         limit: input.limit,
         cursor: input.cursor,
       },
-      // O escopo vai NA CONSULTA, antes do limite: filtrar a página depois
-      // devolvia vazio quando o contato do turno não estava entre os primeiros …
       ofShift,
     );
 
@@ -143,7 +137,6 @@ export const crmGetContact: McpToolDefinition<typeof getInputShape> = {
       { contactId: input.contact_id, decryptPurpose: null },
     );
 
-    // a ficha carrega telefone e e-mail, e pessoal está fora da operação.
     if (contact.is_personal === true) {
       return {
         permitido: false,
@@ -188,7 +181,6 @@ const proposalShape = {
     .describe("What the person wrote, so whoever confirms can check it."),
 };
 
-/** Proposta por padrão. As exceções de telefone vazio e nome vazio são opt-in. */
 export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
   name: "crm_propose_contact_field",
   description:
@@ -198,7 +190,6 @@ export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
   requiresRole: "agent",
   requiresScope: "mcp:write",
   handler: async (input, ctx) => {
-    // Nenhum id ou trecho do modelo confere autoridade: só o job/limite do runtime.
     const originName = input.campo === "name"
       ? trustedNameSource(ctx, input.contact_id, currentExecutionJob(), currentExecutionBoundary())
       : null;
@@ -206,8 +197,6 @@ export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
     if (originName) {
       const name = await recordStatedName(getRequestPool(), originName, input.valor, guardServiceEffect);
       if (name.aplicado) {
-        // O rastro visível, como o do telefone: a auditoria gravada junto com o
-        // nome não aparece na ficha. Nunca lança — o nome já está gravado.
         await recordAppliedNameOnTimeline(ctx.supabase, {
           organizationId: ctx.organizationId,
           contactId: originName.contactId,
@@ -232,13 +221,11 @@ export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
       trecho: textOriginalOfName ?? input.trecho ?? null,
       ...(originName && textOriginalOfName !== undefined
         ? { conversationId: originName.conversationId, messageId: originName.messageId } : {}),
-      // ⚠️ `agent_id`, NUNCA `actor.id`: a coluna `crm_lead_activities.actor_agent_id`
 
       agentId: ctx.actor.type === "ai_agent" ? (ctx.actor.agent_id ?? null) : null,
     });
 
 
-    // `retencao.ts` mantém o dele local — extrair para um módulo comum tocaria …
     const a =
       ctx.actor.type === "user"
         ? { actorUserId: ctx.actor.id as string | null, metadataActor: { actor_type: "user" } }
@@ -298,7 +285,6 @@ export const crmProposeContactField: McpToolDefinition<typeof proposalShape> = {
       resourceId: input.contact_id,
       requestId: ctx.requestId,
 
-      // A proposta é uma intenção auditável mesmo que nunca vire escrita.
       metadata: {
         ...a.metadataActor,
         proposal_id: r.id,

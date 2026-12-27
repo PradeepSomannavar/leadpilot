@@ -1,4 +1,3 @@
-/** GET /api/v1/external-db/connections/:id/tables/:schema/:tabela */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 

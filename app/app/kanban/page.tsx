@@ -11,7 +11,6 @@ import { PipelinesClient, type PipelineListItem } from "./_client";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Pipelines" };
 
-/** A lista de funis — e o lugar onde eles se gerenciam. */
 export default async function KanbanPickerPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
@@ -36,10 +35,7 @@ export default async function KanbanPickerPage() {
   const todos = (data ?? []) as Array<PipelineListItem & { is_archived: boolean }>;
   const funis = todos.filter((f) => !f.is_archived);
   const podeGerenciar = ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
-  // O arquivo só vai para quem pode mexer nele: tirar do arquivo e excluir são
-  // `requireRole("manager")` nas rotas, e mostrar a gaveta a quem receberia 403 …
   const arquivados = podeGerenciar ? todos.filter((f) => f.is_archived) : [];
-  // Importar planilha é ESCRITA DE OPERAÇÃO, não configuração: quem atende
   // sobe a lista que recebeu. Espelha o `requireRole("agent")` da rota.
   const podeImportar = ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
   const idioma = user.idioma;

@@ -109,11 +109,9 @@ export function ContactDetailClient({
   // same reason as `unblock` above.
   const markPersonal = useMarkPersonalContact(contactId);
   const unmarkPersonal = useUnmarkPersonalContact(contactId);
-  // The PERMANENT "sempre atendimento humano" mark (issue 2379). These hooks
   // belong here for the SAME reasons as the personal-contact hooks:
   const markAlwaysHuman = useMarkAlwaysHumanContact(contactId);
   const unmarkAlwaysHuman = useUnmarkAlwaysHumanContact(contactId);
-  // "Não tem interesse" (decision D3): undoing from the LGPD tab. Marking belongs to
   // `BotaoMarcarSemInteresse`, the same component as in the conversation panel.
   const undoNotInterested = useUndoNotInterested(contactId);
 

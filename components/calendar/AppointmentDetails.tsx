@@ -18,10 +18,6 @@ type Detalhe = {
   id: string;
   title: string;
   description: string | null;
-  /**
-   * A anotação INTERNA do compromisso — o resumo que o assistente grava ao
-   * marcar.
-   */
   notes: string | null;
   location_kind: string | null;
   location_details: string | null;

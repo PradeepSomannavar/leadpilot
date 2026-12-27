@@ -42,7 +42,6 @@ export async function generatePaymentLink(
     urlDeVolta: string;
     actorUserId: string;
     requestId: string;
-    /** O dono da instalação agindo sobre a empresa: o audit registra o bypass de RLS. */
     comoDono: boolean;
     planoEsperado?: string;
   },

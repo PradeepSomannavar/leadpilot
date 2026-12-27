@@ -60,10 +60,6 @@ export interface GroupIngestDb {
   rotulosDasMencoes(org: string, mentions: GroupSender[]): Promise<GroupSender[]>;
 
   reabrirSeFechada(org: string, conversationId: string, messageId?: string, when?: string): Promise<void>;
-  /**
-   * `direction` vai no fim porque o carimbo compartilhado
-   * (`fn_mark_conversation_message`) move `last_inbound_at` OU `last_outbound_at` …
-   */
   marcarConversa(
     org: string,
     conversationId: string,
@@ -71,10 +67,6 @@ export interface GroupIngestDb {
     whenLocal: string,
     direction: "inbound" | "outbound",
   ): Promise<void>;
-  /**
-   * #2729 — o turno do agente para o grupo que liberou a IA. É o MESMO evento
-   * (`ai_agent.dispatch_requested`) e o MESMO payload da conversa individual …
-   */
   pedirDespachoDeIa(e: {
     organizationId: string;
     conversationId: string;
@@ -158,7 +150,6 @@ export async function recordGroupMessage(
   return "gravada";
 }
 
-/** Implementação real. `admin` é service role: toda consulta filtra `organization_id`. */
 export function createGroupIngestDb(admin: SupabaseClient): GroupIngestDb {
   return {
     async grupoLigado(org, session, chatId) {
@@ -251,7 +242,6 @@ export function createGroupIngestDb(admin: SupabaseClient): GroupIngestDb {
         .single();
       if (!error) return (data as { id: string }).id;
       if ((error as { code?: string }).code !== "23505") throw error;
-      // Mesma corrida do contato. O unique é
       // `conversations_unique_per_contact_session (organization_id, contact_id …
       const { data: existingLocal, error: errorReadLocal } = await admin
         .from("conversations")
@@ -284,8 +274,6 @@ export function createGroupIngestDb(admin: SupabaseClient): GroupIngestDb {
     async inserirMensagem(row) {
       const { data, error } = await admin.from("messages").insert(row).select("id").maybeSingle();
       if (error) {
-        // `duplicada` vem SEM id: não há mensagem nova, logo não há turno a
-        // pedir (#2729) — e o pedido apontaria para uma mensagem que não é deste …
         if ((error as { code?: string }).code === "23505") return { status: "duplicada", messageId: null };
         throw error;
       }

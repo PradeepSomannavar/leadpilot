@@ -13,7 +13,6 @@ export interface EmbedConfig {
 
   baseUrl?: string;
   timeoutMs: number;
-  /** logger do evento de segurança de egress bloqueado (F4-03; opcional). */
   log?: Logger;
 }
 
@@ -50,8 +49,6 @@ export async function embedQuery(cfg: EmbedConfig, query: string): Promise<numbe
   const base = cfg.baseUrl ?? 'https://api.openai.com';
   let res: Response;
   try {
-    // Egress só pelo cliente único com allowlist (F4-03): único destino legítimo é o
-    // endpoint de embedding configurado (base); qualquer outro host falha closed.
     res = await allowlistedFetch(
       `${base}/v1/embeddings`,
       {

@@ -44,7 +44,6 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
     scope: "mcp:write",
   });
   if (!authz.ok) return authz.response;
-  // The token branch has no language, so use the product default.
   const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
 
   const writeLimit = await tokenWriteLimit(authz, "drafts", requestId);

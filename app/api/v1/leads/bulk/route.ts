@@ -263,7 +263,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       const movedByDatabase = (data ?? []) as BulkMovedLead[];
       updatedCount = movedByDatabase.length;
 
-      // Per-lead `lead.stage_changed` so the automation engine (which only
       // consumes per-entity events) fires for bulk moves too — mirrors …
       const moved = movedByDatabase.filter((r) => r.from_stage_id !== input.params.stage_id);
 
@@ -314,7 +313,6 @@ export async function POST(req: NextRequest): Promise<Response> {
                   ),
             payload: {
               // The outcome travels only when THIS card closed now — it's the same
-              // `desfecho` that `/lose` puts in its row payload, and …
               ...(newLoss ? { desfecho: "lost" } : {}),
               from_stage_id: row.from_stage_id,
               to_stage_id: input.params.stage_id,
@@ -422,7 +420,6 @@ export async function POST(req: NextRequest): Promise<Response> {
         updatedCount += 1;
 
         // Per-lead `lead.tag_added` (only-when-added), same contract as
-        // updateLeadHandler, so the automation engine fires for bulk tags too.
         const addedTags = add.filter((t) => !current.includes(t));
         if (addedTags.length) {
           await createAdminClient()

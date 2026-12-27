@@ -139,7 +139,6 @@ const MARKER_OF_POSTPONEMENT = new RegExp(
   "u",
 );
 
-/** O "não" que fecha a porta para o futuro também: "nem agora nem nunca". */
 const REFUSAL_FINAL =
   /\b(?:nunca|jamais|jamas|nem\s+agora|nem\s+depois|ni\s+ahora|de\s+jeito\s+nenhum|em\s+hipotese\s+alguma)\b/u;
 
@@ -148,10 +147,6 @@ const NOT_OF_NOW = /\b(?:agora|ahora|por\s+enquanto|no\s+momento|neste\s+momento
 
 export type DisinterestResponse = "recusa" | "adiamento";
 
-/**
- * Recusa, adiamento, ou nada. Pedido de saída (`ehPedidoDeOptOut`) nunca é adiamento:
- * "não tenho interesse, agora me tira da lista" é o PARAR, que tem regra própria.
- */
 export function classifyDisinterest(text: string | null | undefined): DisinterestResponse | null {
   if (!text) return null;
   const normalized = normalizeText(text).replace(/\s+/gu, " ").trim();

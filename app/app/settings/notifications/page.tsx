@@ -13,11 +13,8 @@ import { LockScreenContent } from "./_lock-screen";
 
 export const dynamic = "force-dynamic";
 
-/** A TELA PRECISA SABER O QUE ESTA INSTALAÇÃO CONSEGUE FAZER. */
 export default async function NotificationsPage() {
   const user = await requireAuth();
-  // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const idioma = user.idioma;
   const t = (texto: string) => translate(texto, idioma);
   const pushPronto = isVapidReady();
@@ -36,7 +33,6 @@ export default async function NotificationsPage() {
       </SubpageHeader>
 
       {pushPronto ? (
-        // O par é a metade do servidor; a do navegador (https) só o cliente vê.
         <PushReadyAtThisAddress />
       ) : (
         <Card

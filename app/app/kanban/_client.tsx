@@ -44,7 +44,6 @@ export interface PipelineListItem {
   is_client_pipeline?: boolean;
 }
 
-/** O vizinho DE CIMA depois de mover o funil uma casa (`null` = primeiro da lista). */
 export function neighborWhenMoving(
   funis: PipelineListItem[],
   i: number,
@@ -54,10 +53,8 @@ export function neighborWhenMoving(
   return funis[i + 1]?.id ?? null;
 }
 
-/** O `id` do `<ul>` da gaveta de arquivados — o que o botão da gaveta controla. */
 const ID_DA_LISTA_DE_ARQUIVADOS = "funis-arquivados";
 
-/** A mensagem que a rota escreveu, ou uma frase honesta quando não há nenhuma. */
 function textoDoErro(e: unknown, t: (texto: string) => string): string {
   if (e instanceof ApiError) return t(e.message);
   if (e instanceof Error && e.message) return e.message;
@@ -71,29 +68,19 @@ export function PipelinesClient({
   podeImportar,
 }: {
   funis: PipelineListItem[];
-  /** O que foi arquivado (#979) — SEPARADO dos vivos, nunca concatenado. */
   arquivados: PipelineListItem[];
-  /** Espelha o `requireRole("manager")` das rotas — ver o comentário da page. */
   podeGerenciar: boolean;
   /** Espelha o `requireRole("agent")` de `POST /api/v1/leads/import`. */
   podeImportar: boolean;
 }) {
   const t = useT();
-  /**
-   * O funil de clientes só tem efeito com a regra "Clientes pela agenda" ligada
-   * (migration 0262): desligada, o roteamento ignora a marca.
-   */
-  // As DUAS regras de "é cliente" mantêm o funil de clientes em uso: a da agenda
   // (migration 0262) e a da venda (#3644).
   const orgAtiva = useActiveOrg();
   const clientesLigado =
     orgAtiva?.cliente_pela_agenda === true || orgAtiva?.cliente_pela_venda === true;
-  /** ⚠️ A LISTA VEM DO SERVIDOR E É ATUALIZADA PELO CORPO DA RESPOSTA. */
   const [funis, setFunis] = useState<PipelineListItem[]>(funisDoServidor);
   const [arquivados, setArquivados] = useState<PipelineListItem[]>(arquivadosDoServidor);
   const [ultimoDoServidor, setUltimoDoServidor] = useState<PipelineListItem[]>(funisDoServidor);
-  // Ajuste DURANTE o render, não em efeito: é o padrão do React para "a prop
-  // mudou, reponha o estado" e não dispara render em cascata (o efeito …
   if (funisDoServidor !== ultimoDoServidor) {
     setUltimoDoServidor(funisDoServidor);
     setFunis(funisDoServidor);
@@ -113,7 +100,6 @@ export function PipelinesClient({
 
   const ocupado = criar.isPending || editar.isPending || arquivar.isPending;
 
-  /** As DUAS listas vêm de toda resposta, e as duas se aplicam juntas. */
   function aplicarResposta(r: { data: { pipelines: PipelineListItem[]; arquivados: PipelineListItem[] } }) {
     setFunis(r.data.pipelines);
     setArquivados(r.data.arquivados);
@@ -155,8 +141,6 @@ export function PipelinesClient({
           aplicarResposta(r);
           setArquivando(null);
         },
-        // A recusa fica NO PAINEL, não numa faixa longe do botão: ela é a
-        // resposta à pergunta que o usuário acabou de fazer.
         onError: (e) => setArquivando({ id, erro: textoDoErro(e, t) }),
       },
     );
@@ -203,7 +187,6 @@ export function PipelinesClient({
     </Card>
   );
 
-  /** A GAVETA DO ARQUIVO (#979) — a porta de volta que não existia. */
   const gavetaDeArquivados = podeGerenciar && arquivados.length > 0 && (
     <div className="flex flex-col gap-2" data-testid="arquivados">
       <Button
@@ -328,8 +311,6 @@ export function PipelinesClient({
                       </AlertDialogHeader>
 
                       {excluindoAqui?.erro && (
-                        // A recusa da rota, INTEIRA: é ela que diz quantos
-                        // negócios o funil tem, ou qual formulário aponta para …
                         <p
                           className="text-sm leading-relaxed"
                           data-testid={`excluir-erro-${funil.id}`}
@@ -380,8 +361,6 @@ export function PipelinesClient({
       <div className="flex flex-1 flex-col items-center justify-center gap-4">
         {formularioDeCriacao}
         {novo === null && (
-          // ⚠️ O BOTÃO CRIA AQUI MESMO. O texto anterior mandava "Ir para
-          // Configurações", e lá a tela de funis mandava de volta para o quadro …
           <EmptyPipeline
             primary={
               podeGerenciar
@@ -612,8 +591,6 @@ export function PipelinesClient({
               {arquivandoAqui && (
                 <Card className="space-y-3 p-4" data-testid={`arquivar-painel-${funil.id}`}>
                   {arquivandoAqui.erro ? (
-                    // A recusa da rota, INTEIRA: é ela que diz qual formulário ou
-                    // automação está no caminho, e o que fazer antes de tentar de novo.
                     <p className="text-sm leading-relaxed" data-testid={`arquivar-erro-${funil.id}`}>
                       {arquivandoAqui.erro}
                     </p>

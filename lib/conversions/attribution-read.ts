@@ -19,10 +19,6 @@ export type AttributionRead =
   | { temAtribuicao: true; atribuicao: AttributionForSend }
   | { temAtribuicao: false; motivo: "sem_contato" | "sem_atribuicao" | "plataforma_desconhecida" };
 
-/**
- * ⚠️ FILTRA `organization_id` MESMO TENDO O ID DO CONTATO. O chamador é um
- * worker com client service-role, que bypassa RLS:
- */
 export async function readAttribution(
   admin: SupabaseClient,
   organizationId: string,

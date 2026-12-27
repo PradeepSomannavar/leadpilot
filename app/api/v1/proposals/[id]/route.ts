@@ -60,7 +60,6 @@ export async function GET(_req: NextRequest, ctx: Ctx): Promise<Response> {
 
   if (itemsError) return fail("internal_error", t("Failed to load the items."), 500, { requestId });
 
-  // N4 — include the CURRENT catalog price with each item so the editor can
   // detect drift. Use a single batch query (not N queries).
   const productIds = [...new Set((items ?? []).map((it) => it.product_id).filter((pid): pid is string => pid !== null))];
   const currentPriceByProduct = new Map<string, number>();

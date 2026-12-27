@@ -69,10 +69,6 @@ export function resolveActiveLeadForContact(
   return { routed: true, leadId: sorted[0]!.id };
 }
 
-/**
- * A lista JÁ tem de vir filtrada por `organization_id` — esta função é pura e
- * não consulta o banco, então não consegue verificar tenancy sozinha.
- */
 function assertSameOrg(candidates: LeadCandidate[]): void {
   if (candidates.length < 2) return;
   const orgs = new Set(candidates.map((c) => c.organization_id));

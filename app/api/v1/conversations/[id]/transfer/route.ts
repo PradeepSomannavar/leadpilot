@@ -74,7 +74,6 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   }
 
   // #3642 (doc 237, 2-A): the number the conversation was on BEFORE the change,
-  // so the audit records both old and new — the RPC only returns the row afterward.
   const { data: before } = await supabase
     .from("conversations")
     .select("channel_session_id")

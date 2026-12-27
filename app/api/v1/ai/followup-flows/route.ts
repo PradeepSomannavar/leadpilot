@@ -18,10 +18,6 @@ export const dynamic = "force-dynamic";
 
 const LIST_COLUMNS = "id, name, status, active_version_id, handoff_policy, updated_at";
 
-/**
- * `?surface=atendimento` lists the service scripts (their screen arrives in
- * PR 3).
- */
 export async function GET(req?: NextRequest): Promise<Response> {
   const requestId = randomUUID();
   const authz = await resolveAuthDual(req ?? new NextRequest("http://local/"), {

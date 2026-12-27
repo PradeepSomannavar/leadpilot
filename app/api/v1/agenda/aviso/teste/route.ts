@@ -1,4 +1,3 @@
-/** POST /api/v1/agenda/aviso/teste — "send a test" appointment notification. */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

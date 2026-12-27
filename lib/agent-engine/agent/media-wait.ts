@@ -53,8 +53,6 @@ export async function waitForDerivableMedia(
   const interval = input.intervaloMs ?? WAIT_INTERVAL_MS;
   const start = nowLocal();
   const deadline = Math.min(input.prazoMs, start + DERIVATION_WAIT_CAP_MS);
-  // Rede de segurança contra relógio parado/para trás (teste com clock fixo):
-  // a espera é limitada por TEMPO **e** por número de reconsultas.
   const limitOfRechecks = Math.ceil(DERIVATION_WAIT_CAP_MS / interval) + 1;
 
   let typeLocal: string | null = null;

@@ -168,8 +168,6 @@ export function evidenceFromContext(a: {
   for (const m of rows)
     if (m.direction === 'inbound') book(fromCustomer, [...values(m.texto), ...values(m.nome ?? '')], m.t);
     else book(sentAt, values(m.texto, true), m.t);
-  // O nome é do cliente desde antes de qualquer mensagem: a automação que o escreve
-  // (`{{nome}}`, `{{primeiro_nome}}`) nunca dá lastro ao que vem dentro dele. …
   book(fromCustomer, values(a.contexto.contact.name ?? ''), -Infinity);
   book(fromCustomer, [...values(a.atual.texto ?? ''), ...values(a.atual.remetente ?? '')], end);
 

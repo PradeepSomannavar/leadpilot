@@ -17,7 +17,6 @@ export default async function MaterialPage({ params }: { params: Promise<{ id: s
 
   const user = await requireAuth();
   // Local `t` instead of the hook: this is a SERVER component, where the
-  // language has already been resolved in `user.idioma`.
   const t = (text: string) => translate(text, user.idioma);
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");

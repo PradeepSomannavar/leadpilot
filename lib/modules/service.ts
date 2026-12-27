@@ -76,10 +76,6 @@ export async function listModules(): Promise<{
   return { disponiveis: MODULE_CATALOG, instalados: mapped };
 }
 
-/**
- * Instala um módulo NA INSTÂNCIA (ADR-0002, D3) — nunca numa organização. Idempotente pela
- * chave de operação: repetir com a mesma chave devolve o mesmo recibo sem reexecutar.
- */
 export async function installModule(
   actorId: string,
   operationId: string,

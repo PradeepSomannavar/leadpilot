@@ -25,10 +25,6 @@ import { unownedPromiseCopy } from '../../ai/agent-inbox-copy';
 import { type Idioma } from '@/lib/i18n/idiomas';
 
 
-/**
- * O que o runtime enfileira ao fim do turno do Conversador. Só PONTEIROS: org e
- * contato vêm da row do job (fonte confiável, regra dura nº 1), nunca daqui.
- */
 export const operatorTurnPayloadSchema = z
   .object({
     conversation_id: z.string().uuid(),
@@ -171,7 +167,6 @@ export async function readTurnDeclaration(
   if (checkpoint === null) return { declaracao: null, houveCheckpoint: false };
   if (checkpoint.declaracao === null) return { declaracao: null, houveCheckpoint: true };
 
-  // O jsonb do banco não é confiável por vir do banco: foi escrito por um modelo.
   const parsed = turnDeclarationSchema.safeParse(checkpoint.declaracao);
   return { declaracao: parsed.success ? parsed.data : null, houveCheckpoint: true };
 }
@@ -322,7 +317,6 @@ export function createOperatorTurnHandler(deps: InboundTurnDeps) {
       return;
     }
 
-    // A MÃO do papel: só as ferramentas DELE (`operator_tool_ids`), nunca as do
     // Conversador.
     let mcp: Awaited<ReturnType<typeof buildMcpTurnTools>> = null;
     const mao = operatorToolset(agentConfig);

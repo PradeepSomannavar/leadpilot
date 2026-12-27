@@ -20,10 +20,6 @@ import { BoardByProfessional } from "./BoardByProfessional";
 import type { Appointment, Person, CalendarView } from "./types";
 import { wallDate, localDayISO } from "@/lib/calendar/time-zone";
 
-/**
- * A AGENDA QUE RESPONDE — o que liga a grade à disponibilidade real e ao
- * caminho de remarcar que já existia.
- */
 export function InteractiveCalendar({
   visao,
   ancora,
@@ -44,50 +40,24 @@ export function InteractiveCalendar({
 }: {
   visao: CalendarView;
   ancora: Date;
-  /** INJETADO, como na grade: relógio lido aqui dentro daria dois relógios ao teste. */
   agora: Date;
-  /**
-   * O fuso RESOLVIDO da organização — a régua de hora de parede da grade.
-   * Sem ele a grade desenha no relógio do navegador (issue #1362).
-   */
   fuso: string;
   pessoas: Person[];
   agendamentos: Appointment[];
-  /** As faixas de "Dias fora da rotina", repassadas à grade como vieram. */
   fechamentos?: ScheduleClosure[];
-  /** A MESMA janela que a grade desenha — vem de quem já a calcula, sem recontá-la. */
   recorte: { de: string; ate: string };
-  /**
-   * O tipo de agendamento escolhido. `null` = a organização não cadastrou
-   * nenhum, e aí não há o que marcar:
-   */
   tipo: { id: string; duracaoMin: number } | null;
-  /**
-   * OS TIPOS, para o seletor que esta tela não tinha — e a ausência dele virou
-   * defeito no primeiro contato com dado real.
-   */
   tipos: Array<{ id: string; nome: string; duracaoMin: number }>;
   onEscolherTipo: (id: string) => void;
-  /**
-   * O clique num bloco livre da grade. OPCIONAL de propósito: quem só lê não
-   * recebe esta prop, e a AUSÊNCIA dela é o que desmonta a interação inteira …
-   */
   onMarcarEm?: (instante: string) => void;
   onAbrirAgendamento?: (id: string) => void;
-  /** O PROFISSIONAL ISOLADO no filtro da agenda (#4186) — `null` = "todos". */
   donoId?: string | null;
-  /**
-   * O clique num bloco livre do QUADRO (#4186): ali a linha diz QUEM atende, e
-   * o painel precisa abrir com essa pessoa — não com o dono do tipo nem com o …
-   */
   onMarcarComProfissional?: (instante: string, pessoaId: string) => void;
   className?: string;
 }) {
   const localeDaData = useDateLocale();
   const t = useT();
   const ehQuadro = visao === "quadro";
-  // As linhas do quadro obedecem ao MESMO filtro de pessoas que a grade: com a
-  // Ana isolada, o quadro tem uma linha só — a dela.
   const linhasDoQuadro = React.useMemo(
     () => (donoId ? pessoas.filter((p) => p.id === donoId) : pessoas),
     [pessoas, donoId],
@@ -98,8 +68,6 @@ export function InteractiveCalendar({
     recorte,
   );
   const { data: horarios, isError: horariosFalharam } = useAvailableSlots(
-    // No quadro cada linha pergunta por si (acima); a consulta única da grade
-    // seria um pedido a mais, de uma pessoa só, que ninguém desenharia.
     tipo && !ehQuadro
       ? {
           event_type_id: tipo.id,
@@ -114,8 +82,6 @@ export function InteractiveCalendar({
     const mapa: Record<string, Array<{ instante: string; rotulo: string }>> = {};
     for (const s of horarios?.slots ?? []) {
       const d = new Date(s.inicio);
-      // Chave E rótulo no fuso da ORGANIZAÇÃO: a grade da ao lado já desenha
-      // nessa régua, e um `format(d, ...)` aqui anuncia "às 09:00" para um …
       (mapa[localDayISO(d, fuso)] ??= []).push({
         instante: s.inicio,
         rotulo: format(wallDate(d, fuso), "HH:mm"),
@@ -124,10 +90,6 @@ export function InteractiveCalendar({
     return mapa;
   }, [horarios, fuso]);
 
-  /**
-   * Por que a grade está travada — a MESMA ordem do painel de marcação, e de
-   * propósito:
-   */
   const estadosDoQuadro = Object.values(livresDoQuadro);
   const motivo: ScheduleLockReason | null = ehQuadro
     ? !tipo || estadosDoQuadro.length === 0
@@ -147,20 +109,16 @@ export function InteractiveCalendar({
         ? "sem-vaga"
         : null;
 
-  // ─── REMARCAR: proposta → confirmação → otimismo → volta atrás ─────────
   const remarcar = useRescheduleAppointment();
   const [pendente, setPendente] = React.useState<{ id: string; instante: string } | null>(null);
   const [recusa, setRecusa] = React.useState<string | null>(null);
-  /** O card na posição NOVA antes de o servidor confirmar. */
   const [otimista, setOtimista] = React.useState<{
     id: string;
     comeca: string;
     termina: string;
-    /** Para onde ele volta, se voltar. */
     antes: { comeca: string; termina: string };
   } | null>(null);
 
-  /** O otimismo termina quando o dado REAL o alcança — não no `onSuccess`. */
   React.useEffect(() => {
     if (!otimista) return;
     const real = agendamentos.find((a) => a.id === otimista.id);
@@ -194,8 +152,6 @@ export function InteractiveCalendar({
     });
     setPendente(null);
     void remarcar.mutateAsync({ id: alvo.id, starts_at: pendente.instante }).catch(() => {
-      // O toast do `showApiError` já diz o que o servidor respondeu; o que ele
-      // NÃO diz é que o card voltou.
       setOtimista(null);
       setRecusa(
         t("The reschedule wasn't accepted — the appointment reverted to {data}.").replace(
@@ -365,7 +321,6 @@ export function InteractiveCalendar({
                 onMarcarEm,
                 onArrastarPara: ({ instante, razao, id }) => {
                   if (!instante) {
-                    // RECUSA EXPLÍCITA, sem tocar no servidor: o destino não está
                     // na disponibilidade publicada.
                     setPendente(null);
                     setRecusa(t("Can't reschedule to that time — {motivo}.").replace("{motivo}", t(razao)));

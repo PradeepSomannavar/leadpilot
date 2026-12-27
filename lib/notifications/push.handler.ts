@@ -29,7 +29,6 @@ import { contactLabel, NO_NAME } from "@/lib/contacts/contact-label";
 
 export const WEB_PUSH_INBOUND_KEY = "web-push-inbound.v1";
 
-/** Corpo do aviso de mensagem a partir do evento (`body_preview` + `type`). */
 function bodyOfEvent(row: EventRow): { body: string; corpoSemPrevia: string } {
   const previewLocal = typeof row.payload.body_preview === "string" ? row.payload.body_preview : null;
   const type = typeof row.payload.type === "string" ? row.payload.type : "text";
@@ -37,20 +36,15 @@ function bodyOfEvent(row: EventRow): { body: string; corpoSemPrevia: string } {
 }
 
 async function handleInbound(row: EventRow): Promise<HandlerResult> {
-  // Canal DESATIVADO (#2329): a lei do #2318 vale nos dois sentidos — o canal
-  // desligado não acorda a IA e também não enche o bolso de quem está de …
   if (await eventChannelDisabled(createAdminClient(), row.organization_id, row.payload)) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "canal_desativado" };
   }
   const conversationId =
     (typeof row.payload.conversation_id === "string" ? row.payload.conversation_id : null) ?? null;
-  // Sem conversa não há como saber quem pode vê-la: ninguém recebe.
   if (!conversationId) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
   }
   const contactId = typeof row.payload.contact_id === "string" ? row.payload.contact_id : null;
-  // Decidido antes de montar o payload: conversa que a IA conduz não avisa a
-  // ninguém, e então nem nome nem foto do contato precisam ser lidos.
   const destination = await recipientsOfInbound(row.organization_id, conversationId, contactId);
   if (destination.tipo === "ninguem") {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "ia_conduz" };
@@ -76,12 +70,9 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
       is_anonymized?: boolean | null;
       is_personal?: boolean | null;
     } | null;
-    // Pessoal não empurra nada no bolso (spec 21, etapa 10, caminho 3): sem push.
     if (c?.is_personal === true) {
       return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "contato_pessoal" };
     }
-    // A cadeia CANÔNICA, e não a de dois campos remontada aqui: aquela deixava
-    // passar o identificador técnico do WhatsApp — a notificação chegaria à tela …
     const label = contactLabel(c);
     contactName = label === NO_NAME ? null : label;
     if (c?.avatar_storage_path && !c.is_anonymized) {
@@ -99,18 +90,12 @@ async function handleInbound(row: EventRow): Promise<HandlerResult> {
     icon,
     corpoSemPrevia: bodyWithoutPreview,
   });
-  // Quem DEVE ser avisado (`destino`) nunca alarga quem PODE ver: nome e prévia
-  // só saem para quem a RLS de `conversations` deixaria abrir a conversa.
   const onlyUsers = destination.tipo === "restrito" ? destination.userIds : undefined;
   const { sent } = await sendPushToConversationViewers(row.organization_id, conversationId, payload, onlyUsers);
   const detail = onlyUsers ? `sent:${sent};restrito:${onlyUsers.length}` : `sent:${sent}`;
   return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail };
 }
 
-/**
- * Para quem vai o push da mensagem recebida — regra em
- * `./destinatarios-da-mensagem.ts` (responsável + admins, ninguém quando a IA …
- */
 async function recipientsOfInbound(
   organizationId: string,
   conversationId: string,
@@ -134,13 +119,7 @@ async function recipientsOfInbound(
   }
 }
 
-/**
- * `message.group_received` — MESMO payload de `message.received` (a
- * conversa é a do GRUPO ligado, o "contato" é o placeholder de …
- */
 async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
-  // Canal DESATIVADO (#2329): a mesma régua de `handleInbound` — a inbox
-  // esconde o grupo do canal pausado também, e o payload é o mesmo.
   if (await eventChannelDisabled(createAdminClient(), row.organization_id, row.payload)) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "canal_desativado" };
   }
@@ -163,7 +142,6 @@ async function handleGroupInbound(row: EventRow): Promise<HandlerResult> {
   return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${sent}` };
 }
 
-/** Os avisos da Central que pedem gente — ver `./push-dos-avisos.ts`. */
 async function handleNoticeThatRequestsPeople(row: EventRow): Promise<HandlerResult> {
   const id = typeof row.payload.item_id === "string" ? row.payload.item_id : row.entity_id;
   if (!id) return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_alvo" };
@@ -171,8 +149,6 @@ async function handleNoticeThatRequestsPeople(row: EventRow): Promise<HandlerRes
   if (notice === null) {
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "aviso_fora_do_celular" };
   }
-  // A etapa que avisa não tem um texto só: o valor e a soma do dia vão a quem
-  // VÊ o negócio, e a frase fixa a quem não vê (`./web_push.ts`, #3981).
   if (notice.etapa) {
     const { sent } = await sendStagePushToDealViewers(
       row.organization_id,
@@ -183,8 +159,6 @@ async function handleNoticeThatRequestsPeople(row: EventRow): Promise<HandlerRes
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${sent}` };
   }
   const { sent } = await sendOrgPush(row.organization_id, notice.payload, notice.para);
-  // O responsável da passagem sem celular inscrito: o aviso volta ao time, porque
-  // uma passagem que não chega a ninguém deixa o cliente esperando sem ninguém saber.
   if (sent === 0 && notice.seNinguemRecebeu) {
     const ofTime = await sendOrgPush(row.organization_id, notice.payload, notice.seNinguemRecebeu);
     return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${ofTime.sent}` };
@@ -246,7 +220,6 @@ export const webPushInboundHandler: EventHandler = {
     "lead.won",
     "lead.lost",
     "user.mentioned",
-    // Os avisos que pedem gente (migration 0442) — ver `./push-dos-avisos.ts`.
     "central.aviso_criado",
   ],
   async handle(row): Promise<HandlerResult> {
@@ -257,8 +230,6 @@ export const webPushInboundHandler: EventHandler = {
     if (row.event_type === "message.group_received") return handleGroupInbound(row);
     if (row.event_type === "central.aviso_criado") return handleNoticeThatRequestsPeople(row);
 
-    // Os títulos saem no idioma da ORGANIZAÇÃO: ninguém está logado quando o
-    // push sai. O fuso diz onde começa o "hoje" da soma dos ganhos.
     const { idioma: language, fuso: timezone, visibilidade: visibility } = await pushOrganization(createAdminClient(), row.organization_id);
 
     if (row.event_type === "user.mentioned") {
@@ -268,18 +239,14 @@ export const webPushInboundHandler: EventHandler = {
       if (!toUserId) {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_destinatario" };
       }
-      // Sem conversa não há como saber se o mencionado pode vê-la: ninguém recebe.
       if (!conversationId) {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "skipped", detail: "sem_conversa" };
       }
       const title = translate("You were mentioned", language);
       const preview = typeof row.payload.body_preview === "string" ? row.payload.body_preview : title;
-      // Mencionado que não pode ver a conversa não recebe aviso nenhum — nem sem
-      // prévia: tag e link já apontam a conversa.
       const { sent } = await sendPushToConversationViewers(
         row.organization_id,
         conversationId,
-        // Sem corpo sem prévia: o texto da nota é conteúdo.
         {
           title: title,
           body: truncate(preview),
@@ -313,8 +280,6 @@ export const webPushInboundHandler: EventHandler = {
       });
     }
     if (row.event_type === "lead.won") {
-      // O valor do negócio no título e, no corpo, ao lado de quem ganhou,
-      // quantos ganhos o dia já tem e a soma deles na mesma moeda …
       const currency = lead.valor?.moeda ?? null;
       const admin = createAdminClient();
       const since = startOfDay(new Date(), timezone);
@@ -334,8 +299,6 @@ export const webPushInboundHandler: EventHandler = {
         { papelMinimo: "manager", excetoUsuario: lead.ownerUserId ?? undefined },
       );
 
-      // Negócio sem dono: não há a quem mandar o texto do dono — a gestão já
-      // recebeu, e é ela quem enxerga (e atende) o negócio sem responsável.
       if (!lead.ownerUserId) {
         return { consumer_key: WEB_PUSH_INBOUND_KEY, status: "ok", detail: `sent:${ofManagement.sent}` };
       }

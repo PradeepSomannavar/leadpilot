@@ -6,7 +6,6 @@ export const EXPLANATION_BY_BUCKET = {
   provedor_indisponivel: "Couldn't reach the AI provider right now — network or service down. This isn't about the key: try again in a few minutes.",
 } as const;
 
-/** Balde que este módulo não conhece: nunca vazio, nunca o corpo do provedor. */
 export const EXPLANATION_WITHOUT_BUCKET = "The AI provider declined the test call, and I can't tell why from its response. Check the balance and the key in the AI provider's account.";
 
 export function installerExplanation(code: string): string {

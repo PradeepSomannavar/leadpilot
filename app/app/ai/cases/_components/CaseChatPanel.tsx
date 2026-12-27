@@ -234,7 +234,6 @@ export function CaseChatPanel({ caseId }: { caseId: string }) {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             onKeyDown={(event) => {
-              // A question often has two sentences, so `Enter` alone adds a
               // line break.
               if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
                 event.preventDefault();

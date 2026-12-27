@@ -94,10 +94,6 @@ export interface HandlerCtx {
   serviceBoundary?: ServiceBoundary | null;
 
   serviceOrigin?: ServiceOrigin;
-  /**
-   * Texto ORIGINAL de uma mensagem que saiu como nota de voz (Fase 6a do
-   * plano de voz) — vira `messages.media_derived_text`, para a thread não …
-   */
   aiVoiceDerivedText?: string | null;
 
   idempotencyKey?: string;

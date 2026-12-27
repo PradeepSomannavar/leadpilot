@@ -37,7 +37,6 @@ import { memberLabel } from "@/lib/users/attendant-label";
 
 const ALL = "__all__";
 
-/** Célula de número que, no celular, vira "Rótulo valor" dentro do cartão: */
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
 function attendantLabel(a: AttendantMetric, t: (texto: string) => string): string {
@@ -54,11 +53,8 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
   const [owner, setOwner] = useState<string>(ALL);
   const selectedOwner = owner === ALL ? null : owner;
   const { data, isLoading, isError, refetch } = useAttendantMetrics(selectedOwner);
-  // Opções do filtro: só manager+ (a rota /team é manager+). Agent nem vê o filtro.
   const team = useTeamMembers({ enabled: canCompare });
 
-  // A meta é MENSAL e a janela é o mês corrente de quem está olhando a tela
-  // (o mês é o dele, não um instante UTC — ver `lib/goals/period.ts`).
   const [janelaDaMeta] = useState(() => monthWindow(localMonth()));
   const metasDoMes = useMonthlyGoals(janelaDaMeta);
   const estadoDaMeta: GoalState = metasDoMes.isLoading
@@ -69,7 +65,6 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
         ? "vazio"
         : "ok";
 
-  // Era `<p>Carregando…</p>`: uma linha de texto cinza no alto de uma tela
   // vazia.
   if (isLoading) {
     return (
@@ -91,8 +86,6 @@ export function MetricsClient({ canCompare, currentUserId }: Props) {
     );
   }
 
-  // Era `<p class="text-destructive">Erro ao carregar métricas.</p>` — uma frase
-  // vermelha solta no alto de uma tela em branco, sem ícone, sem explicação e …
   if (isError || !data) {
     return (
       <EmptyState

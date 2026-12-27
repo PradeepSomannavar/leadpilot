@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/admin/tenants/[id]/assinatura/prazo — "Extend the deadline to DD/MM"
- * (reseller billing spec §7g, D-6).
- */
 import { type NextRequest } from "next/server";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
@@ -65,7 +61,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
 
   const reactivation = await reactivateIfSuspendedForBilling(admin, org, adminCtx.user.id);
-  // The deadline has already been saved, so audit the change even if reactivation fails.
   void audit({
     action: "cobranca.prazo_concedido",
     actorUserId: adminCtx.user.id,

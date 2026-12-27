@@ -47,10 +47,6 @@ export interface RelatedContact {
   conversa_id?: string;
 }
 
-/**
-  * `metadata.papel` is free text, capped at 40 (the same rule as below);
-  * here we only read what came in.
- */
 function roleFromMetadata(metadata: unknown): string | null {
   const raw = (metadata as { papel?: unknown } | null | undefined)?.papel;
   return typeof raw === "string" && raw.trim() !== "" ? raw.trim() : null;
@@ -149,7 +145,6 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
       papel: roleFromMetadata(link.metadata),
       anonimizado: anonymized,
             // The LGPD cascade already redacted the anonymized person's number; the route won't
-            // show it anyway, so this doesn't depend on redaction having run.
       ...(!anonymized && contact.phone_number ? { telefone: contact.phone_number } : {}),
     });
   }

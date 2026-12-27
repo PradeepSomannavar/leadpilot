@@ -10,7 +10,6 @@ export const TOOLS_PROFESSIONAL_FEES = declareTools([
       "Shows the case's billing model (fixed, success-based or mixed) and the agreed amount or percentage, so the assistant answers about fees without making up a number.",
     oQueToca: "Fee contract",
     risco: "seguro",
-    // Só `atender`, nunca `vender` (o pacote padrão do onboarding — CLAUDE.md /
 
     pacotes: ["atender"],
     modulo: "honorarios",

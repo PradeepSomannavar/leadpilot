@@ -64,7 +64,6 @@ async function save(
     });
   }
 
-  // In the SAME process that renders (a VPS has only one app process), so the
   // new credential applies to the next delivery without waiting for the 30s TTL.
   invalidateMetaApp();
 
@@ -132,7 +131,6 @@ export async function updateMetaApp(input: MetaAppInput): Promise<UpdateMetaAppR
   if (!newSecret && !hasSecret) return NO_SECRET;
 
   if (!newSecret && alreadyHasToken) {
-    // Nothing to do; better to say so than record an "updated" event
     // when nothing was updated.
     return { ok: false, error: "nada_para_salvar" };
   }

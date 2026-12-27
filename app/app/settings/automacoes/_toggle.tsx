@@ -1,6 +1,5 @@
 "use client";
 
-/** O interruptor POR EMPRESA do passo `ai_decide` (#2367). */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

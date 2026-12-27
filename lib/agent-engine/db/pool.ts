@@ -26,12 +26,10 @@ export function createPool(
   const handler =
     onError ??
     ((err: Error): void => {
-      // mesma disciplina de errMsg do main.ts: 1ª linha truncada, PII fora
       const error = (err.message.split('\n', 1)[0] ?? '').slice(0, 300);
       createLogger().error('pool: connection dropped — recreated on next use', { error });
     });
   pool.on('connect', (client) => client.on('error', handler));
-  // Guarda contra crash na re-emissão do Pool (forma 1). NÃO loga:
   pool.on('error', () => undefined);
   return pool;
 }

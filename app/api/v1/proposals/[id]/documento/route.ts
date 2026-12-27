@@ -45,7 +45,6 @@ interface ProposalRow {
   id: string;
   organization_id: string;
   status: string;
-  /** The proposal's deal (#4533): the route uses `select("*")`, so this field is included. */
   lead_id: string | null;
   template_slug: string | null;
   template_slug_sugerido: string | null;

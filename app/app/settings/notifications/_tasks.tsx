@@ -1,6 +1,5 @@
 "use client";
 
-/** OS LEMBRETES DE TAREFA (#2529) — a metade da tela. */
 import { useEffect, useState } from "react";
 
 import { Card } from "@/components/ui/card";
@@ -16,7 +15,6 @@ import {
   type ReminderPreference,
 } from "@/lib/tasks/reminder-preference";
 
-/** As três antecedências que a tela oferece, na ordem em que se leem. */
 const ANTCEDENCIAS: ReadonlyArray<{ min: 15 | 60 | 1440; rotulo: string }> = [
   { min: 15, rotulo: "15 minutes" },
   { min: 60, rotulo: "1 hour" },
@@ -47,8 +45,6 @@ export function TaskReminderPrefs() {
     const r = await updateTaskReminderPrefs(proxima);
     if (!r.ok) {
       setErro(r.erro);
-      // A gravação recusada volta ao que o SERVIDOR tem, não ao que estava na
-      // tela:
       const atual = await loadTaskReminderPrefs();
       if (atual.ok) setPref(atual.preferencia);
     }
@@ -88,7 +84,6 @@ export function TaskReminderPrefs() {
             value={pref.antecedencia_min}
             disabled={salvando}
             onChange={(e) => {
-              // O `<select>` só oferece as três antecedências válidas;
               const min = Number(e.target.value);
               if (isValidLeadTime(min)) void salvar({ ...pref, antecedencia_min: min });
             }}

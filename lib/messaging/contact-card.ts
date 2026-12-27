@@ -9,7 +9,6 @@ export interface SharedContact {
 const VCARD_FN = /^FN:(.+)$/m;
 const VCARD_TEL = /^(?:[\w-]+\.)?TEL[^:]*:(.+)$/mi;
 
-/** Extrai nome e telefone de um vCard em texto (mensagem inbound). */
 export function parseVcard(body: string | null | undefined): SharedContact | null {
   if (!body?.includes("BEGIN:VCARD")) return null;
   const name = body.match(VCARD_FN)?.[1]?.trim() ?? null;
@@ -52,7 +51,6 @@ export function resolveSharedContact(
   return null;
 }
 
-/** Extrai telefone discável (E.164 com +) de texto livre; null se inválido. */
 export function parseDialablePhone(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;

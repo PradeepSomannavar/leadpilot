@@ -17,25 +17,15 @@ import type { ServiceAvailability } from "@/lib/calendar/services/query";
 type Service = { id: string; name: string; service_enabled?: boolean; requires_confirmation: boolean; booking_mode?: string };
 type Receipt = { id: string; status: string; starts_at: string; ends_at: string; time_zone: string; participant_name: string | null; google_publication: string; human_confirmation: string; deduplicated?: boolean };
 const PUBLICATION: Record<string, string> = { not_configured: "CRM only", pending: "Publishing pending", synced: "Published to Google", failed: "Publishing failed", conflict: "Conflict with Google", removed: "Removal confirmed in Google" };
-// 16px abaixo do md: o Safari do iPhone amplia a página ao focar campo menor.
 const field = "rounded-md border border-border bg-surface-elevated p-2 text-base md:text-sm w-full";
 
-/**
- * O item do menu ⋯ (#3003). Só levanta a bandeira de quem o monta: a folha NÃO
- * pode ser filha do menu.
- */
 export function BookServiceItem({ onSelect }: { onSelect: () => void }) {
   const t = useT();
-  // GUIA CURTA (#3003): o rótulo nomeia o gesto, não a consequência.
   return <DropdownMenuItem data-testid="acao-reservar-servico" title={t("Books a time on the calendar for this contact, without sending them a message.")} onSelect={onSelect}>
     <CalendarBlank size={16} aria-hidden className="mr-2" />{t("Book service")}
   </DropdownMenuItem>;
 }
 
-/**
- * Reserva pelo escritor normal. Não manda mensagem nem publica um agente.
- * Controlada por quem a monta FORA do menu (ver `ItemReservarServico`).
- */
 export function BookServiceInConversation({ contactId, conversationId, contactName, aberto, onAbertoChange }: { contactId: string; conversationId: string; contactName: string; aberto: boolean; onAbertoChange: (aberto: boolean) => void }) {
   const t = useT(); const locale = useLanguageTag();
   const qc = useQueryClient();
@@ -60,7 +50,6 @@ export function BookServiceInConversation({ contactId, conversationId, contactNa
     setZone(result.fuso_da_regra);
     setAvailability((result.servico?.availability ?? []).filter((row) => localDayISO(new Date(row.starts_at), result.fuso_da_regra) === day));
   }
-  // Cada abertura relê os serviços, como o clique no antigo botão fazia.
   React.useEffect(() => {
     if (!aberto) return;
     apiClient.get<{ data: Service[] }>("/api/v1/agenda/tipos")

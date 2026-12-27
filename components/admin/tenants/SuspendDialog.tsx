@@ -26,10 +26,6 @@ interface SuspendDialogProps {
   open: boolean;
   onClose: () => void;
   organizationId: string;
-  /**
-   * O nome do tenant, para o diálogo dizer QUEM vai ser suspenso. Veio do
-   * atalho da listagem (#2778):
-   */
   displayName?: string;
 }
 

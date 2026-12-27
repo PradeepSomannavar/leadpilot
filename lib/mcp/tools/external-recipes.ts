@@ -182,7 +182,6 @@ export const crmQueryRevenue: McpToolDefinition<typeof queryRecipeShape> = {
       };
     }
 
-    // Limite igual à prévia — mesma conta em lib/external-db/receitas/limite.
     const { limiteItens: limitItems, limiteMax: limitMax } = recipeLimit({
       buscaLimite: (searchValidated as { limite?: number }).limite,
       tetoDeItens: recipe.tetoDeItens,

@@ -38,7 +38,6 @@ import type { InvitationStatus } from "@/lib/team/invitation-status";
 import { roleLabel } from "@/lib/auth/types";
 
 interface Props {
-  /** admin: mostra as ações de reenviar/revogar. Manager só lê. */
   canManage: boolean;
 }
 
@@ -66,7 +65,6 @@ export function TeamInvitesClient({ canManage }: Props) {
   };
 
   async function copyLink(url: string) {
-    // Helper do repo (funciona em http://IP, self-host sem TLS), nunca a API crua.
     if (await copyToClipboard(url)) toast.success(t("Invitation link copied."));
     else toast.error(t("Couldn't copy. Copy it from the browser bar."));
   }

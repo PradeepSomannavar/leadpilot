@@ -41,17 +41,12 @@ export function SecurityClient({
   semCodigos = false,
 }: {
   mfaEnrolled: boolean;
-  /** A política obriga esta pessoa a ter a verificação? */
   obrigatorio: boolean;
-  /** Só admin muda a regra da empresa. */
   podeExigirDaEquipe: boolean;
-  /** O nível mínimo EFETIVO da organização (o legado já resolvido). */
   papelMinimo: MinimumMfaRole;
   /** `mfa_grace_days` atual, 0..30. */
   diasDeCarencia: number;
-  /** Navegadores dispensados do código até `expires_at`. */
   dispositivos: TrustedDevice[];
-  /** Verificação ligada e nenhum código de recuperação por usar. */
   semCodigos?: boolean;
 }) {
   const t = useT();
@@ -66,12 +61,9 @@ export function SecurityClient({
   const [confirmRegenerar, setConfirmRegenerar] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [confirmDesligarMfa, setConfirmDesligarMfa] = useState(false);
-  // Os dois campos da política NÃO salvam sozinhos: com um número de dias no
-  // meio, salvar a cada tecla regravaria `mfa_policy_changed_at` e reiniciaria a …
   const [novoPapel, setNovoPapel] = useState<MinimumMfaRole>(papelMinimo);
   const [novosDias, setNovosDias] = useState<number>(diasDeCarencia);
 
-  /** Algo mudou desde que a página abriu — o único motivo para existir o botão. */
   const mudou = novoPapel !== papelMinimo || novosDias !== diasDeCarencia;
 
   function salvarPolitica() {
@@ -96,8 +88,6 @@ export function SecurityClient({
       } else if (r.error === "mfa_required") {
         goToMfaChallenge();
       } else {
-        // O `error` é código (`mfa_not_enrolled`) ou a mensagem crua do banco, em inglês — a tela
-        // mostrava « Erro: mfa_not_enrolled » em todo idioma.
         toast.error(
           r.error === "unauthenticated"
             ? t("Your session expired. Sign in again.")

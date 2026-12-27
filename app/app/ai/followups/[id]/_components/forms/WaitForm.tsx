@@ -41,7 +41,6 @@ export function WaitForm({
   const [error, setError] = useState<string | null>(null);
 
 // ⚠️ THIS FORM PRESERVES WHAT IT DOES NOT EDIT. `commit` rebuilt the
-// config using only fields shown in the UI, so any field without a control here …
   const unchanged = config.mode === "fixed" && config.immune_to_reply === true;
 
   const commit = (next: {

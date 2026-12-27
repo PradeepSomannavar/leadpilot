@@ -24,14 +24,9 @@ export interface SearchProvider {
   readResults(keyLocal2: string, dataset: string, limit: number): Promise<Record<string, unknown>[]>;
 }
 
-/** Cada escolha traz o provedor E a régua de credencial daquela fonte. */
 interface RecordOfProvider {
   provedor: SearchProvider;
   validarCredencial: (keyLocal3: string) => Promise<void>;
-  /**
-   * Esta escolha exige uma credencial SALVA por organização (`credential()`,
-   * `store.ts`)? `apify` e `teste` sim — a chave é da organização.
-   */
   exigeCredencialDaOrganizacao: boolean;
 }
 
@@ -108,10 +103,6 @@ export async function organizationProvider(
   return recordOfChoice(await choice(databaseLocal, organizationLocal)).provedor;
 }
 
-/**
- * A escolha desta organização exige uma credencial salva (`credential()`,
- * `store.ts`)? `false` só para o `local-http` (#2942), cuja URL vem da …
- */
 export async function providerRequiresOrganizationCredential(
   databaseLocal2: SettingsSource,
   organizationLocal2: string,
@@ -119,7 +110,6 @@ export async function providerRequiresOrganizationCredential(
   return recordOfChoice(await choice(databaseLocal2, organizationLocal2)).exigeCredencialDaOrganizacao;
 }
 
-/** A régua de credencial do provedor escolhido — sem escolha, a Apify de sempre (`users/me`). */
 export async function validateOrganizationCredential(
   databaseLocal3: SettingsSource,
   organizationLocal3: string,

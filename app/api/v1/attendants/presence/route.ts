@@ -28,7 +28,6 @@ export async function POST(_req: NextRequest): Promise<Response> {
   const now = new Date();
   const supabase = await createClient();
 
-  // Read BEFORE so we know whether this is the first heartbeat: PostgREST's `upsert`
   // returns the row but does not say whether it was just created.
   const { data: previousRow } = await supabase
     .from("attendant_availability")

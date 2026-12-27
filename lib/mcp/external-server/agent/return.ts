@@ -1,7 +1,3 @@
-/**
- * A ida e a volta do NAVEGADOR do contato no OAuth por contato — o miolo das
- * duas rotas públicas (`/api/v1/mcp-oauth/iniciar/<state>` e …
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { audit } from "@/lib/audit";
@@ -47,10 +43,6 @@ function issuerNormalized(u: string): string {
   return u.replace(/\/+$/, "");
 }
 
-/**
- * A conversa do pedido já encerrou? Então a credencial nasce com a revogação
- * que o gatilho do encerramento teria agendado (agora + retenção) — o gatilho …
- */
 async function revocationOfConversationClosed(
   supabase: SupabaseClient,
   organizationId: string,

@@ -21,11 +21,9 @@ export interface McpToolCatalogEntry {
   risco: ToolRisk;
 
   pacotes: ReadonlyArray<ToolBundle>;
-  /** Capacidade operada por PESSOA, nunca pelo agente. */
   apenasHumano?: boolean;
 
   modulo?: OptionalModule;
-  /** Capacidade que a ORGANIZACAO liga para si (`lib/organization/capabilities.ts`). */
   capacidade?: OrganizationCapability;
 }
 

@@ -5,8 +5,6 @@ import * as React from "react";
 export type Theme = "light" | "dark" | "system";
 export type ResolvedTheme = "light" | "dark";
 
-// Exportada para o teste reusar em vez de duplicar o literal — duplicar
-// acionaria `tests/unit/branding.test.ts` (a mesma marca hardcoded, fora da …
 export const STORAGE_KEY = "deskcomm-theme";
 
 type ThemeContextValue = {

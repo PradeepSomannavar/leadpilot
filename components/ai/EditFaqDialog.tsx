@@ -69,8 +69,6 @@ export function EditFaqDialog({ sourceId, nome: name, aberto: openLocal, onFecha
   async function save(): Promise<void> {
     const itemsLocal2 = parseFaqMarkdown(text);
     if (itemsLocal2.length === 0) {
-      // `## Pergunta:`/`## Resposta:` NÃO entram na tradução: são os marcadores
-      // que `lib/ai/rag/ingest/faq.ts` casa por regex de língua fixa.
       toast.error(
         `${t("I couldn't find any question/answer pair. Use one line")} ## Question: ${t("and one")} ## Answer: ${t("per item.")}`,
       );

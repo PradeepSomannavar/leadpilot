@@ -23,7 +23,6 @@ import {
 } from "@/lib/schemas/settings";
 import { OFFERED_TIME_ZONES } from "@/lib/time/time-zones";
 
-// A mesma lista de toda tela de fuso — ver `lib/time/time-zones.ts`.
 const TIMEZONES = OFFERED_TIME_ZONES.map((f) => f.codigo);
 
 interface Props {

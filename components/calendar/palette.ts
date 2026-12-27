@@ -1,6 +1,5 @@
 import type { ColorTrack } from "./types";
 
-/** As oito trilhas de cor de pessoa da Agenda. */
 export const TRACKS: ReadonlyArray<{ trilha: ColorTrack; nome: string }> = [
   { trilha: 1, nome: "Telha" },
   { trilha: 2, nome: "Amber" },
@@ -12,12 +11,10 @@ export const TRACKS: ReadonlyArray<{ trilha: ColorTrack; nome: string }> = [
   { trilha: 8, nome: "Framboesa" },
 ];
 
-/** A variável CSS da trilha — use sempre isto, nunca um hex. */
 export function trackColor(trilha: ColorTrack): string {
   return `var(--agenda-pessoa-${trilha})`;
 }
 
-/** Fundo do bloco, derivado da própria cor da trilha em vez de declarado à parte. */
 export function trackBackground(trilha: ColorTrack, porcento = 12): string {
   return `color-mix(in oklab, ${trackColor(trilha)} ${porcento}%, var(--color-surface))`;
 }
@@ -31,7 +28,3 @@ export function initialsOf(nome: string): string {
   return (primeira + ultima).toUpperCase();
 }
 
-/**
- * A trilha de quem ainda não escolheu uma vive em `lib/calendar/types.ts`
- * (`corPadraoDoMembro`), e NÃO aqui.
- */

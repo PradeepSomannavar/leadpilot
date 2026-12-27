@@ -12,7 +12,6 @@ import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/** ⚠️ A PÁGINA É manager+, O EDITOR DE VOCABULÁRIO CONTINUA admin. */
 export default async function PipelinesSettingsPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
@@ -33,8 +32,6 @@ export default async function PipelinesSettingsPage() {
 
   const pipelines = (data ?? []) as PipelineRow[];
 
-  // AS ETAPAS DE CADA FUNIL entram para o editor de `obrigatorio_em` (#1536):
-  // sem elas a tela não tem o que oferecer como "exigir ao entrar aqui".
   const { data: etapas } = await supabase
     .from("crm_stages")
     .select("id, pipeline_id, name, is_archived, is_won, is_lost")
@@ -45,7 +42,6 @@ export default async function PipelinesSettingsPage() {
     (etapasPorFunil[e.pipeline_id] ??= []).push(e);
   }
   const idioma = user.idioma;
-  // #1907: sem o módulo `financeiro` não há comanda, e o interruptor do ganho some.
   const comandaDisponivel = podeEditarConfig && (await isModuleEnabled(createAdminClient(), "financeiro"));
 
   return (

@@ -194,8 +194,6 @@ export function channelSupportsBroadcast(provider: string | null | undefined): b
 
 export function capabilitiesOf(provider: ChannelProvider): ChannelCapabilities {
   const caps = CHANNEL_CAPABILITIES[provider as MessageProvider];
-  // Fail-closed: provider fora da matriz não herda o default do WAHA. O tipo
-  // barra em compilação; isto barra o que vem do banco em runtime.
   if (!caps) throw new Error(`unknown_channel_provider: ${provider}`);
   return caps;
 }

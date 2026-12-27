@@ -25,7 +25,6 @@ interface ApproveButtonProps {
   requestId: string;
   requestType: LgpdRequestType;
   status: string;
-  /** Nome e destino do envio: quem aprova confere a pessoa ANTES de o dado sair (doc 134). */
   titular?: { nome: string | null; email_destino: string | null };
 }
 

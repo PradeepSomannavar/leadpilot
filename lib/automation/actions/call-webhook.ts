@@ -1,8 +1,4 @@
 
-/**
- * Ação `call_webhook` — POST outbound com envelope
- * {event, occurred_at, happened_at, delivery_id, data}, assinatura HMAC-sha256 opcional …
- */
 import { createHash, createHmac } from "node:crypto";
 import { z } from "zod";
 import { registerAction } from "@/lib/automation/actions";
@@ -17,10 +13,6 @@ const TIMEOUT_MS = 10_000;
 const RETRY_DELAYS_MS = [1_000, 5_000];
 
 
-/**
- * Nomes dos cabeçalhos num lugar só: o receptor casa cada um por igualdade.
- * Os de #1529 nascem com nome neutro (X-Webhook-*):
- */
 const CABECALHOS = {
   evento: "X-Deskcomm-Event",
   entrega: "X-Webhook-Delivery",
@@ -31,10 +23,6 @@ const CABECALHOS = {
 } as const;
 
 
-/**
- * Namespace do uuid v5 da entrega. NUNCA TROCAR: ele entra no id de toda
- * entrega, e trocá-lo muda o id das entregas futuras de um evento que já saiu …
- */
 const NAMESPACE_DA_ENTREGA = "ce410f0a-ca5e-4a06-89a0-bfe57222d74f";
 
 
@@ -54,14 +42,9 @@ export function uuidV5(name: string, namespace: string): string {
 export type RuleAction = { type: string; config?: Record<string, unknown> };
 
 
-/** Fora da impressão da lista: trocar o segredo não muda qual entrega é qual. */
 const KEYS_OF_SECRET = new Set(["secret", "secret_enc"]);
 
 
-/**
- * Impressão digital da lista de ações: tipo e config de cada uma, sem os
- * segredos, com as chaves da config em ordem.
- */
 function impressionOfActions(actions: ReadonlyArray<RuleAction>): string {
   return JSON.stringify(
     actions.map((action) => [
@@ -84,7 +67,6 @@ export function deliveryId(
 }
 
 
-/** `t=<ts>,v1=<hex HMAC-SHA256(segredo, "<ts>.<entrega>.<corpo>")>`. */
 export function timestampedSignature(secretLocal: string, timestamp: number, delivery: string, bodyLocal: string): string {
   const v1 = createHmac("sha256", secretLocal).update(`${timestamp}.${delivery}.${bodyLocal}`).digest("hex");
   return `t=${timestamp},v1=${v1}`;
@@ -126,7 +108,6 @@ function timeOfFact(createdAt: string | undefined): string {
 
 
 
-// Projeções públicas do envelope — NUNCA repassar a row inteira do DB (vaza
 // organization_id, cpf_*, consent, source_metadata, owner_user_id etc.
 const LEAD_PUBLIC_FIELDS = [
   "id",
@@ -342,8 +323,6 @@ export async function executeCallWebhook(
     try {
 
 
-      // redirect: "manual" — nunca seguir 3xx automaticamente. fetch por padrão
-      // segue redirect, e uma URL de tenant que passou no guard anti-SSRF pode …
       const res = await fetch(url, {
         method: "POST",
         headers: headersOfAttempt,

@@ -48,7 +48,6 @@ export type MeasuredMood =
     }
   | {
       ok: false;
-      /** Nada saiu: é configuração (sem chave) ou o disjuntor segurando, não incidente. */
       tentouRede: false;
       motivo: "sem_credencial" | "disjuntor_aberto";
       exigeAcao: false;

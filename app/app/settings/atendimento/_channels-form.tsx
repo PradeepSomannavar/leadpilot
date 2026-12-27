@@ -19,8 +19,6 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
     try {
       const alvo = channels.find((c) => c.id === id);
       const response = await fetch("/api/v1/settings/routing/channels", { method: "PATCH", headers: { "Content-Type": "application/json" },
-        // A regra POR NÚMERO (#2331) vai no mesmo corpo dos responsáveis: é uma
-        // tela e um botão.
         body: JSON.stringify({ channel_session_id: id, user_ids: alvo?.user_ids ?? [], reset,
           distribution_mode: alvo?.distribution_mode ?? null,
           default_assignee_user_id: alvo?.default_assignee_user_id ?? null,
@@ -37,10 +35,7 @@ export function ChannelRoutingForm({ initial }: { initial: ChannelRoutingSetting
   }
   const trocarModo = (id: string, valor: string) => setChannels((current) => current.map((c) => c.id === id
     ? { ...c, distribution_mode: (valor === "" ? null : valor) as RoutingMode | null,
-        // Sem modo próprio não há distribuição por modo: o destino padrão perde o
-        // sentido (na organização o número volta a ser exatamente o de antes).
         default_assignee_user_id: valor === "" ? null : c.default_assignee_user_id } : c));
-  // Vazio = opção desligada (o padrão). Um campo só: não existe esperar sem prazo.
   const trocarEspera = (id: string, valor: string) => setChannels((current) => current.map((c) => c.id === id
     ? { ...c, ai_wait_minutes: valor.trim() === "" || !Number.isFinite(Number(valor)) ? null : Math.trunc(Number(valor)) } : c));
   const trocarDestino = (id: string, valor: string) => setChannels((current) => current.map((c) => c.id === id

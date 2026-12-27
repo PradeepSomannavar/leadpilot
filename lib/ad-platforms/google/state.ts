@@ -1,7 +1,3 @@
-/**
- * O `state` do OAuth do Google Ads — assinado, com prazo, carregando quem
- * pediu a conexão.
- */
 
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 

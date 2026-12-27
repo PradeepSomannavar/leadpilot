@@ -75,7 +75,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       created_by: authUser.id,
       name: input.name,
       prefix,
-      // bytea: pass as `\x<hex>` literal so PostgREST encodes correctly.
       token_hash: `\\x${tokenHash.toString("hex")}`,
       scopes: input.scopes,
       expires_at: expiresAt,

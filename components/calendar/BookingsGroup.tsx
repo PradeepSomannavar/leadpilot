@@ -18,7 +18,6 @@ function instanteCivil(value: string, zone: string) {
   return instantFor({ ano: year, mes: month, dia: day, hora: hour, minuto: minute }, zone);
 }
 
-/** Cada pessoa mantém sua reserva; a turma é agrupada pela ocorrência persistida. */
 export function GroupBookings({ today, zone, canWrite }: { today: string; zone: string; canWrite: boolean }) {
   const t = useT(); const locale = useLanguageTag(); const qc = useQueryClient(); const { activeOrg } = useAuth();
   const [day, setDay] = React.useState(today); const [opened, setOpened] = React.useState(false);

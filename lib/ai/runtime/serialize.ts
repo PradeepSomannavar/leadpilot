@@ -8,10 +8,8 @@ const REDACT_KEYS = new Set([
   "cpf",
 ]);
 
-/** Nomes de tool cujo resultado `linhas` deve ser RESUMIDO no rastro (D8), nunca o conteúdo. */
 const TOOL_SUMMARIZED_RESULT = new Set(["crm_consultar_receita"]);
 
-/** Chaves de resultado que, para as tools acima, são resumidas (nunca o array inteiro). */
 const SUMMARIZED_RESULT = new Set(["linhas"]);
 
 function redactValue(value: unknown): unknown {
@@ -29,10 +27,6 @@ function redactValue(value: unknown): unknown {
   return value;
 }
 
-/**
- * Redige os argumentos de `crm_consultar_receita`: guarda os NOMES dos parâmetros
- * de busca, nunca os valores.
- */
 export function redactRecipeArgs(args: object): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(args)) {

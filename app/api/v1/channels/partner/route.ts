@@ -60,7 +60,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       phone_number: connected ? session.phoneNumber : null,
       display_name: connected ? session.displayName : null,
       status: connected ? session.status : null,
-      // The defect of a number that's down (doesn't receive, restricted sending): the screen says so
       // on the card. Stable code, never provider text.
       status_reason: connected ? session.statusReason : null,
       // Whether it exists, not what it is.
@@ -136,7 +135,6 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // Reconnecting over a deleted channel RESURRECTS the row, and the webhook token
-  // is preserved so it won't invalidate what's already pasted on the other side.
   const token = existing?.webhookPathToken ?? randomBytes(16).toString("hex");
   // The provider name only labels the connection; after that, the operator owns the name
   // (Rename), and saving the credential again doesn't erase it.

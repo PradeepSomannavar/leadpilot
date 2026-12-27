@@ -36,10 +36,6 @@ import type { NumberWithoutRouter } from "./numbers-state";
 interface Props {
   initialState: { routers: RouterListItem[] };
   channelSessions: ChannelSessionLite[];
-  /**
-   * #4340 — numbers that receive conversations and have NO router. The server
-   * calculates these (`estado-dos-numeros.ts`).
-   */
   numerosSemRoteador?: NumberWithoutRouter[];
 }
 

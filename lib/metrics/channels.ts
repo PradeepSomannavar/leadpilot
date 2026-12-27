@@ -9,7 +9,6 @@ export interface RawChannelRow {
   channel: string | null;
   is_archived: boolean;
   conversations_handled: number;
-  /** `null` = não medido na janela — nunca 0 (regra 1). */
   avg_first_response_seconds: number | null;
   sem_resposta: number;
 }
@@ -17,10 +16,6 @@ export interface RawChannelRow {
 
 export type ChannelRow = RawChannelRow;
 
-/**
- * Normaliza as linhas da RPC: descarta o que não tem `channel_session_id`
- * (a RPC nunca devolve, mas a rota não é o único leitor), preserva `null` na …
- */
 export function buildRows(raw: RawChannelRow[] | null | undefined): ChannelRow[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -49,10 +44,6 @@ export function totalConversations(rows: ChannelRow[]): number {
   return rows.reduce((acc, l) => acc + l.conversations_handled, 0);
 }
 
-/**
- * A duração como a tabela por atendente pinta: `—` para "não medido" (o
- * `null` da média), nunca `0s`.
- */
 export function formatDuration(seconds: number | null): string {
   if (seconds == null) return "—";
   const s = Math.round(seconds);

@@ -1,5 +1,4 @@
 "use client";
-/** O catálogo financeiro na tela. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -41,7 +40,6 @@ export function FinanceCatalog({
   comissaoDisponivel = false,
 }: {
   podeEditar: boolean;
-  /** Regra de comissão é do módulo `financeiro` (#1907): sem ele, a seção some. */
   comissaoDisponivel?: boolean;
 }) {
   const t = useT();
@@ -52,8 +50,6 @@ export function FinanceCatalog({
   const regras = useCatalogo<Rule>("regras_de_comissao", comissaoDisponivel);
   const recorrencias = useCatalogo<Recurrence>("recorrencias");
 
-  // A regra guarda IDs; a lista precisa de nomes. Buscar aqui evita que o
-  // catálogo genérico no servidor tenha de conhecer equipe e agenda.
   const pessoas = useQuery({
     queryKey: ["team", "assignable"],
     queryFn: async () => (await apiClient.get<{ data: Person[] }>("/api/v1/team/assignable")).data,
@@ -78,10 +74,6 @@ export function FinanceCatalog({
     onSuccess: (_d, v) => invalidar(v.tipo),
     onError: showApiError,
   });
-  /*
-   * EDITAR (#2641): a rota PATCH já existia e validava sozinha — quem não a
-   * chamava era a tela, e o item só tinha "Desativar".
-   */
   const editar = useMutation({
     mutationFn: ({
       tipo,
@@ -103,8 +95,6 @@ export function FinanceCatalog({
   const [nomePlano, setNomePlano] = useState("");
   const [direcaoPlano, setDirecaoPlano] = useState<"in" | "out" | "">("");
 
-  // Uma edição por seção, e não uma global: os três formulários são
-  // independentes e podem ficar abertos ao mesmo tempo sem se atropelarem.
   const [editandoConta, setEditandoConta] = useState<string | null>(null);
   const [editandoForma, setEditandoForma] = useState<string | null>(null);
   const [editandoPlano, setEditandoPlano] = useState<string | null>(null);
@@ -234,8 +224,6 @@ export function FinanceCatalog({
               onClick={() => {
                 const nome = nomeForma.trim();
                 if (editandoForma) {
-                  // Na edição a conta vai SEMPRE: omiti-la quando a pessoa
-                  // escolhe "Decidir depois" deixaria a conta antiga no lugar.
                   editar.mutate(
                     {
                       tipo: "formas_de_pagamento",
@@ -269,8 +257,6 @@ export function FinanceCatalog({
           vazio={t("No payment methods registered.")}
           itens={formas.data ?? []}
           rotulo={(f) =>
-            // Sem conta é AVISO, não detalhe: essa forma não consegue fechar
-            // comanda, e quem cadastrou precisa ver isso sem abrir nada.
             `${f.name} → ${nomeDaConta(f.account_id) ?? `⚠️ ${t("no account set")}`}`
           }
           podeEditar={podeEditar}
@@ -393,7 +379,6 @@ export function FinanceCatalog({
   );
 }
 
-/** A LISTA DE ITENS — e o botão que faltava (#2641). */
 function Lista<T extends { id: string }>({
   carregando,
   vazio,
@@ -406,7 +391,6 @@ function Lista<T extends { id: string }>({
   carregando: boolean;
   vazio: string;
   itens: T[];
-  /** O texto da linha, montado por quem conhece a entidade (cada uma tem campos diferentes). */
   rotulo: (item: T) => string;
   podeEditar: boolean;
   aoRemover: (id: string) => void;

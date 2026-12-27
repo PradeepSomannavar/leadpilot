@@ -55,7 +55,6 @@ const formSchema = z.object({
   // (see `onSubmit`): the database requires one, but users need not invent one.
   label: z.string().trim().max(80),
   // Enforce the 8-character minimum in `onSubmit`: a ChatGPT subscription is
-  // the only provider with no key to paste (#2952), so the schema cannot require it.
   api_key: z.string().trim().max(2048),
   /** Only the custom provider has this setting (#1642); show the field when selected. */
   base_url: z.string().trim().max(500),
@@ -78,7 +77,6 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   /** The Jev card opens the dialog with Jev selected; Credentials defaults to Anthropic. */
   providerInicial?: ProviderWithKey;
-  /** Runs after saving so callers outside Credentials can refresh their data. */
   aoSalvar?: () => void;
 }
 
@@ -150,7 +148,6 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
     }
 
     // Only for a custom provider does the operator supply the address,
-    // so verify it before saving.
     if (provider === "custom") {
       setConnection(null);
       const testingToast = toast.loading(t("Testing the connection with the provider…"));
@@ -193,7 +190,6 @@ export function AddCredentialDialog({ open, onOpenChange, providerInicial: initi
       onOpenChange(false);
       onSaved?.();
 
-      // Refetch once after ~3s so the card reflects `validated_at`.
       setTimeout(async () => {
         await qc.invalidateQueries({ queryKey: credentialsListQueryKey });
         const fresh = qc.getQueryData<CredentialRow[]>(credentialsListQueryKey);

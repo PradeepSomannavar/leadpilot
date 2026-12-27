@@ -95,8 +95,6 @@ export const ApiErrorCodes = {
 
 
   sector_name_taken: "sector_name_taken",
-  // POST /api/v1/ai/agents e PATCH .../agents/[id] com nome que a organização já
-  // usa (índice ai_agents_name_unique, composto `(organization_id, name)` …
   agent_name_taken: "agent_name_taken",
   duplicate_external_id: "duplicate_external_id",
   event_gone: "event_gone",

@@ -67,8 +67,6 @@ export function KPICards({ kpis }: KPICardsProps) {
         accent={kpis.conv_pending_10min > 0}
       />
       <KPICard
-        // SEM `t()`, e não é esquecimento: "Alertas WAHA" é nome próprio, e o
-        // espanhol seria idêntico — a entrada no dicionário não mudaria uma …
         label="Alertas WAHA"
         value={kpis.waha_ban_alerts}
         subtitle={t("sessions with issues")}

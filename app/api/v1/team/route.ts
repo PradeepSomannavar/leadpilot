@@ -29,7 +29,6 @@ interface MemberDto extends MembershipRow {
 
 export async function GET(_req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
-  // spec 13 §4: team read é manager+ (viewer/agent = none; nota 7).
   const authz = await requireRole("manager", { requestId, resource: "team" });
   if (!authz.ok) return authz.response;
   const { org: activeOrg } = authz;

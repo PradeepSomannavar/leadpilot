@@ -10,14 +10,10 @@ import { useT } from "@/hooks/i18n/useT";
 import type { OptionalModule } from "@/lib/installation/modules";
 import { destinosDoAdmin } from "@/lib/admin/navigation";
 
-/** Menu do administrador da instalação. */
 
 interface AdminSidebarProps {
   userEmail: string;
-  /** Módulos ligados na instalação: decidem as entradas com `modulo`. Padrão: nenhum. */
   modulosLigados?: readonly OptionalModule[];
-  /** "mobile" = conteúdo desta MESMA navegação dentro do drawer que `AdminShell`
-   * abre abaixo de `lg` — mesmo padrão de `components/shell/Sidebar.tsx`. */
   variant?: "desktop" | "mobile";
 }
 
@@ -25,8 +21,6 @@ export function AdminSidebar({ userEmail, variant = "desktop", modulosLigados = 
   const t = useT();
   const isMobile = variant === "mobile";
   const pathname = usePathname();
-  // Por PROP do servidor, e nunca `branding()`: aquela função lê fontes
-  // diferentes nos dois lados da fronteira (`window.__PUBLIC_ENV__` no …
   const marca = useInstallationBranding();
   const destinos = destinosDoAdmin(modulosLigados);
 

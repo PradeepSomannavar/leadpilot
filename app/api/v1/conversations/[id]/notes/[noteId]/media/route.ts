@@ -34,7 +34,6 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   const supabase = await createClient();
 
   // The conversation must exist in the organization before reading any note,
-  // so a note in another tenant's conversation is not reported as if the …
   const { data: conversation, error: conversationError } = await supabase
     .from("conversations")
     .select("id")

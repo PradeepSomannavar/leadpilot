@@ -1,5 +1,4 @@
 "use client";
-/** A tela dos dias fora da rotina — os que FECHAM e os que ABREM. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -8,10 +7,6 @@ import { Button } from "@/components/ui/button";
 import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 
-/**
- * Os três gestos da tela. Os dois FECHAR mandam `is_unavailable: true`; o que
- * muda entre eles é só a faixa (o dia inteiro ou a que a pessoa escolheu).
- */
 type Modo = "fechar" | "fechar-horas" | "abrir";
 
 type Excecao = {
@@ -25,7 +20,6 @@ type Excecao = {
 
 const DIA_INTEIRO = { start_minute: 0, end_minute: 1440 };
 
-/** Um ano de repetição semanal, e o motivo é o dedo escorregando na data: */
 const TETO_DA_REPETICAO = 53;
 
 function ehDiaInteiro(e: Excecao): boolean {
@@ -40,7 +34,6 @@ function faixa(e: Excecao, t: (s: string) => string): string {
   return `${hhmm(e.start_minute)}–${hhmm(e.end_minute)}`;
 }
 
-/** As datas de uma repetição SEMANAL, da primeira até o limite, inclusive. */
 function datasSemanais(inicio: string, ate: string, teto: number): string[] {
   const fim = new Date(`${ate}T12:00:00Z`).getTime();
   const datas: string[] = [];
@@ -69,10 +62,7 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
   const [resultado, setResultado] = useState<{ criados: number; pulados: number } | null>(null);
 
   const abrindo = modo === "abrir";
-  // Abrir e fechar só algumas horas pedem a faixa; fechar o dia não.
   const comFaixa = modo !== "fechar";
-  // O CHECK do banco é `end_minute > start_minute`; barrar aqui troca um 422 por
-  // um botão que não deixa errar.
   const faixaInvalida = comFaixa && emMinutos(ate) <= emMinutos(de);
 
   const query = useQuery({
@@ -84,20 +74,16 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
   const lista = query.data ?? [];
 
   const invalidar = () => {
-    // A agenda também muda: um dia fechado tira horários da consulta.
     void qc.invalidateQueries({ queryKey: ["agenda"] });
   };
 
   const criar = useMutation({
     mutationFn: async () => {
-      // "Fechar o dia" segue mandando o dia INTEIRO: é o caminho de feriado e
-      // férias, e a regressão mais cara seria um dia de férias virar meio dia.
       const faixa = comFaixa
         ? { start_minute: emMinutos(de), end_minute: emMinutos(ate) }
         : DIA_INTEIRO;
       const alvos = repetirAte ? datasSemanais(data, repetirAte, TETO_DA_REPETICAO) : [data];
 
-      // O QUE JÁ EXISTE É PULADO, e não recusado.
       const jaTem = new Set(
         lista
           .filter((e) => e.is_unavailable === !abrindo)
@@ -107,8 +93,6 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
         (d) => !jaTem.has(`${d}|${faixa.start_minute}|${faixa.end_minute}`),
       );
 
-      // Em série, e não em paralelo: são poucas requisições e o servidor de
-      // quem se auto-hospeda é pequeno.
       for (const dia of novos) {
         await apiClient.post("/api/v1/agenda/excecoes", {
           exception_date: dia,
@@ -228,7 +212,6 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
             />
           </label>
           <Button
-            // Alvo de toque generoso: esta tela também é usada no celular.
             className="min-h-11"
             disabled={!data || criar.isPending || faixaInvalida}
             onClick={() => criar.mutate()}
@@ -240,8 +223,6 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
                 : t("Close this day")}
           </Button>
           {modo === "fechar-horas" ? (
-            // O que acontece com o RESTO do dia é a dúvida de quem fecha só um
-            // pedaço — e a diferença para "abrir", que substitui a jornada.
             <p className="w-full text-sm text-text-muted" data-testid="explica-fechar-horas">
               {t(
                 "During these hours the calendar stops offering time slots, for the team and for the AI. The rest of the day follows the usual working hours.",
@@ -254,8 +235,6 @@ export function BlockedDays({ podeEditar }: { podeEditar: boolean }) {
             </p>
           ) : null}
           {resultado ? (
-            // Dizer QUANTOS, e quantos já existiam, é o que diferencia "repeti
-            // sem querer" de "não aconteceu nada".
             <p className="w-full text-sm text-text-muted" data-testid="resultado-do-lote">
               {`${resultado.criados} ${t("day(s) saved")}`}
               {resultado.pulados > 0 ? ` · ${resultado.pulados} ${t("already existed")}` : ""}

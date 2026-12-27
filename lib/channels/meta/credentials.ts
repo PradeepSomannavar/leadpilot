@@ -36,7 +36,6 @@ export async function metaCredsForPhoneNumberId(
   const { organizationId, phoneNumberId } = lookup;
   if (!organizationId || !phoneNumberId) return null;
 
-  // `organization_id` À MÃO: este client é de service role e bypassa RLS.
   const base = () =>
     admin
       .from("channel_sessions")

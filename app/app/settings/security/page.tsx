@@ -13,17 +13,11 @@ import { translate } from "@/lib/i18n/dicionario";
 
 export const dynamic = "force-dynamic";
 
-/**
- * SEGURANÇA — e, desde esta rodada, o lugar ONDE a verificação em duas etapas
- * se liga e se desliga.
- */
 export default async function SecurityPage() {
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);
   const enrolled = await isMfaEnrolled();
   const dispositivos = enrolled ? await listTrustedDevices(user.id) : [];
-  // Quem tem a verificação ligada e nenhum código de recuperação por usar fica
-  // sem saída se perder o celular — e é o estado de todo mundo depois da 0759 …
   let semCodigos = false;
   if (enrolled) {
     const { count, error } = await createAdminClient()
@@ -43,13 +37,10 @@ export default async function SecurityPage() {
       .eq("id", org.orgId)
       .maybeSingle();
     const cfg = companyPolicy(data?.settings);
-    // O fallback legado mora aqui, e não na leitura: `mfa_required:
     papelMinimo = cfg.papelMinimo ?? (companyRequiresMfa(data?.settings) ? "admin" : "none");
     diasDeCarencia = cfg.diasDeCarencia;
   }
 
-  // A mesma função que o layout usa para decidir o bloqueio — a tela não pode
-  // ter uma segunda noção de "é obrigatório", ou ofereceria desligar o que o …
   const exigencia = await mfaRequirement(org?.role, user.is_platform_admin, user.id, org?.orgId);
   const obrigatorio = exigencia.exige;
   const idioma = user.idioma;

@@ -40,7 +40,6 @@ export async function POST(_req: NextRequest, ctx: RouteCtx): Promise<Response> 
   const { id: messageId } = await ctx.params;
 
   // EFFECT fence of the administrative follow-along: revealing is a trail
-  // write (and hands over content), so `support_readonly` doesn't get past here — the
   const support = await requireSupportWrite();
   if (support) return support;
 

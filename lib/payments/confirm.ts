@@ -36,10 +36,6 @@ export type ConfirmationResult =
 
 export type NoticeReceipt = Receipt & { aviso_token_hash: string };
 
-/**
- * A linha que o aviso diz ser dele — pelo id que veio NA URL, nunca por um dado
- * que outra empresa consiga escrever.
- */
 export async function readNoticeReceipt(
   admin: SupabaseClient,
   provider: string,
@@ -115,7 +111,6 @@ export async function confirmPayment(
     return { ok: false, code: "internal_error", message: "Couldn't mark the payment.", status: 500 };
   }
   if ((updated ?? []).length === 0) {
-    // Outra entrega do MESMO evento ganhou a corrida entre a leitura e a
 
     return { ok: true, efeito: "duplicado", status: "paga" };
   }

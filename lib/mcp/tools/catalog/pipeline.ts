@@ -94,7 +94,6 @@ export const TOOLS_PIPELINE = declareTools([
     oQueToca: "Sales funnel",
     risco: "atencao",
 
-    // da compra é o agente de retenção, não o de aquisição — em "vender" ela …
     pacotes: ["reter"],
   },
 ]);

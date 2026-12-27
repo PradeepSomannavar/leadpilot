@@ -16,7 +16,6 @@ export const googleIdentifiersSchema = z
 
 export type GoogleIdentifiers = z.infer<typeof googleIdentifiersSchema>;
 
-/** Nunca converte um identificador iOS em gclid nem aceita macros não resolvidas. */
 export function readGoogleIdentifiers(value: unknown): GoogleIdentifiers | null {
   const read = googleIdentifiersSchema.safeParse(value);
   return read.success ? read.data : null;

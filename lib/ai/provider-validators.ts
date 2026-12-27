@@ -157,10 +157,6 @@ export async function validateOpenRouterKey(apiKey: string): Promise<ValidationR
   }
 }
 
-/**
- * A DeepSeek é OpenAI-compatível e o `GET /models` dela EXIGE a credencial —
- * diferente do catálogo público da OpenRouter, que responde 200 para qualquer …
- */
 export async function validateDeepSeekKey(apiKey: string): Promise<ValidationResult> {
   try {
     const res = await timedFetch("https://api.deepseek.com/models", {
@@ -202,10 +198,6 @@ export async function validateRequestyKey(apiKey: string): Promise<ValidationRes
   }
 }
 
-/**
- * O Jev (TypeSafe AI) prova a chave pelo `GET /v1/models`, que EXIGE a
- * credencial (medido:
- */
 export async function validateTypeSafeKey(
   apiKey: string,
   origin: JevSource = DEFAULT_SOURCE,
@@ -232,10 +224,6 @@ export async function validateTypeSafeKey(
   }
 }
 
-/**
- * O provedor personalizado (#1642) não tem endpoint canônico: o endereço vem
- * da credencial (`ai_provider_credentials.base_url`) e é ele quem recebe a …
- */
 export async function validateCustomKey(
   apiKey: string,
   baseUrl?: string,

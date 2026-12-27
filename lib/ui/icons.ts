@@ -39,7 +39,6 @@ export {
   // actions
   ArrowBendUpLeft,
   // forward (#2835): mirrored arrow for "Reply" — same family,
-  // same weight, so both bubble gestures read as a pair.
   ArrowBendUpRight,
   // video call (#2440): camera icon, not Video (which is the
   // player window in Phosphor) — same family as DialButton's Phone.

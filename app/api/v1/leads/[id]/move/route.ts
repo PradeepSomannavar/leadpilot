@@ -277,7 +277,6 @@ export async function POST(
     });
   }
 
-  // Re-SELECT so trigger-driven status/closed_at changes are reflected — and
   // only AFTER the activity:
   const { data: fresh } = await supabase
     .from("crm_leads")

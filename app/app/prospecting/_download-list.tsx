@@ -1,8 +1,4 @@
 "use client";
-/**
- * "Baixar lista" do cartão da campanha: as duas listas da mesma rota
- * (`GET /api/v1/prospecting/:id/exportar?quem=`).
- */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
@@ -19,7 +15,6 @@ import type { ListChoice, ListSummary } from "@/lib/prospecting/export";
 
 type Resumo = ListSummary & { truncada?: boolean };
 
-/** Os valores de `?quem=` (`LISTAS` em `lib/prospecting/export.ts`). */
 const SO_AS_NAO_ABORDADAS: ListChoice = "nao_abordadas";
 const TODAS: ListChoice = "todas";
 
@@ -50,7 +45,6 @@ export function DownloadList({ campaignId }: { campaignId: string }) {
     staleTime: 0,
     retry: false,
   });
-  // A contagem que vale agora: a desta abertura, já recebida e sem erro.
   const contagem = !resumo.isFetching && !resumo.isError ? resumo.data : undefined;
   const fora = contagem
     ? Object.values(contagem.fora_da_lista).reduce((soma, n) => soma + n, 0)
@@ -58,8 +52,6 @@ export function DownloadList({ campaignId }: { campaignId: string }) {
 
   function item(quem: ListChoice, rotulo: string, quantas: number | undefined) {
     const texto = quantas === undefined ? rotulo : `${rotulo} (${quantas})`;
-    // Só vira link com a contagem na mão e maior que zero. Lista vazia seria só
-    // o cabeçalho (a rota recusa com 422);
     if (quantas === undefined || quantas === 0)
       return (
         <DropdownMenuItem disabled data-testid={`baixar-lista-${quem}`}>

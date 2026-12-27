@@ -28,10 +28,6 @@ interface ModeloDisponivel {
   oculto?: boolean;
 }
 
-/**
- * O seletor mostra só os modelos não ocultos — MAS sempre inclui o modelo
- * atual do documento, marcado " (desligado)" quando estiver oculto.
- */
 function opcoesVisiveis(
   modelos: ModeloDisponivel[] | null,
   slugAtual: string | null,
@@ -71,12 +67,9 @@ type Traduz = (chave: string) => string;
 
 export interface DocumentCanvasProps {
   propostaId: string;
-  /** manager+ e sem suporte só-leitura — quem a rota PATCH aceita. */
   podeRevisar?: boolean;
   emRascunho?: boolean;
-  /** O editor incrementa quando salva algo que muda o documento (prazo, itens). */
   versao?: number;
-  /** Chamado depois que o PATCH de `/modelo` volta bem — com o slug confirmado. */
   onModeloConfirmado?: (slug: string) => void;
 }
 
@@ -261,7 +254,6 @@ export function DocumentCanvas({ propostaId, podeRevisar = false, emRascunho = f
 
   const secoes = doc.secoes ?? [];
   const camposFaltando = doc.camposFaltando ?? [];
-  // Resposta de rota antiga (sem camposFaltando) ainda conta pelas ocorrências.
   const totalDePendencias = camposFaltando.length > 0 ? camposFaltando.length : (doc.variaveisFaltando ?? []).length;
   const editavel = podeRevisar && emRascunho;
 

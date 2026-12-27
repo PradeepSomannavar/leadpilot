@@ -108,7 +108,6 @@ async function handle(req: NextRequest): Promise<Response> {
 
     try {
             // A test session isn't anyone's connection (#1032): e2e seeds
-            // write to `channel_sessions` and nothing deletes the row, so it remains …
       const sessionRef = resolveSessionRef(s);
       if (isE2ESessionName(sessionRef)) {
         ignoradas++;
@@ -158,7 +157,6 @@ async function handle(req: NextRequest): Promise<Response> {
       }
 
             // An unhealthy connected number (can't receive, restricted sending) doesn't change
-            // status — blocking sending would be worse — so the issue goes to …
       const reason = reasonToWrite(health, s.status_reason);
       if (reason !== undefined) {
         await admin

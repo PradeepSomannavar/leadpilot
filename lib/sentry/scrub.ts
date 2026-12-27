@@ -80,17 +80,11 @@ function deleteCpfAndPhone(excerptLocal: string, profilesOfCountryLocal: boolean
   return profilesOfCountryLocal ? aplicarPadroesDoPerfil(afterChain, "depois") : afterChain;
 }
 
-/** Rotas cujo último segmento é CREDENCIAL, não identificador. */
 const CREDENTIAL_PATH =
   /(\/api\/v1\/webhooks\/[^/?#\s]+\/|\/team\/accept-invite\/)[^/?#\s]+/g;
 
-/** Parâmetro de query (ou de fragmento) que carrega credencial: `token_hash`, `code`… */
 const CREDENTIAL_PARAM = /token|code|secret|password|otp|^sig$/i;
 
-/**
- * A URL carrega credencial: no path (as rotas acima) ou num parâmetro com nome de
- * credencial.
- */
 export function urlWithCredential(input: string): boolean {
   if (input.search(CREDENTIAL_PATH) >= 0) return true;
   let url: URL;

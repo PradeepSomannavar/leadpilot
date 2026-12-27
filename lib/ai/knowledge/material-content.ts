@@ -4,7 +4,6 @@ import { ExtractionError, extractFileText } from "@/lib/ai/rag/ingest/document";
 import { canonicalizeSourceType, type SourceTypeId } from "@/lib/ai/rag/source-types";
 import type { createClient } from "@/lib/supabase/server";
 
-/** O cliente com sessão (RLS) — o mesmo tipo que a rota e a página já usam. */
 type ClientWithSession = Awaited<ReturnType<typeof createClient>>;
 
 
@@ -235,10 +234,6 @@ export function sessionReader(supabase: ClientWithSession): KnowledgeCollectionR
   };
 }
 
-/**
- * Adaptador do TURNO: `pg.Pool` (ou qualquer `Queryable`) com admin — o turno
- * não tem sessão. MESMAS perguntas, mesmo escopo de organização.
- */
 export function poolReader(db: SqlQuery): KnowledgeCollectionReader {
   return {
     async fonte(p) {

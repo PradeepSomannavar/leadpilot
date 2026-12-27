@@ -14,19 +14,10 @@ import { PartnerChannelClient } from "@/components/connections/PartnerChannelCli
 interface Props {
   wahaConfigured: boolean;
   sessionName: string;
-  /**
-   * A volta do canal oficial depende de um valor que mora no `.env` do
-   * servidor, e o instalador NÃO o escreve — então numa instalação recém-feita …
-   */
   oficialPodeReceber: boolean;
-  /**
-   * O exemplo do telefone do pareamento, do país da organização. O onboarding não tem o
-   * `AuthProvider`, então o país vem da página, não do contexto (ausente = o leitor tolerante, o Brasil).
-   */
   telefoneExemplo?: string;
 }
 
-/** COMO a pessoa já usa o número. Vive em `useState` e NUNCA é gravada. */
 type Forma = "qr" | "oficial" | "parceiro";
 
 type Status =
@@ -57,10 +48,6 @@ function isRedirectError(err: unknown): boolean {
   );
 }
 
-/**
- * O estado do pareamento em palavras — nunca o enum do transporte.
- * Cada linha responde "e agora?", que é a pergunta de quem está olhando.
- */
 function rotuloDoEstado(s: Status, t: (texto: string) => string): string {
   switch (s) {
     case "SCAN_QR_CODE":
@@ -93,10 +80,6 @@ function explicacaoDoEstado(s: Status, t: (texto: string) => string): string {
   }
 }
 
-/**
- * Um cartão de escolha — a MESMA forma que o resto do produto já usa
- * (`app/app/settings/atendimento/_form.tsx`):
- */
 function Escolha({
   valor,
   atual,
@@ -136,7 +119,6 @@ function Escolha({
   );
 }
 
-/** Voltar à pergunta. Escolher errado não pode ser uma porta que tranca. */
 function VoltarParaEscolha({ onVoltar }: { onVoltar: () => void }) {
   const t = useT();
   return (
@@ -151,7 +133,6 @@ function VoltarParaEscolha({ onVoltar }: { onVoltar: () => void }) {
   );
 }
 
-/** As duas saídas do passo, iguais nos três ramos. */
 function Saidas({ status, sessionName }: { status: Status; sessionName: string }) {
   const t = useT();
   const [pending, startTransition] = useTransition();
@@ -215,7 +196,6 @@ export function ConnectWhatsappClient({
 
   const status = info.status;
 
-  // 1) Sobe a sessão QUANDO A PESSOA ESCOLHE o código — não ao montar a tela.
   useEffect(() => {
     if (forma !== "qr") return;
     if (!wahaConfigured) return;
@@ -230,7 +210,6 @@ export function ConnectWhatsappClient({
           setInfo(json.data);
           return;
         }
-        // MEDIDO percorrendo o wizard com o serviço de WhatsApp fora do ar:
         setInfo({
           status: "ERROR",
           session: sessionName,
@@ -260,7 +239,6 @@ export function ConnectWhatsappClient({
           setInfo(json.data);
           if (json.data.status === "SCAN_QR_CODE") setQrTick((t) => t + 1);
         }
-        // Falha de leitura durante a espera NÃO é transitória quando se
         // repete:
         if (!res.ok) {
           setInfo((antes) =>
@@ -294,7 +272,6 @@ export function ConnectWhatsappClient({
     });
   }, [status, info.session, t]);
 
-  // Derruba a sessão morta e sobe outra. O polling volta sozinho porque `status`
   // sai de FAILED e o efeito que o observa roda de novo.
   async function restartSession() {
     setBusy(true);
@@ -312,8 +289,6 @@ export function ConnectWhatsappClient({
 
   const showQr = wahaConfigured && status === "SCAN_QR_CODE";
 
-  // A PERGUNTA. Enquanto ninguém respondeu, nada é criado e nada é pedido —
-  // é o único estado em que esta tela não tem efeito colateral nenhum.
   if (forma === null) {
     return (
       <div className="space-y-4 rounded-lg border bg-background p-6">

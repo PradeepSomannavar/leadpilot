@@ -21,7 +21,6 @@ interface Modelo { nome: string; descricao: string | null; sections: Secao[]; se
 
 const VARIAVEL = /\{\{([a-zA-Z0-9_.]+)\}\}/g;
 
-/** O nome legível de uma variável na tela. */
 function RotuloDaVariavel({ caminho, rotulos }: { caminho: string; rotulos: Record<string, string> }) {
   const t = useT();
   const doFunil = rotulos[caminho];
@@ -29,13 +28,11 @@ function RotuloDaVariavel({ caminho, rotulos }: { caminho: string; rotulos: Reco
   return <>{t(variableLabel(caminho))}</>;
 }
 
-/** Variável que o sistema preenche sozinho — nunca é pergunta ao cliente. */
 function ehCalculadaPeloSistema(caminho: string): boolean {
   return (
     caminho.startsWith("investment.") ||
     caminho.startsWith("commercial_terms.") ||
     caminho.startsWith("approval.") ||
-    // `{{lead.<chave>}}` vem do CARD do negócio (#4533), não da conversa.
     caminho === "lead" ||
     caminho.startsWith("lead.") ||
     caminho === "client.name" ||
@@ -54,7 +51,6 @@ export function TemplateEditor({
   camposDoFunil = [],
 }: {
   slug: string;
-  /** Os campos do negócio com o rótulo da empresa (#4533) — lidos no servidor. */
   camposDoFunil?: PipelineFieldForLabel[];
 }) {
   const t = useT();
@@ -95,10 +91,6 @@ export function TemplateEditor({
     return [...achadas];
   }, [modelo]);
 
-  /**
-   * C4 — o que o sistema calcula sozinho não é pergunta ao cliente: sai do
-   * quadro "Este modelo vai pedir ao cliente:".
-   */
   const pedidasAoCliente = useMemo(
     () => variaveisUsadas.filter((v) => !ehCalculadaPeloSistema(v)),
     [variaveisUsadas],

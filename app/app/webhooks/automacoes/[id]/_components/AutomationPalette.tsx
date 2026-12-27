@@ -19,7 +19,6 @@ interface Props {
   variant?: "desktop" | "mobile";
 }
 
-/** A paleta do designer — o mesmo formato da do construtor de follow-up. */
 export function AutomationPalette({ evento, temCondicoes, onAdd, variant = "desktop" }: Props) {
   const t = useT();
   const modulosLigados = useEnabledModules();

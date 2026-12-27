@@ -88,7 +88,6 @@ export async function updateGoogleOAuth(input: GoogleOAuthInput): Promise<Update
     });
   }
 
-  // In the SAME process that renders (a VPS has only one app process), so the
   // new credential is used on the next render without waiting for the 30s TTL.
   invalidateGoogleCredential();
 

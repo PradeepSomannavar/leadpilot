@@ -5,7 +5,6 @@ import { isModuleEnabled } from "@/lib/installation/modules";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AgencyClients } from "./_client";
 export default async function AgencyOrganizationsPage() {
-  // Doc 321: módulo desligado, a tela não existe — a mesma resposta das rotas.
   if (!(await isModuleEnabled(createAdminClient(), "agencias"))) notFound();
   const user = await requireAuth();
   const org = await resolveActiveOrg(user);

@@ -32,10 +32,6 @@ export interface SyncResult {
   ressuscitados: number;
 }
 
-/**
-  * Split from the handler so the test can exercise the RULE without setting up request/auth — the
-  * same pattern as `recover-stuck-messages`.
- */
 export async function syncCatalog(
   admin: ReturnType<typeof createAdminClient>,
   fetchModels: () => Promise<OpenRouterModel[]>,

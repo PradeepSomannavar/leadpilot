@@ -1,5 +1,4 @@
 "use client";
-/** TAREFAS › PLANOS — onde o plano nasce, cresce e morre (#1752). */
 import Link from "next/link";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -76,20 +75,15 @@ export function TaskPlans() {
         )
       ).data,
     onSuccess: () => {
-      // Fechar aqui e não em `guardar`: a mutação é assíncrona, e ler
-      // `isError` logo após `mutate()` mediria o estado do turno ANTERIOR.
       setErro(null);
       setRascunho(null);
       void qc.invalidateQueries({ queryKey: CHAVE_DA_CONSULTA });
     },
-    // O 422 diz QUAL campo passou do teto; "Dados inválidos." sozinho não
     // deixava a pessoa saber o que corrigir.
     onError: (e: Error) =>
       setErro((e instanceof ApiError ? explainPlanRejection(e.details, t) : null) ?? e.message),
   });
 
-  // O PATCH substitui a lista INTEIRA. Sem a lista lida (carregando ou com erro),
-  // `[]` fingiria "não há planos" e salvar apagaria os que existem:
   const listaLida = q.data !== undefined;
   const planos = q.data?.planos ?? [];
 

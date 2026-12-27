@@ -33,7 +33,6 @@ export function canDeferOrSkip(status: string): boolean {
   return (STATUSES_WITH_CLOCK as readonly string[]).includes(status);
 }
 
-// As regras, puras
 
 
 export function remainingWait(nextEvalAt: string | null, now: Date): number {
@@ -119,12 +118,7 @@ export function validateDeferral(iso: string, nowLocal2: Date): DeferralValidati
 
 
 export interface DepsDaIntervencao {
-  /** Client da SESSÃO do humano: a RLS continua valendo sobre o enrollment. */
   supabase: SupabaseClient;
-  /**
-   * Service role, e SÓ para a timeline do negócio. `fn_can_view_lead` pode
-   * esconder do usuário o negócio dono do contato (visibilidade por dono), e …
-   */
   admin: SupabaseClient;
   orgId: string;
   userId: string;

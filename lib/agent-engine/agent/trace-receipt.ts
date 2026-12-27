@@ -28,10 +28,6 @@ const CODES = new Set<string>([
   "AggregateError",
   "AbortError",
   "TimeoutError",
-  /**
-   * O turno ABORTADO grava o `name` do erro que o interrompeu
-   * (`lib/agent-engine/agent/inbound-turn.ts`, o `catch` que marca `status = …
-   */
   "job_settled",
   "JobSettledError",
 ]);
@@ -88,7 +84,6 @@ function uuid(valueLocal3: unknown): string | null {
   return typeof valueLocal3 === "string" && UUID.test(valueLocal3) ? valueLocal3 : null;
 }
 
-/** Identificadores configurados não são mensagens; rejeita prosa, PII e chaves. */
 function identifier(valueLocal4: unknown): string | null {
   if (typeof valueLocal4 !== "string" || !/^[a-z0-9][a-z0-9._:/-]{0,149}$/i.test(valueLocal4)) return null;
   if (/^(?:sk-|AIza|apikey_|github_pat_|gh[pousr]_)/i.test(valueLocal4)) return null;

@@ -1,5 +1,4 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** PATCH /api/v1/demandas/[id] — sets the NEXT STEP for an open request. */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

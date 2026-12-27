@@ -86,7 +86,6 @@ export async function PUT(
 
   const after = [...desiredSectorIds].sort();
 
-  // Nothing changed: this is not a mutation, so it is not audited.
   if (before.join(",") !== after.join(",")) {
     if (desiredSectorIds.length > 0) {
       const now = new Date().toISOString();

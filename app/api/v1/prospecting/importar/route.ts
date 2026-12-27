@@ -23,10 +23,6 @@ const headers = { "Cache-Control": "no-store" };
 /** Number of rejected rows returned in the response; the total is separate. */
 const MAX_REJECTIONS_IN_RESPONSE = 100;
 
-/**
- * POST /api/v1/prospecting/importar — creates a draft campaign from an operator's
- * spreadsheet (.csv or .xlsx). Uses multipart, so it is outside the JSON union for `/api/v1/prospecting`.
- */
 export async function POST(req: NextRequest) {
   const support = await requireSupportWrite();
   if (support) return support;
@@ -38,7 +34,6 @@ export async function POST(req: NextRequest) {
     scope: "mcp:write",
   });
   if (!auth.ok) return auth.response;
-  // The repository guard (`rotas-bearer-aplicam-teto-de-escrita`) requires a limit
   // on every route using `resolveAuthDual`. Tokens are rejected below, but apply
   // the limit first, as in the sibling routes.
   const limitResponse = await tokenWriteLimit(auth, "prospecting", requestId);

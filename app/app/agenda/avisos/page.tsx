@@ -1,4 +1,3 @@
-/** Calendar › **Appointment alert** (`/app/agenda/avisos`). */
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 

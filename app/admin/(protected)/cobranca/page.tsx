@@ -41,10 +41,6 @@ interface ScreenClient {
   };
 }
 
-/**
- * /admin/cobranca (reseller billing spec §9), organized into tabs: Overview
- * (checklist, health, issues), Connection, Dunning schedule, Plans, and Customers.
- */
 export default async function BillingPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const { user } = await requirePlatformAdmin();
   const idioma = normalizeLanguage((user.user_metadata?.locale as string | undefined) ?? null);

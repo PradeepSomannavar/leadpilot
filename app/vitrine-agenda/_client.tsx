@@ -170,8 +170,6 @@ export function CalendarShowcase() {
           visao={visao}
           ancora={ANCHOR}
           agora={ANCHOR}
-          // VITRINE DE DEMONSTRAÇÃO: não há organização por trás destes dados
-          // de mentira, então não há fuso de organização a respeitar.
           fuso={Intl.DateTimeFormat().resolvedOptions().timeZone}
           pessoas={PEOPLE}
           agendamentos={visiveis}

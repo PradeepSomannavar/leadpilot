@@ -87,8 +87,6 @@ export async function listAgentMaterials(
 
 
     if (!row.is_active) continue;
-    // Caminho que não é desta organização nunca é oferecido: a cópia é service
-    // role e não teria RLS para barrar o arquivo alheio.
     if (!materialBelongsToOrganization(row.storage_path, input.tenantId)) continue;
     const typeLocal = materialType(row.storage_path, row.mime);
     if (!typeLocal.ok) continue;
@@ -213,8 +211,6 @@ export async function prepareCompanyMaterial(
     };
   }
 
-  // Defesa em profundidade: a linha é gravável pelo PostgREST e a cópia é por
-  // service role. Caminho de outra organização nunca é copiado nem assinado.
   if (!materialBelongsToOrganization(material.storage_path, input.tenantId)) {
     return {
       ok: false,

@@ -14,7 +14,6 @@ export interface TenantMember {
   is_owner: boolean;
 }
 
-/** Membros de um tenant com o e-mail de login (`GET /api/v1/admin/tenants/[id]/members`). */
 export function useTenantMembers(id: string) {
   return useQuery({
     queryKey: ["admin", "tenant", id, "members"] as const,

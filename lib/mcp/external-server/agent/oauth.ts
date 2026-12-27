@@ -1,7 +1,3 @@
-/**
- * OAuth 2.1 + PKCE de um servidor MCP externo, conforme a especificação de
- * autorização do MCP (2025-06-18):
- */
 import { randomBytes } from "node:crypto";
 
 import { checkResourceAllowed } from "@modelcontextprotocol/sdk/shared/auth-utils.js";
@@ -31,7 +27,6 @@ export class OauthError extends Error {
 }
 
 export interface NetworkOptions {
-  /** JUNTA DE TESTE — substitui o guard anti-SSRF. Produção nunca passa. */
   fetch?: FetchLike;
   timeoutMs?: number;
 }
@@ -90,7 +85,6 @@ async function json(response: Response): Promise<unknown> {
 
 
 
-/** O valor de um parâmetro do `WWW-Authenticate` (`resource_metadata`, `scope`, `error`). */
 export function challengeParameter(challenge: string | null, name: string): string | null {
   if (!challenge) return null;
   const re = new RegExp(`(?:^|[\\s,])${name}\\s*=\\s*(?:"([^"]*)"|([^\\s,]+))`, "i");
@@ -159,7 +153,6 @@ async function firstThatRespond<T>(
   return null;
 }
 
-/** Pergunta ao endpoint MCP, sem token, onde mora o authorization server. */
 async function urlsOfResourceProtected(endpoint: string, options?: NetworkOptions): Promise<string[]> {
   const candidates = candidatesOfResourceProtected(endpoint);
   try {
@@ -234,10 +227,6 @@ export async function discover(
   };
 }
 
-/**
- * Os hosts com que este servidor pode falar: o MCP e os do authorization server
- * descobertos.
- */
 export function serverHosts(endpoint: string, m: OauthMetadata | null): string[] {
   const urls = [endpoint];
   if (m) urls.push(m.authorization_endpoint, m.token_endpoint, m.registration_endpoint ?? "", m.revocation_endpoint ?? "");
@@ -248,7 +237,6 @@ export function serverHosts(endpoint: string, m: OauthMetadata | null): string[]
 
 const ResponseOfRegistrationSchema = z.object({ client_id: z.string().min(1) });
 
-/** Cliente PÚBLICO (`token_endpoint_auth_method: none`) — o PKCE é a prova. */
 export async function registerClient(
   registrationEndpoint: string,
   entry: { redirectUri: string; nomeDoCliente: string; escopos: readonly string[] },
@@ -341,7 +329,6 @@ function bodyAndHeaders(
     "Content-Type": "application/x-www-form-urlencoded",
     Accept: "application/json",
   };
-  // O AS diz que só aceita cliente público (`none`)? Então segredo não sai, nem
 
   const methods = customer.metodos ?? [];
   const acceptsSecret =
@@ -403,7 +390,6 @@ export function exchangeCode(
   );
 }
 
-/** Renova. Sem `refresh_token` novo na resposta, o antigo continua valendo (RFC 6749 §6). */
 export async function refresh(
   customer: OauthClient,
   refreshToken: string,
@@ -414,10 +400,6 @@ export async function refresh(
   return newValues.refreshToken ? newValues : { ...newValues, refreshToken };
 }
 
-/**
- * RFC 7009 — melhor esforço. `true` quando o AS confirmou (200), `false` em
- * qualquer outro desfecho; quem chama apaga o token local de qualquer jeito.
- */
 export async function revoke(
   customer: Omit<OauthClient, "tokenEndpoint"> & { revocationEndpoint: string },
   token: string,

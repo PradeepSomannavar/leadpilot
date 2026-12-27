@@ -1,4 +1,3 @@
-/** Configurações → Distribuição de atendimento (issue #144). */
 import { redirect } from "next/navigation";
 
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
@@ -50,8 +49,6 @@ export default async function CustomerServiceSettingsPage() {
     visibility_mode?: VisibilityMode;
     crm?: unknown;
   };
-  // `.catch(...)`: config antiga ou corrompida no jsonb não pode derrubar a
-  // tela que serve justamente para consertá-la.
   const routing = routingConfigSchema.catch(routingConfigSchema.parse({})).parse(settings.routing ?? {});
   const idioma = user.idioma;
   const channels = await loadChannelRoutingSettings(supabase, activeOrg.orgId);
@@ -62,17 +59,12 @@ export default async function CustomerServiceSettingsPage() {
     nome_ia: assinatura.nomeIa,
     por_agente: assinatura.porAgente,
   };
-  // #2593 — a opção lida pela MESMA régua que o servidor aplica
   // (`telefoneDeFichaVaziaLigado`):
   const telefoneDeFichaVazia = isPhoneForEmptyRecordEnabled({ crm: settings.crm });
-  // #3644 — as duas chaves da regra da venda, lidas pela MESMA régua que o
   // nascimento do lead aplica (`regrasDeCliente`):
   const venda = customerRules({ crm: settings.crm });
-  // #4138 — a sugestão de duplicado pelo nome, lida pela MESMA régua que a rota
   // da varredura aplica (`duplicadosPorNomeLigado`):
   const duplicadosPorNome = isDuplicateDetectionByNameEnabled({ crm: settings.crm });
-  // #4023 — a pesquisa lida pela MESMA régua do encerramento
-  // (`lerOpcaoDaSatisfacao`), e o resultado pela MESMA função da rota …
   const satisfacao = readSatisfactionOption(data?.settings);
   const admin = createAdminClient();
   let resumoDaPesquisa: SatisfactionSummary | null = null;

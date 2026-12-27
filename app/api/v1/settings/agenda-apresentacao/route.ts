@@ -30,7 +30,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   if (presentation != null && (typeof presentation !== "object" || Array.isArray(presentation))) return fail("conflict", t("Check the fields."), 409, { requestId });
   const title = parsed.data.title || null;
   let update = db.from("organizations").update({ settings: { ...current, agenda_presentation: { ...((presentation ?? {}) as Record<string, unknown>), title } } }).eq("id", authz.org.orgId);
-  // Compare-and-swap the entire document so concurrent writes never lose another setting.
   update = settings === null ? update.is("settings", null) : update.filter("settings", "eq", JSON.stringify(settings));
   const saved = await update.select("id").maybeSingle();
   if (saved.error) return fail("internal_error", t("Couldn't save."), 500, { requestId });

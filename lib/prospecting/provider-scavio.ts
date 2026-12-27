@@ -171,10 +171,6 @@ export const scavioProvider: SearchProvider = {
   },
 };
 
-/**
- * A régua de credencial: `GET /api/v1/usage`, que confirma a chave sem gastar
- * crédito — a mesma pergunta que a Apify responde em `users/me`.
- */
 export async function validateScavioCredential(keyLocal4: string): Promise<void> {
   await request(keyLocal4, "/api/v1/usage");
 }

@@ -189,7 +189,6 @@ export function recoverySummaryCopy(
   return { title: SUMMARY_TITLE[reason], body: BODY[reason] };
 }
 
-/** O título do aviso por cliente sem resposta: a conversa é a referência, e o nome do cliente não entra (sem PII). */
 export const UNANSWERED_CUSTOMER_ON_FAILURE_TITLE =
   "Customer wrote during the outage and hasn't had a reply yet";
 

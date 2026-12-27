@@ -45,10 +45,6 @@ export type EnrollmentStatus =
 
 export type EnrollmentOutcome = "converted" | "replied" | "exhausted" | "opted_out" | "handoff";
 
-/**
- * Snapshot of a `followup_enrollments` row — plain data (not tied to any DB
- * client) so both the pg-backed test adapter and a future supabase-js adapter …
- */
 export interface EnrollmentRow {
   service_boundary?: ServiceBoundary | null;
   revision?: number;
@@ -158,10 +154,6 @@ export function recheckDelay(rechecksAlreadyDone: number): number {
   return Math.min(ACTION_RECHECK_MS * 2 ** step, ACTION_RECHECK_MAX_MS);
 }
 
-/**
- * O evento que o turno grava quando o envio foi ADIADO para um instante CONHECIDO
- * — janela fechada (anti-ban, ou a faixa do próprio agente), e não defeito.
- */
 export const ACTION_DEFERRED_EVENT = "action_deferred";
 
 
@@ -400,10 +392,6 @@ export function evaluateCondition(
   return config.combinator === "and" ? results.every(Boolean) : results.some(Boolean);
 }
 
-/**
- * Pure per-node decision. `waitElapsed` is resolved by the engine (via
- * `resolveWaitPhase` against real events) BEFORE calling this — optional so …
- */
 export function processNode(input: {
   node: FlowNode;
   edges: FlowEdge[];
@@ -419,8 +407,6 @@ export function processNode(input: {
    * exists (an entry/recheck happened before).
    */
   actionEnqueued?: boolean;
-  /** action dead-man counter: number of events already accumulated on this action node — used to
-   *  bound rechecks so a turn that never completes routes to `dead` instead of looping forever. */
   actionRecheckCount?: number;
 
   actionCompleted?: boolean;

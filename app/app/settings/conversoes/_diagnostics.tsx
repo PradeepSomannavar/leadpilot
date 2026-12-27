@@ -1,7 +1,3 @@
-/**
- * Aba "Diagnóstico" de Configurações › Conversões (0436): a saúde da
- * integração com o Google Ads em cinco cartões, cada um com o próximo passo.
- */
 import type { DiagnosticItem, Health } from "@/lib/conversions/history";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";

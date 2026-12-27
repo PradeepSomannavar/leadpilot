@@ -73,7 +73,6 @@ export async function updateBranding(
     });
   }
 
-  // In the SAME process that renders (on a VPS there is only one app process), so the
   // change appears on the next render without waiting for the TTL.
   invalidateInstallationBranding();
 

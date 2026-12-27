@@ -279,8 +279,6 @@ export function MessageBubble({
     if (message.sent_via === "external_device") return "Mobile";
     if (message.sent_via === "user" || message.sent_via === "crm") {
       if (viewerUserId != null && message.sent_by_user_id === viewerUserId) return "You";
-      // #4031: com o nome no PAYLOAD (resolvido uma vez por página na rota, que
-      // é quem tem service role), o balão diz QUAL pessoa da equipe falou …
       const nameLocal3 = message.sent_by_user_id
         ? senderFirstName(message.sent_by_user_name)
         : null;

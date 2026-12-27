@@ -9,7 +9,6 @@ export type GoogleCampaignMetadata = NonNullable<AdAttribution["metadadosDaCampa
 export const GOOGLE_METADATA_KEYS = CAMPAIGN_METADATA_KEYS;
 
 
-// sendo rótulo; gclid/gbraid/wbraid identificam o clique, nunca a conta.
 const ALIASES_OF_ID = {
   google_campaign_id: ["google_campaign_id", "campaignid", "campaign_id"],
   google_adgroup_id: ["google_adgroup_id", "adgroupid", "adgroup_id"],
@@ -44,7 +43,6 @@ const account = z
   .regex(/^(?:[0-9]{10}|[0-9]{3}-[0-9]{3}-[0-9]{4})$/)
   .transform((v) => v.replaceAll("-", ""));
 
-/** Mesma lista no clique, na leitura do recibo e na estampa; nunca espalha query_raw. */
 export function normalizeGoogleMetadata(payload: unknown): GoogleCampaignMetadata {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return {};
   const entry = Object.fromEntries(

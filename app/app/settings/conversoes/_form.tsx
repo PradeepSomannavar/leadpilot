@@ -1,6 +1,5 @@
 "use client";
 
-/** O formulário da conexão com a conta de anúncios. */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -16,10 +15,6 @@ import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import type { ConnectionState } from "@/lib/conversions/connection-state";
 
-/**
- * Cada recusa vira uma frase que diz O QUE FAZER. `cifra_indisponivel` é a que
- * mais importa acertar:
- */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the fields: some value is not in the expected format.",
   unauthenticated: "Your session expired. Sign in again.",
@@ -47,8 +42,6 @@ export function ConversionsForm({
   const [codigoDeTeste, setCodigoDeTeste] = useState(estado.testEventCode ?? "");
   const [habilitada, setHabilitada] = useState(estado.habilitada);
 
-  // Ligar sem nunca ter gravado token deixaria a conexão "ativa" e o livro-razão
-  // acumulando `credencial_incompleta` — barrar aqui explica antes de acontecer.
   const podeSalvar = datasetId.trim().length >= 5 && (estado.temToken || token.trim().length >= 20);
 
   function salvar(evento: React.FormEvent) {

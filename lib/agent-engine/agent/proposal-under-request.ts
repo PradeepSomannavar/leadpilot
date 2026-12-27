@@ -17,7 +17,6 @@ export interface HumanRequestSignals {
   readonly tetoDePassosAtingido: boolean;
 }
 
-/** Só stop confirma silêncio normal; filtro/erro não autoriza pedir texto de novo. */
 export function previewContinuesUntilProposal(p: HumanRequestSignals): boolean {
   return (
     p.finishReason === 'stop' &&

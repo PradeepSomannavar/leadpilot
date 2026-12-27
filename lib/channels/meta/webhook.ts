@@ -21,8 +21,6 @@ export function verifyMetaSignature(
   if (something !== "sha256" || !received) return false;
 
   const expected = createHmac("sha256", appSecret).update(rawBody, "utf8").digest("hex");
-  // timingSafeEqual estoura se os tamanhos diferem — comparar antes evita
-  // transformar assinatura malformada em exceção 500.
   if (received.length !== expected.length) return false;
   return timingSafeEqual(Buffer.from(received, "hex"), Buffer.from(expected, "hex"));
 }

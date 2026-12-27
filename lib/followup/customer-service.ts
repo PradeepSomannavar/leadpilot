@@ -296,7 +296,6 @@ ${note}`;
   ].join("\n");
 }
 
-// Banco
 
 
 export type ScriptDb = Pick<pg.Pool, "query">;
@@ -319,10 +318,6 @@ export interface CustomerServiceState {
 
   negocio?: DealLink;
   tentativas: Record<string, number>;
-  /**
-   * Chaves das perguntas que JÁ FORAM FEITAS ao cliente nesta execução (evento
-   * `roteiro_pergunta_feita`).
-   */
   perguntasFeitas: ReadonlySet<string>;
   maxTentativas: number;
   situacao: ChecklistStatus;
@@ -589,10 +584,6 @@ export async function saveResponseOnContact(
   return (r.rowCount ?? 0) > 0;
 }
 
-/**
- * Grava a resposta NO CARD DO VÍNCULO (`crm_leads.custom_fields`) — o que o card
- * da tela, os campos obrigatórios da etapa do funil e as automações por data do …
- */
 export async function saveResponseOnDeal(
   db: ScriptDb,
   args: { organizationId: string; contactId: string; leadId: string; campo: string; valor: string },
@@ -613,7 +604,6 @@ export async function saveResponseOnDeal(
   const recorded = (r.rowCount ?? 0) > 0;
   if (!recorded) return false;
 
-  // A resposta a "quantos km?" pelo WhatsApp cai aqui. Com o km no card
   // e a data de retirada ao lado, a conta do passo 2 (ritmo → marco de 10 mil → …
   try {
     const arming = await scheduleNextReviewFromWorkflow(db, {
@@ -657,10 +647,6 @@ async function recordReply(
   return saveResponseOnDeal(db, { ...args, leadId: args.negocio.leadId });
 }
 
-/**
- * Registra um evento na trilha. Devolve se a linha entrou — com
- * `idempotencyKey`, uma chave repetida não entra (índice único …
- */
 export async function recordScriptEvent(
   db: ScriptDb,
   args: {
@@ -1047,8 +1033,6 @@ interface ActiveScript {
 
 
 function inputAlreadySpent(ativo: ActiveScript, entrada: string | Date): boolean {
-  // ponytail: o node-pg devolve `timestamptz` como Date; `Date.parse(Date)` passa
-  // pelo toString() e perde o milissegundo (entrada e nascimento no mesmo segundo …
   const ms = (v: string | Date) => new Date(v).getTime();
   return ativo.ultimoNascimento !== null && ms(ativo.ultimoNascimento) > ms(entrada);
 }
@@ -1118,10 +1102,6 @@ function bestByStage(
   return candidatesLocal[0] ?? null;
 }
 
-/**
- * O card do contato — a ETAPA em que ele está e a ENTRADA nela (`crm_leads`). O
- * card FECHADO (ganho ou perdido) não conta:
- */
 async function readStageOfCard(
   db: ScriptDb,
   args: { organizationId: string; contactId: string },
@@ -1231,8 +1211,6 @@ export async function startCustomerServiceFlow(
 
   let enrollmentId: string | null;
   try {
-    // `next_eval_at` NULO de propósito: 'coletando' é conduzido pelo turno e
-    // não tem relógio (0394). Omitir a coluna daria o default `now()`.
     const { rows: created } = await db.query<{ id: string }>(
       `insert into followup_enrollments
           (organization_id, pointer_id, version_id, contact_id, conversation_id, current_node_id, status, next_eval_at)

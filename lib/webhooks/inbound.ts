@@ -1,7 +1,3 @@
-/**
- * Parsing do inbound de captação: field_map → lead normalizado + HMAC.
- * Sem I/O — puro, testável. A rota (webhooks/in/[token]) faz o resto.
- */
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 import { normalizePhoneBR } from "@/lib/channels/phone-variants";

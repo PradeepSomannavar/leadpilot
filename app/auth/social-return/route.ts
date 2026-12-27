@@ -1,7 +1,6 @@
 import { outputBranding } from "@/lib/branding/exit";
 import { bridgeResponse } from "@/lib/auth/return-bridge";
 
-// Uma navegação externa de OAuth omite cookies de sessão sob SameSite=Strict.
 const BASE = "/app/connections?aba=sociais";
 
 function destino(params: URLSearchParams): string {

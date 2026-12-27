@@ -1,4 +1,3 @@
-/** Integração de dados → explorador de uma conexão. */
 import { notFound, redirect } from "next/navigation";
 
 import { DataExplorer } from "./_components/DataExplorer";

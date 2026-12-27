@@ -102,7 +102,6 @@ function actorOfResend(m: RowOfMessage): Parameters<typeof sendMessageHandler>[1
   if (m.sent_via === "user") return m.sent_by_user_id ? { type: "user", id: m.sent_by_user_id } : null;
   if (m.sent_via === "ai") {
 
-    // sai a assinatura "por agente", e a nova tentativa não pode trocar quem assina.
     const id = typeof m.metadata?.ai_actor_id === "string" ? m.metadata.ai_actor_id : "agent-engine";
     return { type: "ai_agent", id, role: "manager" };
   }
@@ -199,7 +198,6 @@ export async function handleThrottledRetry(
   if (now < when) return result("retry", "esperando_o_canal", when);
 
   const admin = deps.admin ?? createAdminClient();
-  // ⚠️ Service role: a organização vem do EVENTO, nunca do payload.
   const org = row.organization_id;
   const { data, error } = await admin
     .from("messages")
@@ -270,12 +268,10 @@ export async function handleThrottledRetry(
       },
       body,
     );
-    // `queued` de novo: o canal desacelerou outra vez, e o envio já emitiu o
 
     return result("ok", `reenvio_${sent.status}`);
   } catch (err) {
     if (err instanceof ApiError) {
-      // Recusa ANTES de tocar o canal (contato bloqueado, canal arquivado, janela
 
       await bookFailure(admin, org, m, { codigo: err.code, mensagem: err.message }, lockedAt);
       return result("ok", `recusado_${err.code}`);
@@ -300,7 +296,6 @@ export async function handleThrottledRetry(
 
 export const throttledRetryHandler: EventHandler = {
   key: CONSUMER_KEY,
-  // Reenviar é falar com o cliente: numa organização parada, não.
   naOrgParada: "pula",
   events: [THROTTLED_RETRY_EVENT],
   handle: (row) => handleThrottledRetry(row),

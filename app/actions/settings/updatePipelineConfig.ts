@@ -96,7 +96,6 @@ export async function updatePipelineConfig(
     nextSettings.entrada_do_inbox = parsed.data.entrada_do_inbox;
   }
   // #2995 — the board's cutoff for old closed deals. `0` has meaning ("disabled"),
-  // so the key is saved as received:
   if (parsed.data.ocultar_encerrados_dias !== undefined) {
     nextSettings.ocultar_encerrados_dias = parsed.data.ocultar_encerrados_dias;
   }
@@ -152,7 +151,6 @@ export async function updatePipelineConfig(
       won_reason_required: parsed.data.won_reason_required ?? null,
       reabertura: parsed.data.reabertura ?? null,
       // #4076: the window (or `0` to disable) is an operator decision whose effect
-      // is reopening an existing card, so it is recorded.
       reabrir_perdido_dias: parsed.data.reabrir_perdido_dias ?? null,
       entrada_do_inbox_ativa: parsed.data.entrada_do_inbox?.ativa ?? null,
       // #2995: how many cards the board stops showing is an operator decision —

@@ -82,7 +82,6 @@ async function handle(req: NextRequest): Promise<Response> {
 
   const rows = (contacts ?? []) as ContactRow[];
   // ponytail: per-run cache; 25 contacts at most
-  // It also stores "no session works" (null), so the query isn't repeated.
   const organizationSession = new Map<string, SessionWithState | null>();
   let updated = 0;
   let withoutPicture = 0;
@@ -205,7 +204,6 @@ async function handle(req: NextRequest): Promise<Response> {
       const saved = await stamp(path);
       if (!saved) {
         // The contact was anonymized while we were downloading their picture. The file
-        // was already uploaded, so blocking the write isn't enough:
         await admin.from("storage_redaction_queue").upsert(
           {
             organization_id: c.organization_id,

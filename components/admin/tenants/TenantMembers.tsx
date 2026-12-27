@@ -27,14 +27,9 @@ const EMAIL_VALIDO = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 interface TenantMembersProps {
   organizationId: string;
-  /** Tenant excluído/redigido não tem o que editar. */
   readOnly?: boolean;
 }
 
-/**
- * Quem entra neste tenant, com o e-mail de LOGIN — é aqui que se corrige o
- * endereço de quem se cadastrou errado.
- */
 export function TenantMembers({ organizationId, readOnly = false }: TenantMembersProps) {
   const t = useT();
   const { data, isLoading, isError } = useTenantMembers(organizationId);

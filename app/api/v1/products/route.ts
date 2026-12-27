@@ -108,7 +108,6 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   if (paginado && error?.code === RANGE_PAST_END) {
     // PostgREST returns 416, not an empty list, for a page beyond the last.
-    // Include the total so callers can return to a page that exists.
     let countQuery = supabase
       .from("catalog_products")
       .select("id", { count: "exact", head: true })
@@ -182,10 +181,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   } = parsed.data;
   const urls = fotos ?? [];
 
-  /**
-   * The bucket path is `<org>/<produto>/<uuid>.<ext>`, so the ID must exist
-   * before download. Generate it here and include it in the insert.
-   */
   const productId = urls.length > 0 ? randomUUID() : undefined;
   let caminhos: string[] | undefined;
   if (productId) {

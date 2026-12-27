@@ -3,29 +3,6 @@ import {followUpSendResult} from "../edge/crm/send-ledger";
 import { parseServiceBoundary } from "@/lib/customer-service/fronteira";
 import { requireCurrentServiceBoundary } from "@/lib/customer-service/fronteira-server";
 import { InactiveOrgError } from "@/lib/organization/operante";
-/**
- * Handler do job `followup_turn` (F3-03; blueprint 1.3) — a peça BUILD da
- * continuidade. A F3-01 (cron persistente) dispara e a F3-02 (tool schedule_followup)
- * agenda a promessa; aqui, NO DISPARO, o harness COMPUTA o delta temporal e injeta o
- * bloco de re-entrada ANTES do turno: "passaram N dias desde a última resposta, você
- * prometeu X, motivo Y, a última coisa que o lead disse foi Z". É a lacuna confirmada
- * em OpenClaw/Hermes que transforma continuação fria em retomada natural.
- *
- * Reusa runAgentTurn (F2-09) por inteiro — sessão fresca, loop de tools, checkpoint,
- * veto. A diferença no PROMPT é a abertura: o bloco temporal entra no SUFIXO (messages),
- * DEPOIS do prefixo cacheável (system do playbook + tools — F2-17), então não
- * invalida o cache org-wide. O delta é RELATIVO ao now do run (clock injetável),
- * nunca persistido estático.
- *
- * A outra diferença é o PONTO DE IA: a chamada principal de um job `followup_turn`
- * sai como `followup_turn`, não `agent_turn` (o turno decide pelo `kind` do job, em
- * `executarTurnoDoAgente`). É o que deixa o painel de provedores escolher um modelo
- * só para o follow-up — sem escolha, vale o da versão publicada, como antes — e o
- * que separa o custo dele em `llm_calls`.
- *
- * Ids de envio (conversa + número) vêm da ROW do lead no harness (fonte confiável),
- * NUNCA do payload do modelo — o cron só carrega o snapshot da promessa (F3-02).
- */
 import { z } from 'zod';
 import type pg from 'pg';
 
@@ -309,27 +286,6 @@ async function sendOfFlowClosedIn(pool: pg.Pool, orgId: string, enrollmentId: st
   return rows[0]?.fechado_em ?? null;
 }
 
-/**
- * A resposta do lead ao envio DO FLUXO: a última inbound com texto depois da
- * mensagem que o fluxo mandou — mesmo que o agente ou uma pessoa tenha
- * respondido no meio. "Depois do último outbound de qualquer um"
- * (`lastInboundSinceLastOutbound`) perdia exatamente o caso comum numa
- * organização com agente ativo: o lead responde, o agente responde antes de o
- * job de classificar rodar, e a resposta some — o fluxo saía por "sem resposta"
- * com o cliente tendo respondido.
- *
- * A mensagem do fluxo é o último outbound até `envioFechadoEm` (o passo de envio
- * fecha DEPOIS de a mensagem sair). A POSIÇÃO no histórico decide, não o
- * horário: `sent_at` aqui vem truncado no segundo, e a resposta que chega no
- * mesmo segundo do fechamento continua depois da mensagem na lista.
- *
- * Mídia usa o corpo que o contexto já compõe (transcrição/descrição quando
- * houver); inbound sem texto nenhum não vira pergunta ao modelo.
- *
- * ponytail: se a mensagem do fluxo saiu da janela do histórico (`historyLimit`),
- * vale o horário, no segundo — a resposta que chegou entre o envio e o
- * fechamento do passo fica de fora só nesse caso.
- */
 function replyToSendOfFlow(context: LeadContext, sendClosedIn: Date): LeadContextMessage | null {
   const limit = sendClosedIn.getTime();
   const envio = context.messages.findLastIndex((m) => m.direction === 'outbound' && Date.parse(m.sent_at) <= limit);
@@ -359,11 +315,6 @@ async function idFromReply(
   return rows[0]?.id ?? null;
 }
 
-/**
- * Handler de `followup_turn` para o registry do daemon (main.ts). Resolve os ids de
- * envio da row do lead (nunca do payload) e injeta o bloco temporal no sufixo antes
- * de delegar ao núcleo compartilhado do run (runAgentTurn).
- */
 export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
   return async (job: JobRow, pool: pg.Pool, ctx: { workerId: string }): Promise<void> => {
     const tenantId = job.organization_id;
@@ -407,19 +358,7 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
     }
     const target: ReentrySendTarget = { tenantId, leadId, conversationId: boundary!.conversation_id, channelSessionId: targetRows[0]!.channel_session_id };
 
-    // A INSCRIÇÃO PRECISA ESTAR VIVA ANTES DE QUALQUER EFEITO. O turno já
-    // enfileirado sobrevive ao fluxo: apagar o fluxo pela rota apaga as
-    // inscrições (#1913) e o `cron_jobs` do adiamento para a janela continua de
-    // pé, mas a checagem de atualidade só rodava no `complete` — DEPOIS do
-    // envio. A mensagem de um fluxo apagado saía calada, e o job terminava
-    // `done`. A MESMA régua do caminho inline (`enviarTextoFixoPendente`,
-    // `lib/followup/send-fixed-text.ts`): inscrição existente, no MESMO nó, e
-    // em estado que anda (`active`/`waiting_reply`). Fora disso o turno termina
-    // sem tocar a cadeia; o worker fecha o job como `done` no caminho normal.
     //
-    // `node_id` ausente NÃO é descartado aqui de propósito: payload de fluxo
-    // sem nó é defeito de programação e segue falhando alto em
-    // `runFlowDrivenTurn`, como falhava.
     if (payload.followup_enrollment_id !== undefined && payload.node_id !== undefined) {
 
 
@@ -580,11 +519,6 @@ export function createFollowupTurnHandler(deps: FollowupTurnDeps) {
             next_run_at: nextOpening.toISOString(),
             timezone: fuso,
           });
-          // O adiamento VOLTA para o enrollment, como o da janela anti-ban em
-          // `runFlowDrivenTurn`. Sem isto o motor lê a espera como worker morto:
-          // o dead-man da ação esgota ~11h e marca `dead` um enrollment cujo
-          // envio ia sair na abertura — e o padrão desta faixa (sexta 18h →
-          // segunda 9h) já espera 63h.
           await complete(pool, {
             jobId: job.id,
             jobClaim: claimOfJob(job),
@@ -847,13 +781,6 @@ async function runFlowDrivenTurn(
       }
       return;
     }
-    // #3103 — A JANELA ANTI-BAN DO CANAL, ANTES DO TURNO DA IA. `runAgentTurn`
-    // também adia fora da janela, mas só reagenda o job e lança
-    // `JobSettledError`: o enrollment não fica sabendo, o motor lê a espera
-    // como worker morto e o dead-man (~11h) mata a inscrição com
-    // `action_turn_never_completed` antes da abertura. Medido em produção:
-    // passo de IA enfileirado 21h com janela 9h–18h morria às 8h30. O adiamento
-    // volta para o enrollment como o do texto fixo acima e o da janela própria.
     const openingAntiBan = await openingFromWindowOfTrigger(pool, target, clock(), runLog);
     if (openingAntiBan !== null) {
       await rescheduleReentry(pool, {
@@ -964,11 +891,6 @@ async function runFlowDrivenTurn(
       jev.observar(null);
       throw errorLocal;
     });
-    // O par só leva a saída DEPOIS de ela concluir o passo: se a conclusão cair,
-    // o retry classifica de novo — e pode escolher outra —, e o par tem de ser
-    // com a saída que moveu o fluxo, não com a desta tentativa.
-    // ponytail: a conclusão que o motor descarta calada (o nó já andou por
-    // outro job) ainda observa; o par que fica é o de quem gravou primeiro.
     await complete(pool, { jobId:job.id,jobClaim:claimOfJob(job), organizationId: target.tenantId, enrollmentId, nodeId, result: { kind: 'classified', class: cls } }).catch((errorLocal2: unknown) => {
       jev.observar(null);
       throw errorLocal2;
@@ -1013,13 +935,6 @@ async function runFlowDrivenTurn(
   });
 }
 
-/**
- * Re-entrada DETERMINÍSTICA (F3-04): carrega o template ativo por ponteiro, escolhe a
- * variante do lead (hash — acc2) e a envia SEM LLM. Enviar continua sendo o sink
- * idempotente (F2-06) ATRÁS da cadeia de guardrails (F2-13): STOP/anti-ban/spinning
- * rodam igual ao caminho do agente — só o modelo é pulado ($0). Fora da janela
- * anti-ban o envio é RE-AGENDADO (nunca dropado — acc3).
- */
 async function runDeterministicReentry(
   deps: InboundTurnDeps,
   job: JobRow,
@@ -1250,33 +1165,6 @@ async function windowClosed(pool: pg.Pool, target: ReentrySendTarget, agora: Dat
   return windowState(rowLocal.provider, last, agora).tipo === 'fechada';
 }
 
-/**
- * Envia `body` pela cadeia de guardrails, sem LLM. Distingue aceito, adiado e veto terminal.
- *
- * ─── Por que a camada semântica é PARÂMETRO, e não uma decisão só ───────────
- *
- * Esta função tem dois chamadores, e eles NÃO querem a mesma coisa:
- *
- *  - **texto do fluxo** (`action.mode=text`, `runFlowDrivenTurn`) — é do
- *    operador, e a classificação semântica de promessa exige LLM: ligá-la ali
- *    barrava o 1º outbound de captação de quem não tem BYOK. Passa `false`, e
- *    essa é a decisão original deste PR, mantida com a razão que ela já tinha.
- *
- *  - **re-entrada determinística por TEMPLATE** (`runDeterministicReentry`) —
- *    na `main` ela SEMPRE passou pela camada quando a organização a liga
- *    (`camadaLigada(camadasDaOrg.promessa_semantica, …)`), pelo motivo escrito
- *    lá: "a re-entrada determinística passa pela MESMA cadeia, então tem de
- *    honrar a MESMA preferência. Ler só no inbound deixaria a camada ligada num
- *    caminho e desligada no outro, para a mesma organização."
- *
- * Ao unificar os dois chamadores numa função só, a razão do primeiro passou a
- * valer para o segundo em silêncio — e a escolha que a organização faz na tela
- * virava dado gravado e ignorado pelo motor. `tests/unit/layer-read-in-engine.test.ts`
- * existe exatamente para isso, e o cabeçalho dele conta que uma sabotagem desta
- * linha deixou 13 testes verdes.
- *
- * STOP / anti-ban / spinning / LGPD continuam na cadeia nos DOIS casos.
- */
 async function sendFixedOutbound(
   deps: InboundTurnDeps,
   job: JobRow,
@@ -1287,11 +1175,6 @@ async function sendFixedOutbound(
   body: string,
 
   withLayerSemantic: boolean,
-  /**
-   * Presente = `body` é um modelo APROVADO do canal, já renderizado. A cadeia inteira
-   * continua valendo (stop, LGPD, horário); só o gate da janela de 24 h o deixa
-   * passar, que é o que um modelo aprovado é — como no `send_template` do agente.
-   */
   modelo?: { name: string; language: string; values: Record<string, string> },
 
   mediaLocal?: CaptionedMedia,
@@ -1302,15 +1185,7 @@ async function sendFixedOutbound(
   const runLog = withFields(deps.log, { job_id: job.id, tenant_id: tenantId, lead_id: leadId });
 
   if (await isLeadInHandoff(pool, tenantId, leadId, { conversationId })) {
-    // #3974 — A OPÇÃO POR FLUXO "enviar mesmo com a conversa atribuída".
     //
-    // O dono da conversa (assumir/atribuir) grava `bot_silenced_until =
-    // 'infinity'`, e era aqui que o passo de TEXTO do fluxo morria — mesmo com
-    // `handoff_policy = 'allow'`, porque este veto lê o silêncio, não a política.
-    // A opção vence SÓ a posse: `force_human`, `ai_opt_out`, contato interno,
-    // contato bloqueado e as janelas continuam valendo (os três primeiros pelo
-    // próprio `isLeadInHandoff` + `liberaEnvioComODono`, os demais na cadeia).
-    // O veto da IA não é tocado aqui — este caminho só envia texto de operador.
     const released = await allowSendWithOwner(pool, {
       organizationId: tenantId,
       contactId: leadId,
@@ -1320,10 +1195,6 @@ async function sendFixedOutbound(
           : null,
     });
     if (!released) {
-      // Três causas no MESMO veto (#2353): handoff humano (`force_human`), a marca
-      // permanente "sempre atendimento humano" (`ai_opt_out`) e a etiqueta de
-      // contato interno. O texto nomeia as três — dizer só "opt-out" atribuía a
-      // parada a um motivo que pode não ser o do contato.
       runLog.info(
         'envio fixo pulado — contato silenciado para o envio automático (handoff humano, opt-out de IA ou etiqueta de contato interno)',
         { kind: job.kind },
@@ -1335,15 +1206,6 @@ async function sendFixedOutbound(
     });
   }
 
-  // SEM gate near-dup AQUI (#2996, item 2 — pedido da triagem após medir os
-  // caminhos reais): follow-up de promessa NÃO passa por `sendFixedOutbound` —
-  // ele roda por `runAgentTurn` e cai no `send_message`, cujo gate em memória do
-  // turno (com a janela desde a última inbound) já cobre a re-resposta quase
-  // idêntica. Quem passa por aqui é texto fixo escrito pelo OPERADOR no passo do
-  // fluxo e o modelo da re-entrada: bloquear a 2ª/3ª bolha de um laço com
-  // `{{volta}}` ou a re-resposta de re-entrada sem resposta do lead seria sumir
-  // com o follow-up sem aviso. Se um dia aparecer um caso concreto em que a
-  // trava aqui é necessária, ele vira decisão de produto — não regra implícita.
 
   const context = await getLeadContext(
     pool,
@@ -1541,12 +1403,6 @@ async function countDeferralsByRepetition(
   return Number(rows[0]?.n ?? 0);
 }
 
-/**
- * Próxima abertura da janela de DISPARO do canal quando ela está fechada agora;
- * `null` quando o envio pode sair. É a mesma régua de `runAgentTurn` para a
- * retomada (`janelaDeEnvioAberta(agora, knobs, false)`), lida antes do turno
- * para que o adiamento volte ao enrollment (#3103).
- */
 async function openingFromWindowOfTrigger(
   pool: pg.Pool,
   target: ReentrySendTarget,
@@ -1558,16 +1414,6 @@ async function openingFromWindowOfTrigger(
   return nextWindowOpening(agora, knobs, false);
 }
 
-/**
- * Re-agenda a re-entrada para `at` (próxima janela válida) num cron_job 'at' one-shot
- * (F3-01), reusando o payload de origem (mantém mode='template'). IDEMPOTENTE por job
- * de origem: dois runs do MESMO job (retry pós-crash) criam UM só cron. staggerWindowMs
- * 0 de propósito — o jitter anti-ban já está embutido em `at` (nextAllowedAt do gate),
- * não é um número novo escondido.
- * ponytail: check-then-insert é seguro porque o followup_turn de um lead roda numa lane
- * serializada (F2-03) e o retry é sequencial; se um dia rodar concorrente por lead, vira
- * unique index parcial em (tenant_id, lead_id, payload->>'reschedule_of').
- */
 async function rescheduleReentry(
   pool: pg.Pool,
   input: { tenantId: string; leadId: string; jobId: string; at: Date; payload: Record<string, unknown> },

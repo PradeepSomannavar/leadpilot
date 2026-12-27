@@ -24,7 +24,6 @@ export function CatalogState({ podePreparar: canPrepare }: Props) {
   const reindex = useReindexSource();
 
   // The source is created automatically on the first product sync; `is_active`
-  // false means it was archived, so there is no status to show.
   const source = (sources.data ?? []).find(
     (s) => s.source_type === "catalogo" && s.is_active && s.status !== "archived",
   );

@@ -12,7 +12,6 @@ import { MAX_STAGES, MIN_STAGES, type PipelineProposal } from "@/lib/onboarding/
 import { PACKAGES } from "@/lib/onboarding/pipeline-packages";
 import type { Suggestion } from "@/lib/onboarding/sugerir-pipeline";
 
-/** O quadro proposto, editável antes de existir. */
 export function BoardClient({
   atual,
   sugestao,
@@ -29,8 +28,6 @@ export function BoardClient({
   const [trocando, setTrocando] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  // Coluna sem nome é DESCARTADA por `normalizarProposta` — e descartar em
-  // silêncio o que a pessoa acabou de acrescentar seria a falha calada clássica …
   const semNome = quadro.etapas.some((e) => !e.nome.trim());
 
   function renomear(i: number, nome: string) {
@@ -41,7 +38,6 @@ export function BoardClient({
     setQuadro((q) => ({ ...q, etapas: q.etapas.filter((_, j) => j !== i) }));
   }
 
-  /** A coluna nova entra ANTES da primeira coluna de desfecho, não no fim. */
   function adicionar() {
     setQuadro((q) => {
       const corte = q.etapas.findIndex((e) => e.passo === "won" || e.passo === "lost");
@@ -56,8 +52,6 @@ export function BoardClient({
     const p = PACKAGES.find((x) => x.id === id);
     if (!p) return;
     setQuadro(p.proposta);
-    // A origem acompanha: o resumo do onboarding registra de onde o quadro veio,
-    // e manter "ia" depois de a pessoa escolher outro seria registrar mentira.
     setOrigem("pacote");
     setTrocando(false);
   }
@@ -241,7 +235,6 @@ export function BoardClient({
               fd.set("quadro", JSON.stringify(quadro));
               fd.set("origem", origem);
               const res = await applyBoard(fd);
-              // Sucesso redireciona no servidor; só o desfecho ruim volta.
               if (res && !res.ok) toast.error(res.erro);
             })
           }

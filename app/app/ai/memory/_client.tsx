@@ -289,7 +289,6 @@ export function OrgMemoryClient({
   const versions = data?.versions ?? [];
   const entries = data?.entries ?? [];
   // A refetch can fail too (the route returns 500 if it cannot read the data).
-  // In that case the saved state is unknown, so show the same page warning.
   const allReadsFailed = isError;
   // This prop is a snapshot of read failures from the server render and never updates on its own.
   const refetchSucceeded = isFetchedAfterMount && !isError;

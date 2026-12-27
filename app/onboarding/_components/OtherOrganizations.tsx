@@ -16,7 +16,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { ArrowBendUpLeft, CaretDown } from "@/lib/ui/icons";
 
-/** A VOLTA — o caminho de saída do wizard para quem tem outra organização. */
 export function OtherOrganizations({
   outras,
 }: {
@@ -42,8 +41,6 @@ export function OtherOrganizations({
       }
     });
 
-  // Uma organização só: a escolha já está feita, e um menu de um item é
-  // cerimônia.
   if (outras.length === 1) {
     const unica = outras[0]!;
     return (

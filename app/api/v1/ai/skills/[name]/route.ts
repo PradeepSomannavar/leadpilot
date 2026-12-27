@@ -232,7 +232,6 @@ export async function PUT(
     actorUserId: authUser.id,
     organizationId: org.orgId,
     resourceType: "skill_versions",
-    // `resource_id` is a UUID: here the version HAS an id, so it goes.
     resourceId: versionId,
     requestId,
     metadata: {

@@ -20,7 +20,6 @@ export interface ControlFacts {
   force_human?: boolean | null;
 
   is_group?: boolean | null;
-  /** O contato pediu para não receber mensagens (`contacts.is_blocked`). */
   is_blocked?: boolean | null;
 
   automaticoDaConversa?: boolean;
@@ -179,7 +178,7 @@ export function conversationControl(facts: ControlFacts, now: Date = new Date())
 
           null
       : blocked
-        ? // ANTES de `travado`, de propósito: quando as duas valem, é o opt-out que
+        ? 
 
           "contato_descadastrado"
         : locked
@@ -197,7 +196,6 @@ export function conversationControl(facts: ControlFacts, now: Date = new Date())
   return {
     comando: commandFinal,
     automaticoAtivo: automaticActive,
-    // `bloqueado` ANULA a trava devolvível: veja o comentário de `is_blocked` em
     // `FatosDoComando`.
     travaVigente: (locked || silence.vigente) && !blocked && !group,
     motivo: reason,

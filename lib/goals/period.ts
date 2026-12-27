@@ -30,10 +30,6 @@ function firstDayLocal(year: number, monthZero: number): string {
   );
 }
 
-/**
- * A janela do mês `YYYY-MM`: de `[1º dia 00:00 local, 1º dia do mês seguinte)`.
- * O limite de cima é EXCLUSIVO (`<`), como o resto do produto compara janelas.
- */
 export function monthWindow(month: string): { from: string; to: string } {
   const [yearText, monthText] = month.split("-");
   const year = Number(yearText);

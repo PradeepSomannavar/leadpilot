@@ -200,10 +200,6 @@ export function TestPanel({ agent, draft, published, readOnly, channelSessions }
   const [turns, setTurns] = React.useState<TurnoDoTeste[]>([]);
   const result = turns.length > 0 ? turns[turns.length - 1]!.resultado : null;
 
-  /**
-   * Is this version's number in test mode? The tab test does NOT go through the
-   * channel (it is a dry run), so it responded normally to a number that …
-   */
   const versionChannel =
     channelSessions?.find((c) => c.id === target?.channel_session_id) ?? null;
   const channelAccess = versionChannel?.acessoDaAi ?? null;

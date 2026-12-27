@@ -8,7 +8,6 @@ export interface LeadUnderMeasurement {
   stage_id: string | null;
   stage_changed_at: string | null;
   created_at: string;
-  /** Aceito para a linha chegar inteira; nunca lido por este módulo. */
   last_activity_at?: string | null;
 }
 
@@ -37,10 +36,6 @@ export function stageEntry(lead: LeadUnderMeasurement): string {
   return lead.stage_changed_at ?? lead.created_at;
 }
 
-/**
- * Horas desde a entrada na etapa, arredondadas a zero: um carimbo no futuro
- * (relógio dessincronizado, escrita adiantada) devolve 0, nunca idade negativa. …
- */
 export function hoursInStage(lead: LeadUnderMeasurement, now: Date): number {
   const anchor = new Date(stageEntry(lead)).getTime();
   if (Number.isNaN(anchor)) return 0;

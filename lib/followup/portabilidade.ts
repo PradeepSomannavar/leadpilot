@@ -514,7 +514,6 @@ const LOCALE_OF_ZOD: Record<Idioma, () => { localeError: z.core.$ZodErrorMap }> 
 
 
 export function zodNoIdioma(language: Idioma): { error: z.core.$ZodErrorMap } {
-  // ponytail: locale `pt` do Zod é português de Portugal («Demasiado pequeno»); troque por mapa próprio se alguém tropeçar.
   return { error: LOCALE_OF_ZOD[language]().localeError };
 }
 

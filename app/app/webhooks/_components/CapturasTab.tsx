@@ -39,8 +39,6 @@ const TODAS = "__todas__";
 export const OUTCOME_LABEL: Record<LeadCaptureOutcome, string> = {
   criado: "Became a lead",
   duplicado: "Resend",
-  // `atualizado` (#2316) só aparece em fonte com a opção ligada, e é o único
-  // desfecho em que o envio MUDOU o card que já existia — "Reenvio" mentiria.
   atualizado: "Card updated",
   recusado: "Didn't enter",
 };
@@ -48,12 +46,10 @@ export const OUTCOME_LABEL: Record<LeadCaptureOutcome, string> = {
 const DESFECHO_VARIANTE: Record<LeadCaptureOutcome, "success" | "neutral" | "error"> = {
   criado: "success",
   duplicado: "neutral",
-  // O card recebeu o dado novo: é o meio-termo — deu certo, mas não é lead novo.
   atualizado: "neutral",
   recusado: "error",
 };
 
-/** Data e hora ABSOLUTAS, não "há 3 horas". */
 function quando(iso: string, idioma: string): { data: string; hora: string } {
   const d = new Date(iso);
   return {
@@ -66,7 +62,6 @@ function identidade(row: LeadCaptureRow, t: (texto: string) => string): string {
   return row.captured_name ?? row.captured_phone ?? row.captured_email ?? t("(no identification)");
 }
 
-/** `datetime-local` devolve hora local sem fuso; o filtro é ISO. */
 function paraIso(valor: string): string | undefined {
   if (!valor) return undefined;
   const d = new Date(valor);
@@ -195,8 +190,6 @@ export function LeadCapturesTab() {
           <Skeleton className="h-12 w-full" />
         </div>
       ) : isError ? (
-        // ERRO NÃO É LISTA VAZIA. A versão anterior mostrava "Ninguém preencheu
-        // seus formulários ainda" quando a CONSULTA falhou — a frase mais …
         <div className="flex justify-center pt-10">
           <Card className="max-w-md">
             <CardContent className="space-y-3 pt-6 text-center">
@@ -245,7 +238,6 @@ export function LeadCapturesTab() {
                 {linhas.map((row) => {
                   const w = quando(row.received_at, tagDoIdioma);
                   return (
-                    // A linha continua sendo `row` para quem usa leitor de tela:
                     <TableRow key={row.id} className="cursor-pointer" onClick={() => setAberta(row)}>
                       <TableCell className="max-w-[220px] truncate font-medium">
                         <button

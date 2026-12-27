@@ -1,7 +1,3 @@
-/**
- * Os dois endereços PÚBLICOS do OAuth por contato, derivados da URL pública já
- * configurada na instalação (`NEXT_PUBLIC_APP_URL`) — nunca de cabeçalho da …
- */
 import { env } from "@/lib/env";
 
 export const MCP_CALLBACK_PATH = "/api/v1/mcp-oauth/callback";

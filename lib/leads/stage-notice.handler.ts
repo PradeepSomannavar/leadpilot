@@ -28,7 +28,6 @@ async function handle(row: EventRow): Promise<HandlerResult> {
 
   const admin = createAdminClient();
 
-  // ⚠️ Organização junto do id: o client é service-role e ignora RLS.
   const { data: stage, error } = await admin
     .from("crm_stages")
     .select("name, notify_in_inbox")

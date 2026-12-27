@@ -1,4 +1,3 @@
-/** Aba "Histórico de envios" de Configurações › Conversões (0436). */
 import { formatCentsBRL } from "@/lib/money";
 import {
   PERIODS,
@@ -57,7 +56,6 @@ export function DeliveryHistory({
   linhas: HistoryRow[];
   total: number;
   filtros: HistoryFilters;
-  /** O nome de cada evento de etapa (Google e Meta), para o filtro e a tabela. */
   regras: Pick<GoogleConversionRule, "eventName" | "label">[];
   idioma: Idioma;
 }) {

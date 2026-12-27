@@ -25,7 +25,6 @@ export interface CascadeArgs {
   requestId: string;
 }
 
-/** Enfileira um arquivo para remoção assíncrona em `storage_redaction_queue`. */
 async function enqueueMediaInQueue(
   admin: ReturnType<typeof createAdminClient>,
   target: { organizationId: string; requestId: string; bucket: string; objectPath: string },

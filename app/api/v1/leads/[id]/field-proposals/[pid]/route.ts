@@ -118,7 +118,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   const p = proposal as ReadProposal;
 
   // `expires_at` MATTERS AT DECISION TIME (bug measured in #3415: nothing checked
-  // the column, so an expired proposal could still be decided — and confirming one …
   if (p.status === "pending" && expiredProposal(p, now)) {
     const { data: closed } = await supabase
       .from("lead_field_proposals")

@@ -3,8 +3,6 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { clientIpFromHeaders } from "@/lib/http/customer-ip";
 
-/** Mesma lição de `lib/auth/rate-limit.ts`: sem IP identificável, não conta —
- * um balde global aqui trancaria a landing page da instalação inteira. */
 export function clientIp(req: NextRequest): string | null {
   return clientIpFromHeaders(req.headers);
 }
@@ -17,10 +15,6 @@ export function whatsAppUrl(whatsappE164: string, message: string): string {
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
 
-/**
- * A página de saída para todo caminho que não é o feliz. Sem CSS de marca —
- * é intencionalmente neutra, porque o dono da organização é quem decide como …
- */
 export function exitPage(destination: string | null): NextResponse {
   if (destination) {
     return NextResponse.redirect(destination, { status: 302 });

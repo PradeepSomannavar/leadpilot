@@ -11,10 +11,7 @@ export const metadata: Metadata = { title: "Performance" };
 export default async function MetricsPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
-  // spec 13 §6.1: agent vê as próprias (RLS); a comparação por atendente é manager+.
   const canCompare = !!activeOrg && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager;
-  // `t` local em vez do hook: esta página é componente de SERVIDOR, e lá o
-  // idioma vem resolvido em `user.idioma` (a cadeia pessoa → organização → …
   const idioma = user.idioma;
   const t = (texto: string) => translate(texto, idioma);
 

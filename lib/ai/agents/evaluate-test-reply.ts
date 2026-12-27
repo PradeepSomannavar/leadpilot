@@ -8,7 +8,6 @@ export interface TestReplyEvaluation {
   passou: boolean;
 
   avaliado: boolean;
-  /** Categorias de vazamento detectadas (rótulos nossos, nunca o trecho). */
   categorias: string[];
 
   termos: string[];

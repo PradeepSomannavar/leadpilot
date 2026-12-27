@@ -100,7 +100,6 @@ async function handle(row: EventRow): Promise<HandlerResult> {
     organizationId: row.organization_id,
     leadId,
     contactId: text(dealLocal.contact_id),
-    // O valor SEMPRE do banco, nunca do payload: o payload é forjável (acima).
     valorCents: dealLocal.value_cents,
     descricao: description,
 

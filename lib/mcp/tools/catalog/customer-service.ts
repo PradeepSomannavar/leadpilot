@@ -2,7 +2,6 @@
 import { declareTools } from "./types";
 
 export const TOOLS_CUSTOMER_SERVICE = declareTools([
-  // Medido contra a convenção que JÁ EXISTE, em `RISCOS`
 
   {
     name: "crm_search_contacts",
@@ -35,7 +34,6 @@ export const TOOLS_CUSTOMER_SERVICE = declareTools([
       "Stores the provided data for human review. The company can allow, in Settings › Conversation distribution, filling in an empty phone or an empty name. A name requires a real message from the contact themselves in this conversation; a different pre-existing name and email still wait for confirmation.",
     oQueToca: "Client records",
 
-    // entram na ficha por conta desta ferramenta são o telefone de um cadastro …
     risco: "atencao",
 
     pacotes: ["vender"],

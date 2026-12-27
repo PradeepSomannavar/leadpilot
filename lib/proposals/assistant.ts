@@ -47,10 +47,6 @@ export interface ProposalState {
   briefing: Record<string, unknown>;
 }
 
-/**
- * Aplica uma lista de mudanças JÁ REVISADAS pela pessoa (vindas do POST
- * .../assistant, nunca geradas de novo aqui).
- */
 export function applyChanges(state: ProposalState, changes: readonly Change[]): ProposalState {
   let newValue: ProposalState = { ...state, itens: state.itens.map((it) => ({ ...it })) };
 
@@ -120,7 +116,6 @@ ALWAYS call the propor_mudancas tool, even if the instruction doesn't describe a
   });
 
 
-  // topo é seguro aqui, ao contrário do caso multi-step do turno do agente …
   const call = result.toolCalls?.find((c) => c.toolName === "propor_mudancas");
   if (!call) {
     return { mudancas: [], nao_entendido: "The assistant couldn't interpret this instruction." };

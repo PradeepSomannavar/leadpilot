@@ -58,7 +58,6 @@ export default async function CalendarPage() {
   /** Use the organization's clock, as decided by the product owner (2026-09-20, #1350). */
   const calendarTimeZone = isUsableTimeZone(activeOrg.timezone);
   const { de: start, ate: end } = seedWeek(new Date(), calendarTimeZone);
-  /** Today's date in the organization's time zone, so the client uses the same date. */
   const todayInOrganization = todayInTimeZone(new Date(), calendarTimeZone);
 
   // Use `.eq("organization_id", activeOrg.orgId)` in every query on this page
@@ -110,7 +109,6 @@ export default async function CalendarPage() {
     owners,
   );
 
-  // Find which account is connected. The card never received this prop, so
   // its "Calendar connected" branch was unreachable and it still offered "Connect Google".
   const { data: connections } = await supabase
     .from("calendar_connections")
@@ -162,7 +160,6 @@ export default async function CalendarPage() {
       // Use the same date as the initial query. Otherwise the client uses the
       // browser's `new Date()` and the discrepancy comes back.
       hojeNaOrganizacao={todayInOrganization}
-      // Use the logged-in user from the server so the screen can tell whether
       // the current user owns the calendar.
       usuarioId={user.id}
       // The "Deal dates" layer (#3221) includes only pipelines that declare a
@@ -214,7 +211,6 @@ export default async function CalendarPage() {
           quemSeraAtendido: embeddedContactName(a.contacts),
         })) as AgendamentoDaTela[]
       ).concat(
-        /** Google busy time goes in the same list, with `origem: "google_sync"`. */
         externalBlocks.map((e) => {
           return {
             id: e.id,

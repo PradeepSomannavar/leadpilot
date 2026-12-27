@@ -35,22 +35,16 @@ export interface CardSubscription {
   proximo_vencimento: string | null;
 }
 
-/** `YYYY-MM-DD` do campo de data → fim daquele dia no fuso de quem clicou, em ISO UTC. */
 export function endOfDay(dia: string): string {
   return new Date(`${dia}T23:59:59`).toISOString();
 }
 
-/** A frase de cada recurso que passa do plano; `{n}` é quanto remover. */
 export const OVERAGE_MESSAGE = {
   assentos: "Revoke access for {n} person(s) in Team.",
   canais: "Delete {n} number(s) in Connections.",
 } as const;
 type RecursoExcedente = keyof typeof OVERAGE_MESSAGE;
 
-/**
- * D-4 (spec da cobrança §7e): o 409 `plan_limit_reached` da troca/atribuição
- * traz `details.excedente = { assentos?, canais? }` (Task 25).
- */
 export function whatToRemove(err: unknown): Array<{ recurso: RecursoExcedente; n: number }> {
   if (!(err instanceof ApiError) || err.code !== "plan_limit_reached") return [];
   const excedente = err.details?.excedente;
@@ -61,10 +55,6 @@ export function whatToRemove(err: unknown): Array<{ recurso: RecursoExcedente; n
   });
 }
 
-/**
- * O card Cobrança do painel da empresa (spec da cobrança §7g, §9). Só é montado
- * com a chave ligada (a página decide). Cada botão é uma rota do dono;
- */
 export function BillingCard({
   orgId,
   planos,
@@ -79,9 +69,7 @@ export function BillingCard({
   assinatura: CardSubscription | null;
   suspensaPorCobranca: boolean;
   rotuloAntigo: string | null;
-  /** O link vai criar o cliente no Asaas: o documento de quem paga é obrigatório. */
   pedeDocumento?: boolean;
-  /** CNPJ do cadastro, já conferido e sem máscara: pré-preenche o documento. */
   documentoDoCadastro?: string | null;
 }) {
   const t = useT();
@@ -106,11 +94,9 @@ export function BillingCard({
     setRemover([]);
     try {
       const resultado = await acao();
-      // Toda ação do card pode matar o link aberto (a troca no teste o expira no provedor).
       setLink(null);
       toast.success(typeof sucesso === "string" ? sucesso : sucesso(resultado));
       router.refresh();
-      // O refresh só renova o servidor; ações e banner leem o cache do react-query.
       await queryClient.invalidateQueries({ queryKey: ["admin", "tenant", orgId] });
     } catch (err) {
       const lista = whatToRemove(err);
@@ -121,7 +107,6 @@ export function BillingCard({
     }
   }
 
-  // Fora do `agir`: o toast não entrega o link, e o dono precisa dele na tela para mandar à empresa.
   async function gerarLink() {
     setOcupado(true);
     try {
@@ -266,7 +251,6 @@ export function BillingCard({
               onClick={() =>
                 agir(
                   () => apiClient.patch(base, { plano_id: escolhido }),
-                  // `apiClient` devolve o envelope inteiro (`{ data }`, lib/api/client.ts), não o `data`.
                   (r) =>
                     t(
                       (r as { data?: { plano_agendado_id?: string | null } } | null)?.data?.plano_agendado_id

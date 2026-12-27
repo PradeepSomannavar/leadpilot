@@ -20,10 +20,6 @@ function em(dia: Date, hora: number, minuto: number): string {
 
 const SEG = startOfWeek(ANCHOR, { weekStartsOn: 0 });
 
-/**
- * Uma semana com densidade realista de clínica pequena: cheia em alguns dias,
- * vazia no domingo, com uma ocupação vinda do Google e um cancelado — os três …
- */
 export const APPOINTMENTS: Appointment[] = [
   { id: "c1", titulo: "Initial assessment", quemSeraAtendido: "Marina Alves", responsavelId: "ana", comeca: em(addDays(SEG, 1), 9, 0), termina: em(addDays(SEG, 1), 9, 45), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
   { id: "c2", titulo: "Follow-up", quemSeraAtendido: "Pedro Lima", responsavelId: "bruno", comeca: em(addDays(SEG, 1), 10, 30), termina: em(addDays(SEG, 1), 11, 0), tipo: "Follow-up", origem: "ui", situacao: "confirmed" },
@@ -35,13 +31,10 @@ export const APPOINTMENTS: Appointment[] = [
   { id: "c8", titulo: "Sales meeting", quemSeraAtendido: "Green Store", responsavelId: "clara", comeca: em(addDays(SEG, 4), 11, 0), termina: em(addDays(SEG, 4), 12, 0), tipo: "Call", origem: "ui", situacao: "confirmed" },
   { id: "c9", titulo: "Bloqueado (particular)", responsavelId: "clara", comeca: em(addDays(SEG, 5), 9, 0), termina: em(addDays(SEG, 5), 11, 0), origem: "google_sync", situacao: "confirmed" },
   { id: "c10", titulo: "Consultation", quemSeraAtendido: "Sofia Braga", responsavelId: "davi", comeca: em(addDays(SEG, 5), 13, 30), termina: em(addDays(SEG, 5), 14, 15), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
-  // Um passado JÁ RESOLVIDO, de propósito: sem ele o teste da decisão 17 só
-  // poderia provar que os botões APARECEM, e não que eles somem depois de a …
   { id: "c12", titulo: "Consultation", quemSeraAtendido: "Vera Lins", responsavelId: "bruno", comeca: em(addDays(SEG, 1), 15, 0), termina: em(addDays(SEG, 1), 15, 30), tipo: "Consultation", origem: "ui", situacao: "completed" },
   { id: "c11", titulo: "Encaixe", quemSeraAtendido: "Léo Martins", responsavelId: "ana", comeca: em(ANCHOR, 16, 0), termina: em(ANCHOR, 16, 30), tipo: "Consultation", origem: "ui", situacao: "confirmed" },
 ];
 
-/** Horários livres por dia, para o painel de marcação. */
 export const SLOTS_PER_DAY: Record<string, AvailableSlot[]> = (() => {
   const mapa: Record<string, AvailableSlot[]> = {};
   const grade: Array<[number, number]> = [

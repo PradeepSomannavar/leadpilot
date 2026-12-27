@@ -8,7 +8,6 @@ import { logger } from "@/lib/logger";
 import { OMBUDSMAN_CHANNELS, OMBUDSMAN_STATUSES, type OmbudsmanChannel, type OmbudsmanStatus } from "./record";
 import { isOmbudsmanStatus } from "./transition";
 
-/** Manifestações por página. Constante do servidor, nunca da URL (ver cabeçalho). */
 export const REPORTS_PER_PAGE = 25;
 
 
@@ -36,7 +35,6 @@ export type ReportListResult =
 
 export interface ListDeps {
   supabase: SupabaseClient;
-  /** A organização ATIVA da sessão — nunca de argumento do pedido. */
   organizationId: string;
 }
 
@@ -57,17 +55,12 @@ const rowOfList = z.object({
   created_at: z.string(),
 });
 
-/**
- * O status pedido, ou `null` para "todos". Valor desconhecido NÃO é erro: cai em
- * "todos" (ver cabeçalho). `null` aqui nunca significa "nenhum status".
- */
 export function requestedStatus(raw: unknown): OmbudsmanStatus | null {
   if (typeof raw !== "string") return null;
   const clean = raw.trim();
   return isOmbudsmanStatus(clean) ? clean : null;
 }
 
-/** Uma página da lista da organização. Nunca lança. */
 export async function listReports(
   deps: ListDeps,
   request: ListRequest = {},
@@ -95,7 +88,6 @@ export async function listReports(
     .range(from, until);
 
   if (error) {
-    // Página além da última: lista vazia, não erro (ver cabeçalho).
     if (error.code === RANGE_PAST_END) {
       return {
         ok: true,

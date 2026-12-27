@@ -8,7 +8,6 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"tex
       <textarea
         className={cn(
           "flex min-h-[80px] w-full rounded-sm border border-border bg-bg px-4 py-3",
-          // `text-base md:text-sm` — pelo mesmo motivo do `components/ui/input.tsx`:
           "text-base leading-relaxed text-text placeholder:text-text-muted md:text-sm",
           "transition-[border-color,box-shadow] duration-fast ease-out",
           "hover:border-border-strong",

@@ -19,10 +19,6 @@ export interface VoiceAgentConfig {
   apiKey: string;
 }
 
-/**
- * A chave OpenAI ativa e validada desta org, cadastrada em IA > Credenciais --
- * mesma tabela/decrypt que o resto do produto usa (ver lib/ai/embeddings/key.ts …
- */
 async function resolveVoiceOpenAiKey(organizationId: string): Promise<string> {
   try {
     const admin = createAdminClient();

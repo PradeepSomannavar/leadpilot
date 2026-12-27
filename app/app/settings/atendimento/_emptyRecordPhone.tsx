@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * O INTERRUPTOR DA #2593 (item 1 do CR): o telefone de uma ficha SEM número
- * entra sozinho, ou espera uma pessoa.
- */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -29,7 +25,6 @@ export function EmptyRecordPhone({
 }: {
   ligada: boolean;
   idioma: Idioma;
-  /** Espelha o `admin` que a action cobra. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);

@@ -67,7 +67,6 @@ export async function GET(
     metadata: { incident_id: id },
   });
 
-  // `ok()` já embrulha em `{ data }`. Passar `{ data: shaped }` gerava
   // `{ data: { data:
   return ok(shaped, { requestId });
 }

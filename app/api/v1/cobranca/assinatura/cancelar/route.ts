@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/cobranca/assinatura/cancelar — the company cancels (spec §7f,
- * D-14):
- */
 import { randomUUID } from "node:crypto";
 
 import { fail, ok } from "@/lib/api/wrappers";

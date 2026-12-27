@@ -39,8 +39,6 @@ export async function zernioCredsForAccountId(
   const { organizationId, accountId } = lookup;
   if (!organizationId || !accountId) return null;
 
-  // `organization_id` À MÃO (service role bypassa RLS) e `archived_at is null`
-  // pelo MESMO recorte do índice único `channel_sessions_zernio_account_id_ativo_unique` …
   const base = () =>
     admin
       .from("channel_sessions")

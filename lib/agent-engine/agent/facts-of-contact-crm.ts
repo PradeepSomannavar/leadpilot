@@ -39,7 +39,6 @@ export async function loadContactCrmFacts(
     const tagsLocal = Array.isArray(first.tags) ? first.tags : [];
     return { fatos: buildCrmFacts(rows, tagsLocal), motivo: null };
   } catch {
-    // O erro em si não é registrado aqui: quem chama tem o logger do turno e
 
     return { fatos: EMPTY_FACTS, motivo: 'falha_na_leitura' };
   }

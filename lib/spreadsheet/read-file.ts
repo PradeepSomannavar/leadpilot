@@ -106,7 +106,6 @@ function valueOfCell(attrs: string, body: string, shared: string[]): string {
   if (type === "b") return v === "1" ? "TRUE" : "FALSE";
   if (type === "str" || type === "e" || type === "d") return decodeXml(v);
 
-  // geradores gravam para um CNPJ ou telefone digitado como número.
   const n = Number(v);
   return Number.isFinite(n) ? String(n) : v;
 }
@@ -156,7 +155,6 @@ function parseXlsx(bytes: ArrayBuffer, maxRows: number): Read {
   const matrixLocal: RowRead[] = [];
   let rowNumber = 0;
   for (const [, attrs, body] of tab.matchAll(/<row\b([^>]*?)(?:\/>|>([\s\S]*?)<\/row>)/g)) {
-    // O XLSX pode omitir os registros das linhas em branco. O atributo r é o
 
     const declared = Number(/(?:^|\s)r="(\d+)"/.exec(attrs ?? "")?.[1]);
     rowNumber = declared > rowNumber && declared <= XLSX_MAX_ROW_NUMBER ? declared : rowNumber + 1;

@@ -191,7 +191,6 @@ export function sortCampaigns(
 ): CampaignRow[] {
   const sorted = [...rows];
 
-  // exemplo) cai na PADRÃO — nunca em "ordem de entrada", que é o defeito que …
   const effective: SortCriterion =
     criterion === "mais_antigas" || criterion === "status" ? criterion : DEFAULT_ORDER;
   if (effective === "status") {

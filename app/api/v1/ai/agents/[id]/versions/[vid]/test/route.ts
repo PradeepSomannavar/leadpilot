@@ -34,10 +34,6 @@ const UUID_RX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const GENERIC_MESSAGE =
   "We couldn't run the test. Check the agent's model, credential and materials.";
 
-/**
- * Wire code for a database failure. Declared in `lib/api/errors.ts`: `fail()`
- * accepts any string, so it is only a contract if it is in the list.
- */
 const DATABASE_FAILURE_CODE = "preview_banco_indisponivel";
 
 /**
@@ -210,7 +206,6 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
       final_text: finalText,
       tool_calls: result.proposals,
       ...result,
-      // #4424 — each tool's `erro` is free text from the collector; the screen
       // receives the same closed vocabulary as the trace reader (`codigo()`).
       ferramentas: (result.ferramentas ?? []).map((f) => ({ ...f, erro: readCode(f.erro) })),
       stub: process.env.INTERNAL_AGENT_RUN_STUB === "true",

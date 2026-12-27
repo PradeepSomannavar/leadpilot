@@ -163,8 +163,6 @@ export async function applyCaseTrigger(
 
   // ---- ABRIU ----
   if (passedOfCap(row, deps.clock())) {
-    // Contado, jamais `return` mudo: o invariante 6 do Sistema Vivo proíbe que
-    // um mecanismo desista em silêncio de estado configurável.
     summary.vencidos = armed.length;
     return summary;
   }
@@ -235,7 +233,6 @@ export async function applyCaseTrigger(
   return summary;
 }
 
-// Adapter de produção — `GatilhoCasoDb` sobre o client service-role real.
 
 export function createSupabaseCaseTriggerDb(admin: SupabaseClient): CaseTriggerDb {
   return {

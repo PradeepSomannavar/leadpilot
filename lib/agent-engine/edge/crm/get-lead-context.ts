@@ -67,7 +67,6 @@ export interface LeadContext {
     phone: string | null;
     email: string | null;
     tags: string[];
-    /** contacts.is_blocked lido NESTE turno (fonte da verdade do gate 1). */
     is_blocked: boolean;
 
     is_personal?: boolean;
@@ -84,10 +83,6 @@ export interface LeadContext {
 
 export type LeadContextErrorCode = 'lead_not_found' | 'crm_error' | 'crm_unavailable';
 
-/**
- * Resultado da tool. `ok:false` é a mensagem de ensino pro modelo — pt-br,
- * instrutiva, sem stack e sem credencial.
- */
 export type LeadContextResult =
   | { ok: true; context: LeadContext; tokenCount: number; lgpd: LgpdInput }
   | { ok: false; error: { code: LeadContextErrorCode; message: string } };

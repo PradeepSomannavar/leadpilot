@@ -39,7 +39,6 @@ const receiptSchema = z
 
 export type SchedulingReceipt = z.infer<typeof receiptSchema>;
 
-/** Só o RESULTADO estruturado de uma mutação bem-sucedida; nunca argumentos ou prosa. */
 export function extractSchedulingReceipts(result: unknown): SchedulingReceipt[] {
   const r = z
     .object({
@@ -144,10 +143,6 @@ function projectEvidence(row: BookingRow): SchedulingEvidence {
   };
 }
 
-/**
- * Confere o recibo atual antes da revisão (inclusive replay de idempotência).
- * A leitura usa service role:
- */
 export async function checkSchedulingReceipts(
   db: SupabaseClient,
   scope: ContactScope,

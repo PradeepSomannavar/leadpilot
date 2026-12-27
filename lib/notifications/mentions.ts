@@ -8,7 +8,6 @@ export interface SelectedMention {
   inicio?: number;
 }
 
-/** O token, inteiro, em um lugar só. */
 const RE_MENTION = /@\[([^\]\n]{1,120})\]\(mencao:([^()\s]{1,64})\)/g;
 
 
@@ -56,10 +55,6 @@ export function bodyParts(body: string): BodyPart[] {
   return parts;
 }
 
-/**
- * Grava no texto o que o autocompletar escolheu, trocando `@Ana Lima` (o que
- * a pessoa VÊ no campo) pelo token com o id (o que o banco precisa GRAVAR).
- */
 export function embedMentions(text: string, mentions: readonly SelectedMention[]): string {
   return applyMentions(text, mentions).texto;
 }
@@ -294,7 +289,6 @@ function escapeRegex(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** Os tokens `@algo` do caminho textual legado, sem `@`, em minúsculas. */
 export function mentionTokens(body: string): string[] {
   const hits = body.match(/@[\p{L}\p{N}._-]+/gu) ?? [];
   return hits.map((t) => t.slice(1).toLowerCase());

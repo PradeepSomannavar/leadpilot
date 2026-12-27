@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * O formulário do ENDEREÇO DE CAPTURA — a fatia que faz o ref valer para quem
- * não escreve código.
- */
 
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -32,14 +28,9 @@ const ERRO_EM_PORTUGUES: Record<string, string> = {
 
 const TEXTO_PADRAO = "Hi! I came from the website. [ref:{token}]";
 
-/** As macros de URL da plataforma, no exemplo que a tela manda copiar. */
 const EXEMPLO_DE_PARAMETROS =
   "utm_source=meta&utm_campaign={{campaign.name}}&utm_adset={{adset.name}}&utm_ad={{ad.name}}&utm_placement={{placement}}";
 
-/**
- * A origem da página vence a variável de build: a `NEXT_PUBLIC_APP_URL` é
- * embutida no build e, num self-host em Docker, fica congelada no marcador do …
- */
 const assinarOrigem = () => () => {};
 const origemDoNavegador = () => window.location.origin;
 const origemNoServidor = () => "";
@@ -58,9 +49,7 @@ export function UtmCaptureForm({
   plataforma?: "meta" | "google";
   estado: CaptureState | null;
   idioma: Idioma;
-  /** O apelido da organização na URL — é o `[org]` da rota pública. */
   slug: string;
-  /** Os números que o CRM já conhece, para não obrigar a digitar. */
   numerosConectados: string[];
 }) {
   const t = (texto: string) => translate(texto, idioma);

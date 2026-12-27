@@ -33,10 +33,6 @@ function err(ctx: HandlerCtx, status: number, code: string, message: string): ne
   throw new ApiError(status, code, undefined, ctx.requestId, message);
 }
 
-/**
- * Desfaz com a chave de serviço: o atendente que cadastrou pode não ter
- * permissão de apagar (RLS de delete é de gerente).
- */
 async function undo(
   ctx: HandlerCtx,
   actorUserId: string,

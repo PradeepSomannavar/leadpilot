@@ -205,8 +205,6 @@ export function wrapToolsWithBreaker(tools: ToolSet, opts: ToolBreakerOptions): 
         }
       }
 
-      // ponytail: aviso só anexa em resultado-objeto (toda tool do run devolve
-      // objeto); outro shape passa intocado — anexar mudaria o tipo do resultado.
       if (warnings.length > 0 && typeof result === 'object' && result !== null && !Array.isArray(result)) {
         return { ...(result as Record<string, unknown>), breaker_warning: warnings.join(' ') };
       }

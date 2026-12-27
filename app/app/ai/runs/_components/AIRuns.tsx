@@ -60,8 +60,6 @@ export function AiRuns() {
   const [runSummary, setSummary] = useState<Summary | null>(null);
   const [viewError, setViewError] = useState<string | null>(null);
   const [onlyErrors, setOnlyErrors] = useState(false);
-  // The provider lives in the URL, not in state, so the Jev card can send
-  // people here with the filter already applied ("Ver as decisões do Jev").
   const router = useRouter();
   const pathname = usePathname();
   const parameters = useSearchParams();

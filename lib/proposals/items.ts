@@ -36,7 +36,6 @@ export async function resolveProposalItems(
           motivo: `Product for item "${it.descricao}" not found in this organization's catalog.`,
         };
       }
-      // D11 — nunca converte, recusa. Uma conversão silenciosa mudaria o
 
       if (ofCatalog.moeda !== currencyOfProposal) {
         return {

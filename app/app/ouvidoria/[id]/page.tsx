@@ -16,7 +16,6 @@ import { nextStatuses } from "@/lib/ombudsman/transition";
 
 import { ChangeStatus } from "./_status";
 
-/** O DETALHE DA MANIFESTAÇÃO (#3611, fatia 3) — onde o relato aparece. */
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Ombudsman" };
 
@@ -29,10 +28,6 @@ const CANAL_ROTULO: Record<OmbudsmanChannel, string> = {
   outro: "Other",
 };
 
-/**
- * O rótulo de cada status. A chave é o valor de wire; o VALOR é o texto que
- * passa por `t()` — traduzir `em_analise` daria "em_analise" em qualquer idioma.
- */
 const STATUS_ROTULO: Record<OmbudsmanStatus, string> = {
   recebida: "Received",
   em_analise: "Under review",
@@ -52,7 +47,6 @@ export default async function OmbudsmanReportPage({
 }) {
   const acesso = await ombudsmanAccess();
   if (!acesso.ok) {
-    // Módulo não instalado: a tela não existe nesta instalação (ADR-0002).
     if (acesso.error === "not_found") notFound();
     redirect(acesso.error === "unauthenticated" ? "/login" : "/app");
   }

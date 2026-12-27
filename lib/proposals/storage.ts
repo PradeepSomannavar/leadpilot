@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 const BUCKET = "proposals";
 
-/** Upload + signed URL — mesmo padrão de `workers/lgpd-export-worker.ts` (bucket lgpd-exports). */
 export async function saveProposalPdf(
   admin: SupabaseClient,
   input: { orgId: string; propostaId: string; buffer: Buffer },
@@ -16,7 +15,7 @@ export async function saveProposalPdf(
 
   const { data: signed, error: signedErr } = await admin.storage
     .from(BUCKET)
-    .createSignedUrl(path, 60 * 60 * 24 * 7); // 7 dias — tempo de a mensagem chegar e o canal baixar o arquivo
+    .createSignedUrl(path, 60 * 60 * 24 * 7); 
   if (signedErr || !signed) throw new Error(`proposta_pdf_signed_url_failed: ${signedErr?.message ?? "no_url"}`);
 
   return { path, signedUrl: signed.signedUrl };

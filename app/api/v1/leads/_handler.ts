@@ -162,19 +162,6 @@ async function ownerPatchOrThrow(
   return result.patch;
 }
 
-/**
- * A lead's contact must belong to THIS organization.
- *
- * The `crm_leads_contact_id_fkey` references only `contacts(id)`: it accepts a
- * contact from any company. Every lead writer — UI, MCP, server
- * token, automation, import, inbound webhook, prospecting, clone —
- * goes through `createLeadHandler`/`updateLeadHandler`, so the check belongs here.
- *
- * Same 404 for "doesn't exist" and "belongs to another organization" (pattern from
- * `app/api/v1/agenda/agendamentos/_handler.ts`): the response must not confirm
- * that the id exists elsewhere. It also runs BEFORE the INSERT, so a nonexistent UUID
- * doesn't become a 500 with the FK message.
- */
 async function contactFromOrgOrThrow(supabase: SB, ctx: HandlerCtx, contactId: string): Promise<void> {
   const { data: contact, error: contactError } = await supabase
     .from("contacts")
@@ -388,11 +375,9 @@ export async function listLeadsHandler(
 ): Promise<ListLeadsResult> {
   const limit = Math.min(Math.max(q.limit ?? 50, 1), 100);
   // ⚠️ The organization filter is the FIRST clause, not an optional one among
-  // the following clauses. MCP uses a service-role client, so RLS doesn't apply: without it,
   // the listing exposed deals from EVERY organization in the database to the model.
   //
   // This was the third hole of the same family in this file, and the quietest —
-  // reading doesn't return an error, so nothing broke; the agent just started to "know"
   // things that aren't its own. Pipeline scope built on top of an
   // organization-leaking path would be a locked door in a house without walls.
   let query = supabase
@@ -410,13 +395,11 @@ export async function listLeadsHandler(
   if (q.contact_id) query = query.eq("contact_id", q.contact_id);
   // Personal-contact deals are not listed (spec 21, step 12 — excluded from reads):
   // the SAME id primitive as the inbox list (`conversations/_handler.ts`),
-  // before the limit, so the cursor and `has_more` describe the visible set.
   const pessoais = await personalContactIds(supabase, ctx.organization_id);
   if (pessoais.length > 0) {
     query = query.not("contact_id", "in", `(${pessoais.join(",")})`);
   }
   // #1537 — filter by loss reason and category. Category is NOT a column: it
-  // comes from the pipeline's `settings.lost_reasons`, so find its labels
   // and filter by them. Only LOST deals have a meaningful reason; a
   // category filter alone doesn't force status (someone looking for "Customer" may
   // want any tab), but an open lead has no `lost_reason`.
@@ -532,17 +515,6 @@ export async function createLeadHandler(
     source_metadata?: Record<string, unknown>;
     /** Internal (inbound webhook) — idempotency via uniq_crm_leads_org_source_external. */
     external_id?: string;
-    /**
-     * Internal (inbound webhook) — the SOURCE that created this card (issue #2316,
-     * migration 0683).
-     *
-     *
-     * This stamp answers "who owns this card" so an integration update reaches only the
-     * card from its own source, and it is durable by
-     * design: the `webhook_lead_captures` row is pruned after 365 days. It doesn't come
-     * from the request body — the capture route passes it, having resolved the
-     * source by `path_token`.
-     */
     webhook_source_id?: string | null;
     /**
      * Internal (spreadsheet import). Marks `lead.created` with
@@ -634,7 +606,6 @@ export async function createLeadHandler(
   }
 
   // BOTH rules in this creation read the SAME pipeline `settings` — required fields
-  // (#2295, below) and the value DEFAULT (#2730) — so the row is
   // queried only once. And neither is queried when there's nothing to check: the capture
   // webhook, exempt from both, reads the pipeline only when it has `custom_fields`, because
   // of the option rule below. An inherited value from another deal isn't
@@ -658,13 +629,11 @@ export async function createLeadHandler(
   // ── SELECT-FIELD OPTION (#3508) — incoming value becomes the `value` ─────────
   //
   // SAME rule as the record form (`lib/leads/fields-pesquisaveis`, via
-  // `opcao-do-campo-no-servidor`): matches by `value`, `label`, or alias, ignoring
   // case, accents, and spaces, and stores the option's `value`. A non-match is
   // rejected with 422 `custom_field_value_not_in_list` — except during capture, which
   // passes `manterForaDaLista` (rejecting it would lose the form lead).
   //
   // Deliberately BEFORE the default rule: the next rule must judge what WILL be
-  // stored (`sp`), not the text that arrived (`São Paulo`).
   if (Object.keys(initialSlice).length > 0) {
     const { mudados } = canonicalizePipelineOptions(creationSettings, initialSlice, ctx, options);
     if (Object.keys(mudados).length > 0) {
@@ -710,14 +679,11 @@ export async function createLeadHandler(
   // This handler creates deals for ALL clients (REST `POST
   // /api/v1/leads`, MCP tool `crm_create_lead`, `NewLeadDialog` with
   // `stage_id`, spreadsheet import, `create_or_move_lead` automation — creation
-  // and pipeline transfer — and prospecting), so all paths use the SAME rule function
   // and the SAME 422 rejection with `details.faltando`.
   // The exception is the capture webhook, which passes `exigirCamposDaEtapa: false`
   // (see `opcoes` above).
   //
   // The queried `settings` belong to the DESTINATION pipeline — `input.pipeline_id`, which
-  // the check above just proved owns the stage. `desfecho: null`, as in
-  // clone and resume: creation doesn't close the deal, so `ao_ganhar`/`ao_perder`
   // don't apply here. The value judged by the rule is what the deal WILL have:
   // the body's `custom_fields`.
   //
@@ -801,7 +767,6 @@ export async function createLeadHandler(
   //
   // The extra read happens only when the caller DIDN'T send currency: REST requests with
   // `currency` in the body pass through. Spreadsheet imports and the capture
-  // webhook DON'T send it — they used to hardcode `"BRL"`, so a lead in an organization
   // using euros was created in reais — and come through here. This must not break creation:
   // `moedaDaOrganizacao` falls back to the default and leaves a trace (console.error +
   // Sentry) instead of throwing.
@@ -997,7 +962,6 @@ export async function updateLeadHandler(
   // record page submits the ENTIRE form on every
   // save (#2814), and checking every field would reject a save because of a field the
   // person never touched — the measured case of a field hidden by `mostrar_quando`.
-  // `negocio` scope (#2852): a CONTACT field's value lives in
   // `contacts.custom_fields`, and its default is checked on the contact record.
   // `settingsDoFunil` fails open: unreadable pipeline = empty list = save as today.
   //
@@ -1102,7 +1066,6 @@ export async function updateLeadHandler(
   //
   // PostgREST can't express `custom_fields = custom_fields || $1` — it can only
   // send a ready-made value, which is exactly the value calculated from the stale
-  // read. So the merge moved to where the row lock exists: migration
   // 0502 (`fn_lead_record_fields`), called RIGHT AFTER the `update` below.
   //
   // ⚠️ WHY AFTER, NOT BEFORE: the `update` proves the lead exists and
@@ -1149,7 +1112,6 @@ export async function updateLeadHandler(
 
   // ATOMIC MERGE. `updated` has already proven the lead exists and belongs to the organization,
   // and `ctx.organization_id` comes from a trusted source — never the body. The function
-  // runs with the service key (the only one with EXECUTE), so the organization filter
   // is the `p_org` argument.
   if (input.custom_fields !== undefined) {
     const { data: mesclados, error: annotateError } = await createAdminClient().rpc(
@@ -1233,7 +1195,6 @@ export async function updateLeadHandler(
 
   const a = actorAuditPayload(ctx.actor);
   // WHAT CHANGED, not what was sent: the record form submits the entire form
-  // on every save, so `Object.keys(input)` reported five fields
   // when the person changed one. Details in lib/leads/campos-alterados.ts.
   //
   // `custom_fields` is handled separately because it didn't go through `patch`:
@@ -1276,7 +1237,6 @@ export async function updateLeadHandler(
     actor: ctx.actor,
     // ⚠️ THE REASON NAMES FIELDS, NEVER VALUES. If you came here to
     // make the timeline "more informative" by adding before-and-after values — stop: in
-    // this product the TITLE IS THE CUSTOMER'S NAME ("Carlos — Clínica Vida Odonto"), and
     // `custom_fields` is arbitrary tenant data with no known limit. The
     // reason is RENDERED ON SCREEN and included in captures, exports, and support tickets;
     // §9 prohibits adding PII to logs, reasons, or evidence.
@@ -1292,7 +1252,6 @@ export async function updateLeadHandler(
     // BEFORE-AND-AFTER OF ONLY THE TYPED FIELDS WITHOUT PII goes to the audit since
     // #1755: `value_cents`, `currency`, `owner_user_id`, `owner_agent_id`, and
     // `expected_close_date`, using the allowlist in `lib/leads/values-audit.ts`
-    // — the same `{ antes, depois }` pair already written by `ai.budget_limit_changed`
     // and the from/to values recorded by `lead.moved` in
     // `from_stage_id`/`to_stage_id`.
     //
@@ -1559,7 +1518,6 @@ export async function moveLeadHandler(
   // ── REQUIRED FIELDS (issue #1536) ─────────────────────────────────────────
   //
   // This handler writes stages for ALL clients other than the board
-  // (MCP `crm_move_lead_stage`, automation actions), so it uses the SAME rule as
   // drag, decided by the SAME function: missing fields produce a 422 with
   // `details.faltando`, and the MCP tool returns the message to the model — which asks
   // the customer or hands off to a human instead of moving silently.
@@ -1758,7 +1716,6 @@ export async function moveLeadHandler(
 
   // Wave 3 (CORE 2): the stage change enters the lead lifecycle event bus.
   // It changes the deal's STATE — it passes the test "does this change what someone
-  // does next?" The source stage name comes from crm_stages so the
   // reason is readable ("Moved from Evaluation to Proposal") instead of
   // two UUIDs.
   const { data: fromStage } = await supabase
@@ -1919,26 +1876,6 @@ export interface ResumeLeadInput {
   stage_id?: string;
 }
 
-/**
- * RESUME A LOST DEAL AS A NEW DEAL (issue #1538).
- *
- * This is the destination for the 409 `reabertura_cria_novo`: the closed deal is NOT
- * touched (its status and reason remain), and another lead is created in the SAME
- * pipeline, with the same contact, `source = "retomada"`, and
- * `retomado_de_lead_id` pointing to the original — the column (migration 0425) used
- * to derive "attempts until close." Creation goes through
- * `createLeadHandler`, so `lead.created`, audit, and timeline are the
- * SAME as for a new lead: a resumed deal is not a second-class lead.
- *
- * Serves the `POST /api/v1/leads/{id}/retomar` route and the MCP tool
- * `crm_retomar_lead` — two call sites, one path, like `/move` and
- * `moveLeadHandler`.
- *
- * Requires a CLOSED original (`reabertura_lead_aberto`): resuming an already
- * open deal would duplicate the card already on the board. Pipeline mode does NOT
- * apply here — in `mesmo_registro`, drag decides whether a closed deal reopens;
- * this path is for an intentional new attempt.
- */
 export async function resumeLeadHandler(
   supabase: SB,
   ctx: HandlerCtx,

@@ -1,7 +1,3 @@
-/**
- * /api/v1/admin/tenants/[id]/assinatura — the installation owner decides
- * whether this company pays and which plan it uses (reseller billing spec §7g).
- */
 import { type NextRequest, type NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -158,7 +154,6 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
 
   let deletedRow: { plan_id: string } | null = null;
   if (row) {
-    // Build the DELETE only after reading the provider, so a rejection leaves no pending request.
     let target: { provedor: BillingProvider; clienteId: string } | null = null; // null = row without a provider
     if (row.provider && row.provider_customer_id) {
       let activeSubscriptions: number;
@@ -198,7 +193,6 @@ export async function DELETE(_req: NextRequest, currentRouteHandler: routeHandle
   // when an earlier attempt deleted the row but failed before reactivation.
   const reactivation = await reactivateIfSuspendedForBilling(admin, org, actor);
   if (!reactivation) {
-    // As in PR 2: the row is already deleted, so this successful mutation must
     // be audited here or the company's former plan is lost on retry.
     if (deletedRow) auditar(a, "cobranca.isencao_definida", { plano_id: deletedRow.plan_id, reativada: false });
     return fail("internal_error", "The company's reactivation failed. Try again.", 500, { requestId });

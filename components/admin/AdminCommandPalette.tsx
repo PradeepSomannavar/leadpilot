@@ -6,7 +6,6 @@ import { useT } from "@/hooks/i18n/useT";
 import { ADMIN_GROUPS, destinosDoAdmin } from "@/lib/admin/navigation";
 import type { OptionalModule } from "@/lib/installation/modules";
 
-/** Paleta de navegação (⌘K) do PAINEL DO ADMINISTRADOR. */
 export function AdminCommandPalette({
   open,
   onOpenChange,
@@ -14,7 +13,6 @@ export function AdminCommandPalette({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Entradas com `modulo` só aparecem com ele ligado. Padrão: nenhum. */
   modulosLigados?: readonly OptionalModule[];
 }) {
   const t = useT();

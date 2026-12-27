@@ -18,7 +18,6 @@ export interface CountPrefixTokensInput {
 
   baseUrl?: string | undefined;
   timeoutMs?: number | undefined;
-  /** logger do evento de segurança de egress bloqueado (F4-03; opcional). */
   log?: Logger | undefined;
 
   esquemaSemPadrao?: boolean | undefined;
@@ -38,8 +37,6 @@ async function countTokens(
   body: Record<string, unknown>,
 ): Promise<number> {
   const base = input.baseUrl ?? 'https://api.anthropic.com';
-  // Egress só pelo cliente único com allowlist (F4-03): o único destino legítimo é o
-  // endpoint do provedor configurado (base) — qualquer outro host falha closed.
   const res = await allowlistedFetch(
     `${base}/v1/messages/count_tokens`,
     {
@@ -55,7 +52,6 @@ async function countTokens(
     { allowlist: buildAllowlist([base]), ...(input.log ? { log: input.log } : {}) },
   );
   if (!res.ok) {
-    // corpo de erro da API não carrega credencial; o header (com a chave) nunca ecoa
     const detail = (await res.text()).slice(0, 300);
     throw new Error(`count_tokens falhou (HTTP ${res.status}): ${detail}`);
   }

@@ -107,10 +107,6 @@ export function applyReminderTemplate(messageTemplate: string, parts: Record<str
   });
 }
 
-/**
-  * Reminder placeholders — shared by free text and the approved template
-  * (`lib/calendar/reminder-by-template.ts`), so both outputs give the same day …
- */
 export function reminderParts(input: {
   nomeDoContato: string | null;
   titulo: string;
@@ -391,7 +387,6 @@ async function handle(req: NextRequest): Promise<Response> {
       extras: appointmentType.reminder_extra_offsets_minutes,
       jaEnviados: linha.reminder_sent_offsets_minutes,
       criadoEm: linha.created_at ? new Date(linha.created_at) : null,
-            // Rescheduling rule (#2230): null means never rescheduled, so use
             // `created_at` — this route makes no decision, it just passes both timestamps.
       remarcadoEm: linha.starts_at_marked_at ? new Date(linha.starts_at_marked_at) : null,
             // Last send-stamp time (#2243): without it, clearing steps from the
@@ -584,7 +579,6 @@ async function handle(req: NextRequest): Promise<Response> {
     }
   }
 
-    // A run that notified nobody is NOT a mutation, so it isn't audited — the rule is in
     // CLAUDE.md §Audit log, and `tests/unit/cron-audita-only-when-ha-effect.test.ts` …
   if (enviados > 0) {
     await audit({

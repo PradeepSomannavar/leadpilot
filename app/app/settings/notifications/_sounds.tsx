@@ -1,8 +1,4 @@
 "use client";
-/**
- * Os sons dos avisos da Central — a etapa que avisa e o pedido de pessoa.
- * Ver `lib/notifications/org-sounds.ts` e `app/api/v1/settings/sons`.
- */
 import * as React from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";

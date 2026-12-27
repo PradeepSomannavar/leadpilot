@@ -1,4 +1,3 @@
-/** POST /api/v1/ai/cases/alerta/teste — "send test alert". */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

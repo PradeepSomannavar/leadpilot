@@ -11,7 +11,6 @@ import { apiClient } from "@/lib/api/client";
 
 type Chaves = { apresentacao: boolean; capacidade: boolean };
 
-/** As chaves do catálogo que valem para a empresa inteira e nascem desligadas: */
 export function CompanyCatalogForm({ inicial }: { inicial: Chaves }) {
   const t = useT();
   const [salvo, setSalvo] = useState(inicial);

@@ -7,7 +7,6 @@ import { useT } from "@/hooks/i18n/useT";
 import { NODE_VISUALS, describeNodeConfig } from "./nodeVisuals";
 import { NodeCard } from "./NodeCard";
 
-/** O nó `internal_task` no canvas (#1540). */
 export function InternalTaskNode({ id, data, selected }: NodeProps<RFNode>) {
   const t = useT();
   return (

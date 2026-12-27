@@ -28,8 +28,6 @@ const BLOCKER_LABEL: Record<PresentationBlocker, string> = {
   physical_limit_exceeded: "The estimated physical message limit was exceeded.",
 };
 
-// A API pública confirma a existência do áudio sem expor o path privado. O
-// planner precisa apenas de uma referência opaca para montar a sequência;
 const AUDIO_REFERENCE_FOR_PREVIEW = "preview/catalog-presentation.ogg";
 
 function messageFrom(response: unknown, fallback: string): string {
@@ -127,7 +125,6 @@ export function CatalogProductAiPresentation({
         return (
           <div className="flex items-center gap-2">
             {url ? (
-              // URL privada assinada pela página; não entra no build do Next Image.
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={url}

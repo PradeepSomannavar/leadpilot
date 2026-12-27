@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/cobranca/assinatura/sincronizar — "I already paid" and the checkout
- * return (`?voltou=1`), spec §7b.4 and §7d.5.
- */
 import { randomUUID } from "node:crypto";
 
 import { checkRateLimit } from "@/lib/ai/dispatcher/rate-limit";

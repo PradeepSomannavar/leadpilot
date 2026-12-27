@@ -140,7 +140,6 @@ async function emitNoteMentions(input: {
   fromUserId: string;
 }): Promise<void> {
   // TWO paths, and their order matters: STRUCTURAL mentions (saved by the
-  // #2372 autocomplete) carry the ID in the body, so they do not depend on …
   const structuralMentions = new Set(structuredMentionIds(input.body));
   const textMentions = mentionTokens(input.body);
   if (structuralMentions.size === 0 && textMentions.length === 0) return;
@@ -172,7 +171,6 @@ async function emitNoteMentions(input: {
 
   await Promise.all(
     memberIds.map(async (userId) => {
-      // Structural: `userId` came from this organization's membership, so the
       // ID in the body can only refer to someone here — no auth lookup or name check …
       if (structuralMentions.has(userId.toLowerCase())) {
         await emit(userId);

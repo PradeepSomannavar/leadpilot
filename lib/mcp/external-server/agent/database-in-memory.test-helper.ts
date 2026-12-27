@@ -1,7 +1,3 @@
-/**
- * Um PostgREST de mentira, em memória, com o pedaço do query builder do
- * `@supabase/supabase-js` que o OAuth por contato usa — para os testes de …
- */
 import { randomUUID } from "node:crypto";
 
 type Row = Record<string, unknown>;

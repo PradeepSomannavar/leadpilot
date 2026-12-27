@@ -79,7 +79,6 @@ export async function GET(
       .order("id", { ascending: false })
       .limit(FETCH);
   // #4324 — the owning ORGANIZATION, alongside the axis. `contact_id` and `lead_id`
-  // are unique per installation, so this filter does not change what an installation …
     q = q.eq("organization_id", contactRow.organization_id);
     if (Array.isArray(values)) q = q.in(column, values);
     else q = q.eq(column, values);

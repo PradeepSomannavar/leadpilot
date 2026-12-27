@@ -41,7 +41,6 @@ const CANAL_ROTULO: Record<OmbudsmanChannel, string> = {
   outro: "Other",
 };
 
-/** A data como a pessoa lê. Data inválida não derruba a lista: mostra o cru. */
 function dataLegivel(iso: string, idioma: Idioma): string {
   const data = new Date(iso);
   if (Number.isNaN(data.getTime())) return iso;
@@ -71,7 +70,6 @@ export function OmbudsmanReportsTable({
   temMais: boolean;
   statusFiltro: OmbudsmanStatus | null;
   idioma: Idioma;
-  /** `true` quando a leitura falhou — a lista vazia seria uma mentira. */
   erro?: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);

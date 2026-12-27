@@ -9,10 +9,6 @@ export interface DeliveryFailure {
   conversation_id: string | null;
 
   contact_id: string | null;
-  /**
-   * O contato em forma que o sistema de fora já conhece (o telefone), porque a
-   * primeira pergunta de quem recebe o aviso é "de quem era?" — e o nosso uuid …
-   */
   contact: string | null;
   sent_via: string | null;
 
@@ -26,10 +22,6 @@ export type ContactEmbed =
   | null
   | undefined;
 
-/**
- * O telefone do embed N:1 do contato. Em tempo de execução o PostgREST devolve
- * OBJETO (a FK aponta para uma linha só), mas a tipagem gerada diz lista — ler …
- */
 export function embedPhone(embed: ContactEmbed): string | null {
   const contact = Array.isArray(embed) ? embed[0] : embed;
   return contact?.phone_number ?? null;
@@ -43,7 +35,6 @@ export interface EmitFailureArgs {
   requestId?: string;
 }
 
-/** Emite `message.failed` (entity_kind `message`) — nunca lança. */
 export async function emitDeliveryFailure(
   admin: SupabaseClient,
   args: EmitFailureArgs,

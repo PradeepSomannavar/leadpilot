@@ -22,22 +22,15 @@ export async function GET(
     return new NextResponse("unknown template", { status: 404 });
   }
 
-  // `null` = camada da INSTALAÇÃO. Confirmar conta e redefinir senha acontecem
-  // quando ainda não há organização a que atribuir a pessoa — e mesmo quando há …
   const marca = await outputBranding(null);
 
-  // O idioma do molde é o da INSTALAÇÃO (`APP_LOCALE`): o GoTrue busca este
-  // endereço sozinho, sem sessão e sem saber de qual organização é a pessoa …
   const idioma = installationLanguage();
 
   return new NextResponse(buildAccessTemplate(modelo as AccessTemplate, marca, idioma), {
     status: 200,
     headers: {
       "content-type": "text/html; charset=utf-8",
-      // Curto de propósito: o GoTrue já tem cache próprio de 10 min, e este
-      // teto evita que uma troca de marca demore mais que isso para aparecer.
       "cache-control": "public, max-age=300",
-      // O molde não é página do produto e não deve ser indexado nem seguido.
       "x-robots-tag": "noindex, nofollow",
     },
   });

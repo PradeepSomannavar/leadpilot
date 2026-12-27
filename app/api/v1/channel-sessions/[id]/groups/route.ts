@@ -39,7 +39,6 @@ const STATUS: Record<GroupError["code"], number> = {
   canal_sem_grupos: 409,
   filtro_nao_confirmado: 502,
   // #2729 — the AI setting exists only for a group that is already ON: without a queue row there is no
-  // message of ours in the inbox, so there is nothing for the AI to reply to.
   grupo_desligado: 409,
 };
 

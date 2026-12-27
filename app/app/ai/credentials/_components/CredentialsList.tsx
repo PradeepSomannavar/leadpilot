@@ -40,7 +40,6 @@ interface Props {
   instalacaoTemIa?: boolean;
 }
 
-// Get labels and order from the lists so a new provider appears automatically
 // without adding it in three places.
 const PROVIDER_LABELS: Record<string, string> = Object.fromEntries([
   ...PROVIDERS_WITH_KEYS.map((p) => [p.id, p.rotulo]),
@@ -92,7 +91,6 @@ export function CredentialsList({
     !installationHasAi &&
     credentials.some((c) => isDecisionProvider(c.provider)) &&
     // A rejected conversation key cannot serve anyone, but a key still being
-    // tested counts so the warning does not flash just after a key is pasted.
     !credentials.some(
       (c) => c.is_active && isSupportedProvider(c.provider) && credentialStatus(c) !== "invalid",
     );

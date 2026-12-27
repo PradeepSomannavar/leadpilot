@@ -44,7 +44,6 @@ export interface LoopDeps {
 
 export const LOOP_LOADED_MARKER = 'event-log drain: loop loaded';
 
-/** Estado do laço para quem pergunta de fora — hoje, o `/healthz` do worker. */
 export interface EventLogLoopReadiness {
 
   carregado: boolean;
@@ -59,10 +58,6 @@ let readiness: EventLogLoopReadiness = {
   motivo: STILL_NOT_ATTEMPTED,
 };
 
-/**
- * Cópia do estado. Nunca lança: o `/healthz` não pode ser o motivo de o worker
- * cair — quem está degradado não ganha o direito de derrubar o resto.
- */
 export function eventLogLoopReadiness(): EventLogLoopReadiness {
   return { carregado: readiness.carregado, motivo: readiness.motivo };
 }
@@ -86,8 +81,6 @@ export async function loadLoopDeps(log: Logger): Promise<Deps | null> {
     ensureHandlersRegistered();
 
     const deps: Deps = { drainEventLog, admin: adminForNotice };
-    // A prontidão sai ANTES de resolver o aviso antigo: ela depende só das deps,
-    // e o round-trip até a Central não pode deixar o /healthz dizendo …
     readiness = { carregado: true, motivo: null };
     log.info(LOOP_LOADED_MARKER, { carregado: true });
     await syncEventLogLoopNotice(adminForNotice, 'saudavel', log);
@@ -172,7 +165,6 @@ export async function runEventLogDrainLoop(
 
 
   let roundsIdleLocal3 = 0;
-  // `-Infinity` = o PRIMEIRO tick sempre varre `processing` preso;
   let lastScanMs = Number.NEGATIVE_INFINITY;
   const inCapAFromOf = roundsUntilCap(knobs);
   const empty: DrainSummary = { scanned: 0, done: 0, retried: 0, failed: 0, dead: 0 };

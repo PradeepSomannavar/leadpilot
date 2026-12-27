@@ -21,7 +21,6 @@ export interface PeriodPortion {
 
 
 export interface CurrencyBucket {
-  /** `null` = a organização não declarou moeda e o negócio também não. */
   moeda: string | null;
   unico_centavos: number;
   recorrente_mensal_centavos: number;
@@ -66,7 +65,6 @@ function wonInWindow(deal: DealWithValue, from: number, until: number): boolean 
 export function splitPeriodValues(entry: {
   negocios: readonly DealWithValue[];
   janela: { from: string; to: string };
-  /** Moeda da organização: reserva quando o negócio não traz a própria. */
   moedaDaOrganizacao?: string | null;
 
   truncado?: boolean;

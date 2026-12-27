@@ -77,8 +77,6 @@ export function preSendDeviation(
   const output =
     selectEdge([...edges], governs.condicao.id, { type: "cond_result", value: now }) ??
     selectEdge([...edges], governs.condicao.id, { type: "always" });
-  // Sem saída desenhada para o novo resultado, o envio NÃO sai: a condição
-  // deixou de valer, e mandar a mensagem por falta de aresta seria decidir pelo …
   if (!output) return { proximo: governs.condicao.id, esperado: governs.esperado, agora: now };
   return { proximo: output.target, esperado: governs.esperado, agora: now };
 }

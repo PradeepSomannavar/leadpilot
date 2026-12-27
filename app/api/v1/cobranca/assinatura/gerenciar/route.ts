@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/cobranca/assinatura/gerenciar — the provider portal, where the
- * company changes its card and views invoices (spec §13).
- */
 import { randomUUID } from "node:crypto";
 
 import { fail, ok } from "@/lib/api/wrappers";

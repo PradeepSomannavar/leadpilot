@@ -1,7 +1,3 @@
-/**
- * A ponte entre o REGISTRO (jsonb + colunas cifradas) e o TURNO: lê, descobre
- * e devolve pronto para `pickToolsFromMcp` montar (#2147).
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 
@@ -21,7 +17,6 @@ import { TURN_DISCOVERY_TIMEOUT_MS } from "./turn-times";
 import { endpointHost, readExternalMcpEndpoint, type ExternalMcpServer } from "./record";
 import { decryptExternalMcpKey } from "./secret";
 
-/** Colunas que saem do jsonb porque a RLS entregava a chave a todo membro. */
 const COLUMNS_OF_SECRET =
   "settings, mcp_externo_chave_encrypted, mcp_externo_chave_iv, mcp_externo_chave_tag";
 
@@ -29,10 +24,6 @@ const COLUMNS_OF_SECRET =
 export interface BuiltExternalMcpServer {
   servidor: ExternalMcpServer;
   ferramentas: readonly RemoteTool[];
-  /**
-   * JUNTA DE TESTE, o mesmo `fetchImpl` opcional que `allowlistedFetch` já
-   * aceita:
-   */
   fetch?: FetchLike;
 
   contato?: string;
@@ -58,10 +49,6 @@ export interface LoadOptions {
 
 const CHANNEL_VALID = /^[a-z_]{1,32}$/;
 
-/**
- * Os cabeçalhos de identidade do contato, lidos do banco pelo id E pela
- * organização do turno.
- */
 export async function contactHeaders(
   supabase: SupabaseClient,
   organizationId: string,
@@ -160,13 +147,11 @@ export async function loadExternalMcpServer(
       logger.warn("servidor MCP externo registrado nao anunciou nenhuma ferramenta", {
         organization_id: organizationId,
 
-        // logger é lido por gente que não precisa ver segredo alheio (item 5).
         endpoint: endpointHost(endpoint),
       });
       return null;
     }
 
-    // linha da organização deste turno — lista explícita por conexão …
     const writesReleased = connectionWriteAllowlist(
       readWriteAllowlist(row?.settings),
       SHARED_CONNECTION,
@@ -193,7 +178,6 @@ export async function loadTurnExternalMcpServer(
 ): Promise<BuiltExternalMcpServer | null> {
   if (remoteChoices(toolIds).length === 0) return null;
 
-  // acontece ANTES do primeiro token, com o cliente esperando.
   return loadExternalMcpServer(supabase, organizationId, {
     ...options,
     timeoutMs: options?.timeoutMs ?? TURN_DISCOVERY_TIMEOUT_MS,

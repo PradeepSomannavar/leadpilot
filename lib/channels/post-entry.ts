@@ -749,8 +749,6 @@ async function abrirDemanda(
   entryLocal12: MessageInbound,
   assignmentOfMessageLocal?: AdAttribution | void,
 ): Promise<void> {
-  // Sem ID retornado pelo INSERT, ainda tentamos abrir a demanda pelo caminho
-  // legado. A prova CTWA exige um ID persistido e não nasce desta alternativa.
   try {
     const birth = await ensureConversationLead(admin, {
       organizationId: entryLocal12.organizationId,

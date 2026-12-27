@@ -16,7 +16,6 @@ export const PLAYBACK_CAP_BYTES = 5 * 1024 * 1024;
 export const CONCURRENT_CONVERSIONS = 2;
 let conversionsAtCourse = 0;
 
-/** E no máximo esta quantidade por ORGANIZAÇÃO, dentro do teto acima: */
 export const CONVERSIONS_PER_ORGANIZATION = 1;
 const atCourseByOrganization = new Map<string, number>();
 

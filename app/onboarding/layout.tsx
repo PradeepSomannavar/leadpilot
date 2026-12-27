@@ -18,20 +18,13 @@ import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 export default async function OnboardingLayout({ children }: { children: React.ReactNode }) {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
-  // Acompanhamento observa a organização incompleta no shell com saída explícita.
   if (user.support) redirect("/app/inbox");
-  // Sem organização o onboarding não tem o que mostrar — mas mandar para
-  // `/login` fechava o círculo: quem entrasse de novo voltaria para cá.
   if (!activeOrg) redirect("/get-started");
 
   const { state, onboardedAt } = await loadOnboardingState(activeOrg.orgId);
   if (onboardedAt) redirect("/app/inbox");
-  // A mesma regra de sessão do layout de `/app`: quem tem fator prova antes do
-  // wizard. Depois dos redirects, para só quem vai VER o wizard pagar a leitura.
   await requireMfaProof();
 
-  // Os passos que ESTA instalação oferece, com o que já foi resolvido. O
-  // indicador não decide mais nada sozinho — ele desenha o que recebe.
   const passos = visibleSteps({ lojaLigada: env.NUVEMSHOP_ENABLED }).map((p) => ({
     segmento: p.segmento,
     rotulo: p.rotulo,
@@ -39,8 +32,6 @@ export default async function OnboardingLayout({ children }: { children: React.R
   }));
 
   const isDev = process.env.NODE_ENV !== "production";
-  // Ícone pequeno de REFORÇO, nunca o logotipo completo: o nome já é escrito
-  // como legenda ao lado (`marca.name`), então usar o logo inteiro aqui duplica …
   const linhaDaMarca = await installationBranding();
   const iconeUrl = tabIcon(linhaDaMarca?.favicon_path, storageBase());
   const marcaDoIcone = await outputBranding(null);
@@ -58,7 +49,6 @@ export default async function OnboardingLayout({ children }: { children: React.R
               {simboloDoProduto ? (
                 <ProductMark nome={marcaDoIcone.nome} decorativo className="h-9 w-9" />
               ) : (
-                // <img> em vez de next/image de propósito, mesmo motivo de
                 // `components/shell/Sidebar.tsx`:
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

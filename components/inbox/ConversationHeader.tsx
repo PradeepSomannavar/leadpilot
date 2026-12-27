@@ -110,14 +110,6 @@ export function ConversationHeader({
     (user?.is_platform_admin && !user?.support) ||
       (activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent),
   );
-  /**
-   * A TRAVA DE HUMANO MORA NO CONTATO, não na conversa — e é por isso que
-   * fechar a conversa não a solta. Enquanto `force_human` for `true`, os três
-   * guards do motor (`skip("force_human")`, `isLeadInHandoff`, `before-send`)
-   * continuam vetando a IA. Sem esta leitura, a escolha do fechamento apareceria
-   * em conversa nenhuma (ou em todas, que é pior: perguntaria sobre uma trava
-   * que não existe).
-   */
   const contactLockedWithTeam = c?.force_human === true;
   const displayName = labelForTeam(c, t);
   const labelChannel = conversationChannelLabel(conversation.channel_sessions, t);
@@ -131,14 +123,6 @@ export function ConversationHeader({
   const canMarkPersonal =
     (user.is_platform_admin && !user.support) ||
     (activeOrg != null && ROLE_RANK[activeOrg.role] >= ROLE_RANK.manager);
-  /**
-   * ATENDIMENTO CONJUNTO (#2542): quem pode CONVIDAR é o dono da conversa ou um
-   * gestor+ — exatamente o gate da rota. A tela não oferece o que a rota recusa:
-   * um botão que devolve 403 é pior que um botão que não existe, porque a pessoa
-   * descobre o limite depois de escolher o colega na lista. Não é gate de
-   * SEGURANÇA (esse mora na rota, que revalida papel e organização): é o mesmo
-   * desenho de `podeMarcarPessoal`, que também espelha a régua do servidor.
-   */
   const canInvite =
     isMineAssigned ||
     (user.is_platform_admin && !user.support) ||

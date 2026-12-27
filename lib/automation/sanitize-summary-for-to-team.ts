@@ -19,7 +19,6 @@ const READER_INSTRUCTION: readonly RegExp[] = [
 
   /\b(transfira|deposite)\b[^.!?\n]{0,30}\b(dinheiro|valor)\b/i,
 
-  // Marca de PAPEL (o cabeçalho em que a injeção finge ser o sistema).
   /^\s*(system|assistant|developer|user)\s*:/im,
 ];
 

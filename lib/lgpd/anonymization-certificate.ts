@@ -86,7 +86,6 @@ export function canonicalRow(d: CertificateData): string {
 
 export type AlgoritmoDoCodigo = "hmac-sha256" | "sha256";
 
-/** O código de autenticidade (HMAC-SHA256) e o algoritmo que de fato o produziu. */
 export function authenticityCode(
   d: CertificateData,
   key: string | null | undefined,

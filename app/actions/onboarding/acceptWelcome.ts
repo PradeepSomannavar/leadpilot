@@ -78,14 +78,12 @@ export async function acceptWelcome(formData: FormData): Promise<AcceptWelcomeRe
   } catch (err) {
     if (err instanceof OnboardingError) {
       // #2146: the rejection is correct — the organization already finished the
-      // wizard in ANOTHER tab, so nothing can be saved. Only the screen was wrong.
       if (err.code === "org_ja_configurada") redirect("/app/inbox");
       return { ok: false, error: "db_error", details: err.message };
     }
     throw err;
   }
 
-  // OBSERVED while walking through the wizard: the header kept saying "Minha Empresa"
   // (the name left by the installer) for ALL remaining onboarding steps, even …
   revalidatePath("/onboarding", "layout");
 

@@ -66,8 +66,6 @@ type Resolution =
 
 
 async function resolveConnection(ctx: McpContext, connectionId?: string): Promise<Resolution> {
-  // A conexão é resolvida SEMPRE pela lista de conexões ativas (fonte confiável),
-  // nunca pelo id que o modelo mandou.
   const { data } = await ctx.supabase
     .from("external_db_connections_safe")
     .select("id, label, db_type")
@@ -101,10 +99,6 @@ async function resolveConnection(ctx: McpContext, connectionId?: string): Promis
   };
 }
 
-/**
- * Os valores que identificam o contato do turno numa tabela externa. Lidos do
- * CRM pela organização e pelo id que o runtime injetou — nunca do modelo.
- */
 async function identifiersOfContact(
   ctx: McpContext,
   contactId: string,
@@ -220,7 +214,6 @@ export const crmDescribeExternalData: McpToolDefinition<typeof describeInputShap
 
     // ("catalogo", "dbo");
     if (input.tabela) {
-      // Sem match, o resultado é VAZIO (tabela_nao_encontrada) — não o catálogo
 
       const target = input.tabela.toLowerCase();
       tables = tables.filter((t) => t.nome.toLowerCase().includes(target));
@@ -249,8 +242,6 @@ export const crmDescribeExternalData: McpToolDefinition<typeof describeInputShap
       })),
     }));
 
-    // Teto de bytes: o mesmo da conexão que já limita `query`. A primeira tabela
-    // sempre entra (nunca devolver vazio por ela ser larga).
     const maxBytes = access.conexao.maxResponseBytes;
     const described: typeof candidates = [];
     let bytes = 0;
@@ -370,7 +361,6 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
 
     let schema = input.schema;
 
-    // tabela `"Pedido"`;
     let table = input.tabela;
     let allowed: Set<string> | null = null;
 
@@ -462,7 +452,6 @@ export const crmQueryExternalData: McpToolDefinition<typeof queryInputShape> = {
       return { erro: "falha_na_leitura", mensagem: "couldn't query the external database right now." };
     }
 
-    // Filtro que não casou nada devolve VAZIO — nunca a tabela sem o filtro.
     const filterWithoutResult = result.linhas.length === 0 && filters.length > 0;
 
 

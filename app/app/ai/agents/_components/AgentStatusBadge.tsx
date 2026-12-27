@@ -9,7 +9,6 @@ export type AgentStatus = "published" | "draft" | "paused" | "archived" | "inval
 /** "Published" must mean "live"; the runtime decides that. */
 export function deriveAgentStatus(agent: AgentRow): AgentStatus {
   // `AgentRow` has optional `paused_at` (the type comes from the database row),
-  // while `FatosDoAgente` requires it so a query missing the column does not …
   switch (agentState({ ...agent, paused_at: agent.paused_at ?? null })) {
     case "arquivado":
       return "archived";

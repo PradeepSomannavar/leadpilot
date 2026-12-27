@@ -43,16 +43,11 @@ export function renderFaqPairs(
 }
 
 
-/**
- * Lê UM material do acervo da organização do turno. Escopado por
- * `organizationId` — id de outra empresa é MISS, não vazamento.
- */
 export async function readMaterialDocument(
   db: Queryable,
   args: { organizationId: string; sourceId: string },
   deps?: {
 
-    /** Injeção para teste: a extração do blob real fala com o Storage. */
     extrair?: typeof extractFileText;
 
     aviso?: (messageLocal: string, data?: Record<string, unknown>) => void;

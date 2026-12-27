@@ -33,7 +33,6 @@ function formatLag(seconds: number | null): string {
   return `${Math.round(seconds / 3600)}h`;
 }
 
-/** O teto vincula esta organização? É o que separa "100%" de "100% e parou". */
 const MODO_LABEL: Record<TenantHealthResponse["ai"]["enforcement_mode"], string> = {
   off: "Not applied",
   avisar: "Only warns",
@@ -53,7 +52,6 @@ export function HealthGrid({ health }: HealthGridProps) {
   const t = useT();
   const { waha, nuvemshop, ai, audit } = health;
 
-  // WAHA card Vocabulário real de channel_sessions.status:
   const wahaConnected = waha.sessions.filter((s) => s.status === "WORKING").length;
   const wahaPrimary =
     waha.sessions.length === 0

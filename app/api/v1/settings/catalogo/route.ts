@@ -52,7 +52,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     catalogo: { ...(catalog && typeof catalog === "object" ? catalog : {}), ...parsed.data },
   };
 
-  // Compare-and-swap the whole document, as in `settings/agenda-apresentacao`:
   // concurrent writes never lose other company settings.
   const update = db.from("organizations").update({ settings: newValue }).eq("id", orgId);
   const savedRecord = await (settings === null

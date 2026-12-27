@@ -75,8 +75,6 @@ export async function resolveContactHierarchy(
       ad_id: adId,
       falha: reading.falha,
     });
-    // Inclusive em `limite_de_chamadas`: cota é espera, não ausência. Gravar um
-    // vazio aqui faria a ficha mentir para sempre sobre um anúncio que está no ar.
     return saved ? ofRow(adId, saved) : null;
   }
 

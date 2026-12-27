@@ -72,7 +72,6 @@ export async function POST(req: NextRequest, ctx: Ctx): Promise<Response> {
     });
   }
 
-  // N2 — deciding resolves the proposal, so the automatic follow-up scheduled
   // when it was sent is no longer needed.
   if ((proposal as { retorno_id: string | null }).retorno_id) {
     try {

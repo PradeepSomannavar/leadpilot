@@ -93,7 +93,5 @@ export async function createInvitationAccount(params: {
     };
   }
 
-  // `sessao_ativa: false` sempre: sem sessão daqui, a tela continua mandando a
-  // pessoa para o e-mail de confirmação — que foi, de fato, enviado.
   return { ok: true, sessao_ativa: false };
 }

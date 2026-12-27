@@ -214,8 +214,6 @@ export async function transferConversationAgent(
     ],
   );
   if ((rowCount ?? 0) === 0) {
-    // A conversa sumiu entre a leitura e a escrita (RLS/delete concorrente). A
-    // trilha não nasceu junto, então nada foi gravado.
     throw new AgentTransferRejected(
       'conversa_nao_encontrada',
       'Conversation not found in this organization.',

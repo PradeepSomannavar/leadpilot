@@ -1,4 +1,3 @@
-/** Configurações → Automações (issue #2367). */
 import { redirect } from "next/navigation";
 
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
@@ -13,8 +12,6 @@ import { AiDecideToggle } from "./_toggle";
 export const dynamic = "force-dynamic";
 
 const DESCRICAO = "The single brake for the step where the AI chooses among a rule's options, for the whole company.";
-// Falhar ABERTO na informação: com a leitura falhando, mostrar LIGADO seria a
-// tela afirmar um estado que ela não leu — e a empresa pode ter desligado.
 const ERRO_DE_LEITURA =
   "I couldn't read this switch's state right now. While it can't be read, no AI-decides step consults the model. Reload the page; if it keeps happening, tell whoever looks after the installation.";
 
@@ -36,7 +33,6 @@ export default async function AutomationSettingsPage() {
   const settings = (data?.settings ?? null) as Record<string, unknown> | null;
   const automacoes = (settings?.[CHAVE_DAS_AUTOMACOES] ?? null) as Record<string, unknown> | null;
   const bruto = automacoes?.ai_decide;
-  // A mesma régua do leitor de runtime: só um `false` gravado desliga.
   const ligado = typeof bruto === "boolean" ? bruto : DEFAULT_AI_DECIDE;
   const idioma = user.idioma;
 

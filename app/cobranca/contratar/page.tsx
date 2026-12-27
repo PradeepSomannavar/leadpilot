@@ -27,7 +27,6 @@ import { ContinuePayment } from "@/components/billing/ContinuePayment";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Continue subscribing" };
 
-/** GET só lê. O POST nativo conserva os guards e a reserva de checkout. */
 export default async function SubscribePage({ searchParams }: {
   searchParams: Promise<{ retomar?: string; voltou?: string }>;
 }) {
@@ -39,8 +38,6 @@ export default async function SubscribePage({ searchParams }: {
   const db = createAdminClient();
   if (!(await isModuleEnabled(db, "cobranca"))) redirect("/app");
   const t = (v: string) => translate(v, user.idioma);
-  // Leitura que falha não derruba a tela: sem estado não há continuação
-  // automática, e a pessoa fica com "tentar de novo", o suporte e o Sair.
   const indisponivel = async (motivo: string, codigo?: string) => {
     logger.warn("cobranca.contratar.leitura_indisponivel", { organizationId: ativa.orgId, motivo, code: codigo });
     return (
@@ -77,8 +74,6 @@ export default async function SubscribePage({ searchParams }: {
   const params = await searchParams;
   const provedor = (a.provedor as BillingProvider | null) ?? await installationProvider();
   const preco = formatCents(Number(plano.preco_cents), String(plano.moeda));
-  // Quem já tem fatura ou cliente no provedor não é mandado de novo ao checkout
-  // a cada visita: continua pelo botão ou pelo "Já paguei".
   const semCheckoutAnterior = a.checkout_url === null && a.provedor_cliente_id === null;
   return (
     <Moldura t={t} idioma={user.idioma} nome={ativa.name} suporte={intencaoIlegivel ? await supportEmail() : ""}>
@@ -98,7 +93,6 @@ export default async function SubscribePage({ searchParams }: {
   );
 }
 
-/** O cartão da contratação: cabeçalho, conteúdo, contato do suporte (quando há) e as saídas. */
 function Moldura({ t, idioma, nome, suporte, children }: {
   t: (v: string) => string; idioma: Idioma; nome: string; suporte: string; children: ReactNode;
 }) {

@@ -40,7 +40,6 @@ export function unmarkMentionedConversation(conversationId: string): void {
   notify();
 }
 
-/** Troca de organização ou de pessoa: a marca de uma não vale para a outra. */
 export function clearMentionsFromList(): void {
   if (booked.size === 0) return;
   booked = new Set();

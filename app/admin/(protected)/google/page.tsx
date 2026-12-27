@@ -19,7 +19,6 @@ export default async function Page() {
   const localOrigin = localOriginFromHeaders(requestHeaders);
 
   // This table is server-side only (RLS enabled, no policies, grants revoked for
-  // anon/authenticated), so the admin client is the only path — as in …
   const { data } = await createAdminClient()
     .from("platform_google_oauth")
     .select("client_id, client_secret_encrypted, updated_at")
@@ -30,7 +29,6 @@ export default async function Page() {
     | { client_id: string | null; client_secret_encrypted: string | null; updated_at: string | null }
     | null;
 
-  // What `.env` provides, so the screen can say WHERE the effective value
   // comes from.
   const fromEnv = environmentConfig();
 

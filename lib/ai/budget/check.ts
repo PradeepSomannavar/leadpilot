@@ -82,8 +82,6 @@ async function monthlySpending(
 
 export async function getBudgetStatus(orgId: string): Promise<BudgetStatus> {
   const admin = createAdminClient();
-  // O valor EFETIVO da chave (issue #1034): lê a linha da instalação ANTES de
-  // montar o snapshot, para o card não oferecer uma proteção que a tela de …
   const installation = await loadInstallationBehavior();
   const enforcementEnv = installation.orcamento_de_ia;
 

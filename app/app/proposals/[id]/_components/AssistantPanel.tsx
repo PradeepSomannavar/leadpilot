@@ -43,8 +43,6 @@ export function AssistantPanel({
     nao_entendido: string | null;
   } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  // N5 — checagem AO ABRIR (o campo já nasce desabilitado quando não há
-  // orçamento). `null` = ainda carregando ou a checagem falhou:
   const [orcamento, setOrcamento] = useState<{ disponivel: boolean; motivo: string | null } | null>(null);
 
   useEffect(() => {

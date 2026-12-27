@@ -13,7 +13,6 @@ export interface ValueSuggestion {
   valor: string;
 }
 
-/** `null` para mensagem sem corpo textual (mídia sem transcrição) — nunca vira linha vazia. */
 export function messageRow(direction: string, body: string | null): string | null {
   const text = (body ?? "").trim();
   if (text === "") return null;

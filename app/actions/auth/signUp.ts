@@ -38,10 +38,6 @@ function hintMetadata(pistas: { idioma?: string; fuso?: string } | undefined): R
 export type SignUpResult =
   | {
       ok: true;
-      /**
-       * The auth provider ALREADY opened the session in this `signUp()` call:
-       * "Confirm email" is OFF, so there will be no link to …
-       */
       sessao_ativa: boolean;
     }
   | {
@@ -109,7 +105,6 @@ export async function signUp(
   }
 
   // The screen rejects this too, but clients can alter it: the action can be
-  // called directly, so this guard is what enforces `so_convite` mode.
   if (invitation === null && (await signupMode()) === "so_convite") {
     await audit({
       action: "auth.signup_failed",
@@ -159,7 +154,6 @@ export async function signUp(
         action: "auth.signup_failed",
         metadata: {
           email_hash: hashEmail(parsed.data.email),
-          // Same reasons as the path below, so the audit trail remains
           // distinguishable without a new mapping:
           reason: created.motivo === "conta_ja_existe" ? "conta_ja_existe_com_convite" : created.motivo,
           detalhe: created.detalhe ?? null,

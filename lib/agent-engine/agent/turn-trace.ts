@@ -17,10 +17,6 @@ export interface TracedTool {
 
   codigo?: string;
   duracao_ms: number;
-  /**
-   * O modelo marcou este `send_message` como a última ação do turno (knob
-   * AGENT_STOP_AFTER_FINAL_SEND ≠ off). Ausente quando não marcou:
-   */
   encerra_turno?: true;
 }
 

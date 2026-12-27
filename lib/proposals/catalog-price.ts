@@ -6,10 +6,6 @@ export interface CatalogPrice {
   moeda: string;
 }
 
-/**
- * Preço de item de proposta com `product_id` NUNCA vem do chamador — vem
- * daqui. `organization_id` e `ativo = true` no mesmo SELECT:
- */
 export async function fetchCatalogPrice(
   db: SupabaseClient,
   organizationId: string,

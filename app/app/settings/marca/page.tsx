@@ -1,7 +1,3 @@
-/**
- * Configurações → Marca. A tela onde o admin de UMA organização troca o nome e a
- * cor que a empresa dele mostra dentro do sistema.
- */
 import { redirect } from "next/navigation";
 
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
@@ -31,8 +27,6 @@ export default async function OrganizationBrandingPage() {
     redirect("/403");
   }
 
-  // Client de SESSÃO para LER, igual às telas irmãs: a leitura de `organizations`
-  // é permitida a membro pela RLS, e usar o admin client aqui seria contornar a …
   const supabase = await createClient();
   const { data } = await supabase
     .from("organizations")
@@ -43,16 +37,11 @@ export default async function OrganizationBrandingPage() {
   const gravada = organizationBrandingFromSettings(data?.settings ?? null);
   const linha = await installationBranding();
   const idioma = user.idioma;
-  // O vocabulário da EMPRESA no país (#2503): a dica do relatório nomeia o
-  // campo do cadastro e a lei, e os dois mudam com o país.
   const perfil = countryProfile(data?.country);
-  // A CONTA Resend conectada (#3287, fatia da conta própria). A tabela tem RLS
-  // SEM policy (a chave é segredo), então só o admin client lê — e ele lê SÓ as …
   let contaResend: Awaited<ReturnType<typeof resendAccountStatus>> = null;
   let contaIndisponivel = false;
   try { contaResend = await resendAccountStatus(createAdminClient(), activeOrg.orgId); }
   catch { contaIndisponivel = true; }
-  // Reply-To pode apontar a outra empresa; quem envia é o From da conta.
   const dominioDoRemetente = domainFromAddress(contaResend?.from_email);
 
   return (
@@ -68,24 +57,16 @@ export default async function OrganizationBrandingPage() {
           app_name: gravada?.app_name ?? null,
           accent_hex: gravada?.accent_hex ?? null,
           accent_dark_hex: gravada?.accent_dark_hex ?? null,
-          // O CAMINHO no bucket, não a URL: quem converte é `logoDaCamada`, do
-          // lado do navegador, com a base do Storage injetada em runtime.
           logo_path: gravada?.logo_path ?? null,
           logo_dark_path: gravada?.logo_dark_path ?? null,
-          // O remetente da AUTOMAÇÃO (#3287, fatia 1): os dois campos que a tela
-          // grava junto da marca e lê de volta para preencher os inputs.
           email_from_name: gravada?.email_from_name ?? null,
           email_reply_to: gravada?.email_reply_to ?? null,
         }}
-        // A conta Resend conectada (#3287): só o endereço e os 4 últimos da
-        // chave — a chave em claro NUNCA atravessa esta fronteira.
         contaResend={{
           from_email: contaResend?.from_email ?? null,
           last4: contaResend?.api_key_last4 ?? null,
           indisponivel: contaIndisponivel,
         }}
-        // As DUAS camadas de baixo descem para o formulário, e não uma resolução
-        // já pronta:
         instalacao={{
           app_name: linha?.app_name ?? null,
           logo_url: linha?.logo_url ?? null,
@@ -93,17 +74,12 @@ export default async function OrganizationBrandingPage() {
           accent_hex: linha?.accent_hex ?? null,
           accent_dark_hex: linha?.accent_dark_hex ?? null,
         }}
-        // Só os três campos de marca do ambiente, nunca o objeto `env` inteiro:
         ambiente={{
           APP_NAME: env.APP_NAME,
           APP_LOGO_URL: env.APP_LOGO_URL,
           APP_ACCENT_HEX: env.APP_ACCENT_HEX,
         }}
-        // O vocabulário do país desce resolvido a STRING (funções do perfil não
-        // atravessam a fronteira para o navegador):
         vocabulario={{
-          // `null` = país sem citação revisada: a dica sai sem citar lei
-          // (issue #2344) — afirmar LGPD aí seria a citação errada.
           lei: perfil.lei?.nome ?? null,
           rotuloNomeLegal: perfil.empresa.rotuloNomeLegal,
         }}

@@ -23,7 +23,6 @@ import { rotateIntegrationApiKey } from "@/lib/tenants/api-key";
 
 export const dynamic = "force-dynamic";
 
-/** Below this length the secret is guessable, so the route stays disabled. */
 const MIN_SECRET_LENGTH = 32;
 /** FAILURES per IP per minute. Above this is secret guessing, not integration traffic. */
 const FAILURES_PER_MINUTE = 10;
@@ -47,7 +46,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const expected = installationSecret();
   if (!expected) return fail("not_found", "Not found.", 404, { requestId });
 
-  // The limit is for callers trying to GUESS the secret, so it counts
   // FAILURES, not calls: a legitimate integration gets it right and never hits the limit.
   const ip = clientIpFromHeaders(req.headers);
   const bucket = ip === null ? null : `tenants_provision:falha:ip:${ip}`;

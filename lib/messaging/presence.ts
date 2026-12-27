@@ -1,4 +1,3 @@
-/** "digitando…" — a metade do atraso humano que é do CANAL. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -10,7 +9,6 @@ import {
 } from "@/lib/channels";
 import { lastReceivedAddress } from "@/lib/channels/latest-inbound-address";
 
-/** Único estado em que o canal pode falar agora — mesmo critério do handler de envio. */
 const SESSION_HEALTHY = "WORKING";
 
 interface ConversationToPresence {
@@ -26,10 +24,6 @@ interface ConversationToPresence {
 }
 
 export interface TypingIndicatorInput {
-  /**
-   * De FONTE CONFIÁVEL (row do job, cookie, token do webhook) — nunca do corpo
-   * de um payload externo.
-   */
   organizationId: string;
   conversationId: string;
 }
@@ -52,17 +46,11 @@ export async function signalTyping(
   if (!conversation) return;
 
   const session = conversation.channel_sessions;
-  // Sessão fora do ar: o canal recusaria de qualquer forma, e perguntar custa
-  // uma ida à rede dentro do caminho de resposta ao cliente.
   if (!session || session.status !== SESSION_HEALTHY) return;
 
   const adapter = getAdapter(session.provider ?? DEFAULT_CHANNEL_PROVIDER);
-  // Testa a presença do método — nunca pergunta QUAL provider é (invariante 1
-  // da doutrina de restrição de canal).
   if (!adapter.signalTyping) return;
 
-  // Ficha com telefone extra: o "digitando…" sai pelo número que a pessoa escreveu,
-  // o mesmo endereço da resposta. A porta de canal decide quem tem isso.
   const lastReceivedChatId = await lastReceivedAddress(supabase, {
     provider: session.provider,
     isGroup: conversation.is_group,
@@ -88,7 +76,6 @@ export async function signalTyping(
   });
 }
 
-/** O `external_id` da última mensagem que o cliente mandou nesta conversa. */
 async function lastMessageOfCustomer(
   supabase: SupabaseClient,
   input: TypingIndicatorInput,

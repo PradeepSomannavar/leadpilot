@@ -183,10 +183,6 @@ async function numbersOfRouters(
   return byAgentLocal;
 }
 
-/**
- * Production adapter: lê `ai_agent_versions.{agent_id,followup,channel_session_id}`
- * via o client service-role real e completa cada agente com os números dos …
- */
 export function createSupabaseFollowupGateDb(admin: SupabaseClient): FollowupGateDb {
   return {
     async loadEnabledPublishedFollowupAgents(orgId) {

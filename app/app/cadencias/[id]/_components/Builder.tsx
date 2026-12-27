@@ -85,7 +85,6 @@ export function Builder({ id }: { id: string }) {
   ];
 
   return (
-    // Match the viewport height minus the app bar. Only the canvas scrolls, so
     // zoom controls and tabs stay visible, as in the HubSpot builder.
     <div
       className="flex h-[calc(100dvh-8rem)] min-h-[560px] flex-col overflow-hidden rounded-md border border-border"

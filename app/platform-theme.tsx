@@ -6,11 +6,7 @@ import { platformThemeCss } from "@/lib/extensions/platform-theme";
 /** O `<style>` do TEMA DA PLATAFORMA no layout raiz (#3790). */
 export async function PlatformThemeStyle() {
   const desligada = (await headers()).get(NO_CSS_HEADER) === "1";
-  // Nunca lança: a leitura degrada para `null` com aviso no log. Ver o
-  // cabeçalho de `lib/extensions/platform-theme.ts`.
   const css = await platformThemeCss(desligada);
   if (!css) return null;
-  // Conteúdo derivado de um manifesto que já passou pela allowlist de nome e
-  // pela régua de forma de `lib/extensions/theme.ts`, que recusa `<` e `;}` e …
   return <style id="tema-da-plataforma" dangerouslySetInnerHTML={{ __html: css }} />;
 }

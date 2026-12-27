@@ -254,7 +254,6 @@ async function withConversations(
         // `null`, never absent: no conversation means "there is no conversation",
         // which tells the card and dossier to show "Open conversation" (#1993).
         conversa: conversation ?? null,
-        // Empty values are omitted, like `contact_tags`, so the payload stays lean.
         ...(tags && tags.size > 0 ? { conversation_tags: [...tags] } : {}),
       };
     }),
@@ -344,7 +343,6 @@ async function withNextActions(
   );
 
   // Refusing to guess must not become silence: a proposal without an owner goes
-  // to the inbox so a human can resolve it.
   await notifyAmbiguousProposals(supabase, organizationId, ambiguousProposals);
 
   if (byLead.size === 0) return { leads, error: null };
@@ -368,7 +366,6 @@ async function withTasks(
   if (leadIds.length === 0) return { leads, error: null, truncado: false };
 
   // PAGINATED (#4321): `buscaEmLotes` alone splits `.in()` into batches of 100
-  // IDs, but each batch was ONE query without `.range()`, so PostgREST truncated it.
   const { linhas: taskRows, truncado: truncated, erro: readError } = await readPaginatedInBatches<BoardTaskRow>(
     leadIds,
     (batch, start, end, includeCount) =>

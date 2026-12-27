@@ -7,6 +7,5 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ): Promise<never> {
   const { id } = await params;
-  // Só uuid entra no destino: sem open-redirect nem caminho injetado.
   redirect(z.uuid().safeParse(id).success ? `/account-suspended?pedido=${id}` : "/app");
 }

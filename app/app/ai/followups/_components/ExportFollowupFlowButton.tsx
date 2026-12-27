@@ -12,7 +12,6 @@ type Props = {
   size?: "sm" | "default";
 };
 
-/** Download the flow as `.fluxo.json` — the file accepted by "Import flow" in this or another account. */
 export function ExportFollowupFlowButton({ flowId, variant = "outline", size = "sm" }: Props) {
   const t = useT();
   const exportFlow = useExportFollowupFlow();

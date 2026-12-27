@@ -10,7 +10,6 @@ export const MAX_LOGO_SIZE = 512 * 1024;
 export const INSTALLATION_PREFIX = "platform/";
 
 
-/** O prefixo da camada da ORGANIZAÇÃO — o uuid do tenant, sempre de fonte confiável. */
 export function organizationPrefix(organizationId: string): string {
   return `${organizationId}/`;
 }
@@ -45,7 +44,6 @@ export function storageBase(): string {
     return (window.__PUBLIC_ENV__?.NEXT_PUBLIC_SUPABASE_URL ?? "").trim();
   }
 
-  // ⚠️ O `process.env` INTEIRO, e NUNCA `process.env.NEXT_PUBLIC_SUPABASE_URL`.
   const key = ["NEXT", "PUBLIC", "SUPABASE", "URL"].join("_");
   return ((process.env as Record<string, string | undefined>)[key] ?? "").trim();
 }

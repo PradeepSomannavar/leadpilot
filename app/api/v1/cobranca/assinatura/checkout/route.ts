@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/cobranca/assinatura/checkout — the "Subscribe" button (reseller
- * billing spec §7b).
- */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

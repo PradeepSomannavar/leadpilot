@@ -37,13 +37,8 @@ import { useT } from "@/hooks/i18n/useT";
 import { trackColor, trackBackground } from "./palette";
 import type { Appointment, Person, CalendarView } from "./types";
 
-/**
- * Altura de uma hora, em pixels. É a régua de toda a grade: posição e duração
- * de um bloco saem daqui, e o teste mede contra este número.
- */
 const ALTURA_DA_HORA = 48;
 
-/** A janela que a grade desenha. Fora dela, rola. */
 const PRIMEIRA_HORA = 7;
 const ULTIMA_HORA = 21;
 
@@ -52,50 +47,33 @@ const HORAS = Array.from(
   (_, i) => PRIMEIRA_HORA + i,
 );
 
-/** O que transforma a grade de DESENHO em AGENDA. */
 export interface GridInteraction {
-  /** `yyyy-MM-dd` → horários publicados naquele dia. */
   horariosPorDia: Record<string, PublishedSlot[]>;
-  /** Por que a grade inteira está travada, quando está. */
   motivo: ScheduleLockReason | null;
-  /** Duração do tipo escolhido — o tamanho do bloco que se está marcando. */
   duracaoMin: number;
-  /** Clique num bloco livre. Recebe o instante PUBLICADO, nunca um calculado. */
   onMarcarEm: (instante: string) => void;
-  /**
-   * Um card foi solto (ou movido pelo teclado). `instante` nulo quer dizer que
-   * o destino está fora da disponibilidade — quem recebe RECUSA e diz `razao` …
-   */
   onArrastarPara?: (entrada: { id: string; instante: string | null; razao: string }) => void;
 }
 
-/** Onde um card arrastado está sendo proposto — o mesmo estado para ponteiro e teclado. */
 interface PropostaDeRemarcacao {
   id: string;
-  /** `yyyy-MM-dd` da coluna sob o ponteiro. */
   dia: string;
-  /** Minuto do dia onde o fantasma é DESENHADO — já encaixado, quando encaixa. */
   minuto: number;
-  /** O minuto pedido, ANTES do encaixe. */
   minutoBruto: number;
-  /** O horário publicado que aceita, ou `null` — a proposta continua visível. */
   instante: string | null;
   razao: string;
 }
 
-/** Minuto do dia de um INSTANTE, lido no fuso RESOLVIDO da agenda. */
 function minutosDesdeOTopo(d: Date, fuso: string): number {
   const p = partsInTimeZone(d, fuso);
   return (p.hora - PRIMEIRA_HORA) * 60 + p.minuto;
 }
 
-/** Minuto do dia SEM deslocar da primeira hora — o que o teclado e o arraste pedem. */
 function minutoDoInstante(d: Date, fuso: string): number {
   const p = partsInTimeZone(d, fuso);
   return p.hora * 60 + p.minuto;
 }
 
-/** Rótulo de hora de um INSTANTE na hora de parede do fuso resolvido. */
 function rotuloHora(d: Date, fuso: string): string {
   const p = partsInTimeZone(d, fuso);
   const dois = (n: number) => String(n).padStart(2, "0");
@@ -106,19 +84,16 @@ function pixelsDe(minutos: number): number {
   return (minutos / 60) * ALTURA_DA_HORA;
 }
 
-/** A chave de um DIA DA GRADE. */
 function chaveDoDia(d: Date): string {
   return format(d, "yyyy-MM-dd");
 }
 
-/** A chave de um INSTANTE: o dia que ele cai NO FUSO DA ORGANIZAÇÃO. */
 function chaveDoDiaDoInstante(instante: Date, fuso: string): string {
   return localDayISO(instante, fuso);
 }
 
 /** O instante de parede de um minuto do dia. */
 function instanteDoMinuto(dia: Date, minuto: number, fuso: string): Date {
-  // O CALENDÁRIO do dia vem da data local dele (é assim que a grade o
   // construiu);
   const [ano = 1970, mes = 1, d = 1] = format(dia, "yyyy-MM-dd").split("-").map(Number);
   return instantFor(
@@ -127,7 +102,6 @@ function instanteDoMinuto(dia: Date, minuto: number, fuso: string): Date {
   );
 }
 
-/** Os começos de célula que a camada de marcação desenha, em minutos do dia. */
 const CELULAS = Array.from(
   { length: ((ULTIMA_HORA - PRIMEIRA_HORA + 1) * 60) / CELL_STEP_MIN },
   (_, i) => PRIMEIRA_HORA * 60 + i * CELL_STEP_MIN,
@@ -138,7 +112,6 @@ function diasDaSemanaDe(ancora: Date): Date[] {
   return Array.from({ length: 7 }, (_, i) => addDays(inicio, i));
 }
 
-/** Onde cada bloco cabe quando dois caem no mesmo horário. */
 type Posicionado = { agendamento: Appointment; coluna: number; colunas: number };
 
 function repartirSobrepostos(agendamentos: Appointment[]): Posicionado[] {
@@ -161,7 +134,6 @@ function repartirSobrepostos(agendamentos: Appointment[]): Posicionado[] {
   for (const a of ordenados) {
     const comeca = new Date(a.comeca).getTime();
     const termina = new Date(a.termina).getTime();
-    // Começou depois de TUDO do grupo acabar: o grupo fechou.
     if (grupo.length > 0 && comeca >= fimDoGrupo) fecharGrupo();
 
     const ocupadas = new Set(
@@ -179,7 +151,6 @@ function repartirSobrepostos(agendamentos: Appointment[]): Posicionado[] {
   return resultado;
 }
 
-/** OS BLOCOS VAZIOS — a camada que faz a grade aceitar um clique. */
 function CamadaDeMarcacao({
   dia,
   agora,
@@ -238,8 +209,7 @@ function CamadaDeMarcacao({
               "focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent-500",
               livre
                 ? "cursor-pointer hover:bg-accent-soft"
-                : // Sem cor de bloqueio: pintar o vazio indisponível encheria a
-                // grade de faixas cinzas e faria o que ESTÁ livre desaparecer …
+                : 
                   "cursor-default",
             )}
             style={{ top: pixelsDe(minuto - PRIMEIRA_HORA * 60), height: pixelsDe(CELL_STEP_MIN) }}
@@ -250,10 +220,6 @@ function CamadaDeMarcacao({
   );
 }
 
-/**
- * O pedaço de um fechamento que cai NESTE dia, em minutos do dia (`0..1440`), no
- * fuso da grade.
- */
 function trechoNoDia(
   f: ScheduleClosure,
   dia: Date,
@@ -269,7 +235,6 @@ function trechoNoDia(
   return ate > de ? { de, ate } : null;
 }
 
-/** "14:00–15:30", ou "o dia todo" quando o trecho cobre o dia inteiro da grade. */
 function rotuloDoTrecho(trecho: { de: number; ate: number }, t: (s: string) => string): string {
   if (trecho.de === 0 && trecho.ate === 24 * 60) return t("all day");
   const hhmm = (m: number) =>
@@ -277,14 +242,9 @@ function rotuloDoTrecho(trecho: { de: number; ate: number }, t: (s: string) => s
   return `${hhmm(trecho.de)}–${hhmm(trecho.ate)}`;
 }
 
-/**
- * Hachura NEUTRA, com traço fino: diz "aqui não tem atendimento" sem parecer um
- * compromisso (que tem fundo de trilha) nem a ocupação do Google (hachura larga …
- */
 const HACHURA_DO_FECHAMENTO =
   "repeating-linear-gradient(135deg, var(--color-border) 0 1px, transparent 1px 7px), var(--color-surface-elevated)";
 
-/** A FAIXA FECHADA — o "Dias fora da rotina" desenhado na própria grade. */
 function FaixaFechada({
   fechamento,
   trecho,
@@ -294,14 +254,11 @@ function FaixaFechada({
   fechamento: ScheduleClosure;
   trecho: { de: number; ate: number };
   pessoa: Person | undefined;
-  /** Com duas pessoas ou mais na grade, a faixa diz DE QUEM é o fechamento. */
   mostrarQuem: boolean;
 }) {
   const t = useT();
   const topo = Math.max(trecho.de, PRIMEIRA_HORA * 60);
   const fim = Math.min(trecho.ate, (ULTIMA_HORA + 1) * 60);
-  // Fechamento todo fora da janela desenhada (22h–23h, por exemplo): não há
-  // onde pô-lo, e uma faixa de altura zero só confundiria o teste e o leitor.
   if (fim <= topo) return null;
   const texto = [t("Closed"), mostrarQuem ? pessoa?.nome : null, fechamento.motivo]
     .filter(Boolean)
@@ -333,7 +290,6 @@ function FaixaFechada({
   );
 }
 
-/** O bloco de um agendamento dentro de um dia. */
 function BlocoDeAgendamento({
   agendamento,
   pessoa,
@@ -346,19 +302,15 @@ function BlocoDeAgendamento({
 }: {
   agendamento: Appointment;
   pessoa: Person | undefined;
-  /** QUEM MAIS FOI CONVIDADO (#4006) — pessoas da equipe, resolvidas pelo pai. */
   convidados?: Person[];
   onAbrir?: (id: string) => void;
   fuso: string;
   coluna: number;
   colunas: number;
-  /** O gesto de remarcar — ponteiro e teclado pelo MESMO caminho. */
   arraste?: {
-    /** Este card está com uma proposta aberta. */
     ativo: boolean;
     aoApontar: (e: React.PointerEvent<HTMLButtonElement>, a: Appointment) => void;
     aoTeclar: (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => void;
-    /** Houve arraste de verdade: o clique que vem a seguir não deve abrir nada. */
     moveu: () => boolean;
   };
 }) {
@@ -379,11 +331,9 @@ function BlocoDeAgendamento({
       data-situacao={agendamento.situacao}
       data-colunas={colunas}
       data-coluna={coluna}
-      // Ocupação do Google não abre: não há o que editar deste lado.
       disabled={doGoogle}
       data-arrastavel={arraste !== undefined && !doGoogle && !cancelado}
       data-arrastando={arraste?.ativo === true}
-      // ⚠️ O CLIQUE QUE FECHA UM ARRASTE NÃO ABRE O COMPROMISSO.
       onClick={doGoogle ? undefined : () => { if (!arraste?.moveu()) onAbrir?.(agendamento.id); }}
       onPointerDown={
         arraste && !doGoogle && !cancelado ? (e) => arraste.aoApontar(e, agendamento) : undefined
@@ -391,13 +341,9 @@ function BlocoDeAgendamento({
       onKeyDown={
         arraste && !doGoogle && !cancelado ? (e) => arraste.aoTeclar(e, agendamento) : undefined
       }
-      // "com" nesta tela significa QUEM SERÁ ATENDIDO — é o vocabulário do
-      // próprio subtítulo ("O que está marcado, com quem, e quem atende").
       aria-label={`${agendamento.titulo}, ${rotuloHora(comeca, fuso)} ${t("at")} ${rotuloHora(termina, fuso)}${
         agendamento.quemSeraAtendido ? `, ${t("with")} ${agendamento.quemSeraAtendido}` : ""
       }${pessoa ? `, ${t("handled by")} ${pessoa.nome}` : ""}${
-        // A equipe entra no rótulo SEMPRE, inclusive no compromisso curto em que
-        // a linha visível não cabe:
         convidados.length > 0
           ? `, ${t("with the team")} ${convidados.map((p) => p.nome).join(", ")}`
           : ""
@@ -408,25 +354,17 @@ function BlocoDeAgendamento({
         "absolute flex flex-col items-start overflow-hidden rounded-sm px-1.5 py-0.5 text-left",
         "border border-border/60 transition-colors duration-fast ease-out",
         doGoogle ? "cursor-default" : "cursor-pointer hover:border-border-strong",
-        // `grab` só quando remarcar é possível: o cursor é a única pista de que
-        // o card se move, e prometê-la num card que não se move (ocupação do …
         arraste && !doGoogle && !cancelado && "cursor-grab active:cursor-grabbing touch-none",
-        // ⚠️ CANCELADO NÃO INTERCEPTA O PONTEIRO — e isto é conserto de produto,
-        // achado pela spec em tela.
         cancelado && "pointer-events-none opacity-55",
-        // Enquanto a proposta está aberta o card original esmaece e o fantasma
-        // mostra onde ele cairia.
         arraste?.ativo && "opacity-40",
       )}
       style={{
         top: pixelsDe(minutosDesdeOTopo(comeca, fuso)),
         height: Math.max(pixelsDe(duracao) - 2, 18),
-        // `calc` em vez de porcentagem crua para os 2px de respiro entre
-        // colunas vizinhas não saírem da largura útil de cada bloco.
         left: `calc(${(coluna / colunas) * 100}% + 2px)`,
         width: `calc(${(1 / colunas) * 100}% - 4px)`,
         background: doGoogle
-          ? // Hachura: diz "ocupado" sem fingir que é um agendamento nosso.
+          ? 
             "repeating-linear-gradient(135deg, var(--color-surface-elevated) 0 6px, var(--color-surface) 6px 12px)"
           : trackBackground(trilha),
         opacity: doGoogle ? 0.75 : undefined,
@@ -448,7 +386,6 @@ function BlocoDeAgendamento({
         </span>
       )}
       {convidados.length > 0 && duracao >= 60 && (
-        /* 60min = 48px: cabe a terceira linha (16 + 12 + 12 + padding). */
         <span
           data-testid={`convidados-do-compromisso-${agendamento.id}`}
           className="ml-1 truncate text-[10px] leading-3 text-text-muted"
@@ -460,7 +397,6 @@ function BlocoDeAgendamento({
   );
 }
 
-/** A régua do agora — a linha que faz a tela parecer viva em vez de impressa. */
 function ReguaDoAgora({ agora, fuso }: { agora: Date; fuso: string }) {
   const minutos = minutosDesdeOTopo(agora, fuso);
   if (minutos < 0 || minutos > (ULTIMA_HORA - PRIMEIRA_HORA + 1) * 60) return null;
@@ -500,7 +436,6 @@ function ColunaDeHoras() {
   );
 }
 
-/** ONDE O CARD VAI CAIR — o fantasma. */
 function FantasmaDoArraste({
   proposta,
   duracaoMin,
@@ -572,8 +507,6 @@ function ColunaDeDia({
   const doDia = agendamentos.filter(
     (c) => chaveDoDiaDoInstante(new Date(c.comeca), fuso) === chaveDoDia(dia),
   );
-  // "Hoje" é o dia da ORGANIZAÇÃO, não o do navegador: a mesma data marca
-  // colunas diferentes em cada lado do mundo.
   const ehHoje = chaveDoDia(dia) === chaveDoDiaDoInstante(agora, fuso);
 
   return (
@@ -605,7 +538,6 @@ function ColunaDeDia({
 
       <div
         className="relative"
-        // O ALVO DO ARRASTE, e ele é lido por GEOMETRIA e não por hit-testing.
         data-corpo-do-dia={chaveDoDia(dia)}
         style={{ height: HORAS.length * ALTURA_DA_HORA }}
       >
@@ -688,9 +620,7 @@ function VisaoDeMes({
 }) {
   const t = useT();
   const localeDaData = useDateLocale();
-  // O mesmo período que `_client.tsx` BUSCA — ver `lib/calendar/grade-slice.ts`.
   const primeiro = firstDayOfMonthView(ancora);
-  // SEIS semanas sempre, mesmo quando o mês cabe em cinco.
   const semanas: Date[][] = Array.from({ length: WEEKS_IN_MONTH_VIEW }, (_, s) =>
     Array.from({ length: 7 }, (_, d) => addDays(primeiro, s * 7 + d)),
   );
@@ -804,21 +734,13 @@ export function CalendarGrid({
   className,
 }: {
   visao: CalendarView;
-  /** O período que a grade mostra. */
   ancora: Date;
-  /** O fuso RESOLVIDO da organização — a régua de toda a grade. */
   fuso: string;
-  /** O instante do "agora" — INJETADO, nunca `new Date()` aqui dentro. */
   agora: Date;
   pessoas: Person[];
   agendamentos: Appointment[];
-  /**
-   * As faixas fechadas em "Dias fora da rotina", já em instantes e já filtradas
-   * pela mesma pessoa que os agendamentos. Ausente = nenhuma (a vitrine).
-   */
   fechamentos?: ScheduleClosure[];
   onAbrirAgendamento?: (id: string) => void;
-  /** Ausente = grade só de leitura, como a vitrine a monta. Ver `InteracaoDaGrade`. */
   interacao?: GridInteraction;
   className?: string;
 }) {
@@ -826,19 +748,16 @@ export function CalendarGrid({
 
   const gradeRef = React.useRef<HTMLDivElement>(null);
   const [proposta, setProposta] = React.useState<PropostaDeRemarcacao | null>(null);
-  /** O gesto em curso vive numa REF, não no estado. */
   const gesto = React.useRef<{
     id: string;
     x0: number;
     y0: number;
-    /** Onde dentro do card o ponteiro pegou — o que faz o TOPO seguir o dedo. */
     deslocamentoNoCard: number;
     moveu: boolean;
   } | null>(null);
 
   const limites = { primeiro: PRIMEIRA_HORA * 60, ultimo: (ULTIMA_HORA + 1) * 60 };
 
-  /** A proposta para um instante — a mesma conta para o ponteiro e para o teclado. */
   const montarProposta = React.useCallback(
     (id: string, chave: string, minutoBruto: number): PropostaDeRemarcacao => {
       const publicados = interacao?.horariosPorDia[chave] ?? [];
@@ -857,8 +776,6 @@ export function CalendarGrid({
       return {
         id,
         dia: chave,
-        // O fantasma gruda no horário PUBLICADO quando há um; sem ele, na
-        // célula sob o ponteiro — que é onde a recusa precisa ser mostrada.
         minuto: alvo ? minutoDoInstante(new Date(alvo.instante), fuso) : minutoCelula,
         minutoBruto,
         instante: alvo?.instante ?? null,
@@ -872,15 +789,12 @@ export function CalendarGrid({
     [agendamentos, agora, interacao, fuso],
   );
 
-  /** Que coluna e que minuto estão sob um ponto da tela. */
   const propostaSobPonto = React.useCallback(
     (id: string, clientX: number, clientYDoTopo: number): PropostaDeRemarcacao | null => {
       const corpos = Array.from(
         gradeRef.current?.querySelectorAll<HTMLElement>("[data-corpo-do-dia]") ?? [],
       );
       if (corpos.length === 0) return null;
-      // A coluna sob o ponteiro; fora de todas, a mais próxima na horizontal —
-      // arrastar até a beirada não deve fazer a proposta desaparecer.
       const escolhido =
         corpos.find((el) => {
           const r = el.getBoundingClientRect();
@@ -922,8 +836,6 @@ export function CalendarGrid({
       el.setPointerCapture(e.pointerId);
 
       const mover = (ev: PointerEvent) => {
-        // Limiar de 4px: sem ele, o tremor de um clique comum já criaria uma
-        // proposta e o card abriria a confirmação em vez do compromisso.
         if (!g.moveu && Math.abs(ev.clientY - g.y0) < 4 && Math.abs(ev.clientX - g.x0) < 4) return;
         g.moveu = true;
         setProposta(propostaSobPonto(g.id, ev.clientX, ev.clientY - g.deslocamentoNoCard));
@@ -935,8 +847,6 @@ export function CalendarGrid({
         const houve = g.moveu;
         const p = houve ? propostaSobPonto(g.id, ev.clientX, ev.clientY - g.deslocamentoNoCard) : null;
         setProposta(null);
-        // A ref só zera no tique seguinte: o `click` que o `pointerup` dispara
-        // ainda não aconteceu, e é ele que precisa consultar `moveu()`.
         setTimeout(() => {
           gesto.current = null;
         }, 0);
@@ -949,10 +859,6 @@ export function CalendarGrid({
     [interacao, propostaSobPonto],
   );
 
-  /**
-   * O MESMO gesto, pelo teclado — `Alt` + setas move a proposta, `Enter`
-   * consuma, `Esc` desfaz.
-   */
   const aoTeclar = React.useCallback(
     (e: React.KeyboardEvent<HTMLButtonElement>, a: Appointment) => {
       if (!interacao?.onArrastarPara) return;
@@ -964,7 +870,6 @@ export function CalendarGrid({
         const dia = atual?.dia ?? chaveDoDiaDoInstante(comeca, fuso);
         const base = atual ? atual.minutoBruto : minutoDoInstante(comeca, fuso);
         const direcao = e.key === "ArrowDown" ? 1 : -1;
-        // A seta salta de VAGA em VAGA, não de meia em meia hora:
         const vizinho = adjacentPublishedSlot(interacao.horariosPorDia[dia] ?? [], base, direcao, fuso);
         const alvo = vizinho
           ? minutoDoInstante(new Date(vizinho.instante), fuso)
@@ -988,8 +893,6 @@ export function CalendarGrid({
         return;
       }
       if (atual && e.key === "Enter") {
-        // `preventDefault` porque `Enter` num `<button>` vira `click`, e o
-        // clique abriria o painel por cima da confirmação que estamos pedindo.
         e.preventDefault();
         setProposta(null);
         interacao.onArrastarPara?.({ id: a.id, instante: atual.instante, razao: atual.razao });
@@ -1026,7 +929,6 @@ export function CalendarGrid({
           pessoas={pessoas}
         />
       ) : (
-        // A rolagem mora AQUI dentro, e não na página: `html, body` têm
         // `overflow-x:
         <div ref={gradeRef} className="flex min-h-0 flex-1 overflow-auto">
           <ColunaDeHoras />

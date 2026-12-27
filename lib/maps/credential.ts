@@ -82,8 +82,6 @@ export async function saveMapsKey(
 
   if (!encrypted) return { ok: false, erro: "cifra_indisponivel" };
   const last4 = input.chave.slice(-4);
-  // `upsert` sobre o índice único `(organization_id, provider)`: trocar a chave
-  // é gravar de novo, e um `update` casaria zero linhas em quem nunca gravou.
   const { error } = await admin.from("map_provider_credentials").upsert(
     {
       organization_id: input.organizationId,

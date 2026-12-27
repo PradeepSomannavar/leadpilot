@@ -550,7 +550,6 @@ export async function createContactHandler(
 ): Promise<CreateContactResult> {
   // The form is the first entry point, not a guarantee: clients can POST directly to the API.
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
-    // Scope `contato` (#2852): the contact record only receives CONTACT fields
     // and can write only those.
     const defs = await defsDoPadraoDaOrg(supabase, ctx.organization_id, "contato");
     const rejections = patternRejections(defs, input.custom_fields, testWithTimeout);
@@ -574,7 +573,6 @@ export async function createContactHandler(
     phone_number: input.phone_number ? canonicalPhoneBR(input.phone_number) : null,
     birthdate: input.birthdate ?? null,
     // Only when PROVIDED: without the key, the database writes the default
-    // ('cliente', migration 0763), as the column invariant proves …
     ...(input.contact_type !== undefined ? { contact_type: input.contact_type } : {}),
     tags: input.tags ?? [],
     source: input.source,
@@ -750,7 +748,6 @@ export async function patchContactHandler(
     );
   }
 
-  // Same rules and reads as creation (all pipelines, scope `contato`, since a
   // contact has no pipeline of its own), but now CHECK THE DIFF.
   if (input.custom_fields && Object.keys(input.custom_fields).length > 0) {
     const changedFields = fieldsThatChanged(
@@ -1123,7 +1120,6 @@ export async function deleteContactHandler(
     deleted = data === true;
   } catch (err) {
     // `audit()` is best-effort by doctrine (it handles and reports its failure),
-    // so recording here must not change the outcome of the real error.
     await audit({
       action: "contact.delete_blocked",
       actorUserId: a.actorUserId,

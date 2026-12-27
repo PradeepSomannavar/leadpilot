@@ -1,7 +1,3 @@
-/**
- * O app OAuth do Google Ads desta INSTALAÇÃO — e o único lugar que monta o
- * endereço de retorno.
- */
 
 import type { GoogleConversionApi } from "../types";
 import { env } from "@/lib/env";
@@ -34,7 +30,6 @@ export function returnUrl(applicationUrl: string = env.NEXT_PUBLIC_APP_URL): str
   return `${base}${CALLBACK_PATH}`;
 }
 
-/** A configuração em vigor, ou `null` quando a instalação não tem app OAuth de Ads. */
 export function googleAdsConfig(
   api: GoogleConversionApi = "google_ads",
 ): ConfiguredGoogleAdsApp | null {

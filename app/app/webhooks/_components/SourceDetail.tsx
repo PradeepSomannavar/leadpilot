@@ -58,8 +58,6 @@ interface Props {
 }
 
 function publicUrl(pathToken: string): string {
-  // window.location.origin > env: NEXT_PUBLIC_APP_URL é inlined no build e num
-  // Docker self-host fica congelada no placeholder do Dockerfile — a origem da …
   const base =
     typeof window !== "undefined"
       ? window.location.origin
@@ -77,10 +75,6 @@ function formSnippet(url: string, fields: readonly WebhookFormField[], t: (texto
   });
 }
 
-/**
- * O snippet acompanha a assinatura: com ela ligada, um `curl` sem o cabeçalho
- * leva 401, e esta seção existe justamente para ensinar a integrar.
- */
 function curlSnippet(url: string, comAssinatura: boolean, t: (texto: string) => string): string {
   const assinatura = comAssinatura
     ? `\\\n  -H '${INBOUND_SIGNATURE_HEADER}: ${t("<HMAC-SHA256 of the body, in hex, with your secret>")}' `
@@ -98,7 +92,6 @@ function relativeReceivedAt(iso: string, locale: Locale): string {
   return formatDistanceToNowStrict(new Date(iso), { addSuffix: true, locale: locale });
 }
 
-/** 32 bytes em hex (64 caracteres), pelo CSPRNG do navegador. */
 function gerarSecretHex(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
@@ -114,16 +107,11 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
   );
   const [autorizacaoIA, setAutorizacaoIA] = React.useState<{ id: string; ativa: boolean } | null>(null);
   const autorizaIA = autorizacaoIA?.id === source.id ? autorizacaoIA.ativa : source.authorize_ai_on_capture;
-  /** A opção do #2316, com o mesmo cuidado de estado das outras: */
   const [atualizacaoDeCard, setAtualizacaoDeCard] = React.useState<{ id: string; ativa: boolean } | null>(null);
   const atualizaCard =
     atualizacaoDeCard?.id === source.id
       ? atualizacaoDeCard.ativa
       : source.update_existing_lead_on_capture;
-  /**
-   * A opção do #3101, com o mesmo cuidado de estado das irmãs: a resposta do
-   * PATCH é o dado mais fresco que esta tela alcança (`source` é snapshot), e o …
-   */
   const [reusoDoCardAberto, setReusoDoCardAberto] = React.useState<{ id: string; ativa: boolean } | null>(null);
   const reusaCardAberto =
     reusoDoCardAberto?.id === source.id
@@ -139,12 +127,7 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
   const [nomeFonteRascunho, setNomeFonteRascunho] = React.useState(source.name);
   const [editandoNome, setEditandoNome] = React.useState(false);
   const podeGerirWebhooks = usePermission("webhooks.manage");
-  /**
-   * `source` é um SNAPSHOT: `SourcesTab` guarda o objeto da lista num estado e
-   * o passa por prop, então invalidar a query não reescreve esta prop enquanto …
-   */
   const [assinatura, setAssinatura] = React.useState<{ id: string; ativa: boolean } | null>(null);
-  /** O plaintext vive AQUI e em nenhum outro lugar: some ao fechar o painel. */
   const [revelado, setRevelado] = React.useState<{ id: string; valor: string } | null>(null);
 
   const url = publicUrl(source.path_token);
@@ -159,7 +142,6 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
       {
         onSuccess: (res) => {
           setAssinatura({ id: source.id, ativa: res.data.has_secret });
-          // Nunca o valor no toast: ele sobrevive à troca de tela e ao print.
           setRevelado(secret === null ? null : { id: source.id, valor: secret });
           toast.success(aviso);
         },
@@ -225,8 +207,6 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
     setTesting(true);
     setTestOk(false);
     try {
-      // URL relativa de propósito: o teste bate no host que está servindo a
-      // página, mesmo que NEXT_PUBLIC_APP_URL (usada na URL exibida p/ forms …
       const res = await fetch(`/api/v1/webhooks/in/${source.path_token}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -260,8 +240,6 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
     <Sheet
       open={open}
       onOpenChange={(aberto) => {
-        // Fechou, o plaintext morre — não há segunda chance de ver, e é assim
-        // que se promete que ele não fica pendurado na tela.
         if (!aberto) setRevelado(null);
         onOpenChange(aberto);
       }}
@@ -510,8 +488,6 @@ export function SourceDetail({ source, open, onOpenChange }: Props) {
               {testing ? t("Sending…") : t("Send test lead")}
             </Button>
             {temAssinatura ? (
-              // O navegador não tem o secret — e não deve ter. Um teste daqui
-              // levaria 401 e leria como "a fonte está quebrada".
               <p className="text-xs text-muted-foreground">
                 {t("With the signature on, test from the system that sends the data.")}
               </p>

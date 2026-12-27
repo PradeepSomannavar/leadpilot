@@ -14,7 +14,5 @@ export function catalogWithHandler() {
 
 export function defaultOnboardingCapabilities(): string[] {
   const catalog = catalogWithHandler();
-  // `ligarPacote` já respeita as duas regras que importam: capacidade de risco
-  // crítico nunca entra por pacote, e a ordem é a do catálogo (para o diff de …
   return enablePackage([], catalog, DEFAULT_ONBOARDING_PACKAGE);
 }

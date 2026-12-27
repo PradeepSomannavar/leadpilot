@@ -39,7 +39,6 @@ export interface PdfDocumentInput {
   moeda: string;
   validUntil: string | null;
   condicoes: string | null;
-  /** SÓ a organização (D6 da spec-mãe) — quem monta é `marcaDaOrganizacaoParaPdf`. */
   marca: { app_name: string | null; accent_hex: string | null; logoUrl: string | null };
 
   previa?: boolean;

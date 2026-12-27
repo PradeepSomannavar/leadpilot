@@ -74,7 +74,6 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to fetch published flows.", 500, { requestId });
   }
 
-  // The cut by kind happens HERE, and not in PostgREST, so the vocabulary
   // lives in one place (`GATILHOS_QUE_EXIGEM_AGENTE`).
   const candidates: UnarmedPointer[] = (data ?? []).flatMap((row) => {
     const cfg = row.trigger_config as { kind?: unknown } | null;
@@ -199,7 +198,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
   // A run that changed nothing is NOT a mutation and isn't audited (CLAUDE.md §Audit
-  // log, watched by `cron-audita-so-quando-ha-efeito.test.ts`).
   if (abertos > 0 || fechados > 0) {
     await audit({
       action: "ai.followup_sem_agente_reconciliado",

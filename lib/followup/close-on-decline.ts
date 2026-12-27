@@ -10,7 +10,6 @@ export const REJECTION_EVENT = "cancelled_sem_interesse";
 
 export const MOTIVO_DA_RECUSA = "sem_interesse";
 
-/** Os mesmos status que o opt-out alcança (`reactivity.ts`). */
 export const STATUSES_AFFECTED_BY_REJECTION = [
   "active",
   "waiting_reply",
@@ -102,7 +101,6 @@ export async function closeProspectingFollowups(
         idempotency_key: `sem-interesse:${enrollment.id}`,
       });
       if (errEvent) {
-        // 23505 é a chave de idempotência: o evento desta inscrição já existe.
         if (errEvent.code !== "23505")
           logger.warn("sem-interesse: inscrição encerrada sem a linha da timeline", {
             organization_id: request.organizationId,

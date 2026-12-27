@@ -25,10 +25,6 @@ export type Receipt = {
 
 type KeyRow = Receipt & { id: string; expires_at: string };
 
-/**
- * Hash do corpo da requisição. É o que distingue "mesma operação" de "mesma
- * chave, operação diferente" — e a única coisa que autoriza devolver a …
- */
 export function bodyHash(body: unknown): string {
   return createHash("sha256")
     .update(JSON.stringify(sort(body)))
@@ -75,7 +71,6 @@ export type IdempotentOutcome<T> =
   | { tipo: "em_curso" };
 
 export type IdempotencyInput<T> = {
-  /** Cliente Supabase com sessão. A policy `idempotency_tenant` cobre a org. */
   db: SupabaseClient;
   organizationId: string;
   endpoint: string;

@@ -1,7 +1,3 @@
-/**
- * A configuração da landing page de captura — para qual WhatsApp e com qual
- * texto pré-preenchido ela redireciona, por organização.
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -14,7 +10,6 @@ export interface LandingConfig {
   messageTemplate: string;
 }
 
-/** `null` tanto para "nunca configurou" quanto para "desligou" — a landing page trata os dois igual: não redireciona. */
 export async function readLandingConfig(
   admin: SupabaseClient,
   table: LandingTable,

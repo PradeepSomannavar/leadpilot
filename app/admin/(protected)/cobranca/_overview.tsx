@@ -6,7 +6,6 @@ import { delayedReading, type OverviewData, type ChecklistStep } from "@/lib/bil
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/** At the top of /admin/cobranca on ALL tabs while the key is in test mode: */
 export function TestModeBanner({ modo, idioma }: { modo: string | null; idioma: Idioma }) {
   if (modo !== "teste") return null;
   return (

@@ -23,7 +23,6 @@ export type ReadResult =
 
 export interface ReadDeps {
   supabase: SupabaseClient;
-  /** A organização ATIVA da sessão — nunca id de argumento. */
   organizationId: string;
 }
 
@@ -33,7 +32,6 @@ function object(v: unknown): Record<string, unknown> | null {
   return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
 }
 
-/** Uma manifestação da organização, ou `nao_encontrada`. Nunca lança. */
 export async function readReport(
   deps: ReadDeps,
   id: unknown,

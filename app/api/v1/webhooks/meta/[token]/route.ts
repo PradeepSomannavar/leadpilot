@@ -132,7 +132,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
    * (`perguntarTitularesApagadosNoLote`, migration 9321).
    */
   let erasedInBatch: BatchDeleted | null | undefined;
-  /** How many agenda contacts were left out for LGPD — it goes to the log at the end. */
   let skippedForErasedSubject = 0;
   let skippedForAnonymizedContact = 0;
 
@@ -316,7 +315,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   }
 
   // What was left out for LGPD must NOT vanish silently: the route replies 200
-  // and `outcomes` only says `contato:ignored`.
   if (skippedForErasedSubject > 0 || skippedForAnonymizedContact > 0) {
     logger.info("[meta.ingest] contatos da agenda não sincronizados por LGPD", {
       request_id: requestId,

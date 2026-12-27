@@ -22,7 +22,6 @@ export function GoogleConnectionCard({
    * fix the configuration. Provided only to installation administrators.
    */
   linkDeConfiguracao?: string;
-  /** Names of the missing settings, so the screen can explain why the button is hidden. */
   falta: string[];
   contaConectada?: string | null;
   /** The exact redirect URI Google requires. See the JSX block below. */

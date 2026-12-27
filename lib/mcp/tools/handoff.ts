@@ -17,18 +17,10 @@ import type { McpToolDefinition } from "../types";
 
 const inputShape = {
   conversation_id: z.string().uuid(),
-  /**
-   * ⚠️ **SEM DEFAULT, e isto é o conserto (#3310).** Era
-   * `.default("requested_human")`, e um agente externo que passasse a conversa …
-   */
   reason: z.string().min(1).max(500).optional().describe(
     "reason code or free text. Send exactly \"requested_human\" when the customer asks for a person; without it the handoff is recorded as low_confidence (the assistant didn't solve it on its own).",
   ),
   urgency: z.enum(["low", "normal", "high"]).default("normal"),
-  /**
-   * O contexto para quem vai assumir — o mesmo vocabulário da ferramenta nativa
-   * do agente (`request_human_handoff`).
-   */
   o_que_tentei: z
     .array(
       z.object({
@@ -45,7 +37,6 @@ const inputShape = {
     .max(300)
     .optional()
     .describe("what the person is asking for, in their own words"),
-  /** Atendente alvo opcional: só atribui se elegível agora; senão cai no rodízio G5. */
   target_user_id: z.string().uuid().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 };
@@ -88,7 +79,6 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       leadId = leadRow?.id ?? null;
     }
 
-    // O `reason` que o agente externo mandou é TEXTO LIVRE de fora.
     const result = await triggerHandoff({
       serviceBoundary: boundary,
       conversationId: input.conversation_id,
@@ -96,8 +86,6 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       reason: motivoDoAgenteExterno(input.reason),
       origem: "mcp_externo",
       motivoTexto: input.reason ?? null,
-      // Só o que o agente DECLAROU. O contexto acumulado (checkpoint durável e
-      // as falas pendentes do cliente) quem lê é o orquestrador, para todos os …
       declarado: {
         ...(input.o_que_tentei !== undefined ? { tentativas: input.o_que_tentei } : {}),
         cliente_quer: input.cliente_quer ?? null,
@@ -117,8 +105,6 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
 
     if (result.triggered) {
       const now = new Date();
-      // INB-12: mesmos elegíveis do worker de roteamento (G5) — um algoritmo só.
-      // (9062) Com fila na conversa, o escopo é a FILA:
       const sectorId = conv.sector_id && (await isModuleEnabled(ctx.supabase, "setores")) ? conv.sector_id : null;
       let eligibles: Awaited<ReturnType<typeof loadEligibleAttendants>>;
       try {
@@ -127,8 +113,6 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
           : { kind: "conversation_channel", channelSessionId: conv.channel_session_id });
       } catch (error) {
         if (!(error instanceof InvalidRoutingSector)) throw error;
-        // A fila sumiu no meio do caminho: a FK já deixou a conversa sem fila.
-        // Segue pelo caminho de sempre em vez de falhar o handoff.
         eligibles = await loadEligibleAttendants(ctx.supabase, ctx.organizationId, now, {
           kind: "conversation_channel", channelSessionId: conv.channel_session_id,
         });
@@ -140,7 +124,6 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
 
       if (picked) {
         // G3-02: reassignment auditado — UPDATE (kind ai→'user') + evento
-        // reason='handoff' na MESMA transação (fn_conversation_assign, 0031/0032).
         if (boundary) await assertServiceBoundarySupabase(ctx.supabase, boundary);
         const { data: claimed, error: assignErr } = await ctx.supabase.rpc("fn_channel_routing_claim", {
           p_org: ctx.organizationId, p_conversation: input.conversation_id,
@@ -158,7 +141,6 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
       }
 
       if (!assignedUserId) {
-        // CAS: não apaga o kind de um dono que venceu entre seleção e claim.
         const { data: queuedRows, error: kindErr } = await ctx.supabase
           .from("conversations").update({ assignee_kind: null })
           .eq("id", input.conversation_id).eq("organization_id", ctx.organizationId)
@@ -190,21 +172,16 @@ export const crmRequestHumanHandoff: McpToolDefinition<typeof inputShape> = {
     return {
       handoff_recorded: result.triggered,
       conversation_id: input.conversation_id,
-      // Retorno estruturado v2: um destes dois lados é populado.
       assigned_to: assignedUserId,
       queued,
       position,
-      // Compat com o contrato anterior (callers que liam assigned_to_user_id).
       assigned_to_user_id: assignedUserId,
       idempotent: !result.triggered && result.reason === "idempotent_5s",
-      // ⚠️ MUDOU. A frase anterior mandava avisar o cliente DEPOIS de o
-      // orquestrador já ter avisado (ele manda a mensagem no passo 0), então o …
       next_action: nextStep(result),
     };
   },
 };
 
-/** O que o agente externo faz A SEGUIR — derivado do desfecho real, nunca fixo. */
 function nextStep(result: TriggerHandoffResult): string {
   if (!result.triggered) {
     return "The conversation didn't leave automated support — end the turn and don't promise the customer anything.";
@@ -217,7 +194,6 @@ function nextStep(result: TriggerHandoffResult): string {
   );
 }
 
-/** O `reason` que o agente externo mandou, reduzido ao vocabulário DESTE motor. */
 function motivoDoAgenteExterno(text: string | null | undefined): HandoffReason {
   const code = reasonCodeFromText(text);
   return code === "suspected_optout" ||

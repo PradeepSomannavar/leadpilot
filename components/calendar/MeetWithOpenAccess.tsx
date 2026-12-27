@@ -10,25 +10,12 @@ import { Switch } from "@/components/ui/switch";
 import { OPEN_MEET_NOTICE } from "@/lib/schemas/settings";
 import { useT } from "@/hooks/i18n/useT";
 
-/**
- * "GOOGLE MEET COM ACESSO ABERTO" — o interruptor da issue #2063 (migration
- * 0648), irmã de `AgendaDosColegas`:
- */
 
-/**
- * O AVISO DE RISCO (#2063). Mora em `lib/schemas/settings.ts`, ao lado da
- * leitura da opção, e é reexportado aqui porque é ele que se procura na tela.
- */
 export { OPEN_MEET_NOTICE };
 
-/**
- * A MEIA BOCA DO SELF-HOST (#2063, item 4). No self-host quem conecta o Google
- * é o próprio operador, com o app OAuth dele:
- */
 export const SELF_HOST_NOTICE =
   "On self-host, whoever connects Google uses their own OAuth app: turn on the Meet API in Google Cloud and add the meetings.space.created scope to the consent screen of your project — without it, Google rejects the open space and the link comes out plain.";
 
-/** A frase de cada recusa. As gerais são as que as irmãs já usam. */
 const TEXTO_DO_ERRO: Record<OpenMeetError, string> = {
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
@@ -45,7 +32,6 @@ export function OpenAccessMeet({
 }: {
   /** `organizations.settings.google_meet_acesso_aberto` (migration 0648). */
   ligadoInicial: boolean;
-  /** Espelha o piso `manager` da RPC. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
   const t = useT();
@@ -62,8 +48,6 @@ export function OpenAccessMeet({
         setErro(r.erro);
         return;
       }
-      // O estado vem do CORPO da action, nunca de um refresh que perca a
-      // corrida para os prefetches — mesma régua das duas irmãs.
       setLigado(r.ligado);
     });
   }

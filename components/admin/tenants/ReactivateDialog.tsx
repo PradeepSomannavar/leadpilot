@@ -26,10 +26,6 @@ interface ReactivateDialogProps {
   open: boolean;
   onClose: () => void;
   organizationId: string;
-  /**
-   * O nome do tenant, para o diálogo dizer QUEM volta a ter acesso. Mesmo
-   * motivo do SuspenderDialog (#2778):
-   */
   displayName?: string;
 }
 

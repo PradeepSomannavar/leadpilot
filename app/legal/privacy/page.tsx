@@ -13,14 +13,10 @@ export const metadata: Metadata = { title: "Privacy Policy" };
 export default async function PrivacyPage() {
   const op = await resolverOperador();
 
-  // O operador publicou a política dele: é a dele que vale. Sem isto, o campo
-  // `privacy_policy_url` da tela de Organização continuaria sendo um controle …
   if (op.politicaPropria) redirect(op.politicaPropria);
 
   const operador = operatorName(op);
 
-  // Rota fora da árvore de `app/app/layout.tsx` — sem `IdiomaProvider`, então
-  // resolve o idioma direto, como `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {
     data: { user },
@@ -30,7 +26,6 @@ export default async function PrivacyPage() {
   );
   const t = (texto: string) => translate(texto, idioma);
 
-  // O vocabulário legal desta política é o do PAÍS da organização ativa
   // (issue #2344): no Brasil "controlador", "CNPJ" e "LGPD";
   const ePortugal = (op.pais ?? "").trim().toUpperCase() === "PT";
 

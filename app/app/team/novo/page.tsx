@@ -9,7 +9,6 @@ import { CreateUserForm } from "./_components/CreateUserForm";
 
 export const dynamic = "force-dynamic";
 
-/** `/app/team/novo` — criar a pessoa SEM convite (#3876). */
 export default async function TeamNewUserPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);

@@ -47,14 +47,9 @@ interface Props {
   onOpenChange: (open: boolean) => void;
   canShare: boolean;
   template?: MessageTemplate | null;
-  /**
-   * Os grupos da organização (#3245). Vazio = o recurso não existe para esta
-   * empresa, e o campo de grupo NEM APARECE — o "opcional" chega até o …
-   */
   grupos?: ReplyGroup[];
 }
 
-/** O valor do seletor para "sem grupo" — o Radix não aceita item de valor vazio. */
 const SEM_GRUPO = "__sem_grupo__";
 
 interface CreateInput {
@@ -62,9 +57,7 @@ interface CreateInput {
   body: string;
   shortcut?: string;
   shared?: boolean;
-  /** "Mostrar na barra do Inbox" (#3282) — ausente é ligado. */
   mostrar_na_barra?: boolean;
-  /** O grupo (#3245) — `null` é sem grupo, a lista plana. */
   grupo_id?: string | null;
 }
 
@@ -81,10 +74,6 @@ interface UpdateInput {
   grupo_id?: string | null;
 }
 
-/**
- * O FORMULÁRIO DA RESPOSTA RÁPIDA (#3009 sobre a tela da #2526/#2833) — texto,
- * imagem e áudio, cada um OPCIONAL e combinável.
- */
 export function TemplateFormDialog({ open, onOpenChange, canShare, template, grupos = [] }: Props) {
   const t = useT();
   const isEdit = !!template;
@@ -92,21 +81,10 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   const [body, setBody] = React.useState("");
   const [shortcut, setShortcut] = React.useState("");
   const [shared, setShared] = React.useState(false);
-  /**
-   * "Mostrar na barra do Inbox" (#3282). Nasce LIGADO — o default da coluna e o
-   * comportamento de quem já usava o produto.
-   */
   const [mostrarNaBarra, setMostrarNaBarra] = React.useState(true);
-  /** O grupo escolhido (#3245). `SEM_GRUPO` = lista plana, o estado de sempre. */
   const [grupoId, setGrupoId] = React.useState<string>(SEM_GRUPO);
-  // O arquivo de áudio escolhido NESTA edição; quando null, o recurso continua
-  // com o áudio que já tem em `midias` (`audioAtual`).
   const [arquivo, setArquivo] = React.useState<File | null>(null);
   const [removerAudio, setRemoverAudio] = React.useState(false);
-  /**
-   * A LISTA persistida da resposta rápida e as mudanças ainda pendentes:
-   * motivo:
-   */
   const [midiasGravadas, setMidiasGravadas] = React.useState<TemplateMedia[]>([]);
   const [removidas, setRemovidas] = React.useState<string[]>([]);
   const [novas, setNovas] = React.useState<File[]>([]);
@@ -127,10 +105,8 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   const upload = useUploadTemplateMedia();
   const pending = create.isPending || update.isPending || upload.isPending;
 
-  /** A LISTA da linha, na ordem gravada — a posição é a URL da prévia. */
   const listaDa = midiasGravadas;
   const gravadas = midiasGravadas.filter((m) => !isAudioMedia(m));
-  /** A entrada de áudio do recurso editado, se houver (#2833). */
   const audioAtual = audioMediaFrom(listaDa);
 
   const urlsNovas = React.useMemo(() => novas.map((file) => URL.createObjectURL(file)), [novas]);
@@ -147,7 +123,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     setBody(template?.body ?? "");
     setShortcut(template?.shortcut ?? "");
     setShared(template ? template.owner_user_id === null : false);
-    // Ausente = ligado: linha anterior à coluna (e template recém-criado) aparece.
     setMostrarNaBarra(template ? template.mostrar_na_barra !== false : true);
     setGrupoId(template?.grupo_id ?? SEM_GRUPO);
     setArquivo(null);
@@ -160,14 +135,9 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
   const mantidas = gravadas.filter((m) => !removidas.includes(m.storage_path));
   const outrosAudios = midiasGravadas.filter((m) => isAudioMedia(m) && m.storage_path !== audioAtual?.storage_path);
   const audiosFinais = outrosAudios.length + (arquivo || (audioAtual && !removerAudio) ? 1 : 0);
-  /**
-   * O TETO DE 5 MÍDIAS (#2526) conta TUDO o que a resposta leva. Desde a #3009 o
-   * áudio é uma mídia como as imagens, não um modo à parte:
-   */
   const total = mantidas.length + novas.length + audiosFinais;
   const estourou = total > MAX_MEDIA;
 
-  /** O preview da mídia JÁ gravada sai da própria rota de leitura. */
   function urlDaGravada(midia: TemplateMedia): string {
     const indice = listaDa.findIndex((m) => m.storage_path === midia.storage_path);
     return `/api/v1/message-templates/${template?.id}/midias/${indice}`;
@@ -177,8 +147,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
     if (!lista) return;
     const aceitas: File[] = [];
     for (const file of Array.from(lista)) {
-      // A MESMA régua da rota (que confere pela ASSINATURA dos bytes): aqui é
-      // só o aviso honesto antes do upload, não a autorização.
       if (!/^image\/(jpeg|png)$/.test(file.type)) {
         toast.error(t("The image must be JPG or PNG."));
         continue;
@@ -198,13 +166,10 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
       setArquivo(null);
       return;
     }
-    // Aviso antes do upload; quem decide é a rota, pelos bytes. O teto é o do
-    // ÁUDIO (16 MB), não o da imagem.
     if (!/^audio\//.test(file.type)) {
       toast.error(t("The file must be audio."));
       return;
     }
-    // M4A (o padrão do gravador do iPhone e do Mac) e WebM a rota recusa com
     // 415.
     if (/^audio\/(mp4|x-m4a|m4a|webm)$/.test(file.type)) {
       toast.error(t("The audio must be OGG, MP3, AAC, AMR or WAV."));
@@ -219,10 +184,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    /**
-     * A RÉGUA, ANTES DE QUALQUER ESCRITA (#3009). As três seções são opcionais,
-     * então o formulário pode chegar aqui sem conteúdo nenhum — e salvar isso …
-     */
     const leitura = readQuickReply({
       texto: body,
       imagens: mantidas.length + novas.length,
@@ -241,8 +202,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           setMidiasGravadas(lista);
         };
         let audioPendente = arquivo;
-        // A troca é uma única escrita da lista pela rota de upload, mesmo no
-        // teto5. Recusa anterior à escrita conserva a versão anterior;
         if (audioPendente && audioAtual) {
           receberLista(await upload.mutateAsync({
             templateId: template.id,
@@ -273,7 +232,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
         setRemovidas([]);
         setRemoverAudio(false);
 
-        // Sem áudio anterior, o PATCH pode abrir a vaga de uma imagem removida.
         if (audioPendente) {
           receberLista(await upload.mutateAsync({
             templateId: template.id, file: audioPendente, midiasEsperadas: persistidas,
@@ -281,7 +239,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           setArquivo(null);
         }
 
-        // Cada upload usa a resposta do anterior, inclusive no retry parcial.
         for (const file of novas) {
           receberLista(await upload.mutateAsync({
             templateId: template.id, file, midiasEsperadas: persistidas,
@@ -298,8 +255,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           mostrar_na_barra: mostrarNaBarra,
           grupo_id: grupoId === SEM_GRUPO ? null : grupoId,
         });
-        // A partir daqui o template JÁ existe: deixar o diálogo aberto faria o
-        // próximo clique criar um segundo.
         const subir = [...novas, ...(arquivo ? [arquivo] : [])];
         let persistidas = criado.data.midias ?? [];
         try {
@@ -312,8 +267,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
           toast.error(t("The reply has already been created. Check the list before trying again."));
           throw erro;
         } finally {
-          // Ausência de confirmação não prova ausência de conteúdo. Inclusive
-          // um 409 pode ter preservado a mídia de outro escritor.
           qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
           onOpenChange(false);
         }
@@ -428,8 +381,6 @@ export function TemplateFormDialog({ open, onOpenChange, canShare, template, gru
                 className="sr-only"
                 onChange={(e) => {
                   escolherArquivos(e.target.files);
-                  // Sem isto, escolher o MESMO arquivo duas vezes seguidas não
-                  // disparava `change` — e a segunda escolha some em silêncio.
                   e.target.value = "";
                 }}
               />

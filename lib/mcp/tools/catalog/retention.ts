@@ -1,4 +1,3 @@
-/** Capacidades de RETENÇÃO — o pacote "Não perder o cliente". */
 import { declareTools } from "./types";
 
 export const TOOLS_RETENTION = declareTools([

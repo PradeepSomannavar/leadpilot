@@ -44,7 +44,6 @@ export async function loadMemberWhatsAppNumbers(
   const map = new Map<string, string | null>();
   const ids = [...new Set(userIds)];
   if (ids.length === 0) return map;
-  // ⚠️ `organization_id` filtrado À MÃO: service role bypassa a RLS.
   const { data, error } = await admin
     .from("user_organizations")
     .select("user_id, whatsapp_e164")

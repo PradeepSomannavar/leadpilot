@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * A identidade da Meta nas vendas de clique-para-WhatsApp (#2098): ID da Página
- * e ID da conta do WhatsApp Business, em `organizations.settings.conversions`.
- */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";

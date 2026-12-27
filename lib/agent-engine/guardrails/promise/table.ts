@@ -1,7 +1,3 @@
-/**
- * Tabela de preços/promessas versionada com carga por ponteiro (F4-01; blueprint
- * 6.4/6.5, anti-"vendo por R$1"; CLAUDE.md regra dura nº 10).
- */
 import type pg from 'pg';
 import type { Queryable } from '../../queue/queue';
 
@@ -54,10 +50,6 @@ export async function insertPromiseTableVersion(
   return row;
 }
 
-/**
- * Move o ponteiro da org para uma versão — é O deploy e O rollback (sem restart).
- * A org vem DA VERSÃO no próprio SQL (fonte confiável):
- */
 export async function setPromiseTablePointer(
   db: pg.Pool,
   input: { tenantId: string; versionId: string },

@@ -12,7 +12,6 @@ import { TasksClient } from "./_components/TasksClient";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tasks" };
 
-/** TAREFAS — "ligar de volta na terça", num lugar que não é a memória de ninguém. */
 export default async function TasksPage({
   searchParams,
 }: {
@@ -24,11 +23,8 @@ export default async function TasksPage({
 
   const podeEditar = (user.is_platform_admin && !user.support) || ROLE_RANK[activeOrg.role] >= ROLE_RANK.agent;
 
-  // `?assigned_to=me` é o endereço que o lembrete e o push de tarefa abrem.
   const { assigned_to } = await searchParams;
 
-  // Os funis vivos da organização ativa, para o seletor. Lido aqui e não por `GET /api/v1/pipelines`
-  // (que exige manager): a tela de Tarefas abre para qualquer papel.
   const supabase = await createClient();
   const { data: funis } = await supabase
     .from("crm_pipelines")

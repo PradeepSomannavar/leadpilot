@@ -21,8 +21,6 @@ export function verifyGraphPartnerSignature(
     .digest("hex");
   const a = Buffer.from(hex, "utf8");
   const b = Buffer.from(expected, "utf8");
-  // Tamanhos diferentes fariam `timingSafeEqual` LANÇAR; comparar antes evita
-  // que uma assinatura malformada vire 500 em vez de 401.
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }

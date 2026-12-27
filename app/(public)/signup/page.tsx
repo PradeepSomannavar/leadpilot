@@ -43,7 +43,6 @@ export default async function SignupPage({
   const brand = await outputBranding(null);
   // When a plan is offered, the selector appears. Google does not carry over the selection:
   const signup = invitation ? null : await readSignupView(createAdminClient());
-  // Migration 9332: the link selects the currency (`?moeda=`, or the currency of `?plano=`), and the
   // selector only shows plans in that currency. If none is requested, it shows the full list as before.
   const plans = plansInLinkCurrency(signup?.oferecidos ?? [], { moeda: currency, plano: plan });
   const selection = selectLinkPlan(

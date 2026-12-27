@@ -220,10 +220,6 @@ export class ProvisionConflictError extends Error {
   }
 }
 
-/**
- * Slug determinístico por (integração, id externo). O id externo entra por
- * HASH e não por `slugify`:
- */
 export function provisioningSlug(integration: string, externalId: string): string {
   const hash = createHash("sha256").update(externalId).digest("hex").slice(0, 16);
   return `${integration}-${hash}`;
@@ -239,10 +235,6 @@ function markerFrom(source: unknown): ProvisioningMarker | null {
     : null;
 }
 
-/**
- * Provisiona uma organização a partir de um sistema externo, via
- * `POST /api/v1/tenants/provision` — rota que só existe quando o DONO DA …
- */
 export async function provisionExternalTenant(
   input: ExternalProvisionInput,
 ): Promise<{ organizationId: string; ownerId: string; replay: boolean }> {
@@ -328,8 +320,6 @@ export async function provisionExternalTenant(
 
   invalidateUser(ownerId);
 
-  // Ator NULO: quem criou foi um sistema de fora, com o segredo da instalação
-  // (decisão do dono, doc 40, 19/09).
   void audit({
     action: "tenant.created_by_provisioning",
     actorUserId: null,
@@ -395,8 +385,6 @@ async function ensureOrganizationAdmin(
   if (error && error.code !== "23505") {
     throw new Error(`provisioning: completing the owner's membership failed: ${error.message}`);
   }
-  // Sobrou só `23505`: já havia linha (revogada, rebaixada, ou corrida com
-  // outra chamada). Nada mudou — e o que não teve efeito não audita.
   if (error) return;
 
 
@@ -479,10 +467,6 @@ async function ensureExternalOwnerUser(
 
 
 const ACCOUNTS_PER_PAGE = 200;
-/**
- * Teto de páginas. Sem achar a conta dentro dele, a recusa do item 8 vale (é o
- * comportamento de antes deste conserto) — nunca o reaproveitamento.
- */
 const DIRECTORY_PAGES = 50;
 
 

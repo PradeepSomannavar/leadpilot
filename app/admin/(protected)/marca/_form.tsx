@@ -27,10 +27,6 @@ import { WRITE_REJECTION_MESSAGE } from "@/lib/auth/admin-write-rejection";
 export interface SavedBranding {
   readonly app_name: string | null;
   readonly logo_url: string | null;
-  /**
-   * The FILE uploaded through the screen. It is not sent by `Save`: it has its own
-   * route (`/api/v1/marca/logo`) because the request is multipart and because …
-   */
   readonly logo_path: string | null;
   readonly accent_hex: string | null;
   /** DARK THEME color (#2482) — paired with the above; `null` = only that color is used. */
@@ -115,7 +111,6 @@ export function BrandingForm({
   );
 
   // The same serialization that decides whether the color reaches the page's `<style>` —
-  // run here so the screen can say "this color would not be applied" BEFORE …
   const serialization = useMemo(() => brandingCss(resolvedBrand.cor), [resolvedBrand.cor]);
 
   const derived = resolvedBrand.cor?.derivada ?? null;
@@ -127,7 +122,6 @@ export function BrandingForm({
 
   /** Which step of the scale each role landed on. */
   const scaleSteps = useMemo(() => {
-    // BOTH must be non-null: `darkDerived` is `?? derived`, so the
     // guard above narrows the wrong variable and TS cannot infer the pair.
     if (!derived || !darkDerived) return null;
     const preso = (index: number) => Math.max(0, Math.min(10, index));
@@ -187,7 +181,6 @@ export function BrandingForm({
       // themes go back to deriving from the main color.
       accent_dark_hex: darkHexTrimmed || null,
       // `logo_path` does NOT go in here, and the absence is the decision: whoever writes the
-      // file is `/api/v1/marca/logo`, and this action's `upsert` does not include it …
       show_powered_by: saved.show_powered_by,
     };
 

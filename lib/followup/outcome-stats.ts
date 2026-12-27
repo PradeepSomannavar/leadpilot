@@ -1,7 +1,3 @@
-/**
- * Task 8.2 — agregação de outcomes de follow-up por fluxo (pointer+version),
- * org-scoped.
- */
 import type pg from "pg";
 
 export interface FlowOutcomeCounts {

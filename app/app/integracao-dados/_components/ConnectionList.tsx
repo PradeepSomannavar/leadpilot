@@ -98,7 +98,6 @@ export function ConnectionsList({ initialData, canWrite }: Props) {
           toast.warning(t("The test passed, but there's a warning about this database's user. See it on the connection card."));
         }
         if (canWrite && conexao.source_mode === "list" && conexao.sources_count === 0) {
-          // Conexão nova que acabou de passar no teste: o passo que falta é escolher o que o assistente lê.
           router.push(`/app/integracao-dados/${conexao.id}?fontes=1`);
         }
       } else {

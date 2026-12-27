@@ -8,10 +8,8 @@ import { ArrowsClockwise, WarningOctagon } from "@/lib/ui/icons";
 
 import { GRID_WINDOW } from "./CalendarGrade";
 
-/** Carregando com a FORMA da grade, não três barras genéricas. */
 export function CalendarLoadingView() {
   const t = useT();
-  // `bg-neutral-400` em cada Skeleton, e não o default do primitivo.
   const linhas = GRID_WINDOW.ultima - GRID_WINDOW.primeira + 1;
   return (
     <div
@@ -47,7 +45,6 @@ export function CalendarLoadingView() {
   );
 }
 
-/** Erro que nomeia o dono do problema. */
 export function CalendarError({
   motivo,
   onTentarDeNovo,

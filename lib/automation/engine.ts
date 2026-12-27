@@ -52,7 +52,6 @@ export async function buildContext(admin: SupabaseClient, row: EventRow): Promis
 
 
   // Admin client bypassa RLS — todo lookup filtra organization_id do evento
-  // (doutrina multi-tenant; um FK cross-org corrompido nunca vaza pro contexto).
   const org = row.organization_id;
 
 

@@ -25,7 +25,6 @@ export function templateButtons(components: unknown): string[] {
   return texts(group.buttons.map((b) => (b !== null && typeof b === "object" ? (b as { text?: unknown }).text : null)));
 }
 
-/** Os botões gravados numa mensagem, ou `[]` — nunca lança: `metadata` é jsonb aberto. */
 export function readTemplateButtons(metadata: Record<string, unknown> | null | undefined): string[] {
   return texts(metadata?.[TEMPLATE_BUTTONS_KEY]);
 }

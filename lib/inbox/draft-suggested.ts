@@ -52,10 +52,6 @@ interface CreationInput {
   apiTokenId?: string | null;
 }
 
-/**
- * Cria o rascunho. A conversa é conferida COM o `organization_id` na mesma
- * consulta:
- */
 export async function createDraft(
   db: SupabaseClient,
   entry: CreationInput,

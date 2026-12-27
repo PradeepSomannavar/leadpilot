@@ -42,8 +42,6 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
     redirect("/admin/forbidden");
   }
 
-  // Quem TEM fator prova nesta sessão, exigido ou não pela política — a mesma
-  // regra de `isMfaOutstanding`.
   const hasFactor = !!user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified");
   if (paRow.mfa_required || hasFactor) {
     const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -60,10 +58,6 @@ export async function requirePlatformAdmin(): Promise<PlatformAdminContext> {
   };
 }
 
-/**
- * A sessão que não provou o fator: a TELA vai ao desafio, de volta para a página
- * do painel onde estava, e a ROTA responde 403 `mfa_required`, com um erro só. …
- */
 async function mfaChallenge(): Promise<never> {
   const path = (await headers()).get("x-pathname");
   const destination = /^\/admin(\/|$)/.test(path ?? "") ? safeNext(path, "/admin") : "/admin";

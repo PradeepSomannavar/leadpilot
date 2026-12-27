@@ -50,7 +50,6 @@ export default async function Page() {
       installedPlatformThemes(),
       platformThemeId(),
     ]);
-  // Each field has its OWN scope: the layout applies the same prefix, so the
   // screen reports exactly what is active (or the error for the right field).
   const cssValidation = validateCustomCss(customCss, "claro");
   const darkCssValidation = validateCustomCss(darkCustomCss, "escuro");
@@ -102,7 +101,6 @@ export default async function Page() {
       />
       <PlatformTheme
         // Only what the selector displays: the platform READ checks the ID in
-        // the database on every render, so the screen need not pass the whole theme.
         temas={installedThemes.map((installedTheme) => ({
           instalacaoId: installedTheme.instalacaoId,
           rotulo: installedTheme.rotulo,

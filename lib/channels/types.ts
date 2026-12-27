@@ -244,7 +244,6 @@ export interface ChannelTemplateOps {
     language: string;
     patch: Partial<Pick<ChannelTemplateDraft, "components" | "category">>;
   }): Promise<ChannelTemplate>;
-  /** ⚠️ `language` é OBRIGATÓRIO aqui por segurança, não por exigência da API: */
   remove(
     input: ChannelTenantScope & { sessionRef: string; name: string; language: string },
   ): Promise<void>;

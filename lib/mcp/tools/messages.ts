@@ -1,4 +1,3 @@
-/** MCP write tools — enviar mensagem e enviar MATERIAL DA EMPRESA (#4129). */
 import { createHash } from "node:crypto";
 import { z } from "zod";
 
@@ -77,8 +76,6 @@ export const crmSendWhatsappMessage: McpToolDefinition<typeof inputShape> = {
       }
     }
 
-    // Freio anti-ban do número: o MCP é sempre token, e o teto de chamadas
-    // (`lib/mcp/rate-limit.ts`) não sabe de warm-up nem de teto diário do número.
     const pacing = await paceDeps(createAdminClient());
     const reserved = await holdSendByToken(pacing, {
       organizationId: ctx.organizationId,
@@ -147,7 +144,6 @@ const materialInputShape = {
     .describe("Deduplication key (24h TTL). Recommended run_id+step."),
 };
 
-/** `crm_send_material` — o material cadastrado da empresa como DOCUMENTO. */
 export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
   name: "crm_send_material",
   description:
@@ -175,8 +171,6 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
       }
     }
 
-    // `agentId: null` — esta chamada é da ORGANIZAÇÃO (token), não de um agente
-    // em turno: a lista `crm_materiais_do_agente` não se aplica a ela.
     const prepared = await prepareCompanyMaterial(
       pool,
       copyMaterialInStorage({
@@ -191,8 +185,6 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
           tenantId: ctx.organizationId,
           conversationId: input.conversation_id,
         }),
-        // A chamada por token É um pedido explícito de quem integra: o freio de
-        // "não reenviar por iniciativa da IA" não se aplica.
         clientePediu: true,
       },
     );
@@ -205,7 +197,6 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
       requestId: ctx.requestId,
     });
 
-    // O MESMO caminho de envio do Inbox, das campanhas e do turno.
     const message = await sendMessageHandler(
       ctx.supabase,
       {
@@ -220,7 +211,6 @@ export const crmSendMaterial: McpToolDefinition<typeof materialInputShape> = {
         media_mime: prepared.anexo.mime,
         ...(prepared.anexo.filename ? { media_filename: prepared.anexo.filename } : {}),
         ...(input.body ? { body: input.body } : {}),
-        // O id no metadata é o que faz o freio de reenvio contar esta saída.
         metadata: { material_id: prepared.material.id },
       },
     );

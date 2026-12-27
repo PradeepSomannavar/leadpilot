@@ -46,7 +46,6 @@ export async function updateInternalDestinations(
   const invalid = items.filter((e) => !isDestinationEntryValid(e));
   if (invalid.length > 0) return { ok: false, error: "invalid_input", invalidas: invalid };
 
-  // Duplicates are not a user error — they are noise. Remove them here so the
   // saved list matches the active list, as the screen promises.
   const list = [...new Set(items)];
 

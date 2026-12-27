@@ -64,7 +64,6 @@ export async function PATCH(req: NextRequest, ctx: Ctx): Promise<Response> {
   if (!template) return fail("validation_failed", t("Template not found."), 422, { requestId });
 
   // §6.1 of the 21/09 spec: changing the template on an active draft loses
-  // manually edited text, so require explicit confirmation.
   const current = proposal as { template_slug: string | null; secoes_editadas: unknown };
   const templateChange = current.template_slug !== null && current.template_slug !== template.slug;
   const hasRewritten = Object.keys(readEditedSections(current.secoes_editadas)).length > 0;

@@ -14,7 +14,6 @@ export const dynamic = "force-dynamic";
 const ROUTER_DETAIL_COLUMNS =
   "id, name, channel_session_id, is_active, config, fallback_agent_id, passagem_ao_cliente";
   // #2415 — WITHOUT pipeline_id/stage_id here, SSR initialState started without
-// destino:
 const MEMBER_COLUMNS =
   "id, agent_id, intent_name, intent_description, examples, position, flow_pointer_id, pipeline_id, stage_id";
 

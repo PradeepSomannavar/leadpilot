@@ -1,4 +1,3 @@
-/** Chamadas à API do Google Ads que NÃO são envio de conversão (0436): */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
@@ -32,7 +31,6 @@ export interface GoogleApiConnection {
 
 const onlyDigits = (v: string) => v.replace(/\D/g, "");
 
-/** Lê a autorização e a conta da organização. Nunca devolve o token para o browser. */
 export async function readGoogleApiConnection(
   admin: SupabaseClient,
   organizationId: string,
@@ -85,7 +83,6 @@ const errorOfGoogle = z.object({
     .passthrough(),
 });
 
-/** Traduz a recusa do Google no que a pessoa precisa fazer. */
 export function classifyRejection(
   status: number,
   body: unknown,
@@ -176,7 +173,6 @@ async function call(
   return { ok: true, dados: json };
 }
 
-// ── Ações de conversão ──────────────────────────────────────────────────────
 
 export interface ConversionAction {
   id: string;
@@ -200,7 +196,6 @@ const rowOfAction = z.object({
     .passthrough(),
 });
 
-/** Só as ações que aceitam importação offline de cliques (`UPLOAD_CLICKS`). */
 export async function listConversionActions(
   connection: GoogleApiConnection,
 ): Promise<GoogleApiResponse<ConversionAction[]>> {
@@ -230,7 +225,6 @@ export async function listConversionActions(
   return { ok: true, dados: actions };
 }
 
-/** Sufixo curto contra colisão de nome com ações que já existem na conta. */
 export function actionSuffix(random: () => number = Math.random): string {
   const alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
   let s = "";
@@ -274,7 +268,6 @@ export async function createConversionAction(
   return { ok: true, dados: { id, nome: name } };
 }
 
-// ── Métricas de campanha ────────────────────────────────────────────────────
 
 export interface GoogleCampaign {
   id: string;
@@ -307,7 +300,6 @@ const number = (v: string | number | undefined) => {
   return Number.isFinite(n) ? n : 0;
 };
 
-/** Datas em YYYY-MM-DD, no fuso da conta de anúncios (é como o Google agrega). */
 export async function readCampaigns(
   connection: GoogleApiConnection,
   period: { de: string; ate: string },
@@ -340,7 +332,6 @@ export async function readCampaigns(
   return { ok: true, dados: campaigns };
 }
 
-// ── Recursos de mensagem (WhatsApp) ─────────────────────────────────────────
 
 export interface MessageAsset {
   id: string;
@@ -367,10 +358,6 @@ const rowOfResource = z.object({
     .passthrough(),
 });
 
-/**
- * Os recursos de mensagem para WhatsApp da conta (`BUSINESS_MESSAGE`). O Google
- * restringe este recurso por lista de permissão na API:
- */
 export async function listMessageAssets(
   connection: GoogleApiConnection,
 ): Promise<GoogleApiResponse<MessageAsset[]>> {

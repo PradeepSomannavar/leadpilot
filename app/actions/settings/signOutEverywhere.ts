@@ -45,7 +45,6 @@ export async function signOutEverywhere(): Promise<void> {
   }
   await supabase.auth.signOut({ scope: "global" });
 
-  // #3696: this applies to all the user's sessions, so invalidate by
   // IDENTITY, not just the session that initiated sign-out.
   if (user) invalidateUser(user.id);
   if (session) invalidateSession(session.chave);

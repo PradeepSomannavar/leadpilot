@@ -21,24 +21,11 @@ export function readGateMode(raw: unknown): AiGateMode {
 }
 
 export interface EligibilityState {
-  /**
-   * `organizations.status` da conversa. Organização não operante (suspensa,
-   * redigida, arquivada ou status que ainda não existe) vence todos os vetos …
-   */
   orgStatus: string | null;
-  /**
-   * `channel_sessions.metadata.disabled` — canal desligado pelo operador.
-   * Veto que vale SEMPRE (mesmo com o gate aberto): desativado nunca atende.
-   */
   canalDesativado: boolean;
 
   modo: AiGateMode;
-  /** `contacts.force_human` — a trava irrevogável pelo agente (regra dura 2). */
   forceHuman: boolean;
-  /**
-   * `contacts.tags` cruza com `organizations.settings.crm.internal_contact_tags`
-   * (#2353):
-   */
   contatoInterno: boolean;
 
   contatoDaEquipe: boolean;
@@ -125,14 +112,12 @@ export function decideEligibility(e: EligibilityState): EligibilityDecision {
     return { permite: true, motivo: "gate_aberto", bloqueioPorAllowlist: false };
   }
 
-  // No pré-go-live, a lista do canal é a ÚNICA autorização positiva.
   if (e.preGoLiveAtivo) {
     return e.numeroDeTesteAutorizado
       ? { permite: true, motivo: "numero_de_teste", bloqueioPorAllowlist: false }
       : { permite: false, motivo: "fora_da_lista_de_teste", bloqueioPorAllowlist: true };
   }
 
-  // modo 'allowlist': exige condição positiva.
   if (e.aiAuthorizedAt === null) {
     return { permite: false, motivo: "sem_autorizacao", bloqueioPorAllowlist: true };
   }

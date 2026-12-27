@@ -36,18 +36,11 @@ import { useT } from "@/hooks/i18n/useT";
 
 import { errorMessage } from "./_mapping";
 
-/** Onde o dono do negócio transforma o funil que veio de fábrica no funil dele. */
 
-/** A âncora desta seção. O mapeamento linka para cá quando aponta uma lacuna do funil. */
 export const stageAnchor = (pipelineId: string) => `etapas-${pipelineId}`;
 
-/** O papel de uma etapa no desfecho do negócio. `nenhum` é a maioria das colunas. */
 export type Role = "nenhum" | "won" | "lost";
 
-/**
- * ⚠️ OS RÓTULOS SÓ FAZEM SENTIDO SOB O CABEÇALHO DA COLUNA («O que acontece
- * nesta coluna»), e é assim que foram escritos.
- */
 const ROTULO_DO_PAPEL: Readonly<Record<Role, string>> = {
   nenhum: "Nothing special",
   won: "This is where the client closes",
@@ -60,7 +53,6 @@ export function stageRole(etapa: PipelineStage): Role {
   return "nenhum";
 }
 
-/** O papel escolhido traduzido no corpo do PATCH. */
 export function rolePatch(etapa: PipelineStage, papel: Role): StagePatch {
   const patch: StagePatch = {};
   const querWon = papel === "won";
@@ -70,12 +62,10 @@ export function rolePatch(etapa: PipelineStage, papel: Role): StagePatch {
   return patch;
 }
 
-/** As etapas que podem receber os negócios de uma que está sendo arquivada. */
 export function possibleDestinations(etapas: PipelineStage[], etapaId: string): PipelineStage[] {
   return etapas.filter((e) => e.id !== etapaId && !e.is_won && !e.is_lost);
 }
 
-/** O vizinho da ESQUERDA depois de mover a etapa uma casa (`null` = primeira coluna). */
 export function neighborWhenMoving(
   etapas: PipelineStage[],
   i: number,
@@ -85,7 +75,6 @@ export function neighborWhenMoving(
   return etapas[i + 1]?.id ?? null;
 }
 
-/** Passo do assistente que cada etapa representa — `mapeamento` do avesso. */
 function passoPorEtapa(mapa: AgentMap): Map<string, LeadStage> {
   const m = new Map<string, LeadStage>();
   for (const passo of LEAD_STAGES) {
@@ -95,7 +84,6 @@ function passoPorEtapa(mapa: AgentMap): Map<string, LeadStage> {
   return m;
 }
 
-/** "1 negócio", "4 negócios" — a tela recompõe a frase, então pluraliza como o servidor. */
 export function dealCount(
   n: number,
   t: (texto: string) => string = (texto) => texto,
@@ -103,7 +91,6 @@ export function dealCount(
   return `${n} ${n === 1 ? t("deal") : t("deals")}`;
 }
 
-/** O que o 422 do arquivamento diz sobre o caso — contagem e QUAL regra recusou. */
 function casoDoErro(e: unknown): { negocios: number | null; precisaDestino: boolean } {
   const d = e instanceof ApiError ? (e.details as Record<string, unknown> | undefined) : undefined;
   return {
@@ -112,17 +99,13 @@ function casoDoErro(e: unknown): { negocios: number | null; precisaDestino: bool
   };
 }
 
-/** O que o painel de arquivamento está esperando do usuário. */
 type Arquivamento = {
   etapaId: string;
-  /** `null` enquanto a tela ainda não perguntou ao servidor quantos negócios há. */
   negocios: number | null;
   destino: string | null;
   erro: string | null;
 };
 
-/** As larguras das colunas, em UM lugar só. */
-// ⚠️ AS CLASSES SÃO LITERAIS INTEIRAS, com o prefixo `sm:` incluído:
 const LARGURA = {
   chance: "sm:w-[124px]",
   ordem: "sm:w-[76px]",
@@ -130,7 +113,6 @@ const LARGURA = {
   arquivar: "sm:w-[104px]",
 } as const;
 
-/** O texto de cada rótulo, em UM lugar só — porque ele aparece em DOIS. */
 export const LABEL = {
   nome: "Column name (click to rename)",
   chance: "Chance of closing (0 to 100)",
@@ -138,7 +120,6 @@ export const LABEL = {
   papel: "What happens in this column",
 } as const;
 
-/** A frase da taxa histórica (issue #1753) — a CONTAGEM com a amostra à vista. */
 export function rateText(
   taxa: StageRate,
   t: (texto: string) => string = (texto) => texto,
@@ -158,10 +139,6 @@ export function rateText(
   return `${passaram}; ${fechamento}.${veredito}`;
 }
 
-/**
- * A ORIGEM do número, sem a qual «39%» é um chute que ninguém consegue
- * contestar. Data numérica em vez de «12 meses»:
- */
 export function ratePeriod(
   inicio: string,
   fim: string,
@@ -172,10 +149,6 @@ export function ratePeriod(
     .replace("{fim}", format(new Date(fim), "dd/MM/yyyy"));
 }
 
-/**
- * A frase da ETAPA ATUAL (issue #2032) — quem está NA coluna AGORA, medido
- * pela ENTRADA do negócio na etapa (`crm_leads.stage_changed_at`, carimbada …
- */
 export function timeInStageText(
   linha: { quantidade: number; horas_mediana: number | null },
   t: (texto: string) => string = (texto) => texto,
@@ -188,24 +161,17 @@ export function timeInStageText(
   return `${dealCount(linha.quantidade, t)} ${t("in this stage now")} — ${mediana}.`;
 }
 
-/** A frase READ-ONLY dos fluxos armados nesta etapa (issue #3603). */
 export function stageFlowsText(
   etapa: PipelineStage,
   t: (texto: string) => string = (texto) => texto,
 ): string | null {
   if (!Array.isArray(etapa.fluxos)) return null;
   if (etapa.fluxos.length === 0) return t("No follow-up flow armed on this stage.");
-  // O fluxo que o motor barra por falta de agente aparece, mas marcado: ele
-  // existe e está parado, e é esse o conserto que quem lê precisa fazer.
   const aviso = t("won't fire: no agent with follow-up turned on arms this flow");
   const nomes = etapa.fluxos.map((f) => (f.sem_agente ? `${f.name} (${aviso})` : f.name)).join(", ");
   return `${t("Follow-up flows armed on this stage:")} ${nomes}.`;
 }
 
-/**
- * A contagem ao lado do campo de probabilidade, com o convite só quando a
- * amostra sustenta.
- */
 function SugestaoDeTaxa({
   taxa,
   inicio,
@@ -217,7 +183,6 @@ function SugestaoDeTaxa({
   taxa: StageRate;
   inicio: string;
   fim: string;
-  /** A leitura bateu o teto da rota: o número é parte do período, não todo. */
   truncado: boolean;
   desabilitado: boolean;
   aoAceitar: (valor: number) => void;
@@ -250,14 +215,11 @@ export function StagesSection({
   ancoraMapeamento,
 }: {
   pipelineId: string;
-  /** Para onde mandar quem precisa desfazer o vínculo de uma etapa com o assistente. */
   ancoraMapeamento: string;
 }) {
   const t = useT();
   const consulta = useAgentMapping(pipelineId);
   const taxas = useStageRates(pipelineId);
-  // Confere o FORMATO antes de confiar: esta chave pode receber o corpo de
-  // outra leitura parada no cache, e corpo errado não pode virar «sem dados» na …
   const corpoDasTaxas = taxas.data && Array.isArray(taxas.data.taxas) ? taxas.data : null;
   const criar = useCreateStage(pipelineId);
   const editar = useEditStage(pipelineId);
@@ -293,8 +255,6 @@ export function StagesSection({
     if (Object.keys(patch).length === 0) return;
     setErro(null);
     setConfirmacao(null);
-    // ⚠️ SÓ RECUSA DE PAPEL GANHA O LINK PARA O MAPEAMENTO. O vínculo com o
-    // assistente é o que trava trocar ganho/perda;
     const sobrePapel = patch.is_won !== undefined || patch.is_lost !== undefined;
     editar.mutate(
       { stageId: etapaId, patch },
@@ -303,8 +263,6 @@ export function StagesSection({
         onError: (e) => {
           const texto = errorMessage(e, t);
           setErro({ etapaId, texto, sobrePapel });
-          // O blur que grava pode vir do clique que recolhe o funil (#4083): aí o
-          // aviso da linha nasce num corpo `hidden`, e o toast é o que fica à vista.
           toast.error(texto);
         },
       },
@@ -315,8 +273,6 @@ export function StagesSection({
     const patch = rolePatch(etapa, papel);
     if (Object.keys(patch).length === 0) return;
 
-    // ⚠️ O AVISO CITA A ETAPA QUE PERDE A MARCAÇÃO, e é a única informação que
-    // importa aqui: "só uma pode" é regra abstrata;
     const atual = etapas.find((e) => e.id !== etapa.id && (papel === "won" ? e.is_won : e.is_lost));
     if ((papel === "won" || papel === "lost") && atual) {
       setErro(null);
@@ -343,8 +299,6 @@ export function StagesSection({
           toast.success(`«${etapa.name}» ${t("left the board.")}`);
         },
         onError: (e) => {
-          // Negócios parados na etapa não é recusa final: é a pergunta "para
-          // onde eles vão?" — e QUEM DIZ que é esse o caso é o servidor …
           const caso = casoDoErro(e);
           setArquivamento({
             etapaId: etapa.id,
@@ -675,8 +629,6 @@ export function StagesSection({
                       <strong>{t("there's no way to bring the column back from here")}</strong>.
                     </p>
                   ) : destinos.length === 0 ? (
-                    // Sem destino possível não há pergunta a fazer — e mandar
-                    // escolher entre nada seria um beco sem saída.
                     <p className="text-sm leading-relaxed" data-testid={`arquivar-sem-destino-${etapa.id}`}>
                       {dealCount(arquivandoAqui.negocios, t)}{" "}
                       {arquivandoAqui.negocios === 1
@@ -749,7 +701,6 @@ export function StagesSection({
                       <Button
                         size="sm"
                         data-testid={`arquivar-confirmar-${etapa.id}`}
-                        // Com negócios na etapa, arquivar sem destino não é oferecido:
                         disabled={
                           ocupado ||
                           (arquivandoAqui.negocios !== null && !arquivandoAqui.destino)
@@ -841,7 +792,6 @@ export function StagesSection({
   );
 }
 
-/** A janela de "esfriando" da etapa, editada no lugar em DIAS e HORAS (#1532). */
 function JanelaDaEtapa({
   etapa,
   desabilitado,
@@ -861,8 +811,6 @@ function JanelaDaEtapa({
   const [hora, setHora] = useState(rascunhoDe(gravada, "horas"));
   const diasRef = useRef<HTMLInputElement>(null);
   const horaRef = useRef<HTMLInputElement>(null);
-  // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function restaurar() {
@@ -877,8 +825,6 @@ function JanelaDaEtapa({
     }
     const brutoDias = dias.trim();
     const brutoHoras = hora.trim();
-    // Vazio NOS DOIS = limpar = voltar ao padrão de 24 h. Um dos dois
-    // preenchido vale como o outro sendo zero ("2 dias" não é "2 dias + nada").
     if (brutoDias === "" && brutoHoras === "") {
       if (gravada !== null) aoConfirmar(null);
       return;
@@ -895,7 +841,6 @@ function JanelaDaEtapa({
     aoConfirmar(total);
   }
 
-  /** Só confirma quando o foco SAI do par — ver o docstring acima. */
   function aoTeclar(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Enter") event.currentTarget.blur();
     if (event.key === "Escape") {
@@ -952,7 +897,6 @@ function JanelaDaEtapa({
   );
 }
 
-/** A probabilidade de ganho da etapa, editada no lugar (0–100). */
 function ProbabilidadeDaEtapa({
   etapa,
   desabilitado,
@@ -966,11 +910,7 @@ function ProbabilidadeDaEtapa({
   const [rascunho, setRascunho] = useState(
     etapa.win_probability == null ? "" : String(etapa.win_probability),
   );
-  // Ganho e perda valem 100 e 0 na regra (`lib/leads/forecast.ts`): o número
-  // gravado ali seria lido por ninguém e entenderia mal quem lê a tela.
   const fixa = etapa.is_won || etapa.is_lost;
-  // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function confirmar() {
@@ -1026,7 +966,6 @@ function ProbabilidadeDaEtapa({
   );
 }
 
-/** O nome da etapa, editado no lugar. */
 function NomeDaEtapa({
   etapa,
   desabilitado,
@@ -1038,8 +977,6 @@ function NomeDaEtapa({
 }) {
   const t = useT();
   const [rascunho, setRascunho] = useState(etapa.name);
-  // Escape chama `blur()`, e o blur confirma — com o rascunho DESTA renderização,
-  // não com o restaurado (o setState ainda não aplicou).
   const descartando = useRef(false);
 
   function confirmar() {

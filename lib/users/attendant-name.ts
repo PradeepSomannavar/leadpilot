@@ -21,10 +21,6 @@ export async function agentNames(
   return agentNamesWith(createAdminClient(), orgId, uniqueItems);
 }
 
-/**
- * O mesmo, com o admin client de quem chama — o MCP já recebe um no contexto
- * (`ctx.supabase`). A regra de vínculo é a mesma:
- */
 export async function agentNamesWith(
   admin: SupabaseClient,
   orgId: string,
@@ -67,7 +63,6 @@ export async function organizationMembers(
   ids: string[],
 ): Promise<Set<string>> {
   try {
-    // `organization_id` filtrado À MÃO: o admin bypassa a RLS.
     const { data, error } = await admin
       .from("user_organizations")
       .select("user_id")

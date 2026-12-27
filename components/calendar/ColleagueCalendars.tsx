@@ -9,9 +9,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useT } from "@/hooks/i18n/useT";
 
-/** AGENDA DOS COLEGAS — o interruptor da opção da migration 0343 (issue #978). */
 
-/** A frase de cada recusa. As gerais são as que "Clientes pela agenda" já usa. */
 const TEXTO_DO_ERRO: Record<TeammateCalendarsError, string> = {
   sessao: "Your session expired. Sign in again.",
   somente_leitura: "Read-only or closed follow-up.",
@@ -27,10 +25,6 @@ export function TeammateCalendars({
   podeMudar,
 }: {
   ligadoInicial: boolean;
-  /**
-   * Espelha o piso `manager` que `fn_definir_colegas_podem_mexer_na_agenda`
-   * cobra. Cortesia, não autorização.
-   */
   podeMudar: boolean;
 }) {
   const t = useT();
@@ -47,8 +41,6 @@ export function TeammateCalendars({
         setErro(r.erro);
         return;
       }
-      // O estado vem do CORPO da action (`ligado` do banco), nunca de um
-      // `router.refresh` que perca a corrida para os prefetches.
       setLigado(r.ligado);
     });
   }

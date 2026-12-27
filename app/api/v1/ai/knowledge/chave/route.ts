@@ -1,4 +1,3 @@
-/** GET /api/v1/ai/knowledge/chave — can the knowledge base index? */
 
 import { randomUUID } from "node:crypto";
 import { ok, fail } from "@/lib/api/wrappers";

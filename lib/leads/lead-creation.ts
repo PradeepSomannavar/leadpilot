@@ -218,7 +218,6 @@ export async function ensureConversationLead(
   const { organizationId, contactId, conversationId } = data;
   const source = data.origem ?? ORIGEM_PADRAO;
 
-  // 1 · quem pediu para sair não vira oportunidade. O gate de envio já respeita
   // o opt-out;
   const { data: contact } = await db
     .from("contacts")

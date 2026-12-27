@@ -30,10 +30,6 @@ interface EmpresaEscolhida {
   nome: string;
 }
 
-/**
- * Campo Empresa da "Nova pessoa" (issue #3198): busca curta, sem diálogo por
- * cima do diálogo.
- */
 function CampoEmpresa({
   valor,
   onChange,
@@ -118,7 +114,6 @@ interface PersonRow {
   id: string;
   full_name: string;
   email: string | null;
-  /** O da ficha e os dos contatos ligados (issue #3198). */
   emails?: string[];
   updated_at: string;
 }

@@ -11,14 +11,9 @@ import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 import { readInterface } from "@/lib/navigation/interface";
 
 interface Props {
-  /** O que está gravado hoje em `organizations.interface_settings`. */
   initial: unknown;
 }
 
-/**
- * O bloqueio da caixa de mensagem até assumir (#3012), em
- * Configurações → Empresa — o mesmo cartão de preferências da ORGANIZAÇÃO que já …
- */
 export function CompanyInboxForm({ initial }: Props) {
   const t = useT();
   const [ligado, setLigado] = useState(() => readInterface(initial).settings.lockUntilTakeover === true);

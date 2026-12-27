@@ -205,7 +205,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     });
   }
 
-  // It has no `run_id`: nobody requested it through the UI, so there is no run in
   // `dispatched` to close.
   if (payload.kind === "rollback") {
     const nowIso = new Date().toISOString();

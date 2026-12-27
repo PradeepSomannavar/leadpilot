@@ -40,7 +40,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   }
 
   const db = await createClient();
-  // SESSION client: the function is `security invoker`, so RLS and the session's
   // `p_org` scope the organization — asking for another tenant's does not …
   const { data, error } = await db.rpc("fn_tag_vocabulary", {
     p_org: auth.org.orgId,

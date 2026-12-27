@@ -312,10 +312,6 @@ export interface SatisfactionSummary {
   notas: Record<string, number>;
 }
 
-/**
- * Média e contagem do período — SÓ para quem gerencia. O piso é conferido na
- * rota (`requireRole("manager")`) e de novo na policy de leitura da tabela:
- */
 export async function satisfactionSummary(
   admin: SupabaseClient,
   input: { organizationId: string; de?: string | null; ate?: string | null },

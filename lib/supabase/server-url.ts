@@ -5,8 +5,6 @@ const IS_HTTP = /^http:\/\//i;
 
 const noticeOfUrlInvalid = new Set<string>();
 
-/** Nomes das variáveis, nunca os valores: a URL pode vir com credencial na
- * authority (`http://user:senha@kong:8000`) e log de instalação é log público. */
 function notifyUrlRejected(key: string, value: string): void {
   if (noticeOfUrlInvalid.has(key)) return;
   noticeOfUrlInvalid.add(key);

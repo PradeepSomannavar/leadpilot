@@ -7,7 +7,6 @@ export const NOTICE_DELAY_MS = 900;
 
 export const MS_PER_CHARACTER = 22;
 
-/** Piso do throttle anti-ban do canal (CLAUDE.md). Abaixo dele o atraso não significa nada. */
 export const MIN_DELAY_MS = 1200;
 
 

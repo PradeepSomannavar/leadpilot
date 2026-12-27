@@ -108,7 +108,6 @@ async function runItemAction(
       const existing = await readItemContact(id);
       if (!existing.ok) return existing.res;
       // MERGE the ONE requested key. PATCH replaces all of `custom_fields`
-      // (this is how the UI deletes fields), so sending only the new key …
       const updated =
         input.valor === null
           ? Object.fromEntries(

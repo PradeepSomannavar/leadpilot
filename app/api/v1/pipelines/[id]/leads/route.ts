@@ -90,7 +90,6 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
     .eq("pipeline_id", pipelineId)
     .eq("organization_id", orgId)
     .neq("status", "archived");
-  // Toolbar filters (part 2): apply them in the query so `range` slices only rows
   // that have ALREADY passed the filters.
   if (filters.status) query = query.eq("status", filters.status);
   if (filters.owner) {

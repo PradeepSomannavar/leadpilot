@@ -46,7 +46,6 @@ export const crmListContactOrders: McpToolDefinition<typeof requestedInputShape>
     return {
       pedidos: (data ?? []).map((p) => ({
         ...p,
-        // Pedido anonimizado por LGPD continua contando para histórico, mas o
 
         ...(p.is_anonymized ? { aviso: "order anonymized at the data subject's request" } : {}),
       })),
@@ -88,10 +87,6 @@ export function searchNotices(input: { empate: boolean; ignorados: readonly stri
   return notices.join(" ");
 }
 
-/**
- * O vocabulário fechado do vazio desta busca. Quem contar "não achei" depois —
- * por loja, por termo — conta por estes valores, não por texto de mensagem.
- */
 export type EmptyReason = "sem_estoque" | "varredura_parcial" | "nao_encontrado";
 
 
@@ -110,14 +105,12 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
   category: "read",
   requiresRole: "agent",
   requiresScope: "mcp:read",
-  // Vazio aqui não é sucesso: `produtos: []` com motivo é "não achei" e passa a
 
   motivoDoVazio: emptySearchReason,
 
 
   termoBuscado: (input) => (input.termo.trim().length > 0 ? input.termo.trim() : null),
   handler: async (input, ctx) => {
-    // Traz os ativos da org e pontua em memória. A busca por token (palavra
 
     const rows: unknown[] = [];
     let total: number | null = null;
@@ -141,12 +134,10 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
       if (count !== null) total = count;
       const received = batch ?? [];
       rows.push(...received);
-      // Página vazia = não há mais nada. Vale mesmo sem count.
       if (received.length === 0) {
         reachedOEnd = true;
         break;
       }
-      // Com count, dá para parar sem gastar a ida que confirmaria o vazio —
 
       if (total !== null && rows.length >= total) {
         reachedOEnd = true;
@@ -196,7 +187,6 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
       if (found.length > 0) {
         return {
           produtos: [],
-          // Existe, mas ninguém pode comprar. Para a auditoria isto é vazio
 
           motivo: "sem_estoque" satisfies EmptyReason,
           mensagem:
@@ -207,7 +197,6 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
 
       return {
         produtos: [],
-        // Os dois vazios NÃO são o mesmo vazio, e a auditoria agora os separa:
 
         motivo: (scanPartial ? "varredura_parcial" : "nao_encontrado") satisfies EmptyReason,
         mensagem: scanPartial

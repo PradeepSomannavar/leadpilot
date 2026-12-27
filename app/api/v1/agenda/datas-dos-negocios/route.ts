@@ -1,4 +1,3 @@
-/** GET /api/v1/agenda/datas-dos-negocios?pipeline_id=&campo=&campo_fim=&de=&ate= — deal dates */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

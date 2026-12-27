@@ -74,8 +74,6 @@ export async function createNoticeTransport(
   async function refOfChannel(organizationId: string, channelId: string) {
     const keyLocal = `${organizationId}:${channelId}`;
     if (refs.has(keyLocal)) return refs.get(keyLocal) ?? null;
-    // ⚠️ `organization_id` filtrado À MÃO: o client é o de service role, que
-    // BYPASSA a RLS. A organização vem da linha do `event_log`, não de um corpo.
     const { data } = await admin
       .from("channel_sessions")
       .select(CHANNEL_SESSION_REF_COLUMNS)

@@ -17,10 +17,6 @@ import { agentNamesWith } from "@/lib/users/attendant-name";
 import type { McpContext, McpToolDefinition } from "../types";
 import { ApiError } from "@/lib/api/types";
 
-/**
- * A recusa ÚNICA das leituras de negócio durante um turno: negócio de outro
- * cliente, inexistente, de outra organização ou sem contato ligado recebem …
- */
 const DEAL_OUTSIDE_OF_CONVERSATION = {
   permitido: false,
   motivo: "fora_da_conversa",
@@ -163,7 +159,6 @@ export const crmListLeads: McpToolDefinition<typeof listInputShape> = {
         owner_user_id: input.owner_user_id,
         lost_reason: input.lost_reason,
         lost_reason_category: input.lost_reason_category,
-        // Escopo do turno NA CONSULTA, antes do limite: filtrar a página depois
 
         contact_id: ctx.contatoDoTurno,
         limit: input.limit,
@@ -270,7 +265,6 @@ export const crmCreateLead: McpToolDefinition<typeof createInputShape> = {
       recurring_value_cents: input.recurring_value_cents ?? null,
       recurring_period: input.recurring_period,
       recurring_months: input.recurring_months ?? null,
-      // Ausente, a moeda é a da organização (`createLeadHandler` a lê): um
 
       currency: input.currency,
       owner_user_id: input.owner_user_id ?? null,
@@ -379,10 +373,6 @@ const moveInputShape = {
   to_stage_id: z.string().uuid(),
   position_in_stage: z.number().finite().optional(),
   reason: z.string().max(500).optional(),
-  /**
-   * O motivo do ganho, quando o destino fecha o negócio como ganho (issue #1536).
-   * Obrigatório só se o funil ligar `won_reason_required`;
-   */
   won_reason: z.string().max(500).optional(),
 
   lost_reason: z.string().max(500).optional(),
@@ -495,13 +485,10 @@ export const crmProposeLeadFieldsFromDocument: McpToolDefinition<typeof fieldsOf
       leadId: input.lead_id,
       campos: input.campos.map((c) => ({ campo: c.campo, valor: c.valor, trecho: c.trecho ?? null })),
       attachmentId: input.attachment_id ?? null,
-      // ⚠️ `agent_id`, NUNCA `actor.id` — a coluna tem FK para `ai_agents`, e o
-      // id do run/token quebraria o INSERT (a mesma decisão da proposta de …
       agentId: ctx.actor.type === "ai_agent" ? (ctx.actor.agent_id ?? null) : null,
     });
 
     if (r.criadas.length > 0) {
-      // SÓ METADADO, e o comentário é o contrato: ids e campos, nunca os valores
 
       await audit({
         action: "lead.field_proposed",

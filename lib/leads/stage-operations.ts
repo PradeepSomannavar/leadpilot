@@ -25,7 +25,6 @@ type SB = SupabaseClient;
 export interface StageDeps {
   supabase: SB;
   organizationId: string;
-  /** Quem está agindo. NUNCA sai do input — é resolvido de fonte confiável pelo chamador. */
   actor: Actor;
   requestId: string;
 }

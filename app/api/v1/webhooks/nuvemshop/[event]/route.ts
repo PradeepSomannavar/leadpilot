@@ -59,7 +59,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
 
   if (lookupErr || !integration) {
     // No tenant matches — could be a stale subscription or test ping. We
-    // intentionally return 200 so Nuvemshop stops retrying, but log silently.
     return ok({ accepted: false, reason: "tenant_not_found" });
   }
 
@@ -93,7 +92,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   const externalId = externalIdFor(event, body);
 
   // Idempotent log insert. webhook_events_log doesn't have a unique constraint
-  // on (provider, external_id) yet, so we manually check for an existing row.
   const { data: existing } = await admin
     .from("webhook_events_log")
     .select("id")

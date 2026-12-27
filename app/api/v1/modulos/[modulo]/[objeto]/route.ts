@@ -12,7 +12,6 @@ const querySchema = z.object({
   limite: z.coerce.number().int().min(1).max(200).default(50),
 });
 
-/** GET /api/v1/modulos/{modulo}/{objeto} — records stored by a data module. */
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ modulo: string; objeto: string }> },

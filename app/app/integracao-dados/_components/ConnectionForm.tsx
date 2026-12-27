@@ -45,7 +45,6 @@ const MODOS_TLS = [
   { valor: "disable", rotulo: "No TLS (trusted local network)" },
 ] as const;
 
-/** "nenhum" é só da tela: vira `null` nos dois campos ao salvar. */
 const IDENTIFICADORES = [
   { valor: "nenhum", rotulo: "Not configured" },
   { valor: "phone", rotulo: "Customer phone" },
@@ -53,14 +52,12 @@ const IDENTIFICADORES = [
 ] as const;
 type Identificador = (typeof IDENTIFICADORES)[number]["valor"];
 
-/** Os motores que a API aceita criar. O nome do motor é nome próprio: não passa por `t()`. */
 const MOTORES = [
   { valor: "postgres", rotulo: "PostgreSQL", porta: 5432 },
   { valor: "mysql", rotulo: "MySQL", porta: 3306 },
 ] as const;
 type Motor = (typeof MOTORES)[number]["valor"];
 
-/** O tamanho da resposta é gravado em bytes, mas a tela fala em KB. */
 const KB = 1024;
 const KB_MIN = Math.ceil(RESPONSE_BYTE_LIMIT.minimo / KB);
 const KB_MAX = Math.floor(RESPONSE_BYTE_LIMIT.maximo / KB);
@@ -97,10 +94,6 @@ interface Props {
   conexao?: ExternalConnectionRow | null;
 }
 
-/**
- * O componente é MONTADO a cada abertura (o pai o renderiza condicionalmente),
- * então os `useState` abaixo já nascem com os valores certos — sem `useEffect` …
- */
 export function ConnectionForm({ open, onOpenChange, conexao }: Props) {
   const t = useT();
   const qc = useQueryClient();
@@ -113,8 +106,6 @@ export function ConnectionForm({ open, onOpenChange, conexao }: Props) {
   const [port, setPort] = useState(String(conexao?.port ?? (conexao?.db_type === "mysql" ? 3306 : 5432)));
   const [database, setDatabase] = useState(conexao?.database_name ?? "");
   const [username, setUsername] = useState(conexao?.username ?? "");
-  // A senha nunca vem do servidor: ela não sai de lá. Em branco ao editar =
-  // manter a guardada; vazia é recusada na criação.
   const [password, setPassword] = useState("");
   const [sslMode, setSslMode] = useState<string>(conexao?.ssl_mode ?? "require");
   const [enabled, setEnabled] = useState(conexao?.enabled ?? true);
@@ -135,7 +126,6 @@ export function ConnectionForm({ open, onOpenChange, conexao }: Props) {
     const antigo = MOTORES.find((m) => m.valor === dbType);
     if (!novo || !antigo || editando) return;
     setDbType(novo.valor);
-    // Só sugere a porta do motor novo se a pessoa ainda não mexeu na do antigo.
     if (port === String(antigo.porta)) setPort(String(novo.porta));
   }
 
@@ -181,8 +171,6 @@ export function ConnectionForm({ open, onOpenChange, conexao }: Props) {
         ? { customer_key_column: null, customer_key_kind: null }
         : { customer_key_column: parsed.data.customer_key_column, customer_key_kind: identificador };
 
-    // Ao editar, senha em branco significa "manter a guardada"; ao criar, a
-    // senha é obrigatória. A rota recusa o contrário — barrar aqui explica antes.
     if (!editando && parsed.data.password.length === 0) {
       setErros({ password: t("Enter the database password.") });
       return;
@@ -297,7 +285,6 @@ export function ConnectionForm({ open, onOpenChange, conexao }: Props) {
                 id="ext-host"
                 value={host}
                 onChange={(e) => setHost(e.target.value)}
-                // `meusistema.com` e não `db.exemplo.com`: a catraca de host de
                 // terceiro (tests/unit/branding.test.ts) tem a categoria AMOSTRA …
                 placeholder="meusistema.com"
               />

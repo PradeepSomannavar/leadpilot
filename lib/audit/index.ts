@@ -11,8 +11,6 @@ import type { AuditAction } from "./actions";
 
 export function isServiceRoleConfigured(): boolean {
   const key = env.SUPABASE_SERVICE_ROLE_KEY.trim();
-  // NUNCA infira validade pelo comprimento. O Supabase emitia só JWT (200+
-  // caracteres) — daí o `length > 50` original — e passou a emitir também a …
   return key.length > 0 && !key.startsWith("PLACEHOLDER");
 }
 
@@ -20,7 +18,6 @@ interface AuditEntry {
   action: AuditAction;
   actorUserId?: string | null;
   actorApiTokenId?: string | null;
-  /** Somente identidade de state OAuth assinado e validado; nunca input bruto. */
   actorAuthSessionId?: string | null;
   organizationId?: string | null;
   resourceType?: string | null;
@@ -46,8 +43,6 @@ export async function audit(entry: AuditEntry): Promise<void> {
         entry.organizationId &&
         !entry.actorApiTokenId
       ) {
-        // Callback SameSite=Strict não traz cookie. O state já autenticou ator/sessão;
-        // a cerca do callback já revalidou a autorização antes do efeito.
         const { data: support } = await createAdminClient()
           .from("platform_support_sessions")
           .select("id, access_mode, auth_session_id, ended_at")

@@ -84,10 +84,6 @@ import {
 } from "@/components/calendar/AppointmentConflictChoice";
 import type { SendChoice } from "@/lib/calendar/choice-in-send";
 
-/**
- * The channel offered in the selector is exactly what `listSelectableChannels`
- * returns — an alias, not a copy of the shape, so the screen cannot diverge …
- */
 export type { ChannelSessionLite };
 
 /** The id connecting the "Publish" button to the TEXT explaining why it is disabled. */
@@ -265,7 +261,6 @@ export function buildState(args: {
     // reopening the agent would show a blank field and ask for a new selection.
     credential_id: version ? (version.credential_id ?? INSTALLATION_KEY) : "",
     channel_session_id: version?.channel_session_id ?? "",
-    // The DEFAULT becomes the agent's actual prompt if no one edits it — so it is
     // genuinely translated (not just the interface):
     system_prompt:
       version?.system_prompt ??
@@ -310,7 +305,6 @@ export function buildState(args: {
     pipeline_ids: version?.pipeline_ids ?? [],
     // `?? []` = no materials. Same safe direction: do less.
     knowledge_source_ids: version?.knowledge_source_ids ?? [],
-    // `?? null` = all: versions predating 9107 made no selection, so the runtime provides all.
     skill_names: version?.skill_names ?? null,
   };
 }
@@ -358,7 +352,6 @@ function toVersionPayload(s: FormState) {
     voz_quando: s.voz_quando,
     operator_enabled: s.operator_enabled,
     // "" (not selected) → null (inherits the Conversational role's). Same concept in
-    // different layers; the mapping lives HERE so it does not spread.
     operator_model: s.operator_model.trim() === "" ? null : s.operator_model.trim(),
     operator_tool_ids: s.operator_tool_ids,
     pipeline_ids: s.pipeline_ids,
@@ -493,7 +486,6 @@ export function AgentForm(props: Props) {
   const validation = React.useMemo(() => {
     const errors: Record<string, string> = {};
     // The messages below appear under the field BEFORE the person tries to
-    // save, so they are written as INSTRUCTIONS ("give it a name"), not as …
     if (form.name.trim().length === 0) errors.name = t("Give this agent a name.");
     if (form.name.length > 120) errors.name = t("The name can have up to 120 characters.");
     // The REST route already enforces `0..1000` (`app/api/v1/ai/agents/[id]/route.ts:90`).
@@ -901,7 +893,6 @@ export function AgentForm(props: Props) {
                 id="name"
                 value={form.name}
                 onChange={(e) => {
-                  // Typing is the response to the rejection: the name changed, so the
                   // "already exists" message no longer applies to the field value.
                   if (serverNameError) setServerNameError(null);
                   patch({ name: e.target.value });

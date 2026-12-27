@@ -8,14 +8,11 @@ import { ActivityTab } from "./ActivityTab";
 import { LeadCapturesTab } from "./CapturasTab";
 import { useT } from "@/hooks/i18n/useT";
 
-/** As abas que um link pode abrir direto (`/app/webhooks?aba=automacoes`, a volta do designer). */
 const ABAS = { receber: "sources", leads: "capturas", automacoes: "rules", atividade: "activity" } as const;
 export type WebhooksTab = keyof typeof ABAS;
 
 export function WebhooksClient({ abaInicial }: { abaInicial?: WebhooksTab }) {
   const t = useT();
-  // Radix Tabs gera ids via useId; com SSR streamado (Next 15) os ids divergem
-  // entre server e client e o React acusa hydration mismatch.
   const mounted = React.useSyncExternalStore(
     React.useCallback(() => () => {}, []),
     () => true,
@@ -23,7 +20,6 @@ export function WebhooksClient({ abaInicial }: { abaInicial?: WebhooksTab }) {
   );
 
   if (!mounted) {
-    // Mesma altura do TabsList (h-9) e largura MEDIDA da tablist — zero layout
     // shift.
     return (
       <div className="flex-1">

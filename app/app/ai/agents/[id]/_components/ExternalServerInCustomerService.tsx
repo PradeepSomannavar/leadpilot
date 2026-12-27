@@ -250,7 +250,6 @@ export function ExternalServerInCustomerService({
                       <code className="block font-medium">{option.nome}</code>
                       {option.descricao ? (
   // Description comes from the REMOTE SERVER: third-party data, not
-  // product copy — so it does not go through `t()`.
                         <span className="block text-xs text-muted-foreground">
                           {option.descricao}
                         </span>

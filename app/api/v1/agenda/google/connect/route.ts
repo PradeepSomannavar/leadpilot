@@ -1,5 +1,4 @@
 import { requireSupportWrite, authenticatedSessionId } from "@/lib/impersonate/support";
-/** GET /api/v1/agenda/google/connect — starts connecting a Google calendar. */
 
 import { randomBytes } from "node:crypto";
 

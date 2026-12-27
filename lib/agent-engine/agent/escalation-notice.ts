@@ -45,7 +45,6 @@ export interface EscalationNoticeOptions {
   motivo: NoticeReason;
   channel: ChannelAdapter;
 
-  /** `contacts.is_blocked` lido no contexto deste turno (fonte confiável). */
   optedOutThisTurn: boolean;
   now: Date;
   log: Logger;
@@ -135,8 +134,6 @@ export async function notifyLeadOfEscalation(
       const codeLocal = CODE_OF_VETO[chain.code];
       return {
         avisado: false,
-        // O código REAL do gate: `contato_bloqueado` (opt-out) e
-        // `atendimento_com_humano` (a conversa foi passada para a equipe) são …
         porque: chain.code,
         ...(codeLocal !== undefined ? { motivoCodigo: codeLocal } : {}),
       };
@@ -202,8 +199,6 @@ export async function notifyLeadAfterLoadingContact(
       );
     }
   } catch (err) {
-    // Sem a leitura, o `stopGate` ainda lê as travas DIRETO da fonte sob o lock
-    // (`readStopFlags`) — o que se perde é só o gate de LGPD, e perder o aviso …
     opts.log.warn('aviso de escalação: contato não lido, seguindo com o que a cadeia lê sozinha', {
       error: err instanceof Error ? err.message.slice(0, 120) : 'erro desconhecido',
     });

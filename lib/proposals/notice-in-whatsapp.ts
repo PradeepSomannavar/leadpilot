@@ -40,7 +40,6 @@ export interface ProposalNoticeDb {
   avisoAberto(orgId: string, proposalId: string): Promise<boolean>;
   nomeDoContato(orgId: string, contactId: string): Promise<string | null>;
   carregaCanal(orgId: string, channelSessionId: string): Promise<NoticeChannel | null>;
-  /** A mesma pergunta do aviso de caso: o destino é uma conexão ATIVA desta organização? */
   destinoEhDaPropriaOrganizacao(orgId: string, phone: string): Promise<boolean>;
   registraJidDoAviso(orgId: string, jid: string): Promise<void>;
   marcaDaOrganizacao(orgId: string): Promise<{ nome: string; idioma: Idioma }>;

@@ -98,7 +98,6 @@ export async function POST(req: NextRequest, ctx: Contexto) {
     : ({ ok: false, motivo: "token_invalido" } as const);
   if (!verdict.ok || !read.recebimento) {
     // The bucket is the IP of whoever did NOT authenticate. With no proxy in front, it is a single
-    // bucket — and only refusals divide it, so it does not really block anyone.
     const bucket = clientIpFromHeaders(req.headers) ?? "sem-proxy";
     const rate = await checkRateLimit(`pagamento-webhook-recusado:${bucket}`, REFUSALS_PER_MINUTE, 60);
     if (!rate.allowed) {
@@ -177,7 +176,6 @@ export async function POST(req: NextRequest, ctx: Contexto) {
   }
   if (r.efeito === "valor_divergente" || r.efeito === "id_ja_usado") {
     // 200: the redelivery brings the same body and would give the same verdict. The confirmation
-    // log says which receipt it is, so the human can check it against the statement.
     return ok({ ignorado: r.efeito }, { requestId });
   }
   if (r.efeito === "duplicado") {

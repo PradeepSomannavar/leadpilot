@@ -30,7 +30,6 @@ export function orgProvider(settings: unknown): string {
 }
 
 export interface SnapshotDependencies {
-  /** Client com a sessão do usuário — o RLS faz o escopo. */
   supabase: SupabaseClient;
   orgId: string;
 

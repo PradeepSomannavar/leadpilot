@@ -1,4 +1,3 @@
-/** Assinatura do emissor nas mensagens enviadas ao cliente (issue #2066). */
 import { z } from "zod";
 
 export interface SignatureConfig {
@@ -21,10 +20,6 @@ const signatureSchema = z
   })
   .catch({ humanos: false, ia: false, nome_ia: "Assistente Virtual", por_agente: false });
 
-/**
- * Lê a config de `organizations.settings`. Nunca lança: um jsonb torto não pode
- * derrubar um envio — degrada para o padrão (tudo desligado).
- */
 export function signatureConfig(settings: unknown): SignatureConfig {
   const root =
     settings && typeof settings === "object" && !Array.isArray(settings)
@@ -43,10 +38,6 @@ export function capitalizeInitials(name: string): string {
     .join(" ");
 }
 
-/**
- * A linha de assinatura em negrito (`*Nome*\n`) que abre o que vai ao canal,
- * ou `null` quando não há o que assinar (config desligada para esta origem, ou …
- */
 export function signatureLine(
   config: SignatureConfig,
   origin: "user" | "ai",
@@ -56,7 +47,6 @@ export function signatureLine(
 ): string | null {
   if (origin === "ai") {
     if (!config.ia) return null;
-    // Para a IA o relato não pede capitalização — o nome é o que a organização
 
     return `*${config.porAgente ? aiSignatureName(config, nameOfAgent) : config.nomeIa}*\n`;
   }
@@ -66,10 +56,6 @@ export function signatureLine(
   return `*${capitalizeInitials(name)}*\n`;
 }
 
-/**
- * Aplica a linha de assinatura sobre o texto que sai ao canal. Com assinatura
- * ausente ou texto vazio/nulo devolve o texto como veio — uma mídia sem legenda …
- */
 export function applySignature(
   signature: string | null,
   text: string | null | undefined,
@@ -109,10 +95,6 @@ export function aiSignatureName(
 
 const NAME_THAT_DISASSEMBLES_A_ROW = /[*\r\n]/;
 
-/**
- * O texto sem a linha de assinatura do começo, se houver. Quem precisa é a
- * guarda de eco da ingestão do canal:
- */
 export function withoutSignature(text: string): string {
   return text.replace(ROW_OF_SIGNATURE, "");
 }

@@ -54,8 +54,6 @@ async function execute(ctx: ActionCtx, config: Record<string, unknown>): Promise
   const resultado = await setConversationDepartment({
 
 
-    // Service role: a regra não tem sessão. Quem autoriza é o motor (regra
-    // criada por manager+) e a régua confere organização, conversa e setor.
     db: ctx.admin,
     organizationId: ctx.organizationId,
     conversationId: conversationId,

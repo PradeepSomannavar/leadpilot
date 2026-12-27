@@ -14,7 +14,6 @@ function subscribe(p: Omit<Intent, "assinatura">, secret: string): string {
   ])).digest("hex");
 }
 
-/** A auditoria aceita INSERT de tenants; somente este HMAC prova a origem. */
 export function createSubscriptionSignupIntent(
   userId: string, planId: string, nowLocal = Date.now(), secretLocal = process.env.INTERNAL_SECRET,
 ): Intent | null {

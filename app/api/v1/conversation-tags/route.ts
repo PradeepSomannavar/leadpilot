@@ -86,7 +86,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
     }
   }
   // Break ties alphabetically: the organization's SEED tags (zero uses) fall
-  // to the bottom in stable order, so identical responses sort the same way.
   const tags = [...new Set([...canonicalTags, ...usedTags])].sort(
     (a, b) => (count.get(b) ?? 0) - (count.get(a) ?? 0) || a.localeCompare(b, "pt-BR"),
   );

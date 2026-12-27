@@ -34,7 +34,6 @@ export function copyName(
         : withoutHalfOfEmoji(root.slice(0, Math.max(0, cap - suffix.length))) + suffix;
     if (!taken.has(nameLocal)) return nameLocal;
   }
-  // ponytail: 1000 cópias do mesmo nome é o teto; UUID no sufixo é o upgrade.
   return `${withoutHalfOfEmoji(root.slice(0, Math.max(0, cap - 9)))} ${crypto.randomUUID().slice(0, 8)}`.slice(
     0,
     cap,

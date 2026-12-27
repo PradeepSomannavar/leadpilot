@@ -160,8 +160,6 @@ export async function ingestConversationsBatch(
     return { processed: 0, flaggedReview: 0, skipped: 0, embeddingSkipped: false };
   }
 
-  // Contato pessoal nunca é ingerido (spec 21, etapa 9): a conversa some do
-  // acervo junto com o resto.
   const conversations = await semConversasDePessoal(
     admin,
     organizationId,

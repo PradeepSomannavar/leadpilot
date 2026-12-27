@@ -44,7 +44,6 @@ import { TagChip } from "@/components/tags/TagChip";
 import { SHADE_NAME, TAG_PALETTE } from "@/lib/tags/tag-color";
 import { cn } from "@/lib/utils";
 
-/** Cadastro de setores de atendimento (migration 0801). */
 function SectorForm({
   initial,
   onSubmit,
@@ -76,8 +75,6 @@ function SectorForm({
           await onSubmit({
             name: name.trim(),
             description: description.trim() || null,
-            // Na CRIAÇÃO a cor não vai: a rota de POST não a conhece (o corpo é
-            // estrito) e quem pinta um setor novo é o editar, com a paleta à …
             ...(initial ? { color } : {}),
           });
           if (!initial) {
@@ -164,7 +161,6 @@ function SectorForm({
   );
 }
 
-/** Nome legível do atendente no card — o mesmo critério do roster. */
 function nomeDoAtendente(a: AttendantAvailability): string {
   return a.name ?? a.email ?? a.user_id;
 }
@@ -174,10 +170,6 @@ export function SectorsClient({
   setoresLigado = true,
 }: {
   canManage: boolean;
-  /**
-   * Módulo opcional (doc 213). A página já não desenha a aba quando ele está
-   * desligado;
-   */
   setoresLigado?: boolean;
 }) {
   const t = useT();
@@ -198,10 +190,6 @@ export function SectorsClient({
   const membrosDoSetor = (sectorId: string) =>
     atendentes.filter((a) => a.sector_ids.includes(sectorId));
 
-  /**
-   * Põe ou tira UMA fila da pessoa, mandando o conjunto inteiro dela. Fila que
-   * a tela não mostra continua na lista — a rota substitui, não soma.
-   */
   const alternarMembro = (atendente: AttendantAvailability, sectorId: string, entrar: boolean) => {
     const atuais = atendente.sector_ids.filter((id) => id !== sectorId);
     assign.mutate({
@@ -421,8 +409,6 @@ export function SectorsClient({
           isPending={update.isPending}
           onSave={async (schedule: AvailabilitySchedule) => {
             const salvo = await update.mutateAsync({ id: horario.id, patch: { schedule } });
-            // NÃO fecha aqui: o resumo do que ficou gravado só faz sentido se a
-            // pessoa puder lê-lo ao lado do formulário.
             return (salvo as { data?: Sector }).data?.schedule ?? null;
           }}
         />

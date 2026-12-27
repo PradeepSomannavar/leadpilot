@@ -50,7 +50,6 @@ function shapeOfTool(tool: RemoteTool): Record<string, z.ZodTypeAny> {
 
   const shape: Record<string, z.ZodTypeAny> = {};
   for (const [name, raw] of Object.entries(properties)) {
-    // Nome que não é identificador nunca vira campo: o modelo só consegue
 
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(name)) continue;
     const field = fieldZod(raw);
@@ -73,7 +72,6 @@ export function defineRemoteTools(
   tools: readonly RemoteTool[],
   namesBusy: ReadonlySet<string>,
   choices: readonly RemoteChoice[],
-  // JUNTA DE TESTE, mesmo sentido do `fetchImpl` de `allowlistedFetch`: o stub
   // do ERP mora em `127.0.0.1`, faixa que o guard anti-SSRF recusa.
   options?: CallOptions,
 
@@ -110,7 +108,6 @@ export function defineRemoteTools(
       category: isReading ? "read" : "write",
       requiresRole: "agent",
       requiresScope: isReading ? "mcp:read" : "mcp:write",
-      // #4445: a escrita desta conexão só roda no atendimento se a organização
 
       remotoExterno: {
         conexao: SHARED_CONNECTION,
@@ -227,10 +224,6 @@ export function defineAgentServerTools(
   return definitions;
 }
 
-/**
- * A ferramenta SINTÉTICA `solicitar_acesso_<slug>` de um servidor
- * `oauth_por_contato`, montada só em turno com contato.
- */
 export function accessRequestTool(
   built: AgentServerForTurn,
 ): McpToolDefinition | null {

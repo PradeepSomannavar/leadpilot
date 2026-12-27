@@ -28,10 +28,6 @@ export function urlImageFormat(raw: string): UrlImageFormat {
   return { ok: true, mime, extensao: extension };
 }
 
-/**
- * Host + caminho, sem query nem fragmento: é o que pode ir ao log. A query de
- * uma URL assinada leva token, e não entra em log.
- */
 export function describeWithoutQuery(rawLocal: string): string {
   try {
     const url = new URL(rawLocal);

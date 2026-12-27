@@ -9,10 +9,6 @@ import { TemplateEditor } from "./_client";
 
 export const metadata = { title: "Proposal template" };
 
-/**
- * Os campos do NEGÓCIO com o rótulo que a empresa deu (#4533) — a lista que o
- * editor mostra como `{{lead.<chave>}}`.
- */
 async function camposDoNegocioDaOrganizacao(organizationId: string): Promise<PipelineFieldForLabel[]> {
   try {
     const supabase = await createClient();

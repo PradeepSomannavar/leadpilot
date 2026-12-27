@@ -69,8 +69,6 @@ export async function operatingOrganizations(admin: SupabaseClient): Promise<str
 async function eventsOfOrganization(admin: SupabaseClient, organizationId: string, since: string): Promise<Event[]> {
   const all: Event[] = [];
   for (let of = 0; ; of += PAGE_OF_EVENTS) {
-    // Toda consulta filtra a organização: o admin ignora RLS, e o log tem
-    // eventos de todas as empresas.
     const { data, error } = await admin
       .from("event_log")
       .select("id, created_at, payload")

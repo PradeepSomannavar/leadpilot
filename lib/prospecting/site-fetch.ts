@@ -42,7 +42,6 @@ export function isInternalAddress(ip: string): boolean {
   return isSpecialIp(target);
 }
 
-/** Guarda SSRF — parte pura (sem DNS): sintaxe, protocolo e credencial. */
 export function rejectSsrf(url: string | null | undefined): string | null {
   if (!url || url.trim() === "") return "url-invalida";
   let parsed: URL;

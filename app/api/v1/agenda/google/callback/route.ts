@@ -1,48 +1,4 @@
 import { supportCallbackWriteAllowed } from "@/lib/impersonate/support";
-/**
- * GET /api/v1/agenda/google/callback — the return from Google's consent.
- *
- * Checks the `state`, exchanges the code for tokens, finds out whose calendar it is,
- * encrypts and stores the connection. It's a BROWSER return: every outcome — including
- * every failure — goes back to `/app/agenda` with `?erro=<code>` or `?ok=1`, never
- * JSON. It's the same contract as the Nuvemshop callback, which is the house precedent.
- *
- * ─── Where this file DEPARTS from the Nuvemshop template, on purpose ──────
- *
- * The Nuvemshop callback calls `admin.rpc("fn_encrypt_oauth")` DIRECTLY, and on
- * error returns `?error=encrypt_failed`, which the screen translates by naming a
- * variable from an e-commerce product. Here the encryption goes through
- * `encryptWebhookSecret`, which returns `null` instead of propagating the Postgres
- * exception, and the `null` becomes a refusal in Portuguese that names no partner
- * at all. Copying the template literally would reproduce the defect that four other
- * routes have just stopped having.
- *
- * ─── THE ORDER OF THE STEPS IS CONTRACT, and each one has a reason ──────────────
- *
- * This list exists because none of these steps SEEMS to depend on order — and
- * whoever reorders by aesthetics undoes a property without getting any error.
- *
- * 1. `error` in the query BEFORE everything: whoever clicked "Cancel" on Google's
- *    screen comes back through here, and that isn't a failure — it's a person giving up. Treating it as
- *    an error would fill the log and scare whoever just changed their mind.
- * 2. `state` BEFORE `code`: without knowing whose return it is there's no org to
- *    audit, and auditing without an org is an orphan row.
- * 3. SESSION right after `state`, and before any effect: the signature
- *    proves the `state` is ours, it doesn't prove that whoever comes back is whoever asked for it. They're
- *    different doors, and this one opens with a single use.
- * 4. BURNING THE NONCE before exchanging the code, and this is the step whose order most
- *    looks indifferent. Burning AFTER would spend Google's `code` — which is
- *    single-use — before finding out the `state` was repeated, and whoever
- *    presented the legitimate one would get "code already used": an error that sends
- *    the diagnosis to Google instead of to us. It isn't just failing closed; it's
- *    failing in a way that whoever investigates lands in the RIGHT place.
- * 5. scope AFTER the exchange and BEFORE writing: Google's screen lets you uncheck
- *    scope by scope, and a connection stored as healthy without
- *    `calendar.events` would only fail on the first booking — far from here, with
- *    a message that blames the calendar.
- * 6. encryption BEFORE the upsert: storing the token in clear text for an instant is storing it
- *    in clear text.
- */
 
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -64,41 +20,6 @@ import { withRequestId } from "@/lib/api/wrappers";
 
 export const dynamic = "force-dynamic";
 
-/**
- * The return to the Calendar — through a BRIDGE PAGE, not a redirect.
- *
- * ⚠️ THIS USED TO BE A `NextResponse.redirect`, AND IT'S WHAT LOGGED THE PERSON OUT.
- *
- * The product owner's report on v1.9.0: "I click Connect Google, select
- * my account, and IT LOGS ME OUT OF MY ACCOUNT". The session was never touched — there's no
- * `signOut` anywhere in this route, and the session cookie lasts 400 days.
- *
- * What happened is the SECOND HOP: a 307 from here to `/app/agenda` still
- * belongs to the navigation chain started at `accounts.google.com`. The session
- * cookie is `SameSite=Strict` and doesn't travel with a cross-site initiator, so
- * `proxy.ts` saw no user and sent them to `/login`.
- *
- * MEASURED IN A BROWSER (`tests/e2e/calendar-google-return-not-desloga.spec.ts`), with
- * the user provably logged in one step earlier: they stopped at
- * `/login?next=%2Fapp%2Fagenda%3Ferro%3D...`. It was a deduction in the briefing; now it's
- * observation, in Chromium.
- *
- * The bridge works because it changes WHO STARTS the navigation: the HTML comes back with 200 on
- * our own origin, and the following `location.replace` is fired by a
- * document of ours. Same-site initiator ⇒ the Strict cookie travels.
- *
- * Why not the alternatives:
- *   - lowering the cookie to `lax`: `Strict` is what stops any third-party
- *     site from firing an AUTHENTICATED top-level GET navigation against the CRM.
- *     Swapping the whole product's surface to fix one screen;
- *   - an intermediate public route: breaks at the same point and charges a new entry in
- *     `PUBLIC_PATHS` — a new public surface for what the already-public route
- *     solves;
- *   - handling it in the proxy: it wouldn't be enough. `app/app/agenda/page.tsx` calls
- *     `requireAuth()`, which redirects on its own — it would be drilling two holes.
- *
- * The 14 exits inherit it for free, because they all pass through here.
- */
 function voltar(query: string, req: NextRequest): NextResponse {
   const base = env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   const destino = new URL(`/app/agenda?${query}`, base).toString();
@@ -119,7 +40,6 @@ function voltar(query: string, req: NextRequest): NextResponse {
   );
   // THE CLEANUP LIVES HERE, and not in each exit, because this route has fourteen of them
   // and one that forgot would leave a link alive until the TTL. Every return passes
-  // through this function — success and error —, so the cookie dies with the flow.
   //
   // `Set-Cookie` works the same on a 200: the cleanup didn't depend on the redirect.
   response.cookies.set(NOME_DO_VINCULO, "", {
@@ -172,12 +92,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   // before checking the link would give whoever has a leaked `state` a button for
   // DENIAL OF SERVICE: they burn it, and the legitimate owner, coming back from Google
   // thirty seconds later, receives `state_reutilizado`. Whoever reorders this
-  // reopens the door — and both branches fail with the SAME message, so the
   // error wouldn't show up in a test that only looks at the outcome.
   //
   // The check that used to be here was `loadAuthUser()` compared to the `state`'s
   // `userId`, and it ALWAYS FAILED: `loadAuthUser` reads the session cookie, which is
-  // `sameSite: "strict"` and doesn't travel on the return from `accounts.google.com`. Measured
   // in production on v1.8.0: the Google connection never completed in any
   // installation. What it promised — and what the link delivers instead — is
   // written in `vinculo.ts`'s header, including the case that stays out.
@@ -274,7 +192,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     // Measured in production on 2026-09-01: three attempts in a row, all
     // `{"reason":"conta_indisponivel","detalhe":"HTTP 403"}`. Google's body
     // — which says `accessNotConfigured`, `PERMISSION_DENIED` or whatever — already
-    // came in `conta.erro` and died here: neither audit nor log.
     //
     // The cost isn't only diagnosis. A 403 for a disabled API does NOT pass with
     // time, and the screen said "Try again" — telling the person to repeat forever
@@ -351,7 +268,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
   }
 
   // 7. Writes. `organization_id` and `user_id` come from the SIGNED `state`, never from
-  //    the query — service role bypasses RLS, so the trusted source is mandatory.
   const { data: storedConnection, error: writeError } = await admin.from("calendar_connections").upsert(
     {
       organization_id: organizationId,
@@ -364,7 +280,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
       account_email: account.conta.email,
       oauth_access_token_encrypted: encryptedAccess,
       // When Google didn't resend the key and one was already stored, the column
-      // stays OUT of the upsert: `on conflict do update` only touches what it receives, so
       // omitting preserves. Sending `null` here would erase the key that makes the connection
       // survive the first hour — it's the same trap as `fundirTokens`, one
       // floor above.
@@ -420,7 +335,6 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     );
     if (calendarError) {
       // Doesn't bring down the connection: it's stored and it's what the user asked for. But without the
-      // calendar the sync goes mute, so this needs to be VISIBLE.
       await audit({
         action: "agenda.google.conexao_falhou",
         organizationId,

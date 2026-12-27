@@ -15,10 +15,6 @@ import { Label } from "@/components/ui/label";
 import { translate } from "@/lib/i18n/dicionario";
 import type { Idioma } from "@/lib/i18n/idiomas";
 
-/**
- * Cada recusa vira uma frase que diz O QUE FAZER — mesma regra do formulário de
- * Conversões. `cifra_indisponivel` é a que mais importa acertar:
- */
 const ERRO_EM_PORTUGUES: Record<string, string> = {
   validation_failed: "Check the fields: some value is not in the expected format.",
   unauthenticated: "Your session expired. Sign in again.",
@@ -46,7 +42,6 @@ export function MetaAdsForm({
   const [token, setToken] = useState("");
   const [conta, setConta] = useState(contaPadrao ?? "");
 
-  // Na primeira conexão o token é obrigatório — a coluna é NOT NULL (0214) e a
   // Server Action recusa.
   const podeSalvar = conectada || token.trim().length >= 20;
 
@@ -60,8 +55,6 @@ export function MetaAdsForm({
       });
 
       if (resultado.ok) {
-        // O campo é limpo no sucesso: deixá-lo preenchido dá a impressão de que
-        // a tela guarda o token, e ela nunca o mostra de volta.
         setToken("");
         toast.success(t("Connection saved."));
         router.refresh();

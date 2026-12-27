@@ -26,10 +26,6 @@ export interface RecoverCallsResult {
   organizations: number;
 }
 
-/**
-  * Split from the HTTP handler so the test can exercise the RULE without setting up
- * request/auth.
- */
 export async function recoverStuckCalls(
   admin: ReturnType<typeof createAdminClient>,
   now: Date,

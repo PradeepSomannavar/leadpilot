@@ -34,7 +34,6 @@ export const dynamic = "force-dynamic";
  */
 const MAX_LIMIT = 500;
 
-/** The columns the UI reads. Explicit so `select *` does not leak a new column. */
 const COLUMNS =
   "id, organization_id, title, description, due_date, priority, status, lead_id, contact_id, request_id, assigned_to, created_by, recurrence, created_at, updated_at, lead:crm_leads(id, title)";
 

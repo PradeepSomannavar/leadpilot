@@ -17,10 +17,8 @@ interface NavegadorComExtras {
   readonly userAgentData?: { readonly mobile?: boolean };
 }
 
-/** Lido depois de montar: o servidor não conhece aparelho, navegador nem endereço. */
 async function lerAparelho(): Promise<Aparelho> {
   const seguro = window.isSecureContext;
-  // Registrar é também a prova: https com certificado não reconhecido recusa.
   const registro = seguro ? await ensureNotifyServiceWorker() : null;
   const extras = navigator as Navigator & NavegadorComExtras;
   return {

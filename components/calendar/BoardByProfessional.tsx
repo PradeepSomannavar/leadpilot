@@ -20,15 +20,10 @@ import { PersonAvatar } from "./PersonAvatar";
 import { trackColor, trackBackground } from "./palette";
 import type { Appointment, Person } from "./types";
 
-/** Largura da coluna de nomes e altura de uma faixa — mesmas réguas em todo o quadro. */
 const LARGURA_DOS_NOMES = "11rem";
 const LARGURA_MINIMA_DA_COLUNA = "3.25rem";
 const ALTURA_DA_FAIXA = "3.25rem";
 
-/**
- * Mesma hachura neutra dos fechamentos na grade de Dia/Semana: "aqui não tem
- * atendimento", sem parecer compromisso nem ocupação do Google.
- */
 const HACHURA_DO_FECHAMENTO =
   "repeating-linear-gradient(135deg, var(--color-border) 0 1px, transparent 1px 7px), var(--color-surface-elevated)";
 
@@ -36,7 +31,6 @@ type ItemDaLinha =
   | { tipo: "agendamento"; agendamento: Appointment }
   | { tipo: "fechamento"; fechamento: ScheduleClosure };
 
-/** O QUADRO POR PROFISSIONAL (#4186): uma linha por pessoa, o dia na horizontal. */
 export function BoardByProfessional({
   dia,
   fuso,
@@ -51,22 +45,15 @@ export function BoardByProfessional({
   onAbrirAgendamento,
   className,
 }: {
-  /** O dia mostrado (data local, como a âncora da grade). */
   dia: Date;
   fuso: string;
-  /** As linhas, já filtradas por quem chama (o filtro de pessoas manda aqui também). */
   pessoas: Person[];
   agendamentos: Appointment[];
   fechamentos?: ScheduleClosure[];
-  /**
-   * Os horários livres de cada pessoa, como o motor devolveu. `undefined` para
-   * uma pessoa = ainda não chegou ou não há serviço escolhido:
-   */
   livres: Record<string, BoardAvailableSlot[] | undefined>;
   primeiraHora: number;
   ultimaHora: number;
   passoMin?: BoardStep;
-  /** Sem isto o quadro é só leitura (quem não pode marcar). */
   onMarcarEm?: (instante: string, pessoaId: string) => void;
   onAbrirAgendamento?: (id: string) => void;
   className?: string;

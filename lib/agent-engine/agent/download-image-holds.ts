@@ -1,7 +1,3 @@
-/**
- * Baixa a imagem de `imagem_url` com a rede do CRM e confere o que chegou (Spec 25 R4).
- * Quem guarda e manda ao canal é o turno: o gateway nunca vê a URL da fonte.
- */
 import { createHash } from 'node:crypto';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { request as httpsRequest } from 'node:https';
@@ -22,7 +18,6 @@ export type DownloadResult =
   | { ok: true; bytes: Buffer; mime: ImageMimeType }
   | { ok: false; motivo: string };
 
-/** Resposta crua da rede. `corpo` entrega pedaços; quem para de ler chama `descartar`. */
 export interface NetworkResponse {
   status: number;
   contentType: string | undefined;
@@ -40,13 +35,11 @@ export interface DownloadDeps {
   }) => Promise<NetworkResponse>;
 }
 
-/** Resolver real: `lookup` do DNS com todos os endereços. */
 async function resolveOfReal(host: string): Promise<Array<{ address: string; family: number }>> {
   const addresses = await dnsLookup(host, { all: true });
   return addresses.map((e) => ({ address: e.address, family: e.family }));
 }
 
-/** Requisição real. Conecta ao `ip` já validado através da opção `lookup`: */
 function requestOfReal(args: {
   url: URL;
   ip: string;
@@ -59,7 +52,6 @@ function requestOfReal(args: {
       {
         method: 'GET',
         headers: { accept: 'image/jpeg,image/png,image/webp' },
-        // Conexão própria, fora do pool global: o socket aberto para este IP não serve a outra requisição.
         agent: false,
         lookup: (
           _host: string,
@@ -98,10 +90,6 @@ function requestOfReal(args: {
 
 const DEPS_REAL: DownloadDeps = { resolver: resolveOfReal, requisitar: requestOfReal };
 
-/**
- * Escolhe o IP de conexão. Literal de IPv4 é julgado direto; nome é resolvido UMA
- * vez, e se QUALQUER endereço cair em faixa especial a conexão nem é tentada.
- */
 export async function chooseSafeIp(
   host: string,
   resolveLocal: DownloadDeps['resolver'],
@@ -123,10 +111,6 @@ export async function chooseSafeIp(
   return { ok: true, ip: selected.address, family: selected.family };
 }
 
-/**
- * Lê o corpo em pedaços e para ao passar do teto. `descartar` solta a conexão; o
- * que não foi lido não é lido.
- */
 export async function readWithLimit(
   body: AsyncIterable<Buffer>,
   cap: number,
@@ -145,7 +129,6 @@ export async function readWithLimit(
   return { ok: true, bytes: Buffer.concat(chunks) };
 }
 
-/** Bytes mágicos: o conteúdo precisa ser do MIME declarado pela extensão. */
 export function matchesType(bytes: Buffer, mime: ImageMimeType): boolean {
   switch (mime) {
     case 'image/jpeg':
@@ -202,7 +185,6 @@ export async function downloadImageSafely(
     return { ok: false, motivo: 'status_nao_200' };
   }
 
-  // O tipo declarado (sem parâmetros) tem de ser o da extensão: jpg→jpeg, png, webp.
   const type = (reply.contentType ?? '').split(';')[0]!.trim().toLowerCase();
   if (type !== form.mime) {
     reply.descartar();
@@ -224,7 +206,6 @@ export async function downloadImageSafely(
   return { ok: true, bytes: read.bytes, mime: form.mime as ImageMimeType };
 }
 
-/** O que `guardarImagemNaConversa` precisa do Storage: só o upload do bucket da conversa. */
 export interface ConversationStorage {
   storage: {
     from(bucket: string): {
@@ -244,16 +225,10 @@ const EXTENSION_OF_MIME: Record<ImageMimeType, string> = {
   'image/webp': 'webp',
 };
 
-/**
- * Grava a imagem baixada na pasta da conversa. O nome sai do CONTEÚDO (hash), então
- * repetir a mesma imagem na mesma conversa reaproveita o arquivo:
- */
 export async function storeImageInConversation(
   admin: ConversationStorage,
   input: { tenantId: string; conversationId: string; bytes: Buffer; mime: ImageMimeType },
 ): Promise<{ ok: true; storagePath: string; mime: ImageMimeType } | { ok: false; motivo: string }> {
-  // Os dois ids vêm do turno, mas o caminho é montado por texto: um id com barra ou `..`
-  // faria o arquivo cair em outra pasta, e a posse abaixo só confere o que vem DEPOIS do prefixo.
   const segmentSimple = (s: string) => s !== '' && s !== '.' && s !== '..' && !/[\\/]/.test(s);
   if (!segmentSimple(input.tenantId) || !segmentSimple(input.conversationId)) {
     return { ok: false, motivo: 'caminho_invalido' };

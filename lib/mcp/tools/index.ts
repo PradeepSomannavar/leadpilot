@@ -88,7 +88,6 @@ import {
 } from "./retention";
 import { crmDraftProposal, crmPrepareProposal } from "./proposals";
 
-// Cast via `unknown` porque McpToolDefinition<TInput> nao e covariante
 // em TInput (handler usa TInput em posicao contravariante).
 export const allTools: ReadonlyArray<McpToolDefinition> = [
   // read
@@ -121,7 +120,6 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmQueryRevenue,
   crmListPrivacyRequests,
   crmGetProspectingSiteAudit,
-  // read — organizar a operação (W4)
   crmListStages,
   crmListTags,
   crmListMessageTemplates,
@@ -136,7 +134,6 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmListAvailableAttendants,
   crmListHumanCases,
   crmGetHumanCase,
-  // write A que consulta E marca numa chamada só vem primeiro:
   crmFindAndBookAppointment,
   crmBookAppointment,
   crmRescheduleAppointment,
@@ -149,19 +146,13 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmResumeLead,
   crmProposeLeadFieldsFromDocument,
   crmSendWhatsappMessage,
-  // #4129 — o material cadastrado da empresa, como documento. Serve ao wire
-  // (API/MCP); no turno, o envio é da nativa `send_message` com `material_id`.
   crmSendMaterial,
-  // Status não é mensagem: não tem destinatário nem conversa, e quem publica
-  // escolhe um PÚBLICO.
   crmPublishWhatsappStatus,
   crmStartConversationAndSend,
   crmCreateConversationDraft,
   crmAssignConversation,
   crmManageTags,
-  // #3881 — a triagem da IA escolhe a FILA da conversa (módulo `setores`).
   crmSetConversationSector,
-  // write — organizar a operação (W4)
   crmCreateStage,
   crmUpdateStage,
   crmArchiveStage,
@@ -180,8 +171,6 @@ export const allTools: ReadonlyArray<McpToolDefinition> = [
   crmRequestHumanHandoff,
 ] as unknown as ReadonlyArray<McpToolDefinition>;
 
-// Sanity: catalogo estatico (importavel por client) deve cobrir 1:1 os handlers.
-// Erro em dev se alguem adicionar handler sem atualizar catalog.ts.
 if (process.env.NODE_ENV !== "production") {
   const handlerNames = new Set(allTools.map((t) => t.name));
   const catalogNames = new Set(TOOL_CATALOG.map((t) => t.name));

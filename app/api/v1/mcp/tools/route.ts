@@ -39,7 +39,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
 
   // Optional module disabled in the installation: the capability does not exist
-  // here, so the UI does not offer it as a choice (doc 37).
   const admin = createAdminClient();
   const enabledModules = await loadEnabledModules(admin);
   const capabilities = await organizationCapabilities(admin, activeOrg.orgId);

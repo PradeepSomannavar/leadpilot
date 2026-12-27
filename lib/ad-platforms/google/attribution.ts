@@ -21,7 +21,6 @@ export async function extractAndStampGoogleAttribution(
   if (!found) return null;
 
   const token = found[1];
-  // Inalcançável na prática: o grupo de captura é obrigatório no padrão, e
 
   if (!token) return null;
   const matched = await matchClickRef(admin, organizationId, token, contactId);
@@ -32,7 +31,6 @@ export async function extractAndStampGoogleAttribution(
     plataforma: "google_ads",
     sourceId: matched.gclid ?? matched.gbraid ?? matched.wbraid ?? null,
 
-    // O clique continua separado: nunca tratamos gclid como anúncio ou conta.
     adId: null,
     titulo: null,
     corpo: null,

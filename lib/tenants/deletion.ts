@@ -105,7 +105,6 @@ async function disableVoice(orgId: string, sessionOfVoice: string | null): Promi
 
 interface StoreInventoried {
   storeId: string;
-  /** Decifrado antes da transação; `null` quando a credencial não abriu. */
   accessToken: string | null;
   webhookIds: number[];
 }

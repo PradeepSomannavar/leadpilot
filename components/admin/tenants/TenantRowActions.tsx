@@ -17,13 +17,10 @@ interface TenantRowActionsProps {
 
 // Componente
 
-/** Os três atalhos da linha da listagem (#2778) — um clique, sem abrir o tenant. */
 export function TenantRowActions({ row }: TenantRowActionsProps) {
   const t = useT();
   const [dialogo, setDialogo] = useState<null | "suspender" | "reativar">(null);
 
-  // Depois dos hooks, sempre: a regra do React não muda porque a linha não
-  // tenha ações a oferecer.
   if (row.status === "redacted") {
     return (
       <div className="flex justify-end">
@@ -40,12 +37,8 @@ export function TenantRowActions({ row }: TenantRowActionsProps) {
   const nome = row.display_name;
   const suspenso = row.status === "suspended";
   const porCobranca = suspenso && row.suspended_kind === "cobranca";
-  // Chaves com `{nome}` (o padrão do repo: `t()` traduz, `.replace()` cola o
-  // dado) — o rótulo precisa dizer QUEM, numa lista de 30 linhas iguais.
   const saude = t("Check the health of {nome}").replace("{nome}", nome);
   const edicao = t("Edit the data of {nome}").replace("{nome}", nome);
-  // Mesmo espaço na linha, rótulo que muda com o estado: suspender um tenant já
-  // suspenso (ou reativar um ativo) é o defeito que esta linha existe para …
   const ciclo = suspenso
     ? `${t("Reactivate")} ${nome}`
     : t("Suspend {nome}").replace("{nome}", nome);

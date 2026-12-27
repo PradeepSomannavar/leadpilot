@@ -48,8 +48,6 @@ export const crmPublishWhatsappStatus: McpToolDefinition<typeof inputShape> = {
     caption_present: typeof args.caption === "string" && args.caption.trim().length > 0,
   }),
   handler: async (input, ctx) => {
-    // Freio anti-ban do número: o MCP é sempre token, e o teto de chamadas do
-    // token não sabe de warm-up nem de teto diário do número.
     const pacing = await paceDeps(createAdminClient());
     let reserved: HeldSend = null;
 

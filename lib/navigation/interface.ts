@@ -1,4 +1,3 @@
-/** Apresentação por vínculo. Nunca é autorização de página, API ou ação. */
 import { z } from "zod";
 import { ROLE_RANK, type Role } from "@/lib/auth/types";
 import type { OptionalModule } from "@/lib/installation/modules";
@@ -6,7 +5,6 @@ import type { OrganizationCapability } from "@/lib/organization/capabilities";
 import { NAV_CATALOG, type NavMetadata, type NavDestinationId } from "./catalog";
 
 const ids = NAV_CATALOG.map((d) => d.href);
-/** A preferência da ORGANIZAÇÃO, no mesmo jsonb que já existe (`interface_settings`). */
 export const interfaceSettingsSchema = z
   .object({
     preset: z.enum(["full", "simplified"]),
@@ -21,10 +19,6 @@ export const interfaceSettingsSchema = z
       .max(3)
       .transform((values) => [...new Set(values)])
       .optional(),
-    /**
-     * A caixa de mensagem do Inbox fica BLOQUEADA até o atendente assumir a
-     * conversa (#3012).
-     */
     lockUntilTakeover: z.boolean().optional(),
   })
   .strict();
@@ -54,7 +48,6 @@ export const ESSENTIAL_ENTRY_POINTS = [
 const ESSENTIALS_OF_ADMIN: readonly string[] = ["/app/team", "/app/settings/tenant"];
 
 export function isEssential(d: NavMetadata, role: Role | null, platform = false): boolean {
-  // Por PERTENCIMENTO à lista, nunca por índice: a versão anterior enumerava
 
   if (!(ESSENTIAL_ENTRY_POINTS as readonly string[]).includes(d.href)) return false;
   return ESSENTIALS_OF_ADMIN.includes(d.href) ? platform || role === "admin" : true;

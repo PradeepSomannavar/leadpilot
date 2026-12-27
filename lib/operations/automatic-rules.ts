@@ -15,7 +15,6 @@ export interface VisibleRule {
   is_active: boolean;
 
   trigger_event: string;
-  /** Só os TIPOS das ações — nunca a configuração. Ver o aviso no topo. */
   acoes: string[];
   quantidade_de_condicoes: number;
   last_run_at: string | null;
@@ -87,7 +86,6 @@ async function ruleOfOrg(
   };
 }
 
-/** Liga ou desliga a regra. Ver o aviso do topo antes de afrouxar o risco disto. */
 export async function setRuleActive(
   deps: OperationsDeps,
   input: { id: string; ativa: boolean },

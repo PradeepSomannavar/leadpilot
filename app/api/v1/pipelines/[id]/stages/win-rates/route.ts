@@ -50,7 +50,6 @@ interface StageTimeRow {
   sem_carimbo: number;
 }
 
-/** Response block. It deliberately includes `medida` and `base`: */
 interface StageTimeBlock {
   medida: "etapa atual";
   ancora: string;
@@ -110,7 +109,6 @@ export async function GET(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   if (stagesError) return fail("internal_error", t("Failed to list stages."), 500, { requestId });
 
   // There is nothing to count for a pipeline without stages (or from another
-  // organization), so do not read its history or deals.
   if (!stages?.length) {
     return ok(
       {

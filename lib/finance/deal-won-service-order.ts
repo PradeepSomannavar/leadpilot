@@ -48,10 +48,6 @@ function valuePostable(raw: unknown): number | null {
   return null;
 }
 
-/**
- * Abre a comanda do negócio ganho e liga as duas pontas. Idempotente pelo
- * vínculo; nunca lança exceção para quem chamou.
- */
 export async function wonDealOrderTicket(
   supabase: SupabaseClient,
   input: WonDealOrderTicketInput,

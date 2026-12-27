@@ -1,10 +1,5 @@
-/** A CHAVE do servidor MCP externo cifrada — o miolo, sem HTTP (#2147, item 3). */
 import { bufToBytea, byteaToBuffer, decryptKey, encryptKey } from "@/lib/crypto/aes_gcm";
 
-/**
- * As colunas cifradas no formato que o PostgREST devolve/lê (`\xHEX` para
- * `bytea`). Mesma divisão de `colunasCifradas`, em `lib/ai/credentials/store.ts`.
- */
 export interface EncryptedSecret {
   mcp_externo_chave_encrypted: string;
   mcp_externo_chave_iv: string;
@@ -15,7 +10,6 @@ export interface EncryptedSecret {
 
 export type SecretColumns = Partial<EncryptedSecret> | null | undefined;
 
-/** Plaintext → colunas cifradas. A chave nunca é gravada em claro. */
 export function encryptExternalMcpKey(key: string): EncryptedSecret {
   const encrypted = encryptKey(key);
   return {
@@ -26,10 +20,6 @@ export function encryptExternalMcpKey(key: string): EncryptedSecret {
   };
 }
 
-/**
- * Colunas → plaintext, ou `null` quando não há chave gravada / a cifra não
- * abre (chave de instalação trocada, coluna corrompida).
- */
 export function decryptExternalMcpKey(columns: SecretColumns): string | null {
   const { mcp_externo_chave_encrypted: mcp_external_key_encrypted, mcp_externo_chave_iv: mcp_external_key_iv, mcp_externo_chave_tag: mcp_external_key_tag } =
     columns ?? {};

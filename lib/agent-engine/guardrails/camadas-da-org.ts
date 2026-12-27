@@ -1,4 +1,3 @@
-/** AS CAMADAS DE SEGURANÇA QUE SÃO ESCOLHA DA ORGANIZAÇÃO. */
 import type pg from 'pg';
 
 
@@ -9,7 +8,6 @@ export type SemanticLayer = (typeof SEMANTIC_LAYERS)[number];
 
 export const COMMERCIAL_RESTRICTION_LAYER = 'restricao_comercial' as const;
 
-/** Tudo que a tela de Segurança deixa ligar ou desligar — o que a rota aceita. */
 export const CONFIGURABLE_LAYERS = [...SEMANTIC_LAYERS, COMMERCIAL_RESTRICTION_LAYER] as const;
 
 export type ConfigurableLayer = (typeof CONFIGURABLE_LAYERS)[number];

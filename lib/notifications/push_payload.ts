@@ -7,10 +7,6 @@ import { NOTIFY_UI_CATEGORIES } from "./prefs";
 
 export const PUSH_PAYLOAD_MAX = 140;
 
-/**
- * O contrato com o funil (`./web_push.ts`), que decide o que aparece com a
- * tela bloqueada (`./tela-bloqueada.ts`):
- */
 export const pushPayloadSchema = z.object({
   title: z.string().min(1),
   body: z.string(),

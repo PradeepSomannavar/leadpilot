@@ -39,8 +39,6 @@ export async function loadSpinningKnobs(
   if (raw === null || raw === undefined) return { ...SPINNING_DEFAULTS };
   const parsed = parseSpinningKnobs(raw);
   if (!parsed) {
-    // Falha FECHADO sem derrubar o worker: knob inválido → defaults conservadores.
-    // ids não são PII (a disciplina do pacing/store).
     logger?.warn('spinning_knobs inválido em channel_knobs — usando defaults conservadores', {
       tenantId,
       channelSessionId,

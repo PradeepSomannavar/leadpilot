@@ -10,7 +10,6 @@ import { createAdminClient } from "@/lib/supabase/admin";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Settings" };
 
-/** Hub de Organização. */
 export default async function SettingsHubPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
@@ -36,7 +35,6 @@ export default async function SettingsHubPage() {
         isPlatformAdmin={user.is_platform_admin && !user.support}
         role={activeOrg?.role ?? null}
         interfaceSettings={activeOrg?.interface_settings}
-        // A porta do banco externo mora neste hub, e só existe com o módulo ligado.
         modulosLigados={ligados}
         title={translate("Settings", idioma)}
         subtitle={translate("Your account, your company's data, and who has access to what.", idioma)}

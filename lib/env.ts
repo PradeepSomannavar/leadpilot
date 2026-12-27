@@ -5,10 +5,6 @@ import { MAX_RETENTION_DAYS } from "@/lib/retention/policy";
 
 const isProd = process.env.NODE_ENV === "production";
 
-/**
- * Durante `next build` (NEXT_PHASE=phase-production-build) os segredos de runtime
- * ainda não existem — só as NEXT_PUBLIC_* são embutidas no bundle.
- */
 const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
 
 const required = (name: string) =>
@@ -54,10 +50,6 @@ const schema = z.object({
   INTERNAL_SECRET: required("INTERNAL_SECRET"),
   /** Optional dedicated secret for cron endpoints (S-06.07 onwards). */
   INTERNAL_CRON_SECRET: z.string().optional().default(""),
-  /**
-   * Segredo do DONO DA INSTALAÇÃO para `POST /api/v1/tenants/provision` (um
-   * sistema externo cria organizações).
-   */
   TENANT_PROVISIONING_SECRET: z.string().optional().default(""),
 
   EXTENSIONS_LOCAL_CATALOG_ORIGIN: z.string().optional().default(""),
@@ -79,8 +71,6 @@ const schema = z.object({
   WAHA_API_BASE_URL: required("WAHA_API_BASE_URL"),
   WAHA_API_KEY: required("WAHA_API_KEY"),
   WAHA_WEBHOOK_BASE_URL: required("WAHA_WEBHOOK_BASE_URL"),
-  // Segredo com que o WAHA assina os webhooks. O compose já o entrega ao
-  // contêiner do WAHA;
   WAHA_HMAC_SECRET: z.string().optional().default(""),
   WAHA_WEBHOOK_REQUIRE_SIGNATURE: z.string().optional().default("false"),
 
@@ -114,7 +104,6 @@ const schema = z.object({
   UPSTASH_REDIS_REST_TOKEN: required("UPSTASH_REDIS_REST_TOKEN"),
 
   // AI providers — env-gated. Worker no-ops with skip="ai_gateway_key_missing"
-  // when AI_GATEWAY_API_KEY is absent, so production boot must not be fatal.
   AI_GATEWAY_API_KEY: z.string().optional().default(""),
   AI_GATEWAY_BASE_URL: z.string().optional().default(""),
   OPENROUTER_API_KEY: z.string().optional().default(""),
@@ -132,7 +121,6 @@ const schema = z.object({
   TRANSCRIPTION_LANGUAGES: z.string().optional().default(""),
   MEDIA_VISION_WITHOUT_READER: z.string().optional().default("defer"),
   JEV_API_BASE_URL: z.string().optional().default(""),
-  // Endereço de TESTE da API do provedor de cobrança. Existe só para o dublê
   // do e2e (tests/e2e/fixtures/billing-provider.ts, porta 3995).
   COBRANCA_API_BASE_URL_TESTE: z.string().optional().default(""),
   IA_DESTINOS_INTERNOS_PERMITIDOS: z.string().optional().default(""),
@@ -196,7 +184,6 @@ const schema = z.object({
   GOOGLE_CALENDAR_CLIENT_ID: z.string().optional().default(""),
   GOOGLE_CALENDAR_CLIENT_SECRET: z.string().optional().default(""),
 
-  // Google Ads — credencial da INSTALAÇÃO, não da organização (migration 0307).
   GOOGLE_ADS_DEVELOPER_TOKEN: z.string().optional().default(""),
   GOOGLE_ADS_OAUTH_CLIENT_ID: z.string().optional().default(""),
   GOOGLE_ADS_OAUTH_CLIENT_SECRET: z.string().optional().default(""),

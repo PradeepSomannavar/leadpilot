@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { PersonAvatar } from "./PersonAvatar";
 import type { Person } from "./types";
 
-/** Quem aparece na grade. */
 export function PeopleFilter({
   pessoas,
   isolada,
@@ -15,14 +14,11 @@ export function PeopleFilter({
   className,
 }: {
   pessoas: Person[];
-  /** `null` = todos. */
   isolada: string | null;
   onIsolar: (id: string | null) => void;
   className?: string;
 }) {
   const t = useT();
-  // Um filtro com uma opção só não é um filtro — é um enfeite que ocupa espaço
-  // e sugere uma escolha inexistente.
   if (pessoas.length < 2) return null;
 
   return (
@@ -49,7 +45,6 @@ export function PeopleFilter({
               className={cn(
                 "rounded-full transition-transform duration-fast ease-out",
                 "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent-500",
-                // Sobe 2px em vez de crescer: escala mudaria a sobreposição e
                 // faria os vizinhos parecerem se mexer junto.
                 isolada === p.id ? "-translate-y-0.5" : "hover:-translate-y-0.5",
               )}

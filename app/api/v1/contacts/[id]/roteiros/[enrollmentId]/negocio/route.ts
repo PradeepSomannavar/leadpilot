@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/contacts/:id/roteiros/:enrollmentId/negocio (manager+) —
- * SELECT the deal for this script run (#3363).
- */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -129,7 +125,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   }
 
   // A PERSON makes this selection: the script trail has no author column,
-  // so the audit log records who chose it — the same place …
   void audit({
     action: "followup_enrollment.negocio_escolhido",
     actorUserId: authz.user.id,

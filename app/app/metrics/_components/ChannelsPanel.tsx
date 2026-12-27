@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Quadro "POR CANAL" (issue #2390) — linha = canal/conexão, colunas = volume de
- * conversas, 1ª resposta (média) e vazamento ("Sem resposta").
- */
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -18,11 +14,9 @@ import { useT } from "@/hooks/i18n/useT";
 import { useChannelMetrics } from "@/hooks/metrics/useChannelMetrics";
 import { formatDuration, channelLabel, totalConversations } from "@/lib/metrics/channels";
 
-/** A mesma célula do ranking de `MetricsClient`: "Rótulo valor" no cartão do celular. */
 const CELULA_DE_NUMERO = "text-right tabular-nums max-md:p-0 max-md:text-left max-md:before:mr-1 max-md:before:text-muted-foreground max-md:before:content-[attr(data-rotulo)]";
 
 interface Props {
-  /** O filtro de atendente da página (`null` = todos); a RLS escopa quem olha. */
   owner: string | null;
 }
 

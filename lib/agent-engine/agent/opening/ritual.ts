@@ -113,7 +113,6 @@ export function ritualBlocks(
     '',
 
 
-    // vazamento gratuito — o modelo o lê e o repete, que é a porta 2 medida, só …
     '## Pipeline status',
     stateBlock,
     '',

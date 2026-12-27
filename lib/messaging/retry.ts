@@ -46,7 +46,6 @@ const FAILURE_WITHOUT_RESEND = new Set([
   MOTIVO_DO_PULO,
 
   "131026",
-  // Limites de envio, de spam e de qualidade: um toque a mais é o que derruba o número.
   "131048",
   "131049",
   "131056",

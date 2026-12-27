@@ -447,7 +447,6 @@ async function upsertContact(
   notifyName: string | null,
   phoneAlt: string | null = null,
 ): Promise<string | null> {
-  // ALLOWLIST, não denylist — e a diferença aqui não é estilo.
   if (!isAddressable(parsed)) return null;
   const { data, error } = await admin.rpc("fn_upsert_wa_contact" as never, {
     p_org: orgId,
@@ -1379,10 +1378,6 @@ async function handleReaction(admin: Admin, session: Session, p: WahaPayload): P
   }
 }
 
-/**
- * Roteador único de eventos WAHA. Os dois route handlers convergem aqui após
- * resolver a sessão e validar HMAC.
- */
 export async function dispatchWahaEvent(
   admin: Admin,
   session: SessionStatusRow,

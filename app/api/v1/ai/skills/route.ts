@@ -91,7 +91,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
     const platformVersion = platformVersionByName.get(p.name);
     const newVersion = hasNewCatalogVersion(forked, platformVersion);
     // Comparison (what changed) between the org's copy and the catalog's current version,
-    // so the operator can decide to adopt (issue #1962).
     const catalogVersion = platformVersion ? versionById.get(platformVersion) : undefined;
     let comparison: ReturnType<typeof compareSkill> | null = null;
     if (newVersion && v && catalogVersion && v.matcher && catalogVersion.matcher) {

@@ -3,10 +3,6 @@ import { z } from "zod";
 import { canonicalPhoneBR, phoneLookupVariants } from "@/lib/channels/phone-variants";
 import { parseDialablePhone } from "@/lib/messaging/contact-card";
 
-/**
- * O pré-go-live é uma especialização do gate `allowlist`, não um terceiro
- * motor de autorização.
- */
 export const AI_GATE_PRE_GO_LIVE = "pre_go_live" as const;
 export const AI_TEST_PHONE_NUMBERS_KEY = "ai_test_phone_numbers" as const;
 
@@ -44,17 +40,12 @@ function asObject(metadata: unknown): Record<string, unknown> {
     : {};
 }
 
-/** Lê o estado sem transformar allowlist legado em "aberto" por engano. */
 export function readAiAccessMode(metadata: unknown): AiAccessMode {
   const value = asObject(metadata);
   if (value.ai_gate !== "allowlist") return "open";
   return value.ai_gate_mode === AI_GATE_PRE_GO_LIVE ? "pre_go_live" : "allowlist";
 }
 
-/**
- * Lista validada e canônica. Metadata antiga ou editada manualmente falha
- * fechado: item inválido é ignorado, nunca vira um match permissivo.
- */
 export function readTestNumbers(metadata: unknown): string[] {
   const raw = asObject(metadata)[AI_TEST_PHONE_NUMBERS_KEY];
   if (!Array.isArray(raw)) return [];

@@ -20,22 +20,13 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import { DownloadSimple, UploadSimple } from "@/lib/ui/icons";
 
-/**
- * A PORTA DO BLUEPRINT DE FUNIS (#1995, fatia 2) — exportar os funis com as
- * etapas num arquivo e aplicá-lo nesta ou noutra organização.
- */
 
-/** O teto do servidor (`TAMANHO_MAXIMO` da rota de import), conferido antes de subir. */
 const TAMANHO_MAXIMO = 2 * 1024 * 1024;
 
 function nomeDoAnexo(disposicao: string | null): string {
   return disposicao?.match(/filename="([^"]+)"/)?.[1] ?? "funis.json";
 }
 
-/**
- * `fetch` + Blob, e não `<a href>`: a rota devolve o arquivo cru quando dá
- * certo e o envelope de erro quando não dá — um link navegaria até o JSON do …
- */
 function ExportarFunisButton() {
   const t = useT();
   const exportar = useMutation({
@@ -64,7 +55,6 @@ function ExportarFunisButton() {
       URL.revokeObjectURL(url);
       toast.success(t("Pipelines exported."));
     },
-    // A frase já vem traduzida do servidor.
     onError: (erro: Error) => toast.error(erro.message),
   });
 
@@ -110,7 +100,6 @@ function ImportarFunisDialog() {
     },
     onSuccess: (data) => {
       setResultado(data);
-      // A lista de funis desta página vem do servidor.
       if (data.importados > 0) router.refresh();
     },
     onError: (err: unknown) =>
@@ -125,8 +114,6 @@ function ImportarFunisDialog() {
     setResultado(null);
     if (arquivoRef.current) arquivoRef.current.value = "";
   };
-  // O botão do rodapé muda `open` por fora, e o Radix não chama `onOpenChange`
-  // nesse caso: sem limpar aqui, reabrir mostrava o resultado do import anterior.
   const fechar = () => {
     limpar();
     setAberto(false);
@@ -249,7 +236,6 @@ function ImportarFunisDialog() {
   );
 }
 
-/** Os dois botões, lado a lado no topo de Configurações › Funis. */
 export function PipelineBlueprint() {
   return (
     <div className="flex flex-col gap-2 sm:flex-row" data-testid="blueprint-de-funis">

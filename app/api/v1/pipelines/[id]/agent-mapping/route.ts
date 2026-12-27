@@ -268,7 +268,6 @@ export async function PUT(req: NextRequest, ctx: RouteCtx): Promise<Response> {
   try {
     const updatedPipeline = await readPipeline(supabase, orgId, pipelineId);
     if (!updatedPipeline) return fail("not_found", t("Pipeline not found."), 404, { requestId });
-    // #3603 — the PUT response REPLACES the UI cache, so it carries the
     // flow list just like the GET:
     let flows: FlowsByStage | null = null;
     try {

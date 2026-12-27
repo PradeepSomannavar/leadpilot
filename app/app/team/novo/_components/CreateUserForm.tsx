@@ -25,7 +25,6 @@ import { ROLES, type Role } from "@/lib/schemas/team";
 import { roleLabel } from "@/lib/auth/types";
 import { copyToClipboard } from "@/lib/clipboard";
 
-/** Criar a pessoa sem convite (#3876). */
 export function CreateUserForm() {
   const t = useT();
   const [fullName, setFullName] = useState("");

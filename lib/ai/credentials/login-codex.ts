@@ -245,8 +245,6 @@ export async function renewWithDatabaseLock(p: {
       })
       .eq("id", p.credentialId)
       .eq("organization_id", p.orgId);
-    // Só o rótulo: a mensagem do provedor pode carregar o refresh_token
-    // recusado, e log não é lugar de segredo.
     logger.warn("[assinatura] renovação recusada — o motivo fica registrado", {
       organization_id: p.orgId,
       credential_id: p.credentialId,

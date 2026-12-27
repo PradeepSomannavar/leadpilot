@@ -1,7 +1,3 @@
-/**
- * Configurações → Tags. Onde a organização arruma o vocabulário de etiquetas que
- * os agentes, o Inbox e o funil já escrevem (issue #852, fatia S4).
- */
 import Link from "next/link";
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { Input } from "@/components/ui/input";
@@ -27,13 +23,10 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
   if (!activeOrg) redirect("/app");
-  // ⚠️ SEM ATALHO DE PLATFORM ADMIN, e de propósito.
   if (ROLE_RANK[activeOrg.role] < ROLE_RANK.manager) {
     redirect("/403");
   }
 
-  // Client da SESSÃO: `fn_vocabulario_de_tags` é `security invoker`, então a
-  // organização vem da RLS e do `p_org` da sessão.
   const supabase = await createClient();
   const { data, error } = query.success ? await supabase.rpc("fn_tag_vocabulary_page", {
     p_org: activeOrg.orgId, p_busca: query.data.busca,
@@ -46,8 +39,6 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
   const pageCount = Math.max(1, Math.ceil(total / 100));
   const pageUrl = (page: number) => "/app/settings/tags?" + new URLSearchParams({ page: String(page), busca: search });
 
-  // A lista de contato interno (#2353) lê o `settings` da própria organização
-  // pela SESSÃO:
   const { data: linhaDaOrganizacao } = await supabase
     .from("organizations")
     .select("settings")
@@ -56,8 +47,6 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
   const tagsInternas = organizationInternalTags(
     (linhaDaOrganizacao as { settings?: unknown } | null)?.settings,
   );
-  // #3534: a lista da equipe sai da MESMA leitura de `settings`, com a mesma
-  // régua de normalização — só muda a chave lida.
   const tagsDaEquipe = organizationTeamTags(
     (linhaDaOrganizacao as { settings?: unknown } | null)?.settings,
   );
@@ -81,8 +70,6 @@ export default async function TagsPage({ searchParams }: { searchParams: Promise
         <Button type="submit">{t("Search")}</Button>
       </form>
       {error || !result.success ? (
-        // A falha NÃO vira lista vazia: "nenhuma etiqueta" e "não consegui ler"
-        // levam o operador a decisões opostas (uma convida a criar tudo de novo).
         <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-sm">
           {t("We couldn't load the tags right now. Reload the page.")}
         </div>

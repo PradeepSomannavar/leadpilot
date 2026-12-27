@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * Relatório "PERDAS" (issue #1537) — por motivo, por categoria e pela etapa de
- * onde o negócio saiu, em quantidade e em valor POR MOEDA.
- */
 import { useT } from "@/hooks/i18n/useT";
 import { lossReasonLabel } from "@/lib/schemas/leads";
 import { UNCATEGORIZED, NO_STAGE, NO_CURRENCY, NO_REASON } from "@/lib/metrics/losses";
@@ -24,7 +20,6 @@ function formataMoeda(moeda: string, cents: number): string {
   return formatDealValue(cents, moeda);
 }
 
-/** Os rótulos que o SERVIDOR põe no lugar da ausência: texto do produto, traduzível. */
 const SENTINELAS = new Set<string>([NO_REASON, UNCATEGORIZED, NO_STAGE, NO_CURRENCY]);
 
 function Bloco({
@@ -36,7 +31,6 @@ function Bloco({
   titulo: string;
   linhas: Array<{ chave: string; quantidade: number }>;
   coluna: string;
-  /** O que exibir no lugar da chave; nome de etapa e motivo próprio são dado. */
   rotulo?: (chave: string) => string;
 }) {
   const t = useT();

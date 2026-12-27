@@ -85,10 +85,6 @@ ${transcriptionLocal2}` }];
   return result.toolCalls?.find((c) => c.toolName === "informar_venda")?.input ?? null;
 }
 
-/**
- * ⚠️ `organization_id` no filtro mesmo com o id do contato: o client é
- * service-role e bypassa RLS — a mesma regra de `leitura-da-atribuicao.ts`.
- */
 export async function readConversationValue(
   admin: SupabaseClient,
   organizationId: string,

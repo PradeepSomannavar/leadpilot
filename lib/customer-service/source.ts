@@ -8,7 +8,6 @@ import {
 } from "./fronteira";
 import { currentExecutionBoundary, guardServiceEffect } from "./fronteira-server";
 
-/** Leitura confiável reutilizada na origem e imediatamente antes do transporte. */
 export async function readServiceBoundarySupabase(
   admin: SupabaseClient,
   org: string,
@@ -25,7 +24,6 @@ export async function readServiceBoundarySupabase(
     throw new Error("service_scope_mismatch");
   return { ...boundary, status: data.status, demanda_fechada_em: data.demanda_fechada_em };
 }
-/** Só chamadores internos autorizadores; nunca usado por job/tick/retry. */
 export async function beginServiceAtOrigin(
   admin: SupabaseClient,
   org: string,
@@ -90,8 +88,6 @@ export async function observeServiceOrigin(
     if (error) throw error;
     return { kind: "command", observed: data };
   } catch {
-    // A indisponibilidade do rastro não desfaz o movimento autorizado. O evento
-    // carrega a recusa explícita, nunca um snapshot atual inventado no consumo.
     logger.error("service_origin_capture_failed", { organization_id: org, contact_id: contact });
     return { kind: "unavailable", reason: "origin_capture_failed" };
   }

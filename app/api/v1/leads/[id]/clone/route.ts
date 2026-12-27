@@ -422,7 +422,6 @@ export async function POST(
         lead: clone,
         origem: hideMetaProofInResponse((origemFinal ?? sourceClosed ?? origem) as Record<string, unknown>),
                 // How many attachments the new card inherited from the source (#4544). Additive to the
-                // contract: existing readers of `lead`/`origem` don't change.
         anexos: attachments.copiados,
       },
       { requestId, status: 201 },

@@ -136,7 +136,6 @@ export async function PATCH(
   );
   const memberships = orgIds.map((orgId) => ({ orgId, fuso: timezoneByOrg.get(orgId) ?? null }));
 
-  // (a) Notify the alerts center BEFORE GoTrue so the change cannot go unnoticed by the company.
   const orgTimezone = timezoneByOrg.get(id) ?? null;
   const displayName = noticeDisplayName(current.user.user_metadata);
   const { data: items, error: centralErr } = await admin

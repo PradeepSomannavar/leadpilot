@@ -11,7 +11,6 @@ import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
-/** The only deal events that become in-app notifications — see `aviso-de-negocio.ts`. */
 const NOTICE_EVENTS = ["lead.assigned", "lead.won", "lead.lost"];
 
 interface RouteParams {

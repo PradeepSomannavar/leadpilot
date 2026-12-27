@@ -14,7 +14,6 @@ export const WINDOW_SECONDS = 60;
 
 const MCP_RATE_LIMITED = -32004;
 
-/** Cobra os tetos ANTES de a tool rodar. Estoura `McpAuthError(-32004)`. */
 export async function checkMcpCap(
   auth: McpAuthResult,
   category: McpToolCategory,

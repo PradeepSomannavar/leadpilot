@@ -121,13 +121,10 @@ export function decideAfterHoursNotice(input: FullDecision): NoticeDecision {
 
   const { contato: contact } = input;
   if (contact === null) return { enviar: false, motivo: 'contato_inexistente' };
-  // Opt-out/força-humano: irrevogável, primeira linha (regra dura nº 2).
   if (contact.isBlocked || contact.forceHuman)
     return { enviar: false, motivo: 'opt_out' };
-  // LGPD: titular anonimizado não recebe mensagem nenhuma.
   if (contact.isAnonymized) return { enviar: false, motivo: 'titular_anonimizado' };
 
-  // caso, `destinoEhDaPropriaOrganizacao`).
   if (input.ehNumeroInterno) return { enviar: false, motivo: 'numero_interno' };
 
   if (input.jaAvisado) return { enviar: false, motivo: 'ja_avisado_no_periodo' };
@@ -404,7 +401,6 @@ export function productionPorts(
             ? { liberado: true }
             : { liberado: false, motivo: decision.code };
         } catch (err) {
-          // Sem ritmo conhecido não há envio: o anti-ban vale mais que o aviso.
           log?.warn('[aviso-fora-do-horario] pacing indisponível — aviso não enviado', {
             organization_id: organizationId,
             error: (err instanceof Error ? err.message : String(err)).slice(0, 200),

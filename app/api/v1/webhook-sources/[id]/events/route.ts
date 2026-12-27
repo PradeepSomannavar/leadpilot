@@ -1,7 +1,3 @@
-/**
- * GET /api/v1/webhook-sources/[id]/events — latest deliveries for this source
- * (last 20), so the UI can show "arrived / not arrived" in near real time …
- */
 import { randomUUID } from "node:crypto";
 
 import { ok, fail } from "@/lib/api/wrappers";

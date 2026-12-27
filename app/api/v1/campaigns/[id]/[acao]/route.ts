@@ -139,7 +139,6 @@ export async function POST(
 
   if (!outcome.ok) {
     // Failure after saving (cancellation without the queue closed): the state
-    // changed, so the audit trail records what was saved — and the response, the error.
     if (auditedAction && outcome.gravado) {
       void audit({
         action: auditedAction,

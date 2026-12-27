@@ -99,10 +99,6 @@ export interface ChannelAdapter {
   readonly channel: string;
 
   send(input: ChannelSendInput): Promise<ChannelSendResult>;
-  /**
-   * saúde da sessão do número. Regra dura nº 4: message-plane NUNCA fala com o
-   * canal direto — a implementação lê o espelho durável do watchdog (F2-14).
-   */
   sessionHealth(channelSessionId: string): Promise<ChannelSessionHealth>;
 
   signalTyping?(input: { tenantId: string; conversationId: string }): Promise<void>;

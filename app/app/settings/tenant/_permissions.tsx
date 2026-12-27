@@ -10,10 +10,6 @@ import { setRetainedTextProfiles } from "@/app/actions/settings/setWithheldTextP
 import { ELIGIBLE_ROLES } from "@/lib/messaging/withheld-text";
 import { ROLE_LABEL, type Role } from "@/lib/auth/types";
 
-/**
- * Configurações › Organização › Permissões — quem pode ver o texto que o
- * contato apagou (#4500).
- */
 export function RetainedTextProfilesForm({ inicial }: { inicial: Role[] }) {
   const t = useT();
   const [perfis, setPerfis] = useState<Role[]>(inicial);

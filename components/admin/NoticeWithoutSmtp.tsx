@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Warning } from "@/lib/ui/icons";
 import { useT } from "@/hooks/i18n/useT";
 
-/** O SINAL PERSISTENTE DE "SEM SMTP" NO PAINEL DO ADMIN (#2755, item 3). */
 export function MissingSmtpNotice() {
   const t = useT();
   return (

@@ -1,7 +1,3 @@
-/**
- * GET   /api/v1/settings/assinatura — the sender's signature (#2066).
- * PATCH /api/v1/settings/assinatura — saves it (manager+).
- */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

@@ -109,7 +109,6 @@ export async function GET(_req: NextRequest, ctx: RouteContext): Promise<Respons
   const allowSunday = knobs?.allow_sunday ?? PACING_DEFAULTS.allowSunday;
 
   // The engine's EFFECTIVE settings for both pairs: `janelaDeEnvioAberta` reads
-  // `window*` when `resposta=false` and `resposta*` when `true`, so both …
   const effectiveSettings = {
     ...PACING_DEFAULTS,
     windowStartHour: sendStartHour,

@@ -118,7 +118,6 @@ export async function GET(): Promise<Response> {
           .in("contact_id", batch),
       ),
     ]);
-    // Ordering applies across batches, so sort here rather than in the database.
     tentativas.sort((a, b) => a.performed_at.localeCompare(b.performed_at));
     conversations.sort((a, b) => (b.last_message_at ?? "").localeCompare(a.last_message_at ?? ""));
 
@@ -234,7 +233,6 @@ export async function POST(): Promise<Response> {
       })),
     );
     if (stagesError) {
-      // Two writes without a transaction: a pipeline without a stage is a dead board, so do not leave it behind.
       await supabase.from("crm_pipelines").delete().eq("id", created.id).eq("organization_id", orgId);
       throw new Error(stagesError.message);
     }

@@ -54,7 +54,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
     return fail("state_conflict", t("There are no pipelines to export."), 409, { requestId });
   }
 
-  // The importer would reject a file above the limit, so reject it here.
   if (pipelineRows.length > BLUEPRINT_ITEM_CAP) {
     return fail(
       "state_conflict",
@@ -90,7 +89,6 @@ export async function GET(_req: NextRequest): Promise<Response> {
   }
 
   // A pipeline without ACTIVE stages is unusable at the destination, and the
-  // importer rejects it with reason `itens`, so do not export it.
   if (pipelineRows.some((pipeline) => (stageCountsByPipeline.get(pipeline.id) ?? 0) === 0)) {
     return fail(
       "state_conflict",

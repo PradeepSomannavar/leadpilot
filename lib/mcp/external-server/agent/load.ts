@@ -1,7 +1,3 @@
-/**
- * A carga dos servidores MCP DO AGENTE para um turno — a irmã de
- * `../carregar.ts` (o servidor compartilhado da organização), com o mesmo …
- */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { FetchLike } from "@modelcontextprotocol/sdk/shared/transport.js";
 
@@ -34,25 +30,16 @@ export interface ReadyAgentServerForTurn {
   estado: "pronto";
   servidor: AgentServer;
   ferramentas: readonly RemoteTool[];
-  /** Chamada: endpoint + credencial (chave do cadastro ou token do contato). */
   chamavel: { endpoint: string; chave: string | null };
   cabecalhos?: Readonly<Record<string, string>>;
-  /** O contato a que a credencial/identidade está amarrada (turno com contato). */
   contato?: string;
-  /** `fetch` de saída (guard anti-SSRF com os hosts do servidor; teste injeta o seu). */
   fetch: FetchLike;
-  /**
-   * Num 401 com token do contato: renova UMA vez e devolve o token novo, ou
-   * `null` (o acesso caiu — o modelo é orientado a pedir de novo).
-   */
   renovarAcesso?: () => Promise<string | null>;
-  /** Gera o link de step-up (oauth) — mesmo da ferramenta sintética. */
   pedirAcesso?: (scopes?: readonly string[]) => Promise<{ link: string; expiraEm: Date } | null>;
 
   escritasLiberadas?: readonly string[];
 }
 
-/** Um servidor `oauth_por_contato` sem token válido para o contato do turno. */
 export interface UnauthorizedAgentServer {
   estado: "sem_autorizacao";
   servidor: AgentServer;
@@ -67,7 +54,6 @@ export interface AgentLoadOptions {
   conversaDoTurno?: string;
 
   noAtendimento?: boolean;
-  /** JUNTA DE TESTE: substitui o guard anti-SSRF em toda saída. */
   fetch?: FetchLike;
 }
 
@@ -76,10 +62,6 @@ function isRefusalOfAuthentication(err: unknown): boolean {
   return code === 401 || (err instanceof Error && /\b401\b/.test(err.message));
 }
 
-/**
- * Guarda o que um turno com token viu o servidor anunciar — só nome, descrição
- * e `readOnlyHint` — para o editor do agente oferecer a escolha. Fire-and-forget.
- */
 function rememberToolsSeen(
   supabase: SupabaseClient,
   server: AgentServerWithSecret,
@@ -149,7 +131,6 @@ async function loadOauth(
       });
       return null;
     }
-    // 401 com token: renova uma vez e repete; falhou de novo = sem token.
     credential = await refreshCredential(supabase, server, contact, credential, network);
     if (!credential) return withoutAuthorization;
     try {

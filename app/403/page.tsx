@@ -7,7 +7,6 @@ import { normalizeLanguage } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 
 export default async function ForbiddenPage() {
-  // This route is outside the `app/app/layout.tsx` tree and does not use its `IdiomaProvider`, so
   // it resolves the locale directly, like `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {

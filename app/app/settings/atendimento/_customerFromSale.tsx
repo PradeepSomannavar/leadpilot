@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * O CONTROLE DA #3644: quem já comprou volta pelo funil de clientes — e, dentro
- * da janela de pós-venda, a conversa não abre negócio nenhum.
- */
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -33,15 +29,12 @@ export function CustomerFromSale({
   ligada: boolean;
   posVendaDias: number;
   idioma: Idioma;
-  /** Espelha o `admin` que a action cobra. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);
   const router = useRouter();
   const [valor, setValor] = useState(ligada);
   const [janela, setJanela] = useState(String(posVendaDias));
-  // O último valor GRAVADO da janela: o interruptor não deve salvar um número
-  // que a pessoa digitou e ainda não confirmou.
   const [janelaGravada, setJanelaGravada] = useState(posVendaDias);
   const [isPending, startTransition] = useTransition();
 

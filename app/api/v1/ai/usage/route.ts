@@ -80,7 +80,6 @@ export async function GET(req: NextRequest): Promise<Response> {
     p_desde: fromIso,
     p_ate: toIso,
     // The filter by agent still exists: 0130 moved `agent_id` into
-    // `llm_calls` precisely so the unification wouldn't cost that capability.
     p_agent_id: parsed.data.agent_id,
     p_purpose: parsed.data.invocation_kind,
   });

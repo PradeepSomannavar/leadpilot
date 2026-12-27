@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/select";
 import { Plus, Trash } from "@/lib/ui/icons";
 
-/** Horário do SETOR (migration 9062) — a janela em que o setor aceita conversa. */
 export function SectorHoursDialog({
   setor,
   open,
@@ -45,7 +44,6 @@ export function SectorHoursDialog({
   setor: Sector;
   open: boolean;
   onOpenChange: (o: boolean) => void;
-  /** Devolve o horário como o SERVIDOR guardou — é daqui que o resumo lê. */
   onSave: (schedule: AvailabilitySchedule) => Promise<AvailabilitySchedule | null>;
   isPending: boolean;
   organizationTimezone?: string;
@@ -179,8 +177,6 @@ export function SectorHoursDialog({
                 disabled={!podeAdicionar}
                 onClick={() =>
                   setWindows((ws) => {
-                    // Primeiro dia da semana que ainda não tem janela; se todos
-                    // têm, segunda — a pessoa ajusta na hora.
                     const ocupados = new Set(ws.map((x) => x.dow));
                     const dow = [1, 2, 3, 4, 5, 6, 0].find((d) => !ocupados.has(d)) ?? 1;
                     return [...ws, { dow, start: "09:00", end: "18:00" }];

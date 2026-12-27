@@ -1,4 +1,3 @@
-/** A credencial de conversões da organização — lida e decifrada. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { logger } from "@/lib/logger";
@@ -6,10 +5,6 @@ import { decryptWebhookSecret } from "@/lib/webhooks/secrets";
 import { readMetaIdentity } from "./meta/identity";
 import type { ConversionCredential, AdPlatform } from "./types";
 
-/**
- * Por que cada ausência tem um nome próprio: elas pedem coisas diferentes de
- * quem lê a tela. "Nunca conectou" é um convite a conectar;
- */
 export type NoCredentialReason =
   | "leitura_indisponivel"
   | "sem_conexao"
@@ -24,10 +19,6 @@ export async function readCredential(
   admin: SupabaseClient,
   organizationId: string,
   platform: AdPlatform,
-  /**
-   * A compra usa `google_conversion_action_id`; um envio de ETAPA leva a ação
-   * da própria regra (0436) e não precisa dela.
-   */
   options: { exigirAcaoDeVenda?: boolean } = {},
 ): Promise<CredentialRead> {
   const requireActionOfSale = options.exigirAcaoDeVenda ?? true;
@@ -40,7 +31,6 @@ export async function readCredential(
     .eq("platform", platform)
     .maybeSingle();
 
-  // O erro NÃO é descartado — foi exatamente o descarte que a #236 mediu.
   if (error) {
     logger.error("[conversoes.credencial] leitura falhou", {
       organizationId,
@@ -67,7 +57,6 @@ export async function readCredential(
 
   if (!row.enabled) return { ok: false, motivo: "conexao_desabilitada" };
 
-  // O que conta como "completo" varia por plataforma: a Meta guarda token
   // direto em `dataset_id`/`access_token_encrypted`;
   if (platform === "google_ads") {
     if (
@@ -84,8 +73,6 @@ export async function readCredential(
       ok: true,
       credencial: {
         datasetId: row.google_customer_id,
-        // Vazio de propósito: o access token do Google expira em ~1h e é
-        // derivado a cada envio pelo PRÓPRIO transporte, a partir do refresh …
         accessToken: "",
         testEventCode: row.test_event_code,
         google: {
@@ -106,7 +93,6 @@ export async function readCredential(
   }
 
   const token = await decryptWebhookSecret(admin, row.access_token_encrypted);
-  // Decifrar falha quando a GUC da chave mestra não está no ambiente.
   if (!token) return { ok: false, motivo: "cifra_indisponivel" };
 
   return {
@@ -115,8 +101,6 @@ export async function readCredential(
       datasetId: row.dataset_id,
       accessToken: token,
       testEventCode: row.test_event_code,
-      // Página / WABA da organização (#2098) — só aqui, no ramo Meta, porque é
-      // a única plataforma que cobra essa identidade em `user_data`.
       meta: await readMetaIdentity(admin, organizationId),
     },
   };

@@ -115,22 +115,10 @@ interface ErrorGraph {
 
 
 
-/**
- * Códigos de token. 190 é o genérico ("Invalid OAuth access token"); 102 é
- * sessão inválida; 463 é token expirado; 467 é token revogado.
- */
 const CODES_OF_TOKEN = new Set([102, 190, 463, 467]);
 
-/**
- * Códigos de permissão. 10 e 200 são "permissão negada"; 272 é conta fora do
- * alcance do token; 294 é falta de permissão de gestão.
- */
 const CODES_OF_PERMISSION = new Set([10, 200, 272, 294]);
 
-/**
- * Cota. 4 e 17 são limite de app/usuário, 32 é limite de página, 613 é
- * `Calls to this api have exceeded the rate limit`, e a família 80000-80004 é o …
- */
 const CODES_OF_QUOTA = new Set([4, 17, 32, 613, 80000, 80001, 80002, 80003, 80004]);
 
 export function classifyGraphError(
@@ -146,7 +134,6 @@ export function classifyGraphError(
   }
 
   if (status >= 500) return "transitorio";
-  // 4xx que não casou com nada acima: tratado como token, que é a causa mais
 
   return status === 401 || status === 403 ? "token_invalido" : "transitorio";
 }
@@ -197,7 +184,6 @@ async function searchPaginated<T>(
         // Corpo não-JSON num erro é gateway/WAF no meio. Fica o texto cru.
       }
       const failure = classifyGraphError(response.status, code);
-      // A mensagem da plataforma entra no log; o token, nunca — nem o `url`,
 
       logger.warn("[ads.meta.insights] leitura recusada", {
         contexto: context,
@@ -231,7 +217,6 @@ export function buildUrl(path: string, parameters: Record<string, string>): stri
   return url.toString();
 }
 
-/** As contas de anúncio que o token alcança. */
 export async function listAccounts(
   token: string,
 ): Promise<ReadResult<AdAccount[]>> {

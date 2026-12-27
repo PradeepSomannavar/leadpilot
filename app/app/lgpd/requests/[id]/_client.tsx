@@ -20,7 +20,6 @@ import type { LgpdRequestStatus, LgpdRequestType } from "@/hooks/useLgpdRequests
 
 interface Props {
   id: string;
-  /** Volta para a lista. O hub de `/account-suspended` passa o próprio endereço (ver `RequestsTable`). */
   hrefDaLista?: string;
 }
 

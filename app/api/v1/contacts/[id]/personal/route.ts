@@ -118,7 +118,6 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
 
   const admin = createAdminClient();
-  // The admin client bypasses RLS, so an explicit organization filter is
   // required (CLAUDE.md, anti-pattern 10).
   const { data: contact, error: readError } = await admin
     .from("contacts")
@@ -208,7 +207,6 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
     effects.followups_cancelados += 1;
   }
 
-  // 3) One-off callbacks (`cron_jobs`, promises): cancel pending jobs so they
   // cannot fire later.
   const { data: callbacks } = await admin
     .from("cron_jobs")
@@ -251,7 +249,6 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   }
 
   // 4) Leave campaigns with a DISTINCT status and reason (D7): `personal` +
-  // `contato_pessoal`, never `opted_out`, so the opt-out rate stays unchanged. …
   const { data: campaignExits, error: campaignError } = await admin
     .from("campaign_recipients")
     .update({
@@ -271,7 +268,6 @@ export async function POST(_req: NextRequest, ctx: Context): Promise<Response> {
   effects.campanha_saidas = (campaignExits ?? []).length;
 
   // 5) Skip prospecting with a DISTINCT reason: records `skipped` for another
-  // reason are not restored by operator rescheduling (`lib/prospecting/store.ts`), so the …
   const { data: skippedCandidates, error: prospectingError } = await admin
     .from("prospecting_candidates")
     .update({ status: "skipped", error: "contato_pessoal", updated_at: now })

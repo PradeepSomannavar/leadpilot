@@ -19,7 +19,6 @@ export type SetDefaultResult =
 
 export interface SetDefaultRequest {
   admin: ReturnType<typeof createAdminClient>;
-  /** Resolvido da sessão por quem chama — nunca do corpo da requisição. */
   orgId: string;
   actorUserId: string;
   provider: string;

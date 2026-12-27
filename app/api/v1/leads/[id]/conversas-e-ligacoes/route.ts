@@ -72,7 +72,6 @@ interface ContactRow {
   is_anonymized: boolean;
 }
 
-/** `metadata.papel` is free text, capped at 40 (same rule as POST). */
 function roleOf(metadata: unknown): string | null {
   const bruto = (metadata as { papel?: unknown } | null | undefined)?.papel;
   return typeof bruto === "string" && bruto.trim() !== "" ? bruto.trim() : null;

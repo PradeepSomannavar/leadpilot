@@ -5,7 +5,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { MediaUnavailable } from "./MediaUnavailable";
 import { mediaSrc } from "./media-utils";
 
-/** Vídeo inline com controles nativos (padrão WhatsApp Web). */
 export function VideoMedia({ messageId, src }: { messageId: string; src?: string }) {
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);

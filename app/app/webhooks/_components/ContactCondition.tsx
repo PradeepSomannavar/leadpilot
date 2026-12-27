@@ -1,6 +1,5 @@
 "use client";
 
-/** O controle de valor das condições do CONTATO (#3814). */
 import { useState } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -21,10 +20,6 @@ import {
   type YesNoAnswer,
 } from "@/lib/automation/conditions";
 
-/**
- * O valor do contato como a pessoa LÊ (cartão do desenho e lista de grupo
- * preservado): `Sim`, `Sim · 7 dias`, `Não · 7 dias · Manutenção`.
- */
 export function displayedConditionValue(valor: string, t: (chave: string) => string): string {
   const regra = readTimeValue(valor);
   if (!regra) return valor;
@@ -44,7 +39,6 @@ export function ContactConditionValue({
   onChange: (valor: string) => void;
 }) {
   const t = useT();
-  // Valor que não é do formato (linha recém-criada, ou jsonb antigo) começa em
   // "sim":
   const regra: TimeRule = readTimeValue(valor) ?? {
     resposta: "sim",

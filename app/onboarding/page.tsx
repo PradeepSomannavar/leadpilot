@@ -6,15 +6,9 @@ import { env } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
-/**
- * O roteador do wizard. A ORDEM não mora mais aqui: mora em
- * `lib/onboarding/steps.ts`, junto com os rótulos e o resumo final — eram três …
- */
 export default async function OnboardingIndex() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
-  // Sem organização o onboarding não tem o que mostrar — mas mandar para
-  // `/login` fechava o círculo: quem entrasse de novo voltaria para cá.
   if (!activeOrg) redirect("/get-started");
 
   const { state, onboardedAt } = await loadOnboardingState(activeOrg.orgId);

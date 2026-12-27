@@ -6,13 +6,9 @@ import { Card } from "@/components/ui/card";
 import { useT } from "@/hooks/i18n/useT";
 
 const nadaMuda = () => () => {};
-/** Só https (ou localhost) tem `PushManager`: em http://IP nenhum navegador entrega push. */
 const pushNesteEndereco = () => window.isSecureContext && "PushManager" in window;
-// O servidor não vê o endereço pelo qual o navegador chegou: na hidratação vale
-// o que ele sabe (o par existe) e, logo depois, o que o navegador diz.
 const peloServidor = () => true;
 
-/** O cartão de quando o par VAPID existe. O par é condição do servidor; */
 export function PushReadyAtThisAddress() {
   const t = useT();
   const funciona = useSyncExternalStore(nadaMuda, pushNesteEndereco, peloServidor);

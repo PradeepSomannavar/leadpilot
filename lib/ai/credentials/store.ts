@@ -33,7 +33,6 @@ export interface SaveCredentialRequest {
   userId: string;
   provider: ProviderWithKey | ServiceProvider;
   label: string;
-  /** Plaintext. Vive só no escopo desta chamada — nunca persistido nem logado. */
   apiKey: string;
 
   baseUrl?: string;
@@ -72,10 +71,6 @@ export async function saveCredential(p: SaveCredentialRequest): Promise<SaveCred
   return insertCredential(p);
 }
 
-/**
- * O ÚNICO caminho de nascimento da credencial da assinatura: `guardarLoginCodex`
- * (`./login-codex.ts`), depois de o login provar o par de tokens.
- */
 export async function saveLoginCredential(
   p: Omit<SaveCredentialRequest, "provider" | "baseUrl">,
 ): Promise<SaveCredentialResult> {
@@ -143,7 +138,6 @@ export interface RotateCredentialRequest {
   userId: string | null;
   credentialId: string;
   provider: ProviderWithKey | ServiceProvider;
-  /** Presente = trocar a chave. Ausente = manter a atual. Plaintext: nunca logado. */
   apiKey?: string;
 
   label?: string;
@@ -208,8 +202,6 @@ export async function rotateCredential(
     resourceType: "ai_provider_credential",
     resourceId: p.credentialId,
     ...(p.requestId ? { requestId: p.requestId } : {}),
-    // `last4` (não a chave) e o rótulo: a trilha responde "quando girou e para
-    // onde", que é a pergunta de auditoria — nunca o segredo.
     metadata: {
       provider: p.provider,
       label: p.label ?? null,
@@ -253,7 +245,6 @@ async function validateInBackground(
 
   if (provider === SUBSCRIPTION_PROVIDER) return;
   try {
-    // O endereço do provedor personalizado vem DA LINHA gravada, nunca do
     // chamador:
     const baseUrl =
       provider === "custom" ? await readCredentialBaseUrl(admin, credentialId) : undefined;

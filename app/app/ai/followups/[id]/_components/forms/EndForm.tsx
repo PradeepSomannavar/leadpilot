@@ -64,7 +64,6 @@ export function EndForm({
     config.ao_finalizar?.tipo === "proximo_fluxo" ? config.ao_finalizar.fluxo : "",
   );
   const [error, setError] = useState<string | null>(null);
-// Eligible service flows to chain. `react-query` caches by surface key, so
 // opening several End nodes does not repeat the query.
   const fluxos = useFollowupFlows({ surface: "atendimento", enabled: fromServiceFlow });
 

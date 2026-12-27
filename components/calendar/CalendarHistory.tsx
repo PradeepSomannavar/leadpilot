@@ -19,7 +19,6 @@ import { STATUS_LABEL } from "@/lib/calendar/types";
 import type { Appointment, Person, AppointmentState } from "./types";
 import { wallDate } from "@/lib/calendar/time-zone";
 
-/** As quatro divisões do histórico. */
 const ABAS = [
   { id: "proximos", rotulo: "Upcoming" },
   { id: "aguardando", rotulo: "Awaiting confirmation" },
@@ -29,7 +28,6 @@ const ABAS = [
 
 export type HistoryTab = (typeof ABAS)[number]["id"];
 
-/** A VARIANTE do selo por situação. O RÓTULO não mora aqui. */
 const VARIANTE_DA_SITUACAO: Record<
   AppointmentState,
   "default" | "neutral" | "success" | "warning" | "error"
@@ -49,8 +47,6 @@ function separar(agendamentos: Appointment[], agora: Date): Record<HistoryTab, A
     cancelados: [],
   };
   for (const a of agendamentos) {
-    // Cancelado sai das outras abas SEMPRE, mesmo sendo futuro: quem abre
-    // "Próximos" está perguntando o que vai acontecer, e um cancelado ali seria …
     if (a.situacao === "cancelled") {
       vazio.cancelados.push(a);
       continue;
@@ -64,7 +60,6 @@ function separar(agendamentos: Appointment[], agora: Date): Record<HistoryTab, A
   return vazio;
 }
 
-/** Histórico — LISTA, não grade. */
 export function CalendarHistory({
   agendamentos,
   pessoas,
@@ -80,20 +75,11 @@ export function CalendarHistory({
   agendamentos: Appointment[];
   pessoas: Person[];
   agora: Date;
-  /**
-   * O fuso RESOLVIDO da organização. Sem ele a lista imprime o relógio do
-   * navegador e diverge da grade ao lado — a mesma tela dizendo duas horas …
-   */
   fuso: string;
   onRemarcar?: (id: string) => void;
   onCancelar?: (id: string) => void;
-  /** Decisão 17: sem estes dois, `realizado` e `faltou` ficam SEM ESCRITOR. */
   onRealizado?: (id: string) => void;
   onFaltou?: (id: string) => void;
-  /**
-   * O MESMO defeito da Decisão 17, na transição de cima: `pending → confirmed`
-   * tem rota (`PATCH` aceita `status:
-   */
   onConfirmar?: (id: string) => void;
   className?: string;
 }) {
@@ -215,8 +201,6 @@ export function CalendarHistory({
                       duas ações mais importantes do histórico.
                     */}
                     {aba === "aguardando" && (
-                      // PRIMEIRO na ordem, e é deliberado: confirmar é o que se
-                      // faz com a maioria dos pedidos, e o que a pessoa procura …
                       <Button
                         variant="default"
                         size="sm"
@@ -262,7 +246,6 @@ export function CalendarHistory({
                     {aba === "passados" &&
                       a.situacao !== "completed" &&
                       a.situacao !== "no_show" && (
-                        // Decisão 17. Só enquanto o desfecho NÃO foi registrado:
                         <>
                           {/*
                           SEM `title` DE DESCULPA. Os dois diziam "Disponível

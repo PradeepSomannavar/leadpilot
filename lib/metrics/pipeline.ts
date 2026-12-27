@@ -67,7 +67,6 @@ export interface ConversionRow {
 }
 
 export interface DaysToClose {
-  /** Diz QUAL medida é — mediana, nunca média silenciosa. */
   medida: "mediana";
   mediana: number | null;
   p25: number | null;
@@ -212,7 +211,6 @@ export function calculateConversion(
       if (from !== undefined && to !== undefined) account(handoffs, `${from}>${to}`, id);
     }
 
-    // nunca entrou na sequência, então não pode entrar na taxa.
     const firstLocal = transitions[0];
     if (!createdInWindow && firstLocal?.de) account(withoutEntry, firstLocal.de, id);
   }
@@ -449,7 +447,6 @@ export function emptyReport(window: Window): PipelineReport {
   return buildPipelineReport({ janela: window, atividades: [], leads: [], etapas: [], funis: [] });
 }
 
-/** Guarda de sanidade: nenhum número não-finite vaza para a tela. */
 export function hasNaN(value: unknown): boolean {
   if (typeof value === "number") return !Number.isFinite(value);
   if (Array.isArray(value)) return value.some(hasNaN);

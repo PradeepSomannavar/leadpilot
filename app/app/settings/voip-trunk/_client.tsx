@@ -77,8 +77,6 @@ export function TrunkSettingsClient({
   const { data: trunk } = useTrunkSettings(initialData);
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => estadoInicial(trunk));
-  // Guarda o que foi SALVO com sucesso (não o form ao vivo) — sem isto o bloco
-  // de cópia mudaria a cada tecla digitada, antes da senha nova existir de …
   const [ultimoSalvo, setUltimoSalvo] = useState<FormState | null>(null);
 
   const mutation = useMutation({

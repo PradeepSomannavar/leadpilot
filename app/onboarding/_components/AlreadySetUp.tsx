@@ -2,7 +2,6 @@ import type { InstallationSnapshot } from "@/lib/installation/snapshot";
 import type { Idioma } from "@/lib/i18n/idiomas";
 import { translate } from "@/lib/i18n/dicionario";
 
-/** A primeira coisa que a pessoa lê no wizard: o que ela JÁ tem. */
 export function ReadyToGo({
   retrato,
   idioma,
@@ -17,7 +16,6 @@ export function ReadyToGo({
       texto: t("Server online and database installed"),
     },
     {
-      // Três estados, não dois: cadastrada-e-confirmada, cadastrada-e-sendo-
       // conferida, e nenhuma.
       pronto: retrato.inteligencia.origemDaChave !== "nenhuma",
       texto:

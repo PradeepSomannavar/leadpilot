@@ -241,8 +241,6 @@ export const AUDIT_ACTIONS = [
   "prospecting.approach_sent",
 
   "prospecting.search_completed",
-  // O ENRIQUECIMENTO que RODOU (spec 24). Só quando ≥1 candidato ganhou
-  // `data.site` na rodada; metadata conta por classe, sem PII e sem URL.
   "prospecting.site_enriched",
 
 
@@ -443,11 +441,7 @@ export const AUDIT_ACTIONS = [
   "followup.scheduled",
   "followup.cancelled",
   "lead.reactivation_proposed",
-  // A marca da INSTALAÇÃO (nome, logo, cor, selo) trocada em `platform_branding`
-  // — mutação de plataforma, não de tenant, e por isso sem `organization_id`. …
   "platform_branding.updated",
-  // A política de cadastro da INSTALAÇÃO trocada em `platform_settings`
-  // (migration 0233) — mutação de plataforma, sem `organization_id`.
   "platform.signup_mode_updated",
 
 
@@ -486,8 +480,6 @@ export const AUDIT_ACTIONS = [
 
 
   "ad_insights_connection.deleted",
-  // A marca da ORGANIZAÇÃO (nome + cor) trocada em `organizations.settings.branding`
-  // — mutação de TENANT, e por isso COM `organization_id` e com `resource_id` = …
   "org.branding_updated",
 
 
@@ -559,7 +551,6 @@ export const AUDIT_ACTIONS = [
   "agenda.bloqueio_removido",
 
   "ai.caso_parado_cobrado",
-  // Um pedido não confirmado soltou o horário que estava segurando.
   "agenda.pendente_expirado",
 
   "financeiro.catalogo_criado",
@@ -649,8 +640,6 @@ export const AUDIT_ACTIONS = [
   "proposal.revised",
 
   "proposal.documento_editado",
-  // Campo do documento preenchido pela tela — grava no briefing; o metadata
-  // leva só o CAMINHO, nunca o valor digitado.
   "proposal.documento_campo_preenchido",
 
 
@@ -761,7 +750,6 @@ export const AUDIT_ACTIONS = [
 
   "pipeline.unarchived",
 
-  // O banco de dados externo do agente (migration 0372). Dado de terceiro pode
   // ter PII:
   "external_db_connection.created",
   "external_db_connection.updated",
@@ -842,8 +830,6 @@ export const AUDIT_ACTIONS = [
   "company_people.updated",
   "contacts.person_linked",
   "imports.companies_people",
-  // A chave de Mapas da organização (0504, Agente de IA › Provedores): gravada ou
-  // trocada, e removida. O metadata diz O QUE mudou — nunca a chave.
   "ai.maps_credential_saved",
   "ai.maps_credential_removed",
 
@@ -865,7 +851,6 @@ export const AUDIT_ACTIONS = [
   "cobranca.prazo_concedido",
   "cobranca.isencao_definida",
   "cobranca.modulo_desligado",
-  // Conexão e publicação da chave (metadata só com last4, NUNCA a chave);
   // checkout iniciado;
   "cobranca.provedor_conectado",
   "cobranca.modo_publicado",
@@ -935,7 +920,6 @@ export const AUDIT_ACTIONS = [
   "organization.deletion_completed",
 
   "platform_admin.tenant_members_viewed",
-  // O admin da plataforma corrigiu o e-mail de login de um membro (só hashes).
   "member.email_changed",
 
 

@@ -61,7 +61,6 @@ async function conversationForPhone(p: {
     return opened.conversation_id;
   } catch (err) {
     // Refusals are the SAME as the sibling `open-with-contact` route, with the same
-    // numbers: there's only one helper, so error translation is shared too.
     const reason = err instanceof Error ? err.message : "open_failed";
     if (reason === "invalid_phone") {
       throw new ApiError(
@@ -199,7 +198,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    // Both NAMES are read here on the server, so they can be stored on the row
     // with the authorship:
     const tokenId =
       actor.type === "api_token"
@@ -348,7 +346,6 @@ export async function POST(req: NextRequest): Promise<Response> {
       );
     }
 
-    // 201, not `desfecho.status`: this route's effect always ends in 201
     // (the accepted message) and that's the number the receipt stores — replay …
     return ok(outcome.resposta, { status: 201, requestId });
   } catch (err) {

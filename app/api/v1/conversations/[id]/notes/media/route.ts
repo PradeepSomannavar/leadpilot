@@ -44,7 +44,6 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const activeOrg = { orgId: authz.organizationId };
   // Same reason as the sibling route: the token branch has no session cookie,
-  // so a session client would be anonymous and RLS would return no rows.
   const supabase = authz.supabase;
 
   const { data: conversation, error: conversationError } = await supabase
@@ -56,7 +55,6 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   if (conversationError) return fail("internal_error", t("Error validating conversation."), 500, { requestId });
   if (!conversation) return fail("not_found", t("Conversation not found."), 404, { requestId });
 
-  // DoS guard: the body never exceeds the limit, even without Content-Length.
   const boundedBody = await readSizeLimitedBody(req, MAX_MEDIA_BYTES + 1_048_576, {
     requestId,
     idioma: authz.idioma ?? IDIOMA_PADRAO,

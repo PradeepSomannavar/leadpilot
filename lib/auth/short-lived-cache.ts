@@ -8,7 +8,6 @@ export const SHORT_TTL_MS = 30_000;
 
 const MAX_ENTRIES = 2_000;
 
-/** Margem para não servir uma sessão cujo token está a ponto de expirar: */
 const EXPIRATION_MARGIN_MS = 5_000;
 
 interface Input {
@@ -61,10 +60,6 @@ export function shortCacheSize(): number {
   return entries.size;
 }
 
-/**
- * Derruba tudo o que foi calculado para esta pessoa: permissões, papel em
- * qualquer organização e contexto de acompanhamento.
- */
 export function invalidateUser(...ids: string[]): void {
   for (const id of ids) forgetTag(userTag(id));
 }
@@ -74,12 +69,10 @@ export function invalidateOrganization(...ids: string[]): void {
   for (const id of ids) forgetTag(organizationTag(id));
 }
 
-/** Derruba o que foi validado para ESTA sessão (saída, fim de acompanhamento). */
 export function invalidateSession(sessionKey: string): void {
   forgetTag(sessionTag(sessionKey));
 }
 
-/** Derruba qualquer chave exata (o `sessao:<hash>` é o caso de uso). */
 export function invalidateKey(key: string): void {
   state.geracao += 1;
   try {
@@ -180,7 +173,6 @@ function save(
   }
 }
 
-/** Cópia defensiva: quem lê o snapshot não pode alterar o que está guardado. */
 function copyItem<T>(value: T): T {
   try {
     return structuredClone(value);
@@ -202,10 +194,6 @@ export interface ShortCacheOptions<T> {
   ttlMs?: number;
 
   ate?: number;
-  /**
-   * Só guarda quando isto devolver `true`. É a costura que permite cachear um
-   * resultado NEGATIVO ("não é platform admin") e nunca o positivo, cuja …
-   */
   guardar?: (value: T) => boolean;
 
   carregar: () => Promise<T>;
@@ -266,16 +254,11 @@ const SESSION_COOKIE = /^sb-[A-Za-z0-9._-]*auth(-token)?(\.\d+)?$/;
 const BASE64_PREFIX = "base64-";
 
 export interface SessionFromCookies {
-  /** Hash estável do valor dos cookies: muda quando o token é rotacionado. */
   chave: string;
 
   expiraEm: number | null;
 }
 
-/**
- * Identifica a sessão pelos cookies, SEM falar com o GoTrue e SEM confiar neles
- * para autorizar nada.
- */
 export function cookieSession(
   cookies: { name: string; value: string }[],
 ): SessionFromCookies | null {
@@ -295,8 +278,6 @@ export function cookieSession(
       .slice(0, 32);
 
     const session = decodeSession(raw);
-    // Valor que não decodifica não é "sessão sem expiração": é cookie que este
-    // processo não sabe ler (formato novo do `@supabase/ssr`, escrita parcial …
     if (!session) return null;
 
     return { chave: key, expiraEm: jwtExpirationInstant(session) };

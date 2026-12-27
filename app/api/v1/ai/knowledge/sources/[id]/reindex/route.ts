@@ -76,7 +76,6 @@ export async function POST(
   const admin = createAdminClient();
 
   // Clears only the previous error — `last_index_status` has no state
-  // legitimate for "pending", so we DON'T write to it.
   const { error: clearErr } = await admin
     .from("ai_knowledge_sources")
     .update({ last_index_error: null })

@@ -17,15 +17,10 @@ const CALL_COLUMNS =
   "id, organization_id, agent_id, contact_id, purpose, status, error_code, error_message, " +
   "input_tokens, output_tokens, cost_cents, latency_ms, created_at, preview_run_id";
 
-/**
- * The `llm_calls.status` vocabulary ('ok' | 'erro') translated to what the
- * screen renders (`STATUS_VARIANT` in RunsTable:
- */
 const DATABASE_STATUS_TO_UI: Record<string, string> = {
   ok: "completed",
   erro: "failed",
 };
-/** The reverse mapping, so the `?status=` filter keeps working. */
 const UI_STATUS_TO_DATABASE: Record<string, string> = {
   completed: "ok",
   failed: "erro",
@@ -109,10 +104,6 @@ async function testContentByRun(
   return contentByRun;
 }
 
-/**
- * `llm_calls` → the shape already consumed by the screen. Exported so the test can measure
- * the mapping without a database (`tests/unit/aba-de-execucoes-le-o-motor-vivo`).
- */
 export function toExecutionRow(
   c: LlmCallRow,
   testContent: TestContent | null = null,

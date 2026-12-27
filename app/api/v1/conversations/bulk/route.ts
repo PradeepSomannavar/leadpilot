@@ -113,7 +113,6 @@ export async function POST(req: NextRequest): Promise<Response> {
   const requestId = randomUUID();
 
   // The CALL's gate. The per-item handlers revalidate role and org — this check
-  // exists so a `viewer` gets one refusal instead of N refused items:
   const authz = await requireRole("agent", { requestId, resource: "conversations" });
   if (!authz.ok) return authz.response;
   const t = (text: string) => translate(text, authz.user.idioma);

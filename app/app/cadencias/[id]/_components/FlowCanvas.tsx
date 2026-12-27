@@ -312,7 +312,6 @@ function StepCard({
   );
 }
 
-/** Render `{{primeiro_nome}}` as a tag so variables stand out on the card. */
 function highlightVariables(text: string) {
   return text.split(/(\{\{\s*[a-z_]+\s*\}\})/g).map((part, i) =>
     /^\{\{/.test(part) ? (

@@ -1,4 +1,3 @@
-/** O freio anti-ban de quem envia pela API com TOKEN — REST (`Bearer dsk_...`) e MCP. */
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -9,10 +8,6 @@ import { ApiError } from "@/lib/api/types";
 import { capabilitiesOf, DEFAULT_CHANNEL_PROVIDER } from "@/lib/channels/capabilities";
 import type { ChannelProvider } from "@/lib/channels/types";
 
-/**
- * Espaçamento curto é ESPERADO dentro da requisição (o throttle é ~1,2s + jitter);
- * acima disto a requisição devolve 429 em vez de segurar a conexão aberta.
- */
 export const MAX_WAIT_MS = 5_000;
 
 export interface ConversationChannel {
@@ -31,7 +26,6 @@ export interface PaceDeps {
   agora(): Date;
 }
 
-/** Entrada aceita por `segurarEnvioPorToken`: por conversa existente ou direto pela sessão do canal. */
 export type ThrottleInput =
   | { organizationId: string; conversationId: string; requestId: string }
   | { organizationId: string; channelSessionId: string; requestId: string };
@@ -43,13 +37,10 @@ function hasRiskOfBan(provider: string | null): boolean {
   try {
     return capabilitiesOf((provider ?? DEFAULT_CHANNEL_PROVIDER) as ChannelProvider).banRisk;
   } catch {
-    // Provider fora da matriz: falha FECHADA. Errar para "sem risco" desarmaria
-    // o freio num número que pode ser banido.
     return true;
   }
 }
 
-/** Segura o envio até o número poder mandar, ou recusa com 429. */
 export async function holdSendByToken(
   deps: PaceDeps,
   entry: ThrottleInput,
@@ -74,8 +65,6 @@ export async function holdSendByToken(
 
   const retryAfterSeconds = Math.max(1, Math.ceil(waitMs / 1000));
   const releasesAt = decision.liberaEm.toISOString();
-  // O valor vai no texto, não só em `details`: o servidor MCP devolve ao cliente apenas a
-  // mensagem do erro (lib/mcp/server.ts), e um modelo sem o horário não sabe quando voltar.
   throw new ApiError(
     429,
     "rate_limited",
@@ -87,7 +76,6 @@ export async function holdSendByToken(
   );
 }
 
-/** Conta no `pacing_ledger` o envio que passou pelo freio e não falhou. Nunca lança. */
 export async function recordSendByToken(
   deps: Pick<PaceDeps, "pacing" | "agora">,
   organizationId: string,
@@ -98,7 +86,6 @@ export async function recordSendByToken(
   await deps.pacing.registraEnvio(organizationId, reserved.channelSessionId, deps.agora());
 }
 
-/** As dependências reais. `admin` é service role: toda leitura filtra `organization_id`. */
 export async function paceDeps(admin: SupabaseClient): Promise<PaceDeps> {
   return {
     async lerCanalDaConversa(organizationId, conversationId) {

@@ -31,7 +31,6 @@ function typeOfMime(mime: string | null | undefined): string {
   return (mime ?? "").split(";")[0]!.trim().toLowerCase();
 }
 
-/** O nome de reserva: legível e com a extensão que o MIME permite inferir. */
 export function fallbackName(mime?: string | null): string {
   const type = typeOfMime(mime);
   const extension = EXTENSION_BY_MIME[type];
@@ -88,7 +87,6 @@ function truncatePreservingExtension(name: string): string {
   return base ? `${base}${extension}` : cutSimple();
 }
 
-/** Nome seguro para o destinatário, ou `null` quando não sobra nome nenhum. */
 export function safeFilename(rawLocal: unknown): string | null {
   if (typeof rawLocal !== "string") return null;
   const withoutInvisible = rawLocal.replace(INVISIBLE_NAME_CHARACTERS, "").trim();

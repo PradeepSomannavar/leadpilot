@@ -90,7 +90,6 @@ export const SOURCE_EXPLANATION: Record<KeySource, string> = {
 };
 
 export interface EmbeddingKey {
-  /** Plaintext. Vive só no escopo de quem chamou — nunca logada nem persistida. */
   apiKey: string | null;
 
   baseUrl: string | null;
@@ -252,7 +251,6 @@ function isCredentialProvider(p: unknown): p is CredentialProvider {
   return p === "openai" || p === "openrouter" || p === "google";
 }
 
-// Leitura do banco — admin client, filtro de organização SEMPRE programático
 // (o service role bypassa RLS; CLAUDE.md, anti-pattern 10).
 
 interface BindingRow {

@@ -48,15 +48,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   let activeOrg = await resolveActiveOrg(user);
 
-  // Sem organização ativa existem DOIS estados, e eles pedem telas opostas:
   if (!activeOrg && !user.support && (await wasAccessRevoked(user.id))) {
     redirect("/acesso-revogado");
   }
 
-  /** A cor desta organização, serializada, ou `null` quando ela não tem uma. */
   let cssDaOrganizacao: string | null = null;
-  // O tema de extensão, se a organização escolheu um. `null` = quem não
-  // escolheu — e aí o `EstiloDoTemaDaExtensao` não renderiza nada.
   let cssDoTemaDaExtensao: string | null = null;
 
   // EPIC-02: gate /app/* on completed onboarding.
@@ -69,17 +65,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (activeOrg) {
     const admin = createAdminClient();
-    // O tema de extensão NUNCA derruba a casca. A leitura ARRANCA aqui, junto
-    // com o lote abaixo, mas só é ESPERADA depois do portão de organização …
     const temaDaExtensao = lerCssDoTemaDaExtensao(admin, activeOrg.orgId);
 
-    /**
-     * A faixa lê com a identidade da sessão, como GET /api/v1/channel-sessions,
-     * para respeitar a RLS em vez de atravessá-la com o cliente de serviço.
-     */
     const daSessao = await createClient();
 
-    /** As cinco consultas que TODA página de `/app` paga, disparadas juntas. */
     const [orgRes, conexoes, isEnrolled, mfaRequired, modulos, telefonia] = await Promise.all([
       admin
         .from("organizations")
@@ -94,16 +83,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         user.id,
         activeOrg.orgId,
       ),
-      // Da INSTALAÇÃO: decide se a porta de um módulo opcional entra no menu.
       enabledModules(admin),
-      // Da ORGANIZAÇÃO (#1290): a telefonia não tem chave de instalação que o app
-      // leia — o que se mede é o tronco SIP que esta empresa salvou.
       isTelephonyInUse(admin, activeOrg.orgId),
     ]);
 
     const orgRow = orgRes.data;
-    // Erro de leitura LANÇA: `orgRow` nulo passava por "sem onboarding pendente
-    // e não suspensa" e renderizava a casca de uma org que ninguém conseguiu ler.
     if (orgRes.error) {
       throw new Error(`organizacao_ilegivel: ${orgRes.error.message}`);
     }
@@ -111,29 +95,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     enrolled = isEnrolled;
     needsMfaGate = mfaRequired;
 
-    // Suspensão ANTES de onboarding: a org suspensa que nunca terminou o
-    // onboarding ia para `/onboarding` e escapava da tela da suspensão.
     if (!isOperating(orgRow?.status)) redirect("/account-suspended");
     if (orgRow && !orgRow.onboarded_at && !user.support) redirect("/onboarding");
-    // G4-02: expõe visibility_mode ao client (inbox decide visões visíveis).
-    // Fonte confiável (admin client, org do cookie validado) — nunca do body.
     const mode = (orgRow?.settings as { visibility_mode?: VisibilityMode } | null)
       ?.visibility_mode;
     activeOrg = {
       ...activeOrg,
       visibility_mode: mode ?? DEFAULT_VISIBILITY_MODE,
-      // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
       cliente_pela_agenda: isCustomerByCalendarEnabled(orgRow?.settings),
-      // #3644 — a regra da venda também decide se o funil de clientes está em
       // uso:
       cliente_pela_venda: isCustomerBySaleEnabled(orgRow?.settings),
       modulos_ligados: modulos,
-      // Mesma linha de `settings` já lida acima — nenhuma consulta a mais.
       capacidades_ligadas: enabledCapabilities(orgRow?.settings, modulos, telefonia),
     };
 
-    // A faixa do teste grátis (spec da cobrança §9): uma consulta a mais SÓ com
-    // a cobrança ligada (quem não administra só vê o atraso). Falha aberta na
     if (modulos.includes("cobranca")) {
       const { data, error } = await admin
         .from("billing_subscriptions")
@@ -151,24 +126,18 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       }
     }
 
-    // `marcaDaInstalacao()` é memoizada por TTL no PROCESSO (`lib/branding/
-    // instalacao.ts`), e a derivação da cor é cacheada por régua+semente em …
     const marca = resolveOrganizationBranding(
       orgRow?.settings ?? null,
       await installationBranding(),
       env,
     );
 
-    // SÓ quando a cor veio mesmo da organização. Se ela não configurou nada, a
-    // resolução devolve a cor da instalação — e reemiti-la aqui, escopada no …
     if (marca.origens.cor === "organizacao") {
-      // Os `motivos` de uma cor recusada NÃO são registrados aqui de propósito:
       cssDaOrganizacao = brandingCss(marca.cor, ORGANIZATION_SCOPE).css;
     }
 
     cssDoTemaDaExtensao = await temaDaExtensao;
 
-    // Desce para o menu CAMPO A CAMPO, e só o campo que a organização definiu.
     const marcaDoTenant = {
       logoDarkUrl: marca.logoDarkUrl ?? null,
       ...(marca.origens.nome === "organizacao" ? { nome: marca.name } : {}),
@@ -188,8 +157,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     needsMfaGate = mfaRequired;
   }
 
-  // Cadastrar e provar são perguntas diferentes: o `MfaEnrollGate` abaixo cuida
-  // de quem a política obriga a cadastrar;
   await requireMfaProof();
 
   // Read sidebar collapsed state SSR to avoid flash.
@@ -201,7 +168,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     expiresAt: user.support.expires_at, accessMode: user.support.access_mode,
   } : null;
 
-  // O CONTRATO DE OCUPAÇÃO DO RODAPÉ (issue #1305) envolve a casca E as peças de
   // voz.
   const shell = (
     <FooterOccupancyProvider>
@@ -217,8 +183,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    // O idioma envolve a árvore inteira e recebe o código PRONTO — ele não
-    // pergunta quem está logado. Ver `lib/i18n/LanguageProvider`:
     <IdiomaProvider locale={user.idioma}>
     <AuthProvider user={user} activeOrg={activeOrg}>
       {/*
@@ -261,7 +225,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </TopBanners>
         {needsMfaGate ? (
           // Gate always mounted for MFA-required roles; it latches the blocking
-          // decision client-side so the enroll Server Action's revalidation …
           <MfaEnrollGate enrolled={enrolled}>{shell}</MfaEnrollGate>
         ) : (
           shell
@@ -273,7 +236,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
 }
 
-/** O CSS do tema de extensão escolhido pela organização, ou `null`. Nunca rejeita. */
 async function lerCssDoTemaDaExtensao(
   admin: ReturnType<typeof createAdminClient>,
   orgId: string,

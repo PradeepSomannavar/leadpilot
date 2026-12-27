@@ -9,11 +9,8 @@ import { Input } from "@/components/ui/input";
 import { useFrictionMetrics, useSaveAbandonmentSchedule } from "@/hooks/metrics/useAtritoMetrics";
 import { formatMeasurement, type Measurement, type Pair } from "@/lib/metrics/atrito";
 
-/** Índice de Atrito (spec 17) — a medida do PROPÓSITO. */
 
 function MedidaLinha({ m }: { m: Measurement }) {
-  // Os rótulos do Atrito nascem em `lib/metrics/atrito.ts`, que é lógica pura e
-  // não conhece idioma.
   const t = useT();
   return (
     <div className="flex items-baseline justify-between gap-4 py-1.5">
@@ -57,10 +54,6 @@ function ParCard({ par }: { par: Pair }) {
   );
 }
 
-/**
- * A régua do abandono, VISÍVEL e editável ao lado do número que ela governa
- * (invariante 6: ver + mudar + falha visível; e cap. 3.4 regra 4:
- */
 function ReguaAbandono({ horas, padrao, podeEditar }: { horas: number; padrao: number; podeEditar: boolean }) {
   const t = useT();
   const [valor, setValor] = useState(String(horas));
@@ -121,8 +114,6 @@ export function FrictionPanel({ podeEditarRegua }: { podeEditarRegua: boolean })
   if (isLoading) {
     return <p className="text-sm text-muted-foreground">{t("Loading the friction index…")}</p>;
   }
-  // Falha aberta na informação: dizer que não carregou é melhor que sumir com a
-  // seção — seção ausente lê-se como "não há atrito" (doutrina cap. 4.5).
   if (isError || !data) {
     return <p className="text-sm text-destructive">{t("Error loading the friction index.")}</p>;
   }

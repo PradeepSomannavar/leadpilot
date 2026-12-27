@@ -190,10 +190,6 @@ export interface PruneDb {
   enfileirarMidia(
     batch: number,
   ): Promise<{ data: MediaQueueResult | null; error: { message: string } | null }>;
-  /**
-   * The TENTH purge is the only one that isn't `security definer`: table 0419 never
-   * had a purge function, so deletion (`expires_at` older than the cutoff) …
-   */
   apagarRascunhos(
     expiredBefore: string,
     batch: number,
@@ -340,10 +336,6 @@ async function executarDreno<T>(
   }
 }
 
-/**
- * Kept separate from the HTTP handler so tests can exercise the RULE (batch loop,
- * cap, stop on incomplete batch) without building a request/auth — same design as …
- */
 export async function pruneHistory(
   db: PruneDb,
   environment: {
@@ -455,7 +447,6 @@ export async function pruneHistory(
   const rows = await executarDreno(falhas, "fn_purge_expired_audit", () => drenar(db, "fn_purge_expired_audit", auditRetention.dias), zeroed);
   const events = await executarDreno(falhas, "fn_purge_calendar_mirror", () => drenar(db, "fn_purge_calendar_mirror", mirrorRetention.dias), zeroed);
   // Fourth purge: already-consumed OAuth nonces. `state` lasts ten minutes,
-  // so one day is a generous margin — without this line, the table …
   const nonces = await executarDreno(falhas, "fn_purge_oauth_nonces", () => drenar(db, "fn_purge_oauth_nonces", 1), zeroed);
   // Fifth purge: the team's AI conversation about a case (migration 0281).
   // The 90-day floor lives in the function BODY;
@@ -466,7 +457,6 @@ export async function pruneHistory(
   // (0292). The 30-day floor lives in the function BODY, as above.
   const caseAlerts = await executarDreno(falhas, "fn_purge_expired_case_notices", () => drenar(db, "fn_purge_expired_case_notices", caseAlert.dias), zeroed);
   // The appointment alert (0753) raises the same weeks-long question about the
-  // same channel, so it uses the SAME knob and floor as the case alert …
   const appointmentAlerts = await executarDreno(falhas, "fn_purge_expired_appointment_notices", () => drenar(db, "fn_purge_expired_appointment_notices", caseAlert.dias), zeroed);
   // Eighth purge: the expired native prospecting candidate (migration 0408,
   // issue #1313).

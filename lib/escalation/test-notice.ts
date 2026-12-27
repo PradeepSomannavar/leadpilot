@@ -93,7 +93,6 @@ export async function sendTestNotice(
 
   if (!(await deps.transporte.configurado(orgId, channel))) return rejection("transporte_ausente");
 
-  // ── 11. Espaçamento e teto diário — o mesmo anti-ban do aviso real ───────
   const pacing = await deps.pacing.decide(orgId, channelSessionId, now);
   if (!pacing.liberado) {
     return rejection(pacing.motivo === "teto_diario" ? "teto_diario_do_numero" : "espacamento", {
@@ -111,7 +110,6 @@ export async function sendTestNotice(
   }
   if (destinationOwn) return rejection("destino_da_propria_organizacao");
 
-  // ── 12. O destino ────────────────────────────────────────────────────────
   const to = await deps.transporte.resolveDestino(orgId, channel, phone);
   if (!to) return rejection("destino_invalido");
 

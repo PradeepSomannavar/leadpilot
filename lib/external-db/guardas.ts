@@ -24,7 +24,7 @@ function ipv4ForInt(ip: string): number | null {
 
 
 const RANGES_FORBIDDEN: ReadonlyArray<readonly [string, number]> = [
-  ["0.0.0.0", 8], // "este host"
+  ["0.0.0.0", 8], 
   ["100.64.0.0", 10], // CGNAT
   ["127.0.0.0", 8], // loopback
   ["169.254.0.0", 16],
@@ -154,10 +154,6 @@ function normalizeHost(host: string): string | null {
   return h;
 }
 
-/**
- * Valida o destino: literal de IP é julgado direto; hostname é resolvido e
- * recusado se QUALQUER endereço cair em faixa proibida (rebinding devolve um …
- */
 export async function validateDatabaseHost(host: string): Promise<HostResult> {
   const h = normalizeHost(host);
   if (h === null) return { ok: false, motivo: "host_invalido" };

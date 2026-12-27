@@ -1,19 +1,3 @@
-/**
- * O TEXTO QUE O AGENTE ESCREVE NÃO É O TEXTO QUE SE FALA.
- *
- * A resposta do agente tem emoji, markdown e preço em `R$ 1.234,56` — lido em
- * voz alta por um TTS isso sai "asterisco asterisco promoção", "R cifrão mil
- * duzentos e trinta e quatro vírgula cinquenta e seis", ou pior, cada símbolo
- * soletrado. Esta função limpa o texto para FALAR, nunca o texto que vai para
- * a tela. O texto original fica na thread do CRM (`media_derived_text`), mas ao
- * CLIENTE sai só a nota de voz — não há mensagem de texto equivalente. Por isso
- * `textoParaFalar` devolve `null` (a resposta sai em texto) quando o áudio
- * perderia alguma coisa: um link, ou o fim de uma resposta longa.
- *
- * Pura e determinística de propósito: quem decide SE fala é outra camada (a
- * regra de `voz_quando`); esta decide só o COMO, e precisa ser testável sem
- * rede nem banco.
- */
 
 
 const EMOJI = /\p{Extended_Pictographic}/gu;

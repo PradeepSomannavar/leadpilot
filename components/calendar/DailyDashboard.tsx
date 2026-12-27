@@ -9,7 +9,6 @@ import { useT } from "@/hooks/i18n/useT";
 import { apiClient } from "@/lib/api/client";
 import type { DailyDashboard as Painel } from "@/lib/calendar/daily-dashboard";
 
-/** O PAINEL DO DIA — leitura, e só leitura (issue #4029, saída 3). */
 export function DailyDashboard({ dia, fuso }: { dia: string; fuso: string }) {
   const t = useT();
   const locale = useLanguageTag();

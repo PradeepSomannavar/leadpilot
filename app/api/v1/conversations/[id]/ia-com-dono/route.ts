@@ -1,8 +1,4 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/**
- * POST /api/v1/conversations/[id]/ia-com-dono — enables/disables "AI with the
- * owner" mode for this conversation (#3967, slice 1).
- */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
@@ -160,7 +156,6 @@ export async function POST(req: NextRequest, ctx: RouteContext): Promise<Respons
   });
 
   // Log: `audit()` only. This mode does NOT transfer control — nobody joins,
-  // leaves, or changes ownership — so it does not create a `crm_lead_activities` entry alongside …
   return ok(
     {
       [AI_WITH_OWNER_KEY]: enabled,

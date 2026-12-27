@@ -24,10 +24,6 @@ interface RouteContext {
   params: Promise<{ id: string }>;
 }
 
-/**
- * The route's `[id]` is EXTERNAL INPUT — just like a body — so it passes through
- * Zod before becoming a query (doctrine: "Zod validates all external input").
- */
 function isInvalidId(id: string): boolean {
   return !z.uuid().safeParse(id).success;
 }

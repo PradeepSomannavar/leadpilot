@@ -15,7 +15,6 @@ export interface ChannelTemplateRow {
 }
 
 export interface ApprovedFlowTemplate {
-  /** `meta_templates.id` — o que o passo grava em `template_id`/`fallback_template_id`. */
   id: string;
   name: string;
   language: string;

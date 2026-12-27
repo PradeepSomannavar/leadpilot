@@ -173,7 +173,6 @@ export async function POST(req: NextRequest, { params }: RouteParams): Promise<R
     const escalated = await escalateCase(pool, org.orgId, caseId, user.id, body);
     if (!escalated) {
       // Lost the race between the read and update. Handoff already happened (and is
-      // idempotent), so we do not falsely claim that the case was escalated:
       return fail("invalid_state", t("This case has already been answered by someone else."), 409, {
         requestId,
       });

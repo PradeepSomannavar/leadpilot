@@ -65,10 +65,6 @@ export function acceptableValue(field: ProposableField, value: string): boolean 
   return v.length >= 2 && !/^\d+$/.test(v);
 }
 
-/**
- * O telefone que a pessoa escreveu, em **E.164** — ou `null` quando não dá
- * para gravar com segurança (issue #2593).
- */
 export function phoneE164(valueLocal: string): string | null {
   const e164 = normalizePhoneBR(valueLocal);
   if (!e164 || !PHONE_REGEX.test(e164)) return null;

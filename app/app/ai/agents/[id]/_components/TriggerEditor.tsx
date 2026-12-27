@@ -65,10 +65,6 @@ interface Props {
   onChange: (v: TriggerValue) => void;
   disabled?: boolean;
   organizationTimezone?: string;
-  /**
-   * The organization's pipelines, so the audience can be selected by PIPELINE. Passed as a prop
-   * for the same reason as scope selection (the page is already a server component) …
-   */
   funis?: readonly { id: string; name: string }[];
 }
 

@@ -31,10 +31,6 @@ function absUrl(path: string): string {
   }
 }
 
-/**
- * Com o service worker controlando a página, o aviso sai pelo registro dele —
- * o MESMO que mostra o push.
- */
 export function emitNotification(input: EmitNotificationInput): void {
   if (typeof window === "undefined") return;
   const perm = getPermission();

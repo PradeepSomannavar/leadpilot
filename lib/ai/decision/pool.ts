@@ -8,10 +8,6 @@ import { readJevConfig, type JevConfig, type TaskState } from "./config";
 import { effectiveTaskState, type JevTask } from "./tasks";
 import { jevErrorCode } from "./text";
 
-/**
- * O estado da tarefa nesta organização. Leitura que falha vale desligada: sem
- * saber se a empresa consentiu, nada sai para a rede.
- */
 export async function taskConfigFromPool(
   pool: pg.Pool,
   organizationId: string,

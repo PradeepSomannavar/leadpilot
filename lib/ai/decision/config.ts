@@ -98,7 +98,6 @@ export type ConfigChange = Partial<Pick<JevConfig, "ligado" | "modo" | "modo_rot
 
 export interface SaveConfigRequest {
   admin: ReturnType<typeof createAdminClient>;
-  /** Resolvido da SESSÃO por quem chama — nunca do corpo da requisição. */
   orgId: string;
   actorUserId: string;
   mudanca: ConfigChange;

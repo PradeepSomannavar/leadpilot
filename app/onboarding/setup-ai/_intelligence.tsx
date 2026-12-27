@@ -11,12 +11,10 @@ import { saveAiKey } from "@/app/actions/onboarding/aiKey";
 import { SUBSCRIPTION_PROVIDER, CONVERSATION_PROVIDERS } from "@/lib/ai/points/providers";
 import { installerExplanation } from "@/lib/installation/failure-explanation";
 
-/** "O CÉREBRO DELE" — a chave, medida e testada onde ela passa a importar. */
 export interface KeyState {
   origem: "org" | "instalacao" | "nenhuma";
   provedor: string;
   rotulo: string;
-  /** Só os últimos dígitos — o resto nunca sai do banco cifrado. */
   final: string | null;
 }
 
@@ -51,16 +49,12 @@ export function AiKeySetup({ inicial }: { inicial: KeyState }) {
           | { feita: boolean; ok?: boolean; codigo?: string; aindaVerificando?: boolean }
           | undefined;
 
-        // A chave recém-colada ainda está sendo validada em segundo plano, e
-        // `loadCredential` recusa credencial não validada.
         if (p?.aindaVerificando && tentativas < 4) {
           tentativas += 1;
           setTimeout(() => void (vivo && conferir()), 2000);
           return;
         }
 
-        // "Não deu para conferir" é resposta distinta de "está com problema", e
-        // colapsar as duas mandaria a pessoa trocar uma chave que está certa.
         if (!p || !p.feita) return setProva({ estado: "nao_deu" });
         if (p.ok) return setProva({ estado: "ok" });
         setProva({ estado: "problema", codigo: p.codigo ?? "" });
@@ -141,7 +135,6 @@ export function AiKeySetup({ inicial }: { inicial: KeyState }) {
               const r = await saveAiKey(fd);
               setSalvando(false);
               if (!r.ok) return toast.error(t(r.erro));
-              // A chave sai da memória da tela no mesmo instante em que é aceita.
               setApiKey("");
               setChave({
                 origem: "org",
@@ -149,8 +142,6 @@ export function AiKeySetup({ inicial }: { inicial: KeyState }) {
                 rotulo: CONVERSATION_PROVIDERS.find((p) => p.id === provedor)?.rotulo ?? provedor,
                 final: r.final,
               });
-              // A escolha acima passa a valer para a empresa inteira; quando ela
-              // NÃO passou a valer, a tela diz por quê.
               if (r.aviso === "sem_modelo_no_catalogo") {
                 toast.warning(
                   t(

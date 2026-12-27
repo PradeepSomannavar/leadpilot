@@ -47,10 +47,8 @@ export interface AppointmentTypeRow {
   requires_confirmation: boolean;
   is_active: boolean;
   reminder_enabled: boolean;
-  /** Bloco do negócio na descrição do evento do Google (migration 9209). Desligado de fábrica. */
   levar_dados_do_negocio?: boolean;
   reminder_channel_session_id?: string | null;
-  /** Modelo aprovado para quando a janela de 24 h do cliente fechou (migration 9092). */
   reminder_meta_template_id?: string | null;
   reminder_minutes_before: number;
   reminder_extra_offsets_minutes: number[] | null;
@@ -59,7 +57,6 @@ export interface AppointmentTypeRow {
   default_price_cents: number | null;
 }
 
-/** As dez do CHECK da tabela, com o nome que o dono do negócio usa. */
 const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
   { valor: "consulta", rotulo: "Consultation" },
   { valor: "procedimento", rotulo: "Procedure" },
@@ -73,8 +70,6 @@ const CATEGORIAS: Array<{ valor: string; rotulo: string }> = [
   { valor: "outro", rotulo: "Other" },
 ];
 
-// Fonte única: a tela que MARCA precisa do mesmo vocabulário, e copiá-lo para lá
-// faria uma das duas mostrar o código cru no dia em que um valor entrasse no …
 const LOCAIS = SERVICE_LOCATIONS;
 
 const rotuloDe = (lista: ReadonlyArray<{ valor: string; rotulo: string }>, valor: string) =>
@@ -96,7 +91,6 @@ const VAZIO: Rascunho = {
   default_owner_user_id: "",
 };
 
-/** O LEMBRETE DO COMPROMISSO — a lista que faltava. */
 type CartaoDeLembrete = {
   id: string;
   quantidade: number;
@@ -109,10 +103,6 @@ export interface ReminderChannel {
   nome: string;
 }
 
-/**
- * Um modelo aprovado que o lembrete consegue mandar — a página só passa os que
- * `modeloServeAoLembrete` aceita, com o número dono no rótulo:
- */
 export interface ReminderTemplate {
   id: string;
   nome: string;
@@ -149,8 +139,6 @@ function LembreteDoCompromisso({
       };
     }),
   );
-  // Semente = quantos cartões já nasceram. Passar o valor inicial não lê
-  // `.current` no render — é o que o lint recusa em `++seq.current` no …
   const seq = React.useRef(cartoes.length);
 
   function minutosDe(c: CartaoDeLembrete) {
@@ -422,7 +410,6 @@ export function AppointmentTypesClient({
   tiposIniciais: AppointmentTypeRow[];
   canais?: ReminderChannel[];
   erroCanais?: string | null;
-  /** Modelos aprovados que o lembrete consegue mandar fora da janela de 24 h. */
   modelos?: ReminderTemplate[];
   erroModelos?: string | null;
   tituloDaAgenda?: string | null;
@@ -430,9 +417,7 @@ export function AppointmentTypesClient({
   podeEditar: boolean;
   usuarioAtualId: string;
   podeConfigurarGoogle: boolean;
-  /** Mensagem do banco quando a consulta FALHOU. `null` = a consulta rodou. */
   erroDeLeitura?: string | null;
-  /** `organizations.settings.crm.cliente_pela_agenda`, lido pela página. */
   clientePelaAgendaLigado: boolean;
   podeLigarClientePelaAgenda: boolean;
   /** `organizations.settings.colegas_podem_mexer_na_agenda` (migration 0343). */
@@ -444,11 +429,9 @@ export function AppointmentTypesClient({
 }) {
   const t = useT();
   const router = useRouter();
-  // A moeda da organização é a régua do preço padrão digitado aqui (#3367).
   const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const [criando, setCriando] = React.useState(false);
   const [serviceDraft, setServiceDraft] = React.useState(false);
-  /** O RASCUNHO NASCE COM QUEM ESTÁ CRIANDO. */
   const [rascunho, setRascunho] = React.useState<Rascunho>(() => ({
     ...VAZIO,
     default_owner_user_id: usuarioAtualId,
@@ -462,7 +445,6 @@ export function AppointmentTypesClient({
     try {
       await acao();
       toast.success(mensagem);
-      // `refresh` e não estado local: quem sabe o que ficou gravado é o servidor.
       router.refresh();
       return true;
     } catch (err) {
@@ -653,8 +635,6 @@ export function AppointmentTypesClient({
               <span className="text-xs text-text-muted">{t(rotuloDe(LOCAIS, tipo.location_kind))}</span>
               {tipo.service_enabled && <span className="text-xs text-text-muted">{tipo.booking_mode === "collective_limited" ? `${t("Group with capacity")} · ${tipo.service_capacity}` : tipo.booking_mode === "collective_unlimited" ? t("Group with no automatic limit") : t("Individual per professional")}</span>}
               {!tipo.default_owner_user_id && !tipo.service_enabled ? (
-                // O aviso existe porque o sintoma é MUDO: sem dono, a tela de
-                // marcar simplesmente não mostra horário, sem dizer por quê.
                 podeEditar ? (
                   <button
                     type="button"
@@ -671,8 +651,6 @@ export function AppointmentTypesClient({
                 )
               ) : null}
               {tipo.reminder_enabled ? (
-                // O estado tem de aparecer SEM abrir o formulário: um aviso que
-                // sai sozinho para o telefone do cliente é a última coisa que …
                 <span
                   data-testid={`lembrete-ligado-${tipo.id}`}
                   className="text-xs text-text-muted tabular-nums"
@@ -724,7 +702,6 @@ export function AppointmentTypesClient({
                       disabled={salvando}
                       onClick={() =>
                         void comErro(
-                          // Rota PRÓPRIA, e o `as never` que estava aqui saiu.
                           () => apiClient.post("/api/v1/agenda/tipos/reativar", { id: tipo.id }),
                           "Type reactivated.",
                         )
@@ -753,21 +730,16 @@ export function AppointmentTypesClient({
                         duration_minutes: Number(
                           dados.get("duration_minutes") ?? tipo.duration_minutes,
                         ),
-                        // `|| null`, e NÃO omitir quando vazio.
                         default_owner_user_id:
                           String(dados.get("default_owner_user_id") ?? "") || null,
-                        // Caixa desmarcada não aparece no `FormData` — daí a
-                        // comparação, e não um `Boolean(...)` do valor ausente. …
                         default_price_cents: (() => {
                           const bruto = String(dados.get("default_price_cents") ?? "").trim();
                           if (bruto === "") return null;
-                          // Lido pela régua da moeda da organização (#3367):
                           const cents = parseCurrencyToCents(bruto, moeda);
                           return cents === null ? null : cents;
                         })(),
                         reminder_enabled: dados.get("reminder_enabled") === "on",
                         levar_dados_do_negocio: dados.get("levar_dados_do_negocio") === "on",
-                        // O campo desabilitado também não aparece, e omitir é o certo:
                         ...(dados.get("reminder_enabled") === "on"
                           ? (() => {
                               const emp = packReminders(

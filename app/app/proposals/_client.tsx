@@ -28,7 +28,6 @@ function aguardaRevisao(p: PropostaResumo): boolean {
   return p.status === "rascunho" && p.drafted_by_agent_id !== null;
 }
 
-/** Rascunho da IA primeiro — é o que espera uma decisão; o resto na ordem da rota (mais novo primeiro). */
 function ordenarParaRevisao(lista: PropostaResumo[]): PropostaResumo[] {
   return [...lista.filter(aguardaRevisao), ...lista.filter((p) => !aguardaRevisao(p))];
 }

@@ -1,4 +1,3 @@
-/** Pool de conexões com o banco externo — e a transversal de SOMENTE LEITURA. */
 import pg from "pg";
 
 import { logger } from "@/lib/logger";
@@ -103,10 +102,6 @@ export async function closeAllPools(): Promise<void> {
   await Promise.all(inputs.map((e) => e.pool.end().catch(() => undefined)));
 }
 
-/**
- * Roda um SELECT dentro de `BEGIN READ ONLY`. A seleção só-leitura é imposta
- * pelo Postgres, não por análise de string:
- */
 export async function query<T extends pg.QueryResultRow = pg.QueryResultRow>(
   pool: pg.Pool,
   text: string,
@@ -138,8 +133,6 @@ export type TestResult = { ok: true; aviso?: string } | { ok: false; erro: strin
 
 function messageHolds(err: unknown): string {
   if (err instanceof Error) {
-    // Primeira linha, truncada. A senha não aparece em erro do pg; ainda assim
-    // não ecoamos o objeto inteiro.
     return (err.message.split("\n", 1)[0] ?? "erro desconhecido").slice(0, 300);
   }
   return "erro desconhecido";

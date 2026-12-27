@@ -40,14 +40,9 @@ export interface AuthDualOptions {
   requestId: string;
 
   resource: string;
-  /** Rank mínimo exigido nos DOIS modos (salvo `tokenRole`). */
   role: Role;
 
   scope: string;
-  /**
-   * Rank mínimo do TOKEN, quando a tool MCP da mesma escrita exige mais que a
-   * sessão. Sem isto a rota REST vira atalho:
-   */
   tokenRole?: Role;
 }
 
@@ -90,7 +85,6 @@ export async function resolveAuthDual(
       throw err;
     }
 
-    // organization_id vem do TOKEN (fonte confiável), nunca do cliente.
     return {
       ok: true,
       organizationId: auth.organizationId,

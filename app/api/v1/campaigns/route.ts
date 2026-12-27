@@ -182,7 +182,6 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const created = data as unknown as { id: string };
   // An email campaign has no number (the schema already refused `channel_session_ids`
-  // together with `canal: email`), so the pool only exists on the WhatsApp path.
   if ((entrada.channel_session_ids ?? []).length > 0 && entrada.channel_session_id) {
     // Pool failure does NOT roll back creation: the campaign exists and sends through the
     // primary channel.

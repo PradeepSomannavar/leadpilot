@@ -5,7 +5,6 @@ import { canonicalPhoneBR } from "@/lib/channels/phone-variants";
 
 export interface CallContact {
   id: string;
-  /** Só `true` positivo recusa (fail-open: `false`/`null` segue como hoje). */
   is_blocked: boolean;
   is_personal: boolean;
 }

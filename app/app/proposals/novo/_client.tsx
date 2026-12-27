@@ -49,10 +49,6 @@ interface NewProposalClientProps {
   preselectedLeadId?: string;
 }
 
-/**
- * A validade padrão de uma proposta: HOJE + 15 dias, contando no calendário de
- * quem usa a tela (#2935).
- */
 export function defaultValidity(agora: Date = new Date()): string {
   const d = new Date(agora);
   d.setDate(d.getDate() + 15);
@@ -66,7 +62,6 @@ export function NewProposalClient({
   const t = useT();
   const router = useRouter();
 
-  // Data default: 15 dias no futuro, no calendário de quem usa a tela (#2935).
   const dataValidadePadrao = useMemo(() => defaultValidity(), []);
 
   const [leadId, setLeadId] = useState<string>(() => {
@@ -81,7 +76,6 @@ export function NewProposalClient({
   const [condicoes, setCondicoes] = useState("");
   const [criando, setCriando] = useState(false);
 
-  // Filtro de leads para facilitar busca caso haja muitos negócios (sem acento, #4413)
   const leadsFiltrados = useMemo(
     () => filterDeals(initialLeads, buscaLead),
     [initialLeads, buscaLead],
@@ -117,7 +111,6 @@ export function NewProposalClient({
         itens: [],
       });
 
-      // Redireciona para o editor da proposta recém-criada
       router.push(`/app/proposals/${res.data.id}`);
     } catch (err) {
       showApiError(err);

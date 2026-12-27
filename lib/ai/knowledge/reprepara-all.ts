@@ -20,7 +20,6 @@ export interface QueueResult {
 export async function enqueueAllMaterials(p: {
 
   leitura: SupabaseClient;
-  /** Service role: emitir evento e limpar o erro anterior. Filtro de org explícito. */
   admin: SupabaseClient;
   organizationId: string;
   requestId: string;

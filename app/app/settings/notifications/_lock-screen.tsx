@@ -7,10 +7,6 @@ import { createClient } from "@/lib/supabase/server";
 
 import { LockScreenChoice } from "./_lock-screen-choice";
 
-/**
- * A seção da EMPRESA: o que os avisos do celular mostram com a tela bloqueada.
- * Todo membro vê o valor em vigor;
- */
 export async function LockScreenContent() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
@@ -22,7 +18,6 @@ export async function LockScreenContent() {
     .select("settings")
     .eq("id", activeOrg.orgId)
     .maybeSingle();
-  // Falha de leitura não vira "está no padrão": a tela diz que não leu.
   if (error) {
     return (
       <Card className="p-4 text-sm" data-testid="tela-bloqueada-erro">

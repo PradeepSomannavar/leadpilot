@@ -7,7 +7,6 @@ import { useT } from "@/hooks/i18n/useT";
 import { AdminCommandPalette } from "./AdminCommandPalette";
 import type { OptionalModule } from "@/lib/installation/modules";
 
-/** O gatilho da busca no painel do administrador — botão + ⌘K/Ctrl+K. */
 export function AdminSearch({
   modulosLigados = [],
 }: {
@@ -25,8 +24,6 @@ export function AdminSearch({
         size="sm"
         className="gap-2 text-muted-foreground"
         onClick={() => setOpen(true)}
-        // O rótulo visível some no celular (só o ícone cabe na barra), então o
-        // nome acessível precisa existir fora do texto escondido.
         aria-label={t("Search installation screens")}
       >
         <MagnifyingGlass size={14} aria-hidden />

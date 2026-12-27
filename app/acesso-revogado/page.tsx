@@ -10,7 +10,6 @@ export const metadata = { title: "Access revoked" };
 
 /** Terminal screen for someone who HAD access but no longer does. */
 export default async function AccessRevokedPage() {
-  // This route is outside the `app/app/layout.tsx` tree and does not use its `IdiomaProvider`, so
   // it resolves the locale directly, like `admin/forbidden/page.tsx`.
   const supabase = await createClient();
   const {

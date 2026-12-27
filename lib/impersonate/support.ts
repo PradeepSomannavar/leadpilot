@@ -45,7 +45,6 @@ export function permanentAccessError(support: SupportContext | null | undefined)
   return support ? PERMANENT_ACCESS_MESSAGE : null;
 }
 
-/** Guarda de EFEITO, antes dos clientes service role. Não substitui RBAC/MFA. */
 export async function requireSupportWrite(targetOrganizationId?: string) {
   try {
     const { loadAuthUser } = await import("@/lib/auth/server");
@@ -54,8 +53,6 @@ export async function requireSupportWrite(targetOrganizationId?: string) {
     const support = user.support;
     if (support?.agency_id) {
       const rawPathname = (await headers()).get("x-pathname");
-      // A URL pode codificar letras/separadores. A autorização precisa usar
-      // o caminho decodificado que o roteador resolve, não a grafia enviada.
       const pathname = rawPathname ? decodeURIComponent(rawPathname).replace(/\/{2,}/g, "/") : null;
       if (
         !pathname ||
@@ -79,7 +76,6 @@ export async function requireSupportWrite(targetOrganizationId?: string) {
   }
 }
 
-/** Identidade vem do state HMAC já verificado, nunca do body. */
 export async function supportCallbackWriteAllowed(
   organizationId: string,
   actorId?: string,

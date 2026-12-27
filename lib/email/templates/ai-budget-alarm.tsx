@@ -24,8 +24,6 @@ export function buildBudgetAlarmEmail(opts: BudgetAlarmEmailOptions): {
   const fmt = (cents: number): string => brl.format(cents / 100);
 
   const pctStr = `${opts.pct.toFixed(2)}%`;
-  // O nome do produto continua AQUI, no arquivo que já é a dívida D1 da marca
-  // (`tests/unit/branding.test.ts`) — não no dicionário, onde viraria ocorrência …
   const subject = `${t("AI alert: budget reached {pct}", { pct: pctStr })} — DeskcommCRM`;
   const orgLine = opts.orgName
     ? `<p style="margin:0 0 16px;font-size:14px;color:#57534e">${escapeHtml(t("Organization:"))} <strong>${escapeHtml(opts.orgName)}</strong></p>`

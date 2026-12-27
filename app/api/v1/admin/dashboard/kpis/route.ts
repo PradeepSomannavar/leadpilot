@@ -142,7 +142,6 @@ export async function GET(_req: NextRequest) {
     // AI budgets — ONE read serves both the KPI and the alerts.
     //
     // No `order("updated_at")`: the consumption trigger rewrites that column
-    // on every `llm_calls` row, and so does every baseline backfill. It tracks
     // the last AI call, not when the budget changed or crossed the threshold.
     // Sorting by it showed "who used AI last" and cut the list at 20 before
     // checking who was close to the limit. The right sort uses the percentage
@@ -197,11 +196,9 @@ export async function GET(_req: NextRequest) {
     const org = (row as { organizations?: { display_name?: string } }).organizations;
     // Same threshold as the badge and bucket: `diasDeAtraso > 0`. Comparing
     // `new Date(due_at) < now` marked an item overdue from 21:00 the DAY BEFORE,
-    // because `due_at` is the start of the stored day. Observed in São Paulo:
     // at 04/10 22:00, a 05/10 deadline already showed as overdue.
     const isOverdue = daysOverdue(row.due_at, new Date(now)) > 0;
     // Use the stored DAY, not the instant in the PROCESS timezone: without
-    // explicit `timeZone`, a UTC server and a São Paulo dev machine printed
     // different dates for the same `due_at` (observed: 05/10 vs. 04/10).
     const dueDate = deadlineInBrazil(row.due_at) ?? row.due_at;
     alerts.push({
@@ -220,7 +217,6 @@ export async function GET(_req: NextRequest) {
 
   // AI budget alerts
   //
-  // The KPI counts USAGE; the ALERT calls for action, so it skips
   // `enforcement_mode = 'off'`. The difference is not an inconsistency:
   // an unenforced limit is just one number exceeding another. Calling that
   // an alert teaches operators to ignore the color where it needs to be trusted.
@@ -272,7 +268,6 @@ export async function GET(_req: NextRequest) {
     alerts.push({
       id: `budget-${row.organization_id}`,
       // ALWAYS `warning`, never `critical`. The percentage is cumulative (see
-      // above), so exceeding 100% here does not prove AI stopped. The tenant's
       // MONTHLY spend can be well below the limit. A red alert that sometimes
       // lies teaches operators to ignore red alerts.
       severity: "warning",

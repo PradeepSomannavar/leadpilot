@@ -13,7 +13,6 @@ export interface DatabaseDriver {
   abrirDialeto(connection: ExternalConnection): Dialect;
 
   testar(connectionLocal: ExternalConnection): Promise<TestResult>;
-  /** Derruba o pool da conexão, se houver (editar credencial, desativar, apagar). */
   fecharPool(connectionId: string): Promise<void>;
 
   fecharTodosOsPools(): Promise<void>;

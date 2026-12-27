@@ -25,7 +25,6 @@ import {
 } from "@/lib/prospecting/strategy-site";
 import type { Prospect } from "@/lib/prospecting/schema";
 
-/** Classes que `vereditoPuro` resolve sem rede: não há verificação a datar. */
 const SEM_REDE: ReadonlySet<SiteClass> = new Set(["sem-site", "agregador"]);
 
 export interface OutreachPreview {
@@ -34,7 +33,6 @@ export interface OutreachPreview {
   score: Score;
 }
 
-/** Célula de auditoria da fila de prospecção: resumo de uma linha + modal. */
 export function CandidateAudit({
   candidateId,
   data,
@@ -53,7 +51,6 @@ export function CandidateAudit({
   nicho: string;
   status: string;
   disabled: boolean;
-  /** Campanha já tem agente escolhido: sem ele a prévia não tem com que gerar. */
   temAgente: boolean;
   sobrescritaVocabulario?: Record<string, string> | null;
   onReanalisar: (candidateId: string) => Promise<void>;
@@ -65,11 +62,7 @@ export function CandidateAudit({
   const [gerando, setGerando] = useState(false);
   const [erroDaPrevia, setErroDaPrevia] = useState<string | null>(null);
   const previaRef = useRef<HTMLDivElement | null>(null);
-  // O veredito da LEITURA (morada única em `site-efetivo.ts`): o gravado ou o
-  // `sem-site` derivado do `website` vazio.
   const site = effectiveSite(data, new Date().toISOString());
-  // A1: quando a prévia chega, ela rola para a área visível da janela — o texto
-  // caía fora do que o modal mostrava (medido: posição 777 numa janela de 726).
   useEffect(() => {
     if (previa) previaRef.current?.scrollIntoView({ block: "nearest" });
   }, [previa]);
@@ -83,15 +76,11 @@ export function CandidateAudit({
   }
   const temInstagram = /instagram/i.test((data.socials ?? []).join(","));
   const score = scoreCandidate(data.rating, data.reviews, site.classe, ofertas[0] ?? "site", site.provisorio ?? false, t);
-  // Resumo de UMA linha: classe + até 2 problemas. O motivo do score acompanha
-  // só quando diz algo além do veredito (senão "sem site próprio" repete).
   const rotulo = classLabel(site.classe, t);
   const veredito = [rotulo, ...site.problemas.slice(0, 2).map((p) => describeProblem(p, t))].join(" · ");
   const mostraMotivo = score.motivo !== rotulo && score.motivo.toLowerCase() !== rotulo.toLowerCase();
   const auditoria = (
     <SiteAudit
-      // Só tem data o veredito que veio da REDE. O derivado (sem site) leva o
-      // instante da leitura, e o gravado de sem-site/agregador é `vereditoPuro` …
       site={data.site && !SEM_REDE.has(site.classe) ? site : { ...site, verificado_em: undefined }}
       nota={data.rating}
       numAvaliacoes={data.reviews}
@@ -157,8 +146,6 @@ export function CandidateAudit({
                 void onPrevia(candidateId)
                   .then(setPrevia)
                   .catch((erro: unknown) =>
-                    // A2: o erro da prévia mora AQUI, na própria janela — subir
-                    // para o aviso geral da página tirava do operador o contexto …
                     setErroDaPrevia(
                       erro instanceof Error ? erro.message : t("We couldn't generate the preview."),
                     ),

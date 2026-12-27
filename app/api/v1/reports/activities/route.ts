@@ -32,10 +32,6 @@ const ROW_LIMIT = 200;
 
 const querySchema = z.object({
   days: z.coerce.number().int().min(1).max(MAX_DAYS).default(7),
-  /**
-   * IANA time zone from the reader's browser. Grouping by UTC would move 9 p.m.
-   * activity in Brasília to the next day, making the report attribute work to the wrong date.
-   */
   tz: z.string().min(1).max(64).default("UTC").refine(validTimeZone, {
     message: "Unknown time zone.",
   }),
@@ -86,7 +82,6 @@ export async function GET(req: NextRequest): Promise<Response> {
   const names = await resolveNames(supabase, activeOrg.orgId, bruto);
 
   // Use the organization's DEFAULT pipeline vocabulary. This report is
-  // organization-wide, so it does not belong to a specific pipeline.
   const { data: pipeline } = await supabase
     .from("crm_pipelines")
     .select("vocabulary")

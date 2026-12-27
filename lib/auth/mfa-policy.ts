@@ -85,10 +85,6 @@ function effectiveMinimumRole(p: MfaPolicy): MinimumMfaRole {
   return p.empresaExige ? "admin" : "none";
 }
 
-/**
- * O papel desta pessoa alcança o mínimo exigido? Compara pelo `ROLE_RANK`
- * (`lib/auth/types.ts`), então vale para os quatro papéis humanos na ordem …
- */
 function reachedRole(role: Role | undefined, minimum: MinimumMfaRole): boolean {
   if (minimum === "none") return false;
   if (!role || role === "ai_operator") return false;

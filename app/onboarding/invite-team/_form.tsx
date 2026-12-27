@@ -57,8 +57,6 @@ export function InviteTeamForm() {
         return;
       }
       if (res && res.ok && res.undelivered?.length) {
-        // Sem serviço de email configurado: mostra os links de aceite pro
-        // admin mandar por conta própria — nunca fingir que o email saiu.
         setUndelivered(res.undelivered);
         toast.warning(
           `${res.failed} ${t("invite(s) couldn't be sent by email. Copy the links below and send them yourself.")}`,

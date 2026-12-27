@@ -14,10 +14,6 @@ export const RETAINED_TEXT_FIELD = "texto_retido";
 
 export const ELIGIBLE_ROLES: readonly Role[] = HUMAN_ROLES;
 
-/**
- * Os perfis autorizados daquela organização. Ausente, `null`, formato errado ou
- * papel desconhecido → lista VAZIA (ou só os valores válidos que sobraram).
- */
 export function retainedTextRoles(settings: unknown): Role[] {
   if (!settings || typeof settings !== "object") return [];
   const block = (settings as Record<string, unknown>)[RETAINED_TEXT_KEY];
@@ -36,7 +32,6 @@ export function retainedTextRoles(settings: unknown): Role[] {
   return valid;
 }
 
-/** Este perfil, NESTA organização, pode ver o texto retido? */
 export function canSeeRetainedText(settings: unknown, role: string | null | undefined): boolean {
   if (!role) return false;
   return retainedTextRoles(settings).some((profile) => profile === role);

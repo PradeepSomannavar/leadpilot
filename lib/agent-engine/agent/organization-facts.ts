@@ -41,8 +41,6 @@ export async function organizationFacts(
   if (tz !== '' && validTimeZone(tz)) return { fuso: tz, idioma: engineLanguage(raw?.locale ?? null) };
 
   log?.warn('fuso da organização inutilizável — o turno segue no padrão', {
-    // O valor recusado vai ao log porque é ele que diz o que corrigir na tela.
-    // Não é PII: é um código IANA de configuração, não dado de pessoa.
     fuso_recusado: tz,
     fuso_padrao: DEFAULT_TIME_ZONE,
   });

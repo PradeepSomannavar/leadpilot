@@ -23,7 +23,6 @@ interface RowActive {
   sections: unknown;
 }
 
-/** O que esta organização pode usar como modelo — uma leitura, um dono. */
 export async function listOrganizationTemplates(db: SupabaseClient, organizationId: string): Promise<ListedTemplate[]> {
   const { data } = await db
     .from("proposal_templates")
@@ -40,7 +39,6 @@ export async function listOrganizationTemplates(db: SupabaseClient, organization
     const copy = bySlug.get(slug);
     const base = BASE_TEMPLATES[slug]!;
 
-    // remove pela tela, nunca se desliga por slug.
     const hiddenLocal = hidden.has(slug);
     return copy
       ? { slug, nome: copy.nome?.trim() || TEMPLATE_LABEL[slug]!, origem: "personalizado", secoes: count(copy.sections), version: copy.version, oculto: hiddenLocal }

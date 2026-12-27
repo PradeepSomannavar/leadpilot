@@ -10,10 +10,6 @@ interface AuditMcpToolCallInput {
   success: boolean;
   errorMessage?: string;
   resultSummary?: string;
-  /**
-   * Tamanho, em bytes, do JSON devolvido ao modelo (`tamanhoDoResultado`). Só o
-   * NÚMERO: é ele que custa token, e o conteúdo pode ter dado pessoal.
-   */
   resultBytes?: number;
 
   desfecho?: "sem_resultado" | "recusa" | "ok" | "negado" | "erro_externo";
@@ -68,7 +64,6 @@ export async function auditMcpToolCall(input: AuditMcpToolCallInput): Promise<vo
   if (errorMessage) metadata.error = errorMessage.slice(0, 500);
   if (outcome) metadata.desfecho = outcome;
   if (reason) metadata.motivo = reason.slice(0, 200);
-  // A conexão do servidor externo (#4445): o NOME dela, nunca o endpoint — o
 
   if (connection) metadata.conexao = connection.slice(0, 120);
 
@@ -84,10 +79,7 @@ export async function auditMcpToolCall(input: AuditMcpToolCallInput): Promise<vo
 
   await audit({
     action: "mcp.tool_called",
-    // Quem age via MCP é um TOKEN, nunca uma linha de auth.users: para um token
-    // comum, ctx.actor.id é o id do próprio token (lib/mcp/auth.ts), e mandá-lo …
     actorUserId: null,
-    // `||`, não `??`: a ligação de voz não tem token e passa `""`, que a coluna
 
     actorApiTokenId: ctx.apiTokenId || null,
     organizationId: ctx.organizationId,

@@ -19,7 +19,6 @@ export const jakarta = localFont({
   variable: "--font-jakarta",
 });
 
-// Eixos opsz, SOFT e WONK vêm no próprio arquivo variável.
 export const fraunces = localFont({
   src: "../../fonts/fraunces-100-900-latin.woff2",
   weight: "100 900",
@@ -55,8 +54,6 @@ export const sourceSerif = localFont({
   adjustFontFallback: "Times New Roman",
 });
 
-// Um arquivo variável declarado nos 5 pesos pedidos, como o Google servia.
-// (O next/font só aceita literal aqui — por isso o caminho repetido.)
 export const plexSans = localFont({
   src: [
     { path: "../../fonts/ibm-plex-sans-300-700-latin.woff2", weight: "300", style: "normal" },

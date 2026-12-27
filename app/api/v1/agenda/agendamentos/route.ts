@@ -1,5 +1,4 @@
 import { requireSupportWrite } from "@/lib/impersonate/support";
-/** `/api/v1/agenda/agendamentos` — the route, THIN. */
 import { randomUUID } from "node:crypto";
 
 import { type NextRequest } from "next/server";
@@ -292,11 +291,9 @@ async function dispatch<T>(
     role: "agent",
     scope: "mcp:write",
     // The SAME role as the calendar write MCP tools (`lib/mcp/tools/
-    // agendamento.ts`, `requiresRole:
     tokenRole: "ai_operator",
   });
   if (!authz.ok) return authz.response;
-  // `idioma` only comes in the session branch (`resolveAuthDual`); the token branch has
   // no person's language preference — it degrades to the default.
   const t = (text: string) => translate(text, authz.idioma ?? IDIOMA_PADRAO);
   const { supabase, organizationId, actor } = authz;

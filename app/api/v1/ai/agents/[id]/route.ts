@@ -102,7 +102,6 @@ export async function PATCH(req: NextRequest, ctx: RouteCtx): Promise<Response> 
     return fail("invalid_request", t("Invalid JSON body."), 400, { requestId });
   }
 
-  // Extract priority (mcp_agent-only) before strict-schema parse so we don't
   // reject as unknown key. Validate range manually.
   let priorityPatch: number | null = null;
   if (rawBody !== null && typeof rawBody === "object" && "priority" in rawBody) {

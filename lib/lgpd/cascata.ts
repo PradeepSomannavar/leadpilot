@@ -1,9 +1,7 @@
 
 
-/** O sufixo que marca uma lead já redigida. É ele que torna a retomada segura. */
 export const ANONYMIZED_SUFFIX = " (anonimizado)";
 
-/** Quanto do título original sobrevive. O resto é PII em potencial. */
 export const PRESERVED_TITLE = 20;
 
 
@@ -20,10 +18,6 @@ export const LIVE_SCHEDULE_STATUSES = [
   "paused_manual",
 ] as const;
 
-/**
- * O motivo gravado em `cancel_reason` — curto, sem PII, e greppável na
- * auditoria, no mesmo vocabulário de `nono_digito_merge`.
- */
 export const LGPD_CANCELLATION_REASON = "Anonymized contact (LGPD)";
 
 export function alreadyRedacted(title: string | null): boolean {
@@ -49,19 +43,10 @@ export interface CascadeClient {
   };
 }
 
-/** O texto-sentinela que marca uma nota de memória do agente JÁ redigida. */
 export const REDACTED_NOTE = "(anonimizado)";
 
-/**
- * O body que a anonimização do BANCO grava em toda mensagem redigida
- * (`fn_redigir_conversas_ao_anonimizar` e `fn_lgpd_cascade_redact_contact`). …
- */
 export const REDACTED_MESSAGE = "[mensagem anonimizada]";
 
-/**
- * Redação do `tool_calls` de uma run (issue #1957). Cada passo vira
- * `{ step?, tool_name?, redacted: true, tool_calls: [{ tool_name }]
- */
 export function redigirToolCalls(toolCalls: unknown): unknown[] {
   const steps = Array.isArray(toolCalls) ? (toolCalls as unknown[]) : [];
   return steps.map((p) => {
@@ -79,7 +64,6 @@ export function redigirToolCalls(toolCalls: unknown): unknown[] {
   });
 }
 
-/** A run ainda tem passo não redigido? `[]` de nascença não tem. */
 export function pendingToolCalls(toolCalls: unknown): boolean {
   return (
     Array.isArray(toolCalls) &&
@@ -88,15 +72,10 @@ export function pendingToolCalls(toolCalls: unknown): boolean {
 }
 
 export interface RedactionResult {
-  /** As leads cujo título foi redigido AGORA (não as que já estavam). */
   leadsRedigidas: string[];
-  /** Quantas atividades foram redigidas AGORA. */
   atividadesRedigidas: number;
-  /** Quantas notas de memória (lead_notes) foram redigidas AGORA (#1957). */
   memoriasRedigidas: number;
-  /** Quantas runs de IA tiveram os argumentos de ferramentas redigidos AGORA (#1957). */
   runsRedigidas: number;
-  /** Quantas linhas de lead_state tiveram next_action/qualification redigidas AGORA (#1957). */
   estadosRedigidos: number;
 
   socialIdentidadeRedigida: boolean;
@@ -151,8 +130,6 @@ export async function completeContactRedaction(
   }
   if (leadsRedacted.length > 0) tables.push("crm_leads");
 
-  // Seleciona ANTES de escrever: ver o cabeçalho. Sem isto a varredura diária
-  // reescreveria para sempre o que já está redigido, e a auditoria registraria …
   const { data: activityData, error: activitySelectError } = await db
     .from("crm_lead_activities")
     .select("id, payload")
@@ -283,8 +260,6 @@ export async function completeContactRedaction(
     }
   }
 
-  // A RPC `fn_lgpd_cascade_redact_contact` zera o PII forte do contato (nome,
-  // e-mail, telefone, CPF) mas NÃO toca `social_identity` (jsonb com o perfil …
   let socialIdentityRedacted = false;
   const { data: contactRow, error: socialSelErr } = await db
     .from("contacts")
@@ -377,7 +352,6 @@ export interface RedactionSweepResult {
   falhas: string[];
 }
 
-/** Um contato tem resíduo se alguma lead, atividade, memória, run, estado, identidade social ou transcrição dele ainda não foi redigida. */
 function idsWithResidue(argumentsLocal: {
   leads: { contact_id: string | null; title: string | null }[];
   atividades: { contact_id: string | null; payload: unknown }[];

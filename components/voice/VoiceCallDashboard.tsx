@@ -99,8 +99,6 @@ export function VoiceCallPanel() {
   if (!state) return null;
 
   return (
-    // `data-testid` para o e2e conseguir ISOLAR este painel e medir o texto
-    // dele — a tela de Segurança tem outros cartões, e uma varredura de …
     <Card className="space-y-4 p-6" data-testid="painel-voz">
       <div className="space-y-1">
         <h2 className="text-sm font-semibold">{t("WhatsApp voice calling")}</h2>

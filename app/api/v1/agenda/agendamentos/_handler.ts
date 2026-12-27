@@ -522,7 +522,6 @@ export async function updateAppointmentHandler(
     }
     changes.title = titulo;
   }
-  // Changing ONLY the guest is neither rescheduling nor a status change, so it doesn't
   // produce `transition` — and it shouldn't:
   if (input.guest_email !== undefined) changes.guest_email = input.guest_email || null;
   // Same rule as creation: an id outside the organization is a REFUSAL, and `[]` uninvited
@@ -974,7 +973,6 @@ async function closeTheLoop(
       await recordActivityFailure(supabase, {
         organizationId: ctx.organization_id,
         // Without a deal there's no anchor; the contact is what is known, and it goes in
-        // place of the id so the alert isn't silent about WHO was left untracked.
         leadId: args.contactId,
         tipo: args.atividade,
         origem: "calendar (no open deal to anchor it)",

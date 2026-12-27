@@ -52,8 +52,6 @@ export function BookingLink({
   const nomeDoSelecionado = ficha.data?.contacts[0]?.name;
   const valor = aberto || !contactId ? busca : (nomeDoSelecionado ?? busca);
 
-  // Quem marca horário costuma estar com a pessoa na frente, e ela nem sempre
-  // já é contato. Sem esta saída o fluxo PARA aqui:
   const buscou = termo.length > 0 && !contactId;
   const nadaEncontrado = buscou && !lista.isLoading && contatos.length === 0;
   const opcoes = [
@@ -77,8 +75,6 @@ export function BookingLink({
     setBusca(valorDigitado);
     setAberto(true);
     setDestacado(0);
-    // Digitar é procurar outro: o vínculo anterior não pode ficar preso no
-    // id enquanto o texto já é de outra pessoa.
     if (contactId) onChange("", "");
   }
 
@@ -151,8 +147,6 @@ export function BookingLink({
                 <li>
                   <button
                     type="button"
-                    // Alvo de toque generoso: quem marca faz isso no celular, com o
-                    // cliente esperando na frente.
                     className="min-h-11 w-full px-3 text-left text-sm"
                     onClick={() => setCriando(true)}
                   >
@@ -195,8 +189,6 @@ export function BookingLink({
         nomeInicial={termo}
         permitirIniciarConversa={false}
         onCriado={(contato) => {
-          // Volta JÁ SELECIONADO. A busca passa a ser o nome do contato para a
-          // lista conter quem acabou de nascer — senão o campo ficaria com um …
           setBusca(contato.name ?? termo);
           setAberto(false);
           onChange(contato.id, "");

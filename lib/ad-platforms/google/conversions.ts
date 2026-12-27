@@ -1,4 +1,3 @@
-/** O transporte de conversões do Google Ads. */
 import { z } from "zod";
 import { uploadIdentifier } from "./identifiers";
 import { sendToDataManager, queryDataManager } from "./data-manager";
@@ -18,15 +17,10 @@ const ENDERECO_BASE = "https://googleads.googleapis.com";
 
 const TIME_LIMIT_MS = 10_000;
 
-/** Só dígitos — a tela pode receber com hífen (é como o Google Ads exibe), a API não aceita. */
 function onlyDigits(v: string): string {
   return v.replace(/\D/g, "");
 }
 
-/**
- * `yyyy-MM-dd HH:mm:ss+00:00` — o formato exato que a API exige, em UTC.
- * `Date` já guarda o instante absoluto; só falta escrever no formato certo.
- */
 function formatDateOfConversion(when: Date): string {
   const p = (n: number, size = 2) => String(n).padStart(size, "0");
   return (
@@ -54,10 +48,6 @@ function readError(raw: unknown): GoogleError {
   };
 }
 
-/**
- * O corpo do erro, lido como o Google o manda — ou um motivo que alguém
- * consegue ler quando ele NÃO vem em JSON.
- */
 function readBodyOfError(status: number, text: string): GoogleError {
   try {
     return readError(JSON.parse(text));
@@ -70,10 +60,6 @@ function readBodyOfError(status: number, text: string): GoogleError {
   }
 }
 
-/**
- * `RESOURCE_EXHAUSTED` (cota) e `UNAVAILABLE` (instabilidade do lado do
- * Google) se resolvem sozinhos — o mesmo raciocínio do 613 da Meta.
- */
 function classifyError(status: number, body: GoogleError): SendResult {
   if (status >= 500) {
     return { tipo: "transitorio", detalhe: `${status}: ${body.message ?? "server error"}` };
@@ -142,8 +128,6 @@ async function send(
   if (credential.google?.api === "data_manager") return sendToDataManager(credential, conversion);
   const google = credential.google;
   if (!google) {
-    // Inalcançável em uso normal: `credenciais.ts` só monta este campo para
-    // `google_ads`, e o registry só chama este transporte para essa …
     return { tipo: "permanente", detalhe: "credential without Google Ads data" };
   }
 
@@ -157,13 +141,10 @@ async function send(
 
   const renewal = await refreshToken(app, google.refreshToken, { agora: new Date() });
   if (!renewal.ok) {
-    // `invalid_grant` é o refresh token revogado — a organização precisa
-    // reconectar pela tela.
     return { tipo: "permanente", detalhe: `token renewal failed: ${renewal.detalhe}` };
   }
 
   const customerId = onlyDigits(google.customerId);
-  // Opt-in da organização (0436): o telefone vai criptografado, nunca em claro.
   const phone = google.enviarTelefone ? hashedPhone(conversion.telefone) : null;
   const body = {
     conversions: [
@@ -182,7 +163,6 @@ async function send(
               currencyCode: conversion.moeda.toUpperCase(),
             }
           : {}),
-        // Dedup do lado do Google — mesmo papel do `event_id` da Meta.
         orderId: conversion.eventoId,
       },
     ],
@@ -235,7 +215,6 @@ export const googleTransport: ConversionTransport = {
   consultar: queryDataManager,
 };
 
-/** Exportados para o teste vigiar as regras sem falar com a rede. */
 export const INTERNALS = {
   formatarDataDeConversao: formatDateOfConversion,
   classificaErro: classifyError,

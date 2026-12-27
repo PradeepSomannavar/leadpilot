@@ -19,7 +19,6 @@ interface ErrorGraph {
   error?: { code?: number; message?: string };
 }
 
-/** A hierarquia, no vocabulário da casa. Campo ausente é `null`, nunca `""`. */
 export interface AdHierarchy {
   adId: string;
   adName: string | null;
@@ -42,8 +41,6 @@ export async function readAdHierarchy(
   try {
     response = await fetch(url, {
       method: "GET",
-      // O token vai no HEADER, nunca na query: mesma regra de `insights.ts` e do
-      // anti-pattern 12 — token em URL vaza para log de proxy e breadcrumb.
       headers: { authorization: `Bearer ${token}` },
       cache: "no-store",
       signal: AbortSignal.timeout(TIME_LIMIT_MS),
@@ -69,8 +66,6 @@ export async function readAdHierarchy(
       // Corpo não-JSON num erro é gateway/WAF no meio. Fica o texto cru.
     }
     const failure = classifyGraphError(response.status, code);
-    // O id do anúncio entra no log; o token, nunca — nem a `url`, que carrega o
-    // id e nada mais, mas cujo hábito de registrar é o que vaza o token no dia …
     logger.warn("[ads.meta.hierarquia] leitura recusada", {
       ad_id: adId,
       status: response.status,

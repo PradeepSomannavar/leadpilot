@@ -13,7 +13,6 @@ export function destinationRejectedNoticeTitle(language: Idioma): string {
   return translate(DESTINATION_REJECTED_NOTICE_TITLE, language);
 }
 
-/** Sem PII: diz o que aconteceu com o negócio, nunca quem é o cliente. */
 export function destinationRejectedNoticeBody(reason: string, languageLocal: Idioma = "en"): string {
   const base = translate(
     "The deal stays OPEN in the source pipeline: the rejection doesn't close or move anything.",

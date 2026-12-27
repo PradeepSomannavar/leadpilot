@@ -1,4 +1,3 @@
-/** Os schemas da Agenda no boundary da API. */
 import { z } from "zod";
 
 import { ApiErrorCodes } from "@/lib/api/errors";

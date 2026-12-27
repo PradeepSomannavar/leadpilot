@@ -42,7 +42,6 @@ const SCAN_LIMIT = 200;
 // shared by EVERY open task in the ±24 h window (already-notified tasks, tasks from suspended orgs …
 const OVERDUE_MARGIN_MIN = 1440;
 
-/** The query's deadline window — pure, so the test can lock down its meaning. */
 export function scanWindow(now: Date): { piso: string; corte: string } {
   return {
     piso: new Date(now.getTime() - OVERDUE_MARGIN_MIN * 60_000).toISOString(),
@@ -160,7 +159,6 @@ export function roundReminders(
   return decided;
 }
 
-/** A reminder's Central item — pure, so the test can pin its OWNER. */
 export function centralNotice({ tarefa: task, categoria: category }: SelectedReminder) {
   return {
     organization_id: task.organization_id,
@@ -337,7 +335,6 @@ async function run(admin: ReturnType<typeof createAdminClient>, requestId: strin
       });
 
       if (!decision.enviar) {
-                // Skipping is never silent — same rule as `agenda-reminder`.
         skip(`whatsapp_${decision.motivo}`);
       } else if (channelId && contactId) {
         try {
@@ -405,8 +402,6 @@ async function handle(req: NextRequest): Promise<Response> {
     return fail("internal_error", "Failed to check task reminders.", 500, { requestId });
   }
 
-    // A run that notified nobody is NOT a mutation, so it isn't audited — the rule is in
-    // CLAUDE.md §Audit log (`cron-audita-so-quando-ha-efeito` scans this route …
   if (resultado.avisadas > 0) {
     void audit({
       action: "task.reminder_batch",

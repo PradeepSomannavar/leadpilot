@@ -78,7 +78,6 @@ import {
   AutomationSummary,
 } from "./InboxDashboard";
 
-// Fora do componente: o React Flow remonta os nós se `nodeTypes` muda a cada render.
 const nodeTypes: NodeTypes = { gatilho: AutomationBox, condicoes: AutomationBox, acao: AutomationBox };
 
 const VOLTAR = "/app/webhooks?aba=automacoes";
@@ -89,7 +88,6 @@ function paraNos(desenho: Diagram): AutomationNode[] {
 function paraLigacoes(desenho: Diagram): Edge[] {
   return desenho.ligacoes.map((l) => ({ id: l.id, source: l.source, target: l.target }));
 }
-/** A "versão salva" para o aviso de alterações: nome, dados e ligações — nunca posição. */
 function retrato(nome: string, desenho: Diagram): string {
   return JSON.stringify({
     nome,
@@ -103,8 +101,6 @@ function regraGravadaDe(regra: AutomationRuleRow | null): SavedRule | null {
   return {
     trigger_event: regra.trigger_event,
     trigger_config: regra.trigger_config,
-    // As condições vão INTEIRAS: quem decide se o desenho as edita (lista) ou as
-    // preserva (grupo `{any:[…]}`) é o `desenhoDaRegra` (#2727).
     conditions: regra.conditions,
     actions: regra.actions,
   };
@@ -120,7 +116,6 @@ export function AutomationCanvas({ regra }: Props) {
   const qc = useQueryClient();
   const { fitView, screenToFlowPosition } = useReactFlow();
   const regraGravada = useMemo(() => regraGravadaDe(regra), [regra]);
-  // O desenho inicial nasce UMA vez: refetch da lista não pode atropelar edição.
   const inicial = useMemo(
     () => arrange(ruleDiagram(regraGravada)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -156,7 +151,6 @@ export function AutomationCanvas({ regra }: Props) {
     [t, tituloDaAcao],
   );
 
-  // A posição de cada caixa na fila, escrita em cima do título.
   const etapas = useMemo(() => {
     const m = new Map<string, string>();
     for (const c of percurso.fila) {
@@ -186,7 +180,6 @@ export function AutomationCanvas({ regra }: Props) {
     [ligacoes, nos, ligacaoSelecionada, t],
   );
 
-  /** Troca o desenho inteiro, mantendo o que o React Flow já mediu de cada caixa. */
   const aplicar = useCallback(
     (novo: Diagram) => {
       setNos((atuais) =>
@@ -211,7 +204,6 @@ export function AutomationCanvas({ regra }: Props) {
 
   const mudarDados = useCallback(
     (id: string, dados: BoxData) => {
-      // Editar uma caixa tira dela o aviso antigo: o próximo salvar confere de novo.
       setNos((atuais) => atuais.map((n) => (n.id === id ? { ...n, data: dados } : n)));
     },
     [setNos],
@@ -246,7 +238,6 @@ export function AutomationCanvas({ regra }: Props) {
       setNoSelecionado(id);
       setLigacaoSelecionada(null);
       if (posicao) {
-        // Soltar no canvas: a caixa fica onde caiu, e a ligação é feita à mão.
         aplicar({ caixas: [...desenho.caixas, nova], ligacoes: desenho.ligacoes });
         return;
       }
@@ -301,8 +292,6 @@ export function AutomationCanvas({ regra }: Props) {
         const criada = await criar.mutateAsync(resultado.corpo);
         toast.success(t("Automation created — turn it on when you're ready."));
         setSalvo(retrato(nome, desenho));
-        // A regra nova entra na lista antes de trocar de endereço: a tela da
-        // automação gravada abre direto, sem esperar a lista recarregar.
         qc.setQueryData<{ data: AutomationRuleRow[] }>(["automation-rules"], (velho) =>
           velho ? { data: [...velho.data.filter((r) => r.id !== criada.data.id), criada.data] } : { data: [criada.data] },
         );
@@ -354,10 +343,6 @@ export function AutomationCanvas({ regra }: Props) {
 
   const selecionado = nos.find((n) => n.id === noSelecionado) ?? null;
   const ligacao = ligacoes.find((l) => l.id === ligacaoSelecionada) ?? null;
-  /**
-   * #2727 — a caixa de condições que guarda um grupo do topo (`{any:[…]}`) NÃO
-   * pode ser excluída:
-   */
   const preservadas = desenho.caixas.some((c) => c.data.kind === "condicoes" && Boolean(c.data.grupoPreservado));
   const selecionadoGuardaGrupo =
     selecionado?.data.kind === "condicoes" && Boolean(selecionado.data.grupoPreservado);
@@ -371,7 +356,6 @@ export function AutomationCanvas({ regra }: Props) {
         onEvento={(novo) => {
           const dados = selecionado.data;
           if (dados.kind !== "gatilho" || novo === dados.evento) return;
-          // Trocar o gatilho limpa as condições e a fonte — o mesmo do editor em lista.
           setNos((atuais) =>
             atuais.map((n) => {
               if (n.id === selecionado.id && n.data.kind === "gatilho") {
@@ -527,7 +511,6 @@ export function AutomationCanvas({ regra }: Props) {
             onNodeClick={onNodeClick}
             onEdgeClick={onEdgeClick}
             onPaneClick={onPaneClick}
-            // Excluir passa pelo nosso caminho, que fecha a fila e nunca tira o gatilho.
             deleteKeyCode={null}
             defaultEdgeOptions={{ type: "smoothstep" }}
             connectionLineType={ConnectionLineType.SmoothStep}

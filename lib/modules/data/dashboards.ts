@@ -48,7 +48,6 @@ export async function entityDashboards(
     .is("removed_at", null)
     .order("name", { ascending: true });
   if (error || !data) {
-    /** FALHA FECHADA, MAS NUNCA MUDA. Devolver vazio é a regra (não-negociável 1: */
     if (error) {
       logger.warn("painéis de módulo: leitura recusada — a ficha segue sem painel", {
         entidade: entity,

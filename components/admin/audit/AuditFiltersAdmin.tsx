@@ -10,8 +10,6 @@ import {
 } from "@/components/ui/popover";
 import { CaretDown, X } from "@/lib/ui/icons";
 import type { AdminAuditFilters } from "@/hooks/useAdminAuditLog";
-// A lista vem do vocabulário canônico, não de uma cópia local. Havia uma
-// (`./action-codes.ts`), mantida à mão, e ela tinha ficado 120 códigos atrás do …
 import { AUDIT_ACTIONS } from "@/lib/audit/actions";
 import { filterOptions } from "@/lib/audit/filter-options";
 import { useT } from "@/hooks/i18n/useT";
@@ -127,8 +125,6 @@ export function AuditFiltersAdmin({
     label: `${t.display_name} (${t.slug})`,
   }));
 
-  // Rótulo = o próprio código, e é decisão, não preguiça: a busca do popover
-  // filtra por `label`, então digitar `lgpd.` recorta a família inteira — que é …
   const actionOptions = useMemo(
     () => AUDIT_ACTIONS.map((a) => ({ value: a, label: a })),
     [],

@@ -109,7 +109,6 @@ export interface DeliveryPatch {
 export interface NoticeDb {
   carregaConfig(orgId: string): Promise<NoticeConfig | null>;
   cancelaAtualizacao?(orgId: string, caseId: string, eventId: string, errorLocal?: NoticeDeliveryError): Promise<void>;
-  /** Relê o fato/ciclo/configuração/fronteira canônicos; nunca usa texto do payload. */
   carregaAtualizacao?(orgId: string, caseId: string, eventId: string, configRevision: string): Promise<{ info: string; ask: string; contactId: string; conversationId: string } | null>;
   carregaCaso(orgId: string, caseId: string): Promise<NoticeCase | null>;
   contatoAnonimizado(orgId: string, contactId: string): Promise<boolean>;
@@ -451,7 +450,6 @@ export async function applyCaseNotice(
     );
   }
 
-  // ── 12. O destino ────────────────────────────────────────────────────────
   const to = await deps.transporte.resolveDestino(orgId, channelLocal3, numberOfNotice);
   if (!to) {
     return await condena(deps, orgId, caseValue, delivery, "destino_invalido", null, nowLocal3);
@@ -645,12 +643,7 @@ async function condena(
   return skipped(`${status}:${codeLocal2}`);
 }
 
-// Adapter de produção — `AvisoDb` sobre o client de service role.
 
-/**
- * ⚠️ TODA consulta filtra `organization_id` À MÃO. O client é o de service
- * role, que BYPASSA a RLS:
- */
 const CASE_STATUS_TO_DB: Record<string, string> = { pendente: "pending", enviado: "sent", falhou: "failed", cancelado: "cancelled" };
 const CASE_STATUS_FROM_DB: Record<string, string> = { pending: "pendente", sent: "enviado", failed: "falhou", cancelled: "cancelado" };
 const CASE_ERR_TO_DB: Record<string, string> = {
@@ -727,8 +720,6 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
         .eq("organization_id", orgId)
         .eq("id", contactId)
         .maybeSingle();
-      // Falha ABERTA na informação: não saber se o contato foi anonimizado não
-      // pode virar "foi".
       if (error) throw new Error(error.message);
       return Boolean((data as { is_anonymized?: boolean } | null)?.is_anonymized);
     },
@@ -866,8 +857,6 @@ export function createSupabaseNoticeDb(admin: SupabaseClient): NoticeDb {
     async destinoEhDaPropriaOrganizacao(orgId, phoneLocal3) {
       const variants = phoneLookupVariants(phoneLocal3).map((v) => v.replace(/\D/g, ""));
       if (variants.length === 0) return false;
-      // ⚠️ `organization_id` filtrado À MÃO: o client é o de service role, que
-      // BYPASSA a RLS. A organização vem da linha do `event_log`.
       const { data, error } = await admin
         .from("channel_sessions")
         .select("id, phone_number")

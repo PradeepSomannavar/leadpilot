@@ -21,7 +21,6 @@ export async function applyInvitation(params: {
 
   const admin = createAdminClient();
 
-  // Convite REVOGADO na tela de Equipe. Sem linha, segue — ver o cabeçalho.
   const { data: invitationRow } = await admin
     .from("team_invites")
     .select("revoked_at")
@@ -46,8 +45,6 @@ export async function applyInvitation(params: {
   if (error) {
     return {
       ok: false,
-      // 42501 é a recusa da própria função (convite revogado ou posterior à
-      // revogação) — não é falha de infraestrutura e não merece 500. …
       motivo:
         error.code === "42501"
           ? "invalid_or_expired"

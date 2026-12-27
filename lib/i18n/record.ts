@@ -3,7 +3,6 @@
 export type LanguageLevel = "em_construcao" | "telas_principais" | "completo";
 
 export interface RegisteredLanguage {
-  /** O que se grava em `user_metadata.locale` e `organizations.locale`. */
   readonly codigo: string;
 
   readonly nomeNativo: string;

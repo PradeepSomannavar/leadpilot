@@ -49,7 +49,6 @@ export async function generateDraftReply(
 
 
   if (!ctx.ok) return { ok: false, reason: 'error' };
-  // Bloqueio/anonimização é decisão de conformidade: não sugerir resposta.
   if (ctx.context.contact.is_blocked || ctx.lgpd.isAnonymized) {
     return { ok: false, reason: 'blocked' };
   }

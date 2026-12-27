@@ -1,12 +1,7 @@
-/**
- * Transcrição via ElevenLabs Scribe — a segunda opção do menu de
- * `transcricao_de_audio` (ver `lib/ai/points/record.ts`).
- */
 import { extFor, type TranscriptionProvider } from "./transcription";
 
 export interface ElevenLabsTranscriptionCreds {
   apiKey: string;
-  /** Default `scribe_v1` — o mesmo id que `registro.ts` declara no menu. */
   model?: string;
 }
 
@@ -33,7 +28,6 @@ export function elevenLabsTranscriptionProvider(
         body: form,
       });
       if (!res.ok) throw new Error(`transcription_${res.status}`);
-      // O Scribe devolve diarização (`words[].speaker_id`) junto do texto. O
       // MVP descarta:
       const json = (await res.json()) as { text?: string };
       return json.text ?? "";

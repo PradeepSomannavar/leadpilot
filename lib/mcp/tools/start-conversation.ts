@@ -16,7 +16,6 @@ import type { McpToolDefinition } from "../types";
 const ENDPOINT_TAG = "mcp:crm_start_conversation_and_send";
 
 const inputShape = {
-  /** O ganho central desta tool: quem chama ESCOLHE o canal, sem auto-seleção. */
   channel_session_id: z
     .string()
     .uuid()
@@ -61,8 +60,6 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
       throw new Error("Informe contact_id ou phone_number.");
     }
 
-    // A mensagem é validada ANTES de abrir: depois de aberta, um corpo
-    // inválido deixaria nascer uma conversa vazia.
     const messageLocal = sendMessageSchema.parse({
       conversation_id: "00000000-0000-0000-0000-000000000000",
       type: input.type,
@@ -71,8 +68,6 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
       media_mime: input.media_mime,
     });
 
-    // Abrir conversa com pessoal é escrita para fora da operação (spec 21,
-    // etapa 12):
     let candidate: string | null = input.contact_id ?? null;
     if (!candidate && input.phone_number?.trim()) {
       const found = await findContactByPhone(
@@ -124,7 +119,6 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
       }
     }
 
-    // Freio anti-ban do número (#1491): aplicar ANTES de criar ou reabrir a conversa.
     const pacing = await paceDeps(createAdminClient());
     const reserved = await holdSendByToken(pacing, {
       organizationId: ctx.organizationId,
@@ -132,8 +126,6 @@ export const crmStartConversationAndSend: McpToolDefinition<typeof inputShape> =
       requestId: ctx.requestId,
     });
 
-    // Referencia a mesma origem autorizada que `open-with-contact` usa —
-    // fn_service_begin decide reaproveitar a conversa aberta ou criar uma.
     const opened = await openSharedContactConversation(ctx.supabase, ctx.organizationId, {
       channel_session_id: input.channel_session_id,
       contact_id: input.contact_id,

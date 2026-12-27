@@ -17,7 +17,6 @@ export interface GoogleAdsApp {
   redirectUri: string;
 }
 
-/** A URL para onde mandamos o admin da organização autorizar a conta de Ads. */
 export function buildConsentUrl(
   app: GoogleAdsApp,
   options: {
@@ -48,7 +47,6 @@ export function buildConsentUrl(
           ? `${DATA_MANAGER_SCOPE} ${REQUIRED_SCOPE}`
           : DATA_MANAGER_SCOPE
         : REQUIRED_SCOPE,
-    // Sem `offline` não vem refresh_token nenhum; sem `consent` ele some na
 
     access_type: "offline",
     prompt: "consent",
@@ -60,10 +58,8 @@ export function buildConsentUrl(
 
 export interface GoogleAdsToken {
   access_token: string;
-  /** `null` quando a resposta não trouxe — ver `fundirTokens`. */
   refresh_token: string | null;
   token_type: string;
-  /** Instante absoluto, ISO-8601. Nunca o `expires_in` relativo. */
   expira_em: string;
 }
 
@@ -77,7 +73,6 @@ function text(v: unknown): string | null {
   return typeof v === "string" && v.trim() ? v.trim() : null;
 }
 
-/** Lê a resposta do endpoint de token — mesma disciplina do irmão: nunca lança. */
 export function readTokenResponse(raw: unknown, options: { agora: Date }): TokenRead {
   if (typeof raw !== "object" || raw === null) {
     return {
@@ -123,10 +118,6 @@ export function readTokenResponse(raw: unknown, options: { agora: Date }): Token
   };
 }
 
-/**
- * Escreve o token novo por cima do velho SEM perder o `refresh_token` — mesma
- * armadilha 2 do irmão da Agenda.
- */
 export function mergeTokens(
   current: GoogleAdsToken | null | undefined,
   newValue: GoogleAdsToken,

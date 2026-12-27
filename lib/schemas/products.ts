@@ -78,7 +78,6 @@ export const productCreateSchema = z.object({
   quantidade: z.number().int().min(0).default(0),
   ativo: z.boolean().default(true),
   imagem_url: z.string().trim().url().max(2000).optional(),
-  /** As URLs das fotos, na ordem da capa (ver `fotos` acima). */
     fotos: photos.optional(),
 });
 

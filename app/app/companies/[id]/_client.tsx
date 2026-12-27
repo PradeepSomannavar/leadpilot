@@ -424,7 +424,6 @@ export function CompanyDetailClient({ id }: Props) {
                         ))}
                         {recordEmail ? (
                           // Not yet a contact: opens the person's record, where
-                          // "Juntar ao contato" moves it to their phone.
                           <li>
                             <Link
                               href={`/app/people/${person.id}`}

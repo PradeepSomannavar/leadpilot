@@ -23,8 +23,6 @@ function formatDate(iso: string | null, idioma: string): string {
   }).format(new Date(iso));
 }
 
-// Vocabulário real de `tenant_integrations.status` (CHECK no schema). A tela
-// comparava com "active", que não existe nele:
 export const NUVEMSHOP_LABEL: Record<string, string> = {
   connecting: "Connecting",
   healthy: "Connected",
@@ -76,7 +74,6 @@ interface TenantOverviewProps {
   organization: TenantOrganization;
   counts: TenantCounts;
   integrations: TenantIntegrations;
-  /** Chave `cobranca` ligada: o card Cobrança mostra plano e "Rótulo antigo"; o badge daqui some (spec §9). */
   cobrancaLigada?: boolean;
 }
 
@@ -88,8 +85,6 @@ export function TenantOverview({ organization, counts, integrations, cobrancaLig
   const plan = (organization.settings as { plan?: string } | null)?.plan ?? "—";
 
   const nuvemshopStatus = integrations.nuvemshop_status;
-  // Valor fora do vocabulário conhecido continua aparecendo cru de propósito:
-  // esconder um estado que a tela não sabe nomear é pior que mostrá-lo.
   const nuvemshopLabel = nuvemshopStatus
     ? t(NUVEMSHOP_LABEL[nuvemshopStatus] ?? nuvemshopStatus)
     : t("Not integrated");

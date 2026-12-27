@@ -39,10 +39,6 @@ export function isChannelInTestMode(access: ChannelAiAccess | null): boolean {
 
 export function decideTestModeNotice(input: {
   acesso: ChannelAiAccess | null;
-  /**
-   * Os números autorizados, quando a tela TEM permissão para lê-los. Ausente ou
-   * `null` = não lidos — aí não se afirma que o número está fora da lista.
-   */
   numerosDeTeste?: readonly string[] | null;
 
   numeroEmTeste?: string | null;

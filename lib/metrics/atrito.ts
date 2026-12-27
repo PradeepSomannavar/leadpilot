@@ -59,7 +59,6 @@ export interface Pair {
   titulo: string;
 
   eficiencia: Measurement;
-  /** O custo disso. Nunca vazio — o teste reprova. */
   danos: Measurement[];
 }
 
@@ -260,7 +259,6 @@ export function buildPairs(
               : t("The p90 is the experience of those who wait longest — the median hides it."),
         },
 
-        // vazamento que a doutrina inteira combate — e vazamento que ninguém vê …
         {
           chave: "demandas_sem_proximo_passo",
           rotulo: t("Open cases with no next step"),
@@ -326,7 +324,6 @@ export function buildPairs(
   ];
 }
 
-/** Formatação para tela. `null` é "—" — nunca "0". */
 export function formatMeasurement(m: Measurement): string {
   if (m.valor === null || !Number.isFinite(m.valor)) return "—";
   switch (m.unidade) {

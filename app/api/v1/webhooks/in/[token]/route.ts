@@ -60,7 +60,6 @@ interface RouteCtx {
 const RATE_LIMIT_PER_MIN = 60;
 
 // ponytail: mirrors the default phone aliases in lib/webhooks/inbound.ts —
-// duplicated (not exported there) only so the route can flag a phone-looking …
 const PHONE_ALIASES_FOR_LOGGING = ["phone", "telefone", "whatsapp", "celular", "phone_number", "tel"];
 
 function findRawPhoneIfUnnormalized(payload: Record<string, unknown>, fieldMap: FieldMap): string | null {
@@ -338,7 +337,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
   };
 
   const fieldMap = (source.field_map ?? {}) as FieldMap;
-  // external_id is not lead data — it leaves the payload before the mapping so it
   // does not become a custom_field (the receipt log above keeps the original). …
   const { external_id: _reservedExternalId, stage: _reservedStage, ...payloadForMapping } = payload;
   /** What the submission asked for in stage, read from the RAW body. */
@@ -588,8 +586,6 @@ export async function POST(req: NextRequest, ctx: RouteCtx): Promise<NextRespons
       });
       return false;
     }
-    // `null` = the contact already had a value and the `is(coluna, null)` guard matched
-    // no rows. There was no transition, so there is no event to emit.
     return Boolean(saved);
   };
 

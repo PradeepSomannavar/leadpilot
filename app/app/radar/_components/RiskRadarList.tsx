@@ -40,10 +40,6 @@ function followupWhen(iso: string, t: (texto: string) => string): string {
   return `${t("in")} ${Math.round(hours / 24)}d`;
 }
 
-/**
- * #2035 (Parte 1) — o destino do item "demanda aberta sem próximo passo".
- * Com conversa, abre a conversa VIGENTE da demanda no inbox;
- */
 export function requestWithoutNextStepDestination(demanda: {
   conversation_id: string | null;
   contact_id: string;
@@ -66,8 +62,6 @@ export function RiskRadarList() {
     );
   }
 
-  // O vazio só é vazio se as TRÊS listas estiverem vazias. Sem esta condição,
-  // uma organização com proposta vencida sem retomada e nenhum lead frio …
   const semPasso = data?.sem_proximo_passo ?? [];
   const vencidas = data?.propostas_vencidas_sem_retomada ?? [];
   const esperandoRevisao = data?.propostas_esperando_revisao ?? [];
@@ -214,8 +208,6 @@ export function RiskRadarList() {
 function RadarRow({ lead }: { lead: AtRiskLead }) {
   const t = useT();
   const meta = RISK_META[lead.risk as Exclude<RiskBucket, "em_dia">] ?? RISK_META.em_risco;
-  // Sem conversa não há inbox para abrir: o destino é o QUADRO do funil onde o
-  // negócio está — e com o `?lead=` junto, porque sem ele o board abre no funil …
   const href = lead.conversation_id
     ? `/app/inbox?id=${lead.conversation_id}`
     : `/app/pipelines/${lead.pipeline_id}?lead=${lead.id}`;
@@ -223,8 +215,6 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
   const claim = useClaimConversation();
   const qc = useQueryClient();
 
-  // Dono do NEGÓCIO — humano OU agente (0070). Antes desta linha o radar lia só
-  // `owner_user_id`, então um lead que a IA trabalha há dezenas de turnos aparecia …
   const dono =
     lead.owner_kind === "ai"
       ? `${t("Agent:")} ${lead.owner_agent_name ?? t("no name")}`
@@ -234,8 +224,6 @@ function RadarRow({ lead }: { lead: AtRiskLead }) {
           ? t("Assistant in the conversation")
           : t("No owner");
 
-  // "Assumir" é tirar da IA e trazer para si: continua valendo enquanto não há
-  // dono HUMANO — dono agente não bloqueia o handoff, é justamente o caso dele.
   const ownedByHuman = Boolean(lead.owner_user_id) || lead.assignee_kind === "user";
   const canClaim = Boolean(lead.conversation_id) && !ownedByHuman;
 

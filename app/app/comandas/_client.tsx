@@ -353,7 +353,6 @@ function ItemForm({
   // The description follows the selected service and remains editable:
             const selected = serviceTypes.find((x) => x.id === e.target.value);
             if (selected?.name) setDescription(selected.name);
-    // The default price is a SEED, so it only fills in when present and
     // does not overwrite anything someone has already entered:
             if (selected?.default_price_cents != null && price.trim() === "") {
               setPrice((selected.default_price_cents / 100).toFixed(2));

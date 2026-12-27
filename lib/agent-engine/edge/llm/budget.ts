@@ -49,7 +49,6 @@ export type BudgetKey = 'on' | 'avisar' | 'off';
 
 
 export type ReasonToProceed =
-  /** `enforcement_mode = 'off'`: a organização nunca ligou a proteção. */
   | 'modo_desligado'
   /** `AI_BUDGET_ENFORCEMENT=off`: kill switch do operador da instalação. */
   | 'chave_de_emergencia'

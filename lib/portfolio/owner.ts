@@ -19,10 +19,6 @@ export interface ContactPortfolio {
 export const NO_PORTFOLIO: ContactPortfolio = { dono: null, qualificado: false };
 
 
-/**
- * Lê a carteira do contato. `admin` é service-role: o `organization_id` do
- * chamador é obrigatório nos dois `.eq` (RLS não segura nada aqui).
- */
 export async function contactPortfolio(
   admin: SupabaseClient,
   organizationId: string,

@@ -80,7 +80,6 @@ export function validateProposal(p: PipelineProposal): ProposalResult {
   }
 
 
-  // nenhum negócio deste tenant consegue ser fechado.
   if (!p.etapas.some((e) => e.passo === "won")) {
     errors.push("The column where the deal is closed is missing.");
   }

@@ -17,10 +17,6 @@ interface CommonTaskFields {
   primitiva: "score" | "choice" | "noul";
 
   alcance: Scope;
-  /**
-   * A camada de segurança que ela ACOMPANHA, quando há uma: desligada para a
-   * organização, o turno não pergunta nem à IA de sempre nem ao Jev, e a tarefa …
-   */
   camada?: SemanticLayer;
 
   rotulo: string;

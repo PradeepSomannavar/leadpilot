@@ -25,17 +25,9 @@ export const OauthMetadataSchema = z.object({
   escopos_suportados: z.array(z.string()).default([]),
 
   cliente_dinamico: z.boolean().default(false),
-  /**
-   * `token_endpoint_auth_methods_supported` do AS. `["none"]` = só cliente
-   * público: o Deskcomm nunca manda segredo, mesmo que haja um gravado.
-   */
   metodos_no_token: z.array(z.string()).optional(),
 
   descoberto_em: z.string(),
-  /**
-   * O que um turno com token de contato já viu o servidor anunciar (só nome,
-   * descrição e `readOnlyHint` — nunca dado).
-   */
   ferramentas_vistas: z
     .array(z.object({ name: z.string(), description: z.string().optional(), somenteLeitura: z.boolean().optional() }))
     .max(200)
@@ -43,7 +35,6 @@ export const OauthMetadataSchema = z.object({
 });
 export type OauthMetadata = z.infer<typeof OauthMetadataSchema>;
 
-/** O servidor como o runtime e a tela o entendem (sem segredo). */
 export interface AgentServer {
   id: string;
   organizationId: string;
@@ -62,7 +53,6 @@ export interface AgentServer {
   ativo: boolean;
 }
 
-/** O mesmo servidor com os segredos abertos — só para quem vai falar com ele. */
 export interface AgentServerWithSecret extends AgentServer {
   chave: string | null;
   oauthClientSecret: string | null;
@@ -99,16 +89,11 @@ export function readServerRow(row: Record<string, unknown>): AgentServerWithSecr
   };
 }
 
-/** Tira os segredos — o que pode ir para a tela, para o log e para a auditoria. */
 export function withoutSecret(s: AgentServerWithSecret): AgentServer {
   const { chave: _key, oauthClientSecret: _secret, ...rest } = s;
   return rest;
 }
 
-/**
- * Os servidores de UM agente. Nunca lança: erro de leitura é `[]` (o turno
- * segue com o catálogo compilado) com o motivo no log.
- */
 export async function readAgentServers(
   supabase: SupabaseClient,
   organizationId: string,
@@ -136,7 +121,6 @@ export async function readAgentServers(
     .filter((s): s is AgentServerWithSecret => s !== null);
 }
 
-/** Um servidor pelo id, sempre dentro da organização dada. */
 export async function readServer(
   supabase: SupabaseClient,
   organizationId: string,
@@ -182,7 +166,6 @@ export function accessToolName(slug: string): string {
 
 const scope = z.string().trim().regex(/^[\x21\x23-\x5B\x5D-\x7E]{1,128}$/, "invalid scope");
 
-/** O que a action de cadastro recebe. `chave`/`clientSecret` vazios = manter o atual. */
 export const ServerInputSchema = z
   .object({
     nome: z.string().trim().min(1).max(80),
@@ -203,7 +186,6 @@ export const ServerInputSchema = z
   });
 export type ServerInput = z.infer<typeof ServerInputSchema>;
 
-/** O endereço é seguro para cadastrar? Mesma régua do servidor da organização: */
 export function checkServerEndpoint(endpoint: string): void {
   let url: URL;
   try {

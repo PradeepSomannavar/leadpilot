@@ -107,7 +107,6 @@ export function buildInstalled({
     publisher: item.publisher,
     name: item.name,
     version: item.version,
-    // O contrato v1 só admite esta permissão, na admissão do catálogo e no parser.
     permissions: ["navigation.tasks"] as ExtensionManifest["permissions"],
     enabled: binding?.enabled ?? false,
     revision: binding?.revision ?? 0,

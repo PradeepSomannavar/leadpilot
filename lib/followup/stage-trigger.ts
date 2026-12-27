@@ -170,7 +170,6 @@ export async function applyStageTrigger(
       version_id: pointer.active_version_id,
       contact_id: contactId,
       current_node_id: inOfTrigger.id,
-      // `next_eval_at` NÃO vai: o default do banco decide. Ver o comentário na
       // interface e a migration 0147.
       agent_id: agentId,
     });
@@ -182,8 +181,6 @@ export async function applyStageTrigger(
     summary.enrolled++;
 
     if (id) {
-      // A proveniência é o que faz a fila conseguir responder "por que este
-      // contato está aqui?". Chave idempotente pela linha do event_log:
       await deps.db.insereEventoDoEnrollment({
         organization_id: row.organization_id,
         enrollment_id: id,
@@ -203,7 +200,6 @@ export async function applyStageTrigger(
   return summary;
 }
 
-// Adapter de produção — `GatilhoEtapaDb` sobre o client service-role real.
 
 export function createSupabaseStageTriggerDb(admin: SupabaseClient): StageTriggerDb {
   return {
@@ -280,8 +276,6 @@ export function createSupabaseStageTriggerDb(admin: SupabaseClient): StageTrigge
 
     async insereEventoDoEnrollment(eventLocal) {
       const { error } = await admin.from("followup_enrollment_events").insert(eventLocal);
-      // 23505 aqui é o índice de idempotência (re-drain do mesmo evento):
-      // caminho normal, não erro.
       if (error && error.code !== "23505") throw new Error(error.message);
     },
   };

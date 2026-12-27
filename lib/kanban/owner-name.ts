@@ -22,7 +22,6 @@ async function teamMember(
   organizationId: string,
   ids: string[],
 ): Promise<Map<string, boolean> | null> {
-  // `organization_id` filtrado À MÃO: o admin bypassa a RLS.
   const { data, error } = await admin
     .from("user_organizations")
     .select("user_id, revoked_at")

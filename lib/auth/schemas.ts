@@ -76,8 +76,6 @@ export const resetPasswordSchema = z
   .object({
     password: strongPasswordSchema,
     password_confirm: z.string(),
-    // Código TOTP: só exigido quando a conta tem MFA (a sessão de recovery é
-    // AAL1 e o GoTrue pede AAL2 para trocar a senha). Opcional no schema;
     mfa_code: z.string().optional(),
   })
   .refine((v) => v.password === v.password_confirm, {

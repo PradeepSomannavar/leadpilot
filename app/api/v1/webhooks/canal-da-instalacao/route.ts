@@ -1,7 +1,3 @@
-/**
- * POST /api/v1/webhooks/canal-da-instalacao — the entry of the installation's SINGLE
- * webhook, through which the events of ALL connected numbers arrive with one …
- */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 

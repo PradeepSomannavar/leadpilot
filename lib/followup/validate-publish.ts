@@ -64,10 +64,6 @@ export type PublishValidationError = {
   branch_id?: string;
 };
 
-/**
- * AVISOS DE SEGURANÇA DA PUBLICAÇÃO — o que não reprova, mas quem publica
- * precisa ler antes de clicar.
- */
 export const PUBLISH_WARNING_CODES = [
 
   'silencio_sem_teto',
@@ -309,8 +305,8 @@ export const COUNTS_TOWARD_CAP: Record<NodeType, boolean> = {
   condition: false, // decide o caminho
   repeat: false, // conta as voltas
   internal_task: false,
-  move_lead: false, // move o card no funil
-  edit_lead_tag: false, // grava tag no lead
+  move_lead: false, 
+  edit_lead_tag: false, 
   end: false, // desfecho
 };
 

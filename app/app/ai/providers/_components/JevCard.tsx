@@ -62,7 +62,6 @@ export interface JevData {
     decisoes: number;
     /** `null` when no measurement has a known price. */
     custo_cents: number | null;
-    /** Some measurements came from versions without a table price, so the sum is partial. */
     custo_incompleto: boolean;
     latencia_media_ms: number | null;
     reservas: number;
@@ -85,10 +84,6 @@ export interface JevData {
    * directly or through OpenRouter.
    */
   origem?: JevSource;
-  /**
-   * What the organization already has in OpenRouter, so the card can offer
-   * REUSE instead of requiring a separate TypeSafe key.
-   */
   openrouter?: { disponivel: boolean; rotulo: string | null };
   pode_editar: boolean;
 }

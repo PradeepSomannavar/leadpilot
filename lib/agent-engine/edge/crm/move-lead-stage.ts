@@ -171,7 +171,6 @@ export async function mirrorLeadStageToCrm(
     leadId: string;
     toStage: LeadStage;
     reason?: string;
-    /** Funis autorizados na versão publicada; ausente só no caminho legado. */
     pipelineIds?: readonly string[];
   },
   deps: Deps = {},

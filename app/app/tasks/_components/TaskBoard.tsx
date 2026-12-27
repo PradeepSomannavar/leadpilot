@@ -32,7 +32,6 @@ import { PRIORITY_COLOR, STATUS_COLOR, URGENCY_STYLE } from "./priority-style";
 
 const SEM_SETOR: ReadonlyMap<string, Sector> = new Map();
 
-/** O QUADRO DE TAREFAS (#4028) — as quatro situações como colunas. */
 export function TaskBoard({
   podeEditar,
   filtros,
@@ -40,12 +39,7 @@ export function TaskBoard({
   setorDoResponsavel = SEM_SETOR,
 }: {
   podeEditar: boolean;
-  /**
-   * O setor de cada responsável, para o chip da tarefa. Quem monta é a tela de
-   * Tarefas, que já busca setores e equipe — e só com o módulo opcional ligado …
-   */
   setorDoResponsavel?: ReadonlyMap<string, Sector>;
-  /** Os filtros da tela (responsável e funil). A situação NÃO entra: as colunas são as situações. */
   filtros: TaskFilters;
   aoEditar: (tarefa: Task) => void;
 }) {
@@ -60,7 +54,6 @@ export function TaskBoard({
   const nomes = new Map((membros.data ?? []).map((m) => [m.user_id, m.full_name]));
 
 
-  /** O CARTÃO JÁ MUDOU DE COLUNA, mesmo antes de o servidor responder. */
   const [movidas, setMovidas] = useState<
     Record<string, { de: TaskStatus; para: TaskStatus }>
   >({});
@@ -71,21 +64,15 @@ export function TaskBoard({
   }
 
   function aoSoltar(resultado: DropResult): void {
-    // A tela não convida quem só lê ao gesto que a rota vai recusar — mas o
-    // guarda fica aqui também, porque `isDragDisabled` é cortesia, não …
     if (!podeEditar) return;
 
     const destino = resultado.destination;
     if (!destino) return;
     if (destino.droppableId === resultado.source.droppableId) return;
-    // "Sem situação" não é valor de banco: é o balde do que não casa com
-    // nenhuma coluna. Soltar ali não teria o que gravar.
     if (destino.droppableId === NO_STATUS_COLUMN) return;
 
     const para = destino.droppableId as TaskStatus;
     const id = resultado.draggableId;
-    // `de` é a situação GRAVADA (não a que a tela mostra): é ela que a regra
-    // de `situacaoEmVigor` compara com o dado carregado.
     const de = tarefas.find((c) => c.id === id)?.status;
     if (!de) return;
 
@@ -96,10 +83,7 @@ export function TaskBoard({
         return proximo;
       });
     setMovidas((atual) => ({ ...atual, [id]: { de, para } }));
-    // Deu certo: a sobreposição sai (o porquê está no cabeçalho de `movidas`).
     void editarTarefa(id, { status: para }).then(soltarSobreposicao, (erro) => {
-      // A escrita falhou: o cartão VOLTA para onde estava, e o motivo aparece.
-      // Deixá-lo na coluna nova seria a tela mentindo sobre o que está gravado.
       soltarSobreposicao();
       showApiError(erro);
     });

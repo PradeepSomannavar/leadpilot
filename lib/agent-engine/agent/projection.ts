@@ -16,10 +16,6 @@ export interface ProjectedMessage {
 
   anexo?: string;
 
-  /**
-   * #2729 — quem escreveu, num GRUPO. Nome e telefone FICAM: são dados da pessoa
-   * e é a allowlist que os deixa passar (a linha é "dado da pessoa fica"). …
-   */
   quem?: string;
 }
 
@@ -47,10 +43,6 @@ const LABEL_STATUS_PROPOSAL: Record<string, string> = {
   cancelada: 'cancelada',
 };
 
-/**
- * `is_blocked` NÃO entra, e não é esquecimento: quando ele é `true` o turno sequer
- * chega ao modelo (o gate `stop` barra antes), então o campo só poderia informar o …
- */
 export function projectContext(ctx: LeadContext): ProjectedContext {
   return {
     contato: {
@@ -82,7 +74,6 @@ export function projectContext(ctx: LeadContext): ProjectedContext {
           },
     mensagens: ctx.messages.map((m) => {
       const base: ProjectedMessage = {
-        // 'inbound'/'outbound' é vocabulário de sistema e já apareceu parafraseado
 
         de: m.direction === 'inbound' ? 'cliente' : 'nós',
 
@@ -105,7 +96,6 @@ export function projectContext(ctx: LeadContext): ProjectedContext {
 const TRANSLATION_OF_ERROR: ReadonlyArray<{ quando: RegExp; vira: string }> = [
   {
 
-    // O vazamento medido, literal (RELATORIO da medição, cenário 7).
     quando: /unsafe_url|https_required/i,
     vira: 'the address set for this integration doesn\'t use a secure connection',
   },
@@ -128,7 +118,6 @@ export function translateRawError(texto: string): string {
 
 
 export function projectToolResult(value: unknown, keyParent?: string): unknown {
-  // A tradução só alcança texto que é ERRO — e a restrição custou um bug para ser
 
   if (typeof value === 'string') {
     return keyParent !== undefined && keyOfError(keyParent) ? translateRawError(value) : value;

@@ -107,7 +107,6 @@ export async function installationValue(key: string): Promise<InstallationValue>
   return resolver(row ? plaintext(row) : null, ofEnvironment(key));
 }
 
-/** O estado de uma chave para a tela — sem nunca devolver segredo. */
 export async function screenState(
   key: string,
   isSecret: boolean,

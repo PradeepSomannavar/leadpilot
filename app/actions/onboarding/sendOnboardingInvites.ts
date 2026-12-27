@@ -19,8 +19,6 @@ export type SendInvitesResult =
       ok: true;
       sent: number;
       failed: number;
-      /** Invitations whose email was NOT sent (e.g., no transport configured) — the
-       * acceptance link is returned so the admin can send it manually. */
       undelivered?: { email: string; accept_url: string }[];
     }
   | { ok: false; error: "auth_required" | "no_active_org" | "invalid_input"; details?: unknown };
@@ -65,7 +63,6 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
   const requestId = randomUUID();
   const inviterName = ctx.fullName ?? ctx.email ?? "A colleague";
   // Same fallback as the canonical route: without the service role there is
-  // nowhere to save the row, so issue a token-only invitation instead of throwing.
   const admin = isServiceRoleConfigured() ? createAdminClient() : null;
 
   let sent = 0;
@@ -113,7 +110,6 @@ export async function sendOnboardingInvites(payload: InvitePayload): Promise<Sen
   });
 
   // Email failed (e.g., a VPS without SMTP or Resend): do NOT silently redirect.
-  // Return the acceptance links so the admin can send them manually (same contract as …
   if (failed > 0) {
     return { ok: true, sent, failed, undelivered };
   }

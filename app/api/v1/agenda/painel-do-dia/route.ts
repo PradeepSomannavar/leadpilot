@@ -1,4 +1,3 @@
-/** GET /api/v1/agenda/painel-do-dia?dia=YYYY-MM-DD — the daily dashboard, READ ONLY. */
 import { randomUUID } from "node:crypto";
 
 import type { NextRequest } from "next/server";

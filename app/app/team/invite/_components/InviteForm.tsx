@@ -67,8 +67,6 @@ export function InviteForm() {
       );
       setEmailsRaw("");
     } catch (err) {
-      // showApiError já mostrou o toast. O limite do plano FICA na tela: a frase
-      // (já no idioma de quem clicou) é a saída — remover alguém ou pedir a troca.
       if (err instanceof ApiError && err.code === "plan_limit_reached") setLimiteDoPlano(err.message);
     }
   };

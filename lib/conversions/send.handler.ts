@@ -54,7 +54,6 @@ export async function processConversion(
 
   const admin = createAdminClient();
 
-  // ⚠️ Filtro de organização junto do id: o client é service-role e bypassa RLS.
   const { data, error } = await admin
     .from("crm_leads")
     .select("id, status, value_cents, currency, closed_at, contact_id")

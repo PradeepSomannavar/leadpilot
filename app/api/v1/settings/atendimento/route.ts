@@ -15,10 +15,6 @@ import {
   DEFAULT_QUESTION_TEXT,
 } from "@/lib/customer-service/satisfaction";
 
-/**
- * GET/PATCH /api/v1/settings/atendimento — toggles the satisfaction
- * survey (#4023).
- */
 
 export const dynamic = "force-dynamic";
 

@@ -609,7 +609,6 @@ export async function revertToVersionAction(
     quemPublicou: { actorUserId: authUser.id, requestId },
   });
   if (!result.ok) {
-        // Rollback: removes the orphan draft so it does not leave litter (the draft only exists
     // as a vehicle for the publish; without a publish, it has no reason to be).
         // as a vehicle for the publish; without a publish, it has no reason to be).
     await admin
@@ -688,7 +687,6 @@ export async function createMcpAgentAction(
   const requestId = randomUUID();
   const admin = createAdminClient();
 
-    // Before the first write: refused here, so no orphan agent is left behind.
   const escopo = await validateVersionScope(admin, activeOrg.orgId, parsed.data.version);
   if (!escopo.ok) {
     return { ok: false, error: scopeCode(escopo), message: scopeMessage(escopo) };

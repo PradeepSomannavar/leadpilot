@@ -8,21 +8,15 @@ import { outputBranding } from "@/lib/branding/exit";
 import { translate } from "@/lib/i18n/dicionario";
 import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 
-// A imagem distribuída é construída sem a marca da instalação. Uma função
-// async, sozinha, ainda pode ser prerenderizada com o nome de fallback do build.
 export const dynamic = "force-dynamic";
 
 export default async function manifest(): Promise<MetadataRoute.Manifest> {
   const marca = await outputBranding(null);
   const linha = await installationBranding();
   const versao = iconSuffix(linha?.favicon_path);
-  // A entrada clara da mesma régua da barra do navegador: o manifest não aceita
-  // media query, então não há como declarar o tema escuro aqui.
   const cor = browserBarColors(PRODUCT_SCALE)[0]?.color;
-  // A instalação não tem idioma próprio: o do aparelho que pede (Accept-Language).
   const idioma = await visitorLanguage(null);
   return {
-    // Igual ao start_url de sempre: quem já instalou mantém o mesmo app.
     id: "/app",
     name: marca.nome,
     short_name: marca.nome,

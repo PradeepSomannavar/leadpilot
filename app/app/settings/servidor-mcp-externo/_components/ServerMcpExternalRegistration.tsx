@@ -1,6 +1,5 @@
 "use client";
 
-/** A porta que faltava para o cadastro do servidor MCP externo (#2948). */
 import { useState, useTransition } from "react";
 
 import {
@@ -19,15 +18,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/hooks/i18n/useT";
 import { goToMfaChallenge } from "@/lib/auth/go-to-mfa-challenge";
 
-/** Todo motivo de recusa que as DUAS actions sabem devolver. */
 type CodigoDeRecusa =
   | Extract<McpServerRegistrationResult, { ok: false }>["error"]
   | Extract<ListResult, { ok: false }>["error"];
 
-/**
- * A frase de CADA recusa, em português — a chave de tradução é o próprio texto
- * (`lib/i18n/dicionario.ts`).
- */
 export const REJECTION_MESSAGE: Record<CodigoDeRecusa, string> = {
   unauthenticated: "Your session expired. Sign in again to continue.",
   forbidden_role: "Only the installation owner registers this company's external server.",
@@ -53,22 +47,15 @@ export function ExternalMcpServerRegistration({ liberadasIniciais = "" }: { libe
   const t = useT();
   const [endpoint, setEndpoint] = useState("");
   const [chave, setChave] = useState("");
-  /**
-   * As ESCRITAS liberadas (#4445) para a conexão do servidor compartilhado, uma
-   * por linha. Abre com a lista JÁ GRAVADA:
-   */
   const [liberadasConexao, setLiberadasConexao] = useState(liberadasIniciais);
   const [erro, setErro] = useState<string | null>(null);
-  /** O desfecho que deu certo (salvou, testou ou removeu). */
   const [aviso, setAviso] = useState<string | null>(null);
-  /** Os quatro últimos caracteres — SÓ existem logo depois de salvar. */
   const [chaveCriada, setChaveCriada] = useState<string | null>(null);
   const [teste, setTeste] = useState<{ host: string; ferramentas: readonly FerramentaAnunciada[] } | null>(
     null,
   );
   const [pendente, iniciar] = useTransition();
 
-  /** A recusa em frase; a do código leva ao desafio, que entrar de novo não traria. */
   function recusar(codigo: CodigoDeRecusa) {
     if (codigo === "mfa_required") goToMfaChallenge();
     setErro(t(REJECTION_MESSAGE[codigo]));
@@ -84,8 +71,6 @@ export function ExternalMcpServerRegistration({ liberadasIniciais = "" }: { libe
 
   function salvar() {
     limparRetrato();
-    // Endereço OU chave vazios são o contrato de APAGAR da action — "Salvar"
-    // com um dos dois em branco removeria o registro e anunciaria "salva". …
     if (endpoint.trim() === "" || chave.trim() === "") {
       setErro(t("Fill in the address and key to save. To delete the record, use Remove."));
       return;
@@ -100,8 +85,6 @@ export function ExternalMcpServerRegistration({ liberadasIniciais = "" }: { libe
         recusar(r.error);
         return;
       }
-      // A ÚNICA janela em que a chave é mostrada — e só o fim dela (ver o
-      // cabeçalho). O campo é limpo no mesmo passo:
       setChaveCriada(r.chaveUltimos4);
       setChave("");
       setAviso(t("Configuration saved. Test the connection to see what the server offers."));
@@ -111,8 +94,6 @@ export function ExternalMcpServerRegistration({ liberadasIniciais = "" }: { libe
   function remover() {
     limparRetrato();
     iniciar(async () => {
-      // Endereço vazio é o contrato de APAGAR da action — a mesma porta do
-      // salvar, com o mesmo gate de permissão e a mesma trilha de auditoria.
       const r = await setExternalMcpServer({ endpoint: "", chave: "" });
       if (!r.ok) {
         recusar(r.error);
@@ -120,8 +101,6 @@ export function ExternalMcpServerRegistration({ liberadasIniciais = "" }: { libe
       }
       setEndpoint("");
       setChave("");
-      // A liberação de escrita continua gravada (é decisão separada do
-      // cadastro): sem servidor registrado, ela não alcança nada.
       setAviso(t("External server removed. This company's AI can no longer reach the outside system."));
     });
   }

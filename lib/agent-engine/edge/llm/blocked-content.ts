@@ -1,4 +1,3 @@
-/** Falha do provedor, separada dos vetos locais; não altera sua proteção. */
 const REASONS = new Set(['PROHIBITED_CONTENT', 'SAFETY', 'BLOCKLIST', 'IMAGE_SAFETY', 'IMAGE_PROHIBITED_CONTENT', 'SPII', 'RECITATION']);
 
 export class LlmContentBlockedError extends Error {
@@ -10,7 +9,6 @@ export class LlmContentBlockedError extends Error {
   }
 }
 
-/** Lê só metadados conhecidos, sem expor corpo, prompt, chave ou erro cru. */
 export function identifyBlockedContent(err: unknown): LlmContentBlockedError | null {
   if (err instanceof LlmContentBlockedError) return err;
   if (!err || typeof err !== 'object') return null;

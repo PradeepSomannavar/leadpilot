@@ -42,7 +42,6 @@ function mapRpcRejection(error: { code?: string; message?: string } | null): Rej
   const rawMessage = error?.message ?? "";
   if (rawMessage.includes("carteira_permissao_negada")) {
     // This role cannot manage portfolios (`viewer`; the route already requires
-    // `agent`+, so this is a second safety net). Human agents do NOT reach this branch:
     return {
       status: 403,
       code: "carteira_permissao_negada",
@@ -51,7 +50,6 @@ function mapRpcRejection(error: { code?: string; message?: string } | null): Rej
   }
   if (rawMessage.includes("carteira_fora_da_posse")) {
     // The database function checked ownership and refused. Use the same message
-    // as the route so the human agent doesn't get two explanations for the …
     return {
       status: 403,
       code: "fora_da_posse",

@@ -221,8 +221,6 @@ export async function POST(req: NextRequest): Promise<Response> {
         { requestId },
       );
 
-    // 201, not `desfecho.status`: the effect of this route always ends in 201
-    // (the template creation) and that's the number the receipt stores, so the …
     return ok(outcome.resposta, { requestId, status: 201 });
   } catch {
     return fail("internal_error", "Error creating template.", 500, { requestId });

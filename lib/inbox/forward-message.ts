@@ -111,10 +111,6 @@ export function buildForwardingInput(
   return entry;
 }
 
-/**
- * Lê a mensagem de origem da organização. `404` quando não existe (ou é de
- * outra organização — o filtro por `organization_id` é o que separa os …
- */
 async function readSource(supabase: SB, ctx: HandlerCtx, messageId: string): Promise<SourceMessage> {
   const { data, error } = await supabase
     .from("messages")

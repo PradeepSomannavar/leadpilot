@@ -192,7 +192,6 @@ export function ToolPicker({ value: savedValue, onChange, disabled, ocultar: hid
   );
   const [advanced, setAdvanced] = React.useState(false);
 // `pacote` says WHERE the rejection occurred. The notice used to appear only at the top of the selector,
-// so someone clicking a package farther down (after scrolling) saw the switch …
   const [recusa, setRecusa] = React.useState<{ texto: string; pacote: ToolBundle | null } | null>(
     null,
   );

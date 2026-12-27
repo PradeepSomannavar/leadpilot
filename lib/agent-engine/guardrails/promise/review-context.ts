@@ -1,4 +1,3 @@
-/** Conversa informa pedido/perfil, nunca autoriza política da empresa. */
 export interface ReviewContext {
   mensagens: ReadonlyArray<{ papel: "cliente" | "atendente"; texto: string }>;
   resumo: string | null;

@@ -1,10 +1,6 @@
 import { TrackableLinks } from "./_linksTrackable";
 import { SubpageHeader } from "@/components/settings/SubScreenHeader";
 import { listLinks, linkMetrics } from "@/lib/ad-platforms/tracking/links";
-/**
- * Configurações → Conversões. Onde o dono do tráfego conecta a conta de anúncios
- * e vê quais vendas foram (ou não foram) reportadas de volta.
- */
 import { SiteScript } from "./_scriptDoSite";
 import { redirect } from "next/navigation";
 
@@ -63,7 +59,6 @@ import { listMetaRules } from "@/lib/conversions/meta-rules";
 export const metadata = { title: "Conversions" };
 export const dynamic = "force-dynamic";
 
-/** O que a volta do OAuth do Google Ads diz, traduzido — ver o callback. */
 const ERRO_DO_GOOGLE_EM_PORTUGUES: Record<string, string> = {
   cancelado: "You canceled the authorization on Google. Nothing was connected.",
   estado_invalido:
@@ -116,10 +111,7 @@ export default async function ConversionsPage({
     countSent(admin, activeOrg.orgId),
     readGoogleConnectionState(admin, activeOrg.orgId),
     readCaptureState(admin, "meta_ads_landing_pages", activeOrg.orgId),
-    // Os números conectados viram SUGESTÃO no formulário de captura. Falhar
-    // aqui não pode derrubar a tela inteira: sem sugestão, a pessoa digita.
     listSelectableChannels(admin, activeOrg.orgId).catch(() => null),
-    // O `slug` é o `[org]` da rota pública, e não está no `ActiveOrg`.
     admin
       .from("organizations")
       .select("slug, settings, meta_lead_birth_enabled_at")
@@ -133,12 +125,9 @@ export default async function ConversionsPage({
       .eq("is_won", false)
       .eq("is_lost", false)
       .order("position"),
-    // Falha na leitura das regras não derruba a tela: o editor some e o resto fica.
     listGoogleRules(admin, activeOrg.orgId).catch(() => null),
     listMetaRules(admin, activeOrg.orgId).catch(() => null),
   ]);
-  // O nome que a pessoa reconhece para cada evento de etapa, das duas
-  // plataformas — o Histórico e as pendências leem daqui.
   const nomePorEtapa = new Map((etapas.data ?? []).map((e) => [e.id, e.name]));
   const rotulosDeEtapa = [
     ...(regrasGoogle ?? []).map((r) => ({ eventName: r.eventName, label: r.label })),
@@ -153,14 +142,8 @@ export default async function ConversionsPage({
     meta_lead_birth_enabled_at?: unknown;
   } | null;
   const slug = linhaDaOrganizacao?.slug ?? null;
-  // Página / WABA gravadas pela tela (#2098) — a MESMA leitura que a credencial
-  // faz no caminho do envio, para a tela e o envio nunca divergirem.
   const identidadeMeta = metaIdentity(linhaDaOrganizacao?.settings);
-  // As regras de etapa da Meta têm dois destinos: a conexão direta OU a ponte
-  // do canal da conversa (a mesma chave da venda).
   const vendaPeloCanal = channelSalesEnabled(linhaDaOrganizacao?.settings);
-  // Etapas abertas agrupadas por funil, na ordem do funil; a primeira de cada
-  // funil é onde o lead nasce (a sugestão "Novo lead" do recomendado).
   const vistosOsFunis = new Set<string>();
   const etapasAbertas: OpenStage[] = (
     (etapas.data ?? []) as Array<{
@@ -183,8 +166,6 @@ export default async function ConversionsPage({
       vistosOsFunis.add(e.pipelineId);
       return { id: e.id, nome: e.nome, funil: e.funil, primeira };
     });
-  // As abas de leitura só consultam o que mostram: a de configuração não paga
-  // o histórico, e o histórico não paga o diagnóstico.
   const filtrosDoHistorico = readFilters(parametros);
   const historico =
     aba === "historico"
@@ -211,8 +192,6 @@ export default async function ConversionsPage({
   const metricas =
     aba === "links" ? await linkMetrics(admin, activeOrg.orgId).catch(() => null) : null;
 
-  // Lista ilegível não é "nenhum canal": a chave continua à mostra, e só some
-  // quando a leitura deu certo e nenhum canal tem a ponte da venda.
   const temCanalQueEnvia = canais === null || canais.some((c) => c.reportaConversao);
   const numerosConectados = (canais ?? [])
     .map((c) => c.phone_number)
@@ -220,7 +199,6 @@ export default async function ConversionsPage({
   const idioma = user.idioma;
   const t = (texto: string) => translate(texto, idioma);
 
-  /** O exemplo do link é GERADO aqui, e não escrito à mão. */
   const codigoDeExemplo =
     buildSiteSourceCode({ utm_source: "instagram", utm_campaign: "promo-junina" }) ?? "";
   const linkDeExemplo = `https://wa.me/5511999999999?text=${encodeURIComponent(

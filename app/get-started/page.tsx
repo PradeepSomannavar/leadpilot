@@ -11,43 +11,27 @@ import { IdiomaProvider } from "@/lib/i18n/LanguageProvider";
 import { readSignupView, initialSelectorPlan } from "@/lib/billing/registration";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-/**
- * A saída do beco: quem confirmou o e-mail e ficou sem organização termina o
- * primeiro acesso aqui.
- */
 export const dynamic = "force-dynamic";
 
 export default async function GetStartedPage() {
   const user = await requireAuth();
   const activeOrg = await resolveActiveOrg(user);
-  // Quem já tem organização não passa por aqui: sem isto, a tela viraria um
-  // "abra outra empresa" alcançável por quem digitasse a URL.
   if (activeOrg) redirect("/app/inbox");
 
-  // O nome da empresa que a pessoa digitou no cadastro mora no `user_metadata`,
-  // que `AuthUser` não carrega — e alargar `AuthUser` por causa de uma tela de …
   const supabase = await createClient();
   const {
     data: { user: authUser },
   } = await supabase.auth.getUser();
   const nomeSugerido = (authUser?.user_metadata?.org_name as string | undefined) ?? undefined;
 
-  // Fora da árvore de `app/app/layout.tsx`, como as telas públicas: o idioma
-  // vem do próprio usuário, e o formulário precisa do provider para o `useT()`.
   const t = (texto: string) => translate(texto, user.idioma);
 
-  // COM APROVAÇÃO (migration 0383): a mesma tela vira o pedido. A tabela só é
-  // lida nesse modo — com a chave desligada, esta tela faz exatamente o que …
   const comAprovacao = (await signupMode()) === "com_aprovacao";
   const pedido = comAprovacao ? await requestState(user.id) : null;
   const aguardando = pedido === "pending" || pedido === "rejected";
 
-  // O nome em texto vem do resolvedor do BANCO (`marcaDaSaida`), não do
-  // `branding()` — o banco vence e o `.env` é o piso.
   const marca = await outputBranding(null);
 
-  // Os planos do cadastro (#2846): quem chega aqui sem plano escolhido (conta
-  // nova pelo Google, ou cadastro anterior à cobrança) escolhe agora.
   const cadastro = aguardando ? null : await readSignupView(createAdminClient());
   const planos = cadastro?.oferecidos ?? [];
   const escolhido = authUser?.user_metadata?.cobranca_plan_id;

@@ -135,10 +135,6 @@ const semverSchema = z
   .regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/);
 const iconSchema = z.enum(["ListChecks", "BookOpen", "Lightbulb"]);
 
-/**
- * URL de loja: só aparece no CATÁLOGO revisado, nunca no pacote. `https` obrigatório,
- * sem credencial embutida e sem fragmento — o link vai para a tela de alguém, e um …
- */
 const httpsUrlSchema = z
   .string()
   .max(200)
@@ -234,7 +230,6 @@ const objectsDeclaredSchema = z
                 z
                   .object({
                     slug: slugSchema,
-                    // Allowlist de entidades do núcleo, igual à do compilador.
                     entidade: z.literal("contato"),
                     obrigatorio: z.boolean().optional(),
 
@@ -556,8 +551,6 @@ export function checkCompatibility(subject: CompatibilitySubject): Compatibility
   if (capabilities.some((capabilityLocal2) => !declared.has(capabilityPermission(capabilityLocal2)))) {
     return incompatible("permission_unsupported");
   }
-  // Um tema declarado sem a permissão que o anuncia fica invisível para quem vai aceitar a
-  // extensão — a mesma regra de cobertura dos cards, para a contribuição de tema.
   if (
     subject.contributions?.theme !== undefined &&
     !declared.has("theme.apply")

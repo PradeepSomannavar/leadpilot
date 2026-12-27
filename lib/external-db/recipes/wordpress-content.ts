@@ -119,7 +119,6 @@ const labelSchema = z
   .min(1, "Write a label for the data.")
   .max(40, "The label can have at most 40 characters.");
 
-/** Um campo mapeado. */
 const fieldSchema = z
   .object({
     chave: keySchema,

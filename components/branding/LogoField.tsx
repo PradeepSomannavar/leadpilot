@@ -56,7 +56,6 @@ export function LogoField({
   const router = useRouter();
   const entry = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
-  /** Marcador de HIDRATAÇÃO, lido pelo e2e antes de `setInputFiles`. */
   const hydrated = useSyncExternalStore(
     () => () => {},
     () => true,

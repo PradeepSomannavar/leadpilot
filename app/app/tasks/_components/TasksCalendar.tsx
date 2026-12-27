@@ -13,13 +13,11 @@ interface Props {
   tarefas: Task[];
   podeEditar: boolean;
   aoAbrirTarefa: (tarefa: Task) => void;
-  /** `YYYY-MM-DD` do dia clicado — o formulário abre já com esse prazo. */
   aoClicarNoDia: (dia: string) => void;
 }
 
 const POR_DIA_VISIVEIS = 3;
 
-/** O mês, com o que vence em cada dia. */
 function diasDaGrade(ano: number, mes: number): (Date | null)[] {
   const primeiroDiaDaSemana = new Date(ano, mes, 1).getDay();
   const diasNoMes = new Date(ano, mes + 1, 0).getDate();
@@ -52,7 +50,6 @@ export function TaskCalendar({ tarefas, podeEditar, aoAbrirTarefa, aoClicarNoDia
     new Date(ano, mes, 1),
   );
   const nomeDoDiaDaSemana = new Intl.DateTimeFormat(tag, { weekday: "short" });
-  // 2026-03-01 é um domingo: a semana começa no índice 0 da grade.
   const cabecalhos = Array.from({ length: 7 }, (_, i) =>
     nomeDoDiaDaSemana.format(new Date(2026, 2, 1 + i)),
   );

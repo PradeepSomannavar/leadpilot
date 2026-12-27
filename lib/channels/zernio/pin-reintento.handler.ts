@@ -41,7 +41,6 @@ export async function handlePinRefetch(
   if (!messageId || !accountId || !conversation || !externalId) return result("skipped", "payload_incompleto");
 
   const admin = deps.admin ?? createAdminClient();
-  // ⚠️ Service role: a organização vem do evento, nunca do payload.
   const { data: m, error } = await admin
     .from("messages")
     .select("id, type, metadata")

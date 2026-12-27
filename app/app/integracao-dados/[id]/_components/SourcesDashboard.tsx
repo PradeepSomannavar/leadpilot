@@ -37,11 +37,8 @@ import { CaretDown, CaretRight, CircleNotch } from "@/lib/ui/icons";
 
 interface Props {
   connectionId: string;
-  /** Só o administrador edita; os demais só leem. */
   canWrite: boolean;
-  /** Coluna que identifica o cliente nas conversas (#2280), ou null. */
   colunaDoCliente: string | null;
-  /** Abre já expandido (conexão nova ou lista vazia). */
   abertoInicial: boolean;
 }
 

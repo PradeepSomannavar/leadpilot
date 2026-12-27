@@ -81,7 +81,6 @@ export async function changeTemporaryPassword(
 
   if (clearError) {
     // The new password is ALREADY valid. Leaving the flag set traps the user in a loop
-    // (login → change → same password rejected), so report the failure and …
     logger.error("trocar-senha: senha trocada, mas a marca do primeiro acesso não caiu", {
       user_id: user.id,
       request_id: requestId,

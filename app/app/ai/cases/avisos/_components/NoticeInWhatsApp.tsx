@@ -87,7 +87,6 @@ function draftFromState(state: NoticeState | undefined): Draft {
  */
 function draftWhatsapps(state: NoticeState | undefined): Record<string, string> {
   const byUserId: Record<string, string> = {};
-  // `?? []`: cached state from before this version may not have `equipe`.
   // Do not let an old JS bundle in someone's browser break the screen.
   for (const member of state?.equipe ?? []) byUserId[member.user_id] = member.whatsapp ?? "";
   return byUserId;
@@ -201,23 +200,14 @@ function AlertForm({ estado: state }: { estado: NoticeState }) {
   const savedConnection = state.config?.channel_session_id ?? null;
   const availableConnections = state.conexoes.filter((c) => isConnectionSuitableForNotice(c) || c.id === savedConnection);
   const phoneValid = validNoticePhone(draft.telefone);
-  /**
-   * Team numbers: empty values are ACCEPTED (the person did not configure one,
-   * so routing falls through to the next option).
-   */
   const teamNumbersValid = Object.values(draft.whatsapps).every(
     (n) => n.trim() === "" || validNoticePhone(n),
   );
   const team = state.equipe ?? [];
-  /**
-   * Loading team numbers FAILED: `equipe` is empty due to an error, not because
-   * there are no people (the server reports this via `equipe_indisponivel`).
-   */
   const teamUnavailable = state.equipe_indisponivel === true;
   const saveBlockedByTeam = teamUnavailable && draft.destinoModo === "responsavel";
   const withNumber = team.filter((m) => (draft.whatsapps[m.user_id] ?? "").trim() !== "").length;
   const selectedConnection = availableConnections.find((c) => c.id === draft.canal);
-  /** The selected connection only sends templates, so alerts require one (migration 9094). */
   const requiresTemplate = selectedConnection !== undefined && !selectedConnection.aceitaMensagemLivre;
   const connectionTemplates = requiresTemplate ? (selectedConnection.modelos ?? []) : [];
   const selectedTemplate = connectionTemplates.find((m) => m.id === draft.modelo);

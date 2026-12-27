@@ -312,10 +312,6 @@ export async function failJob(
   return rows[0] ?? null;
 }
 
-/**
- * Cancela o job em definitivo (status 'failed', terminal) — veto PERMANENTE de
- * negócio (ex.: 403 is_blocked no sink, F2-06):
- */
 export async function cancelJob(
   db: Queryable,
   jobId: string,
@@ -416,10 +412,6 @@ export async function reapExpiredJobs(
   };
 }
 
-/**
- * PII fora do banco de erro: last_error guarda SÓ a 1ª linha da mensagem, truncada —
- * nunca conteúdo de mensagem de lead (que erros de handler podem carregar no corpo).
- */
 function normalizeError(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   return (message.split('\n', 1)[0] ?? '').slice(0, 300);

@@ -37,27 +37,16 @@ interface Props {
   aoMudarAbertura: (aberto: boolean) => void;
   /** `null` = criar. */
   tarefa?: Task | null;
-  /** `YYYY-MM-DD` vindo do clique numa célula do calendário. */
   prazoSugerido?: string;
   aoSalvar: (entrada: NewTask) => Promise<unknown>;
   leadId?: string | null;
   contactId?: string | null;
-  /**
-   * A demanda do atendimento a que a tarefa nova fica presa (#2818). Quem cria
-   * de dentro do inbox passa a demanda vigente da conversa:
-   */
   demandaId?: string | null;
-  /**
-   * Quem nasce como responsável numa tarefa NOVA. O dossiê do negócio passa o
-   * próprio usuário:
-   */
   responsavelPadrao?: string | null;
 }
 
-/** O valor do "ninguém" no Select — o Radix não aceita item com valor vazio. */
 const NINGUEM = "__ninguem__";
 
-/** Um dia da semana no seletor da série (#4595). */
 function BotaoDeDia({
   rotulo,
   marcado,
@@ -80,7 +69,6 @@ function BotaoDeDia({
   );
 }
 
-/** ISO → os dois campos que a pessoa preenche, no fuso DELA. */
 function separaPrazo(iso: string | null | undefined): { dia: string; hora: string } {
   if (!iso) return { dia: "", hora: "09:00" };
   const d = new Date(iso);
@@ -105,11 +93,8 @@ export function TaskForm({
   const t = useT();
   const usuario = useUser();
   const editando = Boolean(tarefa);
-  // As opções vêm da MESMA régua que a rota usa para aceitar o responsável
-  // (`lib/tasks/assignee.ts`): o que a lista oferece, o servidor grava.
   const membros = useAssignableMembers(aberto);
 
-  // ⚠️ O ESTADO NASCE DAS PROPS, e não de um `useEffect` que dá setState no
   // corpo — que era o do original e o que o `react-hooks/set-state-in-effect` …
   const prazo = separaPrazo(tarefa?.due_date);
   const [titulo, setTitulo] = useState(tarefa?.title ?? "");
@@ -139,11 +124,8 @@ export function TaskForm({
       setErro(t("Write a title for the task."));
       return;
     }
-    // Prazo é OPCIONAL — a coluna é nullable de propósito (migration 0210).
     const prazo = dia ? new Date(`${dia}T${hora || "00:00"}:00`).toISOString() : null;
 
-    // Série sem dia escolhido não gera nada — recusar aqui é melhor que gravar
-    // uma tarefa que a pessoa acredita que vai voltar na semana que vem.
     if (repetir && diasDaSerie.length === 0) {
       setErro(t("Choose at least one day of the week for the task to repeat."));
       return;
@@ -158,8 +140,6 @@ export function TaskForm({
         due_date: prazo,
         priority: prioridade,
         status: situacao,
-        // `null` DESLIGA a série: a tarefa que repetia para de gerar e as
-        // ocorrências que já nasceram continuam na lista.
         ...(repetir
           ? { recurrence: { dias: diasDaSerie, hora: Number((hora || "09:00").slice(0, 2)), ativa: true } }
           : editando && regraDaTarefa
@@ -167,18 +147,13 @@ export function TaskForm({
             : {}),
         lead_id: tarefa?.lead_id ?? leadId ?? null,
         contact_id: tarefa?.contact_id ?? contactId ?? null,
-        // A demanda só viaja em CRIAÇÃO. Ao editar uma tarefa existente,
-        // reenviar o vínculo o sobrescreveria com o do formulário — e o …
         ...(editando ? {} : { demanda_id: demandaId ?? null }),
-        // Só vai quando MUDOU. Uma tarefa antiga pode ter como responsável
-        // alguém que saiu da equipe:
         ...(responsavel !== responsavelInicial || !editando
           ? { assigned_to: responsavel === NINGUEM ? null : responsavel }
           : {}),
       });
       aoMudarAbertura(false);
     } catch (falha) {
-      // A mensagem do servidor quando ela existe: ela nomeia o campo recusado.
       setErro(falha instanceof Error ? falha.message : t("Couldn't save the task."));
     } finally {
       setSalvando(false);

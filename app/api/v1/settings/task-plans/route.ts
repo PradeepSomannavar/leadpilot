@@ -56,7 +56,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     return fail("validation_failed", t("Invalid data."), 422, {
       requestId,
       // This route's `flatten().fieldErrors` is an array (the root schema is a list),
-      // so the path becomes a string: "0.title" → "item 0, field title".
       details: Object.fromEntries(
         parsed.error.issues.map((problem) => [
           problem.path.map(String).join(".") || "raiz",

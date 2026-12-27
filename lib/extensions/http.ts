@@ -199,7 +199,6 @@ export function extensionFailure(error: unknown, locale: Idioma = "en"): Respons
       requestId,
     });
   }
-  // Mensagem de banco/rede/documento pode conter dados brutos; não vai a log nem à UI.
   logger.error("[extensions] operação sem resultado confirmado", { requestId });
   return fail(
     "upstream_unavailable",

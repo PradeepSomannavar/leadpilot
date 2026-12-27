@@ -114,7 +114,6 @@ export async function GET(_req: NextRequest) {
 
     return {
       // The frontend uses `id` as the React key. The table's primary key is
-      // `user_id`, already unique per row, so no new column is needed.
       id: pa.user_id,
       user_id: pa.user_id,
       user_email: targetUser?.email ?? null,

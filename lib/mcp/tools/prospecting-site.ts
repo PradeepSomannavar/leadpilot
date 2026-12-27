@@ -84,7 +84,6 @@ const GUIDANCE_PROVISIONAL =
 const GUIDANCE_NOT_MEASURED =
   "The reading was NOT made: the site blocked the system's automatic access or the network failed. There's no measured defect — don't cite the site as a problem.";
 
-/** `2026-10-03T…` → `03/10/2026`. Sem data válida, `null` (nunca lança). */
 export function dateInDdMmYyyy(iso: string): string | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso);
   return m ? `${m[3]}/${m[2]}/${m[1]}` : null;
@@ -227,7 +226,6 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
   requiresRole: "agent",
   requiresScope: "mcp:read",
   handler: async (_input, ctx: McpContext): Promise<AnalysisResult> => {
-    // Sem contato do turno, não há o que consultar: nunca escolher um contato.
     if (!ctx.contatoDoTurno) {
       return { disponivel: false, motivo: "sem_contato_na_conversa" };
     }
@@ -265,7 +263,6 @@ export const crmGetProspectingSiteAudit: McpToolDefinition<typeof inputShape> = 
         nicheOfCampaign = textOrNull(search.niche, 120);
       }
 
-      // Vocabulário da organização: leitura tolerante, como a do envio (sem
 
       let overrideVocabulary: Record<string, string> | null = null;
       const { data: org } = await ctx.supabase

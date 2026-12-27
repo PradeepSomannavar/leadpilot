@@ -9,14 +9,11 @@ export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {
   const user = await requireAuth();
-  // `locale` já vem tipado em AuthUser (loadAuthUser lê user_metadata.locale) —
-  // o comentário antigo dizia que não vinha; estava desatualizado.
   const meta = user as unknown as {
     full_name: string | null;
     avatar_url: string | null;
     timezone?: string | null;
   };
-  // DOIS idiomas nesta tela, e confundi-los seria o defeito:
   const idioma = user.idioma;
   return (
     <div className="flex h-full flex-col gap-6 p-6">

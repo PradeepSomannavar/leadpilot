@@ -12,10 +12,6 @@ import {
 } from '../../../ai/points/resolver';
 import { hasEnginePrice } from './pricing';
 
-/**
- * O catálogo é da INSTALAÇÃO (sem `organization_id`) e só muda por migration
- * ou pelo cron diário de sincronização — relê-lo a cada classificação seria …
- */
 const CATALOG_TTL_MS = 10 * 60_000;
 let inMemoryCatalog: { lidoEm: number; linhas: EconomyCatalogModel[] } | null = null;
 

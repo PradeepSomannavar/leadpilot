@@ -82,10 +82,6 @@ async function lastEventByConversation(
   return eventMap;
 }
 
-/**
-  * The last HUMAN reply in the conversation, at any time. The "after assignment" cutoff
-  * belongs to the pure rule (`houveRespostaHumanaDepoisDaEntrega`) — so there is only …
- */
 async function lastHumanReply(
   admin: SupabaseClient,
   organizationId: string,

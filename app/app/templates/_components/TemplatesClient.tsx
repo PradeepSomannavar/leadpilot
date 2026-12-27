@@ -55,7 +55,6 @@ interface Props {
   currentUserId: string;
 }
 
-/** A TELA DAS RESPOSTAS RÁPIDAS (#3244 + #3245). */
 export function TemplatesClient({ canShare, currentUserId }: Props) {
   const t = useT();
   const { data: templates, isLoading } = useMessageTemplates();
@@ -70,21 +69,15 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
   });
   const [formOpen, setFormOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<MessageTemplate | null>(null);
-  // A ordem que o dedo do operador acabou de desenhar, enquanto o servidor não
-  // respondeu. `null` = a tela segue a lista do servidor (o caso normal).
   const [ordemOtimista, setOrdemOtimista] = React.useState<{
     chave: string;
     ids: string[];
   } | null>(null);
-  // O diálogo de grupo — criar (id ausente) ou renomear (id presente).
   const [grupoEmEdicao, setGrupoEmEdicao] = React.useState<{ id: string | null; nome: string } | null>(
     null,
   );
-  // Deep link: `/app/templates?modelo=<id>` abre aquele modelo. É o link que a
-  // integração devolve ("use o modelo X") e que a tela não tinha — sem ele, quem …
   const idDoModelo = useSearchParams()?.get("modelo") ?? null;
   const [abertoPelaUrl, setAbertoPelaUrl] = React.useState(false);
-  // Só quem pode editar/apagar pela RLS vê as ações: o dono do pessoal, ou
   // manager+ no compartilhado (owner null).
   const canModify = React.useCallback(
     (template: MessageTemplate) =>
@@ -92,10 +85,6 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     [canShare, currentUserId],
   );
 
-  /**
-   * A lista RENDERIZADA: a do servidor, com a ordem otimista por cima enquanto
-   * ela existe.
-   */
   const lista = React.useMemo(() => {
     const base = templates ?? [];
     if (!ordemOtimista) return base;
@@ -109,8 +98,6 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
       const fora = base.filter((template) => !ordemOtimista.ids.includes(template.id));
       return [...ordenada, ...fora];
     }
-    // Agrupada: a ordem otimista vale para UMA seção. As demais ficam como
-    // vieram do servidor, e a lista é remontada na ordem das seções.
     return secoes.flatMap((secao) => {
       if (sectionKey(secao.grupo) !== ordemOtimista.chave) return secao.respostas;
       const porId = new Map(secao.respostas.map((template) => [template.id, template]));
@@ -125,12 +112,9 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
 
   React.useEffect(() => {
     if (abertoPelaUrl || !idDoModelo) return;
-    // A lista chega depois: enquanto ela não tem o modelo pedido, NÃO marca como
-    // aberto — marcar aqui faria o link depender de o dado já estar em cache.
     const alvo = templates?.find((template) => template.id === idDoModelo);
     if (!alvo) return;
     setAbertoPelaUrl(true);
-    // O link só abre a EDIÇÃO para quem pode editar — a mesma régua da lista.
     if (!canModify(alvo)) return;
     setEditing(alvo);
     setFormOpen(true);
@@ -166,18 +150,12 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
       apiClient.delete(`/api/v1/message-template-groups/${id}`),
     onError: showApiError,
     onSuccess: () => {
-      // As respostas do grupo voltam a "sem grupo" pelo banco (`on delete set
-      // null`): a lista de respostas muda junto, e o cache dela é invalidado.
       void qc.invalidateQueries({ queryKey: GROUPS_KEY });
       void qc.invalidateQueries({ queryKey: TEMPLATES_KEY });
       toast.success(t("Group deleted. Its replies stay in the list."));
     },
   });
 
-  /**
-   * O fim do arrasto: reordena LOCAL, manda o vizinho e limpa o otimista quando
-   * o servidor responde — é ele quem decide a ordem final.
-   */
   const aoSoltar = (resultado: DropResult) => {
     const { source, destination, draggableId } = resultado;
     if (!destination) return;
@@ -186,7 +164,6 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
 
     const secoes = replySections(templates ?? [], grupos);
     if (!secoes) {
-      // Lista plana: o caminho de antes dos grupos, sem nenhuma seção.
       const ids = (templates ?? []).map((template) => template.id);
       const semArrastado = ids.filter((id) => id !== draggableId);
       semArrastado.splice(destination.index, 0, draggableId);
@@ -234,8 +211,6 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
       return;
     }
 
-    // Mudança de grupo: o vínculo primeiro, a posição depois. Em série de
-    // propósito — a posição é calculada DENTRO da lista de destino, e mandá-la …
     void (async () => {
       try {
         await apiClient.patch(`/api/v1/message-templates/${draggableId}`, {
@@ -258,8 +233,6 @@ export function TemplatesClient({ canShare, currentUserId }: Props) {
     );
     const indice = ordenados.findIndex((atual) => atual.id === grupo.id);
     if (indice < 0) return;
-    // Sobe: vai para depois do grupo que vinha antes do anterior. Desce: vai
-    // para depois do que hoje é o próximo.
     const depoisDe =
       direcao === -1 ? (ordenados[indice - 2]?.id ?? null) : (ordenados[indice + 1]?.id ?? null);
     moverGrupo.mutate(

@@ -3,7 +3,6 @@
 
 export const WRITE_ALLOWLIST_SETTINGS_KEY = "mcp_externo_escrita";
 
-/** A conexão do servidor COMPARTILHADO da organização (`../carregar.ts`). */
 export const SHARED_CONNECTION = "compartilhado";
 
 
@@ -29,10 +28,6 @@ export function isWriteWildcard(name: unknown): boolean {
   return WORDS_OF_ALL.has(normalized) || /[*?]/.test(normalized);
 }
 
-/**
- * Os nomes VÁLIDOS e EXPLÍCITOS de uma lista crua. Descarta, sem expandir e sem
- * guardar: curinga, nome fora do protocolo, vazio, repetido e o que não é texto.
- */
 function namesExplicit(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
@@ -46,10 +41,6 @@ function namesExplicit(raw: unknown): string[] {
   return [...seen];
 }
 
-/**
- * A liberação registrada em `settings`, já filtrada. Bolso ausente, malformado
- * ou com curinga devolve listas vazias — e lista vazia é "nada liberado", que é …
- */
 export function readWriteAllowlist(settings: unknown): WriteAllowlist {
   if (typeof settings !== "object" || settings === null) {
     return { conexoes: {} };

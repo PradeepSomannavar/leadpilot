@@ -1,5 +1,4 @@
 "use client";
-/** AS REGRAS DE COMISSÃO. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,6 @@ export function CommissionRules({
   podeEditar: boolean;
   carregando: boolean;
   onCriar: (corpo: Record<string, unknown>) => void;
-  /** #2641: editar sem desativar-e-recriar — o corpo é o mesmo da criação. */
   onEditar: (id: string, corpo: Record<string, unknown>, aoSalvar: () => void) => void;
   onInativar: (id: string) => void;
 }) {
@@ -53,8 +51,6 @@ export function CommissionRules({
 
   const numero = Number(String(percentual).replace(",", "."));
   const percentualValido = Number.isFinite(numero) && numero >= 0 && numero <= 100;
-  // Pelo menos um alvo, que é o mesmo que o CHECK do banco exige: uma regra sem
-  // pessoa e sem serviço seria a regra "de tudo", que é outra coisa.
   const temAlvo = pessoaId !== "" || servicoId !== "";
 
   const nomeDaPessoa = (id: string) => {
@@ -63,7 +59,6 @@ export function CommissionRules({
   };
   const nomeDoServico = (id: string) => servicos.find((x) => x.id === id)?.name ?? t("a service");
 
-  /** O nome é rótulo de lista montado da mesma forma na criação e na edição. */
   const nomeSugerido = () =>
     pessoaId && servicoId
       ? `${nomeDaPessoa(pessoaId)} · ${nomeDoServico(servicoId)}`
@@ -135,8 +130,6 @@ export function CommissionRules({
             className="min-h-11"
             disabled={!temAlvo || !percentualValido || percentual === ""}
             onClick={() => {
-              // O nome é montado a partir do que foi escolhido, e continua
-              // editável no banco: é rótulo de lista, não a regra.
               const corpo = {
                 name: nomeSugerido(),
                 attendant_user_id: pessoaId || null,
@@ -185,7 +178,6 @@ export function CommissionRules({
                     variant="ghost"
                     className="min-h-11"
                     onClick={() => {
-                      // Preenche o MESMO formulário da criação com a regra
                       // escolhida; o Salvar manda o PATCH (#2641).
                       setPessoaId(r.attendant_user_id ?? "");
                       setServicoId(r.event_type_id ?? "");

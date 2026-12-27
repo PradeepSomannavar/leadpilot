@@ -29,10 +29,6 @@ interface DeleteTenantDialogProps {
   counts: TenantCounts;
 }
 
-/**
- * A exclusão DEFINITIVA de um tenant. Três travas na tela, espelhando as do
- * servidor:
- */
 export function DeleteTenantDialog({
   open,
   onClose,

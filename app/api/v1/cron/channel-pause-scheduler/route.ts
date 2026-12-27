@@ -153,7 +153,6 @@ async function pauseSchedule(
   }
 
     // A tick that paused nothing doesn't occupy an audit-trail row — guarded by
-  // `cron-audita-so-quando-ha-efeito`:
   if (trace.length > 0) {
     for (const traceEntry of trace) void audit(traceEntry);
   }
@@ -230,10 +229,6 @@ async function resumeSchedule(
   return { retomadas: resumed, transferidas: transferred, falhas: failures };
 }
 
-/**
-  * One full tick. `agora` is INJECTED: the cron passes `new Date()`, the test
-  * passes fixed instants — the window-end boundary is proven without sleeping. …
- */
 export async function applySchedules(
   db: SupabaseClient,
   now: Date,

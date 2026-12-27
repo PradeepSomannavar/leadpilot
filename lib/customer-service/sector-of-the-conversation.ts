@@ -137,8 +137,6 @@ export async function setConversationDepartment(input: DepartmentInput): Promise
     }
   }
 
-  // A conversa TEM de ser desta organização: o `organization_id` vem da fonte
-  // confiável do chamador (sessão/contexto), nunca do payload que a IA escreve. …
   const { data: rawConversation, error: conversationError } = await db
     .from("conversations")
     .select("id, status, assigned_to_user_id, sector_id, metadata")

@@ -1,9 +1,5 @@
 "use client";
 
-/**
- * O INTERRUPTOR DA #4138: a tela Contatos › Duplicados também sugere pares pelo
- * NOME, ou mostra só os motivos fortes?
- */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -30,7 +26,6 @@ export function DuplicatesByName({
 }: {
   ligada: boolean;
   idioma: Idioma;
-  /** Espelha o `admin` que a action cobra. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);

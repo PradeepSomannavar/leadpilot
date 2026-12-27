@@ -368,7 +368,6 @@ function Content({ payload }: { payload: NonNullable<ReturnType<typeof useEvolut
 
   const sumValues = (s: Array<{ value: number }>) => s.reduce((a, p) => a + p.value, 0);
   // Keep separate counts rather than one boolean: each "nothing is blocked"
-  // message refers to a different source, so one check could show them all.
   const searchCount = sumValues(activity.series.knowledge_searches);
   const decisionCount = sumValues(activity.series.router_decisions);
 
@@ -410,7 +409,6 @@ function Content({ payload }: { payload: NonNullable<ReturnType<typeof useEvolut
           <div className="mt-3">
             {learned.timeline.length === 0 ? (
                // Use a single message: the timeline and the three counters above share
-               // the same sources, so `timeline.length === 0` covers all three.
               <EmptyState
                 texto={t(
                   "Your agent hasn't learned anything in this period yet. It learns three ways: you publish a rule in AI Memory, you approve an improvement suggestion in the agent's Proposals tab, or you install a skill in AI Skills.",

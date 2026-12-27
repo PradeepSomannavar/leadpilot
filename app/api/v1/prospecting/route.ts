@@ -141,7 +141,6 @@ export async function GET(req: NextRequest) {
       .then((p) => p !== null)
       .catch(() => false);
     // `configured` enables search in the UI. `local-http` (#2942) does not save
-    // a per-organization key (the URL belongs to the installation), so no saved
     // organization credential is required.
     const configured =
       !!settings.rows.length ||
@@ -243,7 +242,6 @@ export async function POST(req: NextRequest) {
       auditMetadata = { operation: body.action, previous, next };
     } else if (body.action === "edit_briefing") {
       // Same pacing rule (#4570): only paused campaigns. Text and offers are
-      // read from config each turn, so saving here affects future turns.
       const { previous, next } = await editBriefing(pool, org, body.id, {
         instruction: body.instruction,
         qualification: body.qualification,
@@ -350,7 +348,6 @@ export async function POST(req: NextRequest) {
       if (!generated.ok) {
         if (generated.motivo === "auditoria_pendente")
           // This is for candidates with a website who still need a verdict.
-          // Candidates without their own site already have derived `sem-site` and never reach this branch.
           throw new ProspectingError(
             "Audit pending for this candidate. Wait for the tick or use Reanalyze site.",
             409,
@@ -468,7 +465,6 @@ export async function POST(req: NextRequest) {
         ).rows[0];
         if (!c?.config) throw new ProspectingError("Paused campaign not found.", 404);
         // #4359: an ARCHIVED campaign cannot be resumed by the server. It was
-        // removed from the list so it would no longer be visible.
         if (archivedAt(c.config))
           throw new ProspectingError("Unarchive the campaign before resuming.", 409);
         const config = await validateConfig(db, org, c.config);

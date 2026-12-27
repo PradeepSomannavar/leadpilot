@@ -7,7 +7,6 @@ import { FollowupDossier } from "./_components/FollowupDossier";
 
 export const dynamic = "force-dynamic";
 
-/** O dossiê de UM follow-up. */
 export default async function FollowupDossierPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const user = await requireAuth();

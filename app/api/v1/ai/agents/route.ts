@@ -185,7 +185,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     bodyValue = legacyBodyAsCreateBody({
       ...legacyParsed.data,
       // Keep the pair INTACT (`provider/model`): the legacy bridge splits at
-      // the first slash, so a model from another provider no longer falls into …
       model: `${providerModelPair.provider}/${providerModelPair.model}`,
     });
     isLegacyBody = true;

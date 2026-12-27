@@ -30,13 +30,11 @@ export interface ImportSummary {
   colunas_ignoradas: string[];
 }
 
-/** IMPORTAR LEADS — a lista que a empresa já tem, para dentro do funil. */
 export function ImportLeads({
   funis,
   onImportado,
 }: {
   funis: PipelineListItem[];
-  /** Depois de uma importação aceita. O quadro não precisa (ele mesmo recarrega); a fila do Cold Call sim. */
   onImportado?: () => void;
 }) {
   const t = useT();
@@ -66,8 +64,6 @@ export function ImportLeads({
         );
         return;
       }
-      // O resumo fica NA TELA, não num toast que some em quatro segundos: quem
-      // importou 300 linhas precisa ler quais foram recusadas e por quê.
       setResumo(json.data);
       onImportado?.();
     } catch {

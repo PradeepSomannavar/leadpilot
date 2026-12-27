@@ -95,7 +95,6 @@ function fmtRelative(iso: string, t: (texto: string) => string): string {
   }
 }
 
-// O rótulo da coluna "Vence em" e o sinal de urgência que pinta a linha vêm de
 // `distanciaDoPrazo`, em `lib/lgpd/deadline-count.ts`.
 
 // ── Select options ────────────────────────────────────────────────────────────
@@ -107,7 +106,6 @@ const ALL = "__ALL__";
 export function RequestsTable({
   baseDoPedido = "/app/lgpd/requests/",
 }: {
-  /** Prefixo do "Ver". O hub de `/account-suspended` passa o próprio endereço: */
   baseDoPedido?: string;
 } = {}) {
   const t = useT();

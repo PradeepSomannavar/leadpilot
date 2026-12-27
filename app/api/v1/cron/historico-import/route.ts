@@ -1,4 +1,3 @@
-/** historico-import — walks the WhatsApp history imports (#999). */
 import { randomUUID } from "node:crypto";
 import type { NextRequest } from "next/server";
 
@@ -22,7 +21,6 @@ export const dynamic = "force-dynamic";
 
 /** Imports per call; the oldest ones (by `updated_at`) first. */
 const BATCH = 10;
-/** Lock lifetime: well above a slow run, so it never runs twice. */
 const LOCK_MS = 5 * 60_000;
 
 /** WHAT RUNS AFTER THE IDLE-FLOOR GATE (#3773), in file order. */

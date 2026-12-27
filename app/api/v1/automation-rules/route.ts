@@ -80,7 +80,6 @@ export async function POST(req: NextRequest): Promise<Response> {
 
   const supabase = await createClient();
 
-  // The action had no way to provide the reason, so a rule pointing to a loss
   // stage was SAVED and failed on every execution (#917 rejects moving …
   const stagesByRuleAction = await readActionStages(supabase, activeOrg.orgId, parsed.data.actions);
   if ("erro" in stagesByRuleAction) return fail("internal_error", stagesByRuleAction.erro, 500, { requestId });

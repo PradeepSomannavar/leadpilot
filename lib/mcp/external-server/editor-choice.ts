@@ -38,7 +38,6 @@ export function deselectRemoteTool(
   name: string,
   serverId?: string,
 ): string[] {
-  // `servidorId` ausente = o servidor da organização: as escolhas de servidores
 
   return toolIds.filter((id) => {
     const choice = readRemoteToolId(id);
@@ -68,7 +67,6 @@ export function removeOrphanedRemoteTools(
   const names = new Set(advertised);
   return toolIds.filter((id) => {
     const choice = readRemoteToolId(id);
-    // Só o servidor da organização: a órfã de um servidor do agente é medida
 
     return choice === null || choice.servidorId !== undefined || names.has(choice.nome);
   });

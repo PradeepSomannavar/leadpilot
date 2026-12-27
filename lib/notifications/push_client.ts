@@ -80,7 +80,6 @@ async function reasonOfRefusal(res: Response): Promise<string> {
   }
 }
 
-/** Liga a inscrição Web Push depois da permissão. Sem VAPID no servidor, no-op. */
 export async function syncPushSubscription(): Promise<PushSubscriptionResult> {
   if (typeof window === "undefined") return ignored("fora_do_navegador");
 
@@ -103,7 +102,6 @@ export async function syncPushSubscription(): Promise<PushSubscriptionResult> {
   const key = urlBase64ToUint8Array(publicKey);
   let sub = await reg.pushManager.getSubscription();
 
-  // backup restaurado sem o .env) nunca mais recebe nada, e o navegador não …
   const keyOfEnrollment = sub?.options.applicationServerKey;
   if (sub && keyOfEnrollment && !sameBytes(keyOfEnrollment, key)) {
     await sub.unsubscribe();
@@ -116,7 +114,6 @@ export async function syncPushSubscription(): Promise<PushSubscriptionResult> {
         applicationServerKey: key as BufferSource,
       });
     } catch {
-      // O navegador recusou CRIAR a inscrição (permissão revogada no meio do
 
       return ignored("navegador_recusou");
     }

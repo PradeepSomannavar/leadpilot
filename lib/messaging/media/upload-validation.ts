@@ -1,9 +1,7 @@
-/** Validação do upload outbound (Onda 2). Allowlist por categoria + cap 50MB. */
 import { MAX_MEDIA_BYTES } from "@/lib/messaging/media/types";
 
 export type MessageKind = "image" | "video" | "audio" | "document";
 
-/** Leitura por service role: a organização vem da autorização no backend. */
 export function isMediaPathInOrganization(path: string, orgId: string): boolean {
   const segments = path.split("/");
   if (segments.length < 2 || segments[0] !== orgId) return false;
@@ -16,7 +14,6 @@ export function isMediaPathOwnedBy(path: string, orgId: string, conversationId: 
   const prefix = `${orgId}/${conversationId}/`;
   if (!path.startsWith(prefix)) return false;
 
-  // se o Storage resolver o `..`, aponta para o arquivo de outra conversa ou organização. …
   const rest = path.slice(prefix.length);
   if (rest.includes("\\")) return false;
   return rest.split("/").every((s) => s !== "" && s !== "." && s !== "..");
@@ -27,10 +24,6 @@ export function isLeadAttachmentPathOwnedBy(path: string, orgId: string, leadId:
   return isMediaPathOwnedBy(path, orgId, `leads/${leadId}`);
 }
 
-/**
- * A allowlist de documentos do upload outbound — exportada porque o bucket do
- * material da empresa (#4129) promete a MESMA lista, e um teste de invariante …
- */
 export const DOCUMENT_MIMES = new Set([
   "application/pdf",
   "application/msword",

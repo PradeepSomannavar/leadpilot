@@ -59,8 +59,6 @@ export async function applyPersonInControlToTurn(
     return { kind: 'adiada', ate: new Date(end > now.getTime() ? Math.min(end, cap) : cap) };
   }
 
-  // O evento e a mudança de estado andam juntos: sem o evento (já aplicado
-  // nesta ocupação do nó), nada muda — mesma idempotência de `applyStep`.
   const { rowCount } = await pool.query(
     `with ev as (
        insert into followup_enrollment_events

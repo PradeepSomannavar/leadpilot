@@ -2,7 +2,6 @@ import type { ActionCtx } from "@/lib/automation/types";
 import { serviceForEvent, assertServiceBoundarySupabase, type ServiceOrigin } from "./source";
 import { StaleServiceBoundaryError, type ServiceBoundary } from "./fronteira";
 
-/** O evento conserva a origem; consumir/repetir não concede uma autorização nova. */
 export async function originFromAutomationEvent(
   ctx: ActionCtx,
   contactId: string,

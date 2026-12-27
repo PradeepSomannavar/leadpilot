@@ -45,16 +45,8 @@ interface RawMembershipRow {
   role: string;
 
   senha_provisoria?: boolean | null;
-  /** Só para ORDENAR — a lista decide qual organização fica ativa sem cookie. */
   accepted_at?: string | null;
   organizations: OrgJoin | OrgJoin[] | null;
-  /**
-   * As portas da EMPRESA, por embed PRÓPRIO (`organizations.interface_settings`,
-   * migration 0367). Ficam fora de `organizations(display_name, locale)` de
-   * propósito: aquele embed é o que a membership SEMPRE trouxe — nome e IDIOMA da
-   * empresa, lidos em toda navegação — e um jsonb novo ali faria a escolha de menu
-   * mexer no caminho de quem só precisa saber em que língua desenhar a tela.
-   */
   interface_da_empresa: CompanyOrgJoin | CompanyOrgJoin[] | null;
 }
 
@@ -80,45 +72,18 @@ async function localeDaOrgAtiva(memberships: UserOrgMembership[]): Promise<strin
   return chooseActiveMember(memberships, store.get(ACTIVE_ORG_COOKIE)?.value)?.locale ?? null;
 }
 
-/**
- * Qual organização está ativa, dado o cookie.
- *
- * Extraída porque DUAS coisas precisam da mesma resposta e não podem divergir:
- * `resolveActiveOrg`, que decide o escopo dos dados, e a resolução do idioma
- * dentro de `loadAuthUser`. Se cada uma escolhesse por conta, dava para ver os
- * dados de uma empresa com a interface no idioma de outra.
- *
- * ⚠️ O `memberships[0]` do fim só é uma ESCOLHA porque quem monta `memberships`
- * ordena a consulta (`accepted_at`, depois `organization_id`). Sem aquele
- * `ORDER BY`, isto aqui é um sorteio — e desde que o idioma passou a vir junto
- * da organização ativa, o sorteio decide TAMBÉM em que língua o sistema abre.
- * As duas coisas andam juntas: não tire a ordenação de lá sem resolver isto.
- */
 function chooseActiveMember(
   memberships: UserOrgMembership[],
   cookieOrg: string | undefined,
 ): UserOrgMembership | null {
   if (memberships.length === 0) return null;
   if (cookieOrg) {
-    // Com cookie, MANTÉM mesmo a suspensa: é por ela que a pessoa chega ao hub
-    // `/account-suspended` para pagar, pedir LGPD ou trocar de empresa.
     const finding = memberships.find((o) => o.organization_id === cookieOrg);
     if (finding) return finding;
   }
-  // Sem cookie, a primeira OPERANTE na mesma ordem (`accepted_at`,
-  // `organization_id`); a primeira de todas só quando nenhuma opera.
   return memberships.find((o) => isOperating(o.org_status)) ?? memberships[0] ?? null;
 }
 
-/**
- * Loads the AuthUser for the current request. Returns null if unauthenticated.
- * Use only in Server Components / Route Handlers / Server Actions.
- *
- * Uses the user-scoped server client (cookie session). RLS policies allow:
- * - user_organizations: user_id = auth.uid() (user_orgs_select)
- * - organizations: id IN fn_user_org_ids()  (orgs_select)
- * - platform_admins: only platform admins read (so non-admins get null — correct)
- */
 
 export function isMissingSession(error: { name?: string } | null | undefined): boolean {
   return error?.name === "AuthSessionMissingError";
@@ -139,30 +104,11 @@ async function requestCookieSession(): Promise<SessionFromCookies | null> {
 const requestSession = cache(async () => {
   const supabase = await createClient();
   const session = await requestCookieSession();
-  /**
-   * CACHE ENTRE REQUISIÇÕES DO `getUser()` — é a maior linha do log do
-   * Supabase na issue #3696 (18,6 mil `/auth/v1/user` em ~17 h), porque toda
-   * navegação valida o mesmo token de novo.
-   *
-   * Duas travas, ambas de segurança:
-   *  - a chave é o HASH dos cookies de sessão: token rotacionado, chave nova.
-   *    Sem cookie, não há chave e a requisição segue o caminho direto;
-   *  - o `exp` do JWT é o teto (`ate`), com margem. Servir um usuário em cache
-   *    para um token vencido faria as consultas RLS seguintes levarem 401 — o
-   *    cache devolveria "autenticado" com credencial morta. Sem `exp` legível,
-   *    NÃO se cacheia (fail-open para o caminho de hoje).
-   *
-   * Só o SUCESSO é guardado: `error` é incidente, não estado — e `user: null`
-   * com erro é justamente o caso que não pode virar resposta reaproveitada.
-   */
   const response =
     session && session.expiraEm !== null
       ? await withShortCache({
           chave: `sessao:${session.chave}`,
           etiquetas: [sessionTag(session.chave)],
-          // A identidade também derruba a sessão: `invalidarUsuario` (sair de
-          // todos os aparelhos, MFA novo, revogação) alcança as OUTRAS sessões
-          // da pessoa, cujo cookie esta requisição não conhece.
           etiquetasDoValor: (r) => (r.data?.user ? [userTag(r.data.user.id)] : []),
           ate: session.expiraEm,
           guardar: (r) => !r.error && !!r.data?.user,
@@ -177,15 +123,6 @@ interface ResolvedPermissions {
   memberships: UserOrgMembership[];
 }
 
-/**
- * As duas consultas de permissão mais a normalização das memberships — o
- * corpo que `loadAuthUser` sempre teve, extraído para caber inteiro atrás do
- * cache curto.
- *
- * A lista de memberships decide QUAL ORGANIZAÇÃO FICA ATIVA para quem não tem
- * o cookie `active_org` — `resolveActiveOrg` pega `organizations[0]` —, e por
- * isso a ordenação não é enfeite: ver o comentário do `order` abaixo.
- */
 async function readPermissions(
   supabase: Awaited<ReturnType<typeof createClient>>,
   userId: string,
@@ -220,29 +157,6 @@ async function readPermissions(
         .order("organization_id", { ascending: true }),
     ]);
 
-  /**
-   * FALHA ALTO, não baixo.
-   *
-   * Antes, o erro destas duas queries era descartado e `rawMemberships` nulo virava
-   * `[]` — ou seja, "usuário sem organização". O resultado é que uma instabilidade do
-   * banco chega ao operador como **"você não pertence a nenhuma organização"**: as
-   * telas de admin somem, as rotas devolvem 403, e nada indica que a causa é
-   * infraestrutura.
-   *
-   * Medido em 2026-07-30: com o PostgREST devolvendo `name resolution failed` depois
-   * de um restart do Docker, TODOS os cards de admin sumiram do hub de configurações.
-   * Custou seis diagnósticos errados — build velho, processo velho, cache, filtro de
-   * papel — antes de alguém olhar a causa real.
-   *
-   * Degradar permissão em silêncio é o pior desfecho possível num caminho de auth:
-   * parece uma decisão de autorização e é um defeito de infra. Melhor estourar e
-   * mostrar erro do que renderizar uma UI mentirosa.
-   *
-   * ⚠️ E é por isso que este `throw` fica DENTRO do cache curto e não fora dele: o
-   * `comCacheCurto` não guarda o que estourou. Um erro cacheado por 30 s viraria 30 s
-   * de "todas as telas de admin sumiram" — o mesmo incidente, agora com prazo de
-   * validade.
-   */
   if (paError || membershipError) {
     const detail = (paError ?? membershipError)!;
     logger.error("[auth] não foi possível resolver permissões do usuário", {

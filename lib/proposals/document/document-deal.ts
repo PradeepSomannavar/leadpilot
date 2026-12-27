@@ -13,7 +13,6 @@ import { FIXED_DEAL_KEYS, dealLabels } from "./variables-labels";
 
 
 export interface DocumentDeal {
-  /** `{{lead.<chave>}}` já formatado pelo tipo; chave vazia NÃO aparece. */
   dados: Record<string, unknown>;
 
   rotulos: Record<string, string>;
@@ -37,7 +36,6 @@ function textWithContent(value: unknown): string | null {
   return clean === "" ? null : clean;
 }
 
-/** O `custom_fields` como record tolerante — lixo vira objeto vazio. */
 function fieldsStored(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
@@ -59,7 +57,6 @@ function currencyOfText(value: string, currency: string): string | null {
   return cents === null ? null : formatCents(cents, currency);
 }
 
-/** O valor de UM campo, pelo TIPO declarado no funil — ou `null` para vazio. */
 function textOfField(
   field: CustomFieldDef,
   value: unknown,
@@ -106,10 +103,6 @@ function textOfField(
   }
 }
 
-/**
- * O objeto `lead` do dataset — PURO, para o comportamento ser testável sem
- * banco. As chaves vazias ficam de fora de propósito:
- */
 export function dealData(
   deal: DealForDocument,
   settings: Record<string, unknown> | null | undefined,
@@ -160,7 +153,6 @@ export function dealData(
   return output;
 }
 
-/** O `settings` do funil, filtrado pela organização; `null` quando ilegível. */
 async function settingsOfPipeline(
   db: SupabaseClient,
   organizationId: string,
@@ -179,7 +171,6 @@ async function settingsOfPipeline(
     : null;
 }
 
-/** O nome da ETAPA do card, filtrado pela organização. */
 async function stageName(
   db: SupabaseClient,
   organizationId: string,
@@ -195,10 +186,6 @@ async function stageName(
   return textWithContent((data as { name?: unknown } | null)?.name);
 }
 
-/**
- * O WhatsApp do responsável — `user_organizations.whatsapp_e164`, o único
- * telefone de um membro que o produto guarda (o mesmo número do aviso de caso).
- */
 async function whatsappOfAssignee(
   db: SupabaseClient,
   organizationId: string,

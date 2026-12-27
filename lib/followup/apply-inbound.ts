@@ -88,8 +88,6 @@ async function aplicarTextoAosEnrollmentsEmEspera(
   let applied = 0;
   for (const row of data ?? []) {
     const enrollment = row as EnrollmentRow;
-    // Sem sent_at não dá pra saber se a mensagem é desta pergunta — fail-closed
-    // (igual ao relógio): não avança com texto velho.
     if (!enviadaEm || !isInboundForQuestion(enviadaEm, enrollment.updated_at)) continue;
     await applyInboundResponse(deps, enrollment, textLocal);
     applied++;

@@ -1,6 +1,5 @@
 "use client";
 
-/** A PORTA DA PESQUISA DE SATISFAÇÃO (#4023): ligar e ver o resultado. */
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -23,10 +22,8 @@ export function SatisfactionSurvey({
 }: {
   ligada: boolean;
   janelaHoras: number;
-  /** `null` quando a leitura falhou: a tela diz isso em vez de mostrar zero. */
   resumo: SatisfactionSummary | null;
   idioma: Idioma;
-  /** Espelha o `admin` que a rota cobra. Cortesia, não autorização. */
   podeMudar: boolean;
 }) {
   const t = (texto: string) => translate(texto, idioma);

@@ -103,7 +103,6 @@ export class WahaSessionError extends Error {
 
 const errorEnvelope = z.object({ statusCode: z.number(), error: z.string(), message: z.string() });
 
-/** Envelopes exatos observados/upstream; não há allowlist genérica de 409. */
 function knownSessionConflict(body: unknown, status: number, operation: SessionOperation, name: string): boolean {
   const parsed = errorEnvelope.safeParse(body);
   if (!parsed.success || parsed.data.statusCode !== status) return false;

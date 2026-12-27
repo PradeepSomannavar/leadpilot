@@ -253,7 +253,6 @@ export function invalidateSnapshot(): void {
 
 export const forgetSnapshot = invalidateSnapshot;
 
-/** Semeia o retrato sem tocar no banco. Só o teste usa (`tests/unit/floor-crons-idle.test.ts`): */
 export function seedSnapshot(
   inUsageLocal: Record<CronResource, boolean>,
   until: number = Date.now() + SNAPSHOT_TTL_MS,

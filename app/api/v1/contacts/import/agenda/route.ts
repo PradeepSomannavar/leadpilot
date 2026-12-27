@@ -1,4 +1,3 @@
-/** POST /api/v1/contacts/import/agenda — "Sync phone contacts" (#2736). */
 import { randomUUID } from "node:crypto";
 import { type NextRequest } from "next/server";
 import { z } from "zod";

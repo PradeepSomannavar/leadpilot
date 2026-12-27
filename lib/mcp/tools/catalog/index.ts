@@ -60,10 +60,6 @@ export function fromDisabledModule(name: string, enabled: readonly OptionalModul
   return mod !== undefined && !enabled.includes(mod);
 }
 
-/**
- * A capacidade e de algo que a ORGANIZACAO desligou? Entao, para ela, a
- * ferramenta nao existe. `ligadas` vem de `capacidadesDaOrganizacao()`.
- */
 export function fromDisabledCapability(
   name: string,
   enabledLocal: readonly OrganizationCapability[],

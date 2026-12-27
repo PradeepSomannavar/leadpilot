@@ -131,7 +131,6 @@ function DialerDialog() {
 
 export function CallsClient() {
   const t = useT();
-  // The date follows the reader's language: `tests/unit/i18n-a-data-segue-o-idioma`
   // rejects a fixed `toLocaleString("pt-BR")`.
   const language = useLanguageTag();
   const { data: calls, isLoading } = useCallsQuery();

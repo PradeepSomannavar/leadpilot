@@ -4,7 +4,6 @@ import { z } from "zod";
 export interface BriefingCategory {
   chave: string;
   rotulo: string;
-  /** Como perguntar — com exemplo de mais de um tipo de produto, nunca de um nicho só. */
   orientacao: string;
 }
 
@@ -90,10 +89,6 @@ function coreOf(briefing: unknown): Record<string, unknown> {
   return core as Record<string, unknown>;
 }
 
-/**
- * As chaves do núcleo ausentes ou vazias. "cliente_nao_sabe" e "nao_se_aplica"
- * contam como preenchidas — são a saída para a conversa nunca travar.
- */
 export function missingCategories(briefing: unknown): string[] {
   const core = coreOf(briefing);
   return BRIEFING_KEYS.filter((key) => {

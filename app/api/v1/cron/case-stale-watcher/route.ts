@@ -60,7 +60,6 @@ async function handle(req: NextRequest): Promise<Response> {
   const now = Date.now();
   const cutoff = new Date(now - SILENCE_BEFORE_CHARGING_MS).toISOString();
 
-    // The overdue calculation combines the case with the organization's cadence, so it
     // lives in the database:
   const { data, error } = await admin.rpc("fn_stalled_cases_due_for_reminder", {
     p_limite: SCAN_LIMIT,
@@ -140,7 +139,6 @@ async function handle(req: NextRequest): Promise<Response> {
   }
 
     // A run that alerted nobody is NOT a mutation and isn't audited (CLAUDE.md §Audit
-    // log, covered by `cron-audita-so-quando-ha-efeito.test.ts`).
   if (avisados > 0) {
     await audit({
       action: "ai.caso_parado_cobrado",

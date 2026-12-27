@@ -133,18 +133,10 @@ export function tabToFilter(
 
 const FILTER_TABS: InboxTab[] = ["unassigned", "mine", "all", "closed", "archived", "ai"];
 
-/**
- * Lê ?filter= (G4-02, deep-link). ?filter=all é HONRADO mesmo para agent — a
- * lista volta RLS-scoped (a tab só some cosmeticamente); default: fila.
- */
 function parseFilterParam(v: string | null): InboxTab {
   return v && FILTER_TABS.includes(v as InboxTab) ? (v as InboxTab) : "unassigned";
 }
 
-/**
- * O getter de `window.localStorage` LANÇA (`SecurityError`) quando o navegador
- * bloqueia o armazenamento do site.
- */
 function storageOfBrowser(): Storage | null {
   try {
     return window.localStorage;
@@ -304,8 +296,6 @@ export function InboxLayout({
     return all.find((c) => c.id === selectedId) ?? null;
   }, [listQ.data, selectedId]);
 
-  // Deep-link para conversa fora do filtro atual (ou fora do escopo do agent):
-  // busca única RLS-scoped.
   const needsFetch = !!selectedId && !inList;
   const single = useConversation(selectedId, needsFetch);
   const selectedConversation: ConversationWithContact | null = inList ?? single.data ?? null;

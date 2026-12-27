@@ -2,7 +2,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { authorizationTtlMs } from "@/lib/ai/eligibility/gate";
 
-/** Reservados: preserva os tipos do envio, sem converter privacidade em consentimento. */
 export function formAuthorizationFields(payload: Record<string, unknown>) {
   return {
     ai_service_consent:
@@ -16,10 +15,6 @@ export function formAuthorizationFields(payload: Record<string, unknown>) {
   };
 }
 
-/**
- * Os campos de autorização entram PRIMEIRO: `limitarCampos` guarda só os 60
- * iniciais, e um formulário grande cortaria o consentimento — ou a recusa …
- */
 export function leadCaptureFields(
   formFields: Record<string, unknown>,
   payload: Record<string, unknown>,
@@ -46,7 +41,6 @@ export async function authorizeLeadCaptureForAi(
       p_lead_id: input.leadId,
       p_contact_id: input.contactId,
       p_request_id: input.requestId,
-      // `bigint` no banco: dia fracionário daria ms não inteiro, a RPC falharia
       // inteira e a RECUSA deixaria de revogar.
       p_ttl_ms: Math.round(authorizationTtlMs(process.env)),
     });

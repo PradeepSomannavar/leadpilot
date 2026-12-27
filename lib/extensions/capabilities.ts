@@ -1,6 +1,5 @@
 
 
-/** A permissão é o que a tela mostra antes de alguém aceitar a extensão. */
 export const EXTENSION_PERMISSIONS = [
   "navigation.tasks",
   "navigation.inbox",
@@ -31,7 +30,6 @@ export type ExtensionCapability = (typeof EXTENSION_CAPABILITIES)[number];
 interface CapabilityPort {
 
   readonly destino: string;
-  /** A permissão que precisa estar declarada no manifesto para esta capacidade valer. */
   readonly permissao: ExtensionPermission;
 }
 

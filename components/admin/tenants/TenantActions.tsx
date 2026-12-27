@@ -32,8 +32,6 @@ export function TenantActions({ organization, counts }: TenantActionsProps) {
   const { id: organizationId, status, display_name: displayName } = organization;
   const canSuspend = status === "active";
   const isSuspended = status === "suspended";
-  // Nulo vale como administrativa (lib/organization/operante.ts). A por
-  // cobrança não se exclui: a assinatura seguiria cobrando no provedor.
   const suspensaPorCobranca = isSuspended && organization.suspended_kind === "cobranca";
   const isRedacted = status === "redacted";
 

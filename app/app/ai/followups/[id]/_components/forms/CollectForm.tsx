@@ -42,7 +42,6 @@ export function CollectForm({
   const [allowCorrection, setAllowCorrection] = useState(config.permite_correcao);
   const [question, setQuestion] = useState(config.question ?? "");
   const [options, setOptions] = useState((config.options ?? []).join(", "));
-// Missing key = `contato`, the default for every existing graph.
   const [destino, setDestino] = useState<ResponseDestination>(config.destino ?? "contato");
   const [error, setError] = useState<string | null>(null);
 
@@ -68,7 +67,6 @@ export function CollectForm({
       permite_correcao: next.permiteCorrecao,
       ...(next.question.trim() ? { question: next.question } : {}),
       ...(next.type === "select" ? { options: optionList } : {}),
-// `contato` is represented by an ABSENT key: saving the default onto the node
 // would rewrite the JSON for every existing question on its first edit (#3363).
       ...(next.destino === "negocio" ? { destino: next.destino } : {}),
     };

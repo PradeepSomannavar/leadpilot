@@ -523,10 +523,6 @@ export async function GET(): Promise<Response> {
   return ok(
     {
       provedor: publicProvider(origem),
-      /**
-       * WHERE JEV ANSWERS FROM TODAY (`./origem`) and what the company already has to
-       * reuse. `origem` is the stored value;
-       */
       origem,
       openrouter: {
         disponivel: credencialOpenRouter !== null,
@@ -575,10 +571,6 @@ const patchBody = z
     /** The mood state, under the wave-1 name — the previous image understands it too. */
     modo: z.enum(["observacao", "decide"]).optional(),
     modo_roteador: z.enum(["comparacao", "sob_demanda"]).optional(),
-    /**
-     * WHERE JEV ANSWERS FROM (`./origem`): `typesafe` (the usual path) or
-     * `openrouter` (the same key as the conversation).
-     */
     origem: z.enum(JEV_SOURCES).optional(),
     /** The box checked on screen. It counts when turning on for the first time and when switching the origin to OpenRouter. */
     aceite_lgpd: z.literal(true).optional(),
@@ -725,7 +717,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
         );
       }
       // The accepted text is "each message, alone": the scope stays recorded
-      // so that a task asking for more never counts with it (`./tarefas`).
       change.aceite = { em: new Date().toISOString(), por: user.id, alcance: "mensagem" };
     }
     change.ligado = true;
@@ -743,7 +734,6 @@ export async function PATCH(req: NextRequest): Promise<Response> {
     });
   }
 
-  // A PATCH is a mutation, so one row — the action is the strongest of what changed.
   void audit({
     action:
       change.ligado === true

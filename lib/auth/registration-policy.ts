@@ -13,10 +13,6 @@ export const SIGNUP_MODES: readonly SignupMode[] = [
   "so_convite",
 ];
 
-/**
- * O PISO da instalação: o que vale quando o banco nunca respondeu nesta vida do
- * processo. Sai do `.env`, e o padrão dele é `aberto`.
- */
 export function installationDefault(): SignupMode {
   const declared = (env.SIGNUP_MODE ?? "").trim();
   if (declared === "") return "aberto";

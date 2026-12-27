@@ -43,10 +43,6 @@ interface Props {
 
 const DAY_MS = 86_400_000;
 
-/**
- * "10 days," "2 months" — the operator-facing time horizon, not milliseconds.
- * The unit passes through t(): hardcoding it here produced "da seguimiento durante 12 dias" in Spanish.
- */
 function readableHorizon(ms: number, t: (text: string) => string): string {
   const days = Math.round(ms / DAY_MS);
   if (days < 31) return days <= 1 ? `1 ${t("day")}` : `${days} ${t("days")}`;

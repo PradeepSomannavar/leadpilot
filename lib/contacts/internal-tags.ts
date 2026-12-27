@@ -30,7 +30,6 @@ export function internalContactSql(referenceOfContact: string): string {
 )`;
 }
 
-/** Lê a lista de etiquetas internas da organização (servidor, service role). */
 export async function readInternalTags(
   db: SupabaseClient,
   organizationId: string,

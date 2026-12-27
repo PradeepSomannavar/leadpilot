@@ -29,10 +29,6 @@ const FORGOTTEN_WAIT_MS = 15 * 60 * 1000;
  */
 const WAIT_WITH_RETRY_MS = (MAX_RETRIES + 1) * QUEUE_WAIT_CAP_MS;
 
-/**
-  * Past this, the message leaves the radar. No one moves a `queued` message out of this
-  * state, so without a cap the first run after an update would flag every …
- */
 const MAXIMUM_WAIT_MS = 24 * 60 * 60 * 1000;
 
 /**
@@ -175,10 +171,6 @@ async function alertForgottenWait(
   return avisadas;
 }
 
-/**
-  * Kept separate from the HTTP handler so tests can exercise the RULE without building
-  * a request/auth — and so the handler remains just the boundary.
- */
 export async function recoverStuckMessages(
   admin: ReturnType<typeof createAdminClient>,
   now: Date,
@@ -249,7 +241,6 @@ export async function recoverStuckMessages(
     organizationsWithAlert.push(orgId);
 
         // W-12 promises the `message.failed` event. The trigger won't work: it's AFTER
-        // INSERT, so changing status emits nothing.
     const byMessage = new Map(messages.map((m) => [m.id, m]));
     await Promise.all(
       markedNow.map(({ id }) => {

@@ -114,7 +114,6 @@ export async function GET(
     .order("updated_at", { ascending: false })
     .limit(3);
   // No empty `if`: this read's error is included in the `queryFailure` scan below
-  // alongside the others, so the panel gets a single outcome.
 
   // A CLOSED deal of its own does not take precedence: a duplicate "(2nd number)"
   // card closed after merging would hide the customer's active deal.

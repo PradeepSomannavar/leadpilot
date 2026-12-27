@@ -77,8 +77,6 @@ export async function fetchLeadAnswers(
   }
 
   if (!response.ok) {
-    // O status é o diagnóstico que quem opera precisa ("401 = token vencido",
-    // "400 = leadgen_id de outra página"), e ele não é PII.
     return { ok: false, motivo: "recusada_pela_meta", detalhe: `http_${response.status}` };
   }
 

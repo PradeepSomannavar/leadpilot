@@ -1,6 +1,5 @@
 
 
-/** Teto de cada string resumida. Curto de propósito: identificador cabe, PII não. */
 export const STRING_LIMIT = 48;
 
 
@@ -9,10 +8,6 @@ const LIMIT_OF_CHILDREN = 12;
 
 const LOOKS_OF_IDENTIFIER = /^[A-Za-z0-9._:@+/-]+$/;
 
-/**
- * Cara de documento/telefone/cartão: começa com dígito e segue só com dígito e
- * separador.
- */
 const LOOKS_OF_NUMBER_PERSONAL = /^\+?[0-9][0-9 .\-()]*$/;
 
 function summaryOfValue(value: unknown): unknown {
@@ -21,7 +16,6 @@ function summaryOfValue(value: unknown): unknown {
   if (typeof value === "string") {
     if (value.length > STRING_LIMIT) return { tipo: "texto", caracteres: value.length };
     if (LOOKS_OF_NUMBER_PERSONAL.test(value) && value.replace(/\D/g, "").length >= 7) {
-      // CPF, CNPJ, telefone, cartão, código de barras: forma sim, número não.
       return { tipo: "numero_como_texto", digitos: value.replace(/\D/g, "").length };
     }
     if (!LOOKS_OF_IDENTIFIER.test(value)) return { tipo: "texto", caracteres: value.length };

@@ -1,9 +1,3 @@
-/**
- * Parser de pacote de skill instalável (.zip → objeto validado). Entrada é upload de
- * terceiro (não confiável): todo erro é um erro de ENSINO em pt-br ({ ok:false, error }),
- * nunca um throw. Frontmatter do SKILL.md é lido à mão (só as chaves conhecidas) em vez
- * de com uma lib de YAML genérica — superfície de ataque menor para input não confiável.
- */
 import { createHash } from 'node:crypto';
 import { unzipSync } from 'fflate';
 import { skillMatcherSchema, validateSkillBody, type SkillMatcher } from '../../agent-engine/agent/skills';
@@ -32,17 +26,8 @@ const MAX_TOTAL_BYTES = 5 * 1024 * 1024;
 const MAX_FILE_BYTES = 1 * 1024 * 1024;
 const ASSET_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'webp', 'gif', 'pdf', 'mp3', 'ogg', 'mp4']);
 
-/**
- * Alfabeto que o STORAGE (terceiro) aceita em nome de arquivo. O pacote vira chave de objeto
- * lá ({org}/{nome}/{versionId}/{caminho}), então o nome do arquivo do zip SAI daqui e entra
- * num sistema de terceiro: quem manda na forma é o alfabeto deles, não o nosso.
- * Fonte (documentada, seção "File name restrictions"): https://supabase.com/docs/guides/storage/uploads/file-limits
- * — alfanumérico (A-Z a-z 0-9), pontuação (_ - . ' ,), especiais (! * & $ @ = ; : + ? ( )) e espaço.
- * A página NÃO documenta teto de comprimento para o nome — por isso não há asserção de tamanho aqui.
- */
 export const STORAGE_NAME_ALPHABET = /^[A-Za-z0-9_\-.,'!*&$@=;:+?()\s]+$/;
 
-/** Um segmento da chave só pode chegar ao Storage se couber no alfabeto de lá. */
 function segmentFitsStorage(segment: string): boolean {
   return STORAGE_NAME_ALPHABET.test(segment);
 }
@@ -51,7 +36,6 @@ function fail(code: string, message: string): ParseSkillResult {
   return { ok: false, error: { code, message } };
 }
 
-/** Caminho seguro: relativo, sem `..`, sem raiz absoluta, sem separador de Windows. */
 function isSafePath(p: string): boolean {
   if (p === '' || p.startsWith('/') || p.includes('\\')) return false;
   const segments = p.split('/');
@@ -63,22 +47,6 @@ function extensionOf(p: string): string {
   return idx === -1 ? '' : p.slice(idx + 1).toLowerCase();
 }
 
-/**
- * Lê só as chaves conhecidas do frontmatter (name, description, matcher.any_keywords,
- * matcher.probe_keywords, matcher.any_tags) — parser dedicado, não YAML genérico. Aceita a forma exata do
- * frontmatter de skill: `chave: valor` na raiz, `matcher:` seguido de `  any_keywords: [a, b]`
- * indentado por baixo.
- *
- * Duas formas do ecossistema que este parser aprendeu a ler (#4458): `description: |`
- * (bloco multilinha — o texto vira UMA descrição, não o literal "|") e a AUSÊNCIA de
- * `matcher` (skill publicada sem ativação por palavra). Chave desconhecida DENTRO do
- * `matcher` não é ignorada: é devolvida em `chavesDeMatcherDesconhecidas` para virar erro
- * de ensino — um typo (`any_tag`) não pode virar "skill sem matcher" em silêncio.
- *
- * Pela mesma razão, o mapa em linha (`matcher: { any_keywords: [frete] }`, YAML válido)
- * não é lido: ele volta em `matcherEmLinha` para virar erro de ensino, em vez de importar
- * como `{}` e nunca disparar. Linha em branco entre `matcher:` e as chaves é pulada.
- */
 function parseFrontmatter(raw: string): {
   name?: string;
   description?: string;
@@ -195,11 +163,6 @@ function packageRoot(entryNames: string[]): { prefixo: string } | { candidatos: 
 }
 
 export function parseSkillPackage(zipBytes: Uint8Array): ParseSkillResult {
-  // Guard contra zip-bomb: fflate expõe o tamanho DECLARADO (do header local do zip) a este
-  // filtro ANTES de inflar cada entrada — recusamos aqui, sem nunca descomprimir o conteúdo
-  // malicioso na memória. Resíduo: um header mentiroso (originalSize menor que o real) ainda
-  // passaria por este filtro — por isso os checks de byteLength pós-unzip abaixo permanecem
-  // como defesa em profundidade.
   let oversize: { code: 'skill_file_too_large' | 'skill_package_too_large'; message: string } | undefined;
   let declaredTotal = 0;
   let unzipped: Record<string, Uint8Array>;

@@ -15,16 +15,11 @@ export type OmbudsmanAccess =
   | { ok: true; user: AuthUser; org: ActiveOrg }
   | { ok: false; error: OmbudsmanRejection };
 
-/**
- * A porta única da ouvidoria. Nunca lança: devolve resultado, e cada ação
- * traduz o resultado na resposta que a tela sabe mostrar.
- */
 export async function ombudsmanAccess(): Promise<OmbudsmanAccess> {
   const user = await loadAuthUser();
   if (!user) return { ok: false, error: "unauthenticated" };
 
 
-  // não é a organização, e descobrir qual é a empresa ativa já é informação que …
   if (supportWriteError(user.support)) return { ok: false, error: "forbidden_role" };
 
   const org = await resolveActiveOrg(user);

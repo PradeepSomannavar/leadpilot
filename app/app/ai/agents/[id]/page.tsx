@@ -166,7 +166,6 @@ export default async function AgentEditorPage({ params }: { params: Promise<{ id
   );
 
   // ARCHIVED material that remains CHECKED (issue #774). The collection is filtered by
-  // `is_active = true`, so a checked, archived ID did not return to the screen:
   const checkedIdsOutsideList = (base?.knowledge_source_ids ?? []).filter(
     (id) => !materiaisVivos.some((m) => m.id === id),
   );

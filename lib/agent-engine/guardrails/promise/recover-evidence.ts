@@ -98,8 +98,6 @@ export function createEvidenceRetriever(
           hits: rows.length,
         });
       } catch {
-        // Falhar a consulta não pode inventar autorização nem matar o turno.
-        // Não registrar texto/erro SQL: pode conter informação do atendimento.
         args.log.warn("consulta complementar de evidências indisponível", {
           event: "promise_evidence_lookup_failed",
         });

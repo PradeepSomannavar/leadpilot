@@ -36,7 +36,6 @@ export type RejectionReason = "cliente_nao_disse" | "cliente_disse_o_contrario";
 export interface RejectedField {
   campo: string;
   motivo: RejectionReason;
-  /** O erro de ensino que vai de volta ao MODELO — nunca o texto do cliente. */
   mensagem: string;
 }
 
@@ -308,7 +307,6 @@ export async function checkDealFields(
   };
 }
 
-/** O que a observação guarda por campo: SÓ rótulos e ponteiros. */
 async function saveObservation(
   admin: Admin,
   e: FieldCheckInput,

@@ -81,8 +81,6 @@ export async function recallLeadNotes(
   cfg: RecallConfig,
   now: Date,
 ): Promise<RecalledNote[]> {
-  // Escopo (tenant_id, lead_id) na PRÓPRIA query — o isolamento é da camada de dados.
-  // ts_rank da config 'simple' (sem stemming) preserva IDs/códigos exatos.
   const { rows } = await db.query<CandidateRow>(
     `select id, headline, body, created_at, embedding,
             ts_rank(

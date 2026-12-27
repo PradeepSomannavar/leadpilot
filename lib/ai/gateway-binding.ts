@@ -250,8 +250,6 @@ async function readBinding(
 ): Promise<BindingRow | null> {
   try {
     const admin = createAdminClient();
-    // Admin client bypassa RLS, então o filtro por organização é PROGRAMÁTICO e
-    // obrigatório (CLAUDE.md, anti-pattern 10).
     const { data } = await admin
       .from("ai_purpose_bindings")
       .select("provider, credential_id, model_id, base_url")
@@ -436,8 +434,6 @@ async function providerModel(
     return defaultModel;
   };
   try {
-    // `ai_models` é o catálogo da instalação, sem `organization_id`: não há
-    // tenant a filtrar aqui.
     const admin = createAdminClient();
     const { data, error } = await admin
       .from("ai_models")
@@ -470,8 +466,6 @@ async function organizationLlm(
 ): Promise<{ provider: string; defaultModel: string | null } | null> {
   try {
     const admin = createAdminClient();
-    // Admin client bypassa RLS: filtro por organização é PROGRAMÁTICO e
-    // obrigatório (CLAUDE.md, anti-pattern 10).
     const { data } = await admin
       .from("organizations")
       .select("settings")
@@ -508,8 +502,6 @@ async function organizationCredential(
     const chosenProvider = typeof provider === "string" && provider !== "" ? provider : null;
     if (chosenProvider === null) return { provider: null, apiKey: null };
 
-    // Admin client bypassa RLS: filtro por organização é PROGRAMÁTICO e
-    // obrigatório (CLAUDE.md, anti-pattern 10).
     const { data } = await admin
       .from("ai_provider_credentials")
       .select("api_key_encrypted, api_key_iv, api_key_tag")

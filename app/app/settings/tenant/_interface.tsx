@@ -14,18 +14,11 @@ import { readInterface, MAX_PURCHASE_FIELDS, type InterfaceSettings } from "@/li
 import type { CustomFieldDef } from "@/lib/schemas/settings";
 
 interface Props {
-  /** O que está gravado hoje em `organizations.interface_settings`. */
   initial: unknown;
-  /** Papel de quem edita: limita as opções ao que este papel enxerga. */
   role: Role;
-  /** Os campos do NEGÓCIO declarados nos funis (issue #3179), para escolher até 3. */
   camposDeCompra?: CustomFieldDef[];
 }
 
-/**
- * Editor do menu lateral da EMPRESA (issue #1341), em Configurações → Empresa.
- * Reusa o mesmo editor da escolha por vínculo de propósito:
- */
 export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Props) {
   const t = useT();
   const [value, setValue] = useState<InterfaceSettings>(() => readInterface(initial).settings);
@@ -39,8 +32,6 @@ export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Pro
       const proximos = marcado
         ? [...atual, chave].slice(0, MAX_PURCHASE_FIELDS)
         : atual.filter((k) => k !== chave);
-      // Vazio sai como ausência, não como `[]`: a chave não fica gravada quando a
-      // empresa não escolheu nada — e a leitura cai no padrão (data, título, valor).
       if (proximos.length === 0) {
         return { preset: current.preset, ...(current.destinations ? { destinations: current.destinations } : {}) };
       }
@@ -72,8 +63,6 @@ export function CompanyInterfaceForm({ initial, role, camposDeCompra = [] }: Pro
         value={value}
         onChange={(next) =>
           setValue((current) => {
-            // O editor de menu reconstrói `{preset, destinations}`: sem devolver o
-            // `purchase_fields` por cima, trocar uma área apagaria a escolha dos …
             const { purchase_fields } = current;
             return purchase_fields ? { ...next, purchase_fields } : next;
           })

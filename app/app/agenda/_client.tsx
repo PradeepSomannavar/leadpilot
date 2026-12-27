@@ -118,10 +118,6 @@ export function CalendarClient({
   }>;
   /** Current week, resolved on the server because `GET /agendamentos` does not exist. */
   agendamentosIniciais: Appointment[];
-  /**
-   * Whether the logged-in user can book, using the same minimum role as the route
-   * (`requireRole("agent")` in `app/api/v1/agenda/agendamentos/route.ts`).
-   */
   podeMarcar: boolean;
   /**
    * Pipelines that declare a deal date field, resolved on the server to
@@ -180,7 +176,6 @@ export function CalendarClient({
   // for that time; otherwise ask for a day as usual.
   const [selectedSlot, setSelectedSlot] = React.useState<AvailableSlot | null>(null);
   // Rescheduling reuses the booking panel: selecting a new time is the same
-  // action as selecting the original one, so it needs no separate screen.
   const [reschedulingId, setReschedulingId] = React.useState<string | null>(null);
   // The event type of the appointment being rescheduled (UI verification for
   // #4507). Use the type of that specific appointment.
@@ -202,7 +197,6 @@ export function CalendarClient({
   const invalidGuestEmail =
     trimmedGuestEmail.length > 0 && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(trimmedGuestEmail);
   // `null` means unedited: display the event type's location. A string, even
-  // empty, means edited, so a new type must not restore deleted text.
   const [editedLocation, setEditedLocation] = React.useState<string | null>(null);
   const [notes, setNotes] = React.useState("");
   /**
@@ -260,7 +254,6 @@ export function CalendarClient({
   /** Anchor the calendar on the organization's clock, not the browser's. */
   const [anchorDate, setAnchorDate] = React.useState(() => localDayAnchor(todayInOrganization));
 
-  // Fetch real staff from the calendar's minimal list at `/api/v1/agenda/pessoas`
   // (`ROTA_DA_LISTA_DE_PESSOAS`, `lib/calendar/people-list.ts`).
   const { data: staff = [] } = useCalendarPeople();
 
@@ -337,7 +330,6 @@ export function CalendarClient({
     return isSelectedDurationValid(minutes) ? minutes : null;
   }, [reschedulingId, appointments]);
 
-  // Use the same route as the AI so the screen and agent offer exactly
   // the same time slots.
   const { data: slots, isError: slotsFailed } = useAvailableSlots(
     bookingOpen && eventType
@@ -479,7 +471,6 @@ export function CalendarClient({
               size="sm"
               disabled={!eventType}
               // Use `data-testid` because the label is no longer a stable literal
-              // for `agenda-escopo-da-organizacao.spec.ts`.
               data-testid="novo-agendamento"
               title={eventType ? undefined : t("Register an appointment type to get started")}
               onClick={openBooking}
@@ -607,7 +598,6 @@ export function CalendarClient({
           if (!open) {
             setReschedulingId(null);
             setSelectedSlot(null);
-            // Also clear an unused guest so it does not appear in the next
             // booking, which may be for a different customer.
             setGuestEmail("");
             setEditedLocation(null);
@@ -686,7 +676,6 @@ export function CalendarClient({
                       aria-pressed={option.id === eventType?.id}
                       onClick={() => {
                         selectType(option.id);
-                        // Reset the location on type change so Room 2 from the
                         // previous type does not carry over to an online appointment.
                         setEditedLocation(null);
                       }}
@@ -892,7 +881,6 @@ export function CalendarClient({
                 googleCoberturaParcial={slots?.google_cobertura_parcial}
                 onMesVisivel={onVisibleMonthChange}
                 // React Query `data` belongs to the current key (no `placeholderData`),
-                // so any data that arrives is for the month shown in the panel.
                 mesCarregado={slots ? panelMonth : null}
                 horarioInicial={selectedSlot ?? undefined}
                 // Only this screen offers an override: the booking is made by
@@ -942,7 +930,6 @@ export function CalendarClient({
                     .mutateAsync({
                       event_type_id: eventType.id,
                       // Staff member selected by the filter (#4186). `null`
-                      // means all, so omit the field to avoid the 422 in #3709.
                       owner_user_id: bookingOwnerId ?? undefined,
                       contact_id: contactId || undefined,
                       conversation_id: conversationId || undefined,
@@ -967,7 +954,6 @@ export function CalendarClient({
                       setEditedLocation(null);
                       setNotes("");
                       setCustomTitle("");
-                      // Save this so closing the panel knows where to move the grid.
                       setBookedAt(instante);
                       return r;
                     });

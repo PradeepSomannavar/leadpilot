@@ -26,7 +26,6 @@ interface ResumoDaImportacao {
   total_linhas: number;
   criados: number;
   atualizados: number;
-  /** Quantos produtos tiveram a descrição escrita pela planilha. */
   descricoes?: number;
   erros: Array<{ linha: number; motivo: string }>;
   colunas_ignoradas: string[];
@@ -81,10 +80,6 @@ function doRascunho(
   };
 }
 
-/**
- * As fotos de UM produto: pôr, tirar e trocar a ordem. A primeira é a capa, e é
- * na ordem daqui que o atendente de IA as manda ao cliente.
- */
 function FotosDoProduto({ produto, urls }: { produto: Product; urls: Record<string, string> }) {
   const t = useT();
   const router = useRouter();
@@ -141,7 +136,6 @@ function FotosDoProduto({ produto, urls }: { produto: Product; urls: Record<stri
         {fotos.map((caminho, i) => (
           <li key={caminho} className="w-28" data-testid="foto-do-produto">
             {urls[caminho] ? (
-              // URL assinada e curta, de outro host: `next/image` exigiria allowlist no build.
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={urls[caminho]}
@@ -228,19 +222,15 @@ export function ProductsClient({
   fonteDoFeed = null,
   textos,
 }: {
-  /** A página atual, já filtrada no servidor (ver `lib/catalog/screen-search.ts`). */
   inicial: Product[];
-  /** Quantos produtos casam com a busca no catálogo INTEIRO, não só nesta página. */
   total: number;
   pagina: number;
   porPagina: number;
   buscaInicial: string;
   urlsDasFotos: Record<string, string>;
   podeEditar: boolean;
-  /** A chave da empresa (`capacidade_do_produto`). Desligada, o campo não aparece. */
   capacidadeLigada?: boolean;
   apresentacaoLigada?: boolean;
-  /** A seção do módulo `catalogo_por_feed`; `null` com o módulo desligado. */
   fonteDoFeed?: React.ReactNode;
   textos: Textos;
 }) {
@@ -249,7 +239,6 @@ export function ProductsClient({
   const [busca, setBusca] = React.useState(buscaInicial);
   const [carregando, iniciarNavegacao] = React.useTransition();
 
-  // A URL pode mudar sem passar pela caixa: Voltar/Avançar do navegador, ou um
   // link.
   const [buscaDaUrl, setBuscaDaUrl] = React.useState(buscaInicial);
   if (buscaInicial !== buscaDaUrl) {
@@ -265,8 +254,6 @@ export function ProductsClient({
   const [fotosAbertas, setFotosAbertas] = React.useState<string | null>(null);
   const [editando, setEditando] = React.useState<string | null>(null);
 
-  // A busca vai à URL — e a URL, ao servidor, que procura no catálogo INTEIRO.
-  // Antes ela filtrava no navegador só os 500 que a página tinha trazido.
   const irPara = React.useCallback(
     (termo: string, novaPagina: number) => {
       const destino = viewQuery(termo, novaPagina) || "?";
@@ -277,7 +264,6 @@ export function ProductsClient({
 
   React.useEffect(() => {
     if (busca.trim() === buscaInicial) return;
-    // Espera a pessoa parar de digitar: cada consulta conta o catálogo inteiro.
     const timer = window.setTimeout(() => irPara(busca, 1), 350);
     return () => window.clearTimeout(timer);
   }, [busca, buscaInicial, irPara]);
@@ -320,8 +306,6 @@ export function ProductsClient({
         toast.error(msg ?? t("I couldn't read that spreadsheet."));
         return;
       }
-      // O resumo fica NA TELA, não num toast que some em 4 segundos: quem
-      // importou 300 produtos precisa ler quais linhas foram recusadas e por quê.
       setResumo(json.data);
       router.refresh();
     } catch {
@@ -388,7 +372,6 @@ export function ProductsClient({
       </div>
 
       {podeEditar ? (
-        // Rota de API que devolve o arquivo com `content-disposition:
         <div className="mb-4">
           <a
             href="/api/v1/products/import"
@@ -624,8 +607,6 @@ export function ProductsClient({
                 {formatCents(p.preco_cents, p.moeda)}
               </span>
               {podeEditar ? (
-                // Grupo próprio para as ações: sozinhas elas não cabem ao lado do
-                // preço em 375 px, e como itens soltos da linha quebravam em …
                 <div
                   className="flex items-center gap-4 max-md:w-full max-md:flex-wrap max-md:justify-end max-md:gap-x-2 max-md:gap-y-1"
                 >
@@ -662,7 +643,6 @@ export function ProductsClient({
               <FotosDoProduto produto={p} urls={urlsDasFotos} />
             ) : null}
             {podeEditar && editando === p.id ? (
-              // `key` porque o painel fica na MESMA posição do DOM ao trocar de
               // produto:
               <ProductEditor
                 key={p.id}

@@ -1,4 +1,3 @@
-/** A APARÊNCIA DA PRIORIDADE, num lugar só. */
 import type { TaskPriority, DueDateUrgency } from "@/lib/tasks/types";
 
 export const PRIORITY_COLOR: Record<TaskPriority, string> = {
@@ -8,10 +7,6 @@ export const PRIORITY_COLOR: Record<TaskPriority, string> = {
   urgent: "bg-destructive/15 text-destructive",
 };
 
-/**
- * O ponto colorido do cabeçalho de cada coluna do quadro. Não é a cor da
- * prioridade: é a da SITUAÇÃO, e serve para reconhecer a coluna de relance.
- */
 export const STATUS_COLOR: Record<string, string> = {
   pending: "bg-muted-foreground/40",
   in_progress: "bg-primary",
@@ -20,10 +15,6 @@ export const STATUS_COLOR: Record<string, string> = {
   sem_situacao: "bg-amber-500/70",
 };
 
-/**
- * O FAROL PREVENTIVO DE PRAZOS (#SPEC-KANBAN-FISCAL):
- * Destaques visuais para os cartões de tarefa conforme as faixas de SLA.
- */
 export const URGENCY_STYLE: Record<
   DueDateUrgency,
   {

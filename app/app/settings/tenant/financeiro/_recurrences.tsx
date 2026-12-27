@@ -1,5 +1,4 @@
 "use client";
-/** OS LANÇAMENTOS QUE SE REPETEM. */
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -13,7 +12,6 @@ export type Recurrence = {
   account_id: string;
   direction: "in" | "out";
   amount_cents: number;
-  /** A moeda da própria linha: o valor é escrito nela, nunca numa moeda fixa (#1531). */
   currency: string;
   day_of_month: number;
 };
@@ -34,7 +32,6 @@ export function Recurrences({
   podeEditar: boolean;
   carregando: boolean;
   onCriar: (corpo: Record<string, unknown>) => void;
-  /** #2641: editar sem desativar-e-recriar — o corpo é o mesmo da criação. */
   onEditar: (id: string, corpo: Record<string, unknown>, aoSalvar: () => void) => void;
   onInativar: (id: string) => void;
 }) {
@@ -55,8 +52,6 @@ export function Recurrences({
     setEditandoId(null);
   };
 
-  // A moeda da organização é a régua do valor digitado (#3367): em dólar `1,300`
-  // é mil e trezentos.
   const moeda = useActiveOrgCurrency() ?? DEFAULT_CURRENCY;
   const cents = parseCurrencyToCents(valor, moeda);
   const diaNumero = Number(dia);
@@ -185,8 +180,6 @@ export function Recurrences({
                     variant="ghost"
                     className="min-h-11"
                     onClick={() => {
-                      // Preenche o MESMO formulário da criação com o
-                      // lançamento escolhido; o Salvar manda o PATCH (#2641).
                       setNome(r.name);
                       setDirecao(r.direction);
                       setContaId(r.account_id);

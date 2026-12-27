@@ -33,9 +33,7 @@ interface OrgRow {
   media_retention_enforced: boolean;
   dpo_email: string | null;
   privacy_policy_url: string | null;
-  /** Portas escolhidas pela EMPRESA (issue #1341). Opaco aqui: quem lê é `lerInterface`. */
   interface_settings: unknown;
-  /** `settings` inteiro é lido aqui; para o cliente vai SÓ o bloco `art15`. */
   settings: unknown;
 }
 
@@ -56,8 +54,6 @@ export default async function TenantSettingsPage() {
     .eq("id", activeOrg.orgId)
     .maybeSingle();
 
-  // Os campos do NEGÓCIO dos funis — a lista que a empresa escolhe para a linha
-  // de "Últimas compras" (issue #3179). Leitura só de apresentação;
   const { data: funis } = await supabase
     .from("crm_pipelines")
     .select("settings")
@@ -66,7 +62,6 @@ export default async function TenantSettingsPage() {
 
   const row = (data ?? null) as OrgRow | null;
   const idioma = user.idioma;
-  // O bloco lido pela MESMA função que o relatório lê (`art15DoControlador`):
   const alineas = row ? controllerArt15(row.settings) : null;
 
   return (
@@ -82,12 +77,8 @@ export default async function TenantSettingsPage() {
             display_name: row.display_name,
             legal_name: row.legal_name,
             cnpj: row.cnpj,
-            // `null` na coluna é Brasil (migration 0277): o seletor não tem
-            // opção vazia, então o país padrão aparece EXPLÍCITO.
             country: row.country ?? "BR",
             timezone: row.timezone,
-            // `en-US` saiu da lista (nunca teve tradução). Uma linha antiga
-            // com ele cai no padrão em vez de quebrar a tela.
             locale: normalizeLanguage(row.locale),
             currency: supportedCurrencyOr(row.currency),
             media_retention_days: row.media_retention_days,

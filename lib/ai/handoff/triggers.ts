@@ -34,10 +34,6 @@ export function checkG3(input: CheckG3Input): boolean {
   return lowConfidence || containsUncertaintyMarkers(input.outputText ?? "");
 }
 
-/**
- * G4 — verifica se o lead está numa stage configurada como `requires_human=true`.
- * Service-role bypassa RLS → filtro `organization_id` programático obrigatório.
- */
 export async function checkG4Stage(
   leadId: string | null,
   organizationId: string,

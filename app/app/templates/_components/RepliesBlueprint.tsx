@@ -20,24 +20,14 @@ import { DownloadSimple, UploadSimple } from "@/lib/ui/icons";
 import { apiClient } from "@/lib/api/client";
 import { MESSAGE_TEMPLATES_KEY } from "@/hooks/inbox/useMessageTemplates";
 
-/**
- * A PORTA DO BLUEPRINT DE RESPOSTAS RÁPIDAS (#1995) — exportar as
- * compartilhadas num arquivo e aplicá-lo noutra organização que ainda não …
- */
 
-/** O teto do servidor (`TAMANHO_MAXIMO` da rota de import), conferido antes de subir. */
 const TAMANHO_MAXIMO = 2 * 1024 * 1024;
 
-/** O nome que o servidor deu ao arquivo, ou um padrão se o cabeçalho não vier. */
 function nomeDoAnexo(disposicao: string | null): string {
   const achado = disposicao?.match(/filename="([^"]+)"/);
   return achado?.[1] ?? "respostas-rapidas.json";
 }
 
-/**
- * Baixa o arquivo. `fetch` + Blob, e não `<a href>`: a rota devolve o arquivo
- * cru quando dá certo e o envelope de erro quando não dá — um link navegaria …
- */
 export function ExportRepliesButton() {
   const t = useT();
   const exportar = useMutation({
@@ -69,8 +59,6 @@ export function ExportRepliesButton() {
       a.remove();
       URL.revokeObjectURL(url);
       toast.success(t("Quick replies exported."));
-      // A mídia não viaja (o caminho no bucket é desta organização): quem
-      // exporta tem de saber que as respostas vão chegar como texto.
       if (midiasDeFora > 0) {
         toast.warning(
           t("Media left out, because the file carries only the text: {n}.").replace(
@@ -80,7 +68,6 @@ export function ExportRepliesButton() {
         );
       }
     },
-    // A frase já vem traduzida do servidor.
     onError: (erro: Error) => toast.error(erro.message),
   });
 
@@ -126,7 +113,6 @@ export function ImportRepliesDialog() {
       setResultado(data);
       void qc.invalidateQueries({ queryKey: MESSAGE_TEMPLATES_KEY });
     },
-    // A frase do servidor diz o motivo (já existe, só áudio, versão…), já traduzida.
     onError: (err: unknown) =>
       setErro(
         err instanceof Error && err.message ? err.message : t("Error applying the blueprint."),

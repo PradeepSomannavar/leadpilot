@@ -47,7 +47,6 @@ export function consecutiveFailures(target: CircuitBreakerTarget): number {
   return (states.get(fromOrganization)?.falhasSeguidas ?? 0) + (fromTask ? (states.get(fromTask)?.falhasSeguidas ?? 0) : 0);
 }
 
-/** O sucesso prova a conta e a pergunta DESTA tarefa — nunca a de outra. */
 export function recordSuccess(target: CircuitBreakerTarget): void {
   const { daOrganizacao: fromOrganization, daTarefa: fromTask } = keys(target);
   states.delete(fromOrganization);

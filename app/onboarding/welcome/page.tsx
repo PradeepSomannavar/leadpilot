@@ -15,8 +15,6 @@ export default async function WelcomePage() {
   if (!activeOrg) redirect("/login");
   const idioma = user.idioma;
 
-  // O nome em texto vem do resolvedor do BANCO (`marcaDaSaida`), não do
-  // `branding()` — que lê só o `.env`. O banco vence; o `.env` é o piso.
   const marca = await outputBranding(null);
 
   const supabase = await createClient();

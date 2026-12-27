@@ -15,10 +15,6 @@ import { anonymize } from "@/lib/ai/anonymize";
 import { canonicalizeSourceType, type SourceTypeId } from "@/lib/ai/rag/source-types";
 import type { Queryable } from "../../queue/queue";
 
-/**
- * Lista de PERMISSÃO, não de bloqueio: "Conversas anteriores" guarda o que o
- * CLIENTE escreveu, e um cliente não autoriza oferta.
- */
 const OFFER_EVIDENCE_TYPES: ReadonlySet<SourceTypeId> = new Set([
   "faq",
   "documento",
@@ -90,7 +86,6 @@ export function createTurnCommercialEvidence(enabledSources: readonly string[]) 
   function storeItem(evidence: CommercialOfferEvidence): boolean {
     const key = `${evidence.origem}:${evidence.referencia}`;
     evidenceItems.delete(key);
-    // Nunca cortar uma frase: a ressalva no fim pode mudar toda a autorização.
     if (JSON.stringify(evidence).length > MAX_PER_EVIDENCE) return false;
     evidenceItems.set(key, evidence);
     const fromOrigin = () =>
@@ -117,8 +112,6 @@ export function createTurnCommercialEvidence(enabledSources: readonly string[]) 
       const source = text(t.knowledge_source_id);
       const id = text(t.chunk_id);
       const content = text(t.content);
-      // Nem outro agente, nem o índice legado sem fonte identificável autorizam
-      // uma oferta aqui. A consulta original continua disponível ao Conversador.
       if (!source || !sources.has(source) || !id || !content) continue;
       storeItem({
         origem: "conhecimento",
@@ -179,8 +172,6 @@ export function createTurnCommercialEvidence(enabledSources: readonly string[]) 
     registrarConhecimento: recordKnowledge,
     registrarCatalogo: recordCatalog,
     registrarLeituraRemota: recordRemoteRead,
-    // Relevância escolhe o CONTEXTO, nunca concede autorização. O classificador
-    // recebe os trechos completos, inclusive condições/negações, e decide.
     ler: (candidate = ""): CommercialOfferEvidence[] => {
       const query = terms(candidate);
       const collection = [...evidenceItems.values()].map((e, order) => ({
@@ -222,8 +213,6 @@ export function createTurnCommercialEvidence(enabledSources: readonly string[]) 
 
 
     contexto: (): string => JSON.stringify([...evidenceItems.values()]),
-    // O que a ORGANIZAÇÃO escreveu ou cadastrou, para o lastro de concessão. O
-    // registro do servidor externo fica fora: ele relata, não autoriza.
     materialDaOrganizacao: (): string =>
       JSON.stringify([...evidenceItems.values()].filter((e) => e.origem !== "servidor_externo")),
   };

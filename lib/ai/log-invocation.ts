@@ -1,9 +1,3 @@
-/**
- * Fire-and-forget insert into `ai_invocations`.
- *
- * Caller should NOT await. We use `queueMicrotask` so the parent handler can
- * return without waiting for the audit insert; failures bubble to logger only.
- */
 
 import { normalizeError } from "@/lib/agent-engine/edge/llm/run-model-call";
 import type { ChoiceSource } from "@/lib/ai/points/resolver";
@@ -31,18 +25,6 @@ export interface LogInvocationInput {
   latency_ms: number;
 
   cost_cents: number | null;
-  /**
-   * Quando quem chama SABE o provedor — o EFETIVO do endereço da chamada (o
-   * provedor do binding, na pilha do gateway). Sem ele, vale
-   * `providerDoModelo(model)`, que é palpite.
-   *
-   * `string` e não `ProviderWithKey`, como no irmão `registrarChamadaDeIa`
-   * (`lib/ai/usage/record-call.ts`): o valor vem de
-   * `ai_purpose_bindings.provider`, coluna de texto livre desde a 0127 (o CHECK
-   * saiu para a OpenRouter e o provedor personalizado caberem). Estreitar o tipo
-   * aqui só obrigaria um `as` em cada chamador — a garantia de que a tela não
-   * oferece provedor inválido mora em `lib/ai/points/providers.ts`.
-   */
   provider?: string;
 
   origem_da_escolha?: ChoiceSource;

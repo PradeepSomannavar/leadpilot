@@ -75,7 +75,6 @@ export function decidePacing(input: PacingInput): PacingDecision {
   if (!prospecting && response) return { allow: true, waitMs: throttleWaitMs(now, state, knobs, rng) };
 
   // Clamp em >= 0: number_activated_at no futuro (typo do admin / clock skew
-  // daemon↔DB) cai no degrau MAIS conservador — warm-up falha FECHADO, nunca …
   const ageDays = state.numberActivatedAt
     ? Math.max(0, Math.floor((now.getTime() - state.numberActivatedAt.getTime()) / DAY_MS))
     : 0;

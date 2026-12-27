@@ -20,7 +20,6 @@ export interface RoutersState {
   numerosRemovidos: string[];
 }
 
-/** Format a number label in one place so screens do not invent their own format. */
 export function numberLabel(channel: SelectableChannel): string {
   return channel.phone_number ? `${channel.display_name} · ${channel.phone_number}` : channel.display_name;
 }

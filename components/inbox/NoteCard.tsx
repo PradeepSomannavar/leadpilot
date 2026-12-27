@@ -73,7 +73,6 @@ interface Props {
   onDelete?: () => void;
 }
 
-/** Onda 5.2: nota interna inline no thread — nunca vai ao cliente, destaque âmbar (token `warning`). */
 export function NoteCard({ note, onDelete }: Props) {
   const localeOfData = useDateLocale();
   const t = useT();

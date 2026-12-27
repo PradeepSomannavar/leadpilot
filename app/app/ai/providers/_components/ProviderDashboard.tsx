@@ -74,10 +74,6 @@ interface ProviderInfo {
   ondePegarAChave: string;
 /** Supports another endpoint compatible with the OpenAI API. */
   aceitaEndpointProprio: boolean;
-  /**
-   * Where text is processed, supplied with its source by the catalog (#4518).
-   * The route returns the full `PROVEDORES` list, so no API field was added.
-   */
   pais: string;
   fonteDoPais: { url: string; consultadoEm: string } | null;
 }

@@ -62,7 +62,6 @@ export function PersonDetailClient({ id }: { id: string }) {
     void load();
   }, [load]);
 
-  // Mesmos pisos das rotas (issue #3198): ligar telefone é `agent`
   // (PATCH contacts/:id/person);
   const souAdminDaPlataforma = Boolean(user.is_platform_admin && !user.support);
   const podeLigarContato =
@@ -110,10 +109,6 @@ export function PersonDetailClient({ id }: { id: string }) {
     return falha;
   }
 
-  /**
-   * Telefone ou e-mail que ainda não existe: abre "Novo contato" com o que foi
-   * digitado e o e-mail da pessoa (quando nenhum contato dela o usa), para o …
-   */
   function abrirNovoContato(texto: string) {
     const dado = phoneOrEmail(texto);
     const emailLivre =
@@ -144,8 +139,6 @@ export function PersonDetailClient({ id }: { id: string }) {
 
   if (!data) return <div className="p-6 text-muted-foreground">{t("Loading…")}</div>;
 
-  // O e-mail da ficha da pessoa, quando nenhum contato dela o tem: aparece no
-  // mesmo cartão dos telefones e e-mails, sem link (não é um contato).
   const emailDaFicha =
     typeof data.person.email === "string" &&
     data.person.email &&

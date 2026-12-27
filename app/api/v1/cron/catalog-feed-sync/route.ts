@@ -71,10 +71,6 @@ export interface SourceResult {
   falhou?: string;
 }
 
-/**
-  * Split from the handler so the test can exercise the RULE without setting up auth — the same
-  * pattern as `sync-model-catalog`/`recover-stuck-messages`.
- */
 export async function syncSources(
   admin: ReturnType<typeof createAdminClient>,
 ): Promise<SourceResult[] | null> {

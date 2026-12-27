@@ -16,10 +16,6 @@ function tokenHash(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-/**
- * O `session_id` de um access token que o GoTrue ACABOU de devolver a este
- * servidor (`signInWithPassword`, `exchangeCodeForSession`).
- */
 function accessTokenSessionId(accessToken: string): string | null {
   try {
     const payload = JSON.parse(Buffer.from(accessToken.split(".")[1] ?? "", "base64url").toString("utf8"));
@@ -29,10 +25,6 @@ function accessTokenSessionId(accessToken: string): string | null {
   }
 }
 
-/**
- * Emite a confiança: grava o hash e põe o token no cookie. Só pode ser chamada
- * logo depois de um código PROVADO (`verifyMfa`) — é isso que a autoriza. …
- */
 export async function trustThisDevice(
   userId: string,
   factorId: string,
@@ -58,10 +50,6 @@ export async function trustThisDevice(
   });
 }
 
-/**
- * Na entrada (senha ou Google): este navegador tem uma confiança válida DESTA
- * pessoa, emitida para o fator que ela tem HOJE? Se tem, amarra a sessão …
- */
 export async function recognizeTrustedDevice(
   userId: string,
   factorId: string,
@@ -102,7 +90,6 @@ export async function listTrustedDevices(userId: string): Promise<TrustedDevice[
   return data ?? [];
 }
 
-/** Apaga TODAS as confianças da pessoa — e, com elas, a sessão que cada uma provava. */
 export async function forgetTrustedDevices(userId: string): Promise<void> {
   const { error } = await createAdminClient().from("mfa_trusted_devices").delete().eq("user_id", userId);
   if (error) throw error;

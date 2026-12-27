@@ -10,10 +10,6 @@ export function downloadHeader(name: string): string {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
-/**
- * O SDK do Storage codifica a URL inteira depois de montar `download` com
- * URLSearchParams.
- */
 export function signedDownloadUrl(urlSigned: string, name: string): string {
   const destination = new URL(urlSigned);
   destination.searchParams.set("download", name);

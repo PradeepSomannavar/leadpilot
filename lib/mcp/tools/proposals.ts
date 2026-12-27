@@ -71,7 +71,6 @@ const draftProposalInputShape = {
     ),
 };
 
-/** Ator do ctx → o que a auditoria grava. Mesmo padrão de retencao.ts/escalacao.ts. */
 function actorAudit(actor: Actor): { actorUserId: string | null; metadataActor: Record<string, unknown> } {
   if (actor.type === "user") return { actorUserId: actor.id, metadataActor: { actor_type: "user" } };
   return { actorUserId: null, metadataActor: { actor_type: actor.type, actor_id: actor.id } };
@@ -156,7 +155,6 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     if (!lead) return { error: "Deal not found in this organization." };
 
 
-    // é a trava de verdade sob corrida;
     const { data: draftExisting } = await ctx.supabase
       .from("crm_proposals")
       .select("id")
@@ -173,7 +171,6 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     }
 
 
-    // gravado com o client service-role:
     const { data: conversation } = await ctx.supabase
       .from("conversations")
       .select("id")
@@ -261,8 +258,6 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       desconto_cents: 0,
       position: (i + 1) * 1000,
     }));
-    // D11 — a proposta nasce na moeda da organização; item de catálogo em
-    // moeda diferente é recusado dentro do resolvedor, nunca convertido.
     const currency = await organizationCurrency(ctx.supabase, ctx.organizationId);
     const resolved = await resolveProposalItems(ctx.supabase, ctx.organizationId, itemsNormalized, currency);
     if (!resolved.ok) return { error: resolved.motivo };
@@ -308,14 +303,11 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       resolved.itens.map((it) => ({ organization_id: ctx.organizationId, proposal_id: proposal.id, ...it })),
     );
     if (itemsErr) {
-      // Sem isto, o rascunho ficava vazio e — depois da C3 — continuava
 
       await ctx.supabase.from("crm_proposals").delete().eq("organization_id", ctx.organizationId).eq("id", proposal.id);
       return { error: "Couldn't create the draft right now." };
     }
 
-    // D5 — a ferramenta hoje não emitia nada disso. Fire-and-forget: a
-    // timeline/auditoria nunca derruba a criação do rascunho.
     await emitLeadActivity(ctx.supabase, {
       organizationId: ctx.organizationId,
       leadId: lead.id,
@@ -356,7 +348,6 @@ const prepareProposalInputShape = {
     ),
 };
 
-/** O que o sistema calcula sozinho e nunca pede ao cliente: */
 function variableCalculatedBySystem(path: string): boolean {
   return (
     path === "client.name" ||

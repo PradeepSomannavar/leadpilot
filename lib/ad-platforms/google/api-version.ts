@@ -1,2 +1,1 @@
-/** A VERSÃO DA API DO GOOGLE ADS TEM UM LUGAR SÓ. */
 export const GOOGLE_ADS_API_VERSION = "v25";

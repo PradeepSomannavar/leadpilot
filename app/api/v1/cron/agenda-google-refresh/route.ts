@@ -1,4 +1,3 @@
-/** GET/POST /api/v1/cron/agenda-google-refresh — keeps the connected calendar alive. */
 
 import { NextResponse, type NextRequest } from "next/server";
 import { onlyFromActiveMembers } from "@/lib/calendar/google/members";
@@ -75,7 +74,6 @@ export async function renewGoogleCalendars(
 
   if (error || !data) return summary;
   // The calendar of whoever LEFT the organization stops being read. The Google token
-  // stays valid — it knows nothing about HR — so the cutoff is here.
   const rows = await onlyFromActiveMembers(admin, data as unknown as ConnectionRow[]);
 
   for (const row of rows) {

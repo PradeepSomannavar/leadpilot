@@ -1,8 +1,4 @@
 "use client";
-/**
- * Assinatura do emissor (#2066): a porta de `settings.assinatura_mensagens`.
- * Sem este cartão o recurso só ligava por SQL.
- */
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
@@ -17,7 +13,6 @@ export interface SignatureConfig {
   humanos: boolean;
   ia: boolean;
   nome_ia: string;
-  /** #3310: a IA assina com o nome de cada agente (desligado = `nome_ia`). */
   por_agente: boolean;
 }
 

@@ -170,7 +170,6 @@ export async function POST(req: NextRequest): Promise<Response> {
     return ok(summary, { requestId });
   }
 
-  // The unique indexes are partial (they exclude merged records), so lookups
   // mirror the index WHERE clause — filtering by what the index doesn't cover …
   const phones = candidates
     .map((c) => c.contato.phone_number as string | undefined)

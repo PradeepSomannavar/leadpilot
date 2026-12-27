@@ -133,8 +133,6 @@ export async function sendInBubbles<T extends BubbleOutcome>(
   if (bubbles.length === 0) return opts.send(body);
   let last: T | undefined;
   for (let i = 0; i < bubbles.length; i++) {
-    // Antes da 1ª: o atraso humano do turno. Entre as demais: o jitter anti-ban
-    // que já existia. Nunca os dois na mesma pausa.
     if (i === 0) await opts.antesDaPrimeira?.(bubbles[0]!);
     else await opts.sleep(opts.jitter());
     last = await opts.send(bubbles[i]!);

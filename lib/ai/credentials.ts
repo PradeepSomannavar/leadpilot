@@ -64,8 +64,6 @@ export async function loadCredential(
   if (!data.is_active) {
     throw new CredentialUnavailableError("inactive", "credential desativada");
   }
-  // O RAMO DO LOGIN POR ASSINATURA (#1672, item 9): esta linha guarda um PAR
-  // DE TOKENOS, não uma chave de API.
   if (data.provider === SUBSCRIPTION_PROVIDER) {
     throw new CredentialUnavailableError(
       "not_found",

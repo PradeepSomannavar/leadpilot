@@ -59,7 +59,6 @@ export async function notifyCrmLead(
   input: CrmNoticeInput,
 ): Promise<CrmNoticeOutcome> {
   try {
-    // ═══ DUAS GUARDAS ANTES DE QUALQUER TEXTO ═══
     const { data: utterances, error: speechError } = await admin
       .from("messages")
       .select("metadata, created_at, status")
@@ -157,7 +156,6 @@ export async function notifyCrmLead(
     const code = ERROR_CODE[message.error_code ?? ""] ?? "falhou_no_envio";
     return { avisado: false, porque: message.error_code ?? "falhou_no_envio", motivoCodigo: code };
   } catch (err) {
-    // PII fora do log: só o motivo da falha.
     const because = err instanceof Error ? err.name : "erro_desconhecido";
     logger.warn("[handoff-orchestrator] aviso ao lead não saiu", {
       conversation_id: input.conversationId,
