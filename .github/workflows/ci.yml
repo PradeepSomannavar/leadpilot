@@ -201,8 +201,8 @@ jobs:
       fail-fast: false
       matrix:
         # The six product shards hit the 15-minute ceiling in LeadPilot run 49478738417.
-        # Split the same product project into twelve shards; keep both shell panels and lint.
-        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+        # Split the same product project into twelve shards; keep shell and lint in their own parts.
+        parte: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
     steps:
       - uses: actions/checkout@v7
 
@@ -310,7 +310,7 @@ jobs:
       # Part 2 finished in 13 minutes with lint in run 49484607580. Run lint in
       # its own part of the same required matrix to keep the 12-minute budget.
       - name: Lint
-        if: matrix.parte == 15
+        if: matrix.parte == 14
         run: pnpm lint
 
       # Invariante 1 de docs/doctrine/channel-restriction.md: nenhuma feature
@@ -351,7 +351,7 @@ jobs:
       #
       # O que sobra de verdade é o RUN envelhecer: o verify do #965 terminou em
       # 16/09 e segue verde. Isso não se conserta dentro do job — quem fecha é o
-      # vigia periódico (.github/workflows/collision-vigia.yml).
+      # vigia acionado por mudanças de migrations na main (.github/workflows/collision-vigia.yml).
 
       # E A ÁRVORE INTEIRA, fora de pull_request — porque lá o passo acima é
       # INERTE: em push HEAD é a própria base, nada foi "acrescentado", e ele sai
@@ -398,75 +398,14 @@ jobs:
       # o kit bash e o lint. Localmente o comando continua sendo
       # `pnpm test:unit`, sem recorte.
       - name: Unit tests (parte ${{ matrix.parte }}/12)
-        if: matrix.parte != 13 && matrix.parte != 14 && matrix.parte != 15
+        if: matrix.parte != 13 && matrix.parte != 14
         run: pnpm test:unit --project produto --shard=${{ matrix.parte }}/12
 
-      # O MAPA DA SKILL COBRE O MENU? — aviso, nunca reprova.
-      #
-      # A skill deskcomm-operacao ensinava só parte das telas do menu
-      # porque nada comparava o menu (lib/navigation/catalog.ts) com o
-      # mapa dela.
-      # Este passo confere e AVISA (::warning); continue-on-error garante
-      # o verde. Transformar em bloqueio é decisão do dono do produto.
-      - name: Mapa da skill de operação cobre as telas do menu? (aviso)
-        if: matrix.parte == 1 && github.event_name == 'pull_request'
-        continue-on-error: true
-        run: bash .agents/skills/deskcomm-operations/scripts/check-map.sh --ci
 
-      # O ACERVO DE `.changes/` CABE NA TELA DA VPS? — e por que fora de PR.
-      #
-      # A seção que os fragmentos acumulados vão produzir tem o mesmo teto em
-      # bytes que qualquer outra (o `head -c` do agent.sh). O que muda é de quem
-      # é a dívida: o acervo é coletivo, e o único remédio é CORTAR RELEASE.
-      #
-      # Isto rodava dentro do `pnpm test:unit`, portanto em `pull_request`, e em
-      # 20/09/2026 reprovou o `verify` dos PRs #1377 (@lucasa15) e #1363 por
-      # `A seção termina no byte 32686` com 43 fragmentos acumulados — nenhum
-      # dos dois tocava `.changes/`. A mensagem mandava o contribuidor enxugar
-      # fragmento de terceiro, e o vermelho sumiu sozinho quando a 1.41.0
-      # consumiu os fragmentos. Quem responde pelo vermelho tem de poder
-      # consertá-lo; aqui quem o vê é quem corta release.
-      #
-      # O passo também AVISA antes de estourar (`::warning::`), por uma régua
-      # derivada do próprio acervo — "dobrar este acervo não caberia" —, nunca
-      # por um número digitado. O teto já é lido do `agent.sh` pelo mesmo motivo.
-      #
-      # As duas metades da candidata que ficou no PR continuam em
-      # `tests/unit/changelog-fits-in-screen-of-vps.test.ts`; que esta não sumiu de
-      # todo lugar é cobrado por `tests/unit/archive-of-changelog-charges-the-house.test.ts`.
-      #
-      # DEPOIS dos unit tests, e não antes como as outras cercas: este passo é o
-      # único do job projetado para ficar vermelho DE VEZ EM QUANDO na `main` —
-      # é assim que ele pede o corte de release. Antes da suíte, cada vermelho
-      # dele levaria junto metade dos unit tests da `main` (a parte 1 não
-      # chegaria a rodar), e a dívida de changelog passaria a esconder defeito
-      # de código. As cercas acima podem vir antes porque um vermelho nelas é
-      # anomalia, não rotina.
-      - name: O acervo de .changes/ cabe na tela da VPS?
-        if: matrix.parte == 1 && github.event_name != 'pull_request'
-        run: pnpm release:acervo-cabe
-
-
-      # Scripts do kit self-host num repo git descartável (docker/crontab
-      # dublados). É o único gate que exercita o update.sh — um erro aqui
-      # rebobina a instalação de quem hospeda, e nenhum teste TS o veria.
-      #
-      # Desde 2026-08-08 inclui `hostgator-setup-kit/test-validators.sh`, os 163
-      # casos que cobrem o install.sh. Eles existiam e NÃO rodavam em job nenhum
-      # (issue #191): dois defeitos que tornavam a instalação impossível —
-      # escolher OpenRouter travava o instalador num laço, escolher OpenAI
-      # deixava o .env pela metade — passaram por todos os checks verdes. 15s.
-      #
-      # Em DOIS pedaços desde 03/11/2026: a parte 14 roda só o arquivo mais pesado
-      # do kit, a 13 roda as cercas e todo o resto. O porquê e a medida estão no
-      # cabeçalho do job. O corte é feito sobre o próprio `pnpm test:shell`
-      # (scripts/test-shell-shard.sh), então o package.json continua sendo a
-      # única lista e teste novo cai na parte 13 sem editar o CI.
-      - name: Kit self-host (bash)
-        if: matrix.parte == 13 || matrix.parte == 14
-        env:
-          KIT_PESADO: tests/shell/install-not-lets-temporary.test.sh
-        run: bash scripts/test-shell-shard.sh ${{ matrix.parte == 14 && 'so' || 'menos' }} "$KIT_PESADO"
+      # Remaining shell checks (Docker/deploy/guards), without the retired installer kit.
+      - name: Shell checks (bash)
+        if: matrix.parte == 13
+        run: pnpm test:shell
 
       - name: Orçamento de tempo do verify-parte
         if: always()

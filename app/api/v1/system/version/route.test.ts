@@ -46,9 +46,6 @@ const MEMBER = { ...OWNER, id: "22222222-2222-4222-8222-222222222222", is_platfo
 let versionRow: Record<string, unknown>;
 let runRow: Record<string, unknown> | null;
 let inserted: Record<string, unknown> | null;
-let runUpdatePatch: Record<string, unknown> | null;
-let versionUpdatePatch: Record<string, unknown> | null;
-let insertError: { code: string; message: string } | null;
 /** Error the `system_version` read (`maybeSingle`) should return in this case. */
 let versionSelectError: { message: string } | null;
 /** Error the `system_update_runs` read (`maybeSingle`) should return in this case. */
@@ -67,9 +64,6 @@ beforeEach(() => {
   };
   inserted = null;
   runRow = null;
-  runUpdatePatch = null;
-  versionUpdatePatch = null;
-  insertError = null;
   versionSelectError = null;
   runSelectError = null;
   smtpRow = null;
@@ -114,23 +108,11 @@ beforeEach(() => {
         insert: (row: Record<string, unknown>) => ({
           select: () => ({
             single: async () => {
-              if (insertError) return { data: null, error: insertError };
               inserted = row;
               return { data: { id: "44444444-4444-4444-8444-444444444444", ...row }, error: null };
             },
           }),
         }),
-        update: (patch: Record<string, unknown>) => {
-          const chain: { eq: () => typeof chain; then: Promise<{ error: null }>["then"] } = {
-            eq: () => chain,
-            then: (onFulfilled, onRejected) => {
-              if (table === "system_update_runs") runUpdatePatch = patch;
-              if (table === "system_version") versionUpdatePatch = patch;
-              return Promise.resolve({ error: null }).then(onFulfilled, onRejected);
-            },
-          };
-          return chain;
-        },
       };
     },
   } as never);
@@ -145,8 +127,10 @@ afterEach(() => {
 function get() {
   return new NextRequest("http://localhost/api/v1/system/version");
 }
-function post() {
-  return new NextRequest("http://localhost/api/v1/system/update", { method: "POST" });
+function post(body: { rollback?: boolean; force?: boolean } = {}) {
+  return new NextRequest("http://localhost/api/v1/system/update", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
 }
 
 describe("GET /api/v1/system/version", () => {
@@ -792,82 +776,15 @@ describe("POST /api/v1/system/update", () => {
     expect(inserted).toBeNull();
   });
 
-  it("returns 500 rather than 409 when reading system_version fails", async () => {
+  it.each([{}, { rollback: true }, { force: true }])("retires %j without dispatching an update", async (body) => {
     vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
-    versionSelectError = { message: "conexão caiu" };
     const { POST } = await import("../update/route");
-    const res = await POST(post());
-    expect(res.status).toBe(500);
+    const res = await POST(post(body));
+    expect(res.status).toBe(410);
+    expect((await res.json()).error.message).toContain("Docker");
+    expect(createAdminClient).not.toHaveBeenCalled();
     expect(inserted).toBeNull();
-  });
-
-  it("creates the run as the ONLY command — no secondary state in system_version", async () => {
-    vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
-    const { POST } = await import("../update/route");
-    expect((await POST(post())).status).toBe(200);
-    expect(inserted).toMatchObject({
-      from_version: "1.0.0",
-      to_version: "1.1.0",
-      status: "dispatched",
-      requested_by: OWNER.id,
-    });
-    expect(versionUpdatePatch).toBeNull();
-    expect(audit).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "system.update_requested" }),
-    );
-  });
-
-  it("rejects a second request while a run is in progress", async () => {
-    runRow = {
-      id: "55555555-5555-4555-8555-555555555555",
-      status: "dispatched",
-      dispatched_at: new Date().toISOString(),
-    };
-    vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
-    const { POST } = await import("../update/route");
-    expect((await POST(post())).status).toBe(409);
-    // Recent run: not stale — no expiry UPDATE should run.
-    expect(runUpdatePatch).toBeNull();
-  });
-
-  it("expires an abandoned 'dispatched' run (agent dead for over 15min) and accepts the new request", async () => {
-    runRow = {
-      id: "55555555-5555-4555-8555-555555555555",
-      status: "dispatched",
-      dispatched_at: new Date(Date.now() - 60 * 60 * 1000).toISOString(), // 1h ago > 15min (RUN_STALE_AFTER_MS)
-    };
-    vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
-    const { POST } = await import("../update/route");
-    const res = await POST(post());
-    expect(res.status).toBe(200);
-    expect(runUpdatePatch).toMatchObject({ status: "failed" });
-    expect(inserted).toMatchObject({
-      from_version: "1.0.0",
-      to_version: "1.1.0",
-      status: "dispatched",
-    });
-  });
-
-  it("rejects an update when already on the latest version", async () => {
-    versionRow.latest_version = "1.0.0";
-    vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
-    const { POST } = await import("../update/route");
-    expect((await POST(post())).status).toBe(409);
-  });
-
-  it("converts a unique-index violation (two-click race) to 409, not 500", async () => {
-    vi.mocked(loadAuthUser).mockResolvedValue(OWNER as never);
-    insertError = {
-      code: "23505",
-      message:
-        'duplicate key value violates unique constraint "uniq_system_update_runs_dispatched"',
-    };
-    const { POST } = await import("../update/route");
-    const res = await POST(post());
-    expect(res.status).toBe(409);
-    const body = await res.json();
-    expect(body.error.code).toBe("state_conflict");
-    expect(body.error.message).toBe("An update is already in progress.");
+    expect(audit).not.toHaveBeenCalled();
   });
 });
 
@@ -963,9 +880,6 @@ describe("runtime identity through native routes", () => {
     data = (await (await GET(get())).json()).data;
     expect(data.update_available).toBe(true);
     expect(data.manual_reconciliation_required).toBe(true);
-    const { POST } = await import("../update/route");
-    expect((await POST(post())).status).toBe(409);
-    expect(inserted).toBeNull();
   });
 
   it("allows a later official release from a verified official runtime", async () => {
@@ -977,9 +891,6 @@ describe("runtime identity through native routes", () => {
     const data = (await (await GET(get())).json()).data;
     expect(data.identity.customized).toBe(false);
     expect(data.update_available).toBe(true);
-    const { POST } = await import("../update/route");
-    expect((await POST(post())).status).toBe(200);
-    expect(inserted).toMatchObject({ from_version: "1.89.0", to_version: "v1.90.0" });
   });
 
   it("does not clear a failure or offer deployment from a divergent snapshot", async () => {
@@ -1001,9 +912,6 @@ describe("runtime identity through native routes", () => {
     expect(data.current_version).toBe("");
     expect(data.run.superseded).toBe(false);
     expect(data.update_available).toBe(false);
-    const { POST } = await import("../update/route");
-    expect((await POST(post())).status).toBe(409);
-    expect(inserted).toBeNull();
   });
 });
 

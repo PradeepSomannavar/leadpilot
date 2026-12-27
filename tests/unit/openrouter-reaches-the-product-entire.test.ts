@@ -86,26 +86,16 @@ describe("the media worker obeys the panel", () => {
   });
 });
 
-describe("the installer writes the chosen provider to the database", () => {
-  it("install.sh updates settings.llm.provider when not anthropic", () => {
-
-
-    const source = readFileSync("hostgator-setup-kit/install.sh", "utf8");
-    expect(source).toMatch(/jsonb_set\(\s*\n?\s*coalesce\(settings, '\{\}'::jsonb\), '\{llm,provider\}'/);
-    expect(source).toContain("${AI_PROVIDER}");
-  });
-
-  it("bootstrap-owner does the same (it's the e2e and doc path)", () => {
+describe("bootstrap writes the chosen provider and model to the database", () => {
+  it("bootstrap-owner applies the chosen provider", () => {
     const source = readFileSync("scripts/bootstrap-owner.ts", "utf8");
     expect(source).toContain("aplicarProvedorEscolhido");
     expect(source).toMatch(/process\.env\.AI_PROVIDER/);
   });
 
-  it("and both record the MODEL of the chosen provider, not just the provider", () => {
+  it("bootstrap-owner records the MODEL of the chosen provider, not just the provider", () => {
     const bootstrap = readFileSync("scripts/bootstrap-owner.ts", "utf8");
     expect(bootstrap).toMatch(/chooseModelFromCatalog\(admin, escolhido\)/);
     expect(bootstrap).toMatch(/default_model: modelo/);
-    const installer = readFileSync("hostgator-setup-kit/install.sh", "utf8");
-    expect(installer).toMatch(/'\{llm,default_model\}'/);
   });
 });

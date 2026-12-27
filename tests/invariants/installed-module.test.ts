@@ -1,7 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-
 import { Pool, type Notification } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -17,12 +14,8 @@ const intruso = "e3400000-0000-4000-8000-000000000002";
 const MODULE = "sondainst";
 const TABLE = "sonda_inst_itens";
 
-const BENIGNOS = (() => {
-  const source = readFileSync(path.join(process.cwd(), "hostgator-setup-kit/_common.sh"), "utf8");
-  const found = source.match(/^BASELINE_ERROS_BENIGNOS='([^']+)'/m);
-  if (!found?.[1]) throw new Error("BASELINE_ERROS_BENIGNOS não encontrado em hostgator-setup-kit/_common.sh");
-  return new RegExp(found[1], "i");
-})();
+// Baseline reapplication tolerates these idempotent-object errors only.
+const BENIGNOS = /already exists|multiple primary keys|multiple default values|is already a member|already a partition/i;
 
 
 function provisionadora(body?: string): string {

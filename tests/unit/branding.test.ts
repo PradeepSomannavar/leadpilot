@@ -541,7 +541,7 @@ describe("brand ratchet on what GoTrue renders", () => {
     expect(
       newValue,
       `Marca hardcoded em arquivo que o GoTrue renderiza.\n` +
-        `Use o placeholder __APP_NAME__ (quem substitui é hostgator-setup-kit/brand-emails.sh):\n` +
+        `Use o placeholder __APP_NAME__ (no installer substitution any more):\n` +
         newValue.map((f) => `  ${f}  ${JSON.stringify(foundHere.get(f))}`).join("\n"),
     ).toEqual([]);
   });
@@ -596,6 +596,11 @@ type EntryOfHost = { categoria: CategoryOfHost; motivo: string };
 
 const HOSTS_DECLARED: Record<string, EntryOfHost> = {
 
+  "github.com": {
+    categoria: "PLATAFORMA",
+    motivo:
+      "link manual para o runbook de atualização Docker em `app/app/settings/atualizacao/_components/UpdatePanel.tsx`; o app não faz requisições a este host, é o operador quem abre o documento no navegador.",
+  },
   "loja.exemplo": {
     categoria: "AMOSTRA",
     motivo:
@@ -1131,6 +1136,7 @@ describe("third-party host ratchet in onboarding code", () => {
       "elevenlabs.io",
       "facebook.com",
       "fb.com",
+      "github.com",
       "google.com",
       "instagram.com",
 

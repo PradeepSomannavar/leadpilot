@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const ROOT = path.resolve(__dirname, "..", "..");
 const COMPOSE = fs.readFileSync(path.join(ROOT, "docker-compose.prod.yml"), "utf8");
-const TEMPLATE_ENV = fs.readFileSync(path.join(ROOT, ".env.hostgator.example"), "utf8");
+const TEMPLATE_ENV = fs.readFileSync(path.join(ROOT, ".env.example"), "utf8");
 
 
 function blockDoService(yaml: string, name: string): string {

@@ -14,8 +14,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   const user = await loadAuthUser();
   if (!user?.is_platform_admin) notFound();
-  // Os botões batem em `POST /api/v1/system/update`, que exige o código provado
-  // nesta sessão (`requirePlatformAdminEscrita`);
+  // O painel contém informações operacionais visíveis apenas ao dono.
   if (!user.support) await requireMfaProof(isMfaOutstandingStrict);
   return (
     <>
