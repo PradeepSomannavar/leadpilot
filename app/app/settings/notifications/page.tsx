@@ -52,14 +52,8 @@ export default async function NotificationsPage() {
                 marca escrita à mão. «o site» diz a mesma coisa e serve a quem
                 revende o sistema com a marca dele. */}
             {t(
-              "Turning on Push below already makes the notification appear in the system tray while you have the site open in a tab. To also receive it with the tab closed, whoever administers the server needs to run the installation update: it creates the missing key pair by itself, only once, even when there is no new version:",
+              "Turning on Push below makes notifications appear while the site is open. To receive notifications when the tab is closed, the server administrator must generate the key pair once:",
             )}
-          </p>
-          <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-2 text-xs">
-            <code>bash hostgator-setup-kit/update.sh</code>
-          </pre>
-          <p className="mt-2 text-muted-foreground">
-            {t("On a server set up without the installation kit, generate the pair once:")}
           </p>
           <pre className="mt-2 overflow-x-auto rounded-md bg-muted p-2 text-xs">
             <code>npx web-push generate-vapid-keys</code>
@@ -67,6 +61,7 @@ export default async function NotificationsPage() {
           <p className="mt-2 text-muted-foreground">
             {t("The result goes in the file")} <code>.env</code>, {t("in")}{" "}
             <code>VAPID_PUBLIC_KEY</code> {t("and")} <code>VAPID_PRIVATE_KEY</code>.{" "}
+            {t("Recreate the app service with the updated environment.")}{" "}
             {t("Don't replace a pair that already exists: replacing it turns off notifications on every device already subscribed.")}{" "}
             {t("Email isn't available yet.")}
           </p>

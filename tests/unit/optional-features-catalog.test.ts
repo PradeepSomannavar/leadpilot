@@ -63,12 +63,12 @@ describe("the catalog of optional features leaves no feature out", () => {
     expect(out).toEqual([]);
   });
 
-  it("the warning with the tab closed says that it depends on https and tells you to update without --force (ADR-0006)", () => {
+  it("the warning explains the https and key-pair prerequisites (ADR-0006)", () => {
 
     const push = OPTIONAL_FEATURES.find((r) => r.id === "web_push");
     expect(push?.comoLigar).toMatch(/https/);
-    expect(push?.comoLigar).toContain("bash hostgator-setup-kit/update.sh");
-    expect(push?.comoLigar).not.toContain("--force");
+    expect(push?.comoLigar).toContain("VAPID key pair");
+    expect(push?.comoLigar).toContain("notification settings");
   });
 
   it("ids are not repeated", () => {
