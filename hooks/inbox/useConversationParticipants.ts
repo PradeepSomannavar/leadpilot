@@ -24,7 +24,7 @@ export function useConversationParticipants(conversationId: string, enabled = tr
     void qc.invalidateQueries({ queryKey: participantsKey(conversationId) });
   }, [qc, conversationId]);
   useRealtimeChannel({
-    name: `participantes-da-conversa-${conversationId}`,
+    name: `conversation_participants-${conversationId}`,
     postgresChanges: conversationId ? {
       event: "UPDATE", schema: "public", table: "conversations", filter: `id=eq.${conversationId}`,
     } : undefined,

@@ -106,7 +106,7 @@ describe("ParticipantesDaConversa — header list", () => {
     renderScreen();
     await screen.findByTestId("participante-u2");
     state.participantes = [participate("u2"), participate("u3")];
-    state.canais.get("participantes-da-conversa-conv-1")!();
+    state.canais.get("conversation_participants-conv-1")!();
     expect(await screen.findByTestId("participante-u3")).toBeInTheDocument();
   });
   it("Shows participants with names resolved through the organization directory", async () => {

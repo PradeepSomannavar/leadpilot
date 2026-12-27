@@ -20,7 +20,7 @@ export function useConversationParticipantsRealtime(userId: string | null, orgId
     }
   }, [qc]);
   useRealtimeChannel({
-    name: `participacoes-${orgId ?? "sem-org"}-${userId ?? "sem-usuario"}`,
+    name: `participations-${orgId ?? "no_org"}-${userId ?? "no_user"}`,
     postgresChanges: userId ? {
       event: "*", schema: "public", table: "conversation_participants", filter: `user_id=eq.${userId}`,
     } : undefined,

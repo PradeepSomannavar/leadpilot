@@ -34,7 +34,7 @@ export function useConversationHandoffs(conversationId: string | null): Conversa
   }, [qc, conversationId]);
 
   useRealtimeChannel({
-    name: conversationId ? `conversation-passagens-${conversationId}` : "conversation-passagens-disabled",
+    name: conversationId ? `conversation_handoffs-${conversationId}` : "conversation_handoffs-disabled",
     postgresChanges: conversationId
       ? {
           event: "UPDATE",

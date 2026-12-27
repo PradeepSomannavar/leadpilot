@@ -53,7 +53,7 @@ export function KnowledgeCollectionClient({ initialSources, initialChave: initia
   // Use the shared hook: bare `.channel()` subscribes as ANONYMOUS (the session cookie
   // is httpOnly), gets "ok", and never delivers.
   useRealtimeChannel({
-    name: "acervo-de-conhecimento",
+    name: "knowledge_collection",
     postgresChanges: { event: "*", schema: "public", table: "ai_knowledge_sources" },
     onChange: reload,
   });
