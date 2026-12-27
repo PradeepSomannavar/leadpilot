@@ -16,17 +16,17 @@ the actual assignment. Without an assignment, use the active row only. One write
 
 ## Live queue — integrator updates this section only
 
-Checkpoint 2026-12-18: `feat/english-code` at `c29fe0407c` (#58). W1 integration, W2 maps,
-W3-01 identifiers and W3-02 paths merged. Never replay moves or reopen title audits.
+Checkpoint 2026-12-27: `feat/english-code` at `87ee3e3155` (#59). W1 integration, W2 maps,
+W3-01 identifiers, W3-02 paths and W3-03 schema merged. Never replay moves or reopen title audits.
 
 | State | Task | Exit / handoff |
 |---|---|---|
-| **Active** | W3-03 · `en/W3-03-schema` | Implement the SQL renamer first. No schema code committed at checkpoint. See below. |
-| Waiting for W3-03 merge | W3-04a–h | Parallel callers + tests on the same schema SHA. Integrate all eight; typecheck zero. |
-| Waiting for callers | W3-05 | DB invariants, update with data, fresh bootstrap and login, contact/deal/agent smoke; align active chain checks and doctrine. |
+| **Active** | W3-04a–h | Drafts #60 (a), #61 (b), #62 (g); e in progress. Preserve worktrees. Finish e → c → d → f → h, then verify all eight together before advancing. |
+| Awaiting deletion approval | Legacy installer retirement (replaces W4-KIT) | First cleanup before additional translation. Audit live dependents before each removal; prove retained Docker and shared checks still work. |
+| Waiting for callers | W3-05 | Fix confirmed baseline defects, then run DB invariants, update with data, fresh bootstrap and login, and contact/deal/agent smoke. |
 | Waiting for DB proof | W3-06 → W3-07 | Routes and registrations, then contracts. One writer at a time across the tree. |
-| Waiting for contracts | W4 | English product strings, input, installer, branding and operating instructions. |
-| Waiting for integration | W5 / review | Reconcile failures and run final gates on the same candidate SHA. |
+| Waiting for contracts | W4 | Translate retained product strings, input, branding and essential operating instructions. Defer Brazil-specific compliance copy pending product review. |
+| Waiting for integration | W5 / review | Run final gates on one candidate SHA. Owner reviews promotion of that verified candidate to the private fork's `main`. |
 
 Advance only on verified merge evidence. Record task, SHA, measured results, residual issue and
 next action here. If the queue lags Git, verify the merged diff before advancing. An open PR,
@@ -51,31 +51,25 @@ a local file or a historical green run is not a merge. Owner controls merges and
 Use `gh ... -R PradeepSomannavar/leadpilot` for PRs. No upstream, `main`, root checkout,
 force-push, release or automatic merge. New worktrees start from the verified integration SHA.
 
-## Active W3-03: next executable steps
+## Installer and regional scope
 
-1. Five `maps/05-db` files already checked against `c29fe0407c`: zero problems/conflicts.
-   Recheck only if inputs changed, against the **old** schema. Write
-   `tools/english-migration/sql-rename.mjs` now. Merge maps in memory, preserve literals/comments,
-   distinguish table-specific columns and values, SQL function bodies, dynamic SQL, JSON and
-   derived object names. Test ambiguous cases (`origem`, `fixo`, `aberto`, bucket vs module `propostas`).
-2. Reuse local scratch `test-results/english-migration/w3-03/` if present and verified:
-   `clean-dump-raw.sql`, `catalog2.json`, `seed-public.sql.utf8`, `seed-buckets.sql.utf8`.
-   Original disposable PG15: `w3-03-pg`, database `postgres`. Never overwrite the reference DB.
-   If missing, reconstruct once from the pre-change baseline at the checkpoint SHA using the
-   `scripts/test-db.sh` prelude and `pg_dump --schema-only --no-owner` for public/private.
-3. Restore missing extension setup (including `unaccent`), Storage policies/buckets, Realtime
-   membership, seeds, role settings and revokes. Compare effective permissions by role and
-   signature under identical default ACLs. Preliminary comparison flagged 642 possible extra
-   `anon` grants on an **unrenamed trial restore**; confirm with `has_function_privilege`.
-   Compare RLS, policies and trigger order per table/timing/event. Preserve order on every change.
-4. Follow all W3-03 dynamic dependencies, including paired app callers, replay compatibility,
-   LGPD registry, skill IDs, interface presets, config keys, conversion prefixes and kit steps.
-   Move the old chain once, regenerate types via `scripts/generate-e2e-database-types.sh` method,
-   align bootstrap and harness. Prove fresh install and repeat application with
-   `psql -v ON_ERROR_STOP=1`; preserve update checks. Do not skip failures.
-5. Run `pnpm typecheck`; count TypeScript diagnostics, group by path and include the measured
-   total in the commit message. Only expected schema-caller errors may cross this boundary.
-   Give W3-04 the merged SHA, diagnostics by owner and exact outstanding runtime strings.
+- Retire `hostgator-setup-kit/` and entries used exclusively by the legacy installer: scripts,
+  docs, tests and CI references. Keep Dockerfiles, Compose, image publishing, and shared build,
+  bootstrap, database and verification tooling. Detach any retained gate from the kit before
+  deleting its dependency. An installer replacement is separate work.
+- Defer translating Brazil-specific LGPD copy and country-specific compliance materials.
+  Preserve existing privacy workflows, tenant isolation, access control, auditing, retention
+  and consent. Any feature removal or jurisdiction-specific replacement needs a separate,
+  approved scope.
+- Review other deletion candidates before assigning translation. Require caller checks and
+  explicit approval for each product feature proposed for removal.
+
+## Finish W3-04 without replaying work
+
+Use a disposable integration worktree to test cross-ticket dependencies. Keep database-facing
+strings and stored JSON aligned with the five maps; preserve public route and payload contracts
+until W3-06/W3-07. Run each focused check after its input changes; run the full gates once on the
+assembled candidate. No worker modifies the baseline, generated types or historical tracker.
 
 ## Parallel ownership and exclusions
 
@@ -88,7 +82,7 @@ force-push, release or automatic merge. New worktrees start from the verified in
   cross-scope references to their owner; only the integrator updates the queue. No simultaneous
   route/contract codemods on caller branches. Use current paths, not stale map locations.
 - W4: partition by actual files before dispatch. Group source with assertions; reserve shared
-  config, package, installer and release parsers for one owner each. Translate maintained
+  config, package and release parsers for one owner each. Translate maintained
   prompts, UI, logs, emails, PDFs, developer-facing names/comments and essential operator docs.
   Preserve supported languages, input matching, legal meaning and third-party wire contracts.
 - **Exclude from cosmetic translation:** evidence, historical SQL, old plans/reports, release
@@ -105,7 +99,7 @@ other owners' errors separately. Review dynamic strings even if types pass. Keep
 
 Final candidate: `pnpm gov:verify`, `pnpm build`, `pnpm test:db` and `pnpm test:db:update`
 on supported PG majors, `pnpm test:shell` on Linux, `pnpm test:e2e` on local seeded Supabase.
-Verify login, CRM, messaging, agent execution, tenant isolation and installer. Audit remaining
+Verify login, CRM, messaging, agent execution, tenant isolation and the retained Docker deployment. Audit remaining
 Portuguese in active paths and record justified exceptions. No weakened assertions, skipped
 coverage or raised timeouts. Report local and remote results separately; Actions billing was
 blocked at checkpoint. Missing evidence is **unverified**, never a pass.
