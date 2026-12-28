@@ -254,7 +254,8 @@ export function ChatThread({
 
   const groups: { key: string; date: Date; items: ThreadItem[] }[] = [];
   for (const item of items) {
-    const d = new Date(item.ts);
+    const rawDate = new Date(item.ts);
+    const d = Number.isNaN(rawDate.getTime()) ? new Date() : rawDate;
     const key = format(d, "yyyy-MM-dd");
     const last = groups[groups.length - 1];
     if (last && last.key === key) last.items.push(item);
