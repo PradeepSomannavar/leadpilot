@@ -1,48 +1,50 @@
-import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
-
-import { type Role } from "@/lib/auth/types";
+import { createElement, type ComponentType } from "react";
 import {
+  Activity,
   Bell,
   BookOpen,
+  Bot,
   Brain,
-  Buildings,
-  CalendarBlank,
+  Building2,
+  Calendar,
   ChartBar,
-  ChartLineUp,
-  ClipboardText,
-  ClockCountdown,
-  ClockCounterClockwise,
-  DeviceMobile,
-  FileText,
+  CircleUserRound,
+  ClipboardList,
+  Clock,
+  Filter,
   Flag,
-  FlowArrow,
-  Funnel,
+  FileText,
   Gauge,
+  GitBranch,
+  History,
   Inbox,
   Kanban,
-  Key,
+  KeyRound,
   Lightbulb,
   ListChecks,
   Lock,
   Megaphone,
   Palette,
-  PaperPlaneTilt,
   Phone,
-  Plugs,
-  PlugsConnected,
-  PuzzlePiece,
+  Plug,
+  PlugZap,
+  Puzzle,
   Receipt,
-  Robot,
-  ScalesSimple,
+  Scale,
+  Send,
   ShieldCheck,
   Signpost,
-  Storefront,
+  Smartphone,
+  Store,
   Tag,
-  UserCircle,
+  TrendingUp,
   Users,
-  UsersThree,
-  WebhooksLogo,
-} from "@/lib/ui/icons";
+  UsersRound,
+  Webhook,
+  type LucideIcon,
+} from "lucide-react";
+
+import { type Role } from "@/lib/auth/types";
 
 import {
   NAV_CATALOG,
@@ -58,51 +60,76 @@ import type { OrganizationCapability } from "@/lib/organization/capabilities";
 import { interfaceDestinations, type InterfaceSettings } from "./interface";
 export { NAV_GROUPS, FOOTER_GROUP } from "./catalog";
 export type { NavGroup, NavGroupId } from "./catalog";
-const ICONS = {
-  Bell,
-  BookOpen,
-  Brain,
-  Buildings,
-  CalendarBlank,
-  ChartBar,
-  ChartLineUp,
-  ClipboardText,
-  ClockCountdown,
-  ClockCounterClockwise,
-  DeviceMobile,
-  FileText,
-  Flag,
-  FlowArrow,
-  Funnel,
-  Gauge,
-  Inbox,
-  Kanban,
-  Key,
-  Lightbulb,
-  ListChecks,
-  Lock,
-  Megaphone,
-  Palette,
-  PaperPlaneTilt,
-  Phone,
-  Plugs,
-  PlugsConnected,
-  PuzzlePiece,
-  Receipt,
-  Robot,
-  ScalesSimple,
-  ShieldCheck,
-  Signpost,
-  Storefront,
-  Tag,
-  UserCircle,
-  Users,
-  UsersThree,
-  WebhooksLogo,
+
+export type NavIconProps = {
+  size?: number | string;
+  className?: string;
+  weight?: string;
+  "aria-hidden"?: boolean;
 };
-export interface NavDestination extends Omit<NavMetadata, "icon"> {
-  icon: PhosphorIcon;
+
+export type NavIcon = ComponentType<NavIconProps>;
+
+function wrapLucide(Icon: LucideIcon): NavIcon {
+  const Wrapped: NavIcon = ({ size = 16, className, "aria-hidden": ariaHidden }) =>
+    createElement(Icon, {
+      size: typeof size === "string" ? Number(size) || 16 : size,
+      strokeWidth: 1.7,
+      className,
+      "aria-hidden": ariaHidden,
+    });
+  Wrapped.displayName = Icon.displayName ?? "NavIcon";
+  return Wrapped;
 }
+
+const ICONS = {
+  Bell: wrapLucide(Bell),
+  BookOpen: wrapLucide(BookOpen),
+  Brain: wrapLucide(Brain),
+  Buildings: wrapLucide(Building2),
+  CalendarBlank: wrapLucide(Calendar),
+  ChartBar: wrapLucide(ChartBar),
+  ChartLineUp: wrapLucide(TrendingUp),
+  ClipboardText: wrapLucide(ClipboardList),
+  ClockCountdown: wrapLucide(Clock),
+  ClockCounterClockwise: wrapLucide(History),
+  DeviceMobile: wrapLucide(Smartphone),
+  FileText: wrapLucide(FileText),
+  Flag: wrapLucide(Flag),
+  FlowArrow: wrapLucide(GitBranch),
+  Funnel: wrapLucide(Filter),
+  Gauge: wrapLucide(Gauge),
+  Inbox: wrapLucide(Inbox),
+  Kanban: wrapLucide(Kanban),
+  Key: wrapLucide(KeyRound),
+  Lightbulb: wrapLucide(Lightbulb),
+  ListChecks: wrapLucide(ListChecks),
+  Lock: wrapLucide(Lock),
+  Megaphone: wrapLucide(Megaphone),
+  Palette: wrapLucide(Palette),
+  PaperPlaneTilt: wrapLucide(Send),
+  Phone: wrapLucide(Phone),
+  Plugs: wrapLucide(Plug),
+  PlugsConnected: wrapLucide(PlugZap),
+  PuzzlePiece: wrapLucide(Puzzle),
+  Receipt: wrapLucide(Receipt),
+  Robot: wrapLucide(Bot),
+  ScalesSimple: wrapLucide(Scale),
+  ShieldCheck: wrapLucide(ShieldCheck),
+  Signpost: wrapLucide(Signpost),
+  Storefront: wrapLucide(Store),
+  Tag: wrapLucide(Tag),
+  UserCircle: wrapLucide(CircleUserRound),
+  Users: wrapLucide(Users),
+  UsersThree: wrapLucide(UsersRound),
+  WebhooksLogo: wrapLucide(Webhook),
+  Activity: wrapLucide(Activity),
+};
+
+export interface NavDestination extends Omit<NavMetadata, "icon"> {
+  icon: NavIcon;
+}
+
 export const NAV_DESTINATIONS: NavDestination[] = NAV_CATALOG.map((d) => ({
   ...d,
   icon: ICONS[d.icon],
@@ -134,7 +161,6 @@ export function sidebarGroups(
   );
 }
 
-
 export function hubSections(
   group: NavGroupId,
   isPlatformAdmin: boolean,
@@ -156,7 +182,6 @@ export function hubSections(
   }
   return [...bySection.entries()].map(([section, items]) => ({ section, items }));
 }
-
 
 export function searchable(
   isPlatformAdmin: boolean,

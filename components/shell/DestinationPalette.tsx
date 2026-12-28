@@ -6,6 +6,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/hooks/i18n/useT";
 import { MagnifyingGlass } from "@/lib/ui/icons";
 import type { Icon as PhosphorIcon } from "@phosphor-icons/react";
+import type { NavIcon } from "@/lib/navigation/registry";
 import { cn } from "@/lib/utils";
 
 
@@ -15,7 +16,7 @@ export interface PaletteDestination {
   description: string;
   termosDeBusca?: readonly string[];
   group: string;
-  icon: PhosphorIcon;
+  icon: NavIcon | PhosphorIcon;
 }
 
 export interface PaletteGroup {

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, BookOpen, CaretDown, Gear, SidebarSimple } from "@/lib/ui/icons";
+import { ArrowRight, ChevronDown, CircleHelp, PanelLeft, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
@@ -172,11 +172,11 @@ export function SidebarContent({
                     className="group flex w-full items-center justify-between px-2.5 py-1 text-[11px] font-medium tracking-[0.04em] text-text-subtle transition-colors hover:text-text"
                   >
                     <span>{t(group.label)}</span>
-                    <CaretDown
-                      size={11}
-                      weight="bold"
+                    <ChevronDown
+                      size={12}
+                      strokeWidth={1.8}
                       className={cn(
-                        "shrink-0 opacity-0 transition-all group-hover:opacity-100",
+                        "shrink-0 opacity-0 transition-all duration-150 group-hover:opacity-100",
                         !open && "-rotate-90 opacity-100",
                       )}
                       aria-hidden
@@ -210,7 +210,7 @@ export function SidebarContent({
                             collapsed && "justify-center px-2",
                           )}
                         >
-                          <Icon size={16} weight={isActive ? "fill" : "regular"} aria-hidden />
+                          <Icon size={16} aria-hidden />
                           {!collapsed && <span className="truncate">{t(item.label)}</span>}
                           {item.healthDot && (
                             <ConnectionHealthDot
@@ -242,7 +242,7 @@ export function SidebarContent({
                           collapsed && "justify-center px-2",
                         )}
                       >
-                        <ArrowRight size={18} aria-hidden />
+                        <ArrowRight size={15} strokeWidth={1.7} aria-hidden />
                         {!collapsed && <span className="truncate">{t(group.hub.label)}</span>}
                       </Link>
                     </li>
@@ -270,7 +270,7 @@ export function SidebarContent({
               collapsed && "justify-center px-2",
             )}
           >
-            <Gear size={18} aria-hidden />
+            <Settings size={16} strokeWidth={1.7} aria-hidden />
             {!collapsed && <span className="truncate">{t(footer.label)}</span>}
           </Link>
         )}
@@ -290,7 +290,7 @@ export function SidebarContent({
               collapsed && "justify-center px-2",
             )}
           >
-            <BookOpen size={18} aria-hidden />
+            <CircleHelp size={16} strokeWidth={1.7} aria-hidden />
             {!collapsed && <span className="truncate">{t(help.label)}</span>}
           </Link>
         )}
@@ -325,7 +325,7 @@ function ButtonOfCollapse({
       aria-label={labelLocal}
       title={labelLocal}
     >
-      <SidebarSimple size={16} weight={collapsed ? "regular" : "duotone"} aria-hidden />
+      <PanelLeft size={16} strokeWidth={1.7} aria-hidden />
       {!collapsed && !onlyIcon && <span>{t("Collapse")}</span>}
     </button>
   );
