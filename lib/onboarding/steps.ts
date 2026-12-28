@@ -59,7 +59,7 @@ export const STEPS: readonly OnboardingStep[] = [
     pulado: (s) => wasSkipped(s.ai),
   },
   {
-    segmento: "funil",
+    segmento: "pipeline",
 
 
     rotulo: "Where it organizes",
@@ -68,7 +68,7 @@ export const STEPS: readonly OnboardingStep[] = [
     pulado: (s) => wasSkipped(s.funil),
   },
   {
-    segmento: "testar",
+    segmento: "test",
     // O wizard terminava entregando a pessoa num inbox vazio.
     rotulo: "Watch it work",
     existe: () => true,
