@@ -49,7 +49,8 @@ export async function GET(): Promise<Response> {
       .order("created_at", { ascending: false }),
   ]);
 
-  const voice = ((orgRow?.settings as { voz?: VoiceSettings } | null)?.voz ?? {}) as VoiceSettings;
+  const orgSettings = (orgRow?.settings ?? null) as { voice?: VoiceSettings; voz?: VoiceSettings } | null;
+  const voice = (orgSettings?.voice ?? orgSettings?.voz ?? {}) as VoiceSettings;
 
   // Voices from ALL active ElevenLabs credentials, without duplicates — the
   // ordinary operator has one, but nothing prevents a second (e.g.:
@@ -134,14 +135,16 @@ export async function PATCH(req: NextRequest): Promise<Response> {
   const currentSettings = ((currentOrg?.settings ?? {}) as Record<string, unknown>) || {};
   // Found in code review: this used to make `model_id` disappear on
   // ANY save — the only screen that calls this PATCH (`CartaoDeVoz`) sends …
-  const currentVoice = (currentSettings.voz ?? {}) as VoiceSettings;
+  const currentVoice = (currentSettings.voice ?? currentSettings.voz ?? {}) as VoiceSettings;
   const modelIdFinal = body.model_id !== undefined ? body.model_id : currentVoice.model_id ?? null;
+  const nextVoice = {
+    voice_id: body.voice_id,
+    ...(modelIdFinal ? { model_id: modelIdFinal } : {}),
+  };
   const settings = {
     ...currentSettings,
-    voz: {
-      voice_id: body.voice_id,
-      ...(modelIdFinal ? { model_id: modelIdFinal } : {}),
-    },
+    voice: nextVoice,
+    voz: nextVoice,
   };
 
   // Same reason as the sibling PATCH: RLS of `organizations` only lets platform

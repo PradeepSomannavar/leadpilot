@@ -17,7 +17,7 @@ function normalizeLocal(text: string): string {
 }
 
 
-const CUT_OF_CLAUSE = /\s*(?:[.!?;:,]|\bmas\b|\bporem\b|\bso que\b|\bcontudo\b|\bentretanto\b)\s*/;
+const CUT_OF_CLAUSE = /\s*(?:[.!?;:,]|\bbut\b|\bhowever\b|\bmas\b|\bporem\b|\bso que\b|\bcontudo\b|\bentretanto\b)\s*/;
 
 function inOracoes(textLocal: string): string[] {
   return textLocal
@@ -28,11 +28,11 @@ function inOracoes(textLocal: string): string[] {
 
 
 const OBJECT_OF_AUDIO =
-  /\b(?:audio|audios|audiozinh[oa]s?|nota de voz|notas de voz|mensagem de voz|mensagens de voz|resposta falada|mensagem falada|falad[oa]s?|falando|voz|gravacao|gravacoes|em audio|por audio|ouvir|escutar)\b/;
+  /\b(?:audio|audios|voice|voice note|voice notes|voice message|voice messages|spoken reply|spoken message|speech|recording|recordings|listen|hear|audiozinh[oa]s?|nota de voz|notas de voz|mensagem de voz|mensagens de voz|resposta falada|mensagem falada|falad[oa]s?|falando|voz|gravacao|gravacoes|em audio|por audio|ouvir|escutar)\b/;
 
 
 const VERB_OF_REQUEST =
-  /\b(?:manda|mandas|mande|mandem|mandar|envia|envie|enviar|grava|grave|gravar|fala|fale|falar|responde|responda|responder|explica|explique|explicar|prefiro|preferia|quero|queria|gostaria|pode|podem|poderia|consegue|conseguem|conseguiria|tem como|seria possivel|e possivel|melhor|da para)\b/;
+  /\b(?:reply|respond|answer|send|record|speak|talk|explain|prefer|want|would like|can you|could you|please|better|use|in voice|by voice|via voice|in audio|by audio|manda|mandas|mande|mandem|mandar|envia|envie|enviar|grava|grave|gravar|fala|fale|falar|responde|responda|responder|explica|explique|explicar|prefiro|preferia|quero|queria|gostaria|pode|podem|poderia|consegue|conseguem|conseguiria|tem como|seria possivel|e possivel|melhor|da para)\b/;
 
 
 const SCOPE_OF_DEAL =
@@ -50,29 +50,29 @@ const OTHER_SUBJECT =
   /^(?:ele|ela|eles|elas|o cliente|a cliente|o contato|a pessoa|o paciente|a paciente|meu|minha)\b/;
 
 
-const REJECTION_OF_AUDIO = /\b(?:nao|sem)\b[^,]{0,18}\b(?:audio|audios|nota de voz|mensagem de voz)\b/;
+const REJECTION_OF_AUDIO = /\b(?:no|dont|don't|do not|without|not|nao|sem)\b[^,]{0,18}\b(?:audio|audios|voice|voice note|voice message|nota de voz|mensagem de voz)\b/;
 
 
 const NOT_HEARS =
-  /\b(?:nao (?:consigo|posso|estou conseguindo|estou podendo)|impossivel|nao da)\b[^,]{0,18}\b(?:ouvir|escutar)\b/;
+  /\b(?:cant|can't|cannot|unable to|nao (?:consigo|posso|estou conseguindo|estou podendo)|impossivel|nao da)\b[^,]{0,18}\b(?:listen|hear|ouvir|escutar)\b/;
 
 
 const REQUEST_OF_TEXT =
-  /\b(?:prefiro|preferia|quero|queria|gostaria|pode|poderia|consegue|conseguiria|manda|mande|envia|envie|responde|responda|melhor|seria melhor|da para|tem como|favor)\b[^,]{0,32}\b(?:texto|textos|escrit[oa]s?|escrever|escrevendo|por escrito|em texto|por texto)\b/;
+  /\b(?:prefer|want|would like|please|can you|could you|send|reply|respond|better|write|type|prefiro|preferia|quero|queria|gostaria|pode|poderia|consegue|conseguiria|manda|mande|envia|envie|responde|responda|melhor|seria melhor|da para|tem como|favor)\b[^,]{0,32}\b(?:text|texts|written|writing|in writing|in text|by text|via text|texto|textos|escrit[oa]s?|escrever|escrevendo|por escrito|em texto|por texto)\b/;
 
 
-const IMPERATIVE_OF_TEXT = /^(?:(?:e|so|por favor)\s+)?(?:escreve|escreva|escrevam|digita|digite|digitam)\b/;
+const IMPERATIVE_OF_TEXT = /^(?:(?:and|just|only|please|e|so|por favor)\s+)?(?:write|type|text me|escreve|escreva|escrevam|digita|digite|digitam)\b/;
 
 
-const MENTION_TO_TEXT = /\b(?:por escrito|em texto|por texto|mensagem escrita)\b/;
+const MENTION_TO_TEXT = /\b(?:in writing|in text|by text|via text|written message|text only|por escrito|em texto|por texto|mensagem escrita)\b/;
 
 
 const NOT_READS =
-  /\b(?:nao (?:consigo|sei|posso|estou conseguindo)|dificuldade (?:para|de)|impossivel|sem condicoes de|nao da para)\b[^,]{0,18}\b(?:ler|lendo|enxergar|acompanhar (?:o texto|as mensagens))\b/;
+  /\b(?:cant|can't|cannot|unable to|hard to|nao (?:consigo|sei|posso|estou conseguindo)|dificuldade (?:para|de)|impossivel|sem condicoes de|nao da para)\b[^,]{0,18}\b(?:read|reading|see|ler|lendo|enxergar|acompanhar (?:o texto|as mensagens))\b/;
 
 
 const VISION_LIMITED =
-  /\b(?:sou cego|sou cega|tenho baixa visao|baixa visao|deficiencia visual|nao enxergo|sou analfabet[oa]|somos analfabet[oa]s|analfabet[oa] funcional)\b/;
+  /\b(?:i am blind|im blind|i'm blind|low vision|visually impaired|sou cego|sou cega|tenho baixa visao|baixa visao|deficiencia visual|nao enxergo|sou analfabet[oa]|somos analfabet[oa]s|analfabet[oa] funcional)\b/;
 
 
 const ARTICLE_AND_WORD =
