@@ -17071,19 +17071,19 @@ declare
   r record;
 begin
   insert into public.crm_pipelines (organization_id, name, slug, is_default, position)
-  values (new.id, 'Pedidos', 'pedidos', true, 1000)
+  values (new.id, 'Orders', 'orders', true, 1000)
   returning id into v_pipeline_id;
 
   for r in
     select * from (values
-      ('Carrinho abandonado',  'carrinho_abandonado',  false, false),
-      ('Aguardando pagamento', 'aguardando_pagamento', false, false),
-      ('Pago',                 'pago',                 true,  false),
-      ('Em separação',        'em_separacao',         false, false),
-      ('Enviado',              'enviado',              false, false),
-      ('Entregue',             'entregue',             false, false),
-      ('Pós-venda',           'pos_venda',            false, false),
-      ('Cancelado',            'cancelado',            false, true)
+      ('Abandoned cart',   'abandoned_cart',   false, false),
+      ('Awaiting payment', 'awaiting_payment', false, false),
+      ('Paid',             'paid',             true,  false),
+      ('Packing',          'packing',          false, false),
+      ('Shipped',          'shipped',          false, false),
+      ('Delivered',        'delivered',        false, false),
+      ('Post-sale',        'post_sale',        false, false),
+      ('Cancelled',        'cancelled',        false, true)
     ) as t(stage_name, stage_slug, won, lost)
   loop
     insert into public.crm_stages (organization_id, pipeline_id, name, slug, position, is_won, is_lost)
