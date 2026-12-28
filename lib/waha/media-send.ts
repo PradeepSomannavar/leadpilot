@@ -10,8 +10,15 @@ export interface WahaSendPlan {
   payload: Record<string, unknown>;
 }
 
+function mediaUrlForWaha(url: string): string {
+  return url.replace(
+    /^http:\/\/(127\.0\.0\.1|localhost)(?=[:/]|$)/i,
+    "http://host.docker.internal",
+  );
+}
+
 export function wahaSendPlanFor(kind: string, media: OutboundMedia): WahaSendPlan {
-  const file: Record<string, unknown> = { url: media.url, mimetype: media.mime };
+  const file: Record<string, unknown> = { url: mediaUrlForWaha(media.url), mimetype: media.mime };
   if (media.filename) file.filename = media.filename;
 
   switch (kind) {
