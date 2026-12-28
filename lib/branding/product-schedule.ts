@@ -4,24 +4,24 @@ import type { Scale } from "./contrast";
 
 export const PRODUCT_SCALE: Scale = {
   rampaDoProduto: [
-    "#f3f6f1",
-    "#e4ebe0",
-    "#c8d6c1",
-    "#a4ba9a",
-    "#82a077",
-    "#67885d",
-    "#506d48",
-    "#41573b",
-    "#374731",
-    "#2f3c2b",
-    "#171f15",
+    "#fafafa",
+    "#f4f4f5",
+    "#e4e4e7",
+    "#d4d4d8",
+    "#a1a1aa",
+    "#52525b",
+    "#18181b",
+    "#09090b",
+    "#18181b",
+    "#09090b",
+    "#000000",
   ],
   claro: {
     nome: "claro",
     base: [
       {
         chave: "--color-bg",
-        hex: "#faf9f6",
+        hex: "#ffffff",
       },
       {
         chave: "--color-surface",
@@ -29,7 +29,7 @@ export const PRODUCT_SCALE: Scale = {
       },
       {
         chave: "--color-surface-elevated",
-        hex: "#f5f3ee",
+        hex: "#f6f6f7",
       },
     ],
     tingidas: [
@@ -162,15 +162,15 @@ export const PRODUCT_SCALE: Scale = {
     base: [
       {
         chave: "--color-bg",
-        hex: "#161510",
+        hex: "#09090b",
       },
       {
         chave: "--color-surface",
-        hex: "#1d1c17",
+        hex: "#111113",
       },
       {
         chave: "--color-surface-elevated",
-        hex: "#272620",
+        hex: "#18181b",
       },
     ],
     tingidas: [
@@ -178,8 +178,8 @@ export const PRODUCT_SCALE: Scale = {
         chave: "--color-accent-soft",
         fonte: {
           tipo: "literal",
-          hex: "#82a077",
-          alfa: 0.16,
+          hex: "#ffffff",
+          alfa: 0.08,
         },
       },
     ],

@@ -220,10 +220,10 @@ export function SidebarContent({
                           onClick={onNavigate}
                           className={cn(
                             itemClass(item.href),
-                            "relative flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
+                            "relative flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] transition-colors",
                             isActive
-                              ? "bg-accent text-accent-foreground"
-                              : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                              ? "bg-surface font-medium text-text shadow-xs ring-1 ring-border"
+                              : "text-muted-foreground hover:bg-neutral-200/50 hover:text-text dark:hover:bg-neutral-800/60",
                             collapsed && "justify-center px-2",
                           )}
                         >
@@ -252,10 +252,10 @@ export function SidebarContent({
                         aria-current={pathname === group.hub.href ? "page" : undefined}
                         onClick={onNavigate}
                         className={cn(
-                          "flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
+                          "flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] transition-colors",
                           pathname === group.hub.href
-                            ? "bg-accent text-accent-foreground"
-                            : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                            ? "bg-surface font-medium text-text shadow-xs ring-1 ring-border"
+                            : "text-muted-foreground hover:bg-neutral-200/50 hover:text-text dark:hover:bg-neutral-800/60",
                           collapsed && "justify-center px-2",
                         )}
                       >
@@ -279,11 +279,11 @@ export function SidebarContent({
             aria-current={pathname.startsWith(footer.href) ? "page" : undefined}
             onClick={onNavigate}
             className={cn(
-              "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
+              "mb-0.5 flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] transition-colors",
               itemClass(footer.href),
               pathname.startsWith(footer.href)
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                ? "bg-surface font-medium text-text shadow-xs ring-1 ring-border"
+                : "text-muted-foreground hover:bg-neutral-200/50 hover:text-text dark:hover:bg-neutral-800/60",
               collapsed && "justify-center px-2",
             )}
           >
@@ -299,11 +299,11 @@ export function SidebarContent({
             aria-current={pathname.startsWith(help.href) ? "page" : undefined}
             onClick={onNavigate}
             className={cn(
-              "mb-0.5 flex items-center gap-3 rounded-md px-3 py-1 text-sm transition-colors",
+              "mb-0.5 flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] transition-colors",
               itemClass(help.href),
               pathname.startsWith(help.href)
-                ? "bg-accent text-accent-foreground"
-                : "text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+                ? "bg-surface font-medium text-text shadow-xs ring-1 ring-border"
+                : "text-muted-foreground hover:bg-neutral-200/50 hover:text-text dark:hover:bg-neutral-800/60",
               collapsed && "justify-center px-2",
             )}
           >
@@ -336,7 +336,7 @@ function ButtonOfCollapse({
       onClick={onClick}
       disabled={isPending}
       className={cn(
-        "flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs text-muted-foreground hover:bg-accent/50 hover:text-foreground",
+        "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-neutral-200/50 hover:text-text dark:hover:bg-neutral-800/60",
         (collapsed || onlyIcon) && "justify-center px-2",
       )}
       aria-label={labelLocal}
@@ -356,7 +356,7 @@ export function Sidebar({ collapsed }: { collapsed: boolean }) {
   return (
     <aside
       className={cn(
-        "sticky top-[var(--faixas-de-cima,0px)] z-30 flex h-[calc(100dvh-var(--faixas-de-cima,0px))] shrink-0 flex-col border-r bg-card transition-[width] duration-base",
+        "sticky top-[var(--faixas-de-cima,0px)] z-30 flex h-[calc(100dvh-var(--faixas-de-cima,0px))] shrink-0 flex-col border-r border-border bg-surface-elevated/60 transition-[width] duration-base",
         collapsed ? "w-16" : "w-60",
       )}
     >
