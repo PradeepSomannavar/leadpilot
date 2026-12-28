@@ -74,10 +74,10 @@ export async function changeTemporaryPassword(
   const admin = createAdminClient();
   const { error: clearError } = await admin
     .from("user_organizations")
-    .update({ senha_provisoria: false })
+    .update({ temporary_password: false })
     .in("organization_id", orgs)
     .eq("user_id", user.id)
-    .eq("senha_provisoria", true);
+    .eq("temporary_password", true);
 
   if (clearError) {
     // The new password is ALREADY valid. Leaving the flag set traps the user in a loop

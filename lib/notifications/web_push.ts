@@ -51,7 +51,7 @@ async function enrollmentsThatSilenced(
     .from("push_subscriptions")
     .select("id")
     .eq("organization_id", organizationId)
-    .contains("tipos_calados", [type]);
+    .contains("muted_types", [type]);
   if (error) {
     logger.warn("push_tipos_calados_falhou", { detail: error.message });
     return new Set();

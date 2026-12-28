@@ -223,7 +223,7 @@ export async function POST(req: NextRequest): Promise<Response> {
       role: input.role,
       // The password NEVER goes in here: the trail answers "who created whom", it does not
       // keep a credential.
-      senha_provisoria: true,
+      temporary_password: true,
     },
   });
 

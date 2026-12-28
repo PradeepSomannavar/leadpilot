@@ -48,7 +48,7 @@ export async function resolveInstallationInbound(
       .from("channel_sessions")
       .select(COLUMNS)
       .eq("provider", CHANNEL_PROVIDER_ZERNIO)
-      .eq("zernio_credencial_da_instalacao", true)
+      .eq("zernio_uses_installation_credential", true)
       .is("archived_at", null);
 
   const account = zernioEventAccount(rawBody);

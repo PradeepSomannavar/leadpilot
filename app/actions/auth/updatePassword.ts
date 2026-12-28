@@ -129,7 +129,7 @@ async function clearTemporaryPassword(
     .from("user_organizations")
     .select("organization_id")
     .eq("user_id", userId)
-    .eq("senha_provisoria", true);
+    .eq("temporary_password", true);
   const orgs = (flagged ?? []).map((v) => v.organization_id as string);
   if (leErr || orgs.length === 0) {
     if (leErr) {
@@ -143,10 +143,10 @@ async function clearTemporaryPassword(
   }
   const { error } = await createAdminClient()
     .from("user_organizations")
-    .update({ senha_provisoria: false })
+    .update({ temporary_password: false })
     .in("organization_id", orgs)
     .eq("user_id", userId)
-    .eq("senha_provisoria", true);
+    .eq("temporary_password", true);
   if (error) {
     logger.error("recuperação: senha trocada, mas a marca da senha provisória não caiu", {
       user_id: userId,

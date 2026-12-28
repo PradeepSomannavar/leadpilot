@@ -42,7 +42,7 @@ export async function installationProfiles(
     .from("channel_sessions")
     .select("id, zernio_profile_id")
     .eq("provider", CHANNEL_PROVIDER_ZERNIO)
-    .eq("zernio_credencial_da_instalacao", true)
+    .eq("zernio_uses_installation_credential", true)
     .is("archived_at", null)
     .not("zernio_profile_id", "is", null);
   if (deleteSession) query = query.neq("id", deleteSession);
