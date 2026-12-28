@@ -2,7 +2,7 @@
   "name": "leadpilot",
   "version": "0.1.0",
   "private": true,
-  "description": "LeadPilot — open source AI-native sales CRM with WhatsApp (WAHA). Self-hosted, multi-tenant.",
+  "description": "LeadPilot CRM — AI-native sales CRM with WhatsApp (WAHA), verified bookings, guardrails, MCP server, and multi-tenant Postgres RLS.",
   "engines": {
     "node": ">=22"
   },
