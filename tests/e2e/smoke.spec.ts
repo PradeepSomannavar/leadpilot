@@ -15,19 +15,21 @@ test.describe("LeadPilot English smoke suite", () => {
     await page.goto(`${BASE_URL}/login`);
     await page.getByLabel(/email/i).fill(DEMO_EMAIL);
     await page.getByLabel(/password/i).fill(DEMO_PASSWORD);
-    await page.getByRole("button", { name: /sign in|log in/i }).click();
+    await page.getByRole("button", { name: "Log in", exact: true }).click();
 
     await page.waitForURL(/\/app/, { timeout: 20_000 });
 
     const routes = [
       "/app/inbox",
-      "/app/crm/pipelines",
+      "/app/kanban",
+      "/app/contacts",
       "/app/ai/agents",
-      "/app/channels",
+      "/app/connections",
+      "/app/settings",
     ];
     for (const route of routes) {
       const res = await page.goto(`${BASE_URL}${route}`);
-      expect(res?.status()).toBeLessThan(400);
+      expect(res?.status(), `Route ${route} returned ${res?.status()}`).toBeLessThan(400);
       await expect(page.locator("body")).not.toContainText("404 — Page not found");
     }
   });
