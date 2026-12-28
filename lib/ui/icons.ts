@@ -4,6 +4,7 @@
  */
 export {
   // navigation (inbox icon = Tray in Phosphor)
+  SidebarSimple,
   Tray as Inbox,
   ListChecks,
   Plugs,

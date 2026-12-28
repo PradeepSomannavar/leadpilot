@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useT } from "@/hooks/i18n/useT";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
-import { ArrowRight, BookOpen, CaretDoubleLeft, CaretDoubleRight, CaretDown, Gear } from "@/lib/ui/icons";
+import { ArrowRight, BookOpen, CaretDown, Gear, SidebarSimple } from "@/lib/ui/icons";
 import { cn } from "@/lib/utils";
 import { toggleSidebar } from "@/app/actions/shell/toggleSidebar";
 import { useAuth } from "@/hooks/auth/AuthProvider";
@@ -170,31 +170,31 @@ export function SidebarContent({
         </div>
       )}
       <nav
-        className="flex-1 space-y-2 overflow-y-auto px-2 py-1"
+        className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3"
         aria-label={t("Main navigation")}
       >
         {groups.map(({ group, items }) => {
           const titleId = `nav-grupo-${group.id}`;
           const open = collapsed || !groupsClosed.has(group.id);
           return (
-            <div key={group.id} className={cn("space-y-1 nav-grupo", groupClass(group.id))}>
+            <div key={group.id} className={cn("space-y-0.5 nav-grupo", groupClass(group.id))}>
               {collapsed ? (
-                <div aria-hidden className="mx-2 border-t first:hidden" />
+                <div aria-hidden className="mx-2 my-2 border-t border-border/70 first:hidden" />
               ) : (
-                <h2 id={titleId}>
+                <h2 id={titleId} className="mb-1">
                   <button
                     type="button"
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={open}
-                    className="flex w-full items-center justify-between rounded-md px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent/40 hover:text-foreground"
+                    className="group flex w-full items-center justify-between px-2.5 py-1 text-[11px] font-medium tracking-[0.04em] text-text-subtle transition-colors hover:text-text"
                   >
-                    {t(group.label)}
+                    <span>{t(group.label)}</span>
                     <CaretDown
-                      size={12}
+                      size={11}
                       weight="bold"
                       className={cn(
-                        "shrink-0 text-text-subtle transition-transform",
-                        !open && "-rotate-90",
+                        "shrink-0 opacity-0 transition-all group-hover:opacity-100",
+                        !open && "-rotate-90 opacity-100",
                       )}
                       aria-hidden
                     />
@@ -227,7 +227,7 @@ export function SidebarContent({
                             collapsed && "justify-center px-2",
                           )}
                         >
-                          <Icon size={18} weight={isActive ? "fill" : "regular"} aria-hidden />
+                          <Icon size={16} weight={isActive ? "fill" : "regular"} aria-hidden />
                           {!collapsed && <span className="truncate">{t(item.label)}</span>}
                           {item.healthDot && (
                             <ConnectionHealthDot
@@ -336,17 +336,13 @@ function ButtonOfCollapse({
       onClick={onClick}
       disabled={isPending}
       className={cn(
-        "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-neutral-200/50 hover:text-text dark:hover:bg-neutral-800/60",
-        (collapsed || onlyIcon) && "justify-center px-2",
+        "flex h-7 w-7 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-neutral-200/60 hover:text-text dark:hover:bg-neutral-800/70",
+        !collapsed && !onlyIcon && "w-full justify-start gap-2 px-2.5 text-xs",
       )}
       aria-label={labelLocal}
-      title={collapsed || onlyIcon ? labelLocal : undefined}
+      title={labelLocal}
     >
-      {collapsed ? (
-        <CaretDoubleRight size={14} aria-hidden />
-      ) : (
-        <CaretDoubleLeft size={14} aria-hidden />
-      )}
+      <SidebarSimple size={16} weight={collapsed ? "regular" : "duotone"} aria-hidden />
       {!collapsed && !onlyIcon && <span>{t("Collapse")}</span>}
     </button>
   );
