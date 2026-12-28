@@ -25,7 +25,7 @@ export const MAX_NUMBER_CONFIRMATION_MS = 60 * 60_000;
 
 const EVENT_OF_STATUS = "channel_session.status_changed";
 const WINDOW_OF_NOTICE_OF_ARCHIVE_MS = 10 * 60_000;
-const TABLE = "importacoes_de_historico";
+const TABLE = "history_imports";
 const PAGE_OF_EVENTS = 1000;
 const BATCH_OF_PREPARATION = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -155,22 +155,22 @@ async function openOfOrganization(admin: SupabaseClient, organizationId: string,
         .insert({
           organization_id: organizationId,
           channel_session_id: connectionLocal,
-          status: "aguardando",
-          dias: null,
-          desde: sinceOfWindow.toISOString(),
-          ate: open.voltaEm.toISOString(),
-          escopo: "so_crm",
-          origem: "queda",
-          evento_de_saida_id: open.eventoDeSaidaId,
-          numero_esperado: drop.numeroNaSaida,
-          criada_por: null,
+          status: "waiting",
+          days: null,
+          since_at: sinceOfWindow.toISOString(),
+          until_at: open.voltaEm.toISOString(),
+          scope: "crm_only",
+          origin: "outage",
+          exit_event_id: open.eventoDeSaidaId,
+          expected_number: drop.numeroNaSaida,
+          created_by: null,
           cursor: {},
         } as never)
         .select("id")
         .single();
       if (errorOfCreation) {
         if ((errorOfCreation as { code?: string }).code === "23505") continue;
-        throw new Error(`importacoes_de_historico: ${errorOfCreation.message}`);
+        throw new Error(`history_imports: ${errorOfCreation.message}`);
       }
       const id = (created as { id: string }).id;
       createdItemsLocal += 1;
@@ -208,9 +208,9 @@ async function numberOnLive(nameInChannel: string | null): Promise<string | null
 interface RowWaiting {
   id: string;
   channel_session_id: string;
-  numero_esperado: string | null;
-  desde: string | null;
-  ate: string | null;
+  expected_number: string | null;
+  since_at: string | null;
+  until_at: string | null;
   created_at: string;
 }
 
@@ -242,13 +242,13 @@ async function prepareOfOrganization(
 ): Promise<{ promovidas: number; canceladas: number }> {
   const { data, error } = await admin
     .from(TABLE)
-    .select("id, channel_session_id, numero_esperado, desde, ate, created_at")
+    .select("id, channel_session_id, expected_number, since_at, until_at, created_at")
     .eq("organization_id", organizationId)
-    .eq("origem", "queda")
-    .eq("status", "aguardando")
+    .eq("origin", "outage")
+    .eq("status", "waiting")
     .order("created_at", { ascending: true })
     .limit(BATCH_OF_PREPARATION);
-  if (error) throw new Error(`importacoes_de_historico: ${error.message}`);
+  if (error) throw new Error(`history_imports: ${error.message}`);
   const rows = (data ?? []) as RowWaiting[];
   if (rows.length === 0) return { promovidas: 0, canceladas: 0 };
 
@@ -276,7 +276,7 @@ async function prepareOfOrganization(
           detail: err instanceof Error ? err.message : "erro",
         });
       }
-      const expected = imp.numero_esperado;
+      const expected = imp.expected_number;
       if (onLive === null || !expected) {
         if (nowLocal4.getTime() - new Date(imp.created_at).getTime() > MAX_NUMBER_CONFIRMATION_MS) {
           if (await cancelWaiting(admin, organizationId, imp, "number not confirmed", "numero_nao_confirmado")) {
@@ -295,14 +295,14 @@ async function prepareOfOrganization(
 
       const { data: uploaded, error: errorOfPromotion } = await admin
         .from(TABLE)
-        .update({ status: "rodando", updated_at: nowLocal4.toISOString() } as never)
+        .update({ status: "running", updated_at: nowLocal4.toISOString() } as never)
         .eq("id", imp.id)
         .eq("organization_id", organizationId)
-        .eq("status", "aguardando")
+        .eq("status", "waiting")
         .select("id");
       if (errorOfPromotion) {
         if ((errorOfPromotion as { code?: string }).code === "23505") continue;
-        throw new Error(`importacoes_de_historico: ${errorOfPromotion.message}`);
+        throw new Error(`history_imports: ${errorOfPromotion.message}`);
       }
       if ((uploaded ?? []).length > 0) promotedLocal += 1;
     } catch (err) {
@@ -324,12 +324,12 @@ async function cancelWaiting(
 ): Promise<boolean> {
   const { data, error } = await admin
     .from(TABLE)
-    .update({ status: "cancelada", erro: errorLocal, updated_at: new Date().toISOString() } as never)
+    .update({ status: "cancelled", error: errorLocal, updated_at: new Date().toISOString() } as never)
     .eq("id", imp.id)
     .eq("organization_id", organizationId)
-    .eq("status", "aguardando")
+    .eq("status", "waiting")
     .select("id");
-  if (error) throw new Error(`importacoes_de_historico: ${error.message}`);
+  if (error) throw new Error(`history_imports: ${error.message}`);
   if ((data ?? []).length === 0) return false;
   void audit({
     action: "channel.history_import_cancelled",
@@ -343,8 +343,8 @@ async function cancelWaiting(
     organizationId,
     channelSessionId: imp.channel_session_id,
     motivo: reason,
-    ...(imp.desde ? { desde: imp.desde } : {}),
-    ...(imp.ate ? { ate: imp.ate } : {}),
+    ...(imp.since_at ? { desde: imp.since_at } : {}),
+    ...(imp.until_at ? { ate: imp.until_at } : {}),
   });
   return true;
 }

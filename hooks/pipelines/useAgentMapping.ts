@@ -12,7 +12,7 @@ export interface PipelineStage {
   is_won: boolean;
   is_lost: boolean;
   win_probability?: number | null;
-  avisar_na_central?: boolean;
+  notify_in_inbox?: boolean;
   expected_duration_hours?: number | null;
   last_change_actor_kind?: string | null;
   last_change_at?: string | null;

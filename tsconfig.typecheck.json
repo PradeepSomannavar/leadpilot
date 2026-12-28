@@ -1,10 +1,5 @@
 {
-  // `pnpm typecheck` config.
-  //
-  // English migration: test files are QUARANTINED. They still use the old
-  // Portuguese schema and are not migrated, so typecheck covers application
-  // code only (same scope as `next build`). Re-include tests here once they
-  // are rewritten against the English schema.
+  // `pnpm typecheck` config — covers application code and the English test suites.
   "extends": "./tsconfig.json",
   "include": [
     "next-env.d.ts",
@@ -18,11 +13,6 @@
     ".next",
     "dist",
     "scripts/**",
-    "tools/english-migration/**",
-    "tests/**",
-    "**/*.test.ts",
-    "**/*.test.tsx",
-    "**/*.spec.ts",
-    "**/*.spec.tsx"
+    "tools/english-migration/**"
   ]
 }

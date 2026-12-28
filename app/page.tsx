@@ -42,7 +42,7 @@ export default async function HomePage() {
         </div>
 
         <p className="leading-relaxed">
-          {t("The")} {marca.nome}{" "}
+          {marca.nome}{" "}
           {t(
             "brings together in one place the conversations with customers, the sales pipeline, the appointment calendar and artificial intelligence agents that reply, qualify interest and hand the conversation to a person when needed.",
           )}

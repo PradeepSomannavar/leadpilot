@@ -38,7 +38,6 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
     files: [
       "app/api/v1/channel-sessions/[id]/qr/route.ts",
       "app/api/v1/channel-sessions/[id]/reconnect/route.ts",
-      "app/api/v1/channel-sessions/[id]/route.test.ts",
       "app/api/v1/channel-sessions/[id]/route.ts",
       "app/api/v1/channel-sessions/route.ts",
       "app/api/v1/health/route.ts",
@@ -74,7 +73,6 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "components/admin/tenants/HealthGrid.tsx",
 
 
-      "components/admin/tenants/TenantOverview.test.tsx",
       "components/admin/tenants/TenantOverview.tsx",
       "components/connections/ConnectionsClient.tsx",
 
@@ -92,13 +90,6 @@ const KNOWN_DEBT: { reason: string; files: string[] }[] = [
       "alias por 3 arquivos sem tirar o nome de lugar nenhum.",
     files: [
       "app/api/v1/ai/pacing/route.ts",
-
-
-      "lib/agent-engine/edge/crm/session-reconciler.test.ts",
-      // `components/connections/AntiBanSheet.tsx` SAIU desta lista: ele lia
-      // `waha_session_name` como último degrau do NOME que o usuário vê, e por
-      // isso um canal sem apelido aparecia no painel como `org_2dd5e6ea`. Agora
-      // usa `nomeDoCanal`, que não conhece provedor nenhum. A catraca só encolhe.
     ],
   },
   {

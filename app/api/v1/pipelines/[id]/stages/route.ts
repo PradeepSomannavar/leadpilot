@@ -60,11 +60,9 @@ export async function GET(_req: NextRequest, ctx: RouteCtx): Promise<Response> {
     flows = null;
   }
 
-  // W3-04: DB stores the field as `notify_in_inbox`; the API contract keeps
-  // the Portuguese key (`avisar_na_central`) that clients already consume.
-  const stages = (data ?? []).map(({ notify_in_inbox, ...stage }) => ({
+  const stages = (data ?? []).map((stage) => ({
     ...stage,
-    avisar_na_central: notify_in_inbox === true,
+    notify_in_inbox: stage.notify_in_inbox === true,
   }));
 
   return ok(anexaFluxos(stages, flows), { requestId });

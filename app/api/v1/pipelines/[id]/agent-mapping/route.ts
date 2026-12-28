@@ -125,7 +125,7 @@ function body(stages: StageWithAuthor[], flows: FlowsByStage | null) {
       // #2999: the select included the column since bec1ab38c, but the response body
       // dropped it — the stages UI reads it HERE and showed an empty probability after reload.
       win_probability: e.win_probability ?? null,
-      avisar_na_central: e.notify_in_inbox === true,
+      notify_in_inbox: e.notify_in_inbox === true,
       // The cooling window is returned in the SAME read: the stages UI edits it,
       // and without it here the field would always start empty — an edit …
       expected_duration_hours: e.expected_duration_hours ?? null,

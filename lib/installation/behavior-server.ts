@@ -14,7 +14,7 @@ import {
 } from "./behavior";
 
 const COLUMNS =
-  "orcamento_de_ia, exigir_assinatura_no_webhook, divulgacao_de_pagamento, promessa_semantica";
+  "ai_budget, require_webhook_signature, payment_disclosure, semantic_promise";
 
 
 export function installationFallback(): InstallationBehavior {
@@ -62,7 +62,17 @@ export async function saveInstallationBehavior(
     if (!(await seedInstallationRow())) return false;
     const { error } = await createAdminClient()
       .from("platform_settings")
-      .upsert({ id: 1, ...values, updated_by: actorUserId }, { onConflict: "id" });
+      .upsert(
+        {
+          id: 1,
+          ai_budget: values.orcamento_de_ia,
+          require_webhook_signature: values.exigir_assinatura_no_webhook,
+          payment_disclosure: values.divulgacao_de_pagamento,
+          semantic_promise: values.promessa_semantica,
+          updated_by: actorUserId,
+        },
+        { onConflict: "id" },
+      );
 
     if (error) {
       logger.error("comportamento da instalação: não deu para gravar", {

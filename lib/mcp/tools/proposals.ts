@@ -160,7 +160,7 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
       .select("id")
       .eq("organization_id", ctx.organizationId)
       .eq("lead_id", input.lead_id)
-      .eq("status", "rascunho")
+      .eq("status", "draft")
       .maybeSingle();
     if (draftExisting) {
       return {
@@ -238,11 +238,11 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
     if (codesToResolve.length > 0) {
       const { data: productsByCode } = await ctx.supabase
         .from("catalog_products")
-        .select("id, codigo")
+        .select("id, code")
         .eq("organization_id", ctx.organizationId)
-        .in("codigo", codesToResolve);
-      for (const p of (productsByCode ?? []) as Array<{ id: string; codigo: string }>) {
-        productIdByCode.set(p.codigo, p.id);
+        .in("code", codesToResolve);
+      for (const p of (productsByCode ?? []) as Array<{ id: string; code: string }>) {
+        productIdByCode.set(p.code, p.id);
       }
       const notFound = codesToResolve.find((c) => !productIdByCode.has(c));
       if (notFound) {
@@ -275,18 +275,18 @@ export const crmDraftProposal: McpToolDefinition<typeof draftProposalInputShape>
         lead_id: lead.id,
         contact_id: lead.contact_id,
         conversation_id: input.conversation_id,
-        titulo: input.titulo,
-        condicoes: defaults.defaultConditions,
+        title: input.titulo,
+        terms: defaults.defaultConditions,
         valid_until: validUntil,
 
 
-        prazo_dias_uteis: deadlineAtDaysBusinessOfBriefing(input.briefing),
+        lead_time_business_days: deadlineAtDaysBusinessOfBriefing(input.briefing),
         total_cents: resolved.totalCents,
         pricing_status: resolved.pricingStatus,
-        moeda: currency,
-        status: "rascunho",
+        currency,
+        status: "draft",
         drafted_by_agent_id: agentId,
-        template_slug_sugerido: input.template_slug_sugerido ?? null,
+        suggested_template_slug: input.template_slug_sugerido ?? null,
         briefing_json: input.briefing ?? null,
       })
       .select("id")

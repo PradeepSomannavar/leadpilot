@@ -325,7 +325,7 @@ type ContactEmbed =
 
 
 type ConversationRow = {
-  id: string; service_revision: number; current_demanda_id: string | null; demandas: { revision: number; fechada_em: string | null } | null;
+  id: string; service_revision: number; current_request_id: string | null; requests: { revision: number; closed_at: string | null } | null;
   status: string; messages: Array<ServiceBoundary & { sent_at: string }>;
   assignee_kind?: string | null; bot_silenced_until?: string | null;
   contact_id: string;
@@ -395,7 +395,7 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
       }>) {
 
 
-        if (!row.active_version_id || row.surface === "atendimento") continue;
+        if (!row.active_version_id || row.surface === "atendimento" || row.surface === "service") continue;
         const parsed = triggerConfigSchema.safeParse(row.trigger_config);
         if (!parsed.success || parsed.data.kind !== "silence") continue;
         pointers.push({
@@ -446,8 +446,8 @@ export function createSupabaseSilenceSweepDb(admin: SupabaseClient): SilenceSwee
         if (!source || !boundary) continue;
         try {
           assertCurrentServiceBoundary(boundary, { organization_id: orgId, contact_id: row.contact_id,
-            conversation_id: row.id, service_revision: row.service_revision, demanda_id: row.current_demanda_id,
-            demanda_revision: row.demandas?.revision ?? null, status: row.status, demanda_fechada_em: row.demandas?.fechada_em ?? null });
+            conversation_id: row.id, service_revision: row.service_revision, demanda_id: row.current_request_id,
+            demanda_revision: row.requests?.revision ?? null, status: row.status, demanda_fechada_em: row.requests?.closed_at ?? null });
         } catch { continue; }
         const at = new Date(source.sent_at).getTime();
         const prev = latest.get(row.contact_id);
@@ -668,9 +668,9 @@ async function queryConversationsOfSilence(
   const { data, error } = await admin
     .from("conversations")
     .select(
-      "id, service_revision, current_demanda_id, demandas!conversations_current_demanda_id_fkey(revision,fechada_em), status, assignee_kind, bot_silenced_until, last_outbound_at, messages!messages_conversation_id_fkey(organization_id,contact_id,conversation_id,service_revision,demanda_id,demanda_revision,sent_at), contact_id, last_inbound_at, channel_session_id, contacts:contact_id(tags, is_blocked, ai_authorized_at, phone_number, force_human, ai_opt_out), sessao:channel_session_id(metadata), organizations:organization_id(status, settings)",
+      "id, service_revision, current_request_id, requests!conversations_current_request_id_fkey(revision,closed_at), status, assignee_kind, bot_silenced_until, last_outbound_at, messages!messages_conversation_id_fkey(organization_id,contact_id,conversation_id,service_revision,request_id,request_revision,sent_at), contact_id, last_inbound_at, channel_session_id, contacts:contact_id(tags, is_blocked, ai_authorized_at, phone_number, force_human, ai_opt_out), sessao:channel_session_id(metadata), organizations:organization_id(status, settings)",
     )
-    .eq("organization_id", orgId).eq("demandas.organization_id", orgId)
+    .eq("organization_id", orgId).eq("requests.organization_id", orgId)
     .eq("contacts.organization_id", orgId).eq("sessao.organization_id", orgId)
     .eq("messages.organization_id", orgId).eq("messages.direction", "inbound")
     .not("messages.service_revision", "is", null)

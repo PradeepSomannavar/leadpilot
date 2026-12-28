@@ -59,11 +59,13 @@ export interface TickResult {
 async function loadCadence(admin: Admin, cadenceId: string, orgId: string) {
   const { data } = await admin
     .from("email_cadences")
-    .select("id, status, passos, configuracao")
+    .select("id, status, steps, configuration")
     .eq("id", cadenceId)
     .eq("organization_id", orgId)
     .maybeSingle();
-  return data as { id: string; status: string; passos: Step[]; configuracao: Cadence["configuracao"] } | null;
+  if (!data) return null;
+  const row = data as { id: string; status: string; steps: Step[]; configuration: Cadence["configuracao"] };
+  return { id: row.id, status: row.status, passos: row.steps, configuracao: row.configuration };
 }
 
 
@@ -173,8 +175,8 @@ Don't want to receive these emails anymore? ${urlUnsubscribe}`,
     cadence_id: enrollment.cadence_id,
     enrollment_id: enrollment.id,
     lead_id: enrollment.lead_id,
-    tipo: "email_enviado",
-    passo_id: step.id,
+    event_type: "email_sent",
+    step_id: step.id,
     metadata: { via: result.via },
   });
 
@@ -217,7 +219,7 @@ async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: D
     await releaseWithoutAdvance(admin, enrollment, now, 60);
     return { desfecho: "adiada" as const };
   }
-  if (cadence.status !== "ativa") {
+  if (cadence.status !== "active" && cadence.status !== "ativa") {
 
 
     await releaseWithoutAdvance(admin, enrollment, now, 60);
@@ -264,8 +266,8 @@ async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: D
         cadence_id: enrollment.cadence_id,
         enrollment_id: enrollment.id,
         lead_id: enrollment.lead_id,
-        tipo: "limite_diario_atingido",
-        passo_id: step.id,
+        event_type: "daily_limit_reached",
+        step_id: step.id,
         metadata: { escopo: !limitOfCadence.allowed ? "cadencia" : "instalacao", limite: !limitOfCadence.allowed ? cadence.configuracao.limiteDiarioPorCaixa : env.CADENCE_EMAILS_PER_DAY_LIMIT, contagem: !limitOfCadence.allowed ? limitOfCadence.count : limit.count },
       });
       await releaseWithoutAdvance(admin, enrollment, now, LIMIT_WAIT_MINUTES);
@@ -333,12 +335,12 @@ async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: D
       passoAtualId: next?.id ?? null,
       proximoEm: now,
       extras: {
-        envio_pendente_passo_id: null,
-        aberturas_ultimo_email: 0,
-        ultimo_email_em: now.toISOString(),
-        ultimo_email_passo_id: step.id,
-        emails_enviados: enrollment.emails_enviados + 1,
-        tentativas: 0,
+        pending_send_step_id: null,
+        last_email_opens: 0,
+        last_email_at: now.toISOString(),
+        last_email_step_id: step.id,
+        emails_sent: enrollment.emails_enviados + 1,
+        attempts: 0,
       },
       concluirSeSemProximo: next === null,
     });
@@ -374,7 +376,7 @@ async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: D
       const limitLocal = new Date(new Date(enrollment.ultimo_email_em).getTime() + step.condicao.dentroDeDias * 86_400_000).toISOString();
       const { count, error } = await admin.from("email_cadence_events").select("id", { count: "exact", head: true })
         .eq("organization_id", enrollment.organization_id).eq("enrollment_id", enrollment.id)
-        .eq("tipo", "aberto").eq("passo_id", enrollment.ultimo_email_passo_id)
+        .eq("event_type", "opened").eq("step_id", enrollment.ultimo_email_passo_id)
         .gte("created_at", enrollment.ultimo_email_em).lte("created_at", limitLocal);
       if (error || typeof count !== "number") throw new Error("cadencia_open_count_failed");
       inDeadline = count;
@@ -393,8 +395,8 @@ async function processEnrollment(admin: Admin, enrollment: EnrollmentRow, now: D
       cadence_id: enrollment.cadence_id,
       enrollment_id: enrollment.id,
       lead_id: enrollment.lead_id,
-      tipo: decision ? "ramo_sim" : "ramo_nao",
-      passo_id: step.id,
+      event_type: decision ? "branch_yes" : "branch_no",
+      step_id: step.id,
     });
     await advance(admin, enrollment, {
       passoAtualId: next?.id ?? null,
@@ -451,28 +453,28 @@ async function advance(
   const { data, error } = await admin
     .from("email_cadence_enrollments")
     .update({
-      passo_atual_id: args.passoAtualId,
-      proximo_em: args.proximoEm.toISOString(),
-      processando_ate: null,
-      processamento_id: null,
+      current_step_id: args.passoAtualId,
+      next_run_at: args.proximoEm.toISOString(),
+      processing_until: null,
+      processing_id: null,
       updated_at: new Date().toISOString(),
       ...args.extras,
-      ...(finished ? { status: "concluida", concluida_em: new Date().toISOString() } : {}),
+      ...(finished ? { status: "completed", completed_at: new Date().toISOString() } : {}),
     })
     .eq("id", enrollment.id)
-    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+    .eq("organization_id", enrollment.organization_id).eq("status", "active").eq("processing_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
   if (error) throw new Error("cadencia_progress_write_failed");
   if (!data) throw new Error("cadencia_claim_lost");
-  if (finished) await admin.from("email_cadence_events").insert({ organization_id: enrollment.organization_id, cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, lead_id: enrollment.lead_id, tipo: "concluida" });
+  if (finished) await admin.from("email_cadence_events").insert({ organization_id: enrollment.organization_id, cadence_id: enrollment.cadence_id, enrollment_id: enrollment.id, lead_id: enrollment.lead_id, event_type: "completed" });
 }
 
 async function completeEnrollment(admin: Admin, enrollment: EnrollmentRow) {
   const now = new Date().toISOString();
   const { data: changed, error: errorWrite } = await admin
     .from("email_cadence_enrollments")
-    .update({ status: "concluida", concluida_em: now, processando_ate: null, processamento_id: null, updated_at: now })
+    .update({ status: "completed", completed_at: now, processing_until: null, processing_id: null, updated_at: now })
     .eq("id", enrollment.id)
-    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+    .eq("organization_id", enrollment.organization_id).eq("status", "active").eq("processing_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
   if (errorWrite) throw new Error("cadencia_progress_write_failed");
   if (!changed) return;
   await admin.from("email_cadence_events").insert({
@@ -480,7 +482,7 @@ async function completeEnrollment(admin: Admin, enrollment: EnrollmentRow) {
     cadence_id: enrollment.cadence_id,
     enrollment_id: enrollment.id,
     lead_id: enrollment.lead_id,
-    tipo: "concluida",
+    event_type: "completed",
   });
 }
 
@@ -490,20 +492,22 @@ async function stopEnrollment(
   reason: "sem_email" | "ganho_ou_perdido" | "falha",
   errorLocal?: string,
 ) {
+  const stopReasonMap = { sem_email: "no_email", ganho_ou_perdido: "won_or_lost", falha: "failure" } as const;
+  const dbReason = stopReasonMap[reason];
   const now = new Date().toISOString();
   const { data: changed, error: errorWrite } = await admin
     .from("email_cadence_enrollments")
     .update({
-      status: "parada",
-      motivo_parada: reason,
-      parada_em: now,
-      processando_ate: null,
-      processamento_id: null,
+      status: "stopped",
+      stop_reason: dbReason,
+      stopped_at: now,
+      processing_until: null,
+      processing_id: null,
       updated_at: now,
-      ...(errorLocal ? { ultimo_erro: errorLocal } : {}),
+      ...(errorLocal ? { last_error: errorLocal } : {}),
     })
     .eq("id", enrollment.id)
-    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+    .eq("organization_id", enrollment.organization_id).eq("status", "active").eq("processing_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
   if (errorWrite) throw new Error("cadencia_progress_write_failed");
   if (!changed) return;
   await admin.from("email_cadence_events").insert({
@@ -511,7 +515,7 @@ async function stopEnrollment(
     cadence_id: enrollment.cadence_id,
     enrollment_id: enrollment.id,
     lead_id: enrollment.lead_id,
-    tipo: "parada",
+    event_type: "stopped",
     metadata: errorLocal ? { motivo: reason, erro: errorLocal } : { motivo: reason },
   });
 }
@@ -527,15 +531,15 @@ async function registerAttemptFailure(admin: Admin, enrollment: EnrollmentRow, e
   const { data: changed, error: errorWrite } = await admin
     .from("email_cadence_enrollments")
     .update({
-      tentativas: attempts,
-      ultimo_erro: errorLocal,
-      proximo_em: new Date(now.getTime() + attempts * 5 * 60 * 1000).toISOString(),
-      processando_ate: null,
-      processamento_id: null,
+      attempts,
+      last_error: errorLocal,
+      next_run_at: new Date(now.getTime() + attempts * 5 * 60 * 1000).toISOString(),
+      processing_until: null,
+      processing_id: null,
       updated_at: now.toISOString(),
     })
     .eq("id", enrollment.id)
-    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
+    .eq("organization_id", enrollment.organization_id).eq("status", "active").eq("processing_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000").select("id").maybeSingle();
   if (errorWrite) throw new Error("cadencia_progress_write_failed");
   if (!changed) return;
   await admin.from("email_cadence_events").insert({
@@ -543,7 +547,7 @@ async function registerAttemptFailure(admin: Admin, enrollment: EnrollmentRow, e
     cadence_id: enrollment.cadence_id,
     enrollment_id: enrollment.id,
     lead_id: enrollment.lead_id,
-    tipo: "email_falhou",
+    event_type: "email_failed",
     metadata: { erro: errorLocal, tentativa: attempts },
   });
 }
@@ -552,12 +556,12 @@ async function releaseWithoutAdvance(admin: Admin, enrollment: EnrollmentRow, no
   await admin
     .from("email_cadence_enrollments")
     .update({
-      proximo_em: new Date(now.getTime() + minutes * 60 * 1000).toISOString(),
-      processando_ate: null,
-      processamento_id: null,
+      next_run_at: new Date(now.getTime() + minutes * 60 * 1000).toISOString(),
+      processing_until: null,
+      processing_id: null,
     })
     .eq("id", enrollment.id)
-    .eq("organization_id", enrollment.organization_id).eq("status", "ativa").eq("processamento_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000");
+    .eq("organization_id", enrollment.organization_id).eq("status", "active").eq("processing_id", enrollment.processamento_id ?? "00000000-0000-0000-0000-000000000000");
 }
 
 export async function processCadences(admin: Admin, now: Date, requestId: string): Promise<TickResult> {

@@ -44,7 +44,7 @@ export interface VisibleStage {
 
   win_probability: number | null;
 
-  avisar_na_central: boolean;
+  notify_in_inbox: boolean;
 
   expected_duration_hours: number | null;
 
@@ -103,7 +103,7 @@ export function body(stages: ReadStage[]): { etapas: VisibleStage[] } {
         is_won: e.is_won,
         is_lost: e.is_lost,
         win_probability: e.win_probability ?? null,
-        avisar_na_central: e.notify_in_inbox === true,
+        notify_in_inbox: e.notify_in_inbox === true,
         expected_duration_hours: e.expected_duration_hours ?? null,
         description: e.description ?? null,
         agent_stage_hint: e.agent_stage_hint ?? null,
@@ -256,6 +256,7 @@ export interface EditRequest {
 
   depois_de?: string | null;
 
+  notify_in_inbox?: boolean;
   avisar_na_central?: boolean;
 
   expected_duration_hours?: number | null;
@@ -329,13 +330,14 @@ export async function updateStage(
     name?: string;
     position?: number;
     win_probability?: number | null;
-    avisar_na_central?: boolean;
+    notify_in_inbox?: boolean;
     expected_duration_hours?: number | null;
   } = {};
   if (request.name !== undefined) patchOfTarget.name = request.name.trim();
 
   if (request.win_probability !== undefined) patchOfTarget.win_probability = request.win_probability;
-  if (request.avisar_na_central !== undefined) patchOfTarget.avisar_na_central = request.avisar_na_central;
+  const notifyInInbox = request.notify_in_inbox ?? request.avisar_na_central;
+  if (notifyInInbox !== undefined) patchOfTarget.notify_in_inbox = notifyInInbox;
 
   if (request.expected_duration_hours !== undefined) {
     patchOfTarget.expected_duration_hours = request.expected_duration_hours;
@@ -383,12 +385,10 @@ export async function updateStage(
 
 
   for (const u of updates) {
-    const { avisar_na_central: notifyInInbox, ...patch } = u.patch;
     const { error } = await deps.supabase
       .from("crm_stages")
       .update({
-        ...patch,
-        ...(notifyInInbox !== undefined ? { notify_in_inbox: notifyInInbox } : {}),
+        ...u.patch,
         ...authorship,
       })
       .eq("id", u.stageId)

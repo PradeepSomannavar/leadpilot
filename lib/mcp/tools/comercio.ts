@@ -120,14 +120,14 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
       const { data: batch, error, count } = await ctx.supabase
         .from("catalog_products")
         .select(
-          "id, codigo, nome, descricao, marca, categoria, capacidade, preco_cents, moeda, controla_estoque, quantidade, ativo, fotos",
+          "id, code, name, description, brand, category, capacity, price_cents, currency, tracks_inventory, quantity, is_active, photos",
           { count: "exact" },
         )
         .eq("organization_id", ctx.organizationId)
-        .eq("ativo", true)
+        .eq("is_active", true)
 
 
-        .order("codigo", { ascending: true })
+        .order("code", { ascending: true })
         .range(from, from + SIZE_OF_PAGE - 1);
 
       if (error) throw new Error(`buscar_produtos_falhou: ${error.message}`);
@@ -150,6 +150,21 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
 
     const scanPartial = !reachedOEnd;
 
+    type DbRow = {
+      id: string;
+      code: string;
+      name: string;
+      description: string | null;
+      brand: string | null;
+      category: string | null;
+      capacity: string | null;
+      price_cents: number;
+      currency: string;
+      tracks_inventory: boolean;
+      quantity: number;
+      photos: string[] | null;
+    };
+
     type Row = {
       id: string;
       codigo: string;
@@ -165,13 +180,23 @@ export const crmSearchProducts: McpToolDefinition<typeof productsInputShape> = {
       fotos: string[] | null;
     };
 
-
     const capacityEnabled = (await organizationCapabilities(ctx.supabase, ctx.organizationId)).includes(
       "capacidade_do_produto",
     );
-    const products: Row[] = capacityEnabled
-      ? (data as Row[])
-      : (data as Row[]).map((row) => ({ ...row, capacidade: null }));
+    const products: Row[] = (data as DbRow[]).map((row) => ({
+      id: row.id,
+      codigo: row.code,
+      nome: row.name,
+      descricao: row.description,
+      marca: row.brand,
+      categoria: row.category,
+      capacidade: capacityEnabled ? row.capacity : null,
+      preco_cents: row.price_cents,
+      moeda: row.currency,
+      controla_estoque: row.tracks_inventory,
+      quantidade: row.quantity,
+      fotos: row.photos,
+    }));
 
     const { achados: found, ignorados: ignored } = searchWithRelaxation(products, input.termo);
 

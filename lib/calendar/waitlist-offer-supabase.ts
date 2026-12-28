@@ -57,7 +57,7 @@ function readEnrollment(row: Record<string, unknown>): WaitlistEntry | null {
   const contactId = typeof row.contact_id === "string" ? row.contact_id : null;
   const eventTypeId = typeof row.event_type_id === "string" ? row.event_type_id : null;
   const createdAt = dateOrNull(row.created_at);
-  const windows = readWindows(row.janelas);
+  const windows = readWindows(row.windows ?? row.janelas);
   if (!id || !contactId || !eventTypeId || !createdAt) return null;
   if (!windows) {
     logger.warn("[encaixe] inscrição com janelas ilegíveis fora da fila", { espera_id: id });
@@ -69,16 +69,16 @@ function readEnrollment(row: Record<string, unknown>): WaitlistEntry | null {
     eventTypeId,
     ownerUserId: typeof row.owner_user_id === "string" ? row.owner_user_id : null,
     janelas: windows,
-    antecedenciaMinimaHoras: Number(row.antecedencia_minima_horas ?? 0),
-    validoAte: dateOrNull(row.valido_ate),
-    urgencia: Number(row.urgencia ?? 0),
+    antecedenciaMinimaHoras: Number(row.minimum_notice_hours ?? row.antecedencia_minima_horas ?? 0),
+    validoAte: dateOrNull(row.valid_until ?? row.valido_ate),
+    urgencia: Number(row.urgency ?? row.urgencia ?? 0),
     createdAt,
-    vagaRecusadaInicio: dateOrNull(row.vaga_recusada_inicio),
+    vagaRecusadaInicio: dateOrNull(row.declined_slot_starts_at ?? row.vaga_recusada_inicio),
   };
 }
 
 const ENROLLMENT_COLUMNS =
-  "id, contact_id, event_type_id, owner_user_id, janelas, antecedencia_minima_horas, valido_ate, urgencia, vaga_recusada_inicio, created_at";
+  "id, contact_id, event_type_id, owner_user_id, windows, minimum_notice_hours, valid_until, urgency, declined_slot_starts_at, created_at";
 
 export async function waitlistConfig(
   admin: SB,
@@ -159,7 +159,7 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
         startsAt,
         endsAt,
         ownerUserId: typeof row.owner_user_id === "string" ? row.owner_user_id : null,
-        timeZone: typeof row.time_zone === "string" ? row.time_zone : "America/Sao_Paulo",
+        timeZone: typeof row.time_zone === "string" ? row.time_zone : "Asia/Kolkata",
       };
     },
 
@@ -169,8 +169,8 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
         .select(ENROLLMENT_COLUMNS)
         .eq("organization_id", organizationId)
         .eq("status", "waiting")
-        .is("fora_da_fila_em", null)
-        .order("urgencia", { ascending: false })
+        .is("removed_from_waitlist_at", null)
+        .order("urgency", { ascending: false })
         .order("created_at", { ascending: true })
         .limit(QUEUE_LIMIT);
       if (error) throw new Error(error.message);
@@ -273,7 +273,7 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
     async oferta(organizationId, waitId) {
       const { data, error } = await admin
         .from("calendar_waitlist")
-        .select("id, contact_id, status, oferta_appointment_id, oferta_expira_em, oferta_vaga_fim")
+        .select("id, contact_id, status, offered_appointment_id, offer_expires_at, offered_slot_ends_at")
         .eq("organization_id", organizationId)
         .eq("id", waitId)
         .maybeSingle();
@@ -286,11 +286,11 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
     async ofertasVencidas(organizationId, now) {
       const { data, error } = await admin
         .from("calendar_waitlist")
-        .select("id, contact_id, oferta_appointment_id, oferta_expira_em, oferta_vaga_fim")
+        .select("id, contact_id, offered_appointment_id, offer_expires_at, offered_slot_ends_at")
         .eq("organization_id", organizationId)
         .eq("status", "offered")
-        .lte("oferta_expira_em", now.toISOString())
-        .order("oferta_expira_em", { ascending: true })
+        .lte("offer_expires_at", now.toISOString())
+        .order("offer_expires_at", { ascending: true })
         .limit(QUEUE_LIMIT);
       if (error) throw new Error(error.message);
       const expired: CurrentOffer[] = [];
@@ -321,9 +321,9 @@ export function supabasePort(admin: SB): WaitlistOfferPort {
           status: statusLocal,
           updated_at: new Date().toISOString(),
           ...(statusLocal === "waiting"
-            ? { oferta_appointment_id: null, oferta_expira_em: null, oferta_vaga_fim: null, ofertada_em: null }
+            ? { offered_appointment_id: null, offer_expires_at: null, offered_slot_ends_at: null, offered_at: null }
             : {}),
-          ...(slotRefused ? { vaga_recusada_inicio: slotRefused.toISOString() } : {}),
+          ...(slotRefused ? { declined_slot_starts_at: slotRefused.toISOString() } : {}),
         })
         .eq("organization_id", organizationId)
         .eq("id", waitId);
@@ -337,10 +337,12 @@ async function offerWithAppointment(
   organizationId: string,
   row: Record<string, unknown>,
 ): Promise<CurrentOffer | null> {
-  const appointmentIdLocal = typeof row.oferta_appointment_id === "string" ? row.oferta_appointment_id : null;
+  const appointmentIdLocal = typeof (row.offered_appointment_id ?? row.oferta_appointment_id) === "string"
+    ? String(row.offered_appointment_id ?? row.oferta_appointment_id)
+    : null;
   const contactIdLocal = typeof row.contact_id === "string" ? row.contact_id : null;
-  const expiresAt = dateOrNull(row.oferta_expira_em);
-  const slotEnd = dateOrNull(row.oferta_vaga_fim);
+  const expiresAt = dateOrNull(row.offer_expires_at ?? row.oferta_expira_em);
+  const slotEnd = dateOrNull(row.offered_slot_ends_at ?? row.oferta_vaga_fim);
   if (!appointmentIdLocal || !contactIdLocal || !expiresAt || !slotEnd) return null;
 
   const { data, error } = await admin
@@ -376,7 +378,7 @@ async function offerWithAppointment(
     startsAt,
     endsAt,
     ownerUserId: typeof appointment.owner_user_id === "string" ? appointment.owner_user_id : null,
-    timeZone: typeof appointment.time_zone === "string" ? appointment.time_zone : "America/Sao_Paulo",
+    timeZone: typeof appointment.time_zone === "string" ? appointment.time_zone : "Asia/Kolkata",
   };
 }
 
@@ -404,6 +406,7 @@ export async function joinWaitlist(
   supabase: SB,
   request: RequestedWaitlistEntry,
 ): Promise<WaitlistEnrollmentResult> {
+  const consentSourceMap = { tela: "ui", agente: "agent", contato: "contact" } as const;
   const windows = Array.isArray(request.janelas) ? request.janelas : [];
   const { data, error } = await supabase
     .from("calendar_waitlist")
@@ -412,13 +415,13 @@ export async function joinWaitlist(
       contact_id: request.contactId,
       event_type_id: request.eventTypeId,
       owner_user_id: request.ownerUserId ?? null,
-      janelas: windows,
-      antecedencia_minima_horas: request.antecedenciaMinimaHoras ?? 0,
-      valido_ate: request.validoAte ? request.validoAte.toISOString() : null,
-      urgencia: request.urgencia ?? 0,
-      observacoes: request.observacoes ?? null,
-      consentimento_em: request.consentimentoEm.toISOString(),
-      consentimento_origem: request.consentimentoOrigem,
+      windows,
+      minimum_notice_hours: request.antecedenciaMinimaHoras ?? 0,
+      valid_until: request.validoAte ? request.validoAte.toISOString() : null,
+      urgency: request.urgencia ?? 0,
+      notes: request.observacoes ?? null,
+      consented_at: request.consentimentoEm.toISOString(),
+      consent_source: consentSourceMap[request.consentimentoOrigem],
       created_by_kind: request.createdByKind,
       created_by_user_id: request.createdByUserId ?? null,
     })
@@ -460,7 +463,7 @@ export async function afterSlotReleased(entry: {
         .from("calendar_waitlist")
         .select("id")
         .eq("organization_id", entry.organizationId)
-        .eq("oferta_appointment_id", entry.appointmentId)
+        .eq("offered_appointment_id", entry.appointmentId)
         .eq("status", "offered")
         .maybeSingle();
       if (error) throw new Error(error.message);
@@ -497,7 +500,7 @@ export async function closeConfirmedWaitlistOffer(entry: {
       .from("calendar_waitlist")
       .update({ status: "booked", updated_at: new Date().toISOString() })
       .eq("organization_id", entry.organizationId)
-      .eq("oferta_appointment_id", entry.appointmentId)
+      .eq("offered_appointment_id", entry.appointmentId)
       .eq("status", "offered");
     if (error) throw new Error(error.message);
   } catch (errorLocal) {
@@ -520,7 +523,7 @@ export async function sweepExpiredOffers(
       .from("calendar_waitlist")
       .select("organization_id")
       .eq("status", "offered")
-      .lte("oferta_expira_em", entry.agora.toISOString())
+      .lte("offer_expires_at", entry.agora.toISOString())
       .limit(SCAN_LIMIT);
     if (error) throw new Error(error.message);
     const organizations = [

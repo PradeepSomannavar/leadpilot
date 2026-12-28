@@ -61,10 +61,10 @@ export function interpretRow(
   if (row === null || typeof row !== "object") return threshold;
   const raw = row as Record<string, unknown>;
 
-  const key = raw.orcamento_de_ia;
-  const disclosure = raw.divulgacao_de_pagamento;
-  const require = raw.exigir_assinatura_no_webhook;
-  const promise = raw.promessa_semantica;
+  const key = raw.ai_budget ?? raw.orcamento_de_ia;
+  const disclosure = raw.payment_disclosure ?? raw.divulgacao_de_pagamento;
+  const require = raw.require_webhook_signature ?? raw.exigir_assinatura_no_webhook;
+  const promise = raw.semantic_promise ?? raw.promessa_semantica;
 
   return {
     orcamento_de_ia: isBudgetKey(key) ? key : threshold.orcamento_de_ia,

@@ -572,8 +572,8 @@ export function StagesSection({
                   a organização. Ver a migration 0440. */}
               <label className="flex items-center gap-2 text-xs text-text-muted">
                 <Switch
-                  checked={etapa.avisar_na_central === true}
-                  onCheckedChange={(v) => aplicar(etapa.id, { avisar_na_central: v })}
+                  checked={etapa.notify_in_inbox === true}
+                  onCheckedChange={(v) => aplicar(etapa.id, { notify_in_inbox: v })}
                   disabled={ocupado}
                   aria-label={`${t("Notify the team in the Notification center when a deal enters")} «${etapa.name}»`}
                   data-testid={`avisar-${etapa.id}`}

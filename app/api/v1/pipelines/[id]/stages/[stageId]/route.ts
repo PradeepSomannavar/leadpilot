@@ -32,7 +32,8 @@ const bodySchema = z
     depois_de: z.string().min(1).nullable().optional(),
     /** Stage win probability, 0–100 (migration 0426). */
     win_probability: z.number().int().min(0).max(100).nullable().optional(),
-    /** A deal entering this stage opens a notice in Central (migration 0440). */
+    /** A deal entering this stage opens a notice in the inbox. */
+    notify_in_inbox: z.boolean().optional(),
     avisar_na_central: z.boolean().optional(),
     /**
      * The stage's cooling window in HOURS — the

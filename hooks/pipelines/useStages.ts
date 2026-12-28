@@ -20,7 +20,7 @@ export interface StagePatch {
   is_lost?: boolean;
   depois_de?: string | null;
   win_probability?: number | null;
-  avisar_na_central?: boolean;
+  notify_in_inbox?: boolean;
   expected_duration_hours?: number | null;
 }
 

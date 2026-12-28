@@ -16,7 +16,7 @@ export interface ExecutorDeSql {
 }
 
 const COLUMNS =
-  "orcamento_de_ia, exigir_assinatura_no_webhook, divulgacao_de_pagamento, promessa_semantica";
+  "ai_budget, require_webhook_signature, payment_disclosure, semantic_promise";
 
 const SQL = `select ${COLUMNS} from public.platform_settings where id = 1`;
 

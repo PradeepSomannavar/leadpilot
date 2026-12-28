@@ -1,12 +1,34 @@
-import { test, expect } from "./helpers/test";
+import { expect, test } from "@playwright/test";
 
-test("home returns 200 and no console errors", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => {
-    if (m.type() === "error") errors.push(m.text());
+const BASE_URL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
+const DEMO_EMAIL = process.env.E2E_EMAIL ?? "admin@leadpilot.local";
+const DEMO_PASSWORD = process.env.E2E_PASSWORD ?? "LeadPilot123!";
+
+test.describe("LeadPilot English smoke suite", () => {
+  test("public landing page renders in English", async ({ page }) => {
+    await page.goto(`${BASE_URL}/`);
+    await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
+    await expect(page.getByText("Support and sales over WhatsApp")).toBeVisible();
   });
-  const res = await page.goto("/");
-  expect(res?.status()).toBe(200);
-  expect(errors).toEqual([]);
+
+  test("login and core English app navigation work", async ({ page }) => {
+    await page.goto(`${BASE_URL}/login`);
+    await page.getByLabel(/email/i).fill(DEMO_EMAIL);
+    await page.getByLabel(/password/i).fill(DEMO_PASSWORD);
+    await page.getByRole("button", { name: /sign in|log in/i }).click();
+
+    await page.waitForURL(/\/app/, { timeout: 20_000 });
+
+    const routes = [
+      "/app/inbox",
+      "/app/crm/pipelines",
+      "/app/ai/agents",
+      "/app/channels",
+    ];
+    for (const route of routes) {
+      const res = await page.goto(`${BASE_URL}${route}`);
+      expect(res?.status()).toBeLessThan(400);
+      await expect(page.locator("body")).not.toContainText("404 — Page not found");
+    }
+  });
 });
