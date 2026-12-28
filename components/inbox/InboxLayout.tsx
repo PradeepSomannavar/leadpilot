@@ -42,7 +42,8 @@ import { ShortcutsHelpDialog } from "./ShortcutsHelpDialog";
 import { ForwardDialog } from "./ForwardDialog";
 import { useForwardMessage } from "@/hooks/inbox/useForwardMessage";
 import { OpenConversationProvider } from "@/hooks/notifications/OpenConversationContext";
-import { CaretLeft, ChatCircle, IdentificationCard, MagnifyingGlass, X } from "@/lib/ui/icons";
+import { MessageSquare, Search, X as LucideX } from "lucide-react";
+import { CaretLeft, IdentificationCard } from "@/lib/ui/icons";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
@@ -501,7 +502,7 @@ export function InboxLayout({
     <div
       ref={gridRef}
       className={cn(
-        "grid relative h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] w-full grid-cols-1 md:grid-cols-[300px_1fr]",
+        "grid relative h-[calc(100dvh-var(--faixas-de-cima,0px)-3.5rem-var(--space-6)-max(var(--space-6),var(--rodape-ocupado,0px)))] w-full grid-cols-1 overflow-hidden rounded-2xl border border-border bg-surface shadow-xs md:grid-cols-[300px_1fr]",
         panelCollapsed
           ? "xl:grid-cols-[272px_1fr_2.75rem] 2xl:grid-cols-[300px_1fr_2.75rem]"
           : "xl:grid-cols-[272px_1fr_296px] 2xl:grid-cols-[300px_1fr_320px]",
@@ -613,8 +614,8 @@ export function InboxLayout({
               botaoBuscaRef={buttonSearchRef}
             />
             {searchOpen && (
-              <div className="flex items-center gap-2 border-b border-border px-4 py-1.5">
-                <MagnifyingGlass size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+              <div className="flex items-center gap-2 border-b border-border bg-surface-elevated/40 px-4 py-1.5">
+                <Search size={15} strokeWidth={1.75} className="shrink-0 text-text-subtle" aria-hidden />
                 <input
                   type="search"
                   autoFocus
@@ -634,7 +635,7 @@ export function InboxLayout({
                   aria-label={t("Close search")}
                   onClick={closeSearch}
                 >
-                  <X size={16} aria-hidden />
+                  <LucideX size={15} strokeWidth={1.75} aria-hidden />
                 </Button>
               </div>
             )}
@@ -706,10 +707,23 @@ export function InboxLayout({
             {t("Conversation not found or outside your access.")}
           </div>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center">
-            <ChatCircle size={36} weight="thin" className="text-text-subtle" aria-hidden />
-            <p className="text-sm font-medium text-text-muted">{t("Select a conversation")}</p>
-            <p className="text-xs text-text-muted">{t("Or navigate with J and K")}</p>
+          <div className="flex h-full flex-col items-center justify-center gap-3 bg-surface-elevated/25 px-6 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-surface text-text-subtle shadow-2xs">
+              <MessageSquare size={22} strokeWidth={1.6} aria-hidden />
+            </span>
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-text">{t("Select a conversation")}</p>
+              <p className="flex items-center justify-center gap-1.5 text-xs text-text-subtle">
+                <span>{t("Navigate with")}</span>
+                <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-surface px-1 font-mono text-[10px] text-text-muted">
+                  J
+                </kbd>
+                <span>{t("and")}</span>
+                <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-border bg-surface px-1 font-mono text-[10px] text-text-muted">
+                  K
+                </kbd>
+              </p>
+            </div>
           </div>
         )}
       </div>

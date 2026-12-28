@@ -140,8 +140,8 @@ export function ConversationListItem({
   return (
     <div
       className={cn(
-        "relative flex w-full items-start border-b border-border/70",
-        selected && "bg-accent-soft",
+        "relative flex w-full items-start border-b border-border/50",
+        selected && "bg-surface-elevated",
       )}
     >
       {onToggleSelection && (
@@ -169,20 +169,20 @@ export function ConversationListItem({
         data-conversation-id={conversation.id}
         onClick={() => onSelect(conversation.id)}
         className={cn(
-          "group relative flex min-w-0 flex-1 items-start gap-3 px-3 py-2.5 text-left transition-colors hover:bg-surface-elevated",
+          "group relative flex min-w-0 flex-1 items-start gap-3 px-3.5 py-3 text-left transition-colors hover:bg-surface-elevated/70",
           "focus-visible:outline-hidden focus-visible:bg-surface-elevated",
           isSelected &&
             (selected
               ? "hover:bg-transparent focus-visible:bg-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent"
-              : "bg-accent-soft hover:bg-accent-soft"),
+              : "bg-surface-elevated hover:bg-surface-elevated"),
         )}
         aria-current={isSelected ? "true" : undefined}
       >
       {isSelected && (
-        <span className="absolute inset-y-0 left-0 w-0.5 bg-accent" aria-hidden />
+        <span className="absolute inset-y-1.5 left-0 w-[2.5px] rounded-r-full bg-text" aria-hidden />
       )}
       <div className="relative shrink-0">
-        <Avatar className="h-10 w-10">
+        <Avatar className="h-9 w-9 ring-1 ring-border">
           {c?.avatar_storage_path && !c?.is_anonymized ? (
             <AvatarImage
               src={`/api/v1/contacts/${c.id}/avatar`}
@@ -190,7 +190,7 @@ export function ConversationListItem({
               className="object-cover"
             />
           ) : null}
-          <AvatarFallback className="bg-surface-elevated text-xs font-medium text-text-muted">
+          <AvatarFallback className="bg-surface-elevated font-mono text-[11px] font-semibold text-text">
             {initials(displayName, phoneFallback)}
           </AvatarFallback>
         </Avatar>
@@ -248,7 +248,7 @@ export function ConversationListItem({
             )}
           </span>
           <span
-            className="shrink-0 text-[11px] tabular-nums text-text-muted"
+            className="shrink-0 font-mono text-[11px] tabular-nums text-text-subtle"
             title={inQueue ? t("How long the client has been waiting for a reply") : undefined}
           >
             {time}
