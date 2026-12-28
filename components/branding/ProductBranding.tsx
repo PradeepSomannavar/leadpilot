@@ -1,6 +1,4 @@
-import { LOGOTYPE, SYMBOL } from "@/lib/branding/design";
 import { cn } from "@/lib/utils";
-
 
 type Props = {
   readonly nome: string;
@@ -8,9 +6,9 @@ type Props = {
   readonly decorativo?: boolean;
 };
 
-const SYMBOL_LIGHT_DARK = "fill-[#506d48] dark:fill-[#82a077]";
-const NAME_LIGHT_DARK = "fill-[#1c1a16] dark:fill-[#f5f4ef]";
-const SUFFIX_LIGHT_DARK = "fill-[#5d594f] dark:fill-[#8e8b7f]";
+const SYMBOL_LIGHT_DARK = "fill-[#09090b] dark:fill-[#fafafa]";
+const NAME_LIGHT_DARK = "fill-[#09090b] dark:fill-[#fafafa]";
+const SUFFIX_LIGHT_DARK = "fill-[#52525b] dark:fill-[#a1a1aa]";
 
 export const COLOR_CLASSES = {
   simbolo: SYMBOL_LIGHT_DARK,
@@ -18,48 +16,41 @@ export const COLOR_CLASSES = {
   sufixo: SUFFIX_LIGHT_DARK,
 } as const;
 
-function accessibility(name: string, decorative: boolean) {
-  return decorative
-    ? ({ "aria-hidden": true } as const)
-    : ({ role: "img", "aria-label": name } as const);
-}
-
-export function ProductMark({ nome: nameLocal, className, decorativo: decorativeLocal = false }: Props) {
+export function ProductMark({
+  nome: nameLocal,
+  className,
+  decorativo: decorativeLocal = false,
+}: Props) {
   return (
-    <svg
-      viewBox={SYMBOL.viewBox}
-      className={cn("shrink-0", className)}
-      {...accessibility(nameLocal, decorativeLocal)}
-    >
-      <g className={SYMBOL_LIGHT_DARK} transform={SYMBOL.transform}>
-        <path d={SYMBOL.d} />
-        <rect {...SYMBOL.modulo} />
-      </g>
-    </svg>
+    /* eslint-disable-next-line @next/next/no-img-element */
+    <img
+      src="/leadpilot-logo.jpg"
+      alt={decorativeLocal ? "" : nameLocal}
+      aria-hidden={decorativeLocal || undefined}
+      className={cn("h-8 w-8 shrink-0 rounded-lg object-cover ring-1 ring-border", className)}
+    />
   );
 }
 
-export function ProductLogo({ nome: nameLocal2, className, decorativo: decorativeLocal2 = false }: Props) {
+export function ProductLogo({
+  nome: nameLocal2,
+  className,
+  decorativo: decorativeLocal2 = false,
+}: Props) {
   return (
-    <svg
-      viewBox={LOGOTYPE.viewBox}
-      className={cn("shrink-0", className)}
-      {...accessibility(nameLocal2, decorativeLocal2)}
+    <span
+      className={cn("inline-flex shrink-0 items-center gap-2.5", className)}
+      aria-hidden={decorativeLocal2 || undefined}
     >
-      <g className={SYMBOL_LIGHT_DARK} transform={LOGOTYPE.simbolo.transform}>
-        <path d={LOGOTYPE.simbolo.d} />
-        <rect {...LOGOTYPE.simbolo.modulo} />
-      </g>
-      <g className={NAME_LIGHT_DARK}>
-        {LOGOTYPE.nome.map((g) => (
-          <path key={g.transform} transform={g.transform} d={g.d} />
-        ))}
-      </g>
-      <g className={SUFFIX_LIGHT_DARK}>
-        {LOGOTYPE.sufixo.map((g) => (
-          <path key={g.transform} transform={g.transform} d={g.d} />
-        ))}
-      </g>
-    </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/leadpilot-logo.jpg"
+        alt={decorativeLocal2 ? "" : nameLocal2}
+        className="h-7 w-7 shrink-0 rounded-lg object-cover ring-1 ring-border"
+      />
+      <span className="truncate text-[15px] font-semibold tracking-[-0.025em] text-text">
+        {nameLocal2}
+      </span>
+    </span>
   );
 }

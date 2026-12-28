@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
+import { ProductLogo } from "@/components/branding/ProductBranding";
 import { outputBranding } from "@/lib/branding/exit";
 import { visitorLanguage } from "@/lib/i18n/languageAnonimo";
 import { translate } from "@/lib/i18n/dicionario";
@@ -23,10 +24,10 @@ export default async function HomePage() {
     <div className="min-h-screen bg-muted/40">
       <header className="border-b bg-background">
         <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-6 py-4">
-          <p className="text-sm font-semibold tracking-tight">{marca.nome}</p>
+          <ProductLogo nome={marca.nome} />
           <Link
             href="/login"
-            className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted"
+            className="rounded-full bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-hover"
           >
             {t("Log in")}
           </Link>

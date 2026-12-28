@@ -127,27 +127,10 @@ export function SidebarContent({
               />
             ) : null}
           </div>
-        ) : brandOfProduct ? (
-          collapsed ? (
-            <ProductMark nome={nameLocal} className="h-8 w-8" />
-          ) : (
-            <ProductLogo nome={nameLocal} className="h-8 w-auto" />
-          )
+        ) : collapsed ? (
+          <ProductMark nome={nameLocal} className="h-8 w-8" />
         ) : (
-          <span
-            className={cn(
-              "min-w-0 truncate font-semibold tracking-tight",
-              collapsed && "sr-only",
-            )}
-            title={nameLocal}
-          >
-            {nameLocal}
-          </span>
-        )}
-        {collapsed && !brandOfProduct && (
-          <span aria-hidden className="text-lg font-bold text-primary">
-            {[...nameLocal][0]?.toUpperCase() ?? brand.initial}
-          </span>
+          <ProductLogo nome={nameLocal} className="h-8 w-auto" />
         )}
         {showCollapseControl && !collapsed && (
           <div className="ml-auto shrink-0 pl-2">
