@@ -64,15 +64,24 @@ export function hasSameBoundary(a: ServiceBoundary | null, b: ServiceBoundary | 
 export function parseServiceBoundary(value: unknown): ServiceBoundary | null {
   if (!value || typeof value !== "object") return null;
   const b = value as Record<string, unknown>;
+  const demandaId = "demanda_id" in b ? b.demanda_id : b.request_id;
+  const demandaRevision = "demanda_revision" in b ? b.demanda_revision : b.request_revision;
   if (
     typeof b.organization_id !== "string" ||
     typeof b.contact_id !== "string" ||
     typeof b.conversation_id !== "string" ||
     !Number.isSafeInteger(b.service_revision) ||
     Number(b.service_revision) < 1 ||
-    !(b.demanda_id === null || typeof b.demanda_id === "string") ||
-    !(b.demanda_revision === null || Number.isSafeInteger(b.demanda_revision))
+    !(demandaId === null || typeof demandaId === "string") ||
+    !(demandaRevision === null || Number.isSafeInteger(demandaRevision))
   )
     return null;
-  return b as unknown as ServiceBoundary;
+  return {
+    organization_id: b.organization_id,
+    contact_id: b.contact_id,
+    conversation_id: b.conversation_id,
+    service_revision: Number(b.service_revision),
+    demanda_id: demandaId as string | null,
+    demanda_revision: demandaRevision as number | null,
+  };
 }

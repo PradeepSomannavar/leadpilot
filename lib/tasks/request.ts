@@ -9,8 +9,8 @@ export async function checkRequest(
 ): Promise<RequestVerdict> {
   try {
     const request = await db.queryOne<{ id: string; fechada_em: string | Date | null }>(
-      `select id, fechada_em
-         from demandas
+      `select id, closed_at as fechada_em
+         from requests
         where organization_id = $1
           and id = $2
         limit 1`,

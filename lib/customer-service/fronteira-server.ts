@@ -21,9 +21,9 @@ const execution = new AsyncLocalStorage<{
   agentOperation?: AgentOperationContext;
 }>();
 export const SERVICE_BOUNDARY_SQL = `select c.organization_id, c.contact_id, c.id as conversation_id,
- c.service_revision::float8 as service_revision, c.current_demanda_id as demanda_id,
- d.revision::float8 as demanda_revision, c.status, d.fechada_em::text as demanda_fechada_em
- from conversations c left join demandas d on d.id=c.current_demanda_id and d.organization_id=c.organization_id and d.contact_id=c.contact_id
+ c.service_revision::float8 as service_revision, c.current_request_id as demanda_id,
+ d.revision::float8 as demanda_revision, c.status, d.closed_at::text as demanda_fechada_em
+ from conversations c left join requests d on d.id=c.current_request_id and d.organization_id=c.organization_id and d.contact_id=c.contact_id
  where c.organization_id=$1 and c.id=$2`;
 export async function readCurrentServiceBoundary(
   db: Queryable,

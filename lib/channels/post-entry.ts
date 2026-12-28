@@ -134,7 +134,7 @@ async function releaseOnClosureAfterOfNote(
   try {
     const { data: conversation, error: errorOfConversation } = await admin
       .from("conversations")
-      .select("status, service_revision, current_demanda_id")
+      .select("status, service_revision, current_demanda_id:current_request_id")
       .eq("organization_id", entryLocal.organizationId)
       .eq("id", entryLocal.conversationId)
       .maybeSingle();
